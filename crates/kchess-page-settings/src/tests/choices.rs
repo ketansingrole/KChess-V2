@@ -218,10 +218,13 @@ fn reopened_checked(settings: &mut Settings, section: Section, id: &'static str)
         .expect("the window")
 }
 
-/// ⌘K opens a category at a row, lit, and the light goes after a moment.
+/// ⌘K opens a category at a row, lit, and the light goes after a moment. With motion on, the
+/// light outlasts its time lit by the fade that takes it away. Regression: it went in one frame,
+/// while the eye could still be on the row.
 #[gpui_kit::test]
 fn a_revealed_row_is_lit_then_fades(cx: &mut gpui_kit::TestAppContext) {
     let mut settings = open(cx);
+    settings.app.cx().update(|cx| cx.set_reduce_motion(false));
     let page = settings.page.clone();
     settings.app.cx().update(|cx| {
         page.update(cx, |page, cx| {
@@ -232,8 +235,14 @@ fn a_revealed_row_is_lit_then_fades(cx: &mut gpui_kit::TestAppContext) {
     assert!(settings.shows("revealed-row"));
     let revealed = settings.app.cx().update(|cx| page.read(cx).revealed());
     assert_eq!(revealed, Some("Pawn promotion"));
-    settings.wait(crate::REVEAL_LIT + crate::REVEAL_FADE + std::time::Duration::from_millis(50));
+    settings.wait(crate::REVEAL_LIT);
+    assert!(settings.shows("revealed-row"), "fading");
+    let revealed = settings.app.cx().update(|cx| page.read(cx).revealed());
+    assert_eq!(revealed, Some("Pawn promotion"), "fading");
+    settings.wait(crate::REVEAL_FADE + std::time::Duration::from_millis(50));
     assert!(!settings.shows("revealed-row"));
+    let revealed = settings.app.cx().update(|cx| page.read(cx).revealed());
+    assert_eq!(revealed, None);
 }
 
 fn chatgpt(connected: bool) -> AiConnection {
