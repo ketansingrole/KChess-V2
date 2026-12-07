@@ -1,5 +1,5 @@
 //! Reviews, ratings, studies, game results, time controls, accounts, Lichess events and errors,
-//! OAuth looks and analysis contexts.
+//! and analysis contexts.
 
 use serde_json::{Value, json};
 use shakmaty::variant::VariantPosition;
@@ -8,7 +8,7 @@ use super::side;
 use kchess_domain::records::accounts::{ListedAccount, connected_account_index};
 use kchess_domain::records::review::Score;
 use kchess_domain::records::{
-    context, games, lichess, oauth, online, ratings, review, studies, time_control,
+    context, games, lichess, online, ratings, review, studies, time_control,
 };
 use kchess_domain::rules;
 use kchess_domain::{color, js};
@@ -197,12 +197,6 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             })),
             None => Err("response.status must be a number".into()),
         },
-        "oauthLookDefault" => Ok(oauth::look()),
-        "oauthPage" => {
-            let authorized = arg(args, 0).and_then(Value::as_bool).unwrap_or(false);
-            let look = arg(args, 1).cloned().unwrap_or_else(oauth::look);
-            Ok(Value::String(oauth::callback_page(authorized, &look)))
-        }
         "analysisContext" => match arg(args, 1) {
             None => Ok(Value::String(format!("{}|", text_of(args, 0)))),
             Some(Value::Array(moves)) => Ok(Value::String(context::analysis_context(

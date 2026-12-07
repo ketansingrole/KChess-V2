@@ -138,7 +138,9 @@ xtask's `boundaries` tests (`tooling/xtask/src/boundaries.rs`) hold each side to
 
 The chess and document rules are one Rust implementation (`crates/kchess-domain`), a library of
 typed functions the core, the games, the app and the CLI call directly. `tests/rules_corpus.rs`
-pins their answers through its own name-to-function table (`tests/corpus/`).
+pins their answers through its own name-to-function table (`tests/corpus/`). It also keeps the
+pure readers of what Lichess and Chess.com send, which the corpus pins and `fuzz/` runs without
+the core's network stack; what a service shows or sends (the sign-in page) is that service's.
 
 The app holds positions as FEN strings answered by the rules, keeps view preferences in the core
 (`viewPreferences`) so a page opens as it was left, and owns only presentation: drawing, input,
