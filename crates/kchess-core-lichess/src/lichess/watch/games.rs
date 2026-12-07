@@ -321,7 +321,7 @@ impl GameStreams {
                     },
                     |line| {
                         let raw: Value = serde_json::from_str(line).map_err(|cause| {
-                            CoreError::wrap("Lichess sent an unreadable game record.", cause)
+                            CoreError::caused_by("Lichess sent an unreadable game record.", cause)
                         })?;
                         let Some(game) = streamed_game(&raw) else {
                             return Ok(());
@@ -370,7 +370,7 @@ impl GameStreams {
                     },
                     |line| {
                         let raw: Value = serde_json::from_str(line).map_err(|cause| {
-                            CoreError::wrap("Lichess sent an unreadable game record.", cause)
+                            CoreError::caused_by("Lichess sent an unreadable game record.", cause)
                         })?;
                         let Some(game) = streamed_game(&raw) else {
                             return Ok(());

@@ -173,7 +173,7 @@ impl UciController {
             .stderr(Stdio::piped())
             .kill_on_drop(true);
         let mut child = crate::process::spawn(&mut command)
-            .map_err(|error| CoreError::wrap("Could not start the engine.", error))?;
+            .map_err(|error| CoreError::caused_by("Could not start the engine.", error))?;
         let (Some(stdin), Some(stdout), Some(stderr)) =
             (child.stdin.take(), child.stdout.take(), child.stderr.take())
         else {
@@ -689,7 +689,7 @@ async fn write_commands(
             line = queue.recv() => {
                 let Some(line) = line else { break };
                 if let Err(error) = stdin.write_all(line.as_bytes()).await {
-                    inner.fail(CoreError::wrap("Could not send a command to the engine.", error));
+                    inner.fail(CoreError::caused_by("Could not send a command to the engine.", error));
                     break;
                 }
             }

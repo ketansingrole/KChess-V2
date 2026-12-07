@@ -537,11 +537,13 @@ pub(crate) fn write_database(data_dir: &Path, name: &str, pgn: &str) -> Result<S
             false
         }
     }
-    let source = tempfile::tempdir().map_err(|e| CoreError::wrap("No temporary folder.", e))?;
+    let source =
+        tempfile::tempdir().map_err(|e| CoreError::caused_by("No temporary folder.", e))?;
     let path = source.path().join("games.pgn");
-    std::fs::write(&path, pgn).map_err(|e| CoreError::wrap("Could not write the games.", e))?;
+    std::fs::write(&path, pgn)
+        .map_err(|e| CoreError::caused_by("Could not write the games.", e))?;
     let dir = data_dir.join("databases");
-    std::fs::create_dir_all(&dir).map_err(|e| CoreError::wrap("No databases folder.", e))?;
+    std::fs::create_dir_all(&dir).map_err(|e| CoreError::caused_by("No databases folder.", e))?;
     let id = new_id(name);
     let file = dir.join(format!("{id}.{}", schema::EXTENSION));
     let target = import::Target::New {

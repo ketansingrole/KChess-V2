@@ -206,7 +206,7 @@ impl PositionLookups {
         now: i64,
     ) -> CoreResult<Option<OpeningDescription>> {
         let mut url = reqwest::Url::parse(&self.wikibooks)
-            .map_err(|cause| CoreError::wrap("Invalid Wikibooks URL.", cause))?;
+            .map_err(|cause| CoreError::caused_by("Invalid Wikibooks URL.", cause))?;
         url.query_pairs_mut()
             .append_pair("action", "query")
             .append_pair("prop", "extracts")
