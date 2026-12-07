@@ -9,7 +9,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::RunKind;
-use kchess_domain::training::endgames::{self, Status};
+use kchess_domain::training::endgames::{self, EndgameGoal, Status};
 use kchess_ui_app::runs::Records;
 use shakmaty::Color;
 
@@ -191,7 +191,7 @@ impl EndgameDrills {
     /// cannot be read stands nowhere: nothing to play, nothing over.
     fn status_after(&self, moves: &[String]) -> Status {
         let drill = &self.drill;
-        endgames::evaluate(&drill.fen, moves, &drill.player, &drill.goal).unwrap_or_else(|cause| {
+        endgames::evaluate(&drill.fen, moves, drill.player, drill.goal).unwrap_or_else(|cause| {
             crate::log::write(
                 Level::Warn,
                 "endgame-drill",
@@ -213,7 +213,7 @@ impl EndgameDrills {
     }
 
     fn player(&self) -> Color {
-        kchess_domain::color::from_name(&self.drill.player).unwrap_or(Color::White)
+        self.drill.player
     }
 
     /// The position moves are typed and said at.
@@ -223,7 +223,7 @@ impl EndgameDrills {
 
     fn your_turn(&self) -> bool {
         let status = self.status();
-        !status.over && status.turn == self.drill.player
+        !status.over && status.turn == kchess_domain::color::name(self.drill.player)
     }
 
     fn restart(&mut self, next: Option<Drill>, cx: &mut Context<Self>) {
@@ -248,7 +248,10 @@ impl EndgameDrills {
     /// Stockfish answers whenever it is its turn.
     fn engine_turn(&mut self, cx: &mut Context<Self>) {
         let status = self.status();
-        if status.over || status.turn == self.drill.player || self.engine.thinking {
+        if status.over
+            || status.turn == kchess_domain::color::name(self.drill.player)
+            || self.engine.thinking
+        {
             return;
         }
         let (fen, moves) = (self.drill.fen.clone(), self.moves.clone());
@@ -370,7 +373,7 @@ impl EndgameDrills {
         self.engine.cancel(cx);
         self.hint = None;
         self.moves = taken_back(&self.moves, |kept| {
-            self.status_after(kept).turn == self.drill.player
+            self.status_after(kept).turn == kchess_domain::color::name(self.drill.player)
         });
         self.recorded = false;
         self.moved(cx);
@@ -427,7 +430,7 @@ impl Render for EndgameDrills {
             .child(widgets::hint(
                 format!(
                     "{} {}",
-                    if self.drill.goal == "win" {
+                    if self.drill.goal == EndgameGoal::Win {
                         "Checkmate within 50 moves."
                     } else {
                         "Hold the draw."
@@ -630,7 +633,7 @@ mod tests {
     fn drill() -> Drill {
         serde_json::from_value(json!({
             "id": "kq-vs-k-test", "title": "Mate in two", "group": "Basic mates",
-            "fen": "7k/8/6K1/8/8/8/8/3Q4 w - - 0 1", "player": "white", "goal": "mate",
+            "fen": "7k/8/6K1/8/8/8/8/3Q4 w - - 0 1", "player": "white", "goal": "win",
             "level": "easy", "idea": "",
         }))
         .expect("a drill")

@@ -8536,7 +8536,7 @@
           }
         },
         "judgment": {
-          "type": "string"
+          "$ref": "#/$defs/Named_Judgment"
         },
         "dueAt": {
           "type": "number"
@@ -8576,6 +8576,13 @@
         "dueAt",
         "streak",
         "attempts"
+      ]
+    },
+    "EndgameGoal": {
+      "type": "string",
+      "enum": [
+        "win",
+        "draw"
       ]
     },
     "EndgameRecord": {
@@ -12128,9 +12135,13 @@
           "format": "int64"
         },
         "category": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TablebaseCategory"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "dtz": {
@@ -12436,6 +12447,16 @@
       "anyOf": [
         {
           "$ref": "#/$defs/GameStatus"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "Named_Judgment": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Judgment"
         },
         {
           "type": "string"
@@ -13953,9 +13974,13 @@
           ]
         },
         "category": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TablebaseCategory"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "dtz": {
@@ -16046,6 +16071,13 @@
         "pairings"
       ]
     },
+    "SlippedTo": {
+      "type": "string",
+      "enum": [
+        "draw",
+        "loss"
+      ]
+    },
     "Sparring": {
       "type": "object",
       "properties": {
@@ -16198,9 +16230,13 @@
           ]
         },
         "variant": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Named_Variant"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -16875,6 +16911,21 @@
         "studyId",
         "baseline",
         "pgn"
+      ]
+    },
+    "TablebaseCategory": {
+      "type": "string",
+      "enum": [
+        "win",
+        "unknown",
+        "syzygy-win",
+        "maybe-win",
+        "cursed-win",
+        "draw",
+        "blessed-loss",
+        "maybe-loss",
+        "syzygy-loss",
+        "loss"
       ]
     },
     "TablebasePhase": {
@@ -21051,16 +21102,16 @@
           "type": "string"
         },
         "side": {
-          "type": "string"
+          "$ref": "#/$defs/ColorName"
         },
         "goal": {
-          "type": "string"
+          "$ref": "#/$defs/EndgameGoal"
         },
         "san": {
           "type": "string"
         },
         "became": {
-          "type": "string"
+          "$ref": "#/$defs/SlippedTo"
         },
         "material": {
           "type": "string"

@@ -203,7 +203,14 @@ fn a_crazyhouse_game_is_reviewed_in_its_variant(cx: &mut gpui_kit::TestAppContex
     let (review, analysis) = app
         .with_window(|_, cx| page(cx).and_then(|page| page.read(cx).finished_review(cx)))
         .expect("the finished review");
-    assert_eq!(review.variant.as_deref(), Some("crazyhouse"), "{review:?}");
+    assert_eq!(
+        review
+            .variant
+            .as_ref()
+            .map(kchess_contracts::types::Named::as_str),
+        Some("crazyhouse"),
+        "{review:?}"
+    );
     assert_eq!(review.moves.len(), 5, "{review:?}");
     // Every move, the drop too, is judged.
     assert_eq!(analysis.moves.len(), 5, "{analysis:?}");

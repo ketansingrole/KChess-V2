@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::named::Named;
 use crate::variant::Variant;
 
 crate::union!(#[doc = "Severity of a move mistake in review."] Judgment {
@@ -70,9 +71,10 @@ pub struct StoredReview {
     /// Lichess's own accuracy figures, when Lichess did the analysis.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accuracy: Option<ReviewAccuracy>,
-    /// The Lichess key of a variant game's variant, which Fairy-Stockfish reviews.
+    /// A variant game's variant, which Fairy-Stockfish reviews, by its Lichess key. A key this
+    /// release does not play (or the empty one) is kept as it was stored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub variant: Option<String>,
+    pub variant: Option<Named<Variant>>,
     /// What another release stored beside these, kept as it was and never read.
     #[serde(flatten)]
     pub rest: Unread,
@@ -175,5 +177,38 @@ pub fn end_eval(end: &str, turn: &str) -> Score {
         "won" => Score::Mate(if turn == "white" { 1.0 } else { -1.0 }),
         "checkmate" => Score::Mate(0.0),
         _ => Score::Cp(0.0),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// A review's variant reads as the variant its key names and writes back as the same key;
+    /// a key KChess does not play, or the empty one, is kept as it was stored.
+    #[test]
+    fn a_review_keeps_its_variant_key() {
+        let stored = |variant: Option<&str>| {
+            let mut review = json!({
+                "key": "k", "fen": "8/8/8/8/8/8/8/K6k w - - 0 1", "moves": [], "source": "local",
+                "evals": [null], "depth": 18, "complete": false, "updatedAt": 1,
+            });
+            if let Some(variant) = variant {
+                review["variant"] = json!(variant);
+            }
+            let read: StoredReview = serde_json::from_value(review.clone()).unwrap();
+            assert_eq!(serde_json::to_value(&read).unwrap(), review);
+            read.variant
+        };
+        for variant in Variant::ALL {
+            let read = stored(Some(variant.as_str())).unwrap();
+            assert_eq!(read.known(), Some(*variant));
+        }
+        for key in ["", "bughouse"] {
+            let read = stored(Some(key)).unwrap();
+            assert_eq!((read.known(), read.as_str()), (None, key));
+        }
+        assert_eq!(stored(None), None);
     }
 }

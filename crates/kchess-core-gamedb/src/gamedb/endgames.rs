@@ -33,15 +33,10 @@ fn endgame(
     YourEndgame {
         game,
         fen: slip.fen(),
-        side: if you == Color::White {
-            "white"
-        } else {
-            "black"
-        }
-        .into(),
-        goal: slip.goal.into(),
+        side: you,
+        goal: slip.goal,
         san: SanPlus::from_move_and_play_unchecked(&mut slip.pos.clone(), slip.played).to_string(),
-        became: slip.became.into(),
+        became: slip.became,
         material: material(&slip.pos, you),
         number: slip.pos.fullmoves().get(),
         opponent,

@@ -6,6 +6,8 @@ use serde_json::{Map, Value};
 
 use crate::js::{self, finite, integer, string, text};
 use crate::misc::constants::HistoryKind;
+use crate::named::Named;
+use crate::records::review::Judgment;
 use crate::replay;
 use crate::result::GameResult;
 use crate::tactics::MissedTactic;
@@ -319,8 +321,9 @@ pub struct Drill {
     pub fen: String,
     /// The best move, then the line after it (UCI).
     pub solution: Vec<String>,
-    /// `inaccuracy`, `mistake` or `blunder`.
-    pub judgment: String,
+    /// How bad the missed move was. A judgment this release does not know is kept as it was
+    /// stored.
+    pub judgment: Named<Judgment>,
     pub due_at: serde_json::Number,
     /// Right answers in a row.
     pub streak: serde_json::Number,
@@ -400,7 +403,7 @@ pub fn decode_mistakes(raw: &Value) -> Option<Vec<Drill>> {
                     id: id.into(),
                     fen: fen.into(),
                     solution: solution.into_iter().map(String::from).collect(),
-                    judgment: js::to_string(item.get("judgment")),
+                    judgment: Named::from(js::to_string(item.get("judgment"))),
                     due_at: float(due_at),
                     streak: float(streak),
                     attempts: float(attempts),
@@ -541,6 +544,36 @@ mod tests {
         assert_eq!(tactic(json!("missedFork")), Some(MissedTactic::MissedFork));
         assert_eq!(tactic(json!("skewer")), None);
         assert_eq!(tactic(Value::Null), None);
+    }
+
+    /// A drill's judgment reads as the judgment it names and writes back as the same text; one
+    /// this release does not know, or none, keeps the drill and its text.
+    #[test]
+    fn a_drill_keeps_its_judgment_text() {
+        let judgment = |judgment: Value| {
+            let mut item = json!({ "id": "m", "fen": START, "solution": ["e2e4"], "dueAt": 1,
+                                   "streak": 0, "attempts": 0 });
+            if !judgment.is_null() {
+                item["judgment"] = judgment;
+            }
+            let drill =
+                decode_mistakes(&json!({ "version": 1, "items": [item] })).unwrap()[0].clone();
+            let written = serde_json::to_value(&drill).unwrap();
+            let read: Drill = serde_json::from_value(written.clone()).unwrap();
+            assert_eq!(read, drill);
+            (drill.judgment, written["judgment"].clone())
+        };
+        for known in Judgment::ALL {
+            let (read, written) = judgment(json!(known.as_str()));
+            assert_eq!(
+                (read.known(), written),
+                (Some(*known), json!(known.as_str()))
+            );
+        }
+        let (read, written) = judgment(json!("dubious"));
+        assert_eq!((read.known(), written), (None, json!("dubious")));
+        let (read, written) = judgment(Value::Null);
+        assert_eq!((read.known(), written), (None, json!("undefined")));
     }
 
     /// A study finds a chapter by its id and keeps when it was last changed.

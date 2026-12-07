@@ -3,7 +3,25 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::color::{self, Color};
 use crate::{position, rules};
+
+crate::union!(
+    /// What a drill, or one of your endgames, asks of you: to win, or to hold the draw.
+    EndgameGoal {
+        Win = "win",
+        Draw = "draw",
+    }
+);
+
+crate::union!(
+    /// What one of your endgames came to after your move let its goal go: a draw (from a win)
+    /// or a loss.
+    SlippedTo {
+        Draw = "draw",
+        Loss = "loss",
+    }
+);
 
 /// One drill (`ENDGAME_DRILLS`), from `data/training.json`.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
@@ -13,8 +31,11 @@ pub struct EndgameDrill {
     pub title: String,
     pub group: String,
     pub fen: String,
-    pub player: String,
-    pub goal: String,
+    /// The side you play.
+    #[serde(with = "color::by_name")]
+    #[schemars(with = "color::ColorName")]
+    pub player: Color,
+    pub goal: EndgameGoal,
     pub level: String,
     pub idea: String,
 }
@@ -39,9 +60,10 @@ pub struct Status {
 pub fn evaluate<S: AsRef<str>>(
     fen: &str,
     moves: &[S],
-    player: &str,
-    goal: &str,
+    player: Color,
+    goal: EndgameGoal,
 ) -> Result<Status, String> {
+    let player = color::name(player);
     const INVALID: &str = "Invalid drill position.";
     let start = rules::standard_from_fen(fen).ok_or(INVALID)?;
     let mut seen = rules::Repetitions::starting_at(&rules::make_fen(&start));
@@ -83,7 +105,7 @@ pub fn evaluate<S: AsRef<str>>(
         None
     };
     if let Some(drawn) = drawn {
-        let success = goal == "draw";
+        let success = goal == EndgameGoal::Draw;
         let lower = drawn.to_lowercase();
         return Ok(Status {
             over: true,
@@ -145,24 +167,24 @@ mod tests {
         let mated = evaluate(
             "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1",
             &moves(&["f7g7"]),
-            "white",
-            "win",
+            Color::White,
+            EndgameGoal::Win,
         )
         .unwrap();
         assert_eq!((mated.over, mated.success), (true, Some(true)));
         let stale = evaluate(
             "7k/8/6K1/8/8/8/8/5Q2 w - - 0 1",
             &moves(&["f1f7"]),
-            "white",
-            "win",
+            Color::White,
+            EndgameGoal::Win,
         )
         .unwrap();
         assert_eq!((stale.over, stale.success), (true, Some(false)));
         let held = evaluate(
             "7k/8/6K1/8/8/8/8/5Q2 w - - 0 1",
             &moves(&["f1f7"]),
-            "black",
-            "draw",
+            Color::Black,
+            EndgameGoal::Draw,
         )
         .unwrap();
         assert_eq!((held.over, held.success), (true, Some(true)));
@@ -171,8 +193,8 @@ mod tests {
             &moves(&[
                 "d1d2", "e8f8", "d2d1", "f8e8", "d1d2", "e8f8", "d2d1", "f8e8",
             ]),
-            "white",
-            "win",
+            Color::White,
+            EndgameGoal::Win,
         )
         .unwrap();
         assert!(repeated.title.contains("repetition"));
@@ -181,7 +203,7 @@ mod tests {
     #[test]
     fn invalid_fen_is_an_error() {
         assert_eq!(
-            evaluate("nonsense", &[] as &[String], "white", "win")
+            evaluate("nonsense", &[] as &[String], Color::White, EndgameGoal::Win)
                 .err()
                 .as_deref(),
             Some("Invalid drill position.")
@@ -193,19 +215,51 @@ mod tests {
         let mated = evaluate(
             "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1",
             &moves(&["f7g7"]),
-            "white",
-            "win",
+            Color::White,
+            EndgameGoal::Win,
         )
         .unwrap();
         assert_eq!(mated.detail, None);
         let lost = evaluate(
             "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1",
             &moves(&["f7g7"]),
-            "black",
-            "draw",
+            Color::Black,
+            EndgameGoal::Draw,
         )
         .unwrap();
         assert_eq!(lost.success, Some(false));
         assert_eq!(lost.detail, Some("Try the position again."));
+    }
+
+    /// Each goal and outcome is written as the text it always was, and any other text is refused.
+    #[test]
+    fn goals_and_outcomes_keep_their_text() {
+        for (goal, text) in [
+            (EndgameGoal::Win, "\"win\""),
+            (EndgameGoal::Draw, "\"draw\""),
+        ] {
+            assert_eq!(serde_json::to_string(&goal).unwrap(), text);
+            assert_eq!(serde_json::from_str::<EndgameGoal>(text).unwrap(), goal);
+        }
+        for (became, text) in [(SlippedTo::Draw, "\"draw\""), (SlippedTo::Loss, "\"loss\"")] {
+            assert_eq!(serde_json::to_string(&became).unwrap(), text);
+            assert_eq!(serde_json::from_str::<SlippedTo>(text).unwrap(), became);
+        }
+        assert!(serde_json::from_str::<EndgameGoal>("\"loss\"").is_err());
+        assert!(serde_json::from_str::<SlippedTo>("\"win\"").is_err());
+    }
+
+    /// Every bundled drill reads, and writes back as `data/training.json` has it.
+    #[test]
+    fn the_bundled_drills_write_back_unchanged() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../data/training.json")).unwrap();
+        let raw = data["endgameDrills"].as_array().unwrap();
+        let drills: Vec<EndgameDrill> =
+            serde_json::from_value(data["endgameDrills"].clone()).unwrap();
+        assert_eq!(drills.len(), raw.len());
+        for (drill, raw) in drills.iter().zip(raw) {
+            assert_eq!(&serde_json::to_value(drill).unwrap(), raw);
+        }
     }
 }

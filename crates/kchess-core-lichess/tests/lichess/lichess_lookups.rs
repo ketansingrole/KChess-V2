@@ -11,7 +11,7 @@ use std::time::Duration;
 use fixtures::{
     MemoryStore, MemoryTokens, Recording, Reply, Request, http_client, lichess_service, serve,
 };
-use kchess_contracts::types::{LookupOptions, PositionLookupKind as Kind};
+use kchess_contracts::types::{LookupOptions, PositionLookupKind as Kind, TablebaseCategory};
 use kchess_core_base::net::{Answer, Http, Transport, answer};
 use kchess_core_lichess::lichess::accounts::Lichess;
 use kchess_core_lichess::lichess::client::http_client_builder;
@@ -500,7 +500,10 @@ async fn retains_tablebase_fifty_move_categories_and_dtz_without_inventing_a_mat
         .lookup(Kind::Tablebase, "8/8/8/8/8/8/R7/K6k w - - 0 1", None)
         .await
         .unwrap();
-    assert_eq!(result.saved.category.as_deref(), Some("cursed-win"));
+    assert_eq!(
+        result.saved.category.map(TablebaseCategory::as_str),
+        Some("cursed-win")
+    );
     crate::support::wire::assert_wire("positionLookup.tablebase", &result);
     assert_eq!(result.saved.dtz, Some(Some(101)));
 }
@@ -585,7 +588,10 @@ async fn a_variant_position_asks_that_variants_tablebase() {
         .await
         .unwrap();
     assert_eq!(found.saved.moves[0].san, "Rxh1#");
-    assert_eq!(found.saved.category.as_deref(), Some("loss"));
+    assert_eq!(
+        found.saved.category.map(TablebaseCategory::as_str),
+        Some("loss")
+    );
     let asked = fixture.requests();
     assert_eq!(asked.len(), 1);
     assert_eq!(asked[0].path(), "/antichess");
@@ -632,7 +638,10 @@ async fn saves_a_tablebase_answer_and_serves_it_again_while_fresh() {
         .await
         .unwrap();
     assert_eq!(first.saved.kind, Kind::Tablebase);
-    assert_eq!(first.saved.category.as_deref(), Some("unknown"));
+    assert_eq!(
+        first.saved.category.map(TablebaseCategory::as_str),
+        Some("unknown")
+    );
     assert!(!first.cached);
     assert_eq!(lookups.cache.values.lock().unwrap().len(), 1);
     let again = lookups
@@ -1362,7 +1371,7 @@ async fn a_tablebase_move_keeps_its_category_and_distance() {
         (
             rook.uci.as_str(),
             rook.san.as_str(),
-            rook.category.as_deref(),
+            rook.category.map(TablebaseCategory::as_str),
             rook.dtz
         ),
         ("a2a8", "Ra8", Some("loss"), Some(Some(-2)))

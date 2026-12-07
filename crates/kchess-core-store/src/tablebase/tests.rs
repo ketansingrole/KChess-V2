@@ -93,11 +93,11 @@ async fn a_won_position_lists_the_mate_first_from_the_loser_s_side() {
         .expect("covered");
     assert_eq!(found.kind, PositionLookupKind::Tablebase);
     assert_eq!(found.fetched_at, 7);
-    assert_eq!(found.category.as_deref(), Some("win"));
+    assert_eq!(found.category, Some(TablebaseCategory::Win));
     assert!(matches!(found.dtz, Some(Some(dtz)) if dtz > 0));
     let best = &found.moves[0];
     assert_eq!((best.san.as_str(), best.uci.as_str()), ("Qb8#", "b1b8"));
-    assert_eq!(best.category.as_deref(), Some("loss"));
+    assert_eq!(best.category, Some(TablebaseCategory::Loss));
     assert_eq!(best.dtz, Some(Some(0)));
     // Every move, the winning ones before the rest.
     let legal = "7k/8/6K1/8/8/8/8/1Q6 w - - 0 1"
@@ -111,9 +111,9 @@ async fn a_won_position_lists_the_mate_first_from_the_loser_s_side() {
     let ranks: Vec<u8> = found
         .moves
         .iter()
-        .map(|entry| match entry.category.as_deref() {
-            Some("loss") => 0,
-            Some("draw") => 3,
+        .map(|entry| match entry.category {
+            Some(TablebaseCategory::Loss) => 0,
+            Some(TablebaseCategory::Draw) => 3,
             _ => 6,
         })
         .collect();
@@ -123,11 +123,11 @@ async fn a_won_position_lists_the_mate_first_from_the_loser_s_side() {
     let lost = looked_up(&tables, "7k/8/8/8/8/8/1Q6/K7 b - - 0 1")
         .await
         .expect("covered");
-    assert_eq!(lost.category.as_deref(), Some("loss"));
+    assert_eq!(lost.category, Some(TablebaseCategory::Loss));
     assert!(
         lost.moves
             .iter()
-            .all(|entry| entry.category.as_deref() == Some("win"))
+            .all(|entry| entry.category == Some(TablebaseCategory::Win))
     );
 }
 
@@ -137,13 +137,13 @@ async fn taking_the_rook_saves_the_draw() {
     let found = looked_up(&tables, "8/8/8/8/8/5k2/6R1/4K3 b - - 0 1")
         .await
         .expect("covered");
-    assert_eq!(found.category.as_deref(), Some("draw"));
+    assert_eq!(found.category, Some(TablebaseCategory::Draw));
     assert_eq!(found.moves[0].san, "Kxg2");
-    assert_eq!(found.moves[0].category.as_deref(), Some("draw"));
+    assert_eq!(found.moves[0].category, Some(TablebaseCategory::Draw));
     assert!(
         found.moves[1..]
             .iter()
-            .all(|entry| entry.category.as_deref() == Some("win"))
+            .all(|entry| entry.category == Some(TablebaseCategory::Win))
     );
 }
 
