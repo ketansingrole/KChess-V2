@@ -4,7 +4,6 @@
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     PuzzleActivityEntry, PuzzleAttempt, PuzzleDashboard, PuzzleProgress, PuzzleTrainMode, Reply,
-    StormDashboard,
 };
 use kchess_ui_nav::page::{PageTab as _, PageView as _};
 use serde_json::json;
@@ -232,7 +231,14 @@ fn stats_show_the_accounts_numbers_and_lead_to_training(cx: &mut gpui_kit::TestA
                 .expect("a history"),
             )
             .answer::<calls::PuzzleDashboard>(Reply::Done(dashboard))
-            .answer::<calls::StormDashboard>(StormDashboard::default())
+            .answer::<calls::StormDashboard>(
+                serde_json::from_value(json!({
+                    "high": { "day": 12, "week": 20, "allTime": 31 },
+                    "days": [{ "_id": "2026/12/1", "runs": 3, "score": 20, "moves": 45,
+                               "errors": 5, "combo": 18 }],
+                }))
+                .expect("Storm results"),
+            )
             .answer::<calls::PuzzleReplay>(Reply::NeedsReconnect);
     });
     assert!(page.shows("puzzle-stats"));
@@ -265,6 +271,11 @@ fn stats_show_the_accounts_numbers_and_lead_to_training(cx: &mut gpui_kit::TestA
     let angle = page.read_with(|_, cx| crate::prefs::get(cx).puzzle_angle.clone());
     assert_eq!(angle.as_deref(), Some("fork"));
 
+    // Storm · Streak · Rush shows the account's Storm results beside its menu.
+    page.choose(Tab::Rush);
+    assert!(page.shows("puzzle-rush"));
+    assert!(!page.shows("storm-connect"));
+
     page.choose(Tab::Stats);
     page.click(("stats-replay", 0usize));
     assert_eq!(page.tab(), Tab::Train);
@@ -293,4 +304,43 @@ fn stats_without_the_permission_offer_reconnect(cx: &mut gpui_kit::TestAppContex
     );
     let account = page.read_with(|_, cx| crate::prefs::get(cx).puzzle_account.clone());
     assert_eq!(account.as_deref(), Some("bob"));
+}
+
+/// A Lichess puzzle race's results open over Puzzles: the racers, best first, read again as a
+/// race still running finishes; one that cannot be read offers Try again.
+#[gpui_kit::test]
+fn a_races_results_are_shown(cx: &mut gpui_kit::TestAppContext) {
+    let finishes_at = kchess_host::now_ms() + 60_000;
+    let mut page = open(cx, Tab::Train, |core| {
+        deal(core, vec![mate_in_one("Puz01")]);
+        core.fail::<calls::PuzzleRace>("Lichess is unreachable");
+    });
+    page.in_window(|window, cx| crate::open_race("Race1".into(), window, cx));
+    assert!(page.shows("puzzle-race-retry"));
+    page.script.answer::<calls::PuzzleRace>(
+        serde_json::from_value(json!({
+            "id": "Race1", "owner": "alice", "puzzles": 40, "startsAt": 0,
+            "finishesAt": finishes_at,
+            "players": [
+                { "name": "alice", "score": 30, "user": true },
+                { "name": "Anonymous Pawn", "score": 12, "user": false },
+            ],
+        }))
+        .expect("a race"),
+    );
+    page.click("puzzle-race-retry");
+    assert_eq!(
+        page.label(("puzzle-race-row", 0usize)).as_deref(),
+        Some("1. alice, 30")
+    );
+    assert_eq!(
+        page.label(("puzzle-race-row", 1usize)).as_deref(),
+        Some("2. Anonymous Pawn, 12")
+    );
+    assert!(page.shows("puzzle-race-refresh"));
+    page.click("puzzle-race-refresh");
+    assert_eq!(page.script.count::<calls::PuzzleRace>(), 3);
+    // Once it has finished, its final scores are read.
+    page.wait(std::time::Duration::from_secs(62));
+    assert_eq!(page.script.count::<calls::PuzzleRace>(), 4);
 }

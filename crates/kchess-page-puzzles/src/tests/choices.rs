@@ -289,3 +289,38 @@ fn a_black_puzzle_is_played_from_blacks_side(cx: &mut gpui_kit::TestAppContext) 
     page.click_square("h4", false);
     assert!(page.shows_label("Puzzle solved"));
 }
+
+/// Signing out of the last account forgets the account, the rated mode and the tab; another
+/// account left keeps the mode.
+#[gpui_kit::test]
+fn signing_out_forgets_the_account(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_contracts::types::PuzzleTrainMode;
+    use kchess_ui_app::prefs::ViewPreference;
+    let mut page = practice(cx);
+    let kept = |page: &mut Page| {
+        page.read_with(|_, cx| {
+            let prefs = crate::prefs::get(cx);
+            (
+                prefs.puzzle_account.clone(),
+                prefs.puzzle_mode,
+                prefs.puzzle_tab.clone(),
+            )
+        })
+    };
+    let choose = |page: &mut Page| {
+        page.in_window(|_, cx| {
+            crate::prefs::set(cx, ViewPreference::PuzzleAccount(Some("bob".into())));
+            crate::prefs::set(cx, ViewPreference::PuzzleMode(Some(PuzzleTrainMode::Rated)));
+            crate::prefs::set(cx, ViewPreference::PuzzleTab(Some("history".into())));
+        })
+    };
+    choose(&mut page);
+    page.in_window(|_, cx| crate::signed_out(true, cx));
+    assert_eq!(
+        kept(&mut page),
+        (None, Some(PuzzleTrainMode::Rated), Some("history".into()))
+    );
+    choose(&mut page);
+    page.in_window(|_, cx| crate::signed_out(false, cx));
+    assert_eq!(kept(&mut page), (None, None, None));
+}
