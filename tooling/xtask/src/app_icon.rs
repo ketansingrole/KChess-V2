@@ -4,7 +4,7 @@
 //! ships under the project's licence. Outputs: `apps/gpui/build/icon.{svg,png,ico,icns}`,
 //! `icon-{light,dark}.png` (the macOS-style inset tiles the Dock shows), `apps/gpui/assets/icon.png`
 //! and `icon-splash.png`, and the inline SVG of the sign-in page
-//! (`crates/kchess-domain/src/records/oauth.rs`). The `.icns` needs macOS' `iconutil`.
+//! (`crates/kchess-core-lichess/src/lichess/oauth/page.rs`). The `.icns` needs macOS' `iconutil`.
 
 use std::path::Path;
 
@@ -467,11 +467,11 @@ fn write_icns(master: &RgbaImage, path: &Path) -> Result {
 
 /// Replace the sign-in page's inline icon with `icon`.
 fn write_page_icon(icon: &str) -> Result {
-    let path = root().join("crates/kchess-domain/src/records/oauth.rs");
+    let path = root().join("crates/kchess-core-lichess/src/lichess/oauth/page.rs");
     let text = std::fs::read_to_string(&path).map_err(|cause| cause.to_string())?;
     let start = text
         .find("const APP_ICON_SVG: &str = r##\"")
-        .ok_or("oauth.rs has no APP_ICON_SVG.")?;
+        .ok_or("page.rs has no APP_ICON_SVG.")?;
     let body = start + "const APP_ICON_SVG: &str = r##\"".len();
     let end = body
         + text[body..]
@@ -520,9 +520,10 @@ mod tests {
     /// The sign-in page's icon is this drawing: regenerating changes nothing.
     #[test]
     fn the_sign_in_pages_icon_is_the_drawn_one() {
-        let page =
-            std::fs::read_to_string(root().join("crates/kchess-domain/src/records/oauth.rs"))
-                .unwrap();
+        let page = std::fs::read_to_string(
+            root().join("crates/kchess-core-lichess/src/lichess/oauth/page.rs"),
+        )
+        .unwrap();
         assert!(page.contains(&format!(
             "const APP_ICON_SVG: &str = r##\"{}\"##;",
             inline_svg()
