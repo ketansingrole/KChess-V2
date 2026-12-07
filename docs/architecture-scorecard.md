@@ -16,14 +16,14 @@ they scored the same dimension, the row gives both.
 | Coupling and API surface | 9.5 | 9.5 | 9.5 |
 | Error handling | 9.5 | 9.5 | 9.5 |
 | Concurrency and async | 9.5 | 9.5 | 9.5 |
-| Testability and test architecture | 9.5 | 9 | 9.5 |
+| Testability and test architecture | 9.5 | 9.5 | 9.5 |
 | Contracts and wire design | 9.5 | — | 9.5 |
-| Build, tooling and CI | — | 9 | 9.5 |
-| Consistency and duplication | 9 | 9.5 | 9.5 |
+| Build, tooling and CI | — | 9.5 | 9.5 |
+| Consistency and duplication | 9.5 | 9.5 | 9.5 |
 
-Scored again on 2026-12-07 in the morning, `main` at f1331bf, from the sources and CI's
-measurements (the evening before, at 9d35b58: 9/9.5, 8.5/9, 9.5/9.5, 9/9.5, 9.5/9, 9/9, 9, 9,
-9/9.5).
+Scored again on 2026-12-07 in the afternoon, `main` at 9f9f296, from the sources and CI's
+measurements (that morning, at f1331bf, every row was 9.5 but Testability (app), Build and
+Consistency (core), at 9).
 
 ## What holds it up
 
@@ -88,10 +88,10 @@ Largest gain first in each row.
   module holds over 1,250 lines: the largest are Practice's `guess.rs` (1,247) and Settings'
   `lib.rs` (1,244).
 
-### Testability (core 9.5, app 9)
+### Testability (core 9.5, app 9.5)
 
-- App: Puzzles' own tests cover 56% of its lines, the lowest of any page (#892, green and
-  waiting to be queued again, raises it); Settings is at 87.8% and Over the board at 95.5%.
+- App: Puzzles' own tests cover 91.36% of its lines (#892, from 56%, the lowest of any page
+  then), and its floor follows (55 → 90); Settings is at 87.8% and Over the board at 95.5%.
 - The end-to-end suite is 22,776 lines (#919 removed 79 tests the pages' own tests check and
   moved 10 into the pages, every regression kept); what stays runs the real core and the
   stand-in Lichess, crosses pages, restarts the app or lays out several window sizes.
@@ -111,13 +111,17 @@ Largest gain first in each row.
   answer even when superseded (a session to stop, a shared cache to fill), and the rest are
   writes, which run to the end.
 
-### Build, tooling and CI (9)
+### Build, tooling and CI (9.5)
 
-- Stress was red every night from 12-03 to 12-06, all on the chat test fixed since (#843); the
-  two runs since are green, but neither was a scheduled night: the row waits for those.
+- Stress was red every night from 12-03 to 12-06, all on the chat test fixed since (#843); every
+  run since is green on macOS, Windows and Linux, the scheduled night of 12-07 included (run
+  47815612314).
+- A security advisory against a dependency fails `deny` on every pull request the day it is
+  published; serde_json's two (RUSTSEC-2026-0649, -0650) were fixed the same morning, with the
+  workspace's minimum raised so no lock file can go back (#930).
 
 
-### Consistency (core 9)
+### Consistency (core 9.5)
 
 - Lichess's answers are read as records (#910, #916: 81 field picks out of a `Value` → 0 outside
   tests), and so are the store's documents and rows (#923: 69 → 17, the rest open shapes passed
@@ -175,3 +179,5 @@ counts them.
 | #923 The store's documents read as records (69 → 17); one copy of the decode helpers | Consistency (core) |
 | #924 The five modules still over 1,250 lines split | Modularity (app) |
 | #929 The domain's stored documents, challenge events, puzzles and schedules read as records (160 → 68) | Consistency (core) |
+| #892 The Puzzles page tested in its own crate (56% → 91.36% of its lines) | Testability (app) |
+| #930 serde_json 1.0.157 for two advisories, its minimum raised | Build (security) |
