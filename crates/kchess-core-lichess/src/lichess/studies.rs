@@ -5,7 +5,11 @@
 //! Every cloud call runs through `Lichess::as_account`, so a missing or refused login answers
 //! `Reply::NeedsReconnect` instead of failing. A failed mutation is never retried.
 
+use serde::Deserialize;
+use serde::de::IgnoredAny;
 use serde_json::Value;
+
+use super::decode::{Loose, Object, object, present};
 
 use super::accounts::{Lichess, Reply, path_segment};
 use super::client::{Lane, TextLimit};
@@ -47,36 +51,64 @@ pub async fn lichess_studies(
         .await
 }
 
-/// A study's metadata line, when it has a valid id and name (`metadata` of the schema).
-fn study_metadata(raw: &Value) -> Option<LichessStudy> {
-    let id = raw.get("id").and_then(Value::as_str);
-    let name = raw.get("name").and_then(Value::as_str);
-    let optional_number = |key: &str| -> Option<Option<i64>> {
-        match raw.get(key) {
-            None => Some(None),
-            Some(value) => value.as_i64().map(Some).or_else(|| {
+/// One line of `GET /api/study/by/{username}`: a study's metadata.
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct StudyLine {
+    id: Loose<String>,
+    name: Loose<String>,
+    /// Absent is no time; present, it must be a whole number (null is not).
+    #[serde(deserialize_with = "present")]
+    created_at: Option<Loose<Whole>>,
+    #[serde(deserialize_with = "present")]
+    updated_at: Option<Loose<Whole>>,
+}
+
+/// A whole number, sent as an integer or as a number with no fraction.
+struct Whole(i64);
+
+impl<'de> Deserialize<'de> for Whole {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = Value::deserialize(deserializer)?;
+        value
+            .as_i64()
+            .or_else(|| {
                 value
                     .as_f64()
                     .filter(|n| n.fract() == 0.0)
-                    .map(|n| Some(n as i64))
-            }),
+                    .map(|n| n as i64)
+            })
+            .map(Whole)
+            .ok_or_else(|| serde::de::Error::custom("not a whole number"))
+    }
+}
+
+/// A study's metadata line, when it has a valid id and name (`metadata` of the schema).
+fn study_metadata(raw: &Value) -> Option<LichessStudy> {
+    let raw: StudyLine = object(raw)?;
+    // Absent: no time; present but not a whole number: not a study.
+    let optional_number = |time: Option<Loose<Whole>>| -> Option<Option<i64>> {
+        match time {
+            None => Some(None),
+            Some(Loose(whole)) => whole.map(|Whole(n)| Some(n)),
         }
     };
-    let (Some(id), Some(name)) = (id, name) else {
+    let (Some(id), Some(name)) = (raw.id.0, raw.name.0) else {
         return None;
     };
-    let valid = super::is_lichess_id(id) && js::utf16_len(name) <= 200;
-    let (Some(created), Some(updated)) =
-        (optional_number("createdAt"), optional_number("updatedAt"))
-    else {
+    let valid = super::is_lichess_id(&id) && js::utf16_len(&name) <= 200;
+    let (Some(created), Some(updated)) = (
+        optional_number(raw.created_at),
+        optional_number(raw.updated_at),
+    ) else {
         return None;
     };
     if !valid {
         return None;
     }
     Some(LichessStudy {
-        id: id.to_string(),
-        name: name.to_string(),
+        id,
+        name,
         updated_at: updated.or(created).unwrap_or(0),
     })
 }
@@ -352,7 +384,7 @@ pub async fn export_to_lichess_study(
         .as_account(account, UsageKind::Study, |auth| async move {
             let mut id = study_id.to_string();
             if id.is_empty() {
-                let created: Value = lichess
+                let created: Object<CreatedStudy> = lichess
                     .client()
                     .post("/api/study", &auth)
                     .form(&[
@@ -367,14 +399,13 @@ pub async fn export_to_lichess_study(
                     .read_json()
                     .await?;
                 id = created
-                    .get("id")
-                    .and_then(Value::as_str)
+                    .0
+                    .and_then(|created| created.id.0)
                     .filter(|id| !id.is_empty())
-                    .map(str::to_string)
                     .ok_or_else(|| CoreError::new("Lichess did not create the study."))?;
             }
             let path = format!("/api/study/{}/import-pgn", path_segment(&id));
-            let imported: Value = lichess
+            let imported: Object<Imported> = lichess
                 .client()
                 .post(&path, &auth)
                 .form(&[("pgn", pgn), ("name", name)])
@@ -386,12 +417,27 @@ pub async fn export_to_lichess_study(
         .await
 }
 
+/// `POST /api/study`'s answer: the new study's id.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct CreatedStudy {
+    id: Loose<String>,
+}
+
+/// `POST /api/study/{id}/import-pgn`'s answer: the chapters it added (only counted).
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Imported {
+    chapters: Loose<Vec<IgnoredAny>>,
+}
+
 /// Lichess reported a chapter for each of `games` it was sent: a full study answers success yet
 /// adds none.
-fn imported_all(imported: &Value, games: usize) -> CoreResult<()> {
+fn imported_all(imported: &Object<Imported>, games: usize) -> CoreResult<()> {
     let added = imported
-        .get("chapters")
-        .and_then(Value::as_array)
+        .0
+        .as_ref()
+        .and_then(|imported| imported.chapters.0.as_ref())
         .map_or(0, Vec::len);
     if added == 0 {
         return Err(CoreError::new(format!(
@@ -552,7 +598,7 @@ pub async fn sync_lichess_study(
                     .unwrap_or("New chapter")
                     .to_string();
                 let path = format!("/api/study/{}/import-pgn", path_segment(&request.study_id));
-                let imported: Value = lichess
+                let imported: Object<Imported> = lichess
                     .client()
                     .post(&path, &auth)
                     .form(&[("pgn", game.pgn.as_str()), ("name", name.as_str())])
@@ -851,6 +897,140 @@ mod tests {
         let undated = study_metadata(&serde_json::json!({ "id": "Study002", "name": "Undated" }))
             .expect("a record without timestamps");
         assert_eq!(undated.updated_at, 0);
+    }
+
+    /// The reader this replaced, which picked each field from the JSON.
+    fn by_value(raw: &Value) -> Option<(String, String, i64)> {
+        let id = raw.get("id").and_then(Value::as_str);
+        let name = raw.get("name").and_then(Value::as_str);
+        let optional_number = |key: &str| -> Option<Option<i64>> {
+            match raw.get(key) {
+                None => Some(None),
+                Some(value) => value.as_i64().map(Some).or_else(|| {
+                    value
+                        .as_f64()
+                        .filter(|n| n.fract() == 0.0)
+                        .map(|n| Some(n as i64))
+                }),
+            }
+        };
+        let (Some(id), Some(name)) = (id, name) else {
+            return None;
+        };
+        let valid = super::super::is_lichess_id(id) && js::utf16_len(name) <= 200;
+        let (Some(created), Some(updated)) =
+            (optional_number("createdAt"), optional_number("updatedAt"))
+        else {
+            return None;
+        };
+        valid.then(|| (id.into(), name.into(), updated.or(created).unwrap_or(0)))
+    }
+
+    /// A study line missing a field, or with one of another shape, is kept or dropped as before.
+    #[test]
+    fn study_lines_keep_their_fallbacks() {
+        use serde_json::json;
+        // A line of `/api/study/by/{username}` as Lichess sends it.
+        let recorded = json!({
+            "id": "Kn5Abc12", "name": "Sicilian lines", "createdAt": 1_700_000_000_000_i64,
+            "updatedAt": 1_710_000_000_000_i64, "members": { "alice": { "role": "w" } }
+        });
+        let mut cases = vec![
+            recorded.clone(),
+            json!({}),
+            json!(null),
+            json!(["Kn5Abc12", "x"]),
+        ];
+        let odd = [
+            json!(null),
+            json!(7),
+            json!(-3),
+            json!(2.5),
+            json!(3.0),
+            json!(1e19),
+            json!(u64::MAX),
+            json!("1"),
+            json!("Kn5Abc12"),
+            json!("x".repeat(201)),
+            json!([]),
+            json!({}),
+        ];
+        for key in ["id", "name", "createdAt", "updatedAt"] {
+            let mut missing = recorded.clone();
+            missing.as_object_mut().unwrap().remove(key);
+            cases.push(missing);
+            for value in &odd {
+                let mut changed = recorded.clone();
+                changed[key] = value.clone();
+                cases.push(changed);
+            }
+        }
+        for case in &cases {
+            let read = study_metadata(case).map(|study| (study.id, study.name, study.updated_at));
+            assert_eq!(read, by_value(case), "{case}");
+        }
+        assert_eq!(
+            study_metadata(&recorded).map(|study| study.updated_at),
+            Some(1_710_000_000_000)
+        );
+        // Present but null is not a time: the line is dropped. Absent, the other time is used.
+        let mut created_only = recorded.clone();
+        created_only.as_object_mut().unwrap().remove("updatedAt");
+        assert_eq!(
+            study_metadata(&created_only).map(|study| study.updated_at),
+            Some(1_700_000_000_000)
+        );
+        let mut null_time = recorded;
+        null_time["updatedAt"] = json!(null);
+        assert!(study_metadata(&null_time).is_none());
+    }
+
+    /// An import answer's chapters are counted; missing or of another shape, there are none.
+    #[test]
+    fn imported_chapters_are_counted() {
+        use serde_json::json;
+        let imported = |raw: Value| {
+            let raw: Object<Imported> = serde_json::from_value(raw).unwrap();
+            imported_all(&raw, 2).map_err(|cause| cause.message)
+        };
+        let none = "Lichess added no chapters. A study holds at most 64 chapters.";
+        for raw in [
+            json!({}),
+            json!({ "chapters": null }),
+            json!({ "chapters": {} }),
+            json!({ "chapters": "two" }),
+            json!([{ "chapters": [1, 2] }]),
+            json!(null),
+        ] {
+            assert_eq!(imported(raw.clone()), Err(none.into()), "{raw}");
+        }
+        assert_eq!(
+            imported(json!({ "chapters": [{ "id": "a" }] })),
+            Err("Lichess added only 1 of 2 chapters. A study holds at most 64 chapters.".into())
+        );
+        assert_eq!(
+            imported(json!({ "chapters": [{ "id": "a", "name": "One" }, 7] })),
+            Ok(())
+        );
+        let created = |raw: Value| {
+            serde_json::from_value::<Object<CreatedStudy>>(raw)
+                .unwrap()
+                .0
+                .and_then(|created| created.id.0)
+                .filter(|id| !id.is_empty())
+        };
+        assert_eq!(
+            created(json!({ "id": "NewStudy1", "name": "x" })).as_deref(),
+            Some("NewStudy1")
+        );
+        for raw in [
+            json!({}),
+            json!({ "id": "" }),
+            json!({ "id": 7 }),
+            json!(["NewStudy1"]),
+        ] {
+            assert_eq!(created(raw.clone()), None, "{raw}");
+        }
     }
 }
 

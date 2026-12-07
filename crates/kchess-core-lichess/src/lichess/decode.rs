@@ -63,6 +63,29 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Loose<T> {
     }
 }
 
+/// A JSON object read as `T`, and None for anything else, never an error. Serde would also read
+/// a struct from an array, its fields in order, where indexing an array by key finds nothing:
+/// a record that replaces `value["key"]` reads only an object, as that did.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Object<T>(pub Option<T>);
+
+impl<T> Default for Object<T> {
+    fn default() -> Self {
+        Object(None)
+    }
+}
+
+impl<'de, T: DeserializeOwned> Deserialize<'de> for Object<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Value::deserialize(deserializer).map(|value| Object(object(&value)))
+    }
+}
+
+/// `value` read as `T` when it is a JSON object (see [`Object`]).
+pub(crate) fn object<T: DeserializeOwned>(value: &Value) -> Option<T> {
+    value.is_object().then(|| read(value)).flatten()
+}
+
 /// A list whose entries are read one by one: absent or of another shape, it is empty, and an
 /// entry that does not read is skipped by [`each`].
 pub(crate) type List<T> = Loose<Vec<Loose<T>>>;
@@ -143,6 +166,29 @@ mod tests {
             |value| read::<Shape>(&json!({ "name": "a", "at": 0, "any": value })).map(|s| s.any);
         assert_eq!(any(json!(7)), Some(Loose(Some(7))));
         assert_eq!(any(json!("7")), Some(Loose(None)));
+    }
+
+    #[test]
+    fn an_object_reads_only_from_an_object() {
+        #[derive(Debug, Default, Deserialize, PartialEq)]
+        #[serde(default)]
+        struct Named {
+            id: Loose<String>,
+        }
+        let named = |value| read::<Object<Named>>(&value).map(|named| named.0);
+        assert_eq!(
+            named(json!({ "id": "a" })),
+            Some(Some(Named {
+                id: Loose(Some("a".into()))
+            }))
+        );
+        assert_eq!(named(json!({})), Some(Some(Named::default())));
+        // Serde would read `["a"]` as `{ "id": "a" }`; `value["id"]` found nothing in it.
+        assert!(read::<Named>(&json!(["a"])).is_some());
+        for other in [json!(["a"]), json!(null), json!("a"), json!(1)] {
+            assert_eq!(named(other.clone()), Some(None), "{other}");
+            assert_eq!(object::<Named>(&other), None, "{other}");
+        }
     }
 
     #[test]
