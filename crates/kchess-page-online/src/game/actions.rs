@@ -1,0 +1,345 @@
+//! The game's actions: Quick Pick's live actions, the row under the moves, and analysing the
+//! game once it is over.
+
+use super::*;
+
+/// What the live game's buttons do, for Quick Pick to offer the same.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum LiveAction {
+    Berserk,
+    Takeback,
+    OfferDraw,
+    /// Fifteen seconds on the opponent's clock.
+    AddTime,
+    Resign,
+    Abort,
+    Rematch,
+    NewOpponent,
+    Analyse,
+    NewGame,
+    CancelSeek,
+    Flip,
+}
+
+/// The actions the game's buttons allow now: while it is sought, played, or once it is over.
+pub(crate) fn live_actions(online: &OnlineState) -> Vec<LiveAction> {
+    match online.phase {
+        Phase::Playing => playing_actions(online),
+        Phase::Seeking => vec![LiveAction::CancelSeek],
+        Phase::Finished => {
+            let model = online.model();
+            let mut actions = Vec::new();
+            let tournament = !model.online_tournament.is_empty();
+            // A rematch on its way is not sent twice: its button shows it loading meanwhile.
+            if model.last_game.is_some() && !tournament && !online.busy {
+                actions.push(LiveAction::Rematch);
+                if online.new_opponent_form().is_some() {
+                    actions.push(LiveAction::NewOpponent);
+                }
+            }
+            actions.push(LiveAction::Analyse);
+            actions.extend([LiveAction::NewGame, LiveAction::Flip]);
+            actions
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn playing_actions(online: &OnlineState) -> Vec<LiveAction> {
+    let model = online.model();
+    // Before each side has moved the game is aborted, not resigned.
+    let started = view::sans(online.setup(), &online.moves()).len() >= 2;
+    let berserk = !model.online_tournament.is_empty()
+        && model.online_clock_config.is_some()
+        && !model.berserked
+        && model.own_moves() == 0;
+    let mut actions = Vec::new();
+    if berserk {
+        actions.push(LiveAction::Berserk);
+    }
+    if started && model.takeback_offer == Offer::None {
+        actions.push(LiveAction::Takeback);
+    }
+    if started && model.draw_offer == Offer::None {
+        actions.push(LiveAction::OfferDraw);
+    }
+    // Time is given only on a running clock, to a player (Lichess's computer takes none), and not
+    // in an arena, whose clocks are its own.
+    if !online.correspondence()
+        && !model.opponent_id.is_empty()
+        && model.online_clock_config.is_some()
+        && model.online_tournament.is_empty()
+    {
+        actions.push(LiveAction::AddTime);
+    }
+    actions.push(if started {
+        LiveAction::Resign
+    } else {
+        LiveAction::Abort
+    });
+    actions.push(LiveAction::Flip);
+    actions
+}
+
+/// Run an action as its button does, if the game still allows it; resigning asks first.
+pub(crate) fn run_live_action(action: LiveAction, window: &mut Window, cx: &mut App) {
+    let online = crate::state::handle(cx);
+    if !live_actions(online.read(cx)).contains(&action) {
+        return;
+    }
+    let name = match action {
+        LiveAction::Resign => return ask_resign(window, cx),
+        LiveAction::Analyse => return analyse(window, cx),
+        LiveAction::Rematch => return online.update(cx, |online, cx| online.rematch(cx)),
+        LiveAction::NewOpponent => {
+            return online.update(cx, |online, cx| online.new_opponent(cx));
+        }
+        LiveAction::NewGame | LiveAction::CancelSeek => {
+            return online.update(cx, |online, cx| online.stop(cx));
+        }
+        LiveAction::Flip => return flip(cx),
+        LiveAction::Berserk => OnlineAction::Berserk,
+        LiveAction::Takeback => OnlineAction::Takeback,
+        LiveAction::OfferDraw => OnlineAction::OfferDraw,
+        LiveAction::AddTime => OnlineAction::AddTime,
+        LiveAction::Abort => OnlineAction::Abort,
+    };
+    online.update(cx, |online, cx| online.action(name, cx));
+}
+
+/// The board turned round, as its button does.
+pub(super) fn flip(cx: &mut App) {
+    crate::state::handle(cx).update(cx, |online, cx| {
+        online.flipped = !online.flipped;
+        cx.notify();
+    });
+}
+
+fn ask_resign(window: &mut Window, cx: &mut App) {
+    crate::widgets::confirm_danger(
+        window,
+        cx,
+        "Resign this game?",
+        "Your opponent will be awarded the win",
+        "Resign",
+        |_, cx| {
+            crate::state::handle(cx)
+                .update(cx, |online, cx| online.action(OnlineAction::Resign, cx));
+        },
+    );
+}
+
+/// One of the game's actions under the moves: they share the row, each at least wide enough
+/// for its label, and wrap evenly when the panel is narrow.
+fn action_button(id: &'static str) -> Button {
+    // gpui-lints: allow(unnamed_button) each caller gives it its label
+    Button::new(id).flex_1().min_w(px(120.))
+}
+
+impl OnlinePage {
+    /// The row under the moves: a live game's Berserk, Takeback, Offer draw and Resign or Abort;
+    /// a finished one's Rematch, New opponent, Analyse, Export, Tournament and New game. Sharing
+    /// the row equally, as the computer's do, wrapping evenly in a narrow panel.
+    pub(super) fn actions(&self, online: &OnlineState, model: &Model, cx: &App) -> Div {
+        let playing = online.phase == Phase::Playing;
+        let finished = online.phase == Phase::Finished;
+        let live = live_actions(online);
+        let tournament = model.online_tournament.clone();
+        let last_game = model.last_game.is_some();
+        if playing {
+            live_row(online, &live)
+        } else {
+            let export = finished.then(|| self.game_export(online, model));
+            h_flex()
+                .flex_wrap()
+                .justify_center()
+                .gap(px(8.))
+                .when(live.contains(&LiveAction::Rematch), |row| {
+                    row.child(
+                        action_button("online-rematch")
+                            .primary()
+                            .icon(icon("repeat"))
+                            .label("Rematch")
+                            .loading(online.busy)
+                            .on_click(|_, _, cx| {
+                                crate::state::handle(cx).update(cx, |online, cx| online.rematch(cx))
+                            }),
+                    )
+                })
+                .when(live.contains(&LiveAction::NewOpponent), |row| {
+                    row.child(
+                        action_button("online-new-opponent")
+                            .outline()
+                            .icon(icon("users"))
+                            .label("New opponent")
+                            .on_click(|_, _, cx| {
+                                crate::state::handle(cx)
+                                    .update(cx, |online, cx| online.new_opponent(cx))
+                            }),
+                    )
+                })
+                .when(live.contains(&LiveAction::Analyse), |row| {
+                    row.child(
+                        action_button("online-analyse")
+                            .outline()
+                            .icon(icon("microscope"))
+                            .label("Analyse")
+                            .on_click(|_, window, cx| analyse(window, cx)),
+                    )
+                })
+                .children(export.map(|export| {
+                    crate::export::export_menu(
+                        "online-export",
+                        &self.exporter,
+                        export,
+                        Anchor::BottomLeft,
+                        true,
+                        cx,
+                    )
+                }))
+                .when(finished && !tournament.is_empty(), |row| {
+                    let tournament = tournament.clone();
+                    row.child(
+                        action_button("online-tournament")
+                            .outline()
+                            .icon(icon("trophy"))
+                            .label("Tournament")
+                            .on_click(move |_, window, cx| {
+                                follow(Link::TournamentById(tournament.clone()), window, cx)
+                            }),
+                    )
+                })
+                .child(
+                    action_button("online-new")
+                        .when(last_game, |button| button.outline())
+                        .when(!last_game, |button| button.primary())
+                        .icon(icon("plus"))
+                        .label("New game")
+                        .on_click(|_, _, cx| {
+                            crate::state::handle(cx).update(cx, |online, cx| online.stop(cx))
+                        }),
+                )
+        }
+    }
+
+    fn game_export(&self, online: &OnlineState, model: &Model) -> PlayedGame {
+        let setup = online.setup();
+        let me = online.account().to_string();
+        let opponent = model.online_opponent.clone();
+        let (white, black) = if online.color() == Color::White {
+            (me, opponent)
+        } else {
+            (opponent, me)
+        };
+        PlayedGame {
+            ply: Some(online.ply()),
+            result: model.online_result.and_then(GameResult::outcome),
+            player: Some(online.color()),
+            lichess_id: Some(online.id().to_string()).filter(|id| !id.is_empty()),
+            account: Some(model.online_account.clone()),
+            ..PlayedGame::new(
+                setup.clone(),
+                online.moves(),
+                online.orientation(),
+                white,
+                black,
+            )
+        }
+    }
+}
+
+/// The finished game on the analysis board, at the move looked at, reviewed (`analyse`).
+fn analyse(window: &mut Window, cx: &mut App) {
+    let online = crate::state::handle(cx).read(cx);
+    let model = online.model();
+    let color = online.color();
+    let opponent = model.online_opponent.as_str();
+    let (white, black) = if color == Color::White {
+        ("You", opponent)
+    } else {
+        (opponent, "You")
+    };
+    let game = PlayedGame {
+        ply: Some(online.ply()),
+        player: Some(color),
+        lichess_id: Some(model.online_id.clone()),
+        account: Some(model.online_account.clone()),
+        ..PlayedGame::new(online.setup().clone(), online.moves(), color, white, black)
+    };
+    kchess_ui_board::analysis::open(
+        kchess_ui_board::analysis::Open::Played { game, review: true },
+        window,
+        cx,
+    );
+}
+
+/// A live game's Berserk, Takeback, Offer draw, +15 seconds, Resign or Abort, and Close game.
+fn live_row(online: &OnlineState, live: &[LiveAction]) -> Div {
+    h_flex()
+        .flex_wrap()
+        .justify_center()
+        .gap(px(8.))
+        .when(live.contains(&LiveAction::Berserk), |row| {
+            row.child(
+                action_button("online-berserk")
+                    .warning()
+                    .icon(icon("flame"))
+                    .label("Berserk")
+                    .on_click(action(OnlineAction::Berserk)),
+            )
+        })
+        // Takeback and Offer draw keep their places, off while they cannot be asked
+        // (before the second move, or with an offer waiting above): leaving the row,
+        // they let Resign slide under the pointer that had just offered a draw.
+        .child(
+            action_button("online-takeback")
+                .outline()
+                .icon(icon("undo-2"))
+                .label("Takeback")
+                .disabled(!live.contains(&LiveAction::Takeback))
+                .on_click(action(OnlineAction::Takeback)),
+        )
+        .child(
+            action_button("online-draw")
+                .outline()
+                .icon(icon("handshake"))
+                .label("Offer draw")
+                .disabled(!live.contains(&LiveAction::OfferDraw))
+                .on_click(action(OnlineAction::OfferDraw)),
+        )
+        .when(live.contains(&LiveAction::AddTime), |row| {
+            row.child(
+                action_button("online-add-time")
+                    .outline()
+                    .icon(icon("timer"))
+                    .label("+15 seconds")
+                    .on_click(action(OnlineAction::AddTime)),
+            )
+        })
+        .child(if live.contains(&LiveAction::Resign) {
+            action_button("online-resign")
+                .outline()
+                .danger()
+                .icon(icon("flag"))
+                .label("Resign")
+                .on_click(|_, window, cx| ask_resign(window, cx))
+        } else {
+            action_button("online-abort")
+                .outline()
+                .danger()
+                .icon(icon("ban"))
+                .label("Abort")
+                .on_click(action(OnlineAction::Abort))
+        })
+        .when(online.correspondence(), |row| {
+            row.child(
+                action_button("online-close")
+                    .ghost()
+                    .icon(icon("x"))
+                    .label("Close game")
+                    .on_click(|_, _, cx| {
+                        crate::state::handle(cx).update(cx, |online, cx| online.stop(cx))
+                    }),
+            )
+        })
+}
