@@ -90,8 +90,8 @@ impl PlayersPage {
         cx.notify();
         let player = cx
             .global::<AppCore>()
-            .request(calls::ChesscomPlayer { username });
-        cx.spawn_in(window, async move |this, cx| {
+            .lookup(calls::ChesscomPlayer { username });
+        let task = cx.spawn_in(window, async move |this, cx| {
             let found = player.await;
             this.update_in(cx, |this, window, cx| {
                 if !this.profile_loading.settle(turn, "players", &found) {
@@ -104,8 +104,8 @@ impl PlayersPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.profile_loading.hold(task);
     }
 
     fn found_chesscom(

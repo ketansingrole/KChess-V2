@@ -117,8 +117,8 @@ impl WatchPage {
         let epoch = self.epoch.current();
         let call = cx
             .global::<AppCore>()
-            .request(calls::BroadcastTour { id: LichessId(id) });
-        cx.spawn_in(window, async move |this, cx| {
+            .lookup(calls::BroadcastTour { id: LichessId(id) });
+        let task = cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
             this.update_in(cx, |this, window, cx| {
                 if !this.epoch.is_current(epoch) {
@@ -168,8 +168,8 @@ impl WatchPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.epoch.hold(task);
     }
 
     /// A round's live feed; `game` stays selected once its board arrives.

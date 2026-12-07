@@ -397,7 +397,7 @@ impl WatchPage {
             self.games.more_load.stop();
             return;
         }
-        let request = cx.global::<AppCore>().request(calls::TvChannelGames {
+        let request = cx.global::<AppCore>().lookup(calls::TvChannelGames {
             channel: TvChannelKey(channel.to_string()),
         });
         self.games.more_load.load(
@@ -419,7 +419,7 @@ impl WatchPage {
     /* ── Streamers ── */
 
     pub(super) fn load_streamers(&mut self, cx: &mut Context<Self>) {
-        let request = cx.global::<AppCore>().request(calls::LiveStreamers {});
+        let request = cx.global::<AppCore>().lookup(calls::LiveStreamers {});
         self.games.streamers_load.load(
             cx,
             "watch",
@@ -432,7 +432,7 @@ impl WatchPage {
     /* ── Simuls ── */
 
     pub(super) fn load_simuls(&mut self, cx: &mut Context<Self>) {
-        let request = cx.global::<AppCore>().request(calls::CurrentSimuls {});
+        let request = cx.global::<AppCore>().lookup(calls::CurrentSimuls {});
         self.games.simuls_load.load(
             cx,
             "watch",
@@ -466,10 +466,10 @@ impl WatchPage {
         self.error = None;
         let turn = self.games.player_lookup.start();
         let name = name.to_string();
-        let found = cx.global::<AppCore>().request(calls::CurrentGame {
+        let found = cx.global::<AppCore>().lookup(calls::CurrentGame {
             username: Username(name.clone()),
         });
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let answer = found.await;
             this.update(cx, |this, cx| {
                 if !this.games.player_lookup.is_current(turn) {
@@ -485,8 +485,8 @@ impl WatchPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.games.player_lookup.hold(task);
     }
 
     /// A lookup of a player's game no longer leads anywhere: something else is watched.

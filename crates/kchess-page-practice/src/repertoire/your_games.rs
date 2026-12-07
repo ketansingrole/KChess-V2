@@ -112,12 +112,12 @@ impl YourGamesCheck {
             std::pin::Pin<Box<dyn Future<Output = Result<GameDbRepertoireGames, CoreError>>>>;
         let core = cx.global::<AppCore>();
         let request: Answer = match &whose {
-            Whose::Yours => Box::pin(core.request(calls::GameDbRepertoireGames {
+            Whose::Yours => Box::pin(core.lookup(calls::GameDbRepertoireGames {
                 steps: sent,
                 color: Side(color),
             })),
             Whose::Player { database, .. } => {
-                Box::pin(core.request(calls::GameDbRepertoirePlayer {
+                Box::pin(core.lookup(calls::GameDbRepertoirePlayer {
                     steps: sent,
                     color: Side(color),
                     database: DatabaseId(database.clone()),

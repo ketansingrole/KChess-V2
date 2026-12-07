@@ -53,6 +53,8 @@ pub struct Accounts {
     /// core joins a second sync of the same account to the running one.
     syncs: usize,
     reads: Reads,
+    /// The latest `refresh`'s wait for its answers: the next refresh drops it, which cancels it.
+    refreshing: Option<gpui_kit::Task<()>>,
     /// The `usage` reads, a sync's among them, which reads it as it ends outside `reads`: the
     /// core answers each on its own threads, so only the latest one's answer is shown. A sync's
     /// read arriving after a later one (another window's sync, Sync all's Chess.com one) showed
@@ -91,6 +93,7 @@ pub fn init(cx: &mut App) {
         busy: false,
         syncs: 0,
         reads: Reads::default(),
+        refreshing: None,
         usage_reads: Epoch::default(),
         login_reads: Epoch::default(),
         kid_writes: HashMap::new(),

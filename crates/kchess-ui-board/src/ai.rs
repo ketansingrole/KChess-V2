@@ -80,8 +80,8 @@ impl Ai {
 
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         let turn = self.reads.start();
-        let read = cx.global::<AppCore>().request(calls::AiStatus {});
-        cx.spawn(async move |this, cx| {
+        let read = cx.global::<AppCore>().lookup(calls::AiStatus {});
+        let task = cx.spawn(async move |this, cx| {
             let Some(status) = read.await.warn_on_err() else {
                 return;
             };
@@ -91,14 +91,14 @@ impl Ai {
                 }
             })
             .ok();
-        })
-        .detach();
+        });
+        self.reads.hold(task);
     }
 
     fn load_models(&mut self, cx: &mut Context<Self>) {
         let turn = self.model_reads.start();
-        let read = cx.global::<AppCore>().request(calls::AiModels {});
-        cx.spawn(async move |this, cx| {
+        let read = cx.global::<AppCore>().lookup(calls::AiModels {});
+        let task = cx.spawn(async move |this, cx| {
             let Some(answer) = read.await.warn_on_err() else {
                 return;
             };
@@ -117,8 +117,8 @@ impl Ai {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.model_reads.hold(task);
     }
 
     /// Signs in through the browser. The first time, says what it means for the plan.
@@ -243,8 +243,8 @@ impl Explainer {
         self.request = Some(request.clone());
         self.phase = Some(Phase::Asking);
         cx.notify();
-        let answer = cx.global::<AppCore>().request(calls::AiExplain { request });
-        cx.spawn(async move |this, cx| {
+        let answer = cx.global::<AppCore>().lookup(calls::AiExplain { request });
+        let task = cx.spawn(async move |this, cx| {
             let result = answer.await;
             this.update(cx, |this, cx| {
                 if !this.asked.is_current(asked) {
@@ -264,8 +264,8 @@ impl Explainer {
                 handle(cx).update(cx, |ai, cx| ai.refresh(cx));
             })
             .ok();
-        })
-        .detach();
+        });
+        self.asked.hold(task);
     }
 }
 

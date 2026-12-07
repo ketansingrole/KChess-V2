@@ -64,7 +64,7 @@ impl OpeningReport {
         };
         let request = cx
             .global::<AppCore>()
-            .request(calls::GameDbOpeningReport { fen: Fen(fen) });
+            .lookup(calls::GameDbOpeningReport { fen: Fen(fen) });
         this.loading.load(
             cx,
             "analysis",

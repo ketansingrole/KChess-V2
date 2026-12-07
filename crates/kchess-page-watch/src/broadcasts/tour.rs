@@ -93,7 +93,7 @@ impl WatchPage {
                 cx,
                 "watch",
                 |this: &mut WatchPage| &mut this.broadcasts.tabs.reads,
-                core.request(calls::BroadcastPlayers { tour_id: id }),
+                core.lookup(calls::BroadcastPlayers { tour_id: id }),
                 |this, answer, _| {
                     if let Ok(players) = answer {
                         this.broadcasts.tabs.players = Some(players);
@@ -104,7 +104,7 @@ impl WatchPage {
                 cx,
                 "watch",
                 |this: &mut WatchPage| &mut this.broadcasts.tabs.reads,
-                core.request(calls::BroadcastTeams { tour_id: id }),
+                core.lookup(calls::BroadcastTeams { tour_id: id }),
                 |this, answer, _| {
                     if let Ok(teams) = answer {
                         this.broadcasts.tabs.teams = Some(teams);
@@ -120,7 +120,7 @@ impl WatchPage {
         let Some(tour) = self.broadcasts.tour.as_ref() else {
             return;
         };
-        let call = cx.global::<AppCore>().request(calls::BroadcastPlayerGames {
+        let call = cx.global::<AppCore>().lookup(calls::BroadcastPlayerGames {
             tour_id: LichessId(tour.id.clone()),
             player: BroadcastPlayerId(player),
         });
