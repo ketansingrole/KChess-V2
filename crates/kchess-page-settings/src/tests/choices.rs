@@ -1,0 +1,311 @@
+//! The settings themselves: choices in each category, switches that depend on another, the
+//! computer levels, saving through the core and opening again as saved, the search's revealed
+//! row, ChatGPT, and the updater's switches.
+
+use std::sync::{Arc, Mutex};
+
+use gpui_kit::AppContext as _;
+use kchess_contracts::calls;
+use kchess_contracts::types::{
+    AiConnection, AiEffort, AiModel, AiModelList, CloseAction, CoordinateMode, PieceAnimation,
+};
+
+use super::{Section, Settings, open, open_with};
+use crate::SettingsPage;
+
+/// The computer levels keep the ladder's order; the last one left cannot be turned off.
+#[gpui_kit::test]
+fn computer_levels_keep_their_order_and_one_at_least(cx: &mut gpui_kit::TestAppContext) {
+    let mut settings = open(cx);
+    settings.show(Section::Gameplay);
+    let labels: Vec<String> = kchess_domain::training::engine_levels::ladder()
+        .iter()
+        .map(|rung| rung.label.clone())
+        .collect();
+    let id = |label: &str| format!("level-{label}");
+    let chosen = settings.settings().core.engine_levels;
+    assert!(chosen.len() > 1, "a new profile offers several levels");
+    // Turn every level off but the last: it cannot be turned off.
+    for label in &labels[..labels.len() - 1] {
+        if settings.checked(id(label)) == Some(true) {
+            settings.click(id(label));
+        }
+    }
+    let last = id(&labels[labels.len() - 1]);
+    if settings.checked(last.clone()) != Some(true) {
+        settings.click(last.clone());
+        settings.click(id(&labels[0]));
+    }
+    let left = settings.settings().core.engine_levels;
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert!(!settings.enabled(last.clone()), "the one left");
+    // Turned on again, the first comes before it, as on the ladder.
+    settings.click(id(&labels[0]));
+    let both = settings.settings().core.engine_levels;
+    assert_eq!(both.len(), 2);
+    assert_eq!(both[1], left[0], "ladder order: {both:?}");
+    assert!(settings.enabled(last));
+    assert!(settings.shows("reset-engineLevels"));
+    settings.click("reset-engineLevels");
+    assert_eq!(settings.settings().core.engine_levels, chosen);
+}
+
+/// A switch that only means something with another on is disabled while that one is off.
+#[gpui_kit::test]
+fn switches_follow_the_one_they_depend_on(cx: &mut gpui_kit::TestAppContext) {
+    let mut settings = open(cx);
+    settings.show(Section::Gestures);
+    assert!(settings.enabled("swipe-indicator"));
+    settings.click("swipe-navigation");
+    assert!(!settings.enabled("swipe-indicator"));
+
+    settings.show(Section::Notifications);
+    assert!(settings.enabled("notify-opponent"));
+    settings.click("notifications");
+    assert!(!settings.settings().frontend.notifications_enabled);
+    for id in ["notify-active", "notify-opponent", "notify-sound"] {
+        assert!(!settings.enabled(id), "{id}");
+    }
+}
+
+/// Coordinates, animation and notation each change their setting.
+#[gpui_kit::test]
+fn the_boards_look_is_chosen(cx: &mut gpui_kit::TestAppContext) {
+    let mut settings = open(cx);
+    settings.show(Section::Appearance);
+    settings.click(("coordinates", 1usize));
+    settings.click(("animation", 0usize));
+    settings.click(("notation", 1usize));
+    let frontend = settings.settings().frontend;
+    assert_eq!(frontend.coordinates, CoordinateMode::Outside);
+    assert_eq!(frontend.piece_animation, PieceAnimation::None);
+    assert!(frontend.figurine_notation);
+    assert_eq!(settings.selected(("coordinates", 1usize)), Some(true));
+    let set = crate::board::looks::piece_sets()
+        .iter()
+        .map(|set| set.id.clone())
+        .find(|id| *id != frontend.piece_set)
+        .expect("another piece set");
+    settings.click(format!("piece-set-{set}"));
+    assert_eq!(settings.settings().frontend.piece_set, set);
+}
+
+/// The light and dark themes are chosen apart.
+#[gpui_kit::test]
+fn light_and_dark_themes_are_chosen_apart(cx: &mut gpui_kit::TestAppContext) {
+    let mut settings = open(cx);
+    settings.show(Section::Themes);
+    let other = super::theme_list(&[])[1].id.clone();
+    settings.click(format!("dark-theme-{other}"));
+    let frontend = settings.settings().frontend;
+    assert_eq!(frontend.dark_theme, other);
+    assert_ne!(frontend.light_theme, other);
+    assert_eq!(settings.selected(format!("dark-theme-{other}")), Some(true));
+    assert_eq!(
+        settings.selected(format!("light-theme-{other}")),
+        Some(false)
+    );
+}
+
+/// What closing the window does is chosen; the platform's own choice is kept as the default.
+#[gpui_kit::test]
+fn closing_the_window_is_chosen(cx: &mut gpui_kit::TestAppContext) {
+    let mut settings = open(cx);
+    settings.show(Section::Notifications);
+    settings.click(("close-action", 1usize));
+    let quit = settings.settings().frontend.close_action;
+    settings.click(("close-action", 0usize));
+    let background = settings.settings().frontend.close_action;
+    let platform = kchess_ui_app::background::chosen(CloseAction::Default);
+    for (chosen, meant) in [
+        (quit, CloseAction::Quit),
+        (background, CloseAction::Background),
+    ] {
+        if meant == platform {
+            assert_eq!(chosen, CloseAction::Default);
+        } else {
+            assert_eq!(chosen, meant);
+        }
+    }
+}
+
+/// Settings changed elsewhere show in the controls the page keeps: the volume and how often
+/// correspondence games are checked.
+#[gpui_kit::test]
+fn settings_changed_elsewhere_show_in_the_controls(cx: &mut gpui_kit::TestAppContext) {
+    let mut settings = open(cx);
+    settings.show(Section::Online);
+    settings.change(|s| {
+        s.frontend.sound_volume = 0.35;
+        s.core.correspondence_poll = 30.;
+    });
+    let page = settings.page.clone();
+    let (volume, poll) = settings.app.cx().update(|cx| {
+        let page = page.read(cx);
+        (
+            page.volume.read(cx).value().start(),
+            page.poll.read(cx).selected_index(cx).map(|index| index.row),
+        )
+    });
+    assert!((volume - 0.35).abs() < 0.001, "{volume}");
+    assert_eq!(poll, Some(4), "30 min");
+    assert!(settings.shows("reset-correspondencePoll"));
+    settings.show(Section::Sound);
+    assert!(settings.shows("reset-soundVolume"));
+}
+
+/// A setting changed is sent to the core to keep, and Settings opened again shows it.
+#[gpui_kit::test]
+fn a_change_is_saved_through_the_core_and_shown_again(cx: &mut gpui_kit::TestAppContext) {
+    let stored = Arc::new(Mutex::new(None::<kchess_contracts::types::Settings>));
+    let mut settings = open_with(cx, |script| {
+        let (save, read) = (stored.clone(), stored.clone());
+        script
+            .on::<calls::SaveDesktopSettings>(move |call| {
+                *save.lock().unwrap() = Some(call.settings.clone());
+                Ok(call.settings)
+            })
+            .on::<calls::DesktopSettings>(move |_| {
+                Ok(read.lock().unwrap().clone().expect("saved"))
+            });
+    });
+    // The settings as the app keeps them: saved through the core.
+    settings.app.with_window(|_, cx| {
+        let defaults = kchess_contracts::defaults::default_settings().expect("defaults");
+        let themes = kchess_contracts::types::CustomThemeReport {
+            themes: Vec::new(),
+            dir: String::new(),
+            problems: Vec::new(),
+        };
+        kchess_ui_app::settings::init(defaults, Ok(themes), cx);
+    });
+    settings.show(Section::Sound);
+    settings.click("sound");
+    settings.wait(std::time::Duration::from_secs(1));
+    let saved = stored.lock().unwrap().clone().expect("the change saved");
+    assert!(!saved.frontend.sound_enabled);
+
+    assert_eq!(
+        reopened_checked(&mut settings, Section::Sound, "sound"),
+        Some(false)
+    );
+}
+
+/// The page opened again in a window of its own, over the same app, at `section`: whether its
+/// switch `id` is on.
+fn reopened_checked(settings: &mut Settings, section: Section, id: &'static str) -> Option<bool> {
+    let (window, page) = settings.app.with_window(|_, cx| {
+        let (window, page) = gpui_kit::open_window(Default::default(), cx, |window, cx| {
+            cx.new(|cx| SettingsPage::new(window, cx))
+        })
+        .expect("a window");
+        (window, page)
+    });
+    settings
+        .app
+        .cx()
+        .update(|cx| page.update(cx, |page, cx| page.show(section, cx)));
+    settings.app.cx().run_until_parked();
+    settings
+        .app
+        .cx()
+        .update_window(window, |_, window, cx| {
+            use gpui_kit::test::TestWindowExt as _;
+            window.simulate_next_frame(cx);
+            window.render_frame(cx);
+            window.find(id).checked()
+        })
+        .expect("the window")
+}
+
+/// ⌘K opens a category at a row, lit, and the light goes after a moment.
+#[gpui_kit::test]
+fn a_revealed_row_is_lit_then_fades(cx: &mut gpui_kit::TestAppContext) {
+    let mut settings = open(cx);
+    let page = settings.page.clone();
+    settings.app.cx().update(|cx| {
+        page.update(cx, |page, cx| {
+            page.reveal(Section::Gameplay, "Pawn promotion", cx)
+        })
+    });
+    settings.drawn(|_, _| ());
+    assert!(settings.shows("revealed-row"));
+    let revealed = settings.app.cx().update(|cx| page.read(cx).revealed());
+    assert_eq!(revealed, Some("Pawn promotion"));
+    settings.wait(crate::REVEAL_LIT + crate::REVEAL_FADE + std::time::Duration::from_millis(50));
+    assert!(!settings.shows("revealed-row"));
+}
+
+fn chatgpt(connected: bool) -> AiConnection {
+    AiConnection {
+        connected,
+        registered: true,
+        email: connected.then(|| "player@example.org".into()),
+        model: None,
+        effort: AiEffort::Auto,
+        effort_refused: false,
+    }
+}
+
+/// ChatGPT connects, shows its model and effort, and disconnects.
+#[gpui_kit::test]
+fn chatgpt_connects_and_disconnects(cx: &mut gpui_kit::TestAppContext) {
+    let mut settings = open_with(cx, |script| {
+        script
+            .answer::<calls::AiStatus>(chatgpt(false))
+            .answer::<calls::AiConnect>(chatgpt(true))
+            .answer::<calls::AiDisconnect>(chatgpt(false))
+            .answer::<calls::AiModels>(AiModelList::Listed {
+                models: vec![AiModel {
+                    slug: "gpt-5".into(),
+                    name: "GPT-5".into(),
+                }],
+            });
+    });
+    settings.show(Section::Ai);
+    settings.click("ai-connect");
+    assert_eq!(settings.script.count::<calls::AiConnect>(), 1);
+    assert!(!settings.asking(), "registered before: nothing to explain");
+    assert!(settings.shows("ai-disconnect"));
+    assert!(!settings.shows("ai-connect"));
+    let page = settings.page.clone();
+    let model = settings.app.cx().update(|cx| {
+        page.read(cx)
+            .ai_model
+            .read(cx)
+            .selected_index(cx)
+            .map(|index| index.row)
+    });
+    assert_eq!(model, Some(0), "the account's first model");
+    settings.click("ai-disconnect");
+    assert_eq!(settings.script.count::<calls::AiDisconnect>(), 1);
+    assert!(settings.shows("ai-connect"));
+}
+
+/// Where the app updates itself, its switches change their settings.
+#[gpui_kit::test]
+fn the_updaters_switches_change_their_settings(cx: &mut gpui_kit::TestAppContext) {
+    let mut settings = open(cx);
+    settings.app.with_window(|_, cx| {
+        cx.set_global(crate::host::Host {
+            updater: Some(crate::host::Updater {
+                card: |about, _, _, _| about,
+                can_check: |_| true,
+            }),
+            ..Default::default()
+        })
+    });
+    settings.show(Section::Updates);
+    let before = settings.settings().frontend;
+    for id in [
+        "update-auto-check",
+        "update-auto-download",
+        "update-install-on-quit",
+        "update-show-notes",
+    ] {
+        settings.click(id);
+    }
+    let after = settings.settings().frontend;
+    assert_eq!(after.update_auto_check, !before.update_auto_check);
+    assert_ne!(after, before);
+}
