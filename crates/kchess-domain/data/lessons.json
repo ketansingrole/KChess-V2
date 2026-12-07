@@ -1,6 +1,1189 @@
 {
   "courses": [
     {
+      "id": "the-pieces",
+      "group": "The basics",
+      "title": "The Pieces",
+      "subtitle": "How each piece moves",
+      "chapters": [
+        {
+          "id": "bp-rook",
+          "title": "The rook",
+          "steps": [
+            {
+              "fen": "7k/8/8/8/3R4/8/8/6K1 w - - 0 1",
+              "text": "The rook moves in a straight line along its rank or its file, as far as it likes. It cannot jump over other pieces.\n\nIn this course only your pieces move. The kings stand aside and watch.",
+              "shapes": [
+                {
+                  "orig": "d4",
+                  "dest": "d8",
+                  "brush": "green"
+                },
+                {
+                  "orig": "d4",
+                  "dest": "d1",
+                  "brush": "green"
+                },
+                {
+                  "orig": "d4",
+                  "dest": "a4",
+                  "brush": "green"
+                },
+                {
+                  "orig": "d4",
+                  "dest": "h4",
+                  "brush": "green"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "7k/8/8/8/8/8/8/R5K1 w - - 0 1",
+              "text": "Land on each marked square. Every one is a single rook move from the last.",
+              "task": {
+                "kind": "visit",
+                "squares": ["a7", "e7", "e3"],
+                "within": 3
+              }
+            },
+            {
+              "fen": "7k/8/8/p7/P7/8/8/R5K1 w - - 0 1",
+              "text": "Your pawn is stuck behind Black's, and the rook cannot jump over it. Go around.",
+              "task": {
+                "kind": "visit",
+                "squares": ["a6"],
+                "within": 3
+              }
+            }
+          ]
+        },
+        {
+          "id": "bp-bishop",
+          "title": "The bishop",
+          "steps": [
+            {
+              "fen": "7k/8/8/8/4B3/8/8/K7 w - - 0 1",
+              "text": "The bishop moves diagonally, as far as it likes. It never changes colour: this one stands on a light square and will only ever reach light squares.",
+              "shapes": [
+                {
+                  "orig": "e4",
+                  "dest": "a8",
+                  "brush": "green"
+                },
+                {
+                  "orig": "e4",
+                  "dest": "h7",
+                  "brush": "green"
+                },
+                {
+                  "orig": "e4",
+                  "dest": "b1",
+                  "brush": "green"
+                },
+                {
+                  "orig": "e4",
+                  "dest": "h1",
+                  "brush": "green"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "7k/8/8/8/8/8/8/2B4K w - - 0 1",
+              "text": "Land on each marked square. They are all dark, like your bishop's.",
+              "task": {
+                "kind": "visit",
+                "squares": ["d2", "f4", "h6"],
+                "within": 3
+              }
+            },
+            {
+              "fen": "7k/8/8/8/8/8/8/2B2B1K w - - 0 1",
+              "text": "With two bishops, one for each colour, every square can be reached.",
+              "task": {
+                "kind": "visit",
+                "squares": ["d2", "b4", "e2", "d3"],
+                "within": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "bp-queen",
+          "title": "The queen",
+          "steps": [
+            {
+              "fen": "8/8/8/7k/3Q4/8/8/6K1 w - - 0 1",
+              "text": "The queen moves like a rook and a bishop together: along ranks, files and diagonals. It is the strongest piece.",
+              "shapes": [
+                {
+                  "orig": "d4",
+                  "dest": "d8",
+                  "brush": "green"
+                },
+                {
+                  "orig": "d4",
+                  "dest": "a4",
+                  "brush": "green"
+                },
+                {
+                  "orig": "d4",
+                  "dest": "h4",
+                  "brush": "green"
+                },
+                {
+                  "orig": "d4",
+                  "dest": "d1",
+                  "brush": "green"
+                },
+                {
+                  "orig": "d4",
+                  "dest": "a7",
+                  "brush": "green"
+                },
+                {
+                  "orig": "d4",
+                  "dest": "g7",
+                  "brush": "green"
+                },
+                {
+                  "orig": "d4",
+                  "dest": "a1",
+                  "brush": "green"
+                },
+                {
+                  "orig": "d4",
+                  "dest": "g1",
+                  "brush": "green"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "7k/8/8/8/8/8/8/3Q2K1 w - - 0 1",
+              "text": "Land on each marked square.",
+              "task": {
+                "kind": "visit",
+                "squares": ["a4", "e4", "e7", "b7"],
+                "within": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "bp-king",
+          "title": "The king",
+          "steps": [
+            {
+              "fen": "k7/8/8/8/4K3/8/8/8 w - - 0 1",
+              "text": "The king steps one square in any direction. It is the piece the whole game is about, so it may never move to a square where it could be captured.",
+              "shapes": [
+                {
+                  "orig": "e4",
+                  "dest": "e5",
+                  "brush": "green"
+                },
+                {
+                  "orig": "e4",
+                  "dest": "f5",
+                  "brush": "green"
+                },
+                {
+                  "orig": "e4",
+                  "dest": "f4",
+                  "brush": "green"
+                },
+                {
+                  "orig": "e4",
+                  "dest": "f3",
+                  "brush": "green"
+                },
+                {
+                  "orig": "e4",
+                  "dest": "e3",
+                  "brush": "green"
+                },
+                {
+                  "orig": "e4",
+                  "dest": "d3",
+                  "brush": "green"
+                },
+                {
+                  "orig": "e4",
+                  "dest": "d4",
+                  "brush": "green"
+                },
+                {
+                  "orig": "e4",
+                  "dest": "d5",
+                  "brush": "green"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "k7/8/8/8/8/8/8/4K3 w - - 0 1",
+              "text": "Walk the king over the marked squares, one step at a time.",
+              "task": {
+                "kind": "visit",
+                "squares": ["d2", "d3", "e4"],
+                "within": 3
+              }
+            },
+            {
+              "fen": "k7/8/8/1b6/8/8/8/4K3 w - - 0 1",
+              "text": "Black's bishop watches e2 and d3. Your king may not step onto them: find another way to e4.",
+              "shapes": [
+                {
+                  "orig": "b5",
+                  "dest": "e2",
+                  "brush": "red"
+                }
+              ],
+              "task": {
+                "kind": "visit",
+                "squares": ["e4"],
+                "within": 3
+              }
+            }
+          ]
+        },
+        {
+          "id": "bp-knight",
+          "title": "The knight",
+          "steps": [
+            {
+              "fen": "7k/8/8/8/3N4/8/8/K7 w - - 0 1",
+              "text": "The knight jumps in an L: two squares in one direction, then one to the side. It is the only piece that leaps over others, and it always lands on a square of the other colour.",
+              "shapes": [
+                {
+                  "orig": "b3",
+                  "brush": "green"
+                },
+                {
+                  "orig": "b5",
+                  "brush": "green"
+                },
+                {
+                  "orig": "c2",
+                  "brush": "green"
+                },
+                {
+                  "orig": "c6",
+                  "brush": "green"
+                },
+                {
+                  "orig": "e2",
+                  "brush": "green"
+                },
+                {
+                  "orig": "e6",
+                  "brush": "green"
+                },
+                {
+                  "orig": "f3",
+                  "brush": "green"
+                },
+                {
+                  "orig": "f5",
+                  "brush": "green"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+              "text": "Because it jumps, a knight can leave its starting square before a single pawn has moved.",
+              "shapes": [
+                {
+                  "orig": "b1",
+                  "dest": "c3",
+                  "brush": "green"
+                },
+                {
+                  "orig": "g1",
+                  "dest": "f3",
+                  "brush": "green"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "k7/8/8/8/8/8/8/4K1N1 w - - 0 1",
+              "text": "Hop the knight over the marked squares.",
+              "task": {
+                "kind": "visit",
+                "squares": ["e2", "c3", "d5", "f6"],
+                "within": 4
+              }
+            },
+            {
+              "fen": "k7/8/8/8/8/8/8/4K2N w - - 0 1",
+              "text": "A knight in the corner is slow. Bring it to the centre.",
+              "task": {
+                "kind": "visit",
+                "squares": ["e4"],
+                "within": 3
+              }
+            }
+          ]
+        },
+        {
+          "id": "bp-pawn",
+          "title": "The pawn",
+          "steps": [
+            {
+              "fen": "7k/8/8/8/8/8/4P3/K7 w - - 0 1",
+              "text": "A pawn moves straight ahead, one square at a time. From its starting square it may move two. It never moves backwards.",
+              "shapes": [
+                {
+                  "orig": "e2",
+                  "dest": "e4",
+                  "brush": "green"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "7k/8/8/8/8/8/4P3/K7 w - - 0 1",
+              "text": "Push the pawn to the marked square.",
+              "task": {
+                "kind": "visit",
+                "squares": ["e6"],
+                "within": 3
+              }
+            },
+            {
+              "fen": "7k/8/8/8/2n1b3/3P4/8/K7 w - - 0 1",
+              "text": "A pawn captures one square diagonally forward. A piece right in front of it blocks it.",
+              "shapes": [
+                {
+                  "orig": "d3",
+                  "dest": "c4",
+                  "brush": "red"
+                },
+                {
+                  "orig": "d3",
+                  "dest": "e4",
+                  "brush": "red"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "7k/8/8/8/3b4/2n5/3P4/K7 w - - 0 1",
+              "text": "Capture both black pieces with the pawn.",
+              "task": {
+                "kind": "visit",
+                "squares": ["c3", "d4"],
+                "within": 2
+              }
+            },
+            {
+              "fen": "8/4P2k/8/8/8/8/8/K7 w - - 0 1",
+              "text": "A pawn that reaches the last rank becomes a queen, rook, bishop or knight. Promote to a queen and then land on b5.",
+              "task": {
+                "kind": "visit",
+                "squares": ["e8", "b5"],
+                "within": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "the-rules",
+      "group": "The basics",
+      "title": "The Rules",
+      "subtitle": "Capture, check, mate and the special moves",
+      "chapters": [
+        {
+          "id": "br-capture",
+          "title": "Capturing",
+          "steps": [
+            {
+              "fen": "7k/6pp/8/8/3n4/8/8/3Q2K1 w - - 0 1",
+              "text": "To capture, move onto a square held by an enemy piece. The piece leaves the board and yours takes its place. You can never capture your own pieces.",
+              "shapes": [
+                {
+                  "orig": "d1",
+                  "dest": "d4",
+                  "brush": "red"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "7k/6pp/n2b4/8/8/8/3p4/R6K w - - 0 1",
+              "text": "Capture every black piece that is marked.",
+              "task": {
+                "kind": "visit",
+                "squares": ["a6", "d6", "d2"],
+                "within": 3
+              }
+            },
+            {
+              "fen": "7k/6pp/8/4r3/8/5b2/8/4N1K1 w - - 0 1",
+              "text": "Capture the marked pieces with the knight.",
+              "task": {
+                "kind": "visit",
+                "squares": ["f3", "e5"],
+                "within": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "br-check",
+          "title": "Check",
+          "steps": [
+            {
+              "fen": "4k3/8/8/8/8/8/8/1r2K3 w - - 0 1",
+              "text": "A king under attack is in check. The player in check must end it at once, in one of three ways: move the king, block the attack, or capture the attacker.",
+              "shapes": [
+                {
+                  "orig": "b1",
+                  "dest": "e1",
+                  "brush": "red"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "k7/4r3/8/8/8/8/3P1P2/4KR2 w - - 0 1",
+              "text": "The rook checks down the e-file, and nothing can block it or take it. Move the king.",
+              "task": {
+                "kind": "line",
+                "moves": ["e1d1"]
+              }
+            },
+            {
+              "fen": "4k3/8/8/b7/8/8/1PP2P2/4K2R w - - 0 1",
+              "text": "The bishop checks from a5. Block it with the c-pawn: the b-pawn guards it there.",
+              "task": {
+                "kind": "line",
+                "moves": ["c2c3"]
+              }
+            },
+            {
+              "fen": "4k3/8/8/8/8/3n4/2P5/R3K3 w - - 0 1",
+              "text": "A knight's check cannot be blocked, but you can do better than run: capture the knight.",
+              "task": {
+                "kind": "line",
+                "moves": ["c2d3"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "br-mate",
+          "title": "Checkmate",
+          "steps": [
+            {
+              "fen": "R5k1/5ppp/8/8/8/8/8/6K1 b - - 0 1",
+              "text": "Checkmate is a check that cannot be ended: the king cannot move away, the check cannot be blocked and the attacker cannot be taken. Checkmate wins the game.",
+              "shapes": [
+                {
+                  "orig": "a8",
+                  "dest": "g8",
+                  "brush": "red"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1",
+              "text": "Checkmate in one move.",
+              "task": {
+                "kind": "mate",
+                "within": 1
+              }
+            },
+            {
+              "fen": "7k/8/6K1/8/8/8/8/3Q4 w - - 0 1",
+              "text": "Checkmate in one move. The king helps by guarding g7 and h7.",
+              "task": {
+                "kind": "mate",
+                "within": 1
+              }
+            },
+            {
+              "fen": "k7/8/1K6/8/8/8/8/7R w - - 0 1",
+              "text": "Checkmate in one move.",
+              "task": {
+                "kind": "mate",
+                "within": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "br-castling",
+          "title": "Castling",
+          "steps": [
+            {
+              "fen": "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1",
+              "text": "Once a game, a king can castle: it moves two squares toward a rook, and the rook jumps over to the square beside it. It tucks the king away and brings the rook out in one move.\n\nNeither piece may have moved before, nothing may stand between them, and the king may not be in check, pass through check or land in check.",
+              "shapes": [
+                {
+                  "orig": "e1",
+                  "dest": "g1",
+                  "brush": "green"
+                },
+                {
+                  "orig": "h1",
+                  "dest": "f1",
+                  "brush": "green"
+                },
+                {
+                  "orig": "e1",
+                  "dest": "c1",
+                  "brush": "green"
+                },
+                {
+                  "orig": "a1",
+                  "dest": "d1",
+                  "brush": "green"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "r3k2r/pppq1ppp/2npbn2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 1",
+              "text": "Castle kingside: move the king two squares toward the h1 rook.",
+              "task": {
+                "kind": "line",
+                "moves": ["e1h1"]
+              }
+            },
+            {
+              "fen": "r3k2r/pppqbppp/2n1bn2/3pp3/8/2NPBN2/PPPQPPPP/R3KB1R w KQkq - 0 1",
+              "text": "Castle queenside: the king goes to c1 and the rook to d1.",
+              "task": {
+                "kind": "line",
+                "moves": ["e1a1"]
+              }
+            },
+            {
+              "fen": "4k3/8/8/8/2b5/8/8/R3K2R w KQ - 0 1",
+              "text": "The bishop on c4 watches f1, so the king may not castle kingside. Castle the other way.",
+              "shapes": [
+                {
+                  "orig": "c4",
+                  "dest": "f1",
+                  "brush": "red"
+                }
+              ],
+              "task": {
+                "kind": "line",
+                "moves": ["e1a1"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "br-en-passant",
+          "title": "En passant",
+          "steps": [
+            {
+              "fen": "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",
+              "text": "When a pawn moves two squares and lands beside an enemy pawn, that pawn may capture it as if it had moved only one. This is en passant, and it is allowed only on the very next move.",
+              "shapes": [
+                {
+                  "orig": "d7",
+                  "dest": "d5",
+                  "brush": "blue"
+                },
+                {
+                  "orig": "e5",
+                  "dest": "d6",
+                  "brush": "green"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "4k3/pp3ppp/8/2pP4/8/8/PP3PPP/4K3 w - c6 0 1",
+              "text": "Black has just played c7–c5. Capture the pawn en passant.",
+              "task": {
+                "kind": "line",
+                "moves": ["d5c6"]
+              }
+            },
+            {
+              "fen": "4k3/pp4pp/8/8/4Pp2/8/PP4PP/4K3 b - e3 0 1",
+              "text": "White has just played e2–e4. Black to play: capture en passant.",
+              "task": {
+                "kind": "line",
+                "moves": ["f4e3"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "br-stalemate",
+          "title": "Stalemate",
+          "steps": [
+            {
+              "fen": "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1",
+              "text": "A player who has no legal move but is not in check is stalemated, and the game is a draw. Black's king has nowhere to go here, yet it is not attacked.",
+              "shapes": [
+                {
+                  "orig": "h8",
+                  "brush": "green"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "7k/8/4Q1K1/8/8/8/8/8 w - - 0 1",
+              "text": "Careful: several queen moves leave Black without a move. Find a mate instead.",
+              "task": {
+                "kind": "mate",
+                "within": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "br-value",
+          "title": "Piece values",
+          "steps": [
+            {
+              "fen": "r1bqkbnr/pppppppp/2n5/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+              "text": "As a rough guide, a pawn is worth 1, a knight or a bishop 3, a rook 5 and the queen 9. The king is beyond price. Trade pieces only when you get at least as much as you give.",
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "4k3/8/8/3n4/r7/8/8/3QK3 w - - 0 1",
+              "text": "Two black pieces are loose. Take the one worth more.",
+              "task": {
+                "kind": "line",
+                "moves": ["d1a4"]
+              }
+            },
+            {
+              "fen": "4k3/1p6/2r5/8/8/5B2/8/4K3 w - - 0 1",
+              "text": "The rook is guarded by a pawn. Take it anyway: you give a bishop, worth 3, for a rook, worth 5.",
+              "task": {
+                "kind": "line",
+                "moves": ["f3c6"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tactics-1",
+      "group": "Tactics",
+      "title": "Tactics I",
+      "subtitle": "Forks, pins and skewers",
+      "chapters": [
+        {
+          "id": "tx-fork",
+          "title": "The fork",
+          "steps": [
+            {
+              "fen": "r3k3/2N5/8/8/8/8/8/4K3 b - - 0 1",
+              "text": "A fork is one piece attacking two at once. Your opponent can save only one of them. Knights fork best: nothing they attack can attack them back.",
+              "shapes": [
+                {
+                  "orig": "c7",
+                  "dest": "a8",
+                  "brush": "red"
+                },
+                {
+                  "orig": "c7",
+                  "dest": "e8",
+                  "brush": "red"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "2q3k1/5ppp/8/3N4/8/8/5PPP/6K1 w - - 0 1",
+              "text": "Find the knight check that hits two pieces.",
+              "task": {
+                "kind": "line",
+                "moves": ["d5e7", "g8f8", "e7c8"]
+              }
+            },
+            {
+              "fen": "4k3/pp3ppp/2n1b3/8/3PP3/8/PP3PPP/4K3 w - - 0 1",
+              "text": "Pawns fork too. Attack both minor pieces.",
+              "task": {
+                "kind": "line",
+                "moves": ["d4d5"]
+              }
+            },
+            {
+              "fen": "r5k1/6pp/8/8/8/8/6PP/3Q2K1 w - - 0 1",
+              "text": "The queen forks along lines. Check the king and hit the rook at the same time.",
+              "task": {
+                "kind": "line",
+                "moves": ["d1d5", "g8f8", "d5a8"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "tx-pin",
+          "title": "The pin",
+          "steps": [
+            {
+              "fen": "4k3/8/2n5/1B6/8/8/8/4K3 w - - 0 1",
+              "text": "A pin holds a piece in front of a more valuable one behind it. When the piece behind is the king, the pinned piece may not move at all, so it is an easy target.",
+              "shapes": [
+                {
+                  "orig": "b5",
+                  "dest": "e8",
+                  "brush": "red"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "4k3/1p3ppp/2n5/1B6/3P4/8/PP3PPP/4K3 w - - 0 1",
+              "text": "The knight is pinned to its king. Attack it with a pawn.",
+              "task": {
+                "kind": "line",
+                "moves": ["d4d5"]
+              }
+            },
+            {
+              "fen": "6k1/6pp/5p2/3q4/8/1P6/P3BPPP/6K1 w - - 0 1",
+              "text": "Pin the queen to the king.",
+              "task": {
+                "kind": "line",
+                "moves": ["e2c4", "d5c4", "b3c4"]
+              }
+            },
+            {
+              "fen": "4k3/pp3ppp/4n3/8/5P2/8/PP4PP/4R1K1 w - - 0 1",
+              "text": "The rook pins the knight on the e-file. Win it.",
+              "task": {
+                "kind": "line",
+                "moves": ["f4f5"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "tx-skewer",
+          "title": "The skewer",
+          "steps": [
+            {
+              "fen": "8/2k4r/8/8/8/8/8/R5K1 w - - 0 1",
+              "text": "A skewer is a pin turned around: the more valuable piece stands in front. When it steps aside, the piece behind it falls.",
+              "shapes": [
+                {
+                  "orig": "a1",
+                  "dest": "a7",
+                  "brush": "green"
+                },
+                {
+                  "orig": "a7",
+                  "dest": "h7",
+                  "brush": "red"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "8/2k4r/8/8/8/8/8/R5K1 w - - 0 1",
+              "text": "Check along the seventh rank.",
+              "task": {
+                "kind": "line",
+                "moves": ["a1a7", "c7d6", "a7h7"]
+              }
+            },
+            {
+              "fen": "7q/8/8/4k3/8/8/8/2B3K1 w - - 0 1",
+              "text": "The king and the queen share a diagonal. Skewer them.",
+              "task": {
+                "kind": "line",
+                "moves": ["c1b2", "e5e4", "b2h8"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tactics-2",
+      "group": "Tactics",
+      "title": "Tactics II",
+      "subtitle": "Discovered attacks and defenders",
+      "chapters": [
+        {
+          "id": "tx-discovered",
+          "title": "Discovered attack",
+          "steps": [
+            {
+              "fen": "4k3/1p3ppp/q7/8/4N3/8/PP3PPP/4R1K1 w - - 0 1",
+              "text": "When a piece moves out of a line, the piece behind it attacks along that line. The piece that moved can attack something too: two threats arrive at once.",
+              "shapes": [
+                {
+                  "orig": "e1",
+                  "dest": "e8",
+                  "brush": "red"
+                },
+                {
+                  "orig": "e4",
+                  "dest": "c5",
+                  "brush": "green"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "4k3/1p3ppp/q7/8/4N3/8/PP3PPP/4R1K1 w - - 0 1",
+              "text": "Move the knight with check from the rook, and attack the queen.",
+              "task": {
+                "kind": "line",
+                "moves": ["e4c5"]
+              }
+            },
+            {
+              "fen": "8/6kp/4pq2/5P2/3N4/8/1B4PP/6K1 w - - 0 1",
+              "text": "The knight blocks your bishop's attack on the queen. Move it with check.",
+              "task": {
+                "kind": "line",
+                "moves": ["d4e6"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "tx-double-check",
+          "title": "Double check",
+          "steps": [
+            {
+              "fen": "3rkb2/3p1p2/5N2/8/8/8/8/4R1K1 b - - 0 1",
+              "text": "In a double check two pieces give check at once. No block or capture can stop both, so the king must move, and if it cannot, it is mate.",
+              "shapes": [
+                {
+                  "orig": "e1",
+                  "dest": "e8",
+                  "brush": "red"
+                },
+                {
+                  "orig": "f6",
+                  "dest": "e8",
+                  "brush": "red"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "3rkb2/3p1p2/8/8/4N3/8/8/4R1K1 w - - 0 1",
+              "text": "Checkmate in one with a double check.",
+              "task": {
+                "kind": "mate",
+                "within": 1
+              }
+            },
+            {
+              "fen": "rnb1kb1r/pp3ppp/2p5/4q3/4n3/3Q4/PPPB1PPP/2KR1BNR w kq - 0 1",
+              "text": "A famous finish from Réti against Tartakower, Vienna 1910. Mate in three: give up the queen, then use a double check.",
+              "task": {
+                "kind": "mate",
+                "within": 3
+              }
+            }
+          ]
+        },
+        {
+          "id": "tx-remove-defender",
+          "title": "Removing the defender",
+          "steps": [
+            {
+              "fen": "6k1/3b1ppp/5n2/6B1/8/8/5PPP/3R2K1 w - - 0 1",
+              "text": "A piece that is guarded only once falls when its guard does. Capture or chase the defender first, then take what it was guarding.",
+              "shapes": [
+                {
+                  "orig": "f6",
+                  "dest": "d7",
+                  "brush": "blue"
+                },
+                {
+                  "orig": "d1",
+                  "dest": "d7",
+                  "brush": "red"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "6k1/3b1ppp/5n2/6B1/8/8/5PPP/3R2K1 w - - 0 1",
+              "text": "The bishop on d7 has one defender. Remove it.",
+              "task": {
+                "kind": "line",
+                "moves": ["g5f6"]
+              }
+            },
+            {
+              "fen": "r2q1rk1/ppp2ppp/5n2/6B1/8/3B3Q/PPP2PPP/R5K1 w - - 0 1",
+              "text": "The knight is the only guard of h7, where your queen and bishop aim. Take it.",
+              "task": {
+                "kind": "line",
+                "moves": ["g5f6"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "tx-overload",
+          "title": "The overloaded piece",
+          "steps": [
+            {
+              "fen": "2r3k1/5ppp/2n5/8/B7/8/5PPP/4R1K1 w - - 0 1",
+              "text": "A piece with two jobs can do only one of them. Here Black's rook guards the knight and the back rank at once.",
+              "shapes": [
+                {
+                  "orig": "c8",
+                  "dest": "c6",
+                  "brush": "blue"
+                },
+                {
+                  "orig": "c8",
+                  "dest": "e8",
+                  "brush": "blue"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "2r3k1/5ppp/2n5/8/B7/8/5PPP/4R1K1 w - - 0 1",
+              "text": "Take the knight. If the rook takes back, the back rank is open.",
+              "task": {
+                "kind": "line",
+                "moves": ["a4c6"]
+              }
+            },
+            {
+              "fen": "6k1/pp3ppp/3p4/2n1b3/8/1N6/PPP2PPP/4R1K1 w - - 0 1",
+              "text": "The d6 pawn guards both the knight and the bishop. Take one: if the pawn takes back, the other falls.",
+              "task": {
+                "kind": "line",
+                "moves": ["b3c5"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "advanced-tactics",
+      "group": "Advanced tactics",
+      "title": "Advanced Tactics",
+      "subtitle": "Decoys, traps and promotions",
+      "chapters": [
+        {
+          "id": "ax-deflection",
+          "title": "Deflection",
+          "steps": [
+            {
+              "fen": "r4rk1/ppp2ppp/5n2/8/4P3/3B3Q/PPP2PPP/R5K1 w - - 0 1",
+              "text": "Deflection drives a defender away from its post. The knight on f6 is all that stops Qxh7 mate.",
+              "shapes": [
+                {
+                  "orig": "d3",
+                  "dest": "h7",
+                  "brush": "red"
+                },
+                {
+                  "orig": "f6",
+                  "dest": "h7",
+                  "brush": "blue"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "r4rk1/ppp2ppp/5n2/8/4P3/3B3Q/PPP2PPP/R5K1 w - - 0 1",
+              "text": "Chase the knight away.",
+              "task": {
+                "kind": "line",
+                "moves": ["e4e5"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "ax-attraction",
+          "title": "Attraction",
+          "steps": [
+            {
+              "fen": "3q2k1/pp3pp1/8/6N1/8/8/PP6/1K5R w - - 0 1",
+              "text": "Attraction, or decoy, lures a piece onto a square where it is in trouble, often with a sacrifice. Lure the king onto h8 and the knight forks it.",
+              "shapes": [
+                {
+                  "orig": "h1",
+                  "dest": "h8",
+                  "brush": "green"
+                },
+                {
+                  "orig": "g5",
+                  "dest": "f7",
+                  "brush": "green"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "3q2k1/pp3pp1/8/6N1/8/8/PP6/1K5R w - - 0 1",
+              "text": "Give up the rook to bring the king to h8.",
+              "task": {
+                "kind": "line",
+                "moves": ["h1h8", "g8h8", "g5f7"]
+              }
+            },
+            {
+              "fen": "5r1k/6pp/7N/3Q4/8/8/6PP/7K w - - 0 1",
+              "text": "Mate in two. Lure the rook onto g8, where it smothers its own king.",
+              "task": {
+                "kind": "mate",
+                "within": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "ax-trapped",
+          "title": "Trapped piece",
+          "steps": [
+            {
+              "fen": "4k3/ppp2ppp/8/8/8/8/bPP2PPP/2K5 w - - 0 1",
+              "text": "A piece with no safe square is lost even before it is attacked. The bishop has just taken the pawn on a2, and its only way out runs through b3.",
+              "shapes": [
+                {
+                  "orig": "a2",
+                  "dest": "b3",
+                  "brush": "blue"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "4k3/ppp2ppp/8/8/8/8/bPP2PPP/2K5 w - - 0 1",
+              "text": "Shut the bishop in.",
+              "task": {
+                "kind": "line",
+                "moves": ["b2b3"]
+              }
+            },
+            {
+              "fen": "4k3/1p3ppp/2p5/n7/8/3P4/PP3PPP/4K3 w - - 0 1",
+              "text": "A knight on the edge has few squares. Take away the last ones.",
+              "task": {
+                "kind": "line",
+                "moves": ["b2b4"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "ax-underpromotion",
+          "title": "Underpromotion",
+          "steps": [
+            {
+              "fen": "8/4P1k1/3q4/8/8/8/6PP/7K w - - 0 1",
+              "text": "A pawn usually becomes a queen, but now and then a knight does more: it attacks squares no queen can.",
+              "shapes": [
+                {
+                  "orig": "e7",
+                  "dest": "e8",
+                  "brush": "green"
+                },
+                {
+                  "orig": "e8",
+                  "dest": "g7",
+                  "brush": "red"
+                },
+                {
+                  "orig": "e8",
+                  "dest": "d6",
+                  "brush": "red"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "8/4P1k1/3q4/8/8/8/6PP/7K w - - 0 1",
+              "text": "Promote with a fork.",
+              "task": {
+                "kind": "line",
+                "moves": ["e7e8n", "g7f7", "e8d6"]
+              }
+            },
+            {
+              "fen": "8/1q1P1k2/8/8/8/8/6PP/6K1 w - - 0 1",
+              "text": "A queen on d8 would be taken. Promote to the piece that forks.",
+              "task": {
+                "kind": "line",
+                "moves": ["d7d8n", "f7e7", "d8b7"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "piece-checkmates-1",
       "group": "Checkmates",
       "title": "Piece Checkmates I",

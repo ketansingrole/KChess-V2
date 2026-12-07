@@ -200,6 +200,8 @@ view_preferences! {
     practice_tab PracticeTab: String = "kchess:practice-tab";
     guess_side GuessSide: String = "kchess:guess-side";
     endgame_view EndgameView: String = "kchess:endgame-view";
+    /// The course open on Practice → Lessons; its courses when unset.
+    lesson_view LessonView: String = "kchess:lesson-view";
     /// The drills' lengths, in seconds.
     knight_length KnightLength: u32 = "kchess:knight-length";
     visualise_length VisualiseLength: u32 = "kchess:visualise-length";
