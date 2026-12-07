@@ -1,0 +1,61 @@
+//! Lichess game syncs.
+
+use gpui_kit::{Context, Window};
+use kchess_contracts::calls;
+use kchess_contracts::check::Username;
+
+use super::{Accounts, say};
+use crate::core::AppCore;
+
+impl Accounts {
+    /// `sync`: download one account's games (all when `None`), and say what that cost.
+    /// Syncing everyone waits for no other sync but starts only when none runs; one account's sync
+    /// always starts (a player just followed is not in a sync of everyone already running).
+    pub fn sync(&mut self, username: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        if username.is_none() && self.syncing() {
+            return;
+        }
+        // Everyone's games: the Chess.com players' too.
+        if username.is_none() && !self.chesscom().is_empty() {
+            self.sync_chesscom(None, window, cx);
+        }
+        self.syncs += 1;
+        cx.notify();
+        let core = cx.global::<AppCore>().clone();
+        let before: f64 = self.total_downloaded();
+        let sent = self.reads.edits();
+        let synced = core.request(calls::SyncGames {
+            username: username.map(Username),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let result = synced.await;
+            let Ok(usage_read) = this.update(cx, |this, _| this.usage_reads.start()) else {
+                return;
+            };
+            let usage = core.request(calls::Usage {}).await;
+            this.update_in(cx, |this, window, cx| {
+                this.syncs -= 1;
+                this.adopt_usage(usage_read, usage);
+                match result {
+                    Ok(data) => {
+                        this.answered(sent, data, cx);
+                        let downloaded = this.total_downloaded() - before;
+                        let message = if downloaded > 0. {
+                            format!(
+                                "Lichess games synced · {} downloaded",
+                                kchess_ui::widgets::format_bytes(downloaded)
+                            )
+                        } else {
+                            "Lichess games synced".into()
+                        };
+                        say(window, cx, message);
+                    }
+                    Err(cause) => say(window, cx, crate::loading::failure("accounts", &cause)),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+}

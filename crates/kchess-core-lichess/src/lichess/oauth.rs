@@ -104,7 +104,8 @@ pub(crate) fn authorize_url(
     Ok(url.into())
 }
 
-pub use kchess_domain::records::oauth::{callback_page, look};
+mod page;
+pub use page::{callback_page, connection_page, look};
 
 /// A callback request's target, parsed: its path and first value of `state` and `code`.
 pub struct Callback {

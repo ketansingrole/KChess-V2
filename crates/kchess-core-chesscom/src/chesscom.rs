@@ -1,6 +1,6 @@
 //! Chess.com game sync over its public API (`api.chess.com/pub`), which needs no login: a
 //! player's monthly archives are read and their games kept as synced games
-//! (`store.chesscom.*`, `kchess_domain::chesscom::game_row`).
+//! (`store.chesscom.*`, `kchess_domain::chesscom::archive::game_row`).
 //!
 //! Chess.com asks API clients to send requests one at a time, so every request waits its turn
 //! here. A rate-limited request (429) waits as long as the answer asks (capped) and is tried again;
@@ -26,7 +26,7 @@ use kchess_core_base::tasks::{SingleFlight, lock};
 use kchess_core_store::store::chesscom as store;
 use kchess_core_store::store::games::MAX_GAMES;
 use kchess_core_store::store::{Database, StoreContext};
-use kchess_domain::chesscom::{archive_month, game_row};
+use kchess_domain::chesscom::archive::{archive_month, game_row};
 
 /// Chess.com's public API.
 const BASE_URL: &str = kchess_core_base::sources::CHESSCOM.url;

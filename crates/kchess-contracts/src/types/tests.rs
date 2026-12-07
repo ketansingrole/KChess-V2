@@ -308,3 +308,68 @@ fn a_rush_mode_is_saved_under_its_kind_of_run() {
         assert_eq!(RunKind::from(*mode).as_str(), mode.as_str());
     }
 }
+
+/// `map` passes an answer through and keeps "reconnect".
+#[test]
+fn a_mapped_reply_keeps_reconnect() {
+    assert_eq!(Reply::Done(2).map(|value| value * 3), Reply::Done(6));
+    assert_eq!(
+        Reply::<u32>::NeedsReconnect.map(|value| value * 3),
+        Reply::NeedsReconnect
+    );
+}
+
+/// `try_map` returns the step's failure, and never runs it for "reconnect".
+#[test]
+fn a_fallible_step_runs_only_on_an_answer() {
+    let parsed: Result<Reply<u32>, String> =
+        Reply::Done("7").try_map(|text| text.parse::<u32>().map_err(|cause| cause.to_string()));
+    assert_eq!(parsed, Ok(Reply::Done(7)));
+    let failed: Result<Reply<u32>, String> =
+        Reply::Done("seven").try_map(|text| text.parse::<u32>().map_err(|_| "not a number".into()));
+    assert_eq!(failed, Err("not a number".to_string()));
+    let skipped: Result<Reply<u32>, String> = Reply::<&str>::NeedsReconnect
+        .try_map(|_| -> Result<u32, String> { panic!("the step ran for a reconnect") });
+    assert_eq!(skipped, Ok(Reply::NeedsReconnect));
+}
+
+/// `done` is the answer, or `None` for "reconnect".
+#[test]
+fn done_is_the_answer_or_none() {
+    assert_eq!(Reply::Done("a").done(), Some("a"));
+    assert_eq!(Reply::<&str>::NeedsReconnect.done(), None);
+}
+
+/// `done_or_reconnect!` goes on with the answer, or answers "reconnect" at once.
+#[test]
+fn done_or_reconnect_returns_reconnect_early() {
+    fn steps(first: Reply<u32>, ran: &mut bool) -> Result<Reply<String>, String> {
+        let value = crate::done_or_reconnect!(first);
+        *ran = true;
+        Ok(Reply::Done(value.to_string()))
+    }
+    let mut ran = false;
+    assert_eq!(steps(Reply::Done(4), &mut ran), Ok(Reply::Done("4".into())));
+    assert!(ran);
+    let mut ran = false;
+    assert_eq!(
+        steps(Reply::NeedsReconnect, &mut ran),
+        Ok(Reply::NeedsReconnect)
+    );
+    assert!(!ran, "the steps after a reconnect ran");
+}
+
+/// The combinators change nothing on the wire: an answer is itself, "reconnect" its object.
+#[test]
+fn a_mapped_reply_keeps_its_json() {
+    let done = Reply::Done(()).map(|()| true);
+    assert_eq!(
+        serde_json::to_value(&done).unwrap(),
+        serde_json::json!(true)
+    );
+    let reconnect = Reply::<()>::NeedsReconnect.map(|()| true);
+    assert_eq!(
+        serde_json::to_value(&reconnect).unwrap(),
+        serde_json::json!({ "needsReconnect": true })
+    );
+}

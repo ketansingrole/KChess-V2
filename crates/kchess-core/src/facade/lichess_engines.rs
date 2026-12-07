@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use kchess_contracts::done_or_reconnect;
 use kchess_contracts::error::{CoreError, ErrorKind, Result};
 use kchess_contracts::types::{LichessEngine, Reply};
 
@@ -127,16 +128,12 @@ impl Core {
         account: &str,
     ) -> Result<Reply<Vec<LichessEngine>>> {
         let state = self.provider_state().await?;
-        Ok(
-            match self.services.lichess().external_engines(account).await? {
-                Reply::Done(list) => Reply::Done(
-                    list.into_iter()
-                        .map(|registered| Self::mark_here(&state, registered))
-                        .collect(),
-                ),
-                Reply::NeedsReconnect => Reply::NeedsReconnect,
-            },
-        )
+        let listed = self.services.lichess().external_engines(account).await?;
+        Ok(listed.map(|list| {
+            list.into_iter()
+                .map(|registered| Self::mark_here(&state, registered))
+                .collect()
+        }))
     }
 
     pub(crate) async fn get_lichess_engine(
@@ -145,12 +142,8 @@ impl Core {
         id: &str,
     ) -> Result<Reply<LichessEngine>> {
         let state = self.provider_state().await?;
-        Ok(
-            match self.services.lichess().external_engine(account, id).await? {
-                Reply::Done(registered) => Reply::Done(Self::mark_here(&state, registered)),
-                Reply::NeedsReconnect => Reply::NeedsReconnect,
-            },
-        )
+        let found = self.services.lichess().external_engine(account, id).await?;
+        Ok(found.map(|registered| Self::mark_here(&state, registered)))
     }
 
     /// Registers this computer's engine and serves it from here.
@@ -172,9 +165,7 @@ impl Core {
             .lichess()
             .register_external_engine(account, &registration)
             .await?;
-        let Reply::Done(registered) = reply else {
-            return Ok(Reply::NeedsReconnect);
-        };
+        let registered = done_or_reconnect!(reply);
         state.engines.push(registered.engine.id.clone());
         self.serve(&mut state).await?;
         Ok(Reply::Done(Self::mark_here(&state, registered)))
@@ -190,9 +181,7 @@ impl Core {
     ) -> Result<Reply<LichessEngine>> {
         let _editing = self.provider_edits.lock().await;
         let lichess = self.services.lichess();
-        let Reply::Done(current) = lichess.external_engine(account, id).await? else {
-            return Ok(Reply::NeedsReconnect);
-        };
+        let current = done_or_reconnect!(lichess.external_engine(account, id).await?);
         let mut state = self.provider_state().await?;
         let secret = self.provider_secret(&mut state).await?;
         let registration = Registration {
@@ -203,12 +192,11 @@ impl Core {
             provider_secret: secret,
             provider_data: PROVIDER_DATA.to_string(),
         };
-        let Reply::Done(updated) = lichess
-            .update_external_engine(account, id, &registration)
-            .await?
-        else {
-            return Ok(Reply::NeedsReconnect);
-        };
+        let updated = done_or_reconnect!(
+            lichess
+                .update_external_engine(account, id, &registration)
+                .await?
+        );
         if !state.engines.iter().any(|known| known == id) {
             state.engines.push(id.to_string());
         }

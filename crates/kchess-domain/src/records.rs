@@ -1,12 +1,17 @@
 //! Game review keys, ratings, studies, game results, time controls, accounts, Lichess events and
-//! errors, OAuth looks and analysis contexts.
+//! errors, and analysis contexts.
+//!
+//! They stay in the domain as pure records and readers, with no I/O: most are shared by the core,
+//! the contracts and the pages. The two that only the Lichess crate calls, the stream events'
+//! reader (`online::validate`) and a failed response's detail (`lichess::error_detail`), read
+//! what Lichess sends: the rules corpus pins both (403 cases) and `fuzz/` runs the first, and
+//! both build the domain alone, without the core's network stack.
 
 pub mod accounts;
 pub mod challenge;
 pub mod context;
 pub mod games;
 pub mod lichess;
-pub mod oauth;
 pub mod online;
 pub mod ratings;
 pub mod review;

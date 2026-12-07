@@ -121,6 +121,48 @@ pub enum Reply<T> {
     NeedsReconnect,
 }
 
+impl<T> Reply<T> {
+    /// The answer passed through `f`; "reconnect" stays "reconnect".
+    pub fn map<U>(self, f: impl FnOnce(T) -> U) -> Reply<U> {
+        match self {
+            Reply::Done(value) => Reply::Done(f(value)),
+            Reply::NeedsReconnect => Reply::NeedsReconnect,
+        }
+    }
+
+    /// The answer passed through a step that may fail: its failure is returned, and
+    /// "reconnect" stays "reconnect" without running it.
+    pub fn try_map<U, E>(self, f: impl FnOnce(T) -> Result<U, E>) -> Result<Reply<U>, E> {
+        match self {
+            Reply::Done(value) => f(value).map(Reply::Done),
+            Reply::NeedsReconnect => Ok(Reply::NeedsReconnect),
+        }
+    }
+
+    /// The answer, or `None` when the account must reconnect.
+    pub fn done(self) -> Option<T> {
+        match self {
+            Reply::Done(value) => Some(value),
+            Reply::NeedsReconnect => None,
+        }
+    }
+}
+
+/// The answer a [`Reply`] holds, or else returns `Ok(Reply::NeedsReconnect)` from the enclosing
+/// function, which answers a `Result<Reply<_>, _>`: `?` for a call made as a Lichess account,
+/// as in `let pgn = done_or_reconnect!(lichess.bulk_pairing_games(account, id).await?);`.
+#[macro_export]
+macro_rules! done_or_reconnect {
+    ($reply:expr $(,)?) => {
+        match $reply {
+            $crate::types::Reply::Done(value) => value,
+            $crate::types::Reply::NeedsReconnect => {
+                return ::core::result::Result::Ok($crate::types::Reply::NeedsReconnect);
+            }
+        }
+    };
+}
+
 /// Its schema: the answer, or `{ needsReconnect: true }`.
 impl<T: schemars::JsonSchema> schemars::JsonSchema for Reply<T> {
     fn schema_name() -> std::borrow::Cow<'static, str> {
