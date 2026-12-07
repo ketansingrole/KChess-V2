@@ -4,11 +4,11 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use serde::Deserialize;
-use serde_json::{Map, Value};
+use serde_json::Value;
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
-use super::feed::{fen_ply, player_of, playing, position_key, uci_or_none};
+use super::feed::{Players, RawPlayer, fen_ply, player_of, playing, position_key, uci_or_none};
 use super::{
     BroadcastGame, BroadcastUpdate, LineUpTiming, MAX_PGN, PAST_GAMES, TvGame, TvMoves, TvPastGame,
     WatchFrame, WatchSink, WatchState, WatchTarget, broadcast_game, display_fen,
@@ -17,7 +17,7 @@ use super::{
 use crate::host::Level;
 use crate::lichess::accounts::{Lichess, path_segment};
 use crate::lichess::client::{Auth, Lane};
-use crate::lichess::decode::{Loose, read};
+use crate::lichess::decode::{Loose, Object, object, read};
 use crate::lichess::stream::Followed;
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{Named, UsageKind, WatchPhase, WatchSource};
@@ -39,13 +39,37 @@ enum TvRecord {
 #[derive(Deserialize)]
 struct TvFeatured {
     #[serde(default)]
-    players: Loose<Vec<Value>>,
+    players: Loose<Vec<TvPlayer>>,
     #[serde(default)]
     fen: Loose<String>,
     #[serde(default)]
     id: Loose<String>,
     #[serde(default)]
     orientation: Loose<String>,
+}
+
+/// A featured game's player: its side and clock, and the player as `player_of` reads one. An
+/// entry of another shape has no side.
+struct TvPlayer {
+    side: TvSide,
+    player: Object<RawPlayer>,
+}
+
+impl<'de> Deserialize<'de> for TvPlayer {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = Value::deserialize(deserializer)?;
+        Ok(TvPlayer {
+            side: object(&value).unwrap_or_default(),
+            player: Object(object(&value)),
+        })
+    }
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct TvSide {
+    color: Loose<String>,
+    seconds: Loose<f64>,
 }
 
 /// A featured game as a TV feed sends it, with a position and an id.
@@ -55,8 +79,8 @@ struct Featured {
     /// Its position for the board, and as the feed sent it.
     fen: String,
     raw: String,
-    white: Option<Value>,
-    black: Option<Value>,
+    white: Object<RawPlayer>,
+    black: Object<RawPlayer>,
     white_clock: Option<f64>,
     black_clock: Option<f64>,
     orientation: Color,
@@ -68,22 +92,19 @@ impl Featured {
         let side = |color: &str| {
             players
                 .iter()
-                .find(|player| player.get("color").and_then(Value::as_str) == Some(color))
-                .cloned()
+                .find(|player| player.side.color.0.as_deref() == Some(color))
         };
         let fen = display_fen(data.fen.0.as_deref().unwrap_or(""))?;
         let raw = data.fen.0.clone().unwrap_or_default();
         let id = data.id.0.as_deref()?;
         let game_id = kchess_domain::js::slice_utf16(id, 12).to_string();
-        let white = side("white");
-        let black = side("black");
-        let seconds = |player: &Option<Value>| {
-            player
-                .as_ref()
-                .and_then(|p| p.get("seconds"))
-                .and_then(Value::as_f64)
+        let (white, black) = (side("white"), side("black"));
+        let seconds = |player: Option<&TvPlayer>| player.and_then(|player| player.side.seconds.0);
+        let (white_clock, black_clock) = (seconds(white), seconds(black));
+        let player = |player: Option<&TvPlayer>| {
+            player.map_or_else(Object::default, |player| player.player.clone())
         };
-        let (white_clock, black_clock) = (seconds(&white), seconds(&black));
+        let (white, black) = (player(white), player(black));
         let orientation = if data.orientation.0.as_deref() == Some("black") {
             Color::Black
         } else {
@@ -146,8 +167,8 @@ impl Featured {
             source: WatchSource::Tv,
             channel: Some(channel.to_string()),
             game_id: self.game_id.clone(),
-            white: player_of(self.white.as_ref()),
-            black: player_of(self.black.as_ref()),
+            white: player_of(&self.white),
+            black: player_of(&self.black),
             orientation: self.orientation,
             fen: self.fen.clone(),
             last_move: None,
@@ -179,7 +200,7 @@ struct FeedMove {
     #[serde(default)]
     fen: Loose<String>,
     #[serde(default)]
-    lm: Option<Value>,
+    lm: Loose<String>,
     #[serde(default)]
     wc: Loose<f64>,
     #[serde(default)]
@@ -212,15 +233,15 @@ struct GameRecord {
     #[serde(default)]
     status: Loose<WithName>,
     #[serde(default)]
-    players: Loose<Map<String, Value>>,
+    players: Object<Players>,
     #[serde(default)]
     winner: Loose<String>,
     #[serde(default)]
     variant: Loose<Keyed>,
     #[serde(default)]
-    last_move: Option<Value>,
+    last_move: Loose<String>,
     #[serde(default)]
-    lm: Option<Value>,
+    lm: Loose<String>,
     #[serde(default)]
     wc: Loose<f64>,
     #[serde(default)]
@@ -698,7 +719,7 @@ impl Inner {
             return;
         };
         let raw = data.fen.0.clone().unwrap_or_default();
-        let last_move = uci_or_none(data.lm.as_ref());
+        let last_move = uci_or_none(data.lm.0.as_deref());
         let mut state = lock(live);
         let (Some(current), Some(follow)) = (state.current.clone(), state.follow.clone()) else {
             return;
@@ -1085,7 +1106,7 @@ impl Inner {
                         let reached = current
                             .as_ref()
                             .filter(|frame| fen.is_none() && frame.game_id == game_id);
-                        let last_move = uci_or_none(record.last_move.as_ref())
+                        let last_move = uci_or_none(record.last_move.0.as_deref())
                             .or_else(|| reached.and_then(|frame| frame.last_move.clone()));
                         let Some(fen) = fen
                             .or_else(|| reached.map(|frame| frame.fen.clone()))
@@ -1113,8 +1134,8 @@ impl Inner {
                             source: WatchSource::Game,
                             channel: None,
                             game_id,
-                            white: player_of(players.get("white")),
-                            black: player_of(players.get("black")),
+                            white: player_of(&players.white),
+                            black: player_of(&players.black),
                             orientation: current.as_ref().map_or(Color::White, |c| c.orientation),
                             fen,
                             last_move,
@@ -1143,7 +1164,7 @@ impl Inner {
                     } else if let (Some(fen), Some(previous)) = (fen, current.as_ref()) {
                         *current = Some(WatchFrame {
                             fen,
-                            last_move: uci_or_none(record.lm.as_ref()),
+                            last_move: uci_or_none(record.lm.0.as_deref()),
                             white_clock: record.wc.0.or(previous.white_clock),
                             black_clock: record.bc.0.or(previous.black_clock),
                             ..previous.clone()
@@ -1238,4 +1259,161 @@ fn take_pgn_games(buffer: &mut String, finished: bool) -> Vec<BroadcastGame> {
         buffer.push_str(rest);
     }
     games
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kchess_contracts::types::WatchPlayer;
+    use serde_json::json;
+
+    type Read = (
+        String,
+        String,
+        String,
+        WatchPlayer,
+        WatchPlayer,
+        Option<f64>,
+        Option<f64>,
+        Color,
+    );
+
+    /// A featured game as the former reader kept it, with its players as JSON.
+    #[derive(Deserialize)]
+    struct FeaturedByValue {
+        #[serde(default)]
+        players: Loose<Vec<Value>>,
+        #[serde(default)]
+        fen: Loose<String>,
+        #[serde(default)]
+        id: Loose<String>,
+        #[serde(default)]
+        orientation: Loose<String>,
+    }
+
+    /// The reader this replaced, which picked each player's colour and clock from the JSON.
+    fn by_value(data: &Value) -> Option<Read> {
+        let data: FeaturedByValue = read(data)?;
+        let players = data.players.0.unwrap_or_default();
+        let side = |color: &str| {
+            players
+                .iter()
+                .find(|player| player.get("color").and_then(Value::as_str) == Some(color))
+                .cloned()
+        };
+        let fen = display_fen(data.fen.0.as_deref().unwrap_or(""))?;
+        let raw = data.fen.0.clone().unwrap_or_default();
+        let id = data.id.0.as_deref()?;
+        let game_id = kchess_domain::js::slice_utf16(id, 12).to_string();
+        let white = side("white");
+        let black = side("black");
+        let seconds = |player: &Option<Value>| {
+            player
+                .as_ref()
+                .and_then(|p| p.get("seconds"))
+                .and_then(Value::as_f64)
+        };
+        let player = |player: &Option<Value>| {
+            player_of(&Object(player.as_ref().and_then(object::<RawPlayer>)))
+        };
+        let orientation = if data.orientation.0.as_deref() == Some("black") {
+            Color::Black
+        } else {
+            Color::White
+        };
+        Some((
+            game_id,
+            fen,
+            raw,
+            player(&white),
+            player(&black),
+            seconds(&white),
+            seconds(&black),
+            orientation,
+        ))
+    }
+
+    fn typed(data: &Value) -> Option<Read> {
+        let record = read::<TvRecord>(&json!({ "t": "featured", "d": data }))?;
+        let TvRecord::Featured(data) = record else {
+            panic!("not a featured game");
+        };
+        let game = Featured::read(data)?;
+        Some((
+            game.game_id.clone(),
+            game.fen.clone(),
+            game.raw.clone(),
+            player_of(&game.white),
+            player_of(&game.black),
+            game.white_clock,
+            game.black_clock,
+            game.orientation,
+        ))
+    }
+
+    /// A featured game's players missing a field, or with one of another shape, are read as
+    /// when each was picked from the JSON.
+    #[test]
+    fn featured_players_keep_their_fallbacks() {
+        // `d` of a TV feed's `featured` record.
+        let recorded = json!({
+            "id": "qVSOPtMc",
+            "orientation": "black",
+            "players": [
+                { "color": "white", "user": { "name": "Alice", "id": "alice", "title": "GM" },
+                  "rating": 2900, "seconds": 60 },
+                { "color": "black", "user": { "name": "Bob", "id": "bob" },
+                  "rating": 2850, "seconds": 59.5 }
+            ],
+            "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+        });
+        let odd = [
+            json!(null),
+            json!(7),
+            json!(1.5),
+            json!(u64::MAX),
+            json!("white"),
+            json!("black"),
+            json!([]),
+            json!(["white", 60]),
+            json!({}),
+            json!({ "name": "x".repeat(41) }),
+        ];
+        let mut cases = vec![recorded.clone()];
+        for index in 0..2 {
+            for key in ["color", "seconds", "user", "rating"] {
+                let mut missing = recorded.clone();
+                missing["players"][index]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove(key);
+                cases.push(missing);
+                for value in &odd {
+                    let mut changed = recorded.clone();
+                    changed["players"][index][key] = value.clone();
+                    cases.push(changed);
+                }
+            }
+            for value in &odd {
+                let mut changed = recorded.clone();
+                changed["players"][index] = value.clone();
+                cases.push(changed);
+            }
+        }
+        for value in &odd {
+            let mut changed = recorded.clone();
+            changed["players"] = value.clone();
+            cases.push(changed);
+        }
+        // Both sides named white: the first is white, black is unknown.
+        let mut twice = recorded.clone();
+        twice["players"][1]["color"] = json!("white");
+        cases.push(twice);
+        for case in &cases {
+            assert_eq!(typed(case), by_value(case), "{case}");
+        }
+        let read = typed(&recorded).unwrap();
+        assert_eq!(read.3.name, "Alice");
+        assert_eq!((read.5, read.6), (Some(60.0), Some(59.5)));
+    }
 }

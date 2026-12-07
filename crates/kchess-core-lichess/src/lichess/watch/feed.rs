@@ -6,7 +6,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::{BroadcastGame, MAX_BROADCAST_PGN, WatchClock, WatchPlayer};
-use crate::lichess::decode::{Loose, Text, present, read};
+use crate::lichess::decode::{Loose, Object, Text, present, read};
 use crate::lichess::reviews::split_whitespace;
 use kchess_contracts::types::LiveGame;
 use kchess_domain::color::Color;
@@ -91,8 +91,8 @@ fn is_en_passant(text: &str) -> bool {
 }
 
 /// A move the feed named: UCI, or a drop (`P@e4`); anything else is not kept.
-pub(super) fn uci_or_none(value: Option<&Value>) -> Option<String> {
-    let text = value?.as_str()?;
+pub(super) fn uci_or_none(text: Option<&str>) -> Option<String> {
+    let text = text?;
     let square = |file: u8, rank: u8| matches!(file, b'a'..=b'h') && matches!(rank, b'1'..=b'8');
     let kept = match *text.as_bytes() {
         [f1, r1, f2, r2] => {
@@ -124,7 +124,7 @@ pub(super) fn position_key(fen: &str) -> String {
     fen.to_string()
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct RawUser {
     #[serde(default)]
     name: Option<Text<40>>,
@@ -136,9 +136,9 @@ struct RawUser {
 }
 
 /// A feed player: absent or null fields are fine, fields of another shape are not.
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct RawPlayer {
+pub(super) struct RawPlayer {
     #[serde(default)]
     rating: Option<f64>,
     #[serde(default)]
@@ -149,12 +149,18 @@ struct RawPlayer {
     name: Option<Text<40>>,
 }
 
-/// A player record of the feed: a name, title and rating, or `?` when unreadable.
-pub(super) fn player_of(raw: Option<&Value>) -> WatchPlayer {
-    let Some(player) = raw
-        .filter(|value| value.is_object())
-        .and_then(read::<RawPlayer>)
-    else {
+/// A game's players by colour (`players` of a game record), each read as `player_of` reads one.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub(super) struct Players {
+    pub white: Object<RawPlayer>,
+    pub black: Object<RawPlayer>,
+}
+
+/// A player record of the feed: a name, title and rating, or `?` when absent, not an object or
+/// unreadable.
+pub(super) fn player_of(raw: &Object<RawPlayer>) -> WatchPlayer {
+    let Some(player) = raw.0.clone() else {
         return WatchPlayer {
             name: "?".into(),
             ..WatchPlayer::default()
@@ -313,7 +319,7 @@ pub(crate) fn playing(status: &Named<GameStatus>) -> bool {
 struct RawListed {
     id: Text<12>,
     #[serde(default)]
-    players: Loose<serde_json::Map<String, Value>>,
+    players: Object<Players>,
     #[serde(default)]
     variant: Loose<String>,
     #[serde(default)]
@@ -339,8 +345,8 @@ pub fn live_game(raw: &Value) -> Option<LiveGame> {
     let (fen, last_move) = position.map_or((None, None), |(fen, last)| (Some(fen), last));
     Some(LiveGame {
         id: listed.id.into(),
-        white: player_of(players.get("white")),
-        black: player_of(players.get("black")),
+        white: player_of(&players.white),
+        black: player_of(&players.black),
         variant: listed
             .variant
             .0
@@ -670,6 +676,7 @@ fn last_path_id(url: Option<&str>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lichess::decode::object;
     use serde_json::json;
 
     #[test]
@@ -685,14 +692,15 @@ mod tests {
 
     #[test]
     fn keeps_only_known_move_forms() {
-        assert_eq!(uci_or_none(Some(&json!("e2e4"))).as_deref(), Some("e2e4"));
-        assert_eq!(uci_or_none(Some(&json!("e7e8q"))).as_deref(), Some("e7e8q"));
-        assert_eq!(uci_or_none(Some(&json!("P@e4"))).as_deref(), Some("P@e4"));
-        assert_eq!(uci_or_none(Some(&json!("e2e4x"))), None);
+        assert_eq!(uci_or_none(Some("e2e4")).as_deref(), Some("e2e4"));
+        assert_eq!(uci_or_none(Some("e7e8q")).as_deref(), Some("e7e8q"));
+        assert_eq!(uci_or_none(Some("P@e4")).as_deref(), Some("P@e4"));
+        assert_eq!(uci_or_none(Some("e2e4x")), None);
     }
 
     #[test]
     fn the_tv_feed_names_players_without_inventing_ratings() {
+        let player_of = |raw: Option<&Value>| player_of(&Object(raw.and_then(object)));
         assert_eq!(player_of(None).name, "?");
         let engine = json!({ "aiLevel": 3 });
         assert_eq!(player_of(Some(&engine)).name, "Stockfish level 3");
@@ -705,5 +713,90 @@ mod tests {
                 rating: Some(1500.0),
             }
         );
+    }
+
+    /// The player reader this replaced, which took the player from the JSON.
+    fn player_by_value(raw: Option<&Value>) -> WatchPlayer {
+        let Some(player) = raw
+            .filter(|value| value.is_object())
+            .and_then(read::<RawPlayer>)
+        else {
+            return WatchPlayer {
+                name: "?".into(),
+                ..WatchPlayer::default()
+            };
+        };
+        player_of(&Object(Some(player)))
+    }
+
+    /// A game's players missing, or of another shape, are named as when each was picked from
+    /// the JSON by its colour; and a move of another shape is no move.
+    #[test]
+    fn players_and_moves_keep_their_fallbacks() {
+        // `players` of a game export.
+        let recorded = json!({
+            "white": { "user": { "name": "Alice", "id": "alice", "title": "FM" }, "rating": 2300 },
+            "black": { "aiLevel": 4 }
+        });
+        let odd = [
+            json!(null),
+            json!(7),
+            json!("Alice"),
+            json!([]),
+            json!(["Alice", 2300]),
+            json!({}),
+            json!({ "rating": "2300" }),
+            json!({ "name": "x".repeat(41) }),
+            json!({ "user": null, "name": "Guest" }),
+        ];
+        let mut cases = vec![recorded.clone(), json!({}), json!(null), json!([{}, {}])];
+        for color in ["white", "black"] {
+            let mut missing = recorded.clone();
+            missing.as_object_mut().unwrap().remove(color);
+            cases.push(missing);
+            for value in &odd {
+                let mut changed = recorded.clone();
+                changed[color] = value.clone();
+                cases.push(changed);
+            }
+        }
+        for case in &cases {
+            let players: Players = object(case).unwrap_or_default();
+            let map = case.as_object();
+            for (read, color) in [(&players.white, "white"), (&players.black, "black")] {
+                let by_value = player_by_value(map.and_then(|map| map.get(color)));
+                assert_eq!(player_of(read), by_value, "{case}");
+            }
+        }
+        // As a field of an exported game.
+        let game = |players: Value| json!({ "id": "abcdefgh", "players": players });
+        for case in &cases {
+            let listed = live_game(&game(case.clone())).unwrap();
+            let map = case.as_object();
+            assert_eq!(
+                listed.white,
+                player_by_value(map.and_then(|map| map.get("white")))
+            );
+        }
+        assert_eq!(
+            live_game(&game(recorded)).unwrap().black.name,
+            "Stockfish level 4"
+        );
+        #[derive(Deserialize)]
+        struct Moved {
+            #[serde(default)]
+            lm: Loose<String>,
+        }
+        for lm in [
+            json!("e2e4"),
+            json!(null),
+            json!(7),
+            json!(["e2e4"]),
+            json!({}),
+        ] {
+            let moved: Moved = read(&json!({ "lm": lm.clone() })).unwrap();
+            let by_value = lm.as_str().and_then(|text| uci_or_none(Some(text)));
+            assert_eq!(uci_or_none(moved.lm.0.as_deref()), by_value, "{lm}");
+        }
     }
 }

@@ -3,8 +3,11 @@
 //! time from the Lichess explorer's history. Both are saved like the other lookups, so a page seen
 //! once still shows them offline.
 
+use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+
+use crate::lichess::decode::{Loose, Object, object, present};
 
 use super::{PositionLookups, explorer_error};
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
@@ -114,29 +117,54 @@ pub(crate) fn description_blocks(extract: &str) -> Vec<DescriptionBlock> {
     blocks
 }
 
+/// An explorer history answer (`GET /lichess/history`), as far as popularity reads it.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct History {
+    history: Loose<Vec<Object<HistoryMonth>>>,
+}
+
+/// A month of a history: its games by result. One without a month of text is skipped.
+#[derive(Deserialize)]
+struct HistoryMonth {
+    month: String,
+    #[serde(default)]
+    white: Loose<i64>,
+    #[serde(default)]
+    draws: Loose<i64>,
+    #[serde(default)]
+    black: Loose<i64>,
+}
+
+/// The history an explorer answer holds, kept for the cache as Lichess sent it.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct HistoryKept {
+    /// Present, null included, it is kept; absent, the cache keeps no months.
+    #[serde(deserialize_with = "present")]
+    history: Option<Value>,
+}
+
 /// Monthly shares of a line's last move: its games over the games at the position before it.
 /// Months with fewer than `MIN_MONTH_GAMES` games at the earlier position are left out.
 pub(crate) fn popularity(parent: &Value, child: &Value) -> Vec<PopularityMonth> {
     let months = |raw: &Value| -> Vec<(String, i64)> {
-        raw.get("history")
-            .and_then(Value::as_array)
-            .map(|entries| {
-                entries
-                    .iter()
-                    .filter_map(|entry| {
-                        let month = entry.get("month")?.as_str()?;
-                        let count = |key: &str| entry.get(key).and_then(Value::as_i64).unwrap_or(0);
-                        let valid = month.len() == 7 && month.as_bytes()[4] == b'-';
-                        valid.then(|| {
-                            (
-                                month.to_string(),
-                                count("white") + count("draws") + count("black"),
-                            )
-                        })
-                    })
-                    .collect()
-            })
+        let history: History = object(raw).unwrap_or_default();
+        history
+            .history
+            .0
             .unwrap_or_default()
+            .into_iter()
+            .filter_map(|entry| {
+                let entry = entry.0?;
+                let count = |count: Loose<i64>| count.0.unwrap_or(0);
+                let valid = entry.month.len() == 7 && entry.month.as_bytes()[4] == b'-';
+                valid.then(|| {
+                    let games = count(entry.white) + count(entry.draws) + count(entry.black);
+                    (entry.month, games)
+                })
+            })
+            .collect()
     };
     let child: std::collections::HashMap<String, i64> = months(child).into_iter().collect();
     months(parent)
@@ -151,6 +179,73 @@ pub(crate) fn popularity(parent: &Value, child: &Value) -> Vec<PopularityMonth> 
             }
         })
         .collect()
+}
+
+/// A Wikibooks `action=query` answer (`formatversion=2`): its first page.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct WikiAnswer {
+    query: Object<WikiQuery>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct WikiQuery {
+    pages: Loose<WikiPages>,
+}
+
+/// The pages of a query: a list, or (as a JSON pointer reads `/pages/0`) an object keyed `"0"`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum WikiPages {
+    List(Vec<Object<WikiPage>>),
+    Keyed {
+        #[serde(rename = "0")]
+        first: Object<WikiPage>,
+    },
+}
+
+impl WikiPages {
+    /// The first page, when it is an object.
+    fn first(self) -> Option<WikiPage> {
+        match self {
+            WikiPages::List(pages) => pages.into_iter().next()?.0,
+            WikiPages::Keyed { first } => first.0,
+        }
+    }
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct WikiPage {
+    /// Present with any value, the page does not exist.
+    #[serde(deserialize_with = "present")]
+    missing: Option<IgnoredAny>,
+    extract: Loose<String>,
+    title: Loose<String>,
+}
+
+/// The page a Wikibooks answer describes the line with, or None when it has none: no first page,
+/// a missing one, or one with nothing but headings.
+fn described(raw: Object<WikiAnswer>, title: &str, now: i64) -> Option<OpeningDescription> {
+    let page = raw
+        .0
+        .and_then(|raw| raw.query.0)
+        .and_then(|query| query.pages.0)
+        .and_then(WikiPages::first)
+        .filter(|page| page.missing.is_none())?;
+    let blocks = description_blocks(page.extract.0.as_deref().unwrap_or(""));
+    if blocks.iter().all(|block| block.heading) {
+        return None;
+    }
+    let shown = page.title.0.as_deref().unwrap_or(title);
+    let path = shown.replace(' ', "_");
+    Some(OpeningDescription {
+        title: shown.to_string(),
+        url: format!("{}{path}", crate::sources::WIKIBOOKS_PAGES),
+        blocks,
+        fetched_at: now,
+    })
 }
 
 impl PositionLookups {
@@ -217,27 +312,9 @@ impl PositionLookups {
             .append_pair("formatversion", "2")
             .append_pair("titles", title);
         let text = self.wikibooks(url).await?;
-        let raw: Value = serde_json::from_str(&text)
+        let raw: Object<WikiAnswer> = serde_json::from_str(&text)
             .map_err(|_| CoreError::new("The opening description could not be read."))?;
-        let Some(page) = raw.pointer("/query/pages/0") else {
-            return Ok(None);
-        };
-        if page.get("missing").is_some() {
-            return Ok(None);
-        }
-        let extract = page.get("extract").and_then(Value::as_str).unwrap_or("");
-        let blocks = description_blocks(extract);
-        if blocks.iter().all(|block| block.heading) {
-            return Ok(None);
-        }
-        let shown = page.get("title").and_then(Value::as_str).unwrap_or(title);
-        let path = shown.replace(' ', "_");
-        Ok(Some(OpeningDescription {
-            title: shown.to_string(),
-            url: format!("{}{path}", crate::sources::WIKIBOOKS_PAGES),
-            blocks,
-            fetched_at: now,
-        }))
+        Ok(described(raw, title, now))
     }
 
     /// The monthly share of the Lichess games (blitz, rapid and
@@ -301,7 +378,8 @@ impl PositionLookups {
         }
         match self.fetch_history(fen).await {
             Ok(raw) => {
-                let history = raw.get("history").cloned().unwrap_or_else(|| json!([]));
+                let kept: HistoryKept = object(&raw).unwrap_or_default();
+                let history = kept.history.unwrap_or_else(|| json!([]));
                 let value = json!(SavedHistory {
                     fetched_at: now,
                     history,
@@ -447,5 +525,239 @@ mod tests {
         assert_eq!(refused(&shuffle(201)), not_legal);
         assert_eq!(refused(&["e2e5".to_string()]), not_legal);
         assert_eq!(refused(&[]), None);
+    }
+
+    /// Odd shapes a field of an answer may take.
+    fn odd_values() -> Vec<Value> {
+        vec![
+            json!(null),
+            json!(true),
+            json!(0),
+            json!(-3),
+            json!(2.5),
+            json!(1e19),
+            json!(u64::MAX),
+            // Not `i64::MAX`: a month's counts are summed unchecked, by both readers.
+            json!(i64::MAX / 4),
+            json!(""),
+            json!("2024-01"),
+            json!("bad"),
+            json!([]),
+            json!([{ "month": "2024-01", "white": 200 }]),
+            json!({}),
+            json!({ "0": { "title": "Keyed" } }),
+        ]
+    }
+
+    /// `value` with the field at `path` (a key in an object or an index in a list) removed, and
+    /// given each odd value.
+    fn variants(value: &Value, path: &[&str]) -> Vec<Value> {
+        fn at<'a>(value: &'a mut Value, path: &[&str]) -> &'a mut Value {
+            path.iter().fold(value, |value, key| match value {
+                Value::Array(items) => &mut items[key.parse::<usize>().unwrap()],
+                other => &mut other[*key],
+            })
+        }
+        let (last, parent) = path.split_last().unwrap();
+        let mut cases = Vec::new();
+        let mut removed = value.clone();
+        match at(&mut removed, parent) {
+            Value::Object(map) => {
+                map.remove(*last);
+            }
+            Value::Array(items) => {
+                items.remove(last.parse::<usize>().unwrap());
+            }
+            _ => unreachable!(),
+        }
+        cases.push(removed);
+        for odd in odd_values() {
+            let mut changed = value.clone();
+            *at(&mut changed, path) = odd;
+            cases.push(changed);
+        }
+        cases
+    }
+
+    /// The popularity reader this replaced, which picked each field from the JSON.
+    fn popularity_by_value(parent: &Value, child: &Value) -> Vec<PopularityMonth> {
+        let months = |raw: &Value| -> Vec<(String, i64)> {
+            raw.get("history")
+                .and_then(Value::as_array)
+                .map(|entries| {
+                    entries
+                        .iter()
+                        .filter_map(|entry| {
+                            let month = entry.get("month")?.as_str()?;
+                            let count =
+                                |key: &str| entry.get(key).and_then(Value::as_i64).unwrap_or(0);
+                            let valid = month.len() == 7 && month.as_bytes()[4] == b'-';
+                            valid.then(|| {
+                                (
+                                    month.to_string(),
+                                    count("white") + count("draws") + count("black"),
+                                )
+                            })
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let child: std::collections::HashMap<String, i64> = months(child).into_iter().collect();
+        months(parent)
+            .into_iter()
+            .filter(|(_, total)| *total >= MIN_MONTH_GAMES)
+            .map(|(month, total)| {
+                let games = child.get(&month).copied().unwrap_or(0).clamp(0, total);
+                PopularityMonth {
+                    share: games as f64 / total as f64,
+                    games,
+                    month,
+                }
+            })
+            .collect()
+    }
+
+    /// A history answer missing a field, or with one of another shape, reads as it did when each
+    /// was picked from the JSON; the cache keeps what it kept.
+    #[test]
+    fn histories_keep_their_fallbacks() {
+        // `GET /lichess/history` as the explorer answers it.
+        let recorded = json!({
+            "history": [
+                { "month": "2024-01", "white": 500, "draws": 100, "black": 400 },
+                { "month": "2024-02", "white": 70, "draws": 10, "black": 60 }
+            ],
+            "opening": { "eco": "C20", "name": "King's Pawn Game" }
+        });
+        let child = json!({ "history": [
+            { "month": "2024-01", "white": 100, "draws": 20, "black": 80 },
+            { "month": "2024-02", "white": 7, "draws": 1, "black": 6 }
+        ] });
+        let mut cases = vec![
+            recorded.clone(),
+            json!({}),
+            json!(null),
+            json!([[{ "month": "2024-01", "white": 500 }]]),
+        ];
+        cases.extend(variants(&recorded, &["history"]));
+        cases.extend(variants(&recorded, &["history", "0"]));
+        for key in ["month", "white", "draws", "black"] {
+            cases.extend(variants(&recorded, &["history", "0", key]));
+        }
+        // A month as a list in field order is not a month.
+        cases.push(json!({ "history": [["2024-01", 500, 100, 400]] }));
+        for case in &cases {
+            assert_eq!(
+                popularity(case, &child),
+                popularity_by_value(case, &child),
+                "{case}"
+            );
+            assert_eq!(
+                popularity(&recorded, case),
+                popularity_by_value(&recorded, case),
+                "{case}"
+            );
+            let kept: HistoryKept = object(case).unwrap_or_default();
+            assert_eq!(
+                kept.history.unwrap_or_else(|| json!([])),
+                case.get("history").cloned().unwrap_or_else(|| json!([])),
+                "{case}"
+            );
+        }
+        assert_eq!(popularity(&recorded, &child).len(), 2);
+    }
+
+    /// The description reader this replaced, which picked each field from the JSON.
+    fn described_by_value(raw: &Value, title: &str, now: i64) -> Option<OpeningDescription> {
+        let page = raw.pointer("/query/pages/0")?;
+        if page.get("missing").is_some() {
+            return None;
+        }
+        let extract = page.get("extract").and_then(Value::as_str).unwrap_or("");
+        let blocks = description_blocks(extract);
+        if blocks.iter().all(|block| block.heading) {
+            return None;
+        }
+        let shown = page.get("title").and_then(Value::as_str).unwrap_or(title);
+        let path = shown.replace(' ', "_");
+        Some(OpeningDescription {
+            title: shown.to_string(),
+            url: format!("{}{path}", crate::sources::WIKIBOOKS_PAGES),
+            blocks,
+            fetched_at: now,
+        })
+    }
+
+    /// A Wikibooks answer missing a field, or with one of another shape, describes the line as
+    /// it did when each was picked from the JSON.
+    #[test]
+    fn descriptions_keep_their_fallbacks() {
+        // `action=query&prop=extracts&formatversion=2` as Wikibooks answers it.
+        let recorded = json!({
+            "batchcomplete": true,
+            "query": {
+                "normalized": [{ "fromencoded": false, "from": "a", "to": "A" }],
+                "pages": [{
+                    "pageid": 12345,
+                    "ns": 0,
+                    "title": "Chess Opening Theory/1. e4",
+                    "extract": "1. e4 · King's pawn\nThe most popular first move.\n\n\nReferences\nA book."
+                }]
+            }
+        });
+        let missing = json!({ "query": { "pages": [
+            { "ns": 0, "title": "Chess Opening Theory/1. a3", "missing": true }
+        ] } });
+        let keyed = json!({ "query": { "pages": {
+            "0": { "title": "Keyed page", "extract": "Text." },
+            "1": { "title": "Second" }
+        } } });
+        let mut cases = vec![
+            recorded.clone(),
+            missing.clone(),
+            keyed.clone(),
+            json!({}),
+            json!(null),
+            json!([]),
+            json!({ "query": { "pages": [] } }),
+            json!({ "query": { "pages": { "1": { "extract": "Text." } } } }),
+            json!({ "query": [{ "pages": [{ "extract": "Text." }] }] }),
+            json!({ "query": { "pages": [["missing", "Text.", "Title"]] } }),
+        ];
+        for path in [
+            &["query"][..],
+            &["query", "pages"],
+            &["query", "pages", "0"],
+            &["query", "pages", "0", "title"],
+            &["query", "pages", "0", "extract"],
+        ] {
+            cases.extend(variants(&recorded, path));
+        }
+        cases.extend(variants(&missing, &["query", "pages", "0", "missing"]));
+        for key in ["0", "title", "extract"] {
+            let path: Vec<&str> =
+                ["query", "pages", "0", key][..if key == "0" { 3 } else { 4 }].to_vec();
+            cases.extend(variants(&keyed, &path));
+        }
+        for case in &cases {
+            let raw: Object<WikiAnswer> = serde_json::from_value(case.clone()).unwrap();
+            assert_eq!(
+                described(raw, "Fallback", 9),
+                described_by_value(case, "Fallback", 9),
+                "{case}"
+            );
+        }
+        let read =
+            |case: &Value| described(serde_json::from_value(case.clone()).unwrap(), "Fallback", 9);
+        assert_eq!(
+            read(&recorded).map(|page| page.title),
+            Some("Chess Opening Theory/1. e4".into())
+        );
+        assert_eq!(read(&missing), None);
+        assert_eq!(
+            read(&keyed).map(|page| page.title),
+            Some("Keyed page".into())
+        );
     }
 }
