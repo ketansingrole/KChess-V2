@@ -494,6 +494,7 @@ impl PuzzleRush {
         let best = self.best_of(key);
         v_flex()
             .id(SharedString::from(format!("rush-{}", key.as_str())))
+            .test_support()
             .role(Role::Button)
             .keyboard_focus(palette.primary)
             .aria_label(self.title_of(key))
@@ -1131,5 +1132,164 @@ mod tests {
         assert_eq!(state.time_left_ms, Some(170_000.));
         state.tick(170_000.);
         assert_eq!(state.over, Some(RushEnd::Time));
+    }
+
+    /// Storm, Streak and Rush over a scripted core, in the page as the shell shows it.
+    mod page {
+        use std::time::Duration;
+
+        use kchess_contracts::calls;
+        use kchess_contracts::types::{Puzzle, RunKind, RunSaved, RunSummary};
+        use serde_json::json;
+
+        use super::super::{PuzzleRush, RushAction, Stage};
+        use crate::tests::{Page, args, database, mate_in_one, open};
+        use crate::{Action, Tab};
+
+        fn summary(kind: RunKind, best: f64) -> RunSummary {
+            serde_json::from_value(json!({
+                "kind": kind, "best": { "standard": { "score": best, "playedAt": 0 } },
+                "recent": [{ "kind": kind, "variant": "standard", "score": best,
+                             "playedAt": 1_700_000_000_000_i64, "id": 1, "detail": { "accuracy": 90 } }],
+                "total": 1,
+            }))
+            .expect("a summary")
+        }
+
+        /// The ladder: `count` mates in one, rising in rating.
+        fn ladder(count: usize) -> Vec<Puzzle> {
+            (0..count)
+                .map(|rung| {
+                    let mut puzzle = mate_in_one(&format!("Rung{rung:02}"));
+                    puzzle.rating = 1000. + 100. * rung as f64;
+                    puzzle
+                })
+                .collect()
+        }
+
+        /// The Rush tab with the database downloaded, best scores kept and runs saved.
+        fn rush(cx: &mut gpui_kit::TestAppContext, rungs: usize) -> Page {
+            open(cx, Tab::Rush, |core| {
+                core.answer::<calls::PuzzleDbStatus>(database(true))
+                    .answer::<calls::LocalLadder>(ladder(rungs))
+                    .on::<calls::RunSummary>(|call| Ok(summary(call.kind, 7.)))
+                    .on::<calls::SaveRun>(|call| {
+                        Ok(RunSaved {
+                            summary: summary(call.run.kind, call.run.score),
+                            is_best: call.run.score > 7.,
+                        })
+                    });
+            })
+        }
+
+        impl Page {
+            fn run<R>(&mut self, read: impl FnOnce(&PuzzleRush) -> R) -> R {
+                let rush = self.read(|page| page.rush.clone().expect("Rush"));
+                self.read_with(|_, cx| read(rush.read(cx)))
+            }
+
+            fn rush_actions(&mut self) -> Vec<Action> {
+                use kchess_ui_nav::page::PageView as _;
+                self.read_with(|page, cx| page.actions(cx))
+            }
+        }
+
+        /// Without the database a run cannot start: its card offers the download.
+        #[gpui_kit::test]
+        fn a_run_waits_for_the_database(cx: &mut gpui_kit::TestAppContext) {
+            let mut page = open(cx, Tab::Rush, |core| {
+                core.on::<calls::RunSummary>(|call| Ok(summary(call.kind, 7.)));
+            });
+            assert!(page.shows("db-install"));
+            assert!(!page.enabled("rush-start"));
+            assert!(page.rush_actions().is_empty());
+            assert!(page.shows("storm-connect"));
+        }
+
+        /// A Streak: each solve brings the next, harder puzzle; the one skip is spent; the
+        /// first mistake ends the run, which is saved; Play again and Back.
+        #[gpui_kit::test]
+        fn a_streak_is_played_to_its_first_mistake(cx: &mut gpui_kit::TestAppContext) {
+            let mut page = rush(cx, 12);
+            assert_eq!(page.label("rush-storm").as_deref(), Some("Storm"));
+            page.click("rush-streak");
+            assert_eq!(page.label("rush-start").as_deref(), Some("Start Streak"));
+            assert_eq!(page.rush_actions(), [Action::Rush(RushAction::Start)]);
+            page.click("rush-start");
+            assert_eq!(
+                args::<calls::LocalLadder>(&page),
+                [json!({ "from": 600, "to": 2700, "count": 100 })]
+            );
+            assert!(page.run(|rush| rush.stage == Stage::Running));
+            assert_eq!(
+                page.rush_actions(),
+                [
+                    Action::Rush(RushAction::Skip),
+                    Action::Rush(RushAction::End)
+                ]
+            );
+            page.play("h5f7");
+            assert_eq!(page.run(|rush| rush.state.score), 1.);
+            page.wait(Duration::from_millis(300));
+            assert_eq!(page.run(|rush| rush.index), 1);
+            page.click("rush-skip");
+            assert_eq!(page.run(|rush| rush.index), 2);
+            assert!(!page.enabled("rush-skip"));
+            page.play("h5h7");
+            assert!(page.run(|rush| rush.stage == Stage::Over));
+            assert!(page.shows_label("Streak over"));
+            let saved = page.script.calls::<calls::SaveRun>();
+            assert_eq!(saved.len(), 1);
+            assert_eq!(saved[0][0]["kind"], "streak");
+            assert_eq!(saved[0][0]["score"], 1.0);
+            assert_eq!(
+                page.rush_actions(),
+                [
+                    Action::Rush(RushAction::Again),
+                    Action::Rush(RushAction::Back)
+                ]
+            );
+            // Return plays again, as Play again does.
+            page.update(|page, window, cx| window.focus(&page.focus, cx));
+            page.press("enter");
+            assert!(page.run(|rush| rush.stage == Stage::Running && rush.index == 0));
+            page.click("rush-end");
+            assert!(page.run(|rush| rush.stage == Stage::Over));
+            page.click("rush-back");
+            assert!(page.run(|rush| rush.stage == Stage::Menu));
+        }
+
+        /// Survival has three strikes: a mistake moves on to the next puzzle after a pause.
+        #[gpui_kit::test]
+        fn a_mistake_in_survival_is_a_strike(cx: &mut gpui_kit::TestAppContext) {
+            let mut page = rush(cx, 12);
+            page.click("rush-survival");
+            page.on_page(|page, _, cx| page.act(Action::Rush(RushAction::Start), cx));
+            page.play("h5h7");
+            assert_eq!(page.run(|rush| rush.state.mistakes), 1.);
+            assert!(page.run(|rush| rush.stage == Stage::Running));
+            page.wait(Duration::from_millis(800));
+            assert_eq!(page.run(|rush| rush.index), 1);
+            // Clearing the last of the ladder ends the run.
+            for _ in 1..12 {
+                page.play("h5f7");
+                page.wait(Duration::from_millis(300));
+            }
+            assert!(page.run(|rush| rush.stage == Stage::Over));
+            assert!(page.shows_label("Every puzzle cleared"));
+            assert_eq!(page.run(|rush| rush.state.score), 11.);
+        }
+
+        /// A database too small for a ladder: the menu stays and says why.
+        #[gpui_kit::test]
+        fn a_ladder_too_short_is_said(cx: &mut gpui_kit::TestAppContext) {
+            let mut page = rush(cx, 3);
+            page.click("rush-start");
+            assert!(page.run(|rush| rush.stage == Stage::Menu));
+            assert_eq!(
+                page.run(|rush| rush.error.clone()).as_deref(),
+                Some("The puzzle database is too small; download it again")
+            );
+        }
     }
 }
