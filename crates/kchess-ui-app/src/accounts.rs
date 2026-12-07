@@ -37,6 +37,11 @@ pub struct Accounts {
     /// Each connected account's email address and kid mode, as Lichess last answered: read with
     /// the login checks, so a login without the permission leaves them unknown.
     details: HashMap<String, AccountDetails>,
+    /// The connected accounts, in lower case, whose details were asked for since the last login
+    /// check: one known only once the accounts are read (at start, before the first read had
+    /// answered) is asked for then. The check at start found no account yet, so no account's kid
+    /// mode or email was ever read until another was connected.
+    details_asked: std::collections::HashSet<String>,
     /// An account action runs: connecting, following, importing, signing out or removing.
     pub busy: bool,
     /// Game syncs running. They take minutes on a big account and run beside the actions: the
@@ -85,6 +90,7 @@ pub fn init(cx: &mut App) {
         chesscom: Vec::new(),
         login_checks: Vec::new(),
         details: HashMap::new(),
+        details_asked: std::collections::HashSet::new(),
         busy: false,
         syncs: 0,
         reads: Reads::default(),
@@ -215,6 +221,7 @@ impl Accounts {
     fn adopt_answer(&mut self, sent: Edits, data: AppData, cx: &mut Context<Self>) {
         let stale = self.reads.edited_since(sent);
         self.adopt(data);
+        self.read_new_details(cx);
         if stale {
             self.refresh(cx);
         }
@@ -231,6 +238,7 @@ impl Accounts {
             self.refresh(cx);
         } else {
             self.adopt(data);
+            self.read_new_details(cx);
         }
     }
 
@@ -256,6 +264,7 @@ impl Accounts {
                 }
                 if let Some(data) = data.warn_on_err() {
                     this.data = Some(data);
+                    this.read_new_details(cx);
                 }
                 this.adopt_usage(usage_read, usage);
                 if let Some(chesscom) = chesscom.warn_on_err() {
@@ -328,7 +337,29 @@ impl Accounts {
     /// the permission leaves it unknown and is logged. Only while `turn` is the latest check; the
     /// kid mode only while no write to it was sent since, which says what it is.
     fn read_details(&mut self, turn: Turn, cx: &mut Context<Self>) {
-        for username in self.connected() {
+        self.details_asked.clear();
+        let connected = self.connected();
+        self.read_details_of(connected, turn, cx);
+    }
+
+    /// Reads the details of the connected accounts not asked about since the last login check,
+    /// as part of that check.
+    fn read_new_details(&mut self, cx: &mut Context<Self>) {
+        let new: Vec<String> = self
+            .connected()
+            .into_iter()
+            .filter(|name| !self.details_asked.contains(&name.to_lowercase()))
+            .collect();
+        if !new.is_empty() {
+            let turn = self.login_reads.current();
+            self.read_details_of(new, turn, cx);
+        }
+    }
+
+    /// `read_details` for `usernames`.
+    fn read_details_of(&mut self, usernames: Vec<String>, turn: Turn, cx: &mut Context<Self>) {
+        for username in usernames {
+            self.details_asked.insert(username.to_lowercase());
             let kid_write = self.kid_write(&username);
             let core = cx.global::<AppCore>();
             let email = core.request(calls::AccountEmail {
@@ -1377,6 +1408,7 @@ mod tests {
             chesscom: Vec::new(),
             login_checks: Vec::new(),
             details: HashMap::new(),
+            details_asked: std::collections::HashSet::new(),
             busy: false,
             syncs: 0,
             reads: Reads::default(),
@@ -1462,6 +1494,7 @@ mod tests {
             chesscom: Vec::new(),
             login_checks: Vec::new(),
             details: HashMap::new(),
+            details_asked: std::collections::HashSet::new(),
             busy: false,
             syncs: 0,
             reads: Reads::default(),
