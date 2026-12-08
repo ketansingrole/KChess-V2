@@ -582,7 +582,7 @@
               }
             },
             {
-              "fen": "r3k2r/pppqbppp/2n1bn2/3pp3/8/2NPBN2/PPPQPPPP/R3KB1R w KQkq - 0 1",
+              "fen": "r3kb1r/pppqpppp/2n2n2/3p1b2/3P1B2/2N2N2/PPPQPPPP/R3KB1R w KQkq - 0 1",
               "text": "Castle queenside: the king goes to c1 and the rook to d1.",
               "task": {
                 "kind": "line",
@@ -590,7 +590,7 @@
               }
             },
             {
-              "fen": "4k3/8/8/8/2b5/8/8/R3K2R w KQ - 0 1",
+              "fen": "r3k3/pppp1ppp/8/8/2b5/8/PPP2PPP/R3K2R w KQq - 0 1",
               "text": "The bishop on c4 watches f1, so the king may not castle kingside. Castle the other way.",
               "shapes": [
                 {
@@ -638,11 +638,11 @@
               }
             },
             {
-              "fen": "4k3/pp4pp/8/8/4Pp2/8/PP4PP/4K3 b - e3 0 1",
-              "text": "White has just played e2–e4. Black to play: capture en passant.",
+              "fen": "7k/8/8/8/3Pp3/8/8/7K b - d3 0 1",
+              "text": "White has just played d2–d4. Black to play: capture en passant.",
               "task": {
                 "kind": "line",
-                "moves": ["f4e3"]
+                "moves": ["e4d3"]
               }
             }
           ]
@@ -686,11 +686,11 @@
               }
             },
             {
-              "fen": "4k3/8/8/3n4/r7/8/8/3QK3 w - - 0 1",
-              "text": "Two black pieces are loose. Take the one worth more.",
+              "fen": "6k1/5ppp/8/3n4/r2R4/8/5PPP/2B3K1 w - - 0 1",
+              "text": "Your rook hits two loose pieces. Take the one worth more.",
               "task": {
                 "kind": "line",
-                "moves": ["d1a4"]
+                "moves": ["d4a4"]
               }
             },
             {
@@ -743,7 +743,7 @@
               }
             },
             {
-              "fen": "4k3/pp3ppp/2n1b3/8/3PP3/8/PP3PPP/4K3 w - - 0 1",
+              "fen": "4k3/pp3ppp/2n1b3/8/3PP3/8/PP3PPP/2B1K1N1 w - - 0 1",
               "text": "Pawns fork too. Attack both minor pieces.",
               "task": {
                 "kind": "line",
@@ -751,7 +751,7 @@
               }
             },
             {
-              "fen": "r5k1/6pp/8/8/8/8/6PP/3Q2K1 w - - 0 1",
+              "fen": "r5k1/4b1pp/5p2/8/8/8/5PPP/3Q2K1 w - - 0 1",
               "text": "The queen forks along lines. Check the king and hit the rook at the same time.",
               "task": {
                 "kind": "line",
@@ -779,7 +779,7 @@
               }
             },
             {
-              "fen": "4k3/1p3ppp/2n5/1B6/3P4/8/PP3PPP/4K3 w - - 0 1",
+              "fen": "4k3/1p3ppp/2n3b1/1B6/3P4/8/PP3PPP/4K3 w - - 0 1",
               "text": "The knight is pinned to its king. Attack it with a pawn.",
               "task": {
                 "kind": "line",
@@ -795,7 +795,7 @@
               }
             },
             {
-              "fen": "4k3/pp3ppp/4n3/8/5P2/8/PP4PP/4R1K1 w - - 0 1",
+              "fen": "r3k3/pp3ppp/4n3/8/5P2/8/PP4PP/2B1R1K1 w - - 0 1",
               "text": "The rook pins the knight on the e-file. Win it.",
               "task": {
                 "kind": "line",
@@ -1008,7 +1008,7 @@
               }
             },
             {
-              "fen": "6k1/pp3ppp/3p4/2n1b3/8/1N6/PPP2PPP/4R1K1 w - - 0 1",
+              "fen": "r5k1/pp3ppp/3p4/2n1b3/8/1N6/PPP2PPP/2B1R1K1 w - - 0 1",
               "text": "The d6 pawn guards both the knight and the bishop. Take one: if the pawn takes back, the other falls.",
               "task": {
                 "kind": "line",
@@ -1030,7 +1030,7 @@
           "title": "Deflection",
           "steps": [
             {
-              "fen": "r4rk1/ppp2ppp/5n2/8/4P3/3B3Q/PPP2PPP/R5K1 w - - 0 1",
+              "fen": "r4rk1/ppp2ppp/5n2/8/4P3/3B3Q/PPP2PPP/6K1 w - - 0 1",
               "text": "Deflection drives a defender away from its post. The knight on f6 is all that stops Qxh7 mate.",
               "shapes": [
                 {
@@ -1049,7 +1049,7 @@
               }
             },
             {
-              "fen": "r4rk1/ppp2ppp/5n2/8/4P3/3B3Q/PPP2PPP/R5K1 w - - 0 1",
+              "fen": "r4rk1/ppp2ppp/5n2/8/4P3/3B3Q/PPP2PPP/6K1 w - - 0 1",
               "text": "Chase the knight away.",
               "task": {
                 "kind": "line",
@@ -1104,7 +1104,7 @@
           "title": "Trapped piece",
           "steps": [
             {
-              "fen": "4k3/ppp2ppp/8/8/8/8/bPP2PPP/2K5 w - - 0 1",
+              "fen": "4k3/ppp2ppp/8/8/8/8/bPP2PPP/2K3N1 w - - 0 1",
               "text": "A piece with no safe square is lost even before it is attacked. The bishop has just taken the pawn on a2, and its only way out runs through b3.",
               "shapes": [
                 {
@@ -1118,7 +1118,7 @@
               }
             },
             {
-              "fen": "4k3/ppp2ppp/8/8/8/8/bPP2PPP/2K5 w - - 0 1",
+              "fen": "4k3/ppp2ppp/8/8/8/8/bPP2PPP/2K3N1 w - - 0 1",
               "text": "Shut the bishop in.",
               "task": {
                 "kind": "line",
@@ -1126,7 +1126,7 @@
               }
             },
             {
-              "fen": "4k3/1p3ppp/2p5/n7/8/3P4/PP3PPP/4K3 w - - 0 1",
+              "fen": "4k3/1p3ppp/2p5/n7/8/3P4/PP3PPP/4KB2 w - - 0 1",
               "text": "A knight on the edge has few squares. Take away the last ones.",
               "task": {
                 "kind": "line",
