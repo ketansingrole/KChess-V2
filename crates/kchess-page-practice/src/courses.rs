@@ -57,6 +57,7 @@ fn course_icon(id: &str) -> Icon {
         "tactics-1" => icon("swords"),
         "tactics-2" => icon("zap"),
         "advanced-tactics" => icon("crosshair"),
+        "advanced-tactics-2" => icon("flame"),
         "piece-checkmates-1" => icon("chess-queen"),
         "checkmate-patterns-1" => icon("target"),
         "checkmate-patterns-2" => icon("crosshair"),
