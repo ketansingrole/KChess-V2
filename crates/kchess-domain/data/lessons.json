@@ -1120,7 +1120,7 @@
     {
       "id": "advanced-tactics",
       "group": "Advanced tactics",
-      "title": "Advanced Tactics",
+      "title": "Advanced Tactics I",
       "subtitle": "Decoys, traps and promotions",
       "chapters": [
         {
@@ -1283,6 +1283,304 @@
               "task": {
                 "kind": "line",
                 "moves": ["d7d8n", "f7e7", "d8b7"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "advanced-tactics-2",
+      "group": "Advanced tactics",
+      "title": "Advanced Tactics II",
+      "subtitle": "X-rays, sacrifices and zugzwang",
+      "chapters": [
+        {
+          "id": "ax-xray",
+          "title": "X-ray",
+          "steps": [
+            {
+              "fen": "3r2k1/3q1ppp/8/Q7/8/8/5PPP/3R2K1 w - - 0 1",
+              "text": "An x-ray is a piece working through another one. Your rook on d1 looks through Black's queen at d8: once the queen leaves the file, the rook gets there.",
+              "shapes": [
+                {
+                  "orig": "d1",
+                  "dest": "d8",
+                  "brush": "red"
+                },
+                {
+                  "orig": "a5",
+                  "dest": "d8",
+                  "brush": "green"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "3r2k1/3q1ppp/8/Q7/8/8/5PPP/3R2K1 w - - 0 1",
+              "text": "Mate in two.",
+              "task": {
+                "kind": "mate",
+                "within": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "ax-interference",
+          "title": "Interference",
+          "steps": [
+            {
+              "fen": "1r4k1/q6p/p4PpQ/1p6/8/8/P5PP/4R2K w - - 0 1",
+              "text": "Interference puts a piece between a defender and what it guards. Only Black's queen, along the seventh rank, stops Qg7 mate.",
+              "shapes": [
+                {
+                  "orig": "h6",
+                  "dest": "g7",
+                  "brush": "red"
+                },
+                {
+                  "orig": "a7",
+                  "dest": "g7",
+                  "brush": "blue"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "1r4k1/q6p/p4PpQ/1p6/8/8/P5PP/4R2K w - - 0 1",
+              "text": "Cut the queen off from g7.",
+              "task": {
+                "kind": "line",
+                "moves": ["e1e7", "a7e7", "f6e7"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "ax-greek-gift",
+          "title": "The Greek gift",
+          "steps": [
+            {
+              "fen": "r1bq1rk1/pp3ppp/2n1p3/3pP3/1b1P4/3B1N2/PP3PPP/R1BQ1RK1 w - - 0 1",
+              "text": "The Greek gift gives a bishop on h7 to open a castled king. The knight follows with check from g5 and the queen comes to h5. It works when no black piece can reach f6 or h7 in time.",
+              "shapes": [
+                {
+                  "orig": "d3",
+                  "dest": "h7",
+                  "brush": "red"
+                },
+                {
+                  "orig": "f3",
+                  "dest": "g5",
+                  "brush": "green"
+                },
+                {
+                  "orig": "d1",
+                  "dest": "h5",
+                  "brush": "green"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "r1bq1rk1/pp3ppp/2n1p3/3pP3/1b1P4/3B1N2/PP3PPP/R1BQ1RK1 w - - 0 1",
+              "text": "Give the bishop.",
+              "task": {
+                "kind": "line",
+                "moves": ["d3h7"]
+              }
+            },
+            {
+              "fen": "r1bq1r2/pp3ppk/2n1p3/3pP3/1b1P4/5N2/PP3PPP/R1BQ1RK1 w - - 0 2",
+              "text": "The king took the bishop. Bring the knight in with check.",
+              "task": {
+                "kind": "line",
+                "moves": ["f3g5"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "ax-desperado",
+          "title": "Desperado",
+          "steps": [
+            {
+              "fen": "r1bq1rk1/1pp2pp1/3p1n1p/6B1/3PP3/2bB4/PPP2PPP/R2Q1RK1 w - - 0 1",
+              "text": "A piece that is lost anyway should take something on its way. Black has just taken your knight on c3, and the pawn on h6 attacks your bishop.",
+              "shapes": [
+                {
+                  "orig": "b2",
+                  "dest": "c3",
+                  "brush": "green"
+                },
+                {
+                  "orig": "h6",
+                  "dest": "g5",
+                  "brush": "red"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "r1bq1rk1/1pp2pp1/3p1n1p/6B1/3PP3/2bB4/PPP2PPP/R2Q1RK1 w - - 0 1",
+              "text": "Let the bishop take first, then take back on c3.",
+              "task": {
+                "kind": "line",
+                "moves": ["g5f6", "d8f6", "b2c3"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "ax-counter-check",
+          "title": "Counter-check",
+          "steps": [
+            {
+              "fen": "1q5k/pp5p/6p1/8/3P4/8/PPP3PK/4Q3 w - - 0 1",
+              "text": "A check can be answered with a check. Block it with a piece that checks back, and the reply is forced.",
+              "shapes": [
+                {
+                  "orig": "b8",
+                  "dest": "h2",
+                  "brush": "red"
+                },
+                {
+                  "orig": "e1",
+                  "dest": "e5",
+                  "brush": "green"
+                },
+                {
+                  "orig": "e5",
+                  "dest": "h8",
+                  "brush": "red"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "1q5k/pp5p/6p1/8/3P4/8/PPP3PK/4Q3 w - - 0 1",
+              "text": "Block with check and trade queens: the pawn ending is yours.",
+              "task": {
+                "kind": "line",
+                "moves": ["e1e5", "b8e5", "d4e5"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "ax-undermining",
+          "title": "Undermining",
+          "steps": [
+            {
+              "fen": "3r2k1/p5pp/2p2p2/3np3/1P6/1B6/P4PPP/3R2K1 w - - 0 1",
+              "text": "Undermining attacks the pawn a piece stands on. The knight on d5 is pinned to its king and held only by the pawn on c6.",
+              "shapes": [
+                {
+                  "orig": "b3",
+                  "dest": "g8",
+                  "brush": "red"
+                },
+                {
+                  "orig": "c6",
+                  "dest": "d5",
+                  "brush": "blue"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "3r2k1/p5pp/2p2p2/3np3/1P6/1B6/P4PPP/3R2K1 w - - 0 1",
+              "text": "Attack the pawn that holds the knight.",
+              "task": {
+                "kind": "line",
+                "moves": ["b4b5"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "ax-clearance",
+          "title": "Clearance",
+          "steps": [
+            {
+              "fen": "6k1/5Rpp/8/7Q/2B5/8/1q4PP/7K w - - 0 1",
+              "text": "Clearance moves a piece out of the way so another can use its square or line. Your rook stands on f7, where the queen would mate, and blocks the bishop's line to g8.",
+              "shapes": [
+                {
+                  "orig": "h5",
+                  "dest": "f7",
+                  "brush": "green"
+                },
+                {
+                  "orig": "c4",
+                  "dest": "g8",
+                  "brush": "red"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "6k1/5Rpp/8/7Q/2B5/8/1q4PP/7K w - - 0 1",
+              "text": "Mate in two.",
+              "task": {
+                "kind": "mate",
+                "within": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "ax-zugzwang",
+          "title": "Zugzwang",
+          "steps": [
+            {
+              "fen": "4k3/8/4K3/4P3/8/8/8/8 b - - 0 1",
+              "text": "Zugzwang: every move makes things worse, and passing is not allowed. Black to move must let your king forward, and the pawn queens.",
+              "shapes": [
+                {
+                  "orig": "e6",
+                  "dest": "d7",
+                  "brush": "green"
+                },
+                {
+                  "orig": "e6",
+                  "dest": "f7",
+                  "brush": "green"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "4k3/8/3K4/4P3/8/8/8/8 w - - 0 1",
+              "text": "Reach the position you just saw, with Black to move.",
+              "task": {
+                "kind": "line",
+                "moves": ["d6e6"]
+              }
+            },
+            {
+              "fen": "7k/8/5K2/8/8/8/8/6R1 w - - 0 1",
+              "text": "Mate in two. Take the last free square from the king.",
+              "task": {
+                "kind": "mate",
+                "within": 2
               }
             }
           ]

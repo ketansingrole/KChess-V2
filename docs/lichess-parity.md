@@ -179,11 +179,11 @@ can add them as a friend, challenge them or watch their current game.
 - **Lessons** (Practice → Lessons): KChess's own courses on what Lichess's _Learn_ and
   _Practice_ cover, written and set up for KChess. _The Pieces_ walks each piece over marked
   squares; _The Rules_ covers capturing, check, checkmate, castling, en passant, stalemate and
-  piece values; _Tactics I_, _Tactics II_ and _Advanced Tactics_ cover forks, pins, skewers,
-  discovered attacks, double check, removing the defender, overloading, in-between moves,
-  deflection, attraction, trapped pieces and underpromotion. Lichess's x-ray, interference,
-  Greek gift, desperado, counter-check, undermining, clearance and zugzwang chapters have no
-  KChess lesson yet. The checkmate, pawn and rook courses are on Practice → Endgames. Finished
+  piece values; _Tactics I_, _Tactics II_, _Advanced Tactics I_ and _Advanced Tactics II_
+  cover forks, pins, skewers, discovered attacks, double check, removing the defender,
+  overloading, in-between moves, deflection, attraction, trapped pieces, underpromotion,
+  x-rays, interference, the Greek gift, desperado, counter-check, undermining, clearance and
+  zugzwang. The checkmate, pawn and rook courses are on Practice → Endgames. Finished
   chapters stay on this computer.
 - **Opening trainer** (Practice → Openings): drill any saved study as White or Black. KChess
   plays the other side's moves from the study: lines due for review first (each line is
