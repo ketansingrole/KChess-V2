@@ -1130,7 +1130,7 @@
               }
             },
             {
-              "fen": "1kb1q3/ppp3pp/5N2/8/8/8/PPPP2PP/3KQ3 b - - 0 1",
+              "fen": "1kb1q3/ppp3pp/5N2/6P1/8/8/PPPP3P/3KQ3 b - - 0 1",
               "text": "Now as Black. Trade queens with check first, then take the knight.",
               "task": {
                 "kind": "line",
