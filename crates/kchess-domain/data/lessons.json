@@ -173,6 +173,15 @@
                 "squares": ["a4", "e4", "e7", "b7"],
                 "within": 4
               }
+            },
+            {
+              "fen": "k7/8/8/8/8/8/8/3QK3 w - - 0 1",
+              "text": "The queen crosses the board in one move. Reach every marked square.",
+              "task": {
+                "kind": "visit",
+                "squares": ["d7", "h7", "h3"],
+                "within": 3
+              }
             }
           ]
         },
@@ -757,6 +766,14 @@
                 "kind": "line",
                 "moves": ["d1d5", "g8f8", "d5a8"]
               }
+            },
+            {
+              "fen": "4k3/p2q1p1p/8/3N4/8/8/5PPP/R5K1 w - - 0 1",
+              "text": "One knight move checks the king and hits the queen.",
+              "task": {
+                "kind": "line",
+                "moves": ["d5f6"]
+              }
             }
           ]
         },
@@ -801,6 +818,14 @@
                 "kind": "line",
                 "moves": ["f4f5"]
               }
+            },
+            {
+              "fen": "4k3/4q1pp/8/8/8/5B2/5KPP/R7 w - - 0 1",
+              "text": "Pin the queen to its king.",
+              "task": {
+                "kind": "line",
+                "moves": ["a1e1"]
+              }
             }
           ]
         },
@@ -842,6 +867,22 @@
                 "kind": "line",
                 "moves": ["c1b2", "e5e4", "b2h8"]
               }
+            },
+            {
+              "fen": "6r1/6pp/2n5/3k4/8/8/5PPP/RB4K1 w - - 0 1",
+              "text": "Check the king along the diagonal. The rook behind it falls.",
+              "task": {
+                "kind": "line",
+                "moves": ["b1a2"]
+              }
+            },
+            {
+              "fen": "8/8/q3k3/5p2/6p1/8/5PP1/2B3KR w - - 0 1",
+              "text": "The king and the queen stand on one rank. Skewer them.",
+              "task": {
+                "kind": "line",
+                "moves": ["h1h6"]
+              }
             }
           ]
         }
@@ -851,7 +892,7 @@
       "id": "tactics-2",
       "group": "Tactics",
       "title": "Tactics II",
-      "subtitle": "Discovered attacks and defenders",
+      "subtitle": "Discovered attacks, defenders and in-between moves",
       "chapters": [
         {
           "id": "tx-discovered",
@@ -890,6 +931,14 @@
               "task": {
                 "kind": "line",
                 "moves": ["d4e6"]
+              }
+            },
+            {
+              "fen": "r1bq2k1/pp3ppp/8/8/8/3B4/PPQ2PPP/3R2K1 w - - 0 1",
+              "text": "Your bishop stands between your rook and Black's queen. Move it with check.",
+              "task": {
+                "kind": "line",
+                "moves": ["d3h7"]
               }
             }
           ]
@@ -973,6 +1022,14 @@
                 "kind": "line",
                 "moves": ["g5f6"]
               }
+            },
+            {
+              "fen": "r5k1/pp3ppp/2n5/1B2b3/8/8/PP3PPP/1N2R1K1 w - - 0 1",
+              "text": "Only the knight guards the bishop on e5. Remove it.",
+              "task": {
+                "kind": "line",
+                "moves": ["b5c6"]
+              }
             }
           ]
         },
@@ -1014,6 +1071,47 @@
                 "kind": "line",
                 "moves": ["b3c5"]
               }
+            },
+            {
+              "fen": "2r3k1/5ppp/8/2n5/7q/Q7/5PPP/3BR1K1 w - - 0 1",
+              "text": "The c8 rook guards the knight and the back rank. Take the knight.",
+              "task": {
+                "kind": "line",
+                "moves": ["a3c5"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "tx-zwischenzug",
+          "title": "The in-between move",
+          "steps": [
+            {
+              "fen": "3qk3/pp2pppp/8/8/8/2n5/PP3PPP/3Q1BK1 w - - 0 1",
+              "text": "You need not answer a threat at once. A forcing move first, often a check, can change what the threat is worth. Here bxc3 loses the queen to Qxd1.",
+              "shapes": [
+                {
+                  "orig": "c3",
+                  "dest": "d1",
+                  "brush": "red"
+                },
+                {
+                  "orig": "d1",
+                  "dest": "d8",
+                  "brush": "green"
+                }
+              ],
+              "task": {
+                "kind": "read"
+              }
+            },
+            {
+              "fen": "3qk3/pp2pppp/8/8/8/2n5/PP3PPP/3Q1BK1 w - - 0 1",
+              "text": "Trade queens with check first, then take the knight.",
+              "task": {
+                "kind": "line",
+                "moves": ["d1d8", "e8d8", "b2c3"]
+              }
             }
           ]
         }
@@ -1054,6 +1152,14 @@
               "task": {
                 "kind": "line",
                 "moves": ["e4e5"]
+              }
+            },
+            {
+              "fen": "1r4k1/5ppp/8/8/8/4Q3/5PPP/4R1K1 w - - 0 1",
+              "text": "Only the b8 rook guards e8. Draw it away: mate in two.",
+              "task": {
+                "kind": "mate",
+                "within": 2
               }
             }
           ]
