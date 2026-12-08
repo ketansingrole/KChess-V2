@@ -1032,7 +1032,7 @@
               }
             },
             {
-              "fen": "r2q1rk1/ppp2ppp/5n2/6B1/8/3B3Q/PPP2PPP/R5K1 w - - 0 1",
+              "fen": "r4rk1/ppq2ppp/5n2/6B1/8/3B3Q/PPP2PPP/R5K1 w - - 0 1",
               "text": "The knight is the only guard of h7, where your queen and bishop aim. Take it.",
               "task": {
                 "kind": "line",
