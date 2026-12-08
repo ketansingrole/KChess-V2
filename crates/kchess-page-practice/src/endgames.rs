@@ -3,30 +3,28 @@
 //! tablebases (`gameDbYourEndgames`) and drilled the same way; Insights' endgame lines open them
 //! on the positions behind each line (`show_yours`). The courses and drills are the shared data the Rust rules check
 //! (`data/lessons.json`, `data/training.json`); finished chapters and drills are runs the core keeps.
+//! The course cards and their lesson are the ones Practice → Lessons shows (`courses`, `lesson`).
 
 use kchess_contracts::calls;
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Icon, h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::h_flex;
 use gpui_kit::*;
 use kchess_contracts::Level;
-use kchess_contracts::types::{
-    EndgameGoal, RunKind, RunSummary, SlippedTo, YourEndgame, YourEndgames,
-};
+use kchess_contracts::types::{EndgameGoal, RunKind, SlippedTo, YourEndgame, YourEndgames};
 use kchess_ui_app::runs::Records;
 
+use super::courses::{self, Course, TrainerEvent, card, finished};
 use super::endgame_drills::{EndgameDrills, GROUPS};
-use super::endgame_lesson::EndgameLesson;
+use super::lesson::Lesson;
 use crate::core::AppCore;
-use crate::theme::{Palette, radii, tint};
+use crate::theme::Palette;
 use crate::widgets;
-use crate::widgets::KeyboardFocus as _;
-use crate::widgets::Pressable as _;
 use kchess_domain::color::Color;
+use kchess_domain::training::lessons::ENDGAME_GROUPS;
 use kchess_ui::icon;
-use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, column_width, side_padding};
+use kchess_ui_nav::play_layout::{Measured, PAGE_TOP, side_padding};
 
 const COURSES: &str = "courses";
 const DRILLS: &str = "drills";
@@ -37,55 +35,19 @@ const DUE: &str = "due";
 /// Their groups: a win given away, and a draw.
 const WINS: &str = "Wins let go";
 const DRAWS: &str = "Draws let go";
-const COURSE_GROUPS: [&str; 3] = ["Checkmates", "Pawn endgames", "Rook endgames"];
-/// The cards' columns.
-const CARD_MIN: Pixels = px(300.);
-const CARD_GAP: Pixels = px(12.);
 
 pub(crate) use kchess_domain::training::endgames::EndgameDrill as Drill;
-pub(crate) use kchess_domain::training::lessons::{Chapter, Course, Step};
 
 /// The endgame drills against Stockfish.
 pub(crate) fn drills() -> &'static [Drill] {
     &kchess_domain::training::data::data().endgame_drills
 }
 
-/// The checkmate and endgame courses.
-pub(crate) fn courses() -> &'static [Course] {
-    &kchess_domain::training::lessons::data().courses
-}
-
-/// A drill or chapter finished at least once.
-pub(crate) fn finished(summary: Option<&RunSummary>, id: &str) -> bool {
-    super::run::best(summary, id).unwrap_or(0.) > 0.
-}
-
-/// What a course or the drills tell the hub.
-pub(crate) enum TrainerEvent {
-    Back,
-    /// A chapter was finished: the lessons' summary as the core now keeps it.
-    Saved(RunSummary),
-}
-
-/// Each course's card icon.
-fn course_icon(id: &str) -> Icon {
-    match id {
-        "piece-checkmates-1" => icon("chess-queen"),
-        "checkmate-patterns-1" => icon("target"),
-        "checkmate-patterns-2" => icon("crosshair"),
-        "checkmate-patterns-3" => icon("focus"),
-        "checkmate-patterns-4" => icon("puzzle"),
-        "piece-checkmates-2" => icon("chess-king"),
-        "knight-bishop-mate" => icon("chess-knight"),
-        "key-squares" => icon("key-round"),
-        "opposition" => icon("arrow-left-right"),
-        "rook-pawn-vs-queen" => icon("chess-pawn"),
-        "rook-pawn-vs-rook" => icon("chess-rook"),
-        "basic-rook-endgames" => icon("castle"),
-        "intermediate-rook-endings" => icon("tower-control"),
-        "practical-rook-endings" => icon("brick-wall"),
-        _ => icon("graduation-cap"),
-    }
+/// The checkmate or endgame course `id`.
+fn endgame_course(id: &str) -> Option<&'static Course> {
+    courses::in_groups(&ENDGAME_GROUPS)
+        .into_iter()
+        .find(|course| course.id == id)
 }
 
 /// An endgame of your games as a drill: the position before your move, its goal, and what you
@@ -141,7 +103,7 @@ pub(crate) struct Endgames {
     /// back the Missed endgames card.
     reads: crate::loading::Epoch,
     _subscriptions: Vec<Subscription>,
-    lesson: Option<Entity<EndgameLesson>>,
+    lesson: Option<Entity<Lesson>>,
     area: Measured,
     child_subscription: Option<Subscription>,
 }
@@ -266,7 +228,7 @@ impl Endgames {
     }
 
     /// The lesson, while it is on screen.
-    pub(crate) fn shown_lesson(&self, cx: &App) -> Option<Entity<EndgameLesson>> {
+    pub(crate) fn shown_lesson(&self, cx: &App) -> Option<Entity<Lesson>> {
         let view = Self::view(cx);
         self.lesson
             .clone()
@@ -301,14 +263,14 @@ impl Endgames {
     /// as the view is chosen, and as your endgames and the drills due come.
     fn make_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let view = Self::view(cx);
-        if let Some(course) = courses().iter().find(|course| course.id == view) {
+        if let Some(course) = endgame_course(&view) {
             let current = self
                 .lesson
                 .as_ref()
                 .is_some_and(|lesson| lesson.read(cx).course_id() == course.id);
             if !current {
                 let summary = self.lessons.summary().cloned();
-                let lesson = cx.new(|cx| EndgameLesson::new(course.clone(), summary, window, cx));
+                let lesson = cx.new(|cx| Lesson::new(course.clone(), summary, window, cx));
                 self.child_subscription = Some(cx.subscribe(&lesson, Self::on_event));
                 self.lesson = Some(lesson);
             }
@@ -424,86 +386,6 @@ impl Endgames {
         }
     }
 
-    /// A course, or the drills, with how much of it is done when that counts; it opens `view`.
-    fn card(
-        view: &str,
-        glyph: Icon,
-        title: String,
-        subtitle: String,
-        progress: Option<(usize, usize)>,
-        width: Pixels,
-        palette: &Palette,
-    ) -> impl IntoElement {
-        let view = view.to_string();
-        h_flex()
-            .id(SharedString::from(format!("card-{view}")))
-            .test_support()
-            .role(Role::Button)
-            .keyboard_focus(palette.primary)
-            .aria_label(title.clone())
-            .w(width)
-            .gap(px(12.))
-            .p(px(16.))
-            .border_1()
-            .border_color(palette.border)
-            .rounded(radii::BOX)
-            .bg(palette.elevated)
-            .cursor_pointer()
-            .pressable_card(palette)
-            .on_click(move |_, window, cx| {
-                Self::open(&view, cx);
-                window.refresh();
-            })
-            .child(
-                div()
-                    .flex_none()
-                    .size(px(40.))
-                    .p(px(8.))
-                    .rounded(radii::BOX)
-                    .bg(palette.accented)
-                    .child(glyph.size(px(24.)).text_color(palette.toned)),
-            )
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .child(
-                        div()
-                            .text_size(px(14.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(title),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(13.))
-                            .text_color(palette.text_muted)
-                            .child(subtitle),
-                    ),
-            )
-            .children(progress.map(|(done, total)| {
-                let complete = done == total;
-                div()
-                    .flex_none()
-                    .px(px(8.))
-                    .py(px(2.))
-                    .rounded_full()
-                    .text_size(px(12.))
-                    .font_features(widgets::tabular())
-                    .when(!complete, |badge| badge.text_color(palette.text_muted))
-                    .when(complete, |badge| {
-                        badge
-                            .bg(tint(palette.success, 18.))
-                            .text_color(palette.success)
-                            .font_weight(FontWeight::MEDIUM)
-                    })
-                    .child(if complete {
-                        "Done".to_string()
-                    } else {
-                        format!("{done} / {total}")
-                    })
-            }))
-    }
-
     /// Your endgames without the tablebases to find them: where to get them.
     fn render_no_tables(&self, window: &Window, palette: &Palette) -> AnyElement {
         div()
@@ -560,13 +442,14 @@ impl Endgames {
             .filter(|drill| finished(self.drill_summary.summary(), &drill.id))
             .count();
         let mut cards = vec![
-            Self::card(
+            card(
                 DRILLS,
                 icon("chess-king"),
                 "Endgame drills".into(),
                 "Win or hold against Stockfish".into(),
                 Some((done, drills().len())),
                 card_width,
+                Self::open,
                 palette,
             )
             .into_any_element(),
@@ -582,7 +465,7 @@ impl Endgames {
                 .filter(|endgame| finished(self.drill_summary.summary(), &your_drill(endgame).id))
                 .count();
             cards.push(
-                Self::card(
+                card(
                     YOURS,
                     icon("history"),
                     "Your endgames".into(),
@@ -593,6 +476,7 @@ impl Endgames {
                     },
                     yours.tables.then_some((done, yours.endgames.len())),
                     card_width,
+                    Self::open,
                     palette,
                 )
                 .into_any_element(),
@@ -602,7 +486,7 @@ impl Endgames {
         if due > 0 {
             cards.insert(
                 0,
-                Self::card(
+                card(
                     DUE,
                     icon("refresh-cw"),
                     "Missed endgames".into(),
@@ -613,6 +497,7 @@ impl Endgames {
                     },
                     None,
                     card_width,
+                    Self::open,
                     palette,
                 )
                 .into_any_element(),
@@ -627,76 +512,18 @@ impl Endgames {
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> AnyElement {
-        // The page's width inside its padding, so the grid opens with its columns for the
-        // window it opens in rather than settling into them a frame later.
-        let width = column_width(window, Pixels::MAX, self.area.size().width);
-        let (count, card_width) = widgets::columns(width, CARD_MIN, CARD_GAP);
-        let grid = |cards: Vec<AnyElement>| {
-            let mut rows = Vec::new();
-            let mut cards = cards.into_iter().peekable();
-            while cards.peek().is_some() {
-                rows.push(
-                    h_flex()
-                        .items_stretch()
-                        .gap(CARD_GAP)
-                        .children(cards.by_ref().take(count)),
-                );
-            }
-            v_flex().gap(CARD_GAP).children(rows)
-        };
-        let group = |title: &'static str, cards: Vec<AnyElement>| {
-            v_flex()
-                .gap(px(8.))
-                .child(widgets::heading(title, palette))
-                .child(grid(cards))
-        };
-        let mut sections: Vec<AnyElement> = COURSE_GROUPS
-            .iter()
-            .map(|name| {
-                let cards = courses()
-                    .iter()
-                    .filter(|course| course.group == *name)
-                    .map(|course| {
-                        let done = course
-                            .chapters
-                            .iter()
-                            .filter(|chapter| finished(self.lessons.summary(), &chapter.id))
-                            .count();
-                        Self::card(
-                            &course.id,
-                            course_icon(&course.id),
-                            course.title.clone(),
-                            course.subtitle.clone(),
-                            Some((done, course.chapters.len())),
-                            card_width,
-                            palette,
-                        )
-                        .into_any_element()
-                    })
-                    .collect();
-                group(name, cards).into_any_element()
-            })
-            .collect();
-        let cards = self.drill_cards(card_width, palette);
-        sections.push(group("Drills", cards).into_any_element());
-        div()
-            .id("endgame-courses")
-            .test_support()
-            .size_full()
-            .overflow_y_scroll()
-            .child(
-                div()
-                    .px(side_padding(window))
-                    .pt(PAGE_TOP)
-                    .pb(PAGE_BOTTOM)
-                    .child(
-                        div()
-                            .relative()
-                            .child(self.area.probe(cx))
-                            .child(v_flex().gap(px(24.)).children(sections)),
-                    ),
-            )
-            .into_any_element()
+        courses::page("endgame-courses", &self.area, window, cx, |columns| {
+            let mut sections = courses::course_groups(
+                &ENDGAME_GROUPS,
+                self.lessons.summary(),
+                columns,
+                Self::open,
+                palette,
+            );
+            let cards = self.drill_cards(columns.card_width, palette);
+            sections.push(courses::group("Drills", cards, columns, palette));
+            sections
+        })
     }
 }
 
@@ -705,7 +532,7 @@ impl Render for Endgames {
         let palette = *cx.global::<Palette>();
         let view = Self::view(cx);
         // The lesson or drills shown are made as their view is chosen (`make_view`).
-        if let Some(course) = courses().iter().find(|course| course.id == view)
+        if let Some(course) = endgame_course(&view)
             && let Some(lesson) = self
                 .lesson
                 .as_ref()
@@ -739,7 +566,8 @@ impl Render for Endgames {
 
 #[cfg(test)]
 mod tests {
-    use super::{courses, drills};
+    use super::drills;
+    use crate::courses::courses;
 
     /// Your games numbered afresh (a sync writes it again) leaves an endgame's drill as it was;
     /// another position is another drill.

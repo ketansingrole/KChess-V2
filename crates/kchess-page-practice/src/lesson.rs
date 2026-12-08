@@ -1,5 +1,6 @@
-//! One endgame course: its chapters, each a few steps to read, follow or
-//! solve, against scripted replies or Stockfish. A finished chapter is saved as a `lesson` run.
+//! One course of Practice → Lessons or Endgames: its chapters, each a few steps to read, follow,
+//! walk or solve, against scripted replies or Stockfish. A finished chapter is saved as a
+//! `lesson` run.
 
 use std::time::Duration;
 
@@ -14,11 +15,11 @@ use kchess_domain::training::lessons::{self, Goal, Reason, Status};
 use kchess_ui_app::runs::Records;
 use shakmaty::Color;
 
+use super::courses::{Chapter, Course, Step, TrainerEvent, finished};
 use super::endgame_board::{
     Play, PlaysOut, Shown, board_column, engine_error, engine_missing, flip_button, hint_button,
     last_move, takeback_button, taken_back, voice_bar,
 };
-use super::endgames::{Chapter, Course, Step, TrainerEvent, finished};
 use super::engine_move::{EngineMove, HasEngine};
 use super::run::{self, TrainingItem};
 use crate::board::{Arrow, BoardState, Circle};
@@ -41,6 +42,7 @@ fn reason_title(reason: Reason) -> &'static str {
     match reason {
         Reason::Read => "",
         Reason::LineDone => "Well done",
+        Reason::Visited => "Every square reached",
         Reason::Checkmate => "Checkmate",
         Reason::Mated => "You were checkmated",
         Reason::Stalemate => "Stalemate",
@@ -84,6 +86,9 @@ fn goal(task: &lessons::Task, side: &str) -> String {
         lessons::Task::Line { .. } => format!("Find the best move for {side}"),
         lessons::Task::Mate { within: 1 } => "Checkmate in one move".into(),
         lessons::Task::Mate { within } => format!("Checkmate in {within} moves"),
+        lessons::Task::Visit { within, .. } => {
+            format!("Land on every marked square within {}", moves(*within))
+        }
         lessons::Task::Play { goal, within, .. } => {
             let moves = moves(*within);
             match goal {
@@ -111,12 +116,13 @@ fn unreadable() -> Status {
         limit: None,
         reply: None,
         engine: false,
+        targets: Vec::new(),
     }
 }
 
 /// A logged lesson rule that failed.
 fn warn(cause: &str) {
-    crate::log::write(Level::Warn, "endgame-lesson", cause);
+    crate::log::write(Level::Warn, "lesson", cause);
 }
 
 /// A lesson's actions, as its buttons offer them.
@@ -132,7 +138,7 @@ pub enum LessonAction {
     NextChapter,
 }
 
-pub struct EndgameLesson {
+pub struct Lesson {
     /// The scroll of the list inside it, kept to the list (`widgets::nested_scroll`).
     list_scroll: widgets::NestedScroll,
     course: Course,
@@ -151,15 +157,15 @@ pub struct EndgameLesson {
     play: Play,
 }
 
-impl EventEmitter<TrainerEvent> for EndgameLesson {}
+impl EventEmitter<TrainerEvent> for Lesson {}
 
-impl HasEngine for EndgameLesson {
+impl HasEngine for Lesson {
     fn engine(&mut self) -> &mut EngineMove {
         &mut self.engine
     }
 }
 
-impl PlaysOut for EndgameLesson {
+impl PlaysOut for Lesson {
     fn voice_moves(&mut self) -> &mut VoiceMoves {
         &mut self.play.voice
     }
@@ -214,6 +220,12 @@ impl PlaysOut for EndgameLesson {
             reveal: status.over || !self.playable(),
         };
         let marks = |state: &mut BoardState| {
+            // The squares a visit still waits for.
+            for target in &status.targets {
+                if let Ok(square) = target.parse() {
+                    state.circles.push(Circle::green(square));
+                }
+            }
             for shape in &self.step().shapes {
                 let Ok(orig) = shape.orig.parse() else {
                     continue;
@@ -268,13 +280,13 @@ impl PlaysOut for EndgameLesson {
     }
 }
 
-impl EndgameLesson {
+impl Lesson {
     pub(crate) fn new(
         course: Course,
         summary: Option<RunSummary>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> EndgameLesson {
+    ) -> Lesson {
         let play = Play::new(window, cx);
         // The first chapter not yet finished.
         let chapter = course
@@ -282,7 +294,7 @@ impl EndgameLesson {
             .iter()
             .position(|chapter| !finished(summary.as_ref(), &chapter.id))
             .unwrap_or(0);
-        let mut lesson = EndgameLesson {
+        let mut lesson = Lesson {
             list_scroll: widgets::NestedScroll::new(),
             course,
             records: Records::new(summary),
@@ -345,8 +357,26 @@ impl EndgameLesson {
         self.playable() && !status.over && status.turn == status.player
     }
 
+    /// The side the step is played for. A reading faces the side its chapter's exercises are
+    /// played for, not whoever is to move in it: a mate shown is Black's move, yet White gave it.
     fn player(&self) -> Color {
-        kchess_domain::color::from_name(self.status().player).unwrap_or(Color::White)
+        let steps = &self.chapter().steps;
+        let played = if matches!(self.step().task, lessons::Task::Read) {
+            let (before, after) = steps.split_at(self.step);
+            after
+                .iter()
+                .chain(before.iter().rev())
+                .find(|step| !matches!(step.task, lessons::Task::Read))
+        } else {
+            None
+        };
+        let status = match played {
+            Some(step) => lessons::status(&step.fen, &step.task, &[] as &[String]).ok(),
+            None => Some(self.status()),
+        };
+        status
+            .and_then(|status| kchess_domain::color::from_name(status.player))
+            .unwrap_or(Color::White)
     }
 
     /// What Return goes on to: the next step or chapter, once this step is read or passed.
@@ -573,6 +603,10 @@ impl EndgameLesson {
             self.redraw(cx);
             return;
         }
+        // A walk the moves left cannot finish has no hint: the engine plays chess, not walks.
+        if matches!(step.task, lessons::Task::Visit { .. }) {
+            return;
+        }
         let (fen, moves) = (step.fen.clone(), self.moves.clone());
         EngineMove::ask(
             self,
@@ -625,7 +659,7 @@ impl EndgameLesson {
         );
         self.records.save(
             run,
-            "endgame-lesson",
+            "lesson",
             |this: &mut Self| &mut this.records,
             |this, saved, cx| match saved {
                 Ok(saved) => cx.emit(TrainerEvent::Saved(saved.summary)),
@@ -726,7 +760,9 @@ impl EndgameLesson {
                 } else {
                     icon("mouse-pointer-click")
                 },
-                if self.wrong {
+                if self.wrong && matches!(step.task, lessons::Task::Visit { .. }) {
+                    "That move gives check — try another".to_string()
+                } else if self.wrong {
                     "Not the move — try again".to_string()
                 } else {
                     "Your turn".to_string()
@@ -887,7 +923,7 @@ impl EndgameLesson {
     }
 }
 
-impl Render for EndgameLesson {
+impl Render for Lesson {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let narrow = self.play.layout.width(window) <= NARROW;
@@ -940,19 +976,17 @@ impl Render for EndgameLesson {
                 .into_any_element()
         };
         let panel = self.render_panel(panel_height, cx, &palette);
-        div().size_full().child(self.play.layout.render(
-            "endgame-lesson",
-            board_column,
-            panel,
-            window,
-            cx,
-        ))
+        div().size_full().child(
+            self.play
+                .layout
+                .render("lesson", board_column, panel, window, cx),
+        )
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{EndgameLesson, LessonAction, PlaysOut as _, goal, outcome, unreadable};
+    use super::{Lesson, LessonAction, PlaysOut as _, goal, outcome, unreadable};
     use kchess_contracts::calls;
     use kchess_contracts::types::{RunKind, RunSaved, RunSummary};
     use kchess_domain::training::lessons::{self, Goal, Reason, Status, Task};
@@ -995,10 +1029,11 @@ mod tests {
             is_best: true,
         });
         crate::engine_move::testing::script_first_legal_moves(&script);
-        let course = crate::endgames::courses()[0].clone();
+        let course =
+            crate::courses::in_groups(&kchess_domain::training::lessons::ENDGAME_GROUPS)[0].clone();
         let steps = course.chapters[0].steps.len();
         let lesson =
-            app.with_window(|window, cx| cx.new(|cx| EndgameLesson::new(course, None, window, cx)));
+            app.with_window(|window, cx| cx.new(|cx| Lesson::new(course, None, window, cx)));
         app.cx().run_until_parked();
         let mut wrong_tried = false;
         // Whether the last step was played out rather than solved.
@@ -1079,6 +1114,96 @@ mod tests {
         });
     }
 
+    /// The fork is explained with Black in check, so Black is to move, yet the chapter is played
+    /// as White: the reading is shown from White's side, as its exercises are.
+    #[gpui_kit::test]
+    fn a_reading_faces_the_side_that_plays_its_chapter(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+        let (mut app, _script) = kchess_ui_board::testing::Started::scripted(cx);
+        let course = crate::courses::courses()
+            .iter()
+            .find(|course| course.id == "tactics-1")
+            .expect("Tactics I")
+            .clone();
+        let lesson =
+            app.with_window(|window, cx| cx.new(|cx| Lesson::new(course, None, window, cx)));
+        app.cx().run_until_parked();
+        app.with_window(|_, cx| {
+            let lesson = lesson.read(cx);
+            assert!(matches!(lesson.step().task, lessons::Task::Read));
+            assert_eq!(lesson.status().turn, "black");
+            assert_eq!(lesson.player(), shakmaty::Color::White);
+        });
+    }
+
+    /// The Pieces' first chapter, walked as its hints say: the marked squares go as they are
+    /// landed on, a move that would check the king is refused, and the chapter is saved once.
+    #[gpui_kit::test]
+    fn a_walk_marks_the_squares_left_and_refuses_a_check(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+        use kchess_domain::training::lessons::LESSON_GROUPS;
+        let (mut app, script) = kchess_ui_board::testing::Started::scripted(cx);
+        script.answer::<calls::SaveRun>(RunSaved {
+            summary: summary(),
+            is_best: true,
+        });
+        let course = crate::courses::in_groups(&LESSON_GROUPS)[0].clone();
+        assert_eq!(course.id, "the-pieces");
+        let lesson =
+            app.with_window(|window, cx| cx.new(|cx| Lesson::new(course, None, window, cx)));
+        app.cx().run_until_parked();
+        app.with_window(|_, cx| {
+            lesson.update(cx, |lesson, cx| {
+                // The rook's chapter opens on a step to read.
+                assert_eq!(lesson.next_on_return(), Some(LessonAction::Next));
+                lesson.act(LessonAction::Next, cx);
+                assert!(matches!(lesson.step().task, Task::Visit { .. }));
+                assert_eq!(lesson.status().targets, ["a7", "e7", "e3"]);
+                // a8 would check the king on h8: refused, and the rook stays.
+                lesson.on_move("a1a8", cx);
+                assert!(lesson.wrong && lesson.moves.is_empty());
+                lesson.on_move("a1a7", cx);
+                assert!(!lesson.wrong);
+                assert_eq!(lesson.status().targets, ["e7", "e3"]);
+                assert!(lesson.your_turn(), "the other side never moves");
+            })
+        });
+        for _ in 0..12 {
+            let done = app.with_window(|_, cx| {
+                lesson.update(cx, |lesson, cx| {
+                    if let Some(next) = lesson.next_on_return() {
+                        if lesson.last_step() {
+                            return true;
+                        }
+                        lesson.act(next, cx);
+                    } else {
+                        let step = lesson.step();
+                        let hint = lessons::hint(&step.fen, &step.task, &lesson.moves)
+                            .expect("the step reads")
+                            .expect("a walk has a hint");
+                        lesson.on_move(&hint, cx);
+                        assert!(!lesson.wrong, "{hint}");
+                    }
+                    false
+                })
+            });
+            app.cx().run_until_parked();
+            if done {
+                break;
+            }
+        }
+        app.with_window(|_, cx| {
+            let lesson = lesson.read(cx);
+            let status = lesson.status();
+            assert!(lesson.last_step());
+            assert_eq!(status.reason, Some(Reason::Visited));
+            assert!(status.targets.is_empty());
+        });
+        let saved = script.calls::<calls::SaveRun>();
+        assert_eq!(saved.len(), 1, "{saved:?}");
+        assert_eq!(saved[0][0]["variant"], json!("bp-rook"));
+    }
+
     #[test]
     fn steps_say_what_they_ask() {
         assert_eq!(
@@ -1094,6 +1219,14 @@ mod tests {
         assert_eq!(
             goal(&Task::Line { moves: Vec::new() }, "Black"),
             "Find the best move for Black"
+        );
+        let walk = Task::Visit {
+            squares: vec!["a5".into()],
+            within: 3,
+        };
+        assert_eq!(
+            goal(&walk, "White"),
+            "Land on every marked square within 3 moves"
         );
     }
 

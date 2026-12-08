@@ -214,3 +214,13 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 # that only the main thread may create; already in Cargo.lock under gpui-kit.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 gpui-pre-apple = "0.3.15"
+
+# The same screenshots on Linux: Cosmic Text shaping and the wgpu renderer on Vulkan (Mesa's
+# software Vulkan without a GPU), as the Linux app draws; already in Cargo.lock under gpui-kit.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui-pre-wgpu = { version = "0.3.15", features = ["test-support"] }
+
+# And on Windows: DirectWrite and the app's own DirectX renderer drawing offscreen (WARP without a
+# GPU), which vendor/gpui-pre-windows adds; already in Cargo.lock under gpui-kit.
+[target.'cfg(windows)'.dev-dependencies]
+gpui-pre-windows = { version = "0.3.15", default-features = false, features = ["test-support"] }

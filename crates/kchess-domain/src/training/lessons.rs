@@ -1,12 +1,13 @@
-//! Interactive lessons: the checkmate and endgame courses
+//! Interactive lessons: the courses on the basics, tactics, checkmates and endgames
 //! (`data/lessons.json`), and how a lesson step stands after a line of moves.
 //!
 //! A step is read, followed (`line`: your moves alternate with scripted replies), solved
 //! (`mate`: force mate within a few moves; replies come from the solver below, so these work
-//! without an engine) or played out against the engine (`play`, with a goal).
+//! without an engine), walked (`visit`: your pieces reach the marked squares while the other side
+//! stands still) or played out against the engine (`play`, with a goal).
 
 use serde::{Deserialize, Serialize};
-use shakmaty::{Chess, Color, Move, Position, Role, Square, variant::VariantPosition};
+use shakmaty::{Board, Chess, Color, File, Move, Position, Role, Square, variant::VariantPosition};
 use std::sync::OnceLock;
 
 use crate::material;
@@ -62,6 +63,10 @@ pub enum Task {
     Line { moves: Vec<String> },
     /// Force checkmate within `within` of your moves.
     Mate { within: u32 },
+    /// Land on every one of `squares` (moving there, or capturing what stands there) within
+    /// `within` of your moves. The other side never moves: after your move it is yours again, so
+    /// a move that gives check is refused.
+    Visit { squares: Vec<String>, within: u32 },
     /// Play the goal out against the engine within `within` of your moves.
     Play {
         goal: Goal,
@@ -107,6 +112,8 @@ pub enum Reason {
     Read,
     /// Every move of the line was played.
     LineDone,
+    /// Every marked square was reached.
+    Visited,
     Checkmate,
     /// You were checkmated.
     Mated,
@@ -152,6 +159,9 @@ pub struct Status {
     pub reply: Option<String>,
     /// The opponent is to move and the engine must answer.
     pub engine: bool,
+    /// The marked squares a `visit` step still waits for, in the step's order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub targets: Vec<String>,
 }
 
 const INVALID: &str = "Invalid lesson position.";
@@ -182,6 +192,27 @@ fn bare_king_against_major(pos: &Chess, color: Color) -> bool {
 
 fn fen_of(pos: &Chess) -> String {
     rules::make_fen(&VariantPosition::Chess(pos.clone()))
+}
+
+/// The position after your move in a `visit` step: yours to move again. None when the move
+/// leaves the other king in check, which no position allows on your move.
+fn pass(pos: Chess) -> Option<Chess> {
+    pos.swap_turn().ok()
+}
+
+/// The square a move's piece lands on: castling lands the king beside its rook's old square.
+fn landing(m: &Move) -> Square {
+    match *m {
+        Move::Castle { king, rook } => {
+            let file = if rook.file() > king.file() {
+                File::G
+            } else {
+                File::C
+            };
+            Square::from_coords(file, king.rank())
+        }
+        _ => m.to(),
+    }
 }
 
 /* ── Forced mate ─────────────────────────────────────────────────────────────────────────── */
@@ -280,9 +311,13 @@ struct Replay {
     swing: i32,
     /// Your last move promoted on this square.
     promoted_on: Option<Square>,
+    /// Where each of your moves landed.
+    landed: Vec<Square>,
 }
 
-fn replay<S: AsRef<str>>(fen: &str, moves: &[S]) -> Result<Replay, String> {
+/// The step's position after `moves`, those that are legal. With `passive` the other side never
+/// moves: each of your moves hands the move back to you (`visit`).
+fn replay<S: AsRef<str>>(fen: &str, moves: &[S], passive: bool) -> Result<Replay, String> {
     let start = chess(fen)?;
     let player = start.turn();
     let balance =
@@ -299,6 +334,7 @@ fn replay<S: AsRef<str>>(fen: &str, moves: &[S]) -> Result<Replay, String> {
         lost_material: false,
         swing: 0,
         promoted_on: None,
+        landed: Vec::new(),
     };
     for uci in moves {
         let Some(m) = legal(&pos, uci.as_ref()) else {
@@ -309,6 +345,13 @@ fn replay<S: AsRef<str>>(fen: &str, moves: &[S]) -> Result<Replay, String> {
         pos.play_unchecked(m);
         if mover == player {
             out.played += 1;
+            out.landed.push(landing(&m));
+        }
+        if passive {
+            match pass(pos.clone()) {
+                Some(again) => pos = again,
+                None => break,
+            }
         }
         out.repeated |= seen.reached(&fen_of(&pos));
         // Judged after your moves, so a capture you take straight back is no loss. Promotions
@@ -328,12 +371,14 @@ fn finish(success: bool, reason: Reason) -> (bool, Option<bool>, Option<Reason>)
 
 /// Where `task`, from `fen`, stands after `moves` (UCI).
 pub fn status<S: AsRef<str>>(fen: &str, task: &Task, moves: &[S]) -> Result<Status, String> {
-    let r = replay(fen, moves)?;
+    let r = replay(fen, moves, matches!(task, Task::Visit { .. }))?;
     let pos = &r.pos;
     let turn = pos.turn();
     let ours = turn == r.player;
     let limit = match task {
-        Task::Mate { within } | Task::Play { within, .. } => Some(*within),
+        Task::Mate { within } | Task::Play { within, .. } | Task::Visit { within, .. } => {
+            Some(*within)
+        }
         _ => None,
     };
     let no_moves = pos.legal_moves().is_empty();
@@ -381,6 +426,15 @@ pub fn status<S: AsRef<str>>(fen: &str, task: &Task, moves: &[S]) -> Result<Stat
                 (false, None, None)
             }
         }
+        Task::Visit { within, .. } => {
+            if targets_left(task, &r.landed).is_empty() {
+                finish(true, Reason::Visited)
+            } else if r.played >= *within || no_moves {
+                finish(false, Reason::OutOfMoves)
+            } else {
+                (false, None, None)
+            }
+        }
         Task::Play {
             goal,
             within,
@@ -410,7 +464,74 @@ pub fn status<S: AsRef<str>>(fen: &str, task: &Task, moves: &[S]) -> Result<Stat
         limit,
         reply,
         engine,
+        targets: targets_left(task, &r.landed)
+            .into_iter()
+            .map(|square| square.to_string())
+            .collect(),
     })
+}
+
+/// A `visit` step's squares not yet landed on, in the step's order; none for other tasks.
+fn targets_left(task: &Task, landed: &[Square]) -> Vec<Square> {
+    match task {
+        Task::Visit { squares, .. } => squares_of(squares)
+            .into_iter()
+            .filter(|square| !landed.contains(square))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The fewest of your moves (up to `limit`) that land on every one of `targets` from `pos`, the
+/// other side standing still, and the first move of such a walk (the first in UCI order on a
+/// tie). None when no walk that short exists, or the search grows past what a hint may cost.
+fn shortest_visit(pos: &Chess, targets: &[Square], limit: u32) -> Option<(u32, String)> {
+    const MOST: usize = 200_000;
+    let all = (1u32 << targets.len()) - 1;
+    let reached = |square: Square, mask: u32| {
+        targets
+            .iter()
+            .position(|t| *t == square)
+            .map_or(mask, |i| mask | (1 << i))
+    };
+    // Each state: the position, which targets are reached, and the first move that led there.
+    let mut seen: std::collections::HashSet<(Board, u32)> = std::collections::HashSet::new();
+    let mut frontier: Vec<(Chess, u32, Option<String>)> = vec![(pos.clone(), 0, None)];
+    seen.insert((pos.board().clone(), 0));
+    for depth in 1..=limit {
+        let mut next_frontier = Vec::new();
+        for (at, mask, first) in &frontier {
+            for (uci, m) in sorted_moves(at) {
+                let mut next = at.clone();
+                next.play_unchecked(m);
+                let Some(next) = pass(next) else { continue };
+                let mask = reached(landing(&m), *mask);
+                let first = first.clone().unwrap_or(uci);
+                if mask == all {
+                    return Some((depth, first));
+                }
+                if seen.insert((next.board().clone(), mask)) {
+                    next_frontier.push((next, mask, Some(first)));
+                }
+            }
+            if seen.len() > MOST {
+                return None;
+            }
+        }
+        frontier = next_frontier;
+    }
+    None
+}
+
+/// The legal moves of the side to move with their UCI, in UCI order.
+fn sorted_moves(pos: &Chess) -> Vec<(String, Move)> {
+    let mut moves: Vec<(String, Move)> = pos
+        .legal_moves()
+        .into_iter()
+        .map(|m| (uci_of(&m), m))
+        .collect();
+    moves.sort_by(|a, b| a.0.cmp(&b.0));
+    moves
 }
 
 fn squares_of(names: &[String]) -> Vec<Square> {
@@ -523,7 +644,7 @@ pub fn try_move<S: AsRef<str>>(
     moves: &[S],
     uci: &str,
 ) -> Result<Verdict, String> {
-    let r = replay(fen, moves)?;
+    let r = replay(fen, moves, matches!(task, Task::Visit { .. }))?;
     let rejected = Verdict {
         accepted: false,
         uci: None,
@@ -551,6 +672,7 @@ pub fn try_move<S: AsRef<str>>(
             let left = within.saturating_sub(r.played);
             next.is_checkmate() || (left > 1 && defender_lost(&next, left - 1))
         }
+        Task::Visit { .. } => pass(next).is_some(),
         Task::Play { .. } => true,
     };
     Ok(Verdict {
@@ -559,22 +681,35 @@ pub fn try_move<S: AsRef<str>>(
     })
 }
 
-/// The move a line or mate task wants next; None for read and play tasks (the
+/// The move a line, mate or visit task wants next; None for read and play tasks (the
 /// engine hints those) or when it is not your move.
 pub fn hint<S: AsRef<str>>(fen: &str, task: &Task, moves: &[S]) -> Result<Option<String>, String> {
-    let r = replay(fen, moves)?;
+    let r = replay(fen, moves, matches!(task, Task::Visit { .. }))?;
     if r.pos.turn() != r.player {
         return Ok(None);
     }
     Ok(match task {
         Task::Line { moves: line } => line.get(moves.len()).cloned(),
         Task::Mate { within } => quickest_mate(&r.pos, within.saturating_sub(r.played)),
+        Task::Visit { within, .. } => shortest_visit(
+            &r.pos,
+            &targets_left(task, &r.landed),
+            within.saturating_sub(r.played),
+        )
+        .map(|(_, first)| first),
         _ => None,
     })
 }
 
-/// The course groups, in the order Practice lists them.
-pub(crate) const GROUPS: [&str; 3] = ["Checkmates", "Pawn endgames", "Rook endgames"];
+/// The course groups of Practice → Lessons, in the order it lists them.
+pub const LESSON_GROUPS: [&str; 3] = ["The basics", "Tactics", "Advanced tactics"];
+/// The course groups of Practice → Endgames, in the order it lists them.
+pub const ENDGAME_GROUPS: [&str; 3] = ["Checkmates", "Pawn endgames", "Rook endgames"];
+
+/// A group of either tab.
+fn known_group(group: &str) -> bool {
+    LESSON_GROUPS.contains(&group) || ENDGAME_GROUPS.contains(&group)
+}
 
 /// Problems with the course data: unknown squares, illegal or unsolvable steps, duplicate ids.
 /// Empty when every step can be completed as written.
@@ -592,7 +727,7 @@ pub fn problems(data: &Data) -> Vec<String> {
         if !id_ok(&course.id) || !ids.insert(course.id.clone()) {
             out.push(format!("course id {:?}", course.id));
         }
-        if !GROUPS.contains(&course.group.as_str()) {
+        if !known_group(&course.group) {
             out.push(format!("{}: group {:?}", course.id, course.group));
         }
         if course.chapters.is_empty() {
@@ -667,6 +802,9 @@ fn step_problems(step: &Step) -> Vec<String> {
                 out.push(format!("mates sooner than in {within}"));
             }
         }
+        Task::Visit { squares, within } => {
+            out.extend(visit_problems(&start, squares, *within));
+        }
         Task::Play {
             goal,
             within,
@@ -688,6 +826,33 @@ fn step_problems(step: &Step) -> Vec<String> {
         out.push(e);
     }
     out
+}
+
+/// A visit step's problems: its squares must be named once each, free of your own pieces, and
+/// reachable within its moves.
+fn visit_problems(start: &Chess, squares: &[String], within: u32) -> Vec<String> {
+    let targets = squares_of(squares);
+    let unique: std::collections::HashSet<&Square> = targets.iter().collect();
+    if targets.is_empty()
+        || targets.len() > 16
+        || targets.len() != squares.len()
+        || unique.len() != targets.len()
+    {
+        return vec!["squares".into()];
+    }
+    if !(1..=30).contains(&within) {
+        return vec!["visit tasks take 1 to 30 moves".into()];
+    }
+    let ours = start.board().by_color(start.turn());
+    if targets.iter().any(|square| ours.contains(*square)) {
+        return vec!["a marked square holds your own piece".into()];
+    }
+    match shortest_visit(start, &targets, within) {
+        None => vec![format!(
+            "the squares cannot all be reached in {within} moves"
+        )],
+        Some(_) => Vec::new(),
+    }
 }
 
 #[cfg(test)]
@@ -1008,6 +1173,101 @@ mod tests {
         }
     }
 
+    fn visit(squares: &[&str], within: u32) -> Task {
+        Task::Visit {
+            squares: m(squares),
+            within,
+        }
+    }
+
+    /// The rook walks while the black king stands still: every move is White's.
+    #[test]
+    fn a_visit_hands_the_move_back_and_counts_the_squares_reached() {
+        let fen = "7k/8/8/8/8/8/8/R3K3 w - - 0 1";
+        let task = visit(&["a5", "e5"], 2);
+        let start = status(fen, &task, &m(&[])).unwrap();
+        assert_eq!(start.targets, ["a5", "e5"]);
+        assert_eq!(
+            (start.over, start.limit, start.engine),
+            (false, Some(2), false)
+        );
+        let mid = status(fen, &task, &m(&["a1a5"])).unwrap();
+        assert_eq!((mid.over, mid.turn, mid.reply), (false, "white", None));
+        assert_eq!(mid.targets, ["e5"]);
+        assert!(
+            try_move(fen, &task, &m(&["a1a5"]), "a5e5")
+                .unwrap()
+                .accepted
+        );
+        let done = status(fen, &task, &m(&["a1a5", "a5e5"])).unwrap();
+        assert_eq!(
+            (done.over, done.success, done.reason),
+            (true, Some(true), Some(Reason::Visited))
+        );
+        assert!(done.targets.is_empty());
+        let wasted = status(fen, &task, &m(&["a1a2", "a2a5"])).unwrap();
+        assert_eq!(
+            (wasted.over, wasted.success, wasted.reason),
+            (true, Some(false), Some(Reason::OutOfMoves))
+        );
+    }
+
+    /// A capture lands on the piece's square, and castling lands the king beside its rook.
+    #[test]
+    fn a_visit_counts_captures_and_castling_by_where_the_piece_lands() {
+        let task = visit(&["d5"], 1);
+        let fen = "7k/8/8/3p4/8/8/8/3QK3 w - - 0 1";
+        let done = status(fen, &task, &m(&["d1d5"])).unwrap();
+        assert_eq!(done.reason, Some(Reason::Visited));
+        let castle = "k7/8/8/8/8/8/8/4K2R w K - 0 1";
+        let task = visit(&["g1"], 1);
+        assert!(try_move(castle, &task, &m(&[]), "e1h1").unwrap().accepted);
+        let done = status(castle, &task, &m(&["e1h1"])).unwrap();
+        assert_eq!(done.reason, Some(Reason::Visited));
+    }
+
+    #[test]
+    fn a_visit_refuses_a_check_and_hints_the_shortest_walk() {
+        let fen = "7k/8/8/8/8/8/8/R3K3 w - - 0 1";
+        let task = visit(&["a5", "e5"], 3);
+        assert!(!try_move(fen, &task, &m(&[]), "a1a8").unwrap().accepted);
+        assert!(try_move(fen, &task, &m(&[]), "a1a7").unwrap().accepted);
+        assert_eq!(hint(fen, &task, &m(&[])).unwrap().as_deref(), Some("a1a5"));
+        assert_eq!(
+            hint(fen, &task, &m(&["a1a5"])).unwrap().as_deref(),
+            Some("a5e5")
+        );
+        // The knight hops a1-c2-b4; one move is not enough.
+        let knight = chess("7k/8/8/8/8/8/8/N3K3 w - - 0 1").unwrap();
+        let far = squares_of(&m(&["b4", "c2"]));
+        assert_eq!(shortest_visit(&knight, &far, 5).map(|(n, _)| n), Some(2));
+        assert_eq!(shortest_visit(&knight, &far, 1), None);
+    }
+
+    #[test]
+    fn a_visit_step_must_be_walkable_within_its_moves() {
+        let fen = "7k/8/8/8/8/8/8/R3K3 w - - 0 1";
+        let walk = |squares: &[&str], within| step(fen, visit(squares, within));
+        assert!(found(&walk(&["a5", "e5"], 2)).is_empty());
+        assert_eq!(
+            found(&walk(&["a5", "e5", "h2"], 2)),
+            ["the squares cannot all be reached in 2 moves"]
+        );
+        assert_eq!(found(&walk(&[], 2)), ["squares"]);
+        assert_eq!(found(&walk(&["a5", "a5"], 2)), ["squares"]);
+        assert_eq!(found(&walk(&["z5"], 2)), ["squares"]);
+        assert_eq!(
+            found(&walk(&["e1"], 2)),
+            ["a marked square holds your own piece"]
+        );
+        assert_eq!(found(&walk(&["a5"], 0)), ["visit tasks take 1 to 30 moves"]);
+        // The king is never taken: a square only a capture of it reaches is unreachable.
+        assert_eq!(
+            found(&walk(&["h8"], 3)),
+            ["the squares cannot all be reached in 3 moves"]
+        );
+    }
+
     fn step(fen: &str, task: Task) -> Step {
         Step {
             fen: fen.to_string(),
@@ -1020,7 +1280,7 @@ mod tests {
     fn course(id: &str, chapter: &str) -> Course {
         Course {
             id: id.to_string(),
-            group: GROUPS[0].to_string(),
+            group: ENDGAME_GROUPS[0].to_string(),
             title: "Title".into(),
             subtitle: "Subtitle".into(),
             chapters: vec![Chapter {

@@ -19745,6 +19745,25 @@
           "properties": {
             "key": {
               "type": "string",
+              "const": "kchess:lesson-view"
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "key",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
               "const": "kchess:knight-length"
             },
             "value": {
@@ -20430,6 +20449,12 @@
           ]
         },
         "kchess:endgame-view": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kchess:lesson-view": {
           "type": [
             "string",
             "null"
@@ -23448,6 +23473,12 @@
             ]
           },
           "kchess:endgame-view": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kchess:lesson-view": {
             "type": [
               "string",
               "null"

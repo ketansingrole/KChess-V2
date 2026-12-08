@@ -69,7 +69,8 @@ pub(crate) struct DirectXRendererDevices {
 
 struct DirectXResources {
     // Direct3D rendering objects
-    swap_chain: IDXGISwapChain1,
+    // KChess patch: none offscreen (`DirectXHeadlessRenderer`), where the render target is a texture.
+    swap_chain: Option<IDXGISwapChain1>,
     render_target: Option<ID3D11Texture2D>,
     render_target_view: Option<ID3D11RenderTargetView>,
     depth_stencil_texture: ID3D11Texture2D,
@@ -177,7 +178,7 @@ impl DirectXRenderer {
             let composition = DirectComposition::new(devices.dxgi_device.as_ref().unwrap(), hwnd)
                 .context("Creating DirectComposition")?;
             composition
-                .set_swap_chain(&resources.swap_chain)
+                .set_swap_chain(resources.swap_chain.as_ref().context("swap chain missing")?)
                 .context("Setting swap chain for DirectComposition")?;
             Some(composition)
         };
@@ -262,13 +263,12 @@ impl DirectXRenderer {
 
     #[inline]
     fn present(&mut self) -> Result<()> {
-        let result = unsafe {
-            self.resources
-                .as_ref()
-                .expect("resources missing")
-                .swap_chain
-                .Present(0, DXGI_PRESENT(0))
+        // KChess patch: nothing to present offscreen.
+        let Some(swap_chain) = self.resources.as_ref().expect("resources missing").swap_chain.as_ref()
+        else {
+            return Ok(());
         };
+        let result = unsafe { swap_chain.Present(0, DXGI_PRESENT(0)) };
         result.ok().context("Presenting swap chain failed")
     }
 
@@ -325,7 +325,7 @@ impl DirectXRenderer {
         } else {
             let composition =
                 DirectComposition::new(devices.dxgi_device.as_ref().unwrap(), self.hwnd)?;
-            composition.set_swap_chain(&resources.swap_chain)?;
+            composition.set_swap_chain(resources.swap_chain.as_ref().context("swap chain missing")?)?;
             Some(composition)
         };
 
@@ -588,17 +588,19 @@ impl DirectXRenderer {
         // The app might have moved to a monitor that's attached to a different graphics device.
         // When a graphics device is removed or reset, the desktop resolution often changes, resulting in a window size change.
         // But here we just return the error, because we are handling device lost scenarios elsewhere.
-        unsafe {
-            resources
-                .swap_chain
-                .ResizeBuffers(
-                    BUFFER_COUNT as u32,
-                    width,
-                    height,
-                    RENDER_TARGET_FORMAT,
-                    DXGI_SWAP_CHAIN_FLAG(0),
-                )
-                .context("Failed to resize swap chain")?;
+        // KChess patch: offscreen, `recreate_resources` makes a texture of the new size instead.
+        if let Some(swap_chain) = resources.swap_chain.as_ref() {
+            unsafe {
+                swap_chain
+                    .ResizeBuffers(
+                        BUFFER_COUNT as u32,
+                        width,
+                        height,
+                        RENDER_TARGET_FORMAT,
+                        DXGI_SWAP_CHAIN_FLAG(0),
+                    )
+                    .context("Failed to resize swap chain")?;
+            }
         }
 
         resources.recreate_resources(devices, width, height)?;
@@ -903,6 +905,66 @@ impl DirectXRenderer {
     }
 }
 
+/// KChess patch: a renderer with no window, drawing each scene into an offscreen texture and reading
+/// it back, for the app's offscreen screenshot tests (`apps/gpui/src/e2e/screens.rs`). GPUI has a
+/// headless renderer for macOS (Metal) and Linux (wgpu) but none for Windows; this is the same
+/// DirectX renderer the app draws its windows with.
+#[cfg(feature = "test-support")]
+pub struct DirectXHeadlessRenderer(DirectXRenderer);
+
+#[cfg(feature = "test-support")]
+impl DirectXHeadlessRenderer {
+    /// On the first adapter with Direct3D 11, as the app's windows: WARP, Windows's software
+    /// renderer, where there is no GPU.
+    pub fn new() -> Result<Self> {
+        let directx_devices = DirectXDevices::new().context("Creating DirectX devices")?;
+        let devices = DirectXRendererDevices::new(&directx_devices, true)
+            .context("Creating DirectX renderer devices")?;
+        let atlas = Arc::new(DirectXAtlas::new(&devices.device, &devices.device_context));
+        let resources = DirectXResources::new_offscreen(&devices, 1, 1)
+            .context("Creating DirectX resources")?;
+        let globals = DirectXGlobalElements::new(&devices.device)
+            .context("Creating DirectX global elements")?;
+        let pipelines = DirectXRenderPipelines::new(&devices.device)
+            .context("Creating DirectX render pipelines")?;
+        Ok(Self(DirectXRenderer {
+            hwnd: HWND::default(),
+            atlas,
+            devices: Some(devices),
+            resources: Some(resources),
+            globals,
+            pipelines,
+            direct_composition: None,
+            font_info: DirectXRenderer::get_font_info(),
+            width: 1,
+            height: 1,
+            skip_draws: false,
+        }))
+    }
+}
+
+#[cfg(feature = "test-support")]
+impl PlatformHeadlessRenderer for DirectXHeadlessRenderer {
+    fn render_scene_to_image(
+        &mut self,
+        scene: &Scene,
+        size: Size<DevicePixels>,
+    ) -> Result<image::RgbaImage> {
+        self.0.resize(size)?;
+        self.0
+            .render_to_image(scene, WindowBackgroundAppearance::Opaque)
+    }
+
+    fn render_scene(&mut self, scene: &Scene, size: Size<DevicePixels>) -> Result<()> {
+        self.0.resize(size)?;
+        self.0.render(scene, WindowBackgroundAppearance::Opaque)
+    }
+
+    fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
+        self.0.sprite_atlas()
+    }
+}
+
 impl DirectXResources {
     pub fn new(
         devices: &DirectXRendererDevices,
@@ -928,11 +990,32 @@ impl DirectXResources {
             depth_stencil_texture,
             depth_stencil_view,
             viewport,
-        ) = create_resources(devices, &swap_chain, width, height)?;
+        ) = create_resources(devices, Some(&swap_chain), width, height)?;
         set_rasterizer_state(&devices.device, &devices.device_context)?;
 
         Ok(Self {
-            swap_chain,
+            swap_chain: Some(swap_chain),
+            render_target: Some(render_target),
+            render_target_view,
+            depth_stencil_texture,
+            depth_stencil_view,
+            viewport,
+        })
+    }
+
+    /// KChess patch: resources with no window, drawing into a texture (`DirectXHeadlessRenderer`).
+    #[cfg(feature = "test-support")]
+    fn new_offscreen(devices: &DirectXRendererDevices, width: u32, height: u32) -> Result<Self> {
+        let (
+            render_target,
+            render_target_view,
+            depth_stencil_texture,
+            depth_stencil_view,
+            viewport,
+        ) = create_resources(devices, None, width, height)?;
+        set_rasterizer_state(&devices.device, &devices.device_context)?;
+        Ok(Self {
+            swap_chain: None,
             render_target: Some(render_target),
             render_target_view,
             depth_stencil_texture,
@@ -954,7 +1037,7 @@ impl DirectXResources {
             depth_stencil_texture,
             depth_stencil_view,
             viewport,
-        ) = create_resources(devices, &self.swap_chain, width, height)?;
+        ) = create_resources(devices, self.swap_chain.as_ref(), width, height)?;
         self.render_target = Some(render_target);
         self.render_target_view = render_target_view;
         self.depth_stencil_texture = depth_stencil_texture;
@@ -1403,7 +1486,7 @@ fn create_swap_chain(
 #[inline]
 fn create_resources(
     devices: &DirectXRendererDevices,
-    swap_chain: &IDXGISwapChain1,
+    swap_chain: Option<&IDXGISwapChain1>,
     width: u32,
     height: u32,
 ) -> Result<(
@@ -1414,7 +1497,7 @@ fn create_resources(
     D3D11_VIEWPORT,
 )> {
     let (render_target, render_target_view) =
-        create_render_target_and_its_view(swap_chain, &devices.device)?;
+        create_render_target_and_its_view(swap_chain, &devices.device, width, height)?;
     let (depth_stencil_texture, depth_stencil_view) =
         create_depth_stencil_texture_and_view(&devices.device, width, height)?;
     let viewport = set_viewport(&devices.device_context, width as f32, height as f32);
@@ -1429,10 +1512,35 @@ fn create_resources(
 
 #[inline]
 fn create_render_target_and_its_view(
-    swap_chain: &IDXGISwapChain1,
+    swap_chain: Option<&IDXGISwapChain1>,
     device: &ID3D11Device,
+    width: u32,
+    height: u32,
 ) -> Result<(ID3D11Texture2D, Option<ID3D11RenderTargetView>)> {
-    let render_target: ID3D11Texture2D = unsafe { swap_chain.GetBuffer(0) }?;
+    let render_target: ID3D11Texture2D = match swap_chain {
+        Some(swap_chain) => unsafe { swap_chain.GetBuffer(0) }?,
+        // KChess patch: offscreen, a texture of the swap chain's format to draw into and read back.
+        None => {
+            let desc = D3D11_TEXTURE2D_DESC {
+                Width: width,
+                Height: height,
+                MipLevels: 1,
+                ArraySize: 1,
+                Format: RENDER_TARGET_FORMAT,
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
+                Usage: D3D11_USAGE_DEFAULT,
+                BindFlags: D3D11_BIND_RENDER_TARGET.0 as u32,
+                CPUAccessFlags: 0,
+                MiscFlags: 0,
+            };
+            let mut texture = None;
+            unsafe { device.CreateTexture2D(&desc, None, Some(&mut texture))? };
+            texture.context("creating the offscreen render target")?
+        }
+    };
     let mut render_target_view = None;
     unsafe { device.CreateRenderTargetView(&render_target, None, Some(&mut render_target_view))? };
     Ok((render_target, render_target_view))

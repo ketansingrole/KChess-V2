@@ -37,7 +37,6 @@ mod position_engine;
 mod practice;
 mod puzzles;
 mod review;
-#[cfg(target_os = "macos")]
 mod screens;
 mod settings;
 mod shell;
