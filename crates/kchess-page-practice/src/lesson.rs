@@ -357,8 +357,26 @@ impl Lesson {
         self.playable() && !status.over && status.turn == status.player
     }
 
+    /// The side the step is played for. A reading faces the side its chapter's exercises are
+    /// played for, not whoever is to move in it: a mate shown is Black's move, yet White gave it.
     fn player(&self) -> Color {
-        kchess_domain::color::from_name(self.status().player).unwrap_or(Color::White)
+        let steps = &self.chapter().steps;
+        let played = if matches!(self.step().task, lessons::Task::Read) {
+            let (before, after) = steps.split_at(self.step);
+            after
+                .iter()
+                .chain(before.iter().rev())
+                .find(|step| !matches!(step.task, lessons::Task::Read))
+        } else {
+            None
+        };
+        let status = match played {
+            Some(step) => lessons::status(&step.fen, &step.task, &[] as &[String]).ok(),
+            None => Some(self.status()),
+        };
+        status
+            .and_then(|status| kchess_domain::color::from_name(status.player))
+            .unwrap_or(Color::White)
     }
 
     /// What Return goes on to: the next step or chapter, once this step is read or passed.
@@ -1093,6 +1111,28 @@ mod tests {
                 assert_eq!(lesson.step, 0);
                 assert!(!lesson.actions().contains(&LessonAction::Previous));
             })
+        });
+    }
+
+    /// The fork is explained with Black in check, so Black is to move, yet the chapter is played
+    /// as White: the reading is shown from White's side, as its exercises are.
+    #[gpui_kit::test]
+    fn a_reading_faces_the_side_that_plays_its_chapter(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+        let (mut app, _script) = kchess_ui_board::testing::Started::scripted(cx);
+        let course = crate::courses::courses()
+            .iter()
+            .find(|course| course.id == "tactics-1")
+            .expect("Tactics I")
+            .clone();
+        let lesson =
+            app.with_window(|window, cx| cx.new(|cx| Lesson::new(course, None, window, cx)));
+        app.cx().run_until_parked();
+        app.with_window(|_, cx| {
+            let lesson = lesson.read(cx);
+            assert!(matches!(lesson.step().task, lessons::Task::Read));
+            assert_eq!(lesson.status().turn, "black");
+            assert_eq!(lesson.player(), shakmaty::Color::White);
         });
     }
 

@@ -516,9 +516,8 @@ impl HistoryPage {
         })
     }
 
-    /// The Lichess tab searched for `text`, as typed in its field (the screenshots, which are
-    /// taken on macOS).
-    #[cfg(all(any(test, feature = "test-support"), target_os = "macos"))]
+    /// The Lichess tab searched for `text`, as typed in its field (the screenshots).
+    #[cfg(any(test, feature = "test-support"))]
     pub fn search_lichess(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.choose_source(Source::Lichess, cx);
         self.lichess.search_input.update(cx, |input, cx| {

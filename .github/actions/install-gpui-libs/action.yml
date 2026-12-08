@@ -1,7 +1,9 @@
 name: Install GPUI build libraries
 description: >-
   The Linux libraries GPUI builds and links against (README.md and CONTRIBUTING.md name them for
-  a development machine), and desktop-file-utils, which checks the packages' desktop entry. One
+  a development machine), desktop-file-utils, which checks the packages' desktop entry, and
+  mesa-vulkan-drivers, whose software Vulkan draws the app's offscreen screenshots on runners
+  without a GPU (apps/gpui/src/e2e/screens.rs). One
   list for every workflow: four copies had drifted apart. Nothing on macOS or Windows.
 
 runs:
@@ -12,5 +14,5 @@ runs:
       run: >-
         sudo apt-get update && sudo apt-get install -y
         libasound2-dev libfontconfig-dev libwayland-dev libx11-xcb-dev libxcb1-dev
-        libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev
+        libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev mesa-vulkan-drivers
         desktop-file-utils

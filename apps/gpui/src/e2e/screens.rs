@@ -4,9 +4,11 @@
 //! the same as when it was drawn afresh.
 //!
 //! `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens -- --ignored` writes
-//! `<dir>/<width>x<height>/<page>.png` on macOS, and in `<dir>/tabs-light` and `<dir>/tabs-dark`
-//! every tab of every page and every Settings section in a tall window, so a long page shows
-//! whole; it needs a GPU, so it is not part of `check`. `every_screen_with_content`, run on its
+//! `<dir>/<width>x<height>/<page>.png`, and in `<dir>/tabs-light` and `<dir>/tabs-dark` every tab
+//! of every page and every Settings section in a tall window, so a long page shows whole. It runs
+//! on every platform: Metal on macOS, wgpu elsewhere (Vulkan on Linux, DirectX 12 on Windows),
+//! which needs no GPU: Mesa's software Vulkan (`mesa-vulkan-drivers`) or Windows's WARP draws
+//! instead. It is not part of `check`; CI's `gpui` job takes `lessons` on each platform. `every_screen_with_content`, run on its
 //! own with `KCHESS_E2E_LICHESS=https://lichess.org`, seeds games and reads the real Lichess into
 //! `<dir>/content-light` and `-dark`.
 
@@ -22,7 +24,7 @@ use super::SIZES;
 use crate::pages::Page;
 
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn every_page_at_every_size() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
@@ -44,7 +46,7 @@ fn every_page_at_every_size() {
 }
 
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn every_tab_in_both_appearances() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
@@ -75,7 +77,7 @@ fn every_screen_with_content() {
 /// appearances: `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::the_timeline --
 /// --ignored` writes `<dir>/timeline/<appearance>-<width>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn the_timeline() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
@@ -135,7 +137,7 @@ fn the_timeline() {
 /// kchess-gpui e2e::screens::settings_sidebar -- --ignored` writes
 /// `<dir>/settings-sidebar/<appearance>-<height>[-rail].png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn settings_sidebar() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
@@ -182,7 +184,7 @@ fn settings_sidebar() {
 /// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::settings_reveal -- --ignored`
 /// writes `<dir>/settings-reveal/<appearance>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn settings_reveal() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
@@ -214,7 +216,7 @@ fn settings_reveal() {
 /// header's Restore defaults. `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui
 /// e2e::screens::settings_undo -- --ignored` writes `<dir>/settings-undo/<appearance>-<width>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn settings_undo() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
@@ -261,7 +263,7 @@ fn settings_undo() {
 /// kchess-gpui e2e::screens::settings_sections -- --ignored` writes
 /// `<dir>/settings/<width>-<category>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn settings_sections() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
@@ -293,7 +295,7 @@ fn settings_sections() {
 /// both appearances: `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::crazyhouse
 /// -- --ignored` writes `<dir>/crazyhouse/<appearance>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn crazyhouse() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
@@ -349,7 +351,7 @@ fn crazyhouse() {
 /// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::figurines -- --ignored`
 /// writes `<dir>/figurines/<appearance>-<page>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn figurines() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
@@ -406,7 +408,7 @@ fn figurines() {
 /// window: `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::computer_variant --
 /// --ignored` writes `<dir>/computer-variant/<width>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn computer_variant() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
@@ -462,7 +464,7 @@ fn computer_variant() {
 /// narrow it down, `KCHESS_HOME_RAIL=1` shoots it with the sidebar collapsed to its rail, and
 /// `KCHESS_HOME_TURN=1` with your move waiting in a correspondence game.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn home() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
@@ -539,7 +541,7 @@ fn home() {
 /// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::players_search -- --ignored`
 /// writes `<dir>/players-search/<state>-<appearance>-<width>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn players_search() {
     use gpui_kit::test::TestWindowExt as _;
     let out =
@@ -637,7 +639,7 @@ fn players_search() {
 /// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::lichess_history_search --
 /// --ignored` writes `<dir>/lichess-history/<state>-<appearance>-<width>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn lichess_history_search() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
@@ -825,7 +827,7 @@ fn seed_played(cx: &mut HeadlessAppContext, unfinished: bool) {
 /// open sidebar and on its rail. `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui
 /// e2e::screens::account_menu -- --ignored` writes `<dir>/account-menu/<appearance>-<accounts>[-rail].png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn account_menu() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
@@ -872,7 +874,7 @@ fn account_menu() {
 /// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::shortcuts -- --ignored`
 /// writes `<dir>/shortcuts/<appearance>-<width>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn shortcuts() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
@@ -904,7 +906,7 @@ fn shortcuts() {
 /// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::low_clock -- --ignored`
 /// writes `<dir>/low-clock/<appearance>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn low_clock() {
     use crate::pages::local::LocalPage;
     let out =
@@ -962,7 +964,7 @@ fn low_clock() {
 /// writes `<dir>/over-the-board/<width>-<mode>.png`, and `<width>-review.png` a move back
 /// at the wider two.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn over_the_board() {
     use crate::pages::local::LocalPage;
     let out =
@@ -1036,7 +1038,7 @@ fn over_the_board() {
 /// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::import_dialog -- --ignored`
 /// writes `<dir>/import/<width>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn import_dialog() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
@@ -1073,7 +1075,7 @@ fn import_dialog() {
 /// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::drop_zone -- --ignored`
 /// writes `<dir>/drop/<appearance>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn drop_zone() {
     use gpui_kit::InputEvent as _;
     let out =
@@ -1271,16 +1273,37 @@ fn content(out: &Path, appearance: Appearance) {
 }
 
 /// The app in a window of this size, over `profile`.
+/// Real text shaping, without the Mac platform that only the main thread may create.
+#[cfg(target_os = "macos")]
+fn text_system() -> Arc<dyn gpui_kit::PlatformTextSystem> {
+    Arc::new(gpui_apple::AppleTextSystem::new())
+}
+
+/// Real text shaping, as the Linux app does it.
+#[cfg(not(target_os = "macos"))]
+fn text_system() -> Arc<dyn gpui_kit::PlatformTextSystem> {
+    Arc::new(gpui_wgpu::CosmicTextSystem::new("IBM Plex Sans"))
+}
+
+/// Metal on macOS.
+#[cfg(target_os = "macos")]
+fn renderer() -> gpui_kit::Result<Option<Box<dyn gpui_kit::PlatformHeadlessRenderer>>> {
+    gpui_kit::platform::current_headless_renderer()
+}
+
+/// wgpu elsewhere: Vulkan on Linux (Mesa's software Vulkan where there is no GPU), DirectX 12 on
+/// Windows (WARP where there is none). GPUI offers no headless renderer for Windows itself.
+#[cfg(not(target_os = "macos"))]
+fn renderer() -> gpui_kit::Result<Option<Box<dyn gpui_kit::PlatformHeadlessRenderer>>> {
+    Ok(Some(Box::new(gpui_wgpu::WgpuHeadlessRenderer::new()?)))
+}
+
 fn start(profile: &Path, width: f32, height: f32) -> (HeadlessAppContext, AnyWindowHandle) {
     let state = serde_json::json!({ "x": 0, "y": 0, "width": width, "height": height });
     std::fs::write(profile.join("window-state.json"), state.to_string()).expect("the window state");
     crate::profile::TEST_DATA_DIR.set(Some(profile.to_path_buf()));
-    let text = Arc::new(gpui_apple::AppleTextSystem::new());
-    let mut cx = HeadlessAppContext::with_platform(
-        text,
-        Arc::new(crate::assets::Assets),
-        gpui_kit::platform::current_headless_renderer,
-    );
+    let mut cx =
+        HeadlessAppContext::with_platform(text_system(), Arc::new(crate::assets::Assets), renderer);
     cx.allow_parking();
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -1390,7 +1413,7 @@ fn capture(out: &Path, width: f32, height: f32, differ: &mut Vec<String>) {
 /// window size: `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::board_coordinates
 /// -- --ignored` writes `<dir>/coordinates/<page>-<mode>-<width>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn board_coordinates() {
     use kchess_contracts::types::CoordinateMode;
     let out =
@@ -1437,7 +1460,7 @@ fn settle(cx: &mut HeadlessAppContext, window: AnyWindowHandle) {
 /// minimum size: `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::move_box --
 /// --ignored` writes `<dir>/move-box/<width>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn move_box() {
     use gpui_kit::test::TestWindowExt as _;
     let out =
@@ -1507,7 +1530,7 @@ fn move_box() {
 /// again under the board), at the two wider sizes: `KCHESS_SCREENSHOTS=<dir> cargo test -p
 /// kchess-gpui e2e::screens::voice_on -- --ignored` writes `<dir>/voice/<width>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn voice_on() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
@@ -1545,7 +1568,7 @@ fn voice_on() {
 /// in Settings → Updates. `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui
 /// e2e::screens::whats_new -- --ignored` writes `<dir>/whats-new/<state>-<appearance>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn whats_new() {
     use gpui_kit::component::WindowExt as _;
     let out =
@@ -1631,7 +1654,7 @@ fn whats_new() {
 /// appearances: `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::repertoire_check
 /// -- --ignored` writes `<dir>/repertoire-check-<appearance>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn repertoire_check() {
     use kchess_contracts::calls;
     use kchess_contracts::check::{DatabaseName, PgnFilePath};
@@ -1736,7 +1759,7 @@ fn repertoire_check() {
 /// e2e::screens::repertoire_your_games -- --ignored` writes
 /// `<dir>/repertoire-your-games-<appearance>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn repertoire_your_games() {
     use kchess_contracts::calls;
     use kchess_contracts::check::ArchivedGame;
@@ -1856,7 +1879,7 @@ fn repertoire_your_games() {
 /// `<dir>/repertoire-from-games-empty-<appearance>.png` and
 /// `<dir>/repertoire-from-games-<appearance>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn repertoire_from_games() {
     use kchess_contracts::calls;
     use kchess_contracts::check::ArchivedGame;
@@ -1966,7 +1989,7 @@ fn repertoire_from_games() {
 /// test -p kchess-gpui e2e::screens::repertoire_opponent -- --ignored` writes
 /// `<dir>/repertoire-opponent-<appearance>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn repertoire_opponent() {
     use kchess_contracts::calls;
     use kchess_contracts::types::{GameSite, PlayerGames};
@@ -2051,7 +2074,7 @@ fn repertoire_opponent() {
 /// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::insights_endgames -- --ignored`
 /// writes `<dir>/insights-endgames-<appearance>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn insights_endgames() {
     use super::fake_lichess::set_up;
     let out = kchess_host::env::var("KCHESS_SCREENSHOTS")
@@ -2131,7 +2154,7 @@ fn insights_endgames() {
 /// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::your_endgames -- --ignored`
 /// writes `<dir>/your-endgames-card-<appearance>.png` and `<dir>/your-endgames-<appearance>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn your_endgames() {
     use kchess_contracts::calls;
     use kchess_contracts::check::ArchivedGame;
@@ -2243,7 +2266,7 @@ fn your_endgames() {
 /// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::event_table -- --ignored`
 /// writes `<dir>/event-table-<appearance>.png`.
 #[test]
-#[ignore = "needs a GPU and KCHESS_SCREENSHOTS"]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn event_table() {
     use kchess_contracts::calls;
     use kchess_contracts::check::{DatabaseName, PgnFilePath};
@@ -2337,6 +2360,52 @@ fn event_table() {
             .expect("a screenshot")
             .save(out.join(format!("event-table-{name}.png")))
             .expect("the screenshot saves");
+        let quit = cx.update(crate::quit::quit);
+        cx.foreground_executor().block_test(quit);
+        crate::profile::TEST_DATA_DIR.set(None);
+    }
+}
+
+/// Practice → Lessons in both appearances: the courses, a course's chapters, a walk with its marked
+/// squares, and a tactic's explanation with its arrows and its first exercise:
+/// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::lessons -- --ignored`
+/// writes `<dir>/lessons-<appearance>/<view>.png`.
+#[test]
+#[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
+fn lessons() {
+    let out =
+        kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
+    super::environment();
+    for (folder, appearance) in [
+        ("lessons-light", Appearance::Light),
+        ("lessons-dark", Appearance::Dark),
+    ] {
+        let out = Path::new(&out).join(folder);
+        std::fs::create_dir_all(&out).expect("the screenshot folder");
+        let profile = tempfile::tempdir().expect("a temporary profile");
+        let (mut cx, window) = start(profile.path(), 1320., 880.);
+        cx.update(|cx| crate::settings::change(cx, move |s| s.frontend.appearance = appearance));
+        cx.update_window(window, |_, window, cx| {
+            kchess_page_practice::open_tab(crate::pages::practice::Tab::Lessons, window, cx)
+        })
+        .expect("the window");
+        let mut shoot = |cx: &mut HeadlessAppContext, clicks: &[&'static str], name: &str| {
+            for id in clicks {
+                settle(cx, window);
+                cx.update_window(window, |_, window, cx| window.click(*id, cx))
+                    .expect("the window");
+            }
+            settle(cx, window);
+            cx.capture_screenshot(window)
+                .expect("a screenshot")
+                .save(out.join(format!("{name}.png")))
+                .expect("the screenshot saves");
+        };
+        shoot(&mut cx, &[], "courses");
+        shoot(&mut cx, &["card-the-pieces"], "the-pieces");
+        shoot(&mut cx, &["training-bp-rook", "lesson-next"], "walk");
+        shoot(&mut cx, &["lesson-back", "card-tactics-1", "training-tx-fork"], "fork");
+        shoot(&mut cx, &["lesson-next"], "fork-exercise");
         let quit = cx.update(crate::quit::quit);
         cx.foreground_executor().block_test(quit);
         crate::profile::TEST_DATA_DIR.set(None);

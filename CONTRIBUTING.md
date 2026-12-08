@@ -19,6 +19,17 @@ cargo build -p kchess-service
 KCHESS_USER_DATA_DIR=/tmp/kchess-dev cargo run -p kchess-gpui
 ```
 
+To look at a screen without running the app, the screenshot tests draw it offscreen with the
+platform's renderer on macOS, Linux and Windows, GPU or not (on Linux without one, install
+`mesa-vulkan-drivers` for a software Vulkan):
+
+```bash
+KCHESS_SCREENSHOTS=/tmp/kchess-shots cargo test -p kchess-gpui --bin KChess e2e::screens::lessons -- --ignored
+```
+
+`apps/gpui/src/e2e/screens.rs` lists the others: every page at three sizes, every tab in both
+appearances, and single screens.
+
 While editing, `cargo xtask check-fast` checks what changed and what depends on it; run it before
 opening a pull request. CI runs the full check on every pull request (what runs where is in
 `.github/workflows/ci.yml`), and `main` accepts only pull requests whose CI passed. To run it locally as well:

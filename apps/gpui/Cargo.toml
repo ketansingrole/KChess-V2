@@ -214,3 +214,9 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 # that only the main thread may create; already in Cargo.lock under gpui-kit.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 gpui-pre-apple = "0.3.15"
+
+# The same screenshots on Linux and Windows: Cosmic Text shaping and the wgpu renderer (Vulkan on
+# Linux, Mesa's software Vulkan without a GPU; DirectX 12 on Windows, WARP without one); already in
+# Cargo.lock under gpui-kit.
+[target.'cfg(not(target_os = "macos"))'.dev-dependencies]
+gpui-pre-wgpu = { version = "0.3.15", features = ["test-support"] }

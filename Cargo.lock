@@ -4905,6 +4905,7 @@ dependencies = [
  "futures",
  "gpui-kit",
  "gpui-pre-apple",
+ "gpui-pre-wgpu",
  "jiff",
  "kchess-background",
  "kchess-client",
