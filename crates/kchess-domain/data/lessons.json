@@ -1103,7 +1103,7 @@
           "title": "The in-between move",
           "steps": [
             {
-              "fen": "3qk3/pp2pppp/8/8/8/2n5/PP3PPP/3Q1BK1 w - - 0 1",
+              "fen": "3qk3/p3pppp/8/8/1p6/2n5/PP3PPP/3Q1BK1 w - - 0 1",
               "text": "You need not answer a threat at once. A forcing move first, often a check, can change what the threat is worth. Here bxc3 loses the queen to Qxd1.",
               "shapes": [
                 {
@@ -1122,7 +1122,7 @@
               }
             },
             {
-              "fen": "3qk3/pp2pppp/8/8/8/2n5/PP3PPP/3Q1BK1 w - - 0 1",
+              "fen": "3qk3/p3pppp/8/8/1p6/2n5/PP3PPP/3Q1BK1 w - - 0 1",
               "text": "Trade queens with check first, then take the knight.",
               "task": {
                 "kind": "line",
