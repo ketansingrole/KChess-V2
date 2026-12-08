@@ -1307,7 +1307,9 @@ fn renderer() -> gpui_kit::Result<Option<Box<dyn gpui_kit::PlatformHeadlessRende
 /// no headless renderer for Windows, so vendor/gpui-pre-windows adds it.
 #[cfg(windows)]
 fn renderer() -> gpui_kit::Result<Option<Box<dyn gpui_kit::PlatformHeadlessRenderer>>> {
-    Ok(Some(Box::new(gpui_windows::DirectXHeadlessRenderer::new()?)))
+    Ok(Some(
+        Box::new(gpui_windows::DirectXHeadlessRenderer::new()?),
+    ))
 }
 
 fn start(profile: &Path, width: f32, height: f32) -> (HeadlessAppContext, AnyWindowHandle) {
@@ -2416,7 +2418,11 @@ fn lessons() {
         shoot(&mut cx, &[], "courses");
         shoot(&mut cx, &["card-the-pieces"], "the-pieces");
         shoot(&mut cx, &["training-bp-rook", "lesson-next"], "walk");
-        shoot(&mut cx, &["lesson-back", "card-tactics-1", "training-tx-fork"], "fork");
+        shoot(
+            &mut cx,
+            &["lesson-back", "card-tactics-1", "training-tx-fork"],
+            "fork",
+        );
         shoot(&mut cx, &["lesson-next"], "fork-exercise");
         let quit = cx.update(crate::quit::quit);
         cx.foreground_executor().block_test(quit);
