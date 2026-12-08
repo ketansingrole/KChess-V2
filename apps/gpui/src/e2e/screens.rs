@@ -2426,7 +2426,11 @@ fn lessons() {
         shoot(&mut cx, &["lesson-next"], "fork-exercise");
         shoot(
             &mut cx,
-            &["lesson-back", "card-advanced-tactics-2", "training-ax-greek-gift"],
+            &[
+                "lesson-back",
+                "card-advanced-tactics-2",
+                "training-ax-greek-gift",
+            ],
             "greek-gift",
         );
         shoot(&mut cx, &["lesson-next"], "greek-gift-exercise");
@@ -2445,7 +2449,11 @@ fn lessons() {
         );
         shoot(
             &mut cx,
-            &["lesson-back", "card-advanced-tactics-2", "training-ax-zugzwang"],
+            &[
+                "lesson-back",
+                "card-advanced-tactics-2",
+                "training-ax-zugzwang",
+            ],
             "zugzwang",
         );
         let quit = cx.update(crate::quit::quit);
