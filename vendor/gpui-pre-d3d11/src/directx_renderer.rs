@@ -17,6 +17,8 @@ use gpui_util::ResultExt;
 // KChess patch: the offscreen renderer (`D3D11HeadlessRenderer`).
 #[cfg(feature = "test-support")]
 use gpui::PlatformHeadlessRenderer;
+// KChess patch: the offscreen render target (`create_render_target_and_its_view`).
+use windows::Win32::Graphics::Direct3D11::D3D11_BIND_RENDER_TARGET;
 #[cfg(feature = "test-support")]
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_CPU_ACCESS_READ, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_USAGE_STAGING,
