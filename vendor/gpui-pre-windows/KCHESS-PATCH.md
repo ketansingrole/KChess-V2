@@ -22,3 +22,20 @@ is its id without text.
 
 `rg "KChess patch" vendor/gpui-pre-windows` lists the changed lines. When GPUI is updated, take the new
 release's crate and apply them again, unless it has learned typed replies of its own.
+
+## What the patch does: drawing offscreen for screenshots
+
+GPUI renders offscreen for tests through a `PlatformHeadlessRenderer`, and has one for macOS
+(Metal) and Linux (wgpu) but none for Windows, so the app's offscreen screenshot tests
+(`apps/gpui/src/e2e/screens.rs`) could not run there. With the `test-support` feature:
+
+- `DirectXHeadlessRenderer` (`src/directx_renderer.rs`) is the renderer the app draws its windows
+  with, created without a window: `DirectXResources::swap_chain` is an `Option`, and without one
+  the render target is a texture of the swap chain's format, made again on resize. Each scene is
+  drawn and read back with the existing `render_to_image`; there is nothing to present. It takes
+  the first adapter with Direct3D 11, as windows do, which is WARP (software) on a machine without
+  a GPU, such as CI's runners.
+- `direct_write_text_system()` (`src/gpui_windows.rs`) gives the tests the DirectWrite text system
+  the app shapes with, which a headless platform replaces with a no-op one.
+
+Windowed drawing is unchanged: a window always has its swap chain.

@@ -176,6 +176,15 @@ can add them as a friend, challenge them or watch their current game.
 
 ### Training and statistics
 
+- **Lessons** (Practice → Lessons): KChess's own courses on what Lichess's _Learn_ and
+  _Practice_ cover, written and set up for KChess. _The Pieces_ walks each piece over marked
+  squares; _The Rules_ covers capturing, check, checkmate, castling, en passant, stalemate and
+  piece values; _Tactics I_, _Tactics II_, _Advanced Tactics I_ and _Advanced Tactics II_
+  cover forks, pins, skewers, discovered attacks, double check, removing the defender,
+  overloading, in-between moves, deflection, attraction, trapped pieces, underpromotion,
+  x-rays, interference, the Greek gift, desperado, counter-check, undermining, clearance and
+  zugzwang. The checkmate, pawn and rook courses are on Practice → Endgames. Finished
+  chapters stay on this computer.
 - **Opening trainer** (Practice → Openings): drill any saved study as White or Black. KChess
   plays the other side's moves from the study: lines due for review first (each line is
   scheduled by spaced repetition), then the lines you get wrong. The schedule and your mistakes
@@ -211,6 +220,5 @@ can add them as a friend, challenge them or watch their current game.
 | Private messages (inbox)                                      | The API can send a message but not read the inbox.                                                                                       | —                                                                                                                                                    |
 | Simuls                                                        | They can be listed, but not joined or played.                                                                                            | —                                                                                                                                                    |
 | Forums, blogs, team management                                | No API, or out of scope for a chess client.                                                                                              | Teams' Swiss events appear under Tournaments.                                                                                                        |
-| Lichess _Learn_ and _Practice_ lessons                        | No API. The lesson content is lila's AGPL code and data, so it would have to be rebuilt lesson by lesson.                                | Practice drills, the opening trainer and mistake practice.                                                                                           |
 | Editing Lichess studies chapter by chapter                    | The API replaces a chapter's moves and tags as a whole; comments cannot be merged. Two-way sync would lose edits.                        | Import chapters, and send analyses as new chapters.                                                                                                  |
 | Moves of other people's live games without delay              | Lichess delays game streams by three moves to stop cheating.                                                                             | Watch shows the delayed position and says so.                                                                                                        |

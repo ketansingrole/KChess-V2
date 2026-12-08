@@ -465,8 +465,8 @@ fn open_game_by_id(
 }
 
 /// The Database page with the table of game `game`'s event `event` from database `database`
-/// (the screenshots, which are taken on macOS).
-#[cfg(all(feature = "test-support", target_os = "macos"))]
+/// (the screenshots).
+#[cfg(feature = "test-support")]
 pub fn event_table(database: String, game: u64, event: String, window: &mut Window, cx: &mut App) {
     kchess_ui_nav::shell::show::<DatabasePage>(window, cx, move |_, window, cx| {
         event::open(cx.entity().downgrade(), database, game, event, window, cx)

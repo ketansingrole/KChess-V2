@@ -62,6 +62,8 @@ fn every_trainer_opens_without_an_account(cx: &mut gpui_kit::TestAppContext) {
     app.find("knight-start");
     tab(&mut app, crate::pages::practice::Tab::Visualise);
     app.find("visualise-start");
+    tab(&mut app, crate::pages::practice::Tab::Lessons);
+    app.find("card-the-pieces");
     tab(&mut app, crate::pages::practice::Tab::Endgames);
     app.find("card-checkmate-patterns-1");
     tab(&mut app, crate::pages::practice::Tab::Openings);
@@ -600,6 +602,30 @@ fn a_checkmate_lesson_takes_back_a_wrong_move_and_accepts_the_mate(
     app.find("card-checkmate-patterns-2");
 }
 
+/// A course on Lessons opens from its card: a walk is played on the board, a move that would
+/// check the king is refused, and All courses goes back to the cards.
+#[gpui_kit::test]
+fn a_walk_on_lessons_is_played_on_the_board(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = practice(cx);
+    tab(&mut app, crate::pages::practice::Tab::Lessons);
+    app.click("card-the-pieces");
+    app.click("training-bp-rook");
+    app.click_label("Next");
+    assert_eq!(app.status(), "Your turn");
+    app.drag_square("a1", "a8", true);
+    wait_for_label(
+        &mut app,
+        "status-banner",
+        "That move gives check — try another",
+    );
+    app.drag_square("a1", "a7", true);
+    app.drag_square("a7", "e7", true);
+    app.drag_square("e7", "e3", true);
+    wait_for_label(&mut app, "status-banner", "Every square reached");
+    app.click("lesson-back");
+    app.find("card-the-pieces");
+}
+
 /// A lesson's buttons are in Quick Pick: its steps are gone through from there.
 #[gpui_kit::test]
 fn a_lesson_is_stepped_through_from_quick_pick(cx: &mut gpui_kit::TestAppContext) {
@@ -970,7 +996,7 @@ fn a_lesson_is_gone_through_by_voice(cx: &mut gpui_kit::TestAppContext) {
     app.find("lesson-next");
     let lesson = app.cx.update(|cx| {
         crate::shell::view::<crate::pages::practice::PracticePage>(cx)
-            .and_then(|page| page.read(cx).endgame_lesson(cx))
+            .and_then(|page| page.read(cx).lesson(cx))
             .expect("the lesson")
     });
     let say = |app: &mut Harness, text: &str| {

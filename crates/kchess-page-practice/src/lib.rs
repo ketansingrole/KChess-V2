@@ -25,11 +25,13 @@ use kchess_ui_board::{
 use kchess_ui_data::{game_db, game_db_list, player_search};
 
 mod classics;
+mod courses;
 mod endgame_board;
 mod endgames;
 mod engine_move;
 mod guess_db;
 mod guess_find;
+mod lessons;
 mod run;
 mod under_board;
 // The trainers whose views the app's end-to-end tests read through `PracticePage`'s accessors
@@ -48,17 +50,17 @@ mod endgame_drills;
     not(feature = "test-support"),
     allow(unreachable_pub, reason = "public for the end-to-end tests")
 )]
-mod endgame_lesson;
-#[cfg_attr(
-    not(feature = "test-support"),
-    allow(unreachable_pub, reason = "public for the end-to-end tests")
-)]
 mod guess;
 #[cfg_attr(
     not(feature = "test-support"),
     allow(unreachable_pub, reason = "public for the end-to-end tests")
 )]
 mod knight;
+#[cfg_attr(
+    not(feature = "test-support"),
+    allow(unreachable_pub, reason = "public for the end-to-end tests")
+)]
+mod lesson;
 #[cfg_attr(
     not(feature = "test-support"),
     allow(unreachable_pub, reason = "public for the end-to-end tests")
@@ -109,6 +111,7 @@ pub enum Tab {
     Colors,
     Knight,
     Visualise,
+    Lessons,
     Endgames,
     Openings,
     Mistakes,
@@ -121,6 +124,7 @@ impl PageTab for Tab {
         Tab::Colors,
         Tab::Knight,
         Tab::Visualise,
+        Tab::Lessons,
         Tab::Endgames,
         Tab::Openings,
         Tab::Mistakes,
@@ -158,6 +162,13 @@ impl PageTab for Tab {
                 "Visualise",
                 "eye",
                 "visualize blindfold calculate moves",
+            ),
+            Tab::Lessons => (
+                "lessons",
+                "Lessons",
+                "Lessons",
+                "book-open",
+                "learn basics rules pieces tactics fork pin skewer",
             ),
             Tab::Endgames => (
                 "endgames",
@@ -202,7 +213,7 @@ impl PageTab for Tab {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
     Drill(endgame_drills::DrillAction),
-    Lesson(endgame_lesson::LessonAction),
+    Lesson(lesson::LessonAction),
     Repertoire(repertoire::RepertoireAction),
     Mistakes(mistakes::MistakeAction),
 }
@@ -212,6 +223,7 @@ pub struct PracticePage {
     colors: Option<Entity<square_color::SquareColors>>,
     knight: Option<Entity<knight::KnightPaths>>,
     visualise: Option<Entity<visualise::Visualise>>,
+    lessons: Option<Entity<lessons::Lessons>>,
     repertoire: Option<Entity<repertoire::Repertoire>>,
     endgames: Option<Entity<endgames::Endgames>>,
     mistakes: Option<Entity<mistakes::Mistakes>>,
@@ -235,6 +247,7 @@ impl PracticePage {
             colors: None,
             knight: None,
             visualise: None,
+            lessons: None,
             repertoire: None,
             endgames: None,
             mistakes: None,
@@ -317,9 +330,10 @@ impl PracticePage {
         self.drills(cx)
     }
 
+    /// The lesson on screen, on Lessons or Endgames.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn endgame_lesson(&self, cx: &App) -> Option<Entity<endgame_lesson::EndgameLesson>> {
-        self.lesson(cx)
+    pub fn lesson(&self, cx: &App) -> Option<Entity<lesson::Lesson>> {
+        self.shown_lesson(cx)
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -344,12 +358,13 @@ impl PracticePage {
         cx.notify();
     }
 
-    /// The endgame lesson, while it is on screen.
-    fn lesson(&self, cx: &App) -> Option<Entity<endgame_lesson::EndgameLesson>> {
-        if Tab::stored(cx) != Tab::Endgames {
-            return None;
+    /// The lesson on screen: a course opened on Lessons or Endgames.
+    fn shown_lesson(&self, cx: &App) -> Option<Entity<lesson::Lesson>> {
+        match Tab::stored(cx) {
+            Tab::Lessons => self.lessons.as_ref()?.read(cx).shown_lesson(cx),
+            Tab::Endgames => self.endgames.as_ref()?.read(cx).shown_lesson(cx),
+            _ => None,
         }
-        self.endgames.as_ref()?.read(cx).shown_lesson(cx)
     }
 
     /// Run an action on the trainer on screen.
@@ -361,7 +376,7 @@ impl PracticePage {
                 }
             }
             Action::Lesson(action) => {
-                if let Some(lesson) = self.lesson(cx) {
+                if let Some(lesson) = self.shown_lesson(cx) {
                     lesson.update(cx, |lesson, cx| lesson.act(action, cx));
                 }
             }
@@ -453,6 +468,10 @@ impl PracticePage {
                 self.visualise
                     .get_or_insert_with(|| cx.new(|cx| visualise::Visualise::new(window, cx)));
             }
+            Tab::Lessons => {
+                self.lessons
+                    .get_or_insert_with(|| cx.new(lessons::Lessons::new));
+            }
             Tab::Endgames => {
                 self.endgames
                     .get_or_insert_with(|| cx.new(endgames::Endgames::new));
@@ -479,6 +498,7 @@ impl PracticePage {
             Tab::Colors => self.colors.clone().map(Into::into),
             Tab::Knight => self.knight.clone().map(Into::into),
             Tab::Visualise => self.visualise.clone().map(Into::into),
+            Tab::Lessons => self.lessons.clone().map(Into::into),
             Tab::Endgames => self.endgames.clone().map(Into::into),
             Tab::Openings => self.repertoire.clone().map(Into::into),
             Tab::Guess => self.guess.clone().map(Into::into),
@@ -506,13 +526,13 @@ impl PracticePage {
                 }
             }
             // Return or Space goes on to a lesson's next step once this one is read or passed.
-            Tab::Endgames
+            Tab::Lessons | Tab::Endgames
                 if crate::board::page_has_keys(&self.focus, window, cx)
                     && !event.keystroke.modifiers.modified()
                     && matches!(event.keystroke.key.as_str(), "enter" | "space") =>
             {
                 let next = self
-                    .lesson(cx)
+                    .shown_lesson(cx)
                     .and_then(|lesson| lesson.read(cx).next_on_return());
                 if let Some(next) = next {
                     self.act(Action::Lesson(next), window, cx);
@@ -556,9 +576,13 @@ impl Render for PracticePage {
                     }
                 }),
             )
-            // On an endgame's or a mistake's board a click gives the keys back to the page.
+            // On a lesson's, an endgame's or a mistake's board a click gives the keys back to the
+            // page.
             .when(
-                matches!(Tab::stored(cx), Tab::Endgames | Tab::Mistakes),
+                matches!(
+                    Tab::stored(cx),
+                    Tab::Lessons | Tab::Endgames | Tab::Mistakes
+                ),
                 |page| page.takes_keys(&self.focus),
             )
             .child(tabs)
@@ -569,7 +593,7 @@ impl Render for PracticePage {
 impl PageAction for Action {
     fn info(&self) -> ActionInfo {
         use endgame_drills::DrillAction;
-        use endgame_lesson::LessonAction;
+        use lesson::LessonAction;
         use mistakes::MistakeAction;
         use repertoire::RepertoireAction;
         let (id, label, glyph, keywords) = match *self {
@@ -688,18 +712,30 @@ impl PageView for PracticePage {
     }
 
     /// The trainers with a board of their own: the coordinates, knight paths, visualise,
-    /// endgame and repertoire trainers.
+    /// lesson, endgame and repertoire trainers.
     fn zen(&self, cx: &App) -> bool {
         matches!(
             Tab::stored(cx),
-            Tab::Coordinates | Tab::Knight | Tab::Visualise | Tab::Endgames | Tab::Openings
+            Tab::Coordinates
+                | Tab::Knight
+                | Tab::Visualise
+                | Tab::Lessons
+                | Tab::Endgames
+                | Tab::Openings
         )
     }
 
     fn actions(&self, cx: &App) -> Vec<Action> {
         match Tab::stored(cx) {
+            Tab::Lessons => self
+                .shown_lesson(cx)
+                .map(|lesson| lesson.read(cx).actions())
+                .unwrap_or_default()
+                .into_iter()
+                .map(Action::Lesson)
+                .collect(),
             Tab::Endgames => {
-                if let Some(lesson) = self.lesson(cx) {
+                if let Some(lesson) = self.shown_lesson(cx) {
                     return lesson
                         .read(cx)
                         .actions()

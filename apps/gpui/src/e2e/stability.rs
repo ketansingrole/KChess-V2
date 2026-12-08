@@ -733,7 +733,7 @@ fn a_page_opens_laid_out_for_the_window_it_opens_in(cx: &mut gpui_kit::TestAppCo
 /// and Practice's tabs take one line in the wider and two in the narrower: its boards and
 /// Puzzles' were sized for the whole page, or for the tabs' rows at the other width, and moved
 /// once laid out (Coordinates' 16px).
-const SHORT: [(f32, f32); 2] = [(1600., 760.), (1320., 760.)];
+const SHORT: [(f32, f32); 2] = [(1920., 760.), (1320., 760.)];
 
 /// How tall the tabs `id` of the page open now are, from the first's top to the last's foot.
 fn tab_row_height(app: &mut Harness, id: &'static str, count: usize) -> Pixels {

@@ -16,11 +16,24 @@ mod tests {
     /// never a file one crate's tests include from another's folder by `#[path]`: those named
     /// their dependencies only in the other crate's Rust, so each needed an entry here
     /// (`kchess-testkit` for the loopback fixture, `kchess-host` for the wire recordings' check).
-    const KEPT: [(&str, &str, &str); 1] = [(
-        "apps/gpui",
-        "gpui-pre-apple",
-        "its library is named `gpui_apple` (the screenshots' text system, `src/e2e/screens.rs`)",
-    )];
+    const KEPT: [(&str, &str, &str); 3] = [
+        (
+            "apps/gpui",
+            "gpui-pre-apple",
+            "its library is named `gpui_apple` (the screenshots' text system, `src/e2e/screens.rs`)",
+        ),
+        (
+            "apps/gpui",
+            "gpui-pre-wgpu",
+            "its library is named `gpui_wgpu` (the Linux screenshots' renderer, `src/e2e/screens.rs`)",
+        ),
+        (
+            "apps/gpui",
+            "gpui-pre-windows",
+            "its library is named `gpui_windows` (the Windows screenshots' renderer, \
+             `src/e2e/screens.rs`)",
+        ),
+    ];
 
     /// The `[workspace] members` of the root manifest.
     fn members(manifest: &str) -> Vec<String> {
