@@ -1334,8 +1334,8 @@
               }
             },
             {
-              "fen": "8/1q1P1kp1/6p1/8/8/8/6PP/6K1 w - - 0 1",
-              "text": "A queen on d8 would be taken. Promote to the piece that forks.",
+              "fen": "7R/1q1P1kp1/5pp1/8/8/8/6PP/6K1 w - - 0 1",
+              "text": "A queen wins less here. Promote to the piece that forks.",
               "task": {
                 "kind": "line",
                 "moves": ["d7d8n", "f7e7", "d8b7"]
