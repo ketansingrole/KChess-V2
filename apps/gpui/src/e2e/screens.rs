@@ -2403,7 +2403,7 @@ fn lessons() {
             kchess_page_practice::open_tab(crate::pages::practice::Tab::Lessons, window, cx)
         })
         .expect("the window");
-        let mut shoot = |cx: &mut HeadlessAppContext, clicks: &[&'static str], name: &str| {
+        let shoot = |cx: &mut HeadlessAppContext, clicks: &[&'static str], name: &str| {
             for id in clicks {
                 settle(cx, window);
                 cx.update_window(window, |_, window, cx| window.click(*id, cx))
