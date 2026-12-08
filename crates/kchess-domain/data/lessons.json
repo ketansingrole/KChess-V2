@@ -680,6 +680,14 @@
                 "kind": "mate",
                 "within": 1
               }
+            },
+            {
+              "fen": "k7/P7/1K6/8/8/8/8/7R w - - 0 1",
+              "text": "Mate in one. Most rook moves leave Black without a move.",
+              "task": {
+                "kind": "mate",
+                "within": 1
+              }
             }
           ]
         },
@@ -975,6 +983,14 @@
               }
             },
             {
+              "fen": "rnbqkbnr/pppp2pp/8/8/8/8/PPPPBPPP/RNBQR1K1 w - - 0 1",
+              "text": "Mate in one with a double check.",
+              "task": {
+                "kind": "mate",
+                "within": 1
+              }
+            },
+            {
               "fen": "rnb1kb1r/pp3ppp/2p5/4q3/4n3/3Q4/PPPB1PPP/2KR1BNR w kq - 0 1",
               "text": "A famous finish from Réti against Tartakower, Vienna 1910. Mate in three: give up the queen, then use a double check.",
               "task": {
@@ -1112,6 +1128,22 @@
                 "kind": "line",
                 "moves": ["d1d8", "e8d8", "b2c3"]
               }
+            },
+            {
+              "fen": "1kb1q3/ppp3pp/5N2/8/8/8/PPPP2PP/3KQ3 b - - 0 1",
+              "text": "Now as Black. Trade queens with check first, then take the knight.",
+              "task": {
+                "kind": "line",
+                "moves": ["e8e1", "d1e1", "g7f6"]
+              }
+            },
+            {
+              "fen": "r1bq1rk1/4bppp/5n2/3pp3/2B1N3/3P4/PPP2PPP/R1BQ1RK1 w - - 0 1",
+              "text": "The pawn on d5 forks your bishop and knight. Before saving either, take with check.",
+              "task": {
+                "kind": "line",
+                "moves": ["e4f6"]
+              }
             }
           ]
         }
@@ -1152,6 +1184,14 @@
               "task": {
                 "kind": "line",
                 "moves": ["e4e5"]
+              }
+            },
+            {
+              "fen": "1k6/ppp2ppp/q3b3/3p4/8/2N5/PPP2PPP/1KR4R b - - 0 1",
+              "text": "Now as Black. Chase away the knight that guards a2.",
+              "task": {
+                "kind": "line",
+                "moves": ["d5d4"]
               }
             },
             {
@@ -1196,6 +1236,14 @@
               }
             },
             {
+              "fen": "6k1/ppq3pp/8/8/3N4/8/PP4PP/5R1K w - - 0 1",
+              "text": "Give up the rook to bring the king to f8, then fork.",
+              "task": {
+                "kind": "line",
+                "moves": ["f1f8", "g8f8", "d4e6"]
+              }
+            },
+            {
               "fen": "5r1k/6pp/7N/3Q4/8/8/6PP/7K w - - 0 1",
               "text": "Mate in two. Lure the rook onto g8, where it smothers its own king.",
               "task": {
@@ -1237,6 +1285,14 @@
               "task": {
                 "kind": "line",
                 "moves": ["b2b4"]
+              }
+            },
+            {
+              "fen": "1n3k2/ppp2ppB/8/8/8/8/PPP2PPP/3K4 b - - 0 1",
+              "text": "Now as Black. The bishop has taken on h7. Shut it in.",
+              "task": {
+                "kind": "line",
+                "moves": ["g7g6"]
               }
             }
           ]
@@ -1284,6 +1340,14 @@
                 "kind": "line",
                 "moves": ["d7d8n", "f7e7", "d8b7"]
               }
+            },
+            {
+              "fen": "8/5P1k/8/7K/8/8/8/8 w - - 0 1",
+              "text": "A queen on f8 would be stalemate. Promote to the piece that still wins.",
+              "task": {
+                "kind": "line",
+                "moves": ["f7f8r"]
+              }
             }
           ]
         }
@@ -1325,6 +1389,22 @@
                 "kind": "mate",
                 "within": 2
               }
+            },
+            {
+              "fen": "4r2k/4qppp/8/1Q6/8/8/5PPP/4R1K1 w - - 0 1",
+              "text": "Mate in two.",
+              "task": {
+                "kind": "mate",
+                "within": 2
+              }
+            },
+            {
+              "fen": "5r1k/6pp/5q2/8/1Q6/8/6PP/5R1K w - - 0 1",
+              "text": "Mate in two.",
+              "task": {
+                "kind": "mate",
+                "within": 2
+              }
             }
           ]
         },
@@ -1357,6 +1437,22 @@
               "task": {
                 "kind": "line",
                 "moves": ["e1e7", "a7e7", "f6e7"]
+              }
+            },
+            {
+              "fen": "k2r4/pp5p/8/8/6P1/qPp4P/P6Q/1K4R1 b - - 0 1",
+              "text": "Now as Black. Cut the queen off from b2.",
+              "task": {
+                "kind": "line",
+                "moves": ["d8d2", "h2d2", "c3d2"]
+              }
+            },
+            {
+              "fen": "1k4r1/p6q/QpP4p/6p1/8/8/PP5P/K2R4 w - - 0 1",
+              "text": "Cut the queen off from b7.",
+              "task": {
+                "kind": "line",
+                "moves": ["d1d7", "h7d7", "c6d7"]
               }
             }
           ]
@@ -1404,6 +1500,14 @@
                 "kind": "line",
                 "moves": ["f3g5"]
               }
+            },
+            {
+              "fen": "r1bq1rk1/pp3pp1/2n1p3/3pP1N1/1b1P4/8/PP3PPP/R1BQ1RK1 w - - 2 3",
+              "text": "The king went back to g8. Bring the queen.",
+              "task": {
+                "kind": "line",
+                "moves": ["d1h5"]
+              }
             }
           ]
         },
@@ -1436,6 +1540,22 @@
               "task": {
                 "kind": "line",
                 "moves": ["g5f6", "d8f6", "b2c3"]
+              }
+            },
+            {
+              "fen": "1kr1q2r/ppp2ppp/4bB2/3pp3/1b6/P1N1P3/1PP2PP1/1KR1QB1R b - - 0 1",
+              "text": "Now as Black. White has taken your knight on f6 and the pawn attacks your bishop. Take on c3 first, then take back.",
+              "task": {
+                "kind": "line",
+                "moves": ["b4c3", "e1c3", "g7f6"]
+              }
+            },
+            {
+              "fen": "r2q1rk1/pp3ppp/2pp1n2/3N4/4P3/3P1b2/PPP2PPP/R1BQ1RK1 w - - 0 1",
+              "text": "Black has taken your knight on f3, and the pawn attacks the other one. Let it take something first.",
+              "task": {
+                "kind": "line",
+                "moves": ["d5f6"]
               }
             }
           ]
@@ -1475,6 +1595,22 @@
                 "kind": "line",
                 "moves": ["e1e5", "b8e5", "d4e5"]
               }
+            },
+            {
+              "fen": "3k4/p5pp/1q6/8/Q7/2P5/PP4PP/6K1 w - - 0 1",
+              "text": "Block the check with a check.",
+              "task": {
+                "kind": "line",
+                "moves": ["a4d4"]
+              }
+            },
+            {
+              "fen": "3q4/kp3ppp/8/4p3/8/1P6/P5PP/K5Q1 b - - 0 1",
+              "text": "Now as Black. Block with check and trade queens.",
+              "task": {
+                "kind": "line",
+                "moves": ["d8d4", "g1d4", "e5d4"]
+              }
             }
           ]
         },
@@ -1508,6 +1644,22 @@
                 "kind": "line",
                 "moves": ["b4b5"]
               }
+            },
+            {
+              "fen": "1k2r3/ppp4p/6b1/6p1/3PN3/2P2P2/PP5P/1K2R3 b - - 0 1",
+              "text": "Now as Black. Attack the pawn that holds the knight.",
+              "task": {
+                "kind": "line",
+                "moves": ["g5g4"]
+              }
+            },
+            {
+              "fen": "3r2k1/p4ppp/1b6/1p6/3N4/2P2P2/P5PP/3R2K1 b - - 0 1",
+              "text": "Now as Black. The knight is pinned to its king. Undermine it.",
+              "task": {
+                "kind": "line",
+                "moves": ["b5b4"]
+              }
             }
           ]
         },
@@ -1536,7 +1688,23 @@
             },
             {
               "fen": "6k1/5Rpp/8/7Q/2B5/8/1q4PP/7K w - - 0 1",
-              "text": "Mate in two.",
+              "text": "Mate in two. Get the rook out of the way.",
+              "task": {
+                "kind": "mate",
+                "within": 2
+              }
+            },
+            {
+              "fen": "6k1/5Rpp/8/4N2Q/8/8/1q4PP/7K w - - 0 1",
+              "text": "Mate in two. No bishop helps this time: give the rook away.",
+              "task": {
+                "kind": "mate",
+                "within": 2
+              }
+            },
+            {
+              "fen": "k7/pp4Q1/8/8/q2n4/8/PPr5/1K6 b - - 0 1",
+              "text": "Now as Black. Mate in two.",
               "task": {
                 "kind": "mate",
                 "within": 2
@@ -1573,6 +1741,14 @@
               "task": {
                 "kind": "line",
                 "moves": ["d6e6"]
+              }
+            },
+            {
+              "fen": "8/8/8/8/3p4/4k3/8/3K4 b - - 0 1",
+              "text": "Now as Black. Take the opposition.",
+              "task": {
+                "kind": "line",
+                "moves": ["e3d3"]
               }
             },
             {

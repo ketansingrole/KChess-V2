@@ -2424,6 +2424,30 @@ fn lessons() {
             "fork",
         );
         shoot(&mut cx, &["lesson-next"], "fork-exercise");
+        shoot(
+            &mut cx,
+            &["lesson-back", "card-advanced-tactics-2", "training-ax-greek-gift"],
+            "greek-gift",
+        );
+        shoot(&mut cx, &["lesson-next"], "greek-gift-exercise");
+        // An exercise played as Black: the board turns to Black's side.
+        shoot(
+            &mut cx,
+            &[
+                "lesson-back",
+                "card-advanced-tactics-2",
+                "training-ax-counter-check",
+                "lesson-next",
+                "lesson-next",
+                "lesson-next",
+            ],
+            "counter-check-as-black",
+        );
+        shoot(
+            &mut cx,
+            &["lesson-back", "card-advanced-tactics-2", "training-ax-zugzwang"],
+            "zugzwang",
+        );
         let quit = cx.update(crate::quit::quit);
         cx.foreground_executor().block_test(quit);
         crate::profile::TEST_DATA_DIR.set(None);
