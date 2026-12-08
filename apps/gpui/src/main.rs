@@ -306,6 +306,11 @@ fn main_window_options(cx: &mut App) -> WindowOptions {
 }
 
 fn open_main_window(cx: &mut App) {
+    open_main_window_then(cx, |_, _| {});
+}
+
+/// `open_main_window`, running `then` in the window once it is open.
+fn open_main_window_then(cx: &mut App, then: impl FnOnce(AnyWindowHandle, &mut App) + 'static) {
     let options = main_window_options(cx);
     let opened = gpui_kit::open_window(options, cx, |window, cx| {
         // The window's own close button saves first too (`menu::close_window`).
@@ -317,10 +322,11 @@ fn open_main_window(cx: &mut App) {
         cx.new(|cx| shell::Workspace::new(window, cx))
     });
     when_open(opened, cx, |opened, cx| match opened {
-        #[cfg(feature = "bench")]
-        Ok((window, _)) => bench::start(window, cx),
-        #[cfg(not(feature = "bench"))]
-        Ok(_) => {}
+        Ok((window, _)) => {
+            #[cfg(feature = "bench")]
+            bench::start(window, cx);
+            then(window, cx);
+        }
         Err(cause) => {
             log::write(
                 Level::Error,
