@@ -327,8 +327,8 @@ jobs:
         env:
           RUST_TEST_THREADS: ${{ runner.os == 'Windows' && 4 || 8 }}
       # Practice → Lessons drawn offscreen with the platform's real renderer, in both appearances,
-      # from the test build above (seconds): Metal on macOS, wgpu on DirectX 12 (WARP) on Windows
-      # and on Mesa's software Vulkan on Linux, the runners having no GPU. It keeps the screenshot
+      # from the test build above (seconds): Metal on macOS, DirectX on Windows (WARP) and wgpu on
+      # Mesa's software Vulkan on Linux, the runners having no GPU. It keeps the screenshot
       # tests working everywhere, and the run's artifacts show the screens to a reviewer.
       - run: cargo test -p kchess-gpui --locked --bin KChess e2e::screens::lessons -- --ignored --exact
         env:

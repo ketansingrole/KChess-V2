@@ -6,9 +6,9 @@
 //! `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens -- --ignored` writes
 //! `<dir>/<width>x<height>/<page>.png`, and in `<dir>/tabs-light` and `<dir>/tabs-dark` every tab
 //! of every page and every Settings section in a tall window, so a long page shows whole. It runs
-//! on every platform: Metal on macOS, wgpu elsewhere (Vulkan on Linux, DirectX 12 on Windows),
-//! which needs no GPU: Mesa's software Vulkan (`mesa-vulkan-drivers`) or Windows's WARP draws
-//! instead. It is not part of `check`; CI's `gpui` job takes `lessons` on each platform. `every_screen_with_content`, run on its
+//! on every platform, with the renderer the app draws its windows with: Metal on macOS, wgpu on
+//! Vulkan on Linux, DirectX on Windows. None needs a GPU: Mesa's software Vulkan
+//! (`mesa-vulkan-drivers`) or Windows's WARP draws instead. It is not part of `check`; CI's `gpui` job takes `lessons` on each platform. `every_screen_with_content`, run on its
 //! own with `KCHESS_E2E_LICHESS=https://lichess.org`, seeds games and reads the real Lichess into
 //! `<dir>/content-light` and `-dark`.
 
@@ -1280,9 +1280,15 @@ fn text_system() -> Arc<dyn gpui_kit::PlatformTextSystem> {
 }
 
 /// Real text shaping, as the Linux app does it.
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 fn text_system() -> Arc<dyn gpui_kit::PlatformTextSystem> {
     Arc::new(gpui_wgpu::CosmicTextSystem::new("IBM Plex Sans"))
+}
+
+/// Real text shaping, as the Windows app does it.
+#[cfg(windows)]
+fn text_system() -> Arc<dyn gpui_kit::PlatformTextSystem> {
+    gpui_windows::direct_write_text_system().expect("DirectWrite")
 }
 
 /// Metal on macOS.
@@ -1291,11 +1297,17 @@ fn renderer() -> gpui_kit::Result<Option<Box<dyn gpui_kit::PlatformHeadlessRende
     gpui_kit::platform::current_headless_renderer()
 }
 
-/// wgpu elsewhere: Vulkan on Linux (Mesa's software Vulkan where there is no GPU), DirectX 12 on
-/// Windows (WARP where there is none). GPUI offers no headless renderer for Windows itself.
-#[cfg(not(target_os = "macos"))]
+/// wgpu on Vulkan on Linux, Mesa's software Vulkan where there is no GPU.
+#[cfg(target_os = "linux")]
 fn renderer() -> gpui_kit::Result<Option<Box<dyn gpui_kit::PlatformHeadlessRenderer>>> {
     Ok(Some(Box::new(gpui_wgpu::WgpuHeadlessRenderer::new()?)))
+}
+
+/// The app's DirectX renderer drawing offscreen on Windows, WARP where there is no GPU: GPUI has
+/// no headless renderer for Windows, so vendor/gpui-pre-windows adds it.
+#[cfg(windows)]
+fn renderer() -> gpui_kit::Result<Option<Box<dyn gpui_kit::PlatformHeadlessRenderer>>> {
+    Ok(Some(Box::new(gpui_windows::DirectXHeadlessRenderer::new()?)))
 }
 
 fn start(profile: &Path, width: f32, height: f32) -> (HeadlessAppContext, AnyWindowHandle) {
