@@ -9,7 +9,43 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::util::{Result, output, repository, say};
 
 /// Asks GitHub through `gh` with these arguments; the tests answer it themselves.
-type Gh<'a> = &'a dyn Fn(&[&str]) -> Result<String>;
+type Gh<'a> = &'a (dyn Fn(&[&str]) -> Result<String> + Sync);
+
+/// How many reads are asked of GitHub at once. A read waits on GitHub one to four seconds, so a
+/// week of 887 CI runs read one at a time outlasted the workflow's 35 minutes on 2026-12-07.
+const READS_AT_ONCE: usize = 8;
+
+/// `gh`'s answer to each of `requests`, in their order, `READS_AT_ONCE` asked at a time.
+fn answers(gh: Gh, requests: &[Vec<String>]) -> Vec<Result<String>> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let answers: Vec<std::sync::Mutex<Option<Result<String>>>> = requests
+        .iter()
+        .map(|_| std::sync::Mutex::new(None))
+        .collect();
+    std::thread::scope(|scope| {
+        for _ in 0..READS_AT_ONCE.min(requests.len()) {
+            scope.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(request) = requests.get(i) else {
+                        break;
+                    };
+                    let args: Vec<&str> = request.iter().map(String::as_str).collect();
+                    *answers[i].lock().unwrap_or_else(|e| e.into_inner()) = Some(gh(&args));
+                }
+            });
+        }
+    });
+    answers
+        .into_iter()
+        .map(|answer| {
+            answer
+                .into_inner()
+                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or_else(|| Err("No answer was read.".into()))
+        })
+        .collect()
+}
 
 /// The completed CI runs, one per line: id, event, branch, commit, conclusion, created (Unix
 /// seconds).
@@ -100,20 +136,26 @@ fn report_for(days: u64, now: u64, gh: Gh) -> Result<String> {
     let (runs, jobs, unread) = read_jobs(&repo, runs, gh)?;
     // Every failed job's log: a flaky test is mostly met by a new push, not by running the same
     // commit again (2026-11-13 to 11-20: 22 failed runs, none run again, and "no flaky test").
-    let mut failed = Vec::new();
-    for job in jobs
+    let failed_jobs: Vec<&Job> = jobs
         .iter()
         .filter(|job| job.conclusion == "failure" && job.name != "ci-passed")
-    {
-        // A log GitHub no longer keeps names no test; the job still counts.
-        let log = gh(&[
-            "api",
-            "--allow-escape-sequences",
-            &format!("repos/{repo}/actions/jobs/{}/logs", job.id),
-        ])
-        .unwrap_or_default();
-        failed.push((job.clone(), failed_tests(&log)));
-    }
+        .collect();
+    let requests: Vec<Vec<String>> = failed_jobs
+        .iter()
+        .map(|job| {
+            vec![
+                "api".into(),
+                "--allow-escape-sequences".into(),
+                format!("repos/{repo}/actions/jobs/{}/logs", job.id),
+            ]
+        })
+        .collect();
+    // A log GitHub no longer keeps names no test; the job still counts.
+    let failed: Vec<(Job, Vec<String>)> = failed_jobs
+        .into_iter()
+        .zip(answers(gh, &requests))
+        .map(|(job, log)| (job.clone(), failed_tests(&log.unwrap_or_default())))
+        .collect();
     let flaky_ids: Vec<u64> = flaky_failures(&runs, &jobs)
         .iter()
         .map(|job| job.id)
@@ -136,17 +178,23 @@ fn report_for(days: u64, now: u64, gh: Gh) -> Result<String> {
 fn read_jobs(repo: &str, runs: Vec<Run>, gh: Gh) -> Result<(Vec<Run>, Vec<Job>, Vec<u64>)> {
     let (mut read, mut jobs, mut unread) = (Vec::new(), Vec::new(), Vec::new());
     let mut last_error = None;
-    for run in runs {
-        match gh(&[
-            "api",
-            "--paginate",
-            &format!(
-                "repos/{repo}/actions/runs/{}/jobs?per_page=100&filter=all",
-                run.id
-            ),
-            "--jq",
-            JOBS,
-        ]) {
+    let requests: Vec<Vec<String>> = runs
+        .iter()
+        .map(|run| {
+            vec![
+                "api".into(),
+                "--paginate".into(),
+                format!(
+                    "repos/{repo}/actions/runs/{}/jobs?per_page=100&filter=all",
+                    run.id
+                ),
+                "--jq".into(),
+                JOBS.into(),
+            ]
+        })
+        .collect();
+    for (run, answer) in runs.into_iter().zip(answers(gh, &requests)) {
+        match answer {
             Ok(tsv) => {
                 jobs.extend(parse_jobs(run.id, &tsv));
                 read.push(run);
@@ -569,51 +617,51 @@ fn date(seconds: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::RefCell;
+    use std::sync::Mutex;
 
     #[test]
     fn a_read_github_failed_with_a_server_error_is_asked_again() {
-        let asked = RefCell::new(0);
-        let pauses = RefCell::new(Vec::new());
+        let asked = Mutex::new(0);
+        let pauses = Mutex::new(Vec::new());
         let gh = |args: &[&str]| {
             assert_eq!(args, ["api", "x"]);
-            *asked.borrow_mut() += 1;
-            if *asked.borrow() < 3 {
+            *asked.lock().unwrap() += 1;
+            if *asked.lock().unwrap() < 3 {
                 Err("gh api x failed: gh: Server Error (HTTP 502)".to_string())
             } else {
                 Ok("answer".to_string())
             }
         };
-        let pause = |attempt| pauses.borrow_mut().push(attempt);
+        let pause = |attempt| pauses.lock().unwrap().push(attempt);
         assert_eq!(
             read_again_on_server_error(&gh, &pause, &["api", "x"]).unwrap(),
             "answer"
         );
-        assert_eq!(*asked.borrow(), 3);
-        assert_eq!(*pauses.borrow(), [1, 2]);
+        assert_eq!(*asked.lock().unwrap(), 3);
+        assert_eq!(*pauses.lock().unwrap(), [1, 2]);
     }
 
     #[test]
     fn a_read_is_asked_three_times_at_most() {
-        let asked = RefCell::new(0);
+        let asked = Mutex::new(0);
         let gh = |_: &[&str]| {
-            *asked.borrow_mut() += 1;
+            *asked.lock().unwrap() += 1;
             Err("gh: Server Error (HTTP 503)".to_string())
         };
         let error = read_again_on_server_error(&gh, &|_| {}, &["api"]).unwrap_err();
         assert_eq!(error, "gh: Server Error (HTTP 503)");
-        assert_eq!(*asked.borrow(), 3);
+        assert_eq!(*asked.lock().unwrap(), 3);
     }
 
     #[test]
     fn any_other_failure_is_final() {
-        let asked = RefCell::new(0);
+        let asked = Mutex::new(0);
         let gh = |_: &[&str]| {
-            *asked.borrow_mut() += 1;
+            *asked.lock().unwrap() += 1;
             Err("gh: Not Found (HTTP 404)".to_string())
         };
         assert!(read_again_on_server_error(&gh, &|_| {}, &["api"]).is_err());
-        assert_eq!(*asked.borrow(), 1);
+        assert_eq!(*asked.lock().unwrap(), 1);
     }
 
     #[test]
@@ -956,14 +1004,14 @@ mod tests {
 
     #[test]
     fn the_report_asks_github_for_each_run_and_each_flaky_jobs_log() {
-        let asked = RefCell::new(Vec::new());
+        let asked = Mutex::new(Vec::new());
         let gh = |args: &[&str]| -> Result<String> {
             let path = args
                 .iter()
                 .find(|arg| arg.starts_with("repos/"))
                 .unwrap()
                 .to_string();
-            asked.borrow_mut().push(path.clone());
+            asked.lock().unwrap().push(path.clone());
             Ok(if path.contains("/workflows/ci.yml/runs") {
                 "1\tpull_request\tfix\ta\tsuccess\t0\n2\tpull_request\tother\tb\tfailure\t0\n"
                     .into()
@@ -980,16 +1028,19 @@ mod tests {
         // 2026-11-10, a week back from it.
         let text = report_for(7, 1_794_268_800, &gh).unwrap();
         let repo = repository();
+        // Read several at a time, so in any order.
+        let mut asked = asked.into_inner().unwrap();
+        asked.sort();
         assert_eq!(
-            *asked.borrow(),
+            asked,
             [
+                format!("repos/{repo}/actions/jobs/10/logs"),
+                format!("repos/{repo}/actions/jobs/20/logs"),
+                format!("repos/{repo}/actions/runs/1/jobs?per_page=100&filter=all"),
+                format!("repos/{repo}/actions/runs/2/jobs?per_page=100&filter=all"),
                 format!(
                     "repos/{repo}/actions/workflows/ci.yml/runs?per_page=100&created=>=2026-11-03"
                 ),
-                format!("repos/{repo}/actions/runs/1/jobs?per_page=100&filter=all"),
-                format!("repos/{repo}/actions/runs/2/jobs?per_page=100&filter=all"),
-                format!("repos/{repo}/actions/jobs/10/logs"),
-                format!("repos/{repo}/actions/jobs/20/logs"),
             ]
         );
         // Flaky on run 1's commit once; failed on two branches in all.
@@ -1051,6 +1102,30 @@ mod tests {
             report_for(7, 0, &gh),
             Err("gh: Server Error (HTTP 502)".into())
         );
+    }
+
+    #[test]
+    fn reads_are_asked_several_at_once_and_answered_in_their_order() {
+        let (now, most) = (Mutex::new(0), Mutex::new(0));
+        let gh = |args: &[&str]| -> Result<String> {
+            let mut at_once = now.lock().unwrap();
+            *at_once += 1;
+            let mut highest = most.lock().unwrap();
+            *highest = (*highest).max(*at_once);
+            drop((at_once, highest));
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            *now.lock().unwrap() -= 1;
+            Ok(args[0].to_string())
+        };
+        let requests: Vec<Vec<String>> = (0..40).map(|i| vec![i.to_string()]).collect();
+        let answered: Vec<String> = answers(&gh, &requests)
+            .into_iter()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(answered, (0..40).map(|i| i.to_string()).collect::<Vec<_>>());
+        assert!(answers(&gh, &[]).is_empty());
+        let most = *most.lock().unwrap();
+        assert!(most > 1 && most <= READS_AT_ONCE, "{most}");
     }
 
     #[test]
