@@ -1334,7 +1334,7 @@
               }
             },
             {
-              "fen": "8/1q1P1k2/8/8/8/8/6PP/6K1 w - - 0 1",
+              "fen": "8/1q1P1kp1/6p1/8/8/8/6PP/6K1 w - - 0 1",
               "text": "A queen on d8 would be taken. Promote to the piece that forks.",
               "task": {
                 "kind": "line",
