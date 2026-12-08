@@ -1005,7 +1005,7 @@
           "title": "Removing the defender",
           "steps": [
             {
-              "fen": "6k1/3b1ppp/5n2/6B1/8/8/5PPP/3R2K1 w - - 0 1",
+              "fen": "6k1/3b1ppp/4pn2/6B1/8/8/5PPP/3R2K1 w - - 0 1",
               "text": "A piece that is guarded only once falls when its guard does. Capture or chase the defender first, then take what it was guarding.",
               "shapes": [
                 {
@@ -1024,7 +1024,7 @@
               }
             },
             {
-              "fen": "6k1/3b1ppp/5n2/6B1/8/8/5PPP/3R2K1 w - - 0 1",
+              "fen": "6k1/3b1ppp/4pn2/6B1/8/8/5PPP/3R2K1 w - - 0 1",
               "text": "The bishop on d7 has one defender. Remove it.",
               "task": {
                 "kind": "line",
