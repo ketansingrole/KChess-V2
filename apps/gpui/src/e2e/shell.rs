@@ -307,6 +307,30 @@ fn tooltips_show_the_keys(cx: &mut gpui_kit::TestAppContext) {
     }
 }
 
+/// macOS's own window keys (Hide, Hide Others, Minimize, Full Screen) are bound on macOS alone,
+/// and only macOS answers Hide and Hide Others: elsewhere `cmd` is the Windows or Super key, and
+/// Win+Alt+H once reached GPUI's Windows Hide Others, which panics.
+#[gpui_kit::test]
+fn the_macos_window_keys_are_only_on_macos(cx: &mut gpui_kit::TestAppContext) {
+    use crate::menu::{Hide, HideOthers, Minimize, ShowAll, ToggleFullScreen};
+    let mut app = Harness::start(cx);
+    let (bound, answered) = app.with_window(|window, cx| {
+        let actions: [&dyn gpui_kit::Action; 4] =
+            [&Hide, &HideOthers, &Minimize, &ToggleFullScreen];
+        let bound = actions.map(|action| {
+            window
+                .highest_precedence_binding_for_action(action)
+                .is_some()
+        });
+        let answered = [&Hide as &dyn gpui_kit::Action, &HideOthers, &ShowAll]
+            .map(|action| window.is_action_available(action, cx));
+        (bound, answered)
+    });
+    let macos = cfg!(target_os = "macos");
+    assert_eq!(bound, [macos; 4]);
+    assert_eq!(answered, [macos; 3]);
+}
+
 /// A narrow window gives the page the room: the sidebar shows as its rail there, opens for the
 /// moment from its toggle, and a wider window shows it as kept.
 #[gpui_kit::test]

@@ -3,7 +3,7 @@
 use crate::figures::{balance, best_and_weakest, blunder_rate, by_clock, by_time, seconds};
 use crate::{InsightsPage, Link};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
-use gpui_kit::{AppContext as _, Entity, WindowHandle};
+use gpui_kit::{AppContext as _, Entity};
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     Account, AppData, DatabaseInfo, DatabaseSource, EndgameRecord, EndgameReport, GameDbStatus,
@@ -24,7 +24,7 @@ fn open(
 ) -> (
     Started,
     Script,
-    WindowHandle<InsightsPage>,
+    gpui_kit::AnyWindowHandle,
     Entity<InsightsPage>,
     Rc<OnlyPage>,
 ) {
@@ -65,23 +65,19 @@ fn open(
         script.changed_elsewhere(cx, vec![ProfileArea::GameDb]);
     });
     app.cx().run_until_parked();
-    let (window, page) = app.with_window(|_, cx| {
+    let options = app.with_window(|_, cx| {
         let bounds = gpui_kit::Bounds::centered(
             None,
             gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(3000.)),
             cx,
         );
-        let options = gpui_kit::WindowOptions {
+        gpui_kit::WindowOptions {
             window_bounds: Some(gpui_kit::WindowBounds::Windowed(bounds)),
             ..Default::default()
-        };
-        let window = cx
-            .open_window(options, |window, cx| {
-                cx.new(|cx| InsightsPage::new(window, cx))
-            })
-            .expect("a window");
-        let page = window.update(cx, |_, _, cx| cx.entity()).expect("the page");
-        (window, page)
+        }
+    });
+    let (window, page) = app.open_window(options, |window, cx| {
+        cx.new(|cx| InsightsPage::new(window, cx))
     });
     let shell = Rc::new(OnlyPage::of(page.clone()));
     app.with_window(|_, cx| cx.set_global(kchess_ui_nav::shell::Navigator(shell.clone())));
@@ -91,23 +87,19 @@ fn open(
 
 fn drawn<R>(
     app: &mut Started,
-    window: WindowHandle<InsightsPage>,
+    window: gpui_kit::AnyWindowHandle,
     read: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> R,
 ) -> R {
     app.cx().run_until_parked();
     app.cx()
-        .update_window(window.into(), |_, window, cx| {
+        .update_window(window, |_, window, cx| {
             window.render_frame(cx);
             read(window, cx)
         })
         .expect("the window")
 }
 
-fn click(
-    app: &mut Started,
-    window: WindowHandle<InsightsPage>,
-    id: impl Into<gpui_kit::ElementId>,
-) {
+fn click(app: &mut Started, window: gpui_kit::AnyWindowHandle, id: impl Into<gpui_kit::ElementId>) {
     let id = id.into();
     drawn(app, window, |window, cx| window.click(id, cx));
     app.cx().run_until_parked();
@@ -268,7 +260,7 @@ fn a_variant_is_offered_once_played_and_filters_when_chosen(cx: &mut gpui_kit::T
         "standard chess until a variant is chosen"
     );
     app.cx()
-        .update_window(window.into(), |_, window, cx| {
+        .update_window(window, |_, window, cx| {
             page.update(cx, |page, cx| page.choose_variant("chess960", window, cx))
         })
         .expect("the window");

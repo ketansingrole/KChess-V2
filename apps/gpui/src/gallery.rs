@@ -2,7 +2,6 @@
 //! development build.
 
 use gpui_kit::*;
-use kchess_contracts::Level;
 
 pub(crate) fn open(_: &mut Window, cx: &mut App) {
     let options = WindowOptions {
@@ -16,11 +15,5 @@ pub(crate) fn open(_: &mut Window, cx: &mut App) {
     let opened = gpui_kit::open_window(options, cx, |_, cx| {
         cx.new(|_| kchess_ui::gallery::Gallery::new(kchess_ui::gallery::samples()))
     });
-    if let Err(cause) = opened {
-        crate::log::write(
-            Level::Error,
-            "app",
-            &format!("The gallery could not open: {cause}"),
-        );
-    }
+    crate::log_unless_open(opened, "The gallery", cx, |_| {});
 }
