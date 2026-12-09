@@ -53,6 +53,8 @@ pub(crate) struct TestWindowState {
     virtual_keyboard_dismissals: usize,
     // KChess patch: how often the window was asked to zoom (see `zoom_requests`).
     zoom_requests: usize,
+    // KChess patch: the smallest size asked for (`Window::set_min_size`).
+    min_size: Option<Size<Pixels>>,
     moved_callback: Option<Box<dyn FnMut()>>,
     display_changed_callback: Option<Box<dyn FnMut()>>,
     appearance_change_callback: Option<Box<dyn FnMut()>>,
@@ -148,6 +150,7 @@ impl TestWindow {
             virtual_keyboard_requests: 0,
             virtual_keyboard_dismissals: 0,
             zoom_requests: 0,
+            min_size: None,
             moved_callback: None,
             display_changed_callback: None,
             appearance_change_callback: None,
@@ -263,6 +266,11 @@ impl TestWindow {
     /// bar's double click, so a test can see one gesture zoom it exactly once.
     pub fn zoom_requests(&self) -> usize {
         self.0.lock().zoom_requests
+    }
+
+    /// KChess patch: the smallest size the window was given (`Window::set_min_size`).
+    pub fn min_size(&self) -> Option<Size<Pixels>> {
+        self.0.lock().min_size
     }
 
     /// Every [`TextInputConfiguration`] forwarded to this window, in order.
@@ -458,6 +466,10 @@ impl PlatformWindow for TestWindow {
     fn resize(&mut self, size: Size<Pixels>) {
         let mut lock = self.0.lock();
         lock.bounds.size = size;
+    }
+
+    fn set_min_size(&self, size: Option<Size<Pixels>>) {
+        self.0.lock().min_size = size;
     }
 
     fn scale_factor(&self) -> f32 {

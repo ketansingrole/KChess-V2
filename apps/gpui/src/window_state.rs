@@ -8,7 +8,7 @@ use crate::prefs::ViewPreference;
 use gpui_kit::*;
 
 pub(crate) const DEFAULT_SIZE: (f32, f32) = (1320., 880.);
-pub(crate) const MIN_SIZE: (f32, f32) = (640., 620.);
+pub(crate) const MIN_SIZE: (f32, f32) = kchess_ui_nav::interface_zoom::SMALLEST_WINDOW_AT_100;
 /// The top strip that must stay on a screen so the window can still be grabbed and moved.
 const GRAB_HEIGHT: f32 = 52.;
 const GRAB_WIDTH: f32 = 120.;

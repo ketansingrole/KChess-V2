@@ -852,7 +852,7 @@ impl PuzzleRush {
                 card.child(crate::puzzle_db::card(false, cx, palette))
             })
             .children(recent_table);
-        let stacked = window.viewport_size().width < px(900.);
+        let stacked = kchess_ui_nav::size_class::SizeClass::of_page(window).is_compact();
         div()
             .id("puzzle-rush")
             .test_support()

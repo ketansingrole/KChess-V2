@@ -27,9 +27,6 @@ const LISTED: u32 = 20;
 /// The list's height: six rows, the rest scrolled to.
 const LIST_HEIGHT: Pixels = px(216.);
 
-/// Under this width a row keeps White, Black and the result, as on the Database page.
-const NARROW: Pixels = px(720.);
-
 pub(crate) struct DatabaseFinder {
     select: Entity<SelectState<Vec<Choice>>>,
     /// The databases in the picker, as (id, name).
@@ -216,7 +213,7 @@ impl Render for DatabaseFinder {
             return div().into_any_element();
         }
         let palette = *cx.global::<Palette>();
-        let narrow = window.viewport_size().width < NARROW;
+        let narrow = kchess_ui_nav::size_class::SizeClass::of_page(window).is_compact();
         let filters = h_flex()
             .gap(space::S)
             .child(

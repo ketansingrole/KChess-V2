@@ -107,8 +107,6 @@ const MASTERS_BYTES: u64 = 770 * 1024 * 1024;
 /// TCEC's engine games: its compact release, some 27 MB to download (2026-06).
 const TCEC_LABEL: &str = "Engine games · 27 MB";
 const TCEC_BYTES: u64 = 27 * 1024 * 1024;
-/// Below this width the table keeps the players and the result.
-const NARROW: Pixels = px(720.);
 
 /// What the page keeps between runs: the database shown, the order and the page size.
 fn stored(cx: &App) -> DatabasePreferences {
@@ -272,7 +270,7 @@ impl Focusable for DatabasePage {
 impl Render for DatabasePage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        let narrow = window.viewport_size().width < NARROW;
+        let narrow = kchess_ui_nav::size_class::SizeClass::of_page(window).is_compact();
         let databases = self.databases(cx).len();
         let busy = cx.global::<GameDbHandle>().0.read(cx).busy(cx);
         // The database's own row sits under the downloads, so the downloads stay put when a

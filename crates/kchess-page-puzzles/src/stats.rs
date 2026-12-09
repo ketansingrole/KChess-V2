@@ -530,7 +530,7 @@ impl Render for PuzzleStats {
                     ),
             )
             .child(themes_body);
-        let stacked = window.viewport_size().width < px(900.);
+        let stacked = kchess_ui_nav::size_class::SizeClass::of_page(window).is_compact();
         page(
             v_flex()
                 .gap(space::L)

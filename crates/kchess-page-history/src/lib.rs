@@ -63,8 +63,6 @@ use kchess_ui_board::game_rows::{
 use list::*;
 
 const PAGE_SIZE: usize = 20;
-/// Below this page width the list keeps only the result and the players.
-const NARROW: Pixels = px(620.);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Source {
@@ -968,7 +966,7 @@ impl HistoryPage {
 
     fn narrow(&self) -> bool {
         let width = self.area.size().width;
-        width > px(0.) && width < NARROW
+        width > px(0.) && kchess_ui_nav::size_class::SizeClass::of(width).is_compact()
     }
 }
 

@@ -35,7 +35,6 @@ use kchess_ui_nav::play_layout::{LAYOUT_GAP, PANEL_MAX, PANEL_MIN};
 
 /// The chapters' column beside the board, and the page width below which it goes under it.
 const CHAPTERS_WIDTH: Pixels = px(250.);
-const NARROW: Pixels = px(860.);
 /// A scripted reply comes after a beat.
 const REPLY: Duration = Duration::from_millis(450);
 
@@ -931,7 +930,8 @@ impl Lesson {
 impl Render for Lesson {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        let narrow = self.play.layout.width(window) <= NARROW;
+        let narrow = !kchess_ui_nav::size_class::SizeClass::of(self.play.layout.width(window))
+            .is_expanded_or_larger();
         // The board's column: the board and the move box's row, the chapters beside it when wide.
         let beside = if narrow {
             px(0.)
