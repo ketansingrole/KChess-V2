@@ -2,7 +2,7 @@
 //! account and keeps on this computer, clearing the local scores, and the diagnostics export.
 
 use gpui_kit::component::button::{Button, ButtonVariant};
-use gpui_kit::component::{Disableable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -251,8 +251,8 @@ impl SettingsPage {
 
     /// The redacted logs and this build's facts, saved where the player chooses (`Diagnostics`).
     fn export_diagnostics(&mut self, cx: &mut Context<Self>) {
-        self.exporting = true;
-        self.diagnostics_note = None;
+        self.exports.exporting = true;
+        self.exports.diagnostics_note = None;
         let report = Diagnostics {
             generated_at: crate::dates::rfc3339_millis(jiff::Timestamp::now()),
             session_id: crate::log::session_id(),
@@ -272,8 +272,8 @@ impl SettingsPage {
         cx.spawn(async move |this, cx| {
             let saved = saving.await;
             this.update(cx, |this, cx| {
-                this.exporting = false;
-                this.diagnostics_note = match saved {
+                this.exports.exporting = false;
+                this.exports.diagnostics_note = match saved {
                     Some(Ok(_)) => Some("Diagnostics exported".into()),
                     Some(Err(cause)) => {
                         crate::log::write(
@@ -291,6 +291,96 @@ impl SettingsPage {
         })
         .detach();
         cx.notify();
+    }
+
+    fn back_up_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let name = format!("kchess-settings-{}.json", crate::dates::today("%Y-%m-%d"));
+        let chosen = crate::export::choose_new_path(&name, cx);
+        let flushed = kchess_ui_app::settings::flush(cx);
+        self.exports.backup_task = Some(cx.spawn_in(window, async move |this, cx| {
+            let path = match chosen.await {
+                Some(Ok(path)) => path,
+                Some(Err(cause)) => {
+                    this.update(cx, |this, cx| this.backed_up(Err(cause), cx))
+                        .ok();
+                    return;
+                }
+                None => return,
+            };
+            let _ = flushed.await;
+            let Ok(export) = this.update(cx, |_, cx| {
+                cx.global::<AppCore>().request(calls::SettingsExport {
+                    path: kchess_contracts::check::SettingsFilePath(
+                        path.to_string_lossy().into_owned(),
+                    ),
+                })
+            }) else {
+                return;
+            };
+            let outcome = export
+                .await
+                .map(|()| path)
+                .map_err(|cause| crate::loading::failure("settings", &cause));
+            this.update_in(cx, |this, window, cx| match outcome {
+                Ok(path) => {
+                    this.exports.backup_note = None;
+                    window.push_notification(
+                        crate::export::saved_notice("Settings backed up", path),
+                        cx,
+                    );
+                    cx.notify();
+                }
+                Err(cause) => this.backed_up(Err(cause), cx),
+            })
+            .ok();
+        }));
+    }
+
+    fn backed_up(&mut self, outcome: Result<(), String>, cx: &mut Context<Self>) {
+        self.exports.backup_note = outcome.err().map(SharedString::from);
+        cx.notify();
+    }
+
+    fn restore_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let chosen = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Restore".into()),
+        });
+        self.exports.backup_task = Some(cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = chosen.await else {
+                return;
+            };
+            let Some(path) = paths
+                .first()
+                .map(|path| path.to_string_lossy().into_owned())
+            else {
+                return;
+            };
+            let Ok(import) = this.update(cx, |_, cx| {
+                cx.global::<AppCore>().request(calls::SettingsImport {
+                    path: kchess_contracts::check::SettingsFilePath(path),
+                })
+            }) else {
+                return;
+            };
+            let outcome = import.await;
+            this.update_in(cx, |this, window, cx| match outcome {
+                Ok(_) => {
+                    this.exports.backup_note = None;
+                    let handle = cx
+                        .global::<kchess_ui_app::settings::SettingsHandle>()
+                        .0
+                        .clone();
+                    kchess_ui_app::settings::reload(&handle, cx);
+                    window.push_notification("Settings restored", cx);
+                    cx.notify();
+                }
+                Err(cause) => this.backed_up(Err(crate::loading::failure("settings", &cause)), cx),
+            })
+            .ok();
+        }));
     }
 
     /// What each account keeps here and downloaded from Lichess, with the counters' reset.
@@ -374,8 +464,38 @@ impl SettingsPage {
                 palette,
             )
             .row(
+                "Settings backup",
+                self.exports.backup_note.clone(),
+                h_flex()
+                    .gap(px(8.))
+                    .child(
+                        Button::new("data-back-up-settings")
+                            .outline()
+                            .icon(icon("download"))
+                            .label("Back up settings")
+                            .on_click(
+                                cx.listener(|this, _, window, cx| {
+                                    this.back_up_settings(window, cx)
+                                }),
+                            ),
+                    )
+                    .child(
+                        Button::new("data-restore-settings")
+                            .outline()
+                            .icon(icon("upload"))
+                            .label("Restore settings")
+                            .on_click(
+                                cx.listener(|this, _, window, cx| {
+                                    this.restore_settings(window, cx)
+                                }),
+                            ),
+                    ),
+                None,
+                palette,
+            )
+            .row(
                 "Diagnostics",
-                Some(self.diagnostics_note.clone().unwrap_or_else(|| {
+                Some(self.exports.diagnostics_note.clone().unwrap_or_else(|| {
                     "Exports logs without tokens, games or account databases".into()
                 })),
                 h_flex().child(
@@ -383,7 +503,7 @@ impl SettingsPage {
                         .outline()
                         .icon(icon("download"))
                         .label("Export diagnostics")
-                        .loading(self.exporting)
+                        .loading(self.exports.exporting)
                         .on_click(cx.listener(|this, _, _, cx| this.export_diagnostics(cx))),
                 ),
                 None,
@@ -391,6 +511,14 @@ impl SettingsPage {
             )
             .card(palette)
     }
+}
+
+#[derive(Default)]
+pub(crate) struct Exports {
+    pub(crate) diagnostics_note: Option<SharedString>,
+    pub(crate) backup_note: Option<SharedString>,
+    backup_task: Option<Task<()>>,
+    exporting: bool,
 }
 
 /// The diagnostics file: this build's facts and the redacted logs.

@@ -64,7 +64,7 @@ const fn quick(id: &'static str, icon: &'static str, keywords: &'static str) -> 
     })
 }
 
-pub static TOGGLES: [Toggle; 36] = [
+pub static TOGGLES: [Toggle; 37] = [
     Toggle {
         id: "legal-moves",
         title: "Show possible moves",
@@ -117,6 +117,15 @@ pub static TOGGLES: [Toggle; 36] = [
         section: Section::Gameplay,
         on: |s| s.frontend.confirm_correspondence,
         set: |s, on| s.frontend.confirm_correspondence = on,
+        quick: None,
+    },
+    Toggle {
+        id: "confirm-every-move",
+        title: "Confirm every online move",
+        hint: Some("Each move waits for Confirm or Return before it is sent"),
+        section: Section::Gameplay,
+        on: |s| s.frontend.confirm_every_move,
+        set: |s, on| s.frontend.confirm_every_move = on,
         quick: None,
     },
     Toggle {
