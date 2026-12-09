@@ -1,11 +1,3 @@
-//! How well a board picture is read, measured on the app's own pictures: random legal positions
-//! drawn by the image export (`game_image::position_image`) on every board theme with every
-//! bundled piece set, at several sizes, from either side, with and without the last move
-//! highlighted, with coordinate labels on the edge squares, on a page with a margin around it,
-//! scaled, and saved as JPEG.
-//!
-//! `KCHESS_RECOGNISE_DUMP=<dir>` writes each picture read wrongly there, named after its case.
-
 use image::{DynamicImage, Rgba, RgbaImage};
 use kchess_testkit::random::Rng;
 use shakmaty::{Board, CastlingMode, Chess, Color, EnPassantMode, Position as _};
@@ -13,18 +5,12 @@ use shakmaty::{Board, CastlingMode, Chess, Color, EnPassantMode, Position as _};
 use kchess_ui_board::board::looks;
 use kchess_ui_board::game_image::{ImageOptions, position_image};
 
-/// What is done to a picture after it is drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Change {
-    /// As drawn.
     None,
-    /// Coordinate labels in the corners of the edge squares, as many boards show them.
     Coordinates,
-    /// On a page, a margin of its colour around it.
     Margin,
-    /// Scaled to 85% or 125%, as a screenshot of a zoomed page is.
     Scaled,
-    /// Saved as JPEG at quality 75.
     Jpeg,
 }
 
@@ -36,7 +22,6 @@ pub(super) const CHANGES: [Change; 5] = [
     Change::Jpeg,
 ];
 
-/// One picture to read.
 #[derive(Clone, Debug)]
 pub(super) struct Case {
     pub set: String,
@@ -46,19 +31,15 @@ pub(super) struct Case {
     pub seed: u64,
 }
 
-/// What one picture was read as.
 pub(super) struct Outcome {
     pub case: Case,
     pub found: bool,
     pub squares_right: usize,
     pub position_right: bool,
     pub doubtful: usize,
-    /// Doubtful squares among the ones read wrongly.
     pub wrong_and_doubtful: usize,
 }
 
-/// A random legal position: a random game of 4 to 70 moves (fewer if it ends), its moves as UCI
-/// and the board after them.
 fn random_game(rng: &mut Rng) -> (Vec<String>, Chess) {
     let mut position = Chess::default();
     let mut moves = Vec::new();
@@ -80,9 +61,6 @@ fn hex(text: &str) -> [u8; 3] {
     [r, g, b]
 }
 
-/// Labels like a board's coordinates: a small letter-like mark in the bottom right corner of each
-/// square on the bottom rank and the top left of each on the left file, in the board's
-/// coordinate colours.
 fn coordinates(image: &mut RgbaImage, top: u32, square: u32, board: &str) {
     let look = looks::board(board);
     let (on_dark, on_light) = (hex(&look.coord_white), hex(&look.coord_black));
@@ -92,7 +70,6 @@ fn coordinates(image: &mut RgbaImage, top: u32, square: u32, board: &str) {
         let [r, g, b] = if dark { on_dark } else { on_light };
         for y in label_top..label_top + high {
             for x in left..left + wide {
-                // An "L" and a bar: a letter's strokes, roughly.
                 let edge =
                     x < left + stroke || y >= label_top + high - stroke || y < label_top + stroke;
                 if edge && x < image.width() && y < image.height() {
@@ -115,7 +92,6 @@ fn coordinates(image: &mut RgbaImage, top: u32, square: u32, board: &str) {
     }
 }
 
-/// `image` on a page of a random colour, with a random margin around it.
 fn on_a_page(image: &RgbaImage, rng: &mut Rng) -> RgbaImage {
     let pages = [[255, 255, 255], [245, 245, 245], [22, 21, 18], [49, 46, 43]];
     let [r, g, b] = *rng.pick(&pages).unwrap_or(&pages[0]);
@@ -130,7 +106,6 @@ fn on_a_page(image: &RgbaImage, rng: &mut Rng) -> RgbaImage {
     page
 }
 
-/// The picture `case` names, and the position on it.
 pub(super) fn draw(case: &Case) -> (DynamicImage, Board) {
     let mut rng = Rng::new(case.seed);
     let (moves, position) = random_game(&mut rng);
@@ -155,7 +130,6 @@ pub(super) fn draw(case: &Case) -> (DynamicImage, Board) {
         black: String::new(),
         size: case.size,
     };
-    // The export's pixels, as its PNG holds them (`an_exported_picture_is_read` reads one).
     let mut image = position_image(&options, options.moves.len()).expect("the picture is drawn");
     match case.change {
         Change::None => {}
@@ -163,9 +137,6 @@ pub(super) fn draw(case: &Case) -> (DynamicImage, Board) {
         Change::Margin => image = on_a_page(&image, &mut rng),
         Change::Scaled => {
             let factor = if rng.chance(50) { 0.85 } else { 1.25 };
-            // Through `DynamicImage`, whose `imageops::resize` the image crate compiles
-            // optimized: called here, it was compiled in this crate's test build, unoptimized,
-            // and took 7% of the corpus's time.
             let (width, height) = (
                 (image.width() as f32 * factor).round() as u32,
                 (image.height() as f32 * factor).round() as u32,
@@ -175,9 +146,6 @@ pub(super) fn draw(case: &Case) -> (DynamicImage, Board) {
                 .into_rgba8();
         }
         Change::Jpeg => {
-            // Saved as a file: the image crate encodes that with its own, optimized, encoder (at
-            // quality 75), where one written to memory here was compiled in this crate's test
-            // build, unoptimized.
             let rgb = DynamicImage::ImageRgba8(image).to_rgb8();
             let file = tempfile::Builder::new()
                 .suffix(".jpg")
@@ -194,7 +162,6 @@ pub(super) fn draw(case: &Case) -> (DynamicImage, Board) {
     (DynamicImage::ImageRgba8(image), position.board().clone())
 }
 
-/// `case` drawn and read.
 pub(super) fn run(case: Case) -> Outcome {
     let (image, expected) = draw(&case);
     let read = super::RECOGNISER.read_image(&image);
@@ -265,7 +232,6 @@ pub(super) fn run(case: Case) -> Outcome {
     outcome
 }
 
-/// Every case read, on as many threads as there are cores.
 pub(super) fn run_all(cases: Vec<Case>) -> Vec<Outcome> {
     let threads = kchess_host::env::cores();
     let chunk = cases.len().div_ceil(threads).max(1);
@@ -281,8 +247,6 @@ pub(super) fn run_all(cases: Vec<Case>) -> Vec<Outcome> {
     })
 }
 
-/// The totals of `outcomes` grouped by `key`: pictures, boards found, squares and positions read
-/// right, doubtful squares.
 pub(super) fn table(outcomes: &[Outcome], title: &str, key: impl Fn(&Case) -> String) -> String {
     let mut groups: Vec<(String, Vec<&Outcome>)> = Vec::new();
     for outcome in outcomes {

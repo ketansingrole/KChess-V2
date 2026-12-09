@@ -1,15 +1,7 @@
-//! Insights: an account's synced games (Lichess or Chess.com) broken down by colour,
-//! speed, opponent, length, clock, day, time of day, ending and opening, with time use from the
-//! games' clocks and the endgames the tablebases decide, filtered by speed, period and rated or
-//! casual. A player whose games were downloaded (Database → Player's games) is offered beside
-//! the accounts, and their report is worked out from that database (`gameDbInsights`).
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
 use futures::FutureExt as _;
@@ -50,24 +42,17 @@ mod tests;
 type Choices = Entity<SelectState<Vec<Choice>>>;
 
 pub struct InsightsPage {
-    /// The breakdowns' width at the last layout.
     area: Measured,
-    /// The account, or the downloaded player (`PLAYER` and their database's id), reported on.
     account: String,
-    /// The accounts and players the choice offers, with their labels.
     offered: Vec<(String, String)>,
     account_select: Choices,
     speed: Choices,
     period: Choices,
     rated: Choices,
-    /// Standard chess, or one of the variants the account has played.
     variant: Choices,
-    /// The variant keys the select lists now; refilled when a report names others, on the next
-    /// frame, where there is a window.
     variant_keys: Vec<String>,
     report: Option<InsightsReport>,
     loading: Loading,
-    /// A game sync ran when the accounts last changed: its end brings new games.
     syncing: bool,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,

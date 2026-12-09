@@ -1,33 +1,23 @@
-//! A game's place in Game history as every frontend keeps it: the archive rules
-//! (`kchess_domain::games::archive`) decide when the game is saved, replaced or dropped, and the
-//! frontend carries out the writes they ask for, in order.
-
 use kchess_domain::games::archive::{Effect, Host, Identity, Snapshot, State};
 use kchess_domain::library::PlayedGame;
 use kchess_domain::misc::constants::{HistoryKind, SessionKind};
 
-/// A write to the profile's library a Game history place asks for.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Write {
-    /// Save (or replace) a played game.
     SaveGame(Box<PlayedGame>),
-    /// Remove the played game with this id.
     RemoveGame(String),
-    /// Keep the place's identity as the `kind` session.
     SaveSession {
         kind: SessionKind,
         identity: Identity,
     },
 }
 
-/// The place in Game history of a `kind` game.
 pub struct HistoryPlace {
     kind: HistoryKind,
     archive: State,
     saved_identity: Option<Identity>,
 }
 
-/// What the archive is told of the game now.
 fn host<'a>(source: Option<&'a Snapshot>, has_play: bool, games: &'a [PlayedGame]) -> Host<'a> {
     Host {
         has_play,
@@ -41,7 +31,6 @@ fn host<'a>(source: Option<&'a Snapshot>, has_play: bool, games: &'a [PlayedGame
 fn new_id() -> String {
     let mut bytes = [0u8; 16];
     if getrandom::fill(&mut bytes).is_err() {
-        // A clock-based id is still unique enough for one profile's history.
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_nanos());
@@ -61,9 +50,6 @@ fn new_id() -> String {
 }
 
 impl HistoryPlace {
-    /// The place kept by `identity` (its kind's `archive:` session, none when there is none),
-    /// among the played `games`; `resume` continues the saved game's entry instead of starting a
-    /// new one.
     pub fn new(
         kind: HistoryKind,
         identity: Option<Identity>,
@@ -83,7 +69,6 @@ impl HistoryPlace {
         (place, writes)
     }
 
-    /// The game changed; `finished` saves it as it is now.
     pub fn save(
         &mut self,
         finished: bool,
@@ -99,7 +84,6 @@ impl HistoryPlace {
         )
     }
 
-    /// A new game begins: the one before keeps its place and this one gets its own.
     pub fn reset(
         &mut self,
         source: Option<Snapshot>,
@@ -125,7 +109,6 @@ impl HistoryPlace {
         self.writes(effects)
     }
 
-    /// The archive's effects as writes, then the identity when it changed.
     fn writes(&mut self, effects: Vec<Effect>) -> Vec<Write> {
         let mut writes: Vec<Write> = effects
             .into_iter()
@@ -146,7 +129,6 @@ impl HistoryPlace {
     }
 }
 
-/// Keep `games` (the played games a frontend holds) as the writes leave them.
 pub fn apply_to(games: &mut Vec<PlayedGame>, writes: &[Write]) {
     for write in writes {
         match write {
@@ -179,7 +161,6 @@ mod tests {
         );
     }
 
-    /// Restored after a restart, a game whose only move is taken back leaves no entry behind.
     #[test]
     fn a_resumed_game_taken_back_to_its_start_leaves_no_entry() {
         let identity = Some(Identity {
@@ -211,8 +192,6 @@ mod tests {
         assert_eq!(writes, vec![Write::RemoveGame("resumed-game".into())]);
     }
 
-    /// A new place keeps its identity once; a game with a move is saved under it, and the
-    /// identity is not written again until a new game gets its own.
     #[test]
     fn the_identity_is_written_only_when_it_changes() {
         let mut games = Vec::new();
@@ -262,7 +241,6 @@ mod tests {
         assert_eq!(games, [played("b")]);
     }
 
-    /// Saving a game replaces the entry with its id, moved to the end, and keeps the others.
     #[test]
     fn a_saved_game_replaces_its_own_entry_only() {
         let mut games = vec![played("a"), played("b")];
@@ -272,7 +250,6 @@ mod tests {
         assert_eq!(games, [played("b"), longer]);
     }
 
-    /// An unfinished game with one move, saved as `id`.
     fn played(id: &str) -> PlayedGame {
         PlayedGame {
             id: id.into(),

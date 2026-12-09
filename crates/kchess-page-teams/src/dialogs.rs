@@ -1,7 +1,3 @@
-//! The team dialogs: joining (a message for the leaders of a team that reviews who joins, and a
-//! password for one that has one), and a leader's message to every member, asked again before it
-//! goes since every member gets it.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::{Disableable as _, WindowExt as _, v_flex};
@@ -18,12 +14,10 @@ use crate::theme::Palette;
 use crate::widgets;
 use kchess_ui::icon;
 
-/// Joining a team that asks for something first.
 pub(crate) struct JoinDialog {
     page: WeakEntity<TeamsPage>,
     account: String,
     team: LichessTeam,
-    /// What the account tells the leaders; only for a team that reviews who joins.
     pub(super) message: Option<Entity<TextareaState>>,
     pub(super) password: Entity<InputState>,
     sending: Loading,
@@ -31,7 +25,6 @@ pub(crate) struct JoinDialog {
 }
 
 impl JoinDialog {
-    /// `error`: why joining without the dialog failed, shown until the next try.
     pub(super) fn new(
         page: WeakEntity<TeamsPage>,
         account: String,
@@ -162,7 +155,6 @@ impl Render for JoinDialog {
     }
 }
 
-/// A leader's message to every member of a team.
 pub(crate) struct MessageMembersDialog {
     account: String,
     team: LichessTeam,
@@ -193,7 +185,6 @@ impl MessageMembersDialog {
         }
     }
 
-    /// Asks before sending: every member gets it.
     fn ask(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.text.read(cx).value().trim().is_empty() || self.sending.busy() {
             return;

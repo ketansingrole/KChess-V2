@@ -1,7 +1,3 @@
-//! A Chess.com player looked up on Players (`Chesscom::profile`) against a local fixture of its
-//! public API: their profile and stats read into ratings, best ratings and record per speed,
-//! nothing stored, and an unknown or unreachable player said so.
-
 use std::sync::Arc;
 
 use kchess_contracts::types::{ChesscomPlayer, ChesscomRating, ChesscomSpeed};
@@ -54,8 +50,6 @@ fn profile_body() -> String {
     .to_string()
 }
 
-/// Blitz and daily played, rapid with a record but no rating yet, a puzzle rating that is not a
-/// speed.
 fn stats_body() -> String {
     json!({
         "chess_blitz": {
@@ -119,7 +113,6 @@ async fn a_player_is_read_with_each_speeds_rating_best_and_record() {
         }
     );
     assert_eq!(player.ratings[0].games(), 550);
-    // Only the lowercase name is asked for, and looking a player up adds nobody.
     let paths: Vec<String> = fixture
         .requests()
         .iter()

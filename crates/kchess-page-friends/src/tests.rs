@@ -1,7 +1,3 @@
-//! The Following page over a scripted core, in a shell holding only it: the players followed
-//! with their ratings, presence and record, following one by name, importing who the accounts
-//! follow, a row's buttons and menu, the timeline, and the answers that come out of order or fail.
-
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -23,11 +19,9 @@ use kchess_ui_nav::page::PageView as _;
 
 use super::{Action, FriendsPage};
 
-/// The account signed in, which follows players on Lichess too.
 const ACCOUNT: &str = "alice";
 const DANA: &str = "dana";
 const ERIN: &str = "erin";
-/// The start of a day, as the timeline dates its lines.
 const DAY: f64 = 1_761_600_000_000.0;
 
 fn account(username: &str, connected: bool) -> Account {
@@ -40,8 +34,6 @@ fn account(username: &str, connected: bool) -> Account {
     }
 }
 
-/// The accounts the scripted core keeps: what `loadData` reads, and what following, importing and
-/// removing change.
 #[derive(Clone, Default)]
 struct Kept(Arc<Mutex<Vec<Account>>>);
 
@@ -64,7 +56,6 @@ impl Kept {
     }
 }
 
-/// A player's profile: a blitz rating, and `played` seconds of play.
 fn profile(username: &str, blitz: i64, played: i64) -> LichessUser {
     serde_json::from_value(serde_json::json!({
         "username": username,
@@ -83,7 +74,6 @@ fn presence(online: bool, playing: bool) -> UserPresence {
     }
 }
 
-/// Everyone in `names` offline, but those in `online`, and those in `playing`, who play now.
 fn report(names: &[String], online: &[&str], playing: &[&str]) -> PresenceReport {
     PresenceReport {
         users: names
@@ -99,7 +89,6 @@ fn report(names: &[String], online: &[&str], playing: &[&str]) -> PresenceReport
     }
 }
 
-/// Dana's games kept here, which Games opens and the more menu clears.
 fn usage() -> UsageReport {
     serde_json::from_value(serde_json::json!({
         "accounts": {},
@@ -149,9 +138,6 @@ fn won_once() -> BTreeMap<String, GameRecord> {
     )])
 }
 
-/// What the page and the accounts read, answered: the accounts kept, dana's games, no saved
-/// profiles, each player's profile from Lichess, presence (dana playing), one game won against
-/// dana, a day of timeline, who alice follows on Lichess, and each write taken.
 fn script_core(script: &Script, kept: &Kept) {
     let (reads, follows, imports) = (kept.clone(), kept.clone(), kept.clone());
     let (alerts, removes, syncs, clears) = (kept.clone(), kept.clone(), kept.clone(), kept.clone());
@@ -221,7 +207,6 @@ fn script_core(script: &Script, kept: &Kept) {
         .answer::<calls::SetRelation>(Reply::Done(true));
 }
 
-/// The page as its tests drive it (`PageWindow`), and the accounts the core keeps.
 struct Friends {
     driver: PageWindow<FriendsPage>,
     kept: Kept,
@@ -241,10 +226,6 @@ impl std::ops::DerefMut for Friends {
     }
 }
 
-/// The page in a window of its own, wide enough for the timeline's columns and tall enough to
-/// show the list whole, in a shell holding only it, over a scripted core that answers as
-/// `script_core` does, keeping alice (signed in) and `players`. The page is shown as the sidebar
-/// shows it.
 fn open(cx: &mut gpui_kit::TestAppContext, players: &[&str]) -> Friends {
     let (mut app, script) = Started::scripted(cx);
     let kept = Kept::default();
@@ -285,7 +266,6 @@ impl Friends {
         self.app.cx().run_until_parked();
     }
 
-    /// Type `name` in the field to follow by, which has the keys.
     fn type_name(&mut self, name: &str) {
         let input = self.read(|page| page.input.clone());
         self.drawn(|window, cx| {
@@ -294,7 +274,6 @@ impl Friends {
         });
     }
 
-    /// The names the list shows, top to bottom.
     fn names(&mut self, count: usize) -> Vec<String> {
         (0..count)
             .map(|row| self.label(("friend-name", row)).unwrap_or_default())
@@ -302,18 +281,13 @@ impl Friends {
     }
 }
 
-/// Where the test's `OpenPlayer` writes the players it was asked to open.
 struct Players(Rc<RefCell<Vec<String>>>);
 
 impl gpui_kit::Global for Players {}
 
-/// Each followed player shows with their rating, presence and your record against them; who can
-/// be watched or challenged now comes first, and a player with games since their sync is marked,
-/// with Sync all counting them.
 #[gpui_kit::test]
 fn the_followed_players_show_their_presence_ratings_and_record(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[ERIN, DANA]);
-    // Dana plays now, so comes first.
     assert_eq!(friends.names(2), ["@dana", "@erin"]);
     assert_eq!(
         friends.read(|page| page.record(DANA)).as_deref(),
@@ -327,10 +301,8 @@ fn the_followed_players_show_their_presence_ratings_and_record(cx: &mut gpui_kit
             .and_then(|profile| profile.perfs.get("blitz")?.rating)
     });
     assert_eq!(blitz, Some(1900));
-    // Dana alone can be watched.
     assert!(friends.shows(("friend-watch", 0usize)));
     assert!(!friends.shows(("friend-watch", 1usize)));
-    // Neither was synced, so nothing is new; Erin synced at 300 s of play has games since.
     assert!(!friends.shows(("friend-new-games", 1usize)));
     assert_eq!(friends.label("friends-sync").as_deref(), Some("Sync all"));
     for kept in friends.kept.0.lock().expect("the accounts").iter_mut() {
@@ -347,8 +319,6 @@ fn the_followed_players_show_their_presence_ratings_and_record(cx: &mut gpui_kit
     );
 }
 
-/// With nobody followed the page lists no one, offers no Sync all and reads no profiles or
-/// timeline; Import is still offered, the account being signed in.
 #[gpui_kit::test]
 fn nobody_followed_offers_the_first_follow(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[]);
@@ -360,8 +330,6 @@ fn nobody_followed_offers_the_first_follow(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(friends.actions(), [Action::Import]);
 }
 
-/// A name typed and entered is followed: the core adds them and syncs their games, the account
-/// follows them on Lichess too, the field empties and the list shows them.
 #[gpui_kit::test]
 fn a_name_entered_is_followed_and_synced(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[]);
@@ -380,7 +348,6 @@ fn a_name_entered_is_followed_and_synced(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(relations[0][1].as_str(), Some("carol"));
     assert_eq!(friends.names(1), ["@carol"]);
     assert_eq!(friends.typed(), "", "the name was taken");
-    // Their presence was read for the list.
     assert!(
         friends
             .script
@@ -390,7 +357,6 @@ fn a_name_entered_is_followed_and_synced(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
-/// A follow the core refuses keeps the name in the field, and syncs nothing.
 #[gpui_kit::test]
 fn a_follow_that_fails_keeps_the_name(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[]);
@@ -405,9 +371,6 @@ fn a_follow_that_fails_keeps_the_name(cx: &mut gpui_kit::TestAppContext) {
     assert!(!friends.shows(("friend-name", 0usize)));
 }
 
-/// A row's buttons open the other pages through the shell, never naming them: Watch the game
-/// they play, Challenge them on Play on Lichess, their Games in Game history, and their name on
-/// Players.
 #[gpui_kit::test]
 fn a_rows_buttons_open_the_other_pages(cx: &mut gpui_kit::TestAppContext) {
     let opened: Rc<RefCell<Vec<String>>> = Rc::default();
@@ -434,14 +397,12 @@ fn a_rows_buttons_open_the_other_pages(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(*opened.borrow(), [DANA]);
 }
 
-/// A player with no games kept has none to open.
 #[gpui_kit::test]
 fn games_wait_for_a_players_games(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[ERIN]);
     assert_eq!(friends.disabled(("friend-games", 0usize)), Some(true));
 }
 
-/// The bell turns a player's game alerts off.
 #[gpui_kit::test]
 fn the_bell_switches_a_players_game_alerts(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[DANA]);
@@ -460,7 +421,6 @@ fn the_bell_switches_a_players_game_alerts(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
-/// Sync all downloads everyone's new games.
 #[gpui_kit::test]
 fn sync_all_downloads_everyones_games(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[DANA, ERIN]);
@@ -470,8 +430,6 @@ fn sync_all_downloads_everyones_games(cx: &mut gpui_kit::TestAppContext) {
     assert!(synced[0].first().is_none_or(serde_json::Value::is_null));
 }
 
-/// Remove, from a player's more menu, asks first; then the player leaves the list, and the
-/// account stops following them on Lichess.
 #[gpui_kit::test]
 fn remove_asks_then_stops_following(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[DANA]);
@@ -494,8 +452,6 @@ fn remove_asks_then_stops_following(cx: &mut gpui_kit::TestAppContext) {
     assert!(!friends.shows(("friend-name", 0usize)));
 }
 
-/// Clear data, from a player's more menu, asks first; then their games are cleared and they stay
-/// followed.
 #[gpui_kit::test]
 fn clear_data_asks_then_clears(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[DANA]);
@@ -513,14 +469,11 @@ fn clear_data_asks_then_clears(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(friends.names(1), ["@dana"]);
 }
 
-/// Import lists who the accounts follow on Lichess and are not followed here (not those removed
-/// before, until asked), and adds the ones ticked without downloading their games.
 #[gpui_kit::test]
 fn import_adds_the_players_ticked(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[DANA]);
     friends.click("friends-import");
     assert_eq!(friends.script.count::<calls::Following>(), 1);
-    // Fay alone: Dana is followed already and Gus was removed before.
     assert!(friends.shows(("import-user", 0usize)));
     assert!(!friends.shows(("import-user", 1usize)));
     assert_eq!(friends.disabled("import-add"), Some(true), "nobody ticked");
@@ -535,8 +488,6 @@ fn import_adds_the_players_ticked(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(friends.names(2)[1], "@fay");
 }
 
-/// An import Lichess cannot answer says why; an account that cannot read who it follows is
-/// named, while the others' players are still offered.
 #[gpui_kit::test]
 fn an_import_that_fails_says_why(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[]);
@@ -574,9 +525,6 @@ fn an_import_that_fails_says_why(cx: &mut gpui_kit::TestAppContext) {
     assert!(friends.shows(("import-user", 0usize)));
 }
 
-/// The list keeps its order while you use it: a player coming online shows it in place, and the
-/// list is sorted by it when the page opens again. Resorted on every poll, rows swapped under the
-/// pointer, Challenge and all.
 #[gpui_kit::test]
 fn the_list_keeps_its_order_as_players_come_online(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[DANA, ERIN]);
@@ -602,9 +550,6 @@ fn the_list_keeps_its_order_as_players_come_online(cx: &mut gpui_kit::TestAppCon
     );
 }
 
-/// A player who comes online shows online. The page asks who is online every 20 seconds and as it
-/// opens; on a loaded machine an earlier answer could come after a later one, and the page showed
-/// the player offline again.
 #[gpui_kit::test]
 fn a_player_who_comes_online_stays_online(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[ERIN]);
@@ -623,7 +568,6 @@ fn a_player_who_comes_online_stays_online(cx: &mut gpui_kit::TestAppContext) {
     online_now.store(true, Ordering::SeqCst);
     friends.on_page(|page, _, cx| page.refresh_status(cx));
     assert_eq!(held.held(), 2);
-    // The later poll answers first, then the earlier one.
     held.release_one(1);
     friends.app.cx().run_until_parked();
     assert!(friends.read(|page| page.online(ERIN)));
@@ -635,8 +579,6 @@ fn a_player_who_comes_online_stays_online(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
-/// Your record against a player is the latest read's: a read from before a game that answers
-/// after the read since is not shown over it.
 #[gpui_kit::test]
 fn an_earlier_record_does_not_cover_a_later_one(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[DANA]);
@@ -671,8 +613,6 @@ fn an_earlier_record_does_not_cover_a_later_one(cx: &mut gpui_kit::TestAppContex
     );
 }
 
-/// Two reads of the profiles overlapping: the first to end stopped the spinner while the second
-/// still read.
 #[gpui_kit::test]
 fn the_spinner_shows_until_the_latest_profile_read_ends(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[DANA]);
@@ -684,7 +624,6 @@ fn the_spinner_shows_until_the_latest_profile_read_ends(cx: &mut gpui_kit::TestA
             .count()
     };
     let (lichess, saved) = ("asks Lichess", "asks for the saved profile");
-    // The first read waits on its profiles from Lichess, the second on the saved ones.
     let first = friends.script.hold::<calls::Profiles>();
     let before = asked(lichess);
     friends.on_page(|page, _, cx| page.reload_profiles(cx));
@@ -708,8 +647,6 @@ fn the_spinner_shows_until_the_latest_profile_read_ends(cx: &mut gpui_kit::TestA
     assert!(!friends.read(FriendsPage::loading_profiles));
 }
 
-/// The timeline is what the followed players did, from their public activity, the day's date
-/// beside its first line, on its baseline, not over it.
 #[gpui_kit::test]
 fn the_timeline_shows_what_followed_players_did(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[DANA, ERIN]);
@@ -727,12 +664,10 @@ fn the_timeline_shows_what_followed_players_did(cx: &mut gpui_kit::TestAppContex
         (day.bottom() - line.bottom()).abs() < gpui_kit::px(4.),
         "{day:?} {line:?}"
     );
-    // Erin's line, the second, heads with her name too.
     assert!(friends.shows(ElementId::NamedInteger("friends-timeline-player".into(), 2)));
     assert!(!friends.shows("friends-timeline-more"));
 }
 
-/// A long timeline shows its first lines, and Show more adds more.
 #[gpui_kit::test]
 fn show_more_lengthens_the_timeline(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[DANA]);
@@ -744,7 +679,6 @@ fn show_more_lengthens_the_timeline(cx: &mut gpui_kit::TestAppContext) {
         .collect();
     friends.script.answer::<calls::Timeline>(entries);
     friends.on_page(|page, _, cx| page.load_timeline(cx));
-    // Each line has its player's name, the players taking turns.
     let row = |at: u64| ElementId::NamedInteger("friends-timeline-player".into(), at);
     assert!(friends.shows(row(12)));
     assert!(!friends.shows(row(13)));
@@ -753,7 +687,6 @@ fn show_more_lengthens_the_timeline(cx: &mut gpui_kit::TestAppContext) {
     assert!(!friends.shows("friends-timeline-more"));
 }
 
-/// A timeline that could not be read is tried again from where its failure shows.
 #[gpui_kit::test]
 fn a_failed_timeline_can_be_tried_again(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[DANA]);
@@ -761,7 +694,6 @@ fn a_failed_timeline_can_be_tried_again(cx: &mut gpui_kit::TestAppContext) {
         .script
         .fail::<calls::Timeline>("Lichess could not be reached.");
     friends.on_page(|page, _, cx| page.load_timeline(cx));
-    // A text button is still a 24 px target (WCAG 2.5.8).
     let retry = friends.drawn(|window, _| window.find("friends-timeline-retry").bounds());
     assert!(retry.size.height >= gpui_kit::px(24.), "{retry:?}");
     friends
@@ -772,7 +704,6 @@ fn a_failed_timeline_can_be_tried_again(cx: &mut gpui_kit::TestAppContext) {
     assert!(!friends.shows("friends-timeline-retry"));
 }
 
-/// Offline, the timeline is neither read nor shown.
 #[gpui_kit::test]
 fn offline_there_is_no_timeline(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[DANA]);
