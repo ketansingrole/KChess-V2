@@ -438,9 +438,8 @@ impl StudiesPage {
         let saved = crate::export::save_text(&format!("{name}.pgn"), document_pgn(study), cx);
         window
             .spawn(cx, async move |cx| {
-                let saved = match saved.await {
-                    Some(saved) => saved,
-                    None => return,
+                let Some(saved) = saved.await else {
+                    return;
                 };
                 cx.update(|window, cx| match saved {
                     Ok(path) => {
@@ -448,7 +447,7 @@ impl StudiesPage {
                     }
                     Err(cause) => kchess_ui_app::notifications::error(
                         Some("Couldn't save the PGN"),
-                        cause.to_string(),
+                        cause,
                         window,
                         cx,
                     ),

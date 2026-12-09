@@ -162,6 +162,7 @@ pub(crate) fn item(activities: Vec<Activity>, palette: &Palette) -> impl IntoEle
             Button::new("activity-button")
                 .ghost()
                 .small()
+                .icon(icon("refresh-cw"))
                 .loading(true)
                 .label(label)
                 .max_w(px(280.))
@@ -209,7 +210,7 @@ fn panel(
                         .child(
                             Button::new(("activity-show", index))
                                 .ghost()
-                                .xsmall()
+                                .small()
                                 .label("Show")
                                 .on_click(cx.listener(move |state, _, window, cx| {
                                     state.dismiss(window, cx);
