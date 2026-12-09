@@ -23,6 +23,7 @@ mod database;
 mod fake_chesscom;
 mod fide;
 mod history;
+mod launch;
 mod lichess_engines;
 mod lichess_play;
 mod live_game;
@@ -93,6 +94,23 @@ fn a_frame_that_waits_outside_the_main_thread_fails() {
         crate::slow_calls::drawing(|| crate::slow_calls::call("the system"));
     });
     assert!(failed.is_err());
+}
+
+pub(crate) fn started(cx: &mut TestAppContext) {
+    let waited = Instant::now();
+    loop {
+        cx.run_until_parked();
+        let open =
+            cx.update(|cx| cx.has_global::<crate::startup::Started>() && !cx.windows().is_empty());
+        if open {
+            return;
+        }
+        assert!(
+            waited.elapsed() < TIMEOUT,
+            "the app started from the profile"
+        );
+        std::thread::sleep(POLL);
+    }
 }
 
 /// How often a wait looks again.
@@ -326,7 +344,7 @@ impl Harness {
             }
         }
         cx.update(crate::startup::start);
-        cx.run_until_parked();
+        self::started(&mut cx);
         let window = cx
             .update(|cx| cx.windows().first().copied())
             .expect("the main window opened");

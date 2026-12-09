@@ -42,7 +42,7 @@ reviews hold are cited from the published texts as their reviewers know them.
 | Error prevention and recovery | 7 | 9 | 9.5 |
 | Onboarding and help | 6.5 | 8.5 | 9.5 |
 | Writing | 7 | 9 | 9.5 |
-| Perceived performance | 8 | 8 | 9.5 |
+| Perceived performance | 8 | 9 | 9.5 |
 | Privacy and trust | 7.5 | 7.5 | 9.5 |
 | Localization | 2 | 2 | 9.5 |
 
@@ -177,12 +177,18 @@ Largest gain first in each row.
   separate a path; Could not and Couldn't both used; Toggle in menu titles; sentence case in a
   title-case menu bar; Puzzles' Solution cut to Sol…; Avg.; "white" for the side.
 
-### Perceived performance (8)
+### Perceived performance (9)
 
-- No window until the core has started, with four blocking calls after; launch has no budget.
-- Exports are written on the main thread.
-- Every figure is from one Apple M5: low-end Windows and Linux are not measured; no
-  input-to-frame scenario; Database draws 200 rows at once.
+The window now opens before the core, in its last place and theme, and fills in as the profile
+loads; exports write off the main thread; Database and Friends draw only the rows in view; `local-move` times
+a move to its frame; and launch has budgets (ADR 0083). What remains:
+
+- The budgets (500 ms to the window, 2 s to ready, 50 ms from a move to its frame) rest on the
+  M5's figures: run `cargo xtask bench --budgets` on a low-end Windows laptop and a Linux desktop
+  without a discrete GPU. CI times only the main thread's share, headless, on each platform
+  (`docs/benchmarks/platforms.md`).
+- A tournament's results (up to 1,000) and a team's members still draw every row: give them
+  the list Database and Friends use (`widgets::fit_long_list`).
 
 ### Privacy and trust (7.5)
 

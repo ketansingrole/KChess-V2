@@ -340,6 +340,18 @@ jobs:
           path: ${{ runner.temp }}/screenshots
           if-no-files-found: ignore
           retention-days: 14
+      # Launch and a move on the board, timed headless from the test build above (seconds): the
+      # main thread's share on each platform, kept as an artifact (docs/benchmarks/platforms.md).
+      - run: cargo test -p kchess-gpui --locked --bin KChess e2e::perf::launch_and_a_move_on_this_platform -- --ignored --exact --nocapture
+        env:
+          KCHESS_PERF_OUT: ${{ runner.temp }}/perf.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: perf-${{ matrix.os }}
+          path: ${{ runner.temp }}/perf.json
+          if-no-files-found: ignore
+          retention-days: 14
       # The UI crates' tests on Linux, under their own coverage gate (`UI_FLOORS`, and each
       # crate's `UI_CRATE_FLOORS`, in `tooling/xtask/src/check.rs`): `check` leaves them here
       # (`--without-app-tests`). `headless`

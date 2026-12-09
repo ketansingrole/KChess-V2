@@ -97,6 +97,11 @@ const COMMANDS: &[Command] = &[
                 "Also fail when a scenario's frames cost over <ratio> times as much on the first \
                  build as on the last, or a scenario drew no frames",
             ),
+            (
+                "--build <label>=<binary> --budgets",
+                "Also fail when the first build launches or answers a move over its budget: \
+                 the window in 500 ms, ready in 2 s, a move drawn in 50 ms",
+            ),
         ],
         run: bench::run,
     },

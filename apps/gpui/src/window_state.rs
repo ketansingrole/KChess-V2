@@ -29,7 +29,7 @@ pub(crate) fn parse(text: &str) -> Option<WindowState> {
 }
 
 /// `state` in whole points, or `None` when it has no size or is not a number.
-fn usable(state: WindowState) -> Option<WindowState> {
+pub(crate) fn usable(state: WindowState) -> Option<WindowState> {
     let finite = [state.x, state.y, state.width, state.height]
         .iter()
         .all(|n| n.is_finite());
@@ -90,7 +90,13 @@ pub(crate) fn init(profile: &Path, cx: &mut App) {
 
 /// The window's options for opening where it was left.
 pub(crate) fn bounds(cx: &App) -> (Option<WindowBounds>, WindowState) {
-    let saved = read(cx);
+    bounds_for(read(cx), cx)
+}
+
+pub(crate) fn bounds_for(
+    saved: Option<WindowState>,
+    cx: &App,
+) -> (Option<WindowBounds>, WindowState) {
     let area = |bounds: Bounds<Pixels>| {
         (
             bounds.origin.x.as_f32(),
@@ -154,7 +160,10 @@ pub(crate) fn track<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Sub
         };
         *pending.borrow_mut() = Some(cx.spawn(async move |_, cx| {
             cx.background_executor().timer(SAVE_DELAY).await;
-            cx.update(|cx| crate::prefs::keep(cx, ViewPreference::WindowState(Some(state))));
+            cx.update(|cx| {
+                crate::prefs::keep(cx, ViewPreference::WindowState(Some(state)));
+                crate::launch::remember(Some(state), cx);
+            });
         }));
     })
 }

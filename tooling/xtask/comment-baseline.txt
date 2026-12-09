@@ -11,8 +11,8 @@ apps/gpui/build.rs 16
 apps/gpui/src/account_menu.rs 17
 apps/gpui/src/assets.rs 7
 apps/gpui/src/background.rs 60
-apps/gpui/src/bench.rs 49
-apps/gpui/src/core.rs 30
+apps/gpui/src/bench.rs 48
+apps/gpui/src/core.rs 27
 apps/gpui/src/dock_icon.rs 7
 apps/gpui/src/e2e/account.rs 11
 apps/gpui/src/e2e/analysis.rs 180
@@ -56,7 +56,7 @@ apps/gpui/src/e2e/whats_new.rs 18
 apps/gpui/src/gallery.rs 2
 apps/gpui/src/gpui_patches.rs 20
 apps/gpui/src/links.rs 32
-apps/gpui/src/main.rs 36
+apps/gpui/src/main.rs 33
 apps/gpui/src/menu.rs 39
 apps/gpui/src/notifications/centre.rs 19
 apps/gpui/src/notifications/mod.rs 97
@@ -77,7 +77,7 @@ apps/gpui/src/shell.rs 127
 apps/gpui/src/shell/settings_dialog.rs 18
 apps/gpui/src/shell/sidebar.rs 53
 apps/gpui/src/shortcuts.rs 9
-apps/gpui/src/startup.rs 32
+apps/gpui/src/startup.rs 17
 apps/gpui/src/theme.rs 2
 apps/gpui/src/updates.rs 76
 apps/gpui/src/updates/tests.rs 38
@@ -639,11 +639,11 @@ crates/kchess-page-computer/src/search.rs 19
 crates/kchess-page-computer/src/state.rs 18
 crates/kchess-page-computer/src/tests.rs 78
 crates/kchess-page-computer/src/voice.rs 4
-crates/kchess-page-database/src/draw.rs 14
+crates/kchess-page-database/src/draw.rs 10
 crates/kchess-page-database/src/event.rs 20
 crates/kchess-page-database/src/follow.rs 19
 crates/kchess-page-database/src/games.rs 32
-crates/kchess-page-database/src/lib.rs 37
+crates/kchess-page-database/src/lib.rs 32
 crates/kchess-page-database/src/lichess.rs 18
 crates/kchess-page-database/src/manage.rs 18
 crates/kchess-page-database/src/merge.rs 6

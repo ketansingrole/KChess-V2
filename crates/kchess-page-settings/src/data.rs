@@ -297,24 +297,34 @@ impl SettingsPage {
     fn export_diagnostics(&mut self, cx: &mut Context<Self>) {
         self.exports.exporting = true;
         self.exports.diagnostics_note = None;
-        let report = Diagnostics {
-            generated_at: crate::dates::rfc3339_millis(jiff::Timestamp::now()),
-            session_id: crate::log::session_id(),
-            version: crate::host::version(cx),
-            client: "gpui",
-            platform: std::env::consts::OS,
-            arch: std::env::consts::ARCH,
-            versions: DiagnosticsVersions { app: "gpui" },
-            logs: crate::log::read(),
-        };
+        let version = crate::host::version(cx);
+        let composing = cx.background_spawn(async move {
+            let report = Diagnostics {
+                generated_at: crate::dates::rfc3339_millis(jiff::Timestamp::now()),
+                session_id: crate::log::session_id(),
+                version,
+                client: "gpui",
+                platform: std::env::consts::OS,
+                arch: std::env::consts::ARCH,
+                versions: DiagnosticsVersions { app: "gpui" },
+                logs: crate::log::read(),
+            };
+            serde_json::to_string_pretty(&report).unwrap_or_default()
+        });
         let name = format!(
             "kchess-diagnostics-{}.json",
             crate::dates::today("%Y-%m-%d")
         );
-        let text = serde_json::to_string_pretty(&report).unwrap_or_default();
-        let saving = crate::export::save_text(&name, text, cx);
+        let chosen = crate::export::choose_new_path(&name, cx);
+        let executor = cx.background_executor().clone();
         cx.spawn(async move |this, cx| {
-            let saved = saving.await;
+            let saved = match chosen.await {
+                Some(Ok(path)) => {
+                    let text = composing.await;
+                    Some(crate::export::write_file(&executor, path, text.into_bytes()).await)
+                }
+                other => other,
+            };
             this.update(cx, |this, cx| {
                 this.exports.exporting = false;
                 this.exports.diagnostics_note = match saved {

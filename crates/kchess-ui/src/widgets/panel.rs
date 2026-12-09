@@ -363,6 +363,42 @@ pub fn card(palette: &Palette) -> Div {
         .border_color(palette.border)
         .bg(palette.elevated)
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CardPart {
+    Top,
+    Middle,
+    Bottom,
+}
+
+pub fn card_part(part: CardPart, palette: &Palette) -> Div {
+    let part_of = v_flex()
+        .px(space::M)
+        .border_l_1()
+        .border_r_1()
+        .border_color(palette.border)
+        .bg(palette.elevated);
+    match part {
+        CardPart::Top => part_of.pt(space::M).border_t_1().rounded_t(radii::BOX),
+        CardPart::Middle => part_of,
+        CardPart::Bottom => part_of.pb(space::M).border_b_1().rounded_b(radii::BOX),
+    }
+}
+
+pub const LONG_LIST_OVERDRAW: Pixels = px(800.);
+
+pub fn long_list_state() -> ListState {
+    ListState::new(0, ListAlignment::Top, LONG_LIST_OVERDRAW)
+}
+
+pub fn fit_long_list(state: &ListState, rows: usize) {
+    let held = state.item_count();
+    if held < 2 {
+        state.reset(rows + 2);
+    } else if held != rows + 2 {
+        state.splice(1..held - 1, rows);
+    }
+}
+
 /// How a stat tile's value reads: `Figure` at the size of a card's figures, `Headline` larger
 /// and highlighted, as a dashboard's leading numbers.
 #[derive(Clone, Copy, PartialEq, Eq)]
