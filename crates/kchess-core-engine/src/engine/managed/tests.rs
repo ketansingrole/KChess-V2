@@ -3,34 +3,48 @@
 //! stands in for GitHub; archives are generated in the test.
 
 use crate::test_host::TestHost;
+#[cfg(unix)]
 use std::collections::HashMap;
 use std::future::Future;
 use std::io::{Cursor, Write};
+#[cfg(unix)]
 use std::path::Path;
 use std::pin::Pin;
+use std::sync::Arc;
+#[cfg(unix)]
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
 
+#[cfg(unix)]
 use serde_json::{Value, json};
+#[cfg(unix)]
 use sha2::{Digest, Sha256};
+#[cfg(unix)]
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+#[cfg(unix)]
 use tokio::net::TcpListener;
 
 use super::*;
 
+#[cfg(unix)]
 const EXE: &str = "stockfish";
+#[cfg(unix)]
 const LINUX_ASSET: &str = "stockfish-linux-x86-64-universal.tar.gz";
 
+#[cfg(unix)]
 type Hits = Arc<Mutex<Vec<String>>>;
 
+#[cfg(unix)]
 /// A route: path, status and body.
 struct Route(&'static str, u16, Vec<u8>);
 
+#[cfg(unix)]
 /// Serve `routes` (built with the server's base URL) on 127.0.0.1 until the test ends.
 async fn serve(build: impl FnOnce(&str) -> Vec<Route>) -> (String, Hits) {
     serve_failing(Vec::new(), build).await
 }
 
+#[cfg(unix)]
 /// As `serve`, but each `(path, statuses)` first answers those statuses, one request each.
 async fn serve_failing(
     failing: Vec<(&'static str, Vec<u16>)>,
@@ -107,22 +121,27 @@ async fn serve_failing(
     (base, hits)
 }
 
+#[cfg(unix)]
 fn release(tag: &str, assets: Vec<Value>) -> Vec<u8> {
     serde_json::to_vec(&json!({ "tag_name": tag, "assets": assets })).unwrap()
 }
 
+#[cfg(unix)]
 fn asset(name: &str, url: &str, size: usize, digest: Option<String>) -> Value {
     json!({ "name": name, "browser_download_url": url, "size": size, "digest": digest })
 }
 
+#[cfg(unix)]
 fn sha256(bytes: &[u8]) -> String {
     format!("sha256:{}", hex(&Sha256::digest(bytes)))
 }
 
+#[cfg(unix)]
 /// A fake UCI engine: answers `uci` with `uciok` and `isready` with `readyok`, then exits at end
 /// of input.
 const FAKE_ENGINE: &str = "#!/bin/sh\nwhile read line; do\n  if [ \"$line\" = uci ]; then echo id name Fake; echo uciok; fi\n  if [ \"$line\" = isready ]; then echo readyok; fi\ndone\n";
 
+#[cfg(unix)]
 /// One archive member.
 enum Member<'a> {
     File(&'a str, &'a [u8]),
@@ -130,12 +149,14 @@ enum Member<'a> {
     Dir(&'a str),
 }
 
+#[cfg(unix)]
 fn set_raw_name(header: &mut tar::Header, name: &str) {
     // Bypasses `Header::set_path`, so hostile names (`../x`, absolute) reach the extractor.
     let bytes = name.as_bytes();
     header.as_old_mut().name[..bytes.len()].copy_from_slice(bytes);
 }
 
+#[cfg(unix)]
 fn tar_gz(members: &[Member]) -> Vec<u8> {
     let mut builder = tar::Builder::new(Vec::new());
     for member in members {
@@ -179,6 +200,7 @@ fn zip_bytes(files: &[(&str, &[u8])], symlink: Option<(&str, &str)>) -> Vec<u8> 
     writer.finish().unwrap().into_inner()
 }
 
+#[cfg(unix)]
 fn location(dir: &Path, base: &str) -> ManagedLocation {
     let mut location = ManagedLocation::new(dir.to_path_buf());
     location.release_url = format!("{base}/release");
