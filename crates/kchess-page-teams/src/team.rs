@@ -1,7 +1,3 @@
-//! One team: its description, leaders and members, its arenas and Swiss events, its messages
-//! for a member, joining and leaving, and for a leader the join requests, removing a member and a
-//! message to every member.
-
 use std::collections::HashSet;
 use std::future::Future;
 
@@ -26,13 +22,9 @@ use crate::widgets::{self, KeyboardFocus as _, Look, Pressable as _};
 use kchess_ui::icon;
 use kchess_ui_nav::link::{Link, follow};
 
-/// Members shown on a page of the list.
 pub(super) const MEMBERS_PAGE: usize = 20;
-/// The most of a description shown, in characters.
 const DESCRIPTION_SHOWN: usize = 1200;
 
-/// The team open on the page and what was read of it. Its loads are kept from team to team, so
-/// an answer for a team left behind never counts for the next (`reset`).
 #[derive(Default)]
 pub(super) struct TeamView {
     pub(super) id: Option<String>,
@@ -48,15 +40,10 @@ pub(super) struct TeamView {
     updates_page: usize,
     requests: Option<Vec<TeamJoinRequest>>,
     requests_loading: Loading,
-    /// The writes under way, by what they do ("kick:bob"): their buttons wait. They run side by
-    /// side, so they keep no `Loading` of their own: one answered that the account must connect
-    /// again is said by the team's (`loading.show_reconnect`), until it is read again.
     pending: HashSet<String>,
 }
 
 impl TeamView {
-    /// Another team is open, `id`, or none: what was read of the last one goes, and answers
-    /// still to come for it no longer count.
     pub(super) fn reset(&mut self, id: Option<String>) {
         self.id = id;
         self.team = None;
@@ -78,8 +65,6 @@ impl TeamView {
         }
     }
 
-    /// The account must connect again to do what it asked: read the team's requests or
-    /// messages, or write.
     pub(super) fn needs_reconnect(&self) -> bool {
         self.loading.needs_reconnect()
             || self.requests_loading.needs_reconnect()
@@ -87,7 +72,6 @@ impl TeamView {
     }
 }
 
-/// Whether `account` is one of the team's leaders.
 fn leads(team: &LichessTeam, account: Option<&str>) -> bool {
     account.is_some_and(|account| {
         team.leaders
@@ -96,7 +80,6 @@ fn leads(team: &LichessTeam, account: Option<&str>) -> bool {
     })
 }
 
-/// A description cut to `DESCRIPTION_SHOWN` characters.
 fn shown_description(text: &str) -> String {
     match text.char_indices().nth(DESCRIPTION_SHOWN) {
         Some((at, _)) => format!("{}…", text[..at].trim_end()),
@@ -105,8 +88,6 @@ fn shown_description(text: &str) -> String {
 }
 
 impl TeamsPage {
-    /// The team `id` afresh: it, its events and its members; then its requests and messages as
-    /// what it says allows.
     pub(super) fn load_team(&mut self, id: &str, cx: &mut Context<Self>) {
         let core = cx.global::<AppCore>().clone();
         let account = OptionalAccount(Self::account(cx).unwrap_or_default());
@@ -162,7 +143,6 @@ impl TeamsPage {
         );
     }
 
-    /// What only a member reads (the team's messages) and only a leader (its join requests).
     fn load_member_parts(&mut self, cx: &mut Context<Self>) {
         let (Some(team), Some(account)) = (self.view.team.clone(), Self::account(cx)) else {
             return;
@@ -189,14 +169,12 @@ impl TeamsPage {
             requests,
             |this, answer, _| match answer {
                 Ok(Reply::Done(requests)) => this.view.requests = Some(requests),
-                // Asked to reconnect: `needs_reconnect` says so.
                 Ok(_) => {}
                 Err(_) => this.view.requests = None,
             },
         );
     }
 
-    /// One page (from 0) of the messages the open team's leaders sent.
     fn load_team_updates(&mut self, page: usize, cx: &mut Context<Self>) {
         let (Some(id), Some(account)) = (self.view.id.clone(), Self::account(cx)) else {
             return;
@@ -214,16 +192,12 @@ impl TeamsPage {
             updates,
             |this, answer, _| match answer {
                 Ok(Reply::Done(updates)) => this.view.updates = Some(updates),
-                // Asked to reconnect: `needs_reconnect` says so.
                 Ok(_) => {}
                 Err(_) => this.view.updates = None,
             },
         );
     }
 
-    /// Sends a write about the open team, `key` naming it while it waits. Its answer counts only
-    /// while that team is still open: `done` gets what Lichess answered, a login to renew asks to
-    /// reconnect, and a failure is logged and said.
     fn write<T: 'static>(
         &mut self,
         key: String,
@@ -264,8 +238,6 @@ impl TeamsPage {
         .detach();
     }
 
-    /// Join: at once for a team anyone may join; one whose leaders review who joins asks for a
-    /// message first.
     fn join(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(team), Some(account)) = (self.view.team.clone(), Self::account(cx)) else {
             return;
@@ -294,7 +266,6 @@ impl TeamsPage {
                 match answer {
                     Ok(Reply::Done(_)) => this.joined(false, window, cx),
                     Ok(_) => {}
-                    // A team with a password refuses a join without it: ask for it.
                     Err(cause) => {
                         let error = crate::loading::failure("teams", &cause);
                         this.open_join(team, account, Some(error.into()), window, cx);
@@ -328,7 +299,6 @@ impl TeamsPage {
         });
     }
 
-    /// The account joined the open team (`requested`: asked to, for its leaders to review).
     pub(super) fn joined(&mut self, requested: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(team) = &mut self.view.team else {
             return;
@@ -901,7 +871,6 @@ impl TeamsPage {
     }
 }
 
-/// A player's name that opens them on the Players page.
 fn player_link(id: (&'static str, usize), name: &str, palette: &Palette) -> AnyElement {
     let shown = format!("@{name}");
     let name = name.to_string();
@@ -929,8 +898,6 @@ fn player_link(id: (&'static str, usize), name: &str, palette: &Palette) -> AnyE
 mod tests {
     use super::TeamView;
 
-    /// A write that asks to reconnect is said through the team's own `Loading`, and opening
-    /// another team forgets it.
     #[test]
     fn a_writes_reconnect_shows_until_another_team_opens() {
         let mut view = TeamView::default();

@@ -1,10 +1,5 @@
-//! The tray item over D-Bus: a StatusNotifierItem with its menu (`com.canonical.dbusmenu`), which
-//! KDE, GNOME with AppIndicator support (Ubuntu's default), Cinnamon, XFCE and others show. The
-//! service runs on its own thread; a click reaches the app through `Events`.
-
 use super::{Event, Events, Icon, Item};
 
-/// What the D-Bus service reads to answer the tray host.
 struct Shown {
     tooltip: String,
     pixmaps: Vec<ksni::Icon>,
@@ -45,7 +40,6 @@ impl ksni::Tray for Shown {
     }
 }
 
-/// A label as dbusmenu shows it: a single underscore marks the access key, so each is doubled.
 fn label(text: &str) -> String {
     text.replace('_', "__")
 }
@@ -97,7 +91,6 @@ fn entries(items: &[Item]) -> Vec<ksni::MenuItem<Shown>> {
         .collect()
 }
 
-/// The icon's pixels as the tray reads them: ARGB, each pixel's bytes in network order.
 fn pixmap(png_bytes: &[u8]) -> Result<ksni::Icon, String> {
     let mut decoder = png::Decoder::new(std::io::Cursor::new(png_bytes));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::ALPHA);
@@ -141,8 +134,6 @@ impl Tray {
             menu,
             events,
         };
-        // A Snap or Flatpak may not own the item's well-known bus name; the tray finds the item
-        // by its connection either way.
         let sandboxed = kchess_host::env::var_os("SNAP").is_some()
             || kchess_host::env::var_os("FLATPAK_ID").is_some();
         shown
@@ -159,7 +150,6 @@ impl Tray {
 
 impl Drop for Tray {
     fn drop(&mut self) {
-        // The item leaves the tray; the service's thread ends on its own.
         drop(self.0.shutdown());
     }
 }
@@ -168,7 +158,6 @@ impl Drop for Tray {
 mod tests {
     #[test]
     fn the_icon_is_read_as_argb() {
-        // One opaque red pixel and one half-transparent blue one.
         let mut png_bytes = Vec::new();
         {
             let mut encoder = png::Encoder::new(&mut png_bytes, 2, 1);

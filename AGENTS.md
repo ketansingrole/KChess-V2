@@ -16,6 +16,9 @@ Everything below is what no check can catch.
 - Keep the interface quiet: only text that identifies an action, a decision, the current state
   or how to recover. Keep real state and consequences (errors, unsaved work, scores, sizes).
   Never send people to a website for something KChess can do itself.
+- Rust code carries no comments. Say it in a name, a type or a test; file a shortcut as an issue;
+  record a decision the code cannot show as an ADR in `docs/adr/`. `/delete-comment` burns down
+  the comments that remain.
 - A change a player would notice adds one sentence for players in `apps/gpui/whats-new/`.
 
 ## Working with the user

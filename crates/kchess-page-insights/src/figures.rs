@@ -1,6 +1,3 @@
-//! The report's figures as the page lays them out: results by block, clock and opening, and
-//! the sections balanced into columns.
-
 use super::*;
 
 const WEEKDAYS: [&str; 7] = [
@@ -17,7 +14,6 @@ pub(crate) fn record(record: &GameRecord) -> (f64, f64, f64) {
     (record.win as f64, record.draw as f64, record.loss as f64)
 }
 
-/// Four-hour blocks read better than 24 thin rows.
 pub(crate) fn by_time(hours: &[GameRecord]) -> Vec<(String, (f64, f64, f64))> {
     (0..24)
         .step_by(4)
@@ -32,7 +28,6 @@ pub(crate) fn by_time(hours: &[GameRecord]) -> Vec<(String, (f64, f64, f64))> {
         .collect()
 }
 
-/// The best and weakest openings of at least five games, by score.
 pub(crate) fn best_and_weakest(openings: &[OpeningRecord]) -> Option<(String, String)> {
     let score = |entry: &OpeningRecord| {
         let (win, draw, _) = record(&entry.record);
@@ -47,8 +42,6 @@ pub(crate) fn best_and_weakest(openings: &[OpeningRecord]) -> Option<(String, St
     (!std::ptr::eq(*top, *bottom)).then(|| (top.name.clone(), bottom.name.clone()))
 }
 
-/// Results of the games where the player's clock fell under a tenth of its start, and of the
-/// rest; none without clocked games.
 pub(crate) fn by_clock(time: Option<&TimeUseReport>) -> Vec<(String, (f64, f64, f64))> {
     let Some(time) = time else {
         return Vec::new();
@@ -63,7 +56,6 @@ pub(crate) fn by_clock(time: Option<&TimeUseReport>) -> Vec<(String, (f64, f64, 
     .collect()
 }
 
-/// Seconds as a short duration: `4.2 s`, `1 min 5 s`.
 pub(crate) fn seconds(value: f64) -> String {
     if value < 60. {
         format!("{value:.1} s")
@@ -73,13 +65,10 @@ pub(crate) fn seconds(value: f64) -> String {
     }
 }
 
-/// Blunders per hundred moves.
 pub(crate) fn blunder_rate(entry: &Blunders) -> Option<f64> {
     (entry.moves > 0).then(|| 100. * entry.blunders as f64 / entry.moves as f64)
 }
 
-/// `.insight-sections { columns: 3 300px }`: sections kept whole and in order, split into as many
-/// columns as fit (at most three) at the least height that holds them, as CSS balances columns.
 pub(crate) fn balance(heights: &[f32], columns: usize) -> Vec<usize> {
     let fits = |limit: f32| {
         let mut used = 1;
@@ -104,15 +93,12 @@ pub(crate) fn balance(heights: &[f32], columns: usize) -> Vec<usize> {
     limits.into_iter().find_map(fits).unwrap_or_else(|| vec![0])
 }
 
-/// A breakdown's entries: each label with its wins, draws and losses.
 pub(crate) type Rows = Vec<(String, (f64, f64, f64))>;
 
-/// How many columns of cards fit `width`: one per 300 px and its gap, up to three.
 pub(crate) fn columns(width: Pixels) -> usize {
     ((f32::from(width) + 16.) / 316.).floor().clamp(1., 3.) as usize
 }
 
-/// The results broken down by colour, speed, rating, length, clock, day, hour and ending.
 pub(crate) fn result_parts(report: &InsightsReport) -> Vec<(&'static str, Rows)> {
     let bands = |bands: &[kchess_contracts::types::BandRecord]| -> Rows {
         bands

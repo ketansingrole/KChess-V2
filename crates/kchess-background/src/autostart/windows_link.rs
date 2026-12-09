@@ -1,7 +1,3 @@
-//! The Startup folder's shortcut, written through the shell's own link object (`IShellLinkW`),
-//! as the installer's Start menu shortcut is.
-
-// The shell link is reached through COM calls, each with its SAFETY comment.
 #![allow(
     unsafe_code,
     reason = "COM's shell link calls are unsafe; this module writes KChess's Startup shortcut"
@@ -19,8 +15,6 @@ use windows::core::{HSTRING, Interface as _};
 
 use super::Entry;
 
-/// One argument as `CommandLineToArgvW` reads it back: quoted when it has a space, a tab or a
-/// quote, its quotes and the backslashes before them escaped.
 fn quoted(arg: &str) -> String {
     if !arg.is_empty() && !arg.contains([' ', '\t', '"']) {
         return arg.to_string();
@@ -48,7 +42,6 @@ fn quoted(arg: &str) -> String {
     out
 }
 
-/// Write the shortcut to `entry`'s program at `path`.
 pub(super) fn write(path: &Path, entry: &Entry) -> io::Result<()> {
     // SAFETY: this thread's own apartment, left before returning when this call joined it.
     let joined = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();

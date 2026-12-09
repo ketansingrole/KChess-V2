@@ -134,7 +134,10 @@ fn char_length(after: &str) -> usize {
             .map_or(1, |found| found + 4);
     }
     let width = next_char_length(inner);
-    if inner.get(width..).is_some_and(|tail| tail.starts_with('\'')) {
+    if inner
+        .get(width..)
+        .is_some_and(|tail| tail.starts_with('\''))
+    {
         width + 2
     } else {
         1
@@ -254,7 +257,7 @@ pub fn write_baseline(_: &[String]) -> Result {
         total(&counts),
         counts.len()
     );
-    if !risen.is_empty() {
+    if !old.is_empty() && !risen.is_empty() {
         println!("raised for: {}", risen.join(", "));
     }
     Ok(())
@@ -282,7 +285,10 @@ mod tests {
 
     #[test]
     fn block_comments_nest() {
-        assert_eq!(lines_of("/* a /* b */\n c */ x\n// d\n"), vec![(1, 2, true), (3, 3, true)]);
+        assert_eq!(
+            lines_of("/* a /* b */\n c */ x\n// d\n"),
+            vec![(1, 2, true), (3, 3, true)]
+        );
     }
 
     #[test]
@@ -335,7 +341,10 @@ mod tests {
         let drift = drift(&baseline, &counts);
         assert_eq!(
             drift.risen,
-            ["a.rs: 4 comment lines, 3 allowed", "c.rs: 1 comment lines, 0 allowed"]
+            [
+                "a.rs: 4 comment lines, 3 allowed",
+                "c.rs: 1 comment lines, 0 allowed"
+            ]
         );
         assert_eq!(drift.fallen, ["b.rs: 0 comment lines, 2 allowed"]);
     }

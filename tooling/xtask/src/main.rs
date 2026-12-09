@@ -11,8 +11,8 @@ mod bench;
 mod boundaries;
 mod calls_corpus;
 mod check;
-mod comments;
 mod ci_times;
+mod comments;
 mod deb;
 mod deltas;
 #[cfg(test)]

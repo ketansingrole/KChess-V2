@@ -1,5 +1,3 @@
-//! The editor by voice: “white knight F three”, “remove E four”, “clear board”, “black to move”.
-
 use gpui_kit::*;
 use kchess_domain::voice::{self, EditorAction};
 use kchess_ui_audio::voice::{Attempt, VoiceEvent, VoiceOutcome, VoiceSource};

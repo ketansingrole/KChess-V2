@@ -1,8 +1,3 @@
-//! The Openings page over a scripted core, in a shell holding only it: the families under their
-//! first move, a search and a line opened, stepped back and left, the openings seen lately and
-//! their pictures, the line's description and popularity, the ways to train and analyse it, and
-//! what the page shows when its lookups fail.
-
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, ElementId, Pixels};
 use kchess_contracts::calls;
@@ -17,7 +12,6 @@ use super::{Action, OpeningChoice, OpeningsPage};
 
 const KIESERITZKY: &str = "King's Gambit Accepted: Kieseritzky Gambit";
 
-/// The Kieseritzky Gambit's moves, 1. e4 e5 2. f4 exf4 3. Nf3 g5 4. h4 g4 5. Ne5.
 const KIESERITZKY_LINE: [&str; 9] = [
     "e2e4", "e7e5", "f2f4", "e5f4", "g1f3", "g7g5", "h2h4", "g5g4", "f3e5",
 ];
@@ -40,7 +34,6 @@ fn description() -> OpeningDescription {
     }
 }
 
-/// A year of months, each with a tenth of the games.
 fn year() -> Vec<PopularityMonth> {
     (1..=12)
         .map(|month| PopularityMonth {
@@ -51,9 +44,7 @@ fn year() -> Vec<PopularityMonth> {
         .collect()
 }
 
-/// What the page keeps of its pictures, for the tests to read.
 impl OpeningsPage {
-    /// The corners of each preview board kept, by position and whether it sits in a card.
     fn preview_corners(&self, cx: &gpui_kit::App) -> Vec<(bool, gpui_kit::Corners<Pixels>)> {
         self.previews
             .kept()
@@ -61,7 +52,6 @@ impl OpeningsPage {
             .collect()
     }
 
-    /// The preview boards kept, by position and whether each sits in a card.
     fn kept_previews(&self) -> std::collections::BTreeMap<(String, bool), gpui_kit::EntityId> {
         self.previews
             .kept()
@@ -70,7 +60,6 @@ impl OpeningsPage {
     }
 }
 
-/// The page as its tests drive it (`PageWindow`), and the analysis board it sends lines to.
 struct Openings {
     driver: PageWindow<OpeningsPage>,
     board: RecordingBoard,
@@ -90,9 +79,6 @@ impl std::ops::DerefMut for Openings {
     }
 }
 
-/// The page in a window of its own, in a shell holding only it, over a scripted core that
-/// describes every line and gives it a year of popularity; the page is shown as the sidebar
-/// shows it.
 fn open(cx: &mut gpui_kit::TestAppContext) -> Openings {
     let (mut app, script) = Started::scripted(cx);
     script
@@ -108,14 +94,11 @@ fn open(cx: &mut gpui_kit::TestAppContext) -> Openings {
 }
 
 impl Openings {
-    /// Type `text` where the keys are, and let the search, which waits a moment for more
-    /// letters, go.
     fn type_text(&mut self, text: &str) {
         self.drawn(|window, cx| window.input(text, cx));
         self.wait(std::time::Duration::from_millis(200));
     }
 
-    /// Scroll the list of openings, down and then back up, until `id` is in view.
     fn reveal(&mut self, id: impl Into<ElementId>) {
         let id = id.into();
         for step in (0..40).map(|_| -300.).chain((0..80).map(|_| 300.)) {
@@ -130,7 +113,6 @@ impl Openings {
         panic!("{id:?} never came into view");
     }
 
-    /// Search for the Kieseritzky Gambit and open it.
     fn open_kieseritzky(&mut self) {
         self.click_label("Search openings");
         self.type_text("kieseritzky");
@@ -153,8 +135,6 @@ fn choice(line: &str) -> OpeningChoice {
     }
 }
 
-/// Every family is listed under its first move: a family's variations open and close, and
-/// another first move lists its own families instead.
 #[gpui_kit::test]
 fn the_families_are_listed_under_their_first_move(cx: &mut gpui_kit::TestAppContext) {
     let mut openings = open(cx);
@@ -172,12 +152,9 @@ fn the_families_are_listed_under_their_first_move(cx: &mut gpui_kit::TestAppCont
     openings.click(("openings-group", 1usize));
     openings.reveal("open-Slav Defense");
     assert!(!openings.visible("toggle-King's Gambit"));
-    // The browser asks nothing of the core.
     assert_eq!(openings.script.count::<calls::OpeningDescription>(), 0);
 }
 
-/// A search finds an opening; opened, its moves step back through the line, it is described
-/// and its popularity charted, and back in the browser the search is gone.
 #[gpui_kit::test]
 fn a_search_opens_a_line_that_steps_back_and_is_described(cx: &mut gpui_kit::TestAppContext) {
     let mut openings = open(cx);
@@ -190,7 +167,6 @@ fn a_search_opens_a_line_that_steps_back_and_is_described(cx: &mut gpui_kit::Tes
         openings.label(("opening-move", 8usize)).as_deref(),
         Some("Ne5")
     );
-    // The line's description and its last move's popularity, asked for its moves.
     let asked = openings.script.calls::<calls::OpeningDescription>();
     assert_eq!(
         asked.last().expect("a description asked")[0],
@@ -213,8 +189,6 @@ fn a_search_opens_a_line_that_steps_back_and_is_described(cx: &mut gpui_kit::Tes
     assert!(!openings.visible(format!("result-{KIESERITZKY}")));
 }
 
-/// A move typed that the line's position cannot take is refused with a word, and the line
-/// stays as it was.
 #[gpui_kit::test]
 fn a_typed_move_the_position_cannot_take_is_refused(cx: &mut gpui_kit::TestAppContext) {
     let mut openings = open(cx);
@@ -228,7 +202,6 @@ fn a_typed_move_the_position_cannot_take_is_refused(cx: &mut gpui_kit::TestAppCo
     );
     assert!(!openings.visible(("opening-move", 9usize)));
 
-    // One it can take goes on with the line.
     openings.click_label("Enter a chess move in SAN or UCI");
     openings.press("secondary-a");
     openings.type_text("Nf6");
@@ -239,8 +212,6 @@ fn a_typed_move_the_position_cannot_take_is_refused(cx: &mut gpui_kit::TestAppCo
     );
 }
 
-/// The openings just seen are listed under Recent, newest first, and a page made afresh lists
-/// them too; one opens again from there.
 #[gpui_kit::test]
 fn the_openings_just_seen_are_listed_and_kept(cx: &mut gpui_kit::TestAppContext) {
     let mut openings = open(cx);
@@ -258,7 +229,6 @@ fn the_openings_just_seen_are_listed_and_kept(cx: &mut gpui_kit::TestAppContext)
     });
     assert_eq!(recent, ["King's Gambit", KIESERITZKY]);
 
-    // A page made afresh, as after a restart, lists them and opens one.
     openings.remake();
     assert!(openings.visible("recent-King's Gambit"));
     openings.click(format!("recent-{KIESERITZKY}"));
@@ -268,9 +238,6 @@ fn the_openings_just_seen_are_listed_and_kept(cx: &mut gpui_kit::TestAppContext)
     );
 }
 
-/// Regression: every opening that ever passed through Recent kept its preview board for the
-/// session. Only the popular cards and the recent ones shown keep theirs, and those stay from
-/// one frame to the next.
 #[gpui_kit::test]
 fn openings_that_leave_recent_let_their_preview_go(cx: &mut gpui_kit::TestAppContext) {
     let mut openings = open(cx);
@@ -301,9 +268,6 @@ fn openings_that_leave_recent_let_their_preview_go(cx: &mut gpui_kit::TestAppCon
     assert_eq!(openings.read(|page| page.kept_previews()), shown);
 }
 
-/// Regression: a board in an opening's card was rounded on all four corners by the board's own
-/// radius, which missed the card's outline on top and curved away from its text below. A card's
-/// board takes the card picture's corners; a Recent row's small board stays rounded all round.
 #[gpui_kit::test]
 fn a_cards_board_takes_the_cards_corners(cx: &mut gpui_kit::TestAppContext) {
     let mut openings = open(cx);
@@ -330,9 +294,6 @@ fn a_cards_board_takes_the_cards_corners(cx: &mut gpui_kit::TestAppContext) {
     }
 }
 
-/// Train opens Practice on the line, from a popular card or the line shown; Train with
-/// puzzles opens Puzzles on the opening; Analyse puts the line on the analysis board. None
-/// names the other page's crate: each is a link the shell follows.
 #[gpui_kit::test]
 fn a_line_is_trained_analysed_and_drilled_with_puzzles(cx: &mut gpui_kit::TestAppContext) {
     let mut openings = open(cx);
@@ -370,9 +331,6 @@ fn a_line_is_trained_analysed_and_drilled_with_puzzles(cx: &mut gpui_kit::TestAp
     );
 }
 
-/// An open line's actions are what its buttons offer, in their order, and Quick Pick runs them
-/// as the buttons do; the browser offers none. The starting position has no name to train
-/// puzzles on.
 #[gpui_kit::test]
 fn an_open_lines_actions_are_its_buttons(cx: &mut gpui_kit::TestAppContext) {
     let mut openings = open(cx);
@@ -415,8 +373,6 @@ fn an_open_lines_actions_are_its_buttons(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
-/// A line opened from the search takes the keys at once: Escape goes back to all openings.
-/// The board turns with its button, and the sidebar's Openings is the browser again.
 #[gpui_kit::test]
 fn escape_and_the_sidebar_go_back_to_all_openings(cx: &mut gpui_kit::TestAppContext) {
     let mut openings = open(cx);
@@ -434,9 +390,6 @@ fn escape_and_the_sidebar_go_back_to_all_openings(cx: &mut gpui_kit::TestAppCont
     assert!(!openings.visible("opening-title"));
 }
 
-/// The description and the popularity come from the web: when either lookup fails the line
-/// is shown without it, and a later line is described again. With an account, a failed
-/// explorer lookup offers Try again, which asks again.
 #[gpui_kit::test]
 fn a_line_whose_lookups_fail_is_shown_without_them(cx: &mut gpui_kit::TestAppContext) {
     let mut openings = open(cx);
@@ -468,7 +421,6 @@ fn a_line_whose_lookups_fail_is_shown_without_them(cx: &mut gpui_kit::TestAppCon
     assert!(openings.visible(("opening-move", 8usize)));
     assert!(!openings.visible("description-more"));
     assert_eq!(openings.read(|page| page.popularity_months), 0);
-    // The explorer looks the position up once the moves stop coming.
     openings.wait(std::time::Duration::from_secs(1));
     assert!(openings.visible("explorer-retry"));
     let looked = openings.script.count::<calls::PositionLookup>();
@@ -476,7 +428,6 @@ fn a_line_whose_lookups_fail_is_shown_without_them(cx: &mut gpui_kit::TestAppCon
     openings.click("explorer-retry");
     assert!(openings.script.count::<calls::PositionLookup>() > looked);
 
-    // Less than a year of popularity is not charted.
     openings
         .script
         .answer::<calls::OpeningDescription>(Some(description()))
@@ -487,8 +438,6 @@ fn a_line_whose_lookups_fail_is_shown_without_them(cx: &mut gpui_kit::TestAppCon
 }
 
 impl Openings {
-    /// A page made afresh in a window of its own, as after a restart, reading the same
-    /// preferences, in the shell in place of the first.
     fn remake(&mut self) {
         self.reopen(None, OpeningsPage::new);
         self.show();

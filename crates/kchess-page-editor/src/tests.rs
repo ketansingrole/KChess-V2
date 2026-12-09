@@ -1,9 +1,3 @@
-//! The board editor over a scripted core, in a shell holding only it: pieces placed, moved and
-//! cleared, the side to move, castling and en passant, a FEN typed and copied, Set the board's
-//! positions, Undo and Redo, a position no game can start from refused, a picture's position
-//! checked and turned around, and Analyse, Play Stockfish and Play a friend here as the analysis
-//! board's open and the links they are.
-
 use gpui_kit::KeyBinding;
 use gpui_kit::component::input::{Redo, Undo};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
@@ -18,7 +12,6 @@ use super::{Action, EditorPage};
 const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const EMPTY_FEN: &str = "8/8/8/8/8/8/8/8 w - - 0 1";
 
-/// The page as its tests drive it (`PageWindow`), and the analysis board it sends positions to.
 struct Editor {
     driver: PageWindow<EditorPage>,
     board: RecordingBoard,
@@ -38,8 +31,6 @@ impl std::ops::DerefMut for Editor {
     }
 }
 
-/// The page in a window of its own, in a shell holding only it, over a scripted core, with Undo
-/// and Redo on their keys as the app's menu binds them.
 fn open(cx: &mut gpui_kit::TestAppContext) -> Editor {
     let (mut app, script) = Started::scripted(cx);
     let board = app.with_window(|_, cx| {
@@ -62,12 +53,10 @@ fn open(cx: &mut gpui_kit::TestAppContext) -> Editor {
 }
 
 impl Editor {
-    /// What the banner over the panel says, if it shows.
     fn status(&mut self) -> Option<String> {
         self.label("status-banner")
     }
 
-    /// The FEN box holds `expected`, and the page's position is it.
     fn wait_for_fen(&mut self, expected: &str) {
         let shown = self.drawn(|window, _| {
             window
@@ -78,7 +67,6 @@ impl Editor {
         assert_eq!(self.read(|page| page.fen()), expected);
     }
 
-    /// Type `fen` over what the FEN box holds, and press Enter.
     fn type_fen(&mut self, fen: &str) {
         self.click_label("FEN");
         self.press("secondary-a");
@@ -86,7 +74,6 @@ impl Editor {
         self.press("enter");
     }
 
-    /// Set the board to the position Set the board names `name`, found by searching for it.
     fn set_board(&mut self, name: &str) {
         self.click_label("Set the board");
         self.type_text(name);
@@ -108,8 +95,6 @@ const ALL_ACTIONS: [Action; 7] = [
     Action::PlayFriend,
 ];
 
-/// The editor opens on the standard start: a legal position, White to move, every castling right
-/// ticked, nothing to warn of and no en passant to choose.
 #[gpui_kit::test]
 fn the_editor_starts_from_the_standard_position(cx: &mut gpui_kit::TestAppContext) {
     let mut editor = open(cx);
@@ -127,8 +112,6 @@ fn the_editor_starts_from_the_standard_position(cx: &mut gpui_kit::TestAppContex
     assert_eq!(editor.read_with(|page, cx| page.actions(cx)), ALL_ACTIONS);
 }
 
-/// Pieces chosen from the spare rows are put on the squares clicked; the bin takes them off, a
-/// dragged piece moves, and Clear board and Starting position set the board as they say.
 #[gpui_kit::test]
 fn pieces_are_placed_moved_and_cleared(cx: &mut gpui_kit::TestAppContext) {
     let mut editor = open(cx);
@@ -161,7 +144,6 @@ fn pieces_are_placed_moved_and_cleared(cx: &mut gpui_kit::TestAppContext) {
     editor.wait_for_fen(START_FEN);
 }
 
-/// A spare piece is a button a screen reader names, chosen as the tools beside it are.
 #[gpui_kit::test]
 fn a_spare_piece_is_a_named_button_that_is_chosen(cx: &mut gpui_kit::TestAppContext) {
     let mut editor = open(cx);
@@ -175,8 +157,6 @@ fn a_spare_piece_is_a_named_button_that_is_chosen(cx: &mut gpui_kit::TestAppCont
     assert_eq!(editor.selected("move-pieces-White"), Some(false));
 }
 
-/// The side to move and the castling rights are the FEN's; a right needs its king and rook at
-/// home.
 #[gpui_kit::test]
 fn the_side_to_move_and_castling_rights_show_in_the_fen(cx: &mut gpui_kit::TestAppContext) {
     let mut editor = open(cx);
@@ -193,14 +173,11 @@ fn the_side_to_move_and_castling_rights_show_in_the_fen(cx: &mut gpui_kit::TestA
     assert_eq!(editor.checked("castling-K"), Some(false));
 }
 
-/// A pasted Chess960 position keeps its castling; a king moved off e1 in a standard one loses
-/// White's, rather than castling Chess960-style from d1.
 #[gpui_kit::test]
 fn chess960_castling_is_kept_and_a_moved_king_drops_its_own(cx: &mut gpui_kit::TestAppContext) {
     let mut editor = open(cx);
     editor.drag_square("e1", "d1", true);
     editor.wait_for_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBK1BNR w kq - 0 1");
-    // Castling from d1 is allowed in Chess960, and offered, but not ticked for you.
     assert!(editor.enabled("castling-Q"));
     assert_eq!(editor.checked("castling-Q"), Some(false));
 
@@ -216,8 +193,6 @@ fn chess960_castling_is_kept_and_a_moved_king_drops_its_own(cx: &mut gpui_kit::T
     assert_eq!(editor.status(), None, "a legal position has no banner");
 }
 
-/// A pawn that has just stepped two squares can be taken en passant: a FEN's square is kept and
-/// chosen, the choice offers None too, and the other side to move has no such square.
 #[gpui_kit::test]
 fn an_en_passant_square_is_kept_and_chosen(cx: &mut gpui_kit::TestAppContext) {
     let mut editor = open(cx);
@@ -235,15 +210,12 @@ fn an_en_passant_square_is_kept_and_chosen(cx: &mut gpui_kit::TestAppContext) {
     editor.press("enter");
     editor.wait_for_fen(passed);
 
-    // Black to move: no white pawn has just stepped two squares.
     editor.click(("editor-turn", 1usize));
     editor.wait_for_fen("rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
     assert!(editor.read(|page| page.ep_squares.is_empty()));
     assert!(editor.drawn(|window, _| window.try_find_by_label("En passant").is_none()));
 }
 
-/// A FEN typed sets the board, its side to move with it; text that is no FEN is refused with a
-/// word and changes nothing. Copy FEN puts the position on the clipboard.
 #[gpui_kit::test]
 fn a_typed_fen_sets_the_board_and_the_fen_is_copied(cx: &mut gpui_kit::TestAppContext) {
     let mut editor = open(cx);
@@ -270,12 +242,9 @@ fn a_typed_fen_sets_the_board_and_the_fen_is_copied(cx: &mut gpui_kit::TestAppCo
     assert_eq!(copied.as_deref(), Some(ending));
 }
 
-/// A position no game can start from says why, and nothing analyses or plays it: not its
-/// buttons, not Quick Pick, whose actions leave them out until it is legal again.
 #[gpui_kit::test]
 fn an_illegal_position_is_refused(cx: &mut gpui_kit::TestAppContext) {
     let mut editor = open(cx);
-    // Seventeen pieces to a side is more than Stockfish will take.
     let crowded = "rnbqkbnr/pppppppp/8/8/3q4/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     editor.type_fen(crowded);
     editor.wait_for_fen(crowded);
@@ -293,7 +262,6 @@ fn an_illegal_position_is_refused(cx: &mut gpui_kit::TestAppContext) {
     assert!(editor.board.opened().is_empty());
     assert!(editor.opened().is_empty(), "{:?}", editor.opened());
 
-    // No kings at all.
     editor.act(Action::ClearBoard);
     assert_eq!(editor.status().as_deref(), Some("Not a legal position yet"));
     editor.act(Action::StartPosition);
@@ -301,9 +269,6 @@ fn an_illegal_position_is_refused(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(editor.read_with(|page, cx| page.actions(cx)), ALL_ACTIONS);
 }
 
-/// Analyse opens the position on the analysis board, facing as the editor does; Play Stockfish
-/// and Play a friend here follow links to their pages with the position. None names the other
-/// page's crate. Quick Pick runs the same.
 #[gpui_kit::test]
 fn the_position_is_analysed_and_played_through_links(cx: &mut gpui_kit::TestAppContext) {
     let mut editor = open(cx);
@@ -334,14 +299,10 @@ fn the_position_is_analysed_and_played_through_links(cx: &mut gpui_kit::TestAppC
     assert_eq!(editor.opened(), links);
 }
 
-/// A position set up in another variant is played in that variant: Horde's start, which has no
-/// white king, goes to Stockfish and over the board as a Horde game. A pasted Crazyhouse FEN
-/// brings its variant and keeps its pockets.
 #[gpui_kit::test]
 fn a_variant_position_is_played_in_its_variant(cx: &mut gpui_kit::TestAppContext) {
     let mut editor = open(cx);
     editor.click_label("Choose a variant");
-    // Horde is sixth after standard chess.
     for _ in 0..6 {
         editor.press("down");
     }
@@ -366,7 +327,6 @@ fn a_variant_position_is_played_in_its_variant(cx: &mut gpui_kit::TestAppContext
     );
 
     editor.type_fen("rnb1kbnr/ppp1pppp/8/q7/8/2N5/PPPP1PPP/R1BQKBNR[Pp] w KQkq - 2 4");
-    // The editor starts the move counters again, as for any position.
     editor.wait_for_fen("rnb1kbnr/ppp1pppp/8/q7/8/2N5/PPPP1PPP/R1BQKBNR[Pp] w KQkq - 0 1");
     assert_eq!(editor.status(), None, "a legal position has no banner");
     assert_eq!(
@@ -375,7 +335,6 @@ fn a_variant_position_is_played_in_its_variant(cx: &mut gpui_kit::TestAppContext
     );
 }
 
-/// A link into the editor sets its position up, facing as asked.
 #[gpui_kit::test]
 fn a_link_sets_up_its_position(cx: &mut gpui_kit::TestAppContext) {
     let mut editor = open(cx);
@@ -398,9 +357,6 @@ fn a_link_sets_up_its_position(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
-/// Set the board sets up an opening as the Openings page lists it and an endgame Practice
-/// drills, side to move and castling with them, and shows no choice after: the same one sets the
-/// edited board up again.
 #[gpui_kit::test]
 fn set_the_board_sets_up_an_opening_and_an_endgame(cx: &mut gpui_kit::TestAppContext) {
     let mut editor = open(cx);
@@ -412,7 +368,6 @@ fn set_the_board_sets_up_an_opening_and_an_endgame(cx: &mut gpui_kit::TestAppCon
     const LUCENA: &str = "1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1";
     editor.set_board("Lucena");
     editor.wait_for_fen(LUCENA);
-    // The choice is not left showing once the board is set: it would name the board after edits.
     let shown = editor.drawn(|window, _| {
         window
             .try_find_by_label("Set the board")
@@ -421,7 +376,6 @@ fn set_the_board_sets_up_an_opening_and_an_endgame(cx: &mut gpui_kit::TestAppCon
     assert_eq!(shown.as_deref(), Some("Set the board"));
     assert_eq!(editor.selected(("editor-turn", 0usize)), Some(true));
     assert_eq!(editor.checked("castling-K"), Some(false));
-    // Edited, the same endgame is set up again from the start.
     editor.click("remove-pieces-White");
     editor.click_square("b7", true);
     editor.wait_for_fen("1K1k4/8/8/8/8/8/r7/2R5 w - - 0 1");
@@ -429,8 +383,6 @@ fn set_the_board_sets_up_an_opening_and_an_endgame(cx: &mut gpui_kit::TestAppCon
     editor.wait_for_fen(LUCENA);
 }
 
-/// ⌘Z takes back the editor's changes one by one, and ⇧⌘Z redoes them; a new change drops
-/// what was undone.
 #[gpui_kit::test]
 fn the_editor_undoes_and_redoes_its_changes(cx: &mut gpui_kit::TestAppContext) {
     let mut editor = open(cx);
@@ -438,18 +390,15 @@ fn the_editor_undoes_and_redoes_its_changes(cx: &mut gpui_kit::TestAppContext) {
     editor.wait_for_fen(EMPTY_FEN);
     editor.click(("editor-turn", 1usize));
     editor.wait_for_fen("8/8/8/8/8/8/8/8 b - - 0 1");
-    // The keys reach the page outside the FEN box, which takes them for its own text.
     editor.click("move-pieces-White");
     editor.press("secondary-z");
     editor.wait_for_fen(EMPTY_FEN);
     editor.press("secondary-z");
     editor.wait_for_fen(START_FEN);
-    // Nothing more to undo: the start stays.
     editor.press("secondary-z");
     editor.wait_for_fen(START_FEN);
     editor.press("shift-secondary-z");
     editor.wait_for_fen(EMPTY_FEN);
-    // A new change drops what was undone.
     editor.act(Action::StartPosition);
     editor.wait_for_fen(START_FEN);
     editor.press("shift-secondary-z");
@@ -458,8 +407,6 @@ fn the_editor_undoes_and_redoes_its_changes(cx: &mut gpui_kit::TestAppContext) {
     editor.wait_for_fen(EMPTY_FEN);
 }
 
-/// A picture's position opens the editor on it; the squares it was read with little certainty
-/// are ringed with one line saying so, until a piece is put on each or the board is set up again.
 #[gpui_kit::test]
 fn the_squares_to_check_are_marked_until_changed(cx: &mut gpui_kit::TestAppContext) {
     let mut editor = open(cx);
@@ -475,7 +422,6 @@ fn the_squares_to_check_are_marked_until_changed(cx: &mut gpui_kit::TestAppConte
     editor.wait_for_fen("4k3/8/8/8/4P3/8/8/4K3 w - - 0 1");
     assert_eq!(editor.opened(), ["Editor"]);
     assert!(editor.visible("editor-marked"));
-    // A piece put on a marked square has been checked.
     editor.click("spare-White-Queen");
     editor.click_square("a3", true);
     editor.wait_for_fen("4k3/8/8/8/4P3/Q7/8/4K3 w - - 0 1");
@@ -486,9 +432,6 @@ fn the_squares_to_check_are_marked_until_changed(cx: &mut gpui_kit::TestAppConte
     assert!(!editor.visible("editor-marked"));
 }
 
-/// A picture read from White's side that was drawn from Black's: one click puts every piece on
-/// the opposite square and turns the board, the rings moving with their pieces, and back again.
-/// Another position set up is no picture's, so the choice goes.
 #[gpui_kit::test]
 fn a_picture_read_from_the_wrong_side_is_turned_around(cx: &mut gpui_kit::TestAppContext) {
     let mut editor = open(cx);
