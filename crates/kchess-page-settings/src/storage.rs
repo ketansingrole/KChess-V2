@@ -676,10 +676,12 @@ mod tests {
     /// background in both modes, for people who need more than the other themes give.
     #[test]
     fn high_contrast_meets_aaa() {
-        for (theme, palette) in palettes()
+        let modes: Vec<_> = palettes()
             .into_iter()
             .filter(|(theme, _)| theme.starts_with("high-contrast,"))
-        {
+            .collect();
+        assert_eq!(modes.len(), 2, "light and dark");
+        for (theme, palette) in modes {
             for (part, color) in [("text", palette.text), ("muted text", palette.text_muted)] {
                 let contrast = rgb(color).contrast(rgb(palette.bg));
                 assert!(contrast >= 7., "{theme}: {part} {contrast:.2}:1");
