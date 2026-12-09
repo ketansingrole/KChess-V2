@@ -1,7 +1,7 @@
 //! Settings → Storage's accounts and housekeeping: what KChess downloaded from Lichess for each
 //! account and keeps on this computer, clearing the local scores, and the diagnostics export.
 
-use gpui_kit::component::button::{Button, ButtonVariant};
+use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -16,6 +16,8 @@ use crate::core::AppCore;
 use crate::theme::Palette;
 use crate::widgets::{self, Look, format_bytes, format_count};
 use kchess_ui::icon;
+
+const DELETE_ALL_DATA: &str = "This signs your accounts out on Lichess and ChatGPT, removes KChess's key from your system's keychain, and deletes your games, databases, studies, puzzle scores, settings and voice history from this computer as KChess quits. It cannot be undone.";
 
 /// One account's line: what it keeps here and what it downloaded.
 #[derive(Clone, Debug, PartialEq)]
@@ -223,6 +225,45 @@ impl SettingsPage {
                 this.update(cx, |this, cx| this.clear_runs(cx)).ok();
             },
         );
+    }
+
+    fn ask_delete_all_data(window: &mut Window, cx: &mut App) {
+        crate::widgets::confirm_danger(
+            window,
+            cx,
+            "Delete all of KChess's data?",
+            DELETE_ALL_DATA,
+            "Delete all data",
+            Self::delete_all_data,
+        );
+    }
+
+    fn delete_all_data(window: &mut Window, cx: &mut App) {
+        let deleting = cx.global::<AppCore>().request(calls::DeleteAllData {});
+        window
+            .spawn(cx, async move |cx| {
+                let deleted = deleting.await;
+                cx.update(|window, cx| match deleted {
+                    Ok(()) => {
+                        window.push_notice(
+                            kchess_ui::notice::Notice::warning(
+                                "KChess quits now to finish deleting your data",
+                            )
+                            .title("Data deleted"),
+                            cx,
+                        );
+                        crate::host::quit(cx);
+                    }
+                    Err(cause) => kchess_ui_app::notifications::error(
+                        Some("Could not delete all data"),
+                        crate::loading::failure("privacy", &cause),
+                        window,
+                        cx,
+                    ),
+                })
+                .ok();
+            })
+            .detach();
     }
 
     fn clear_runs(&mut self, cx: &mut Context<Self>) {
@@ -490,6 +531,22 @@ impl SettingsPage {
                                 }),
                             ),
                     ),
+                None,
+                palette,
+            )
+            .row(
+                "Delete all data",
+                Some(
+                    "Signs out of Lichess and ChatGPT, removes KChess's key from the keychain and deletes everything here".into(),
+                ),
+                h_flex().child(
+                    Button::new("data-delete-all")
+                        .outline()
+                        .danger()
+                        .icon(icon("trash-2"))
+                        .label("Delete all data")
+                        .on_click(|_, window, cx| Self::ask_delete_all_data(window, cx)),
+                ),
                 None,
                 palette,
             )

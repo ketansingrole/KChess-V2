@@ -2,10 +2,11 @@
 
 use std::sync::Arc;
 
-use kchess_contracts::core_api::SystemApi;
+use kchess_contracts::core_api::{AiApi as _, SystemApi};
 use kchess_contracts::types::{CustomThemeReport, UsageReport};
 
 use crate::core::Core;
+use crate::host::Level;
 use kchess_contracts::error::{CoreError, Result};
 
 impl SystemApi for Core {
@@ -53,6 +54,31 @@ impl SystemApi for Core {
 
     async fn reset_usage(&self) -> Result<()> {
         self.usage.reset().await
+    }
+
+    async fn delete_all_data(&self) -> Result<()> {
+        self.claim.ask_to_erase()?;
+        if let Err(cause) = self.sign_out(None).await {
+            self.host.log(
+                Level::Warn,
+                "privacy",
+                &format!(
+                    "Signing out before deleting all data failed: {}",
+                    cause.message
+                ),
+            );
+        }
+        if let Err(cause) = self.ai_disconnect().await {
+            self.host.log(
+                Level::Warn,
+                "privacy",
+                &format!(
+                    "Disconnecting ChatGPT before deleting all data failed: {}",
+                    cause.message
+                ),
+            );
+        }
+        self.capabilities.forget_credentials().await
     }
 
     async fn custom_themes(&self) -> Result<CustomThemeReport> {

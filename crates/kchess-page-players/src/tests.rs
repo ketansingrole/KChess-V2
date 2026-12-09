@@ -167,7 +167,6 @@ fn script_core(script: &Script, kid: &Arc<AtomicBool>) {
             rating_history: None,
             profile_fetched_at: None,
         })
-        .answer::<calls::AccountEmail>(Reply::Done(String::new()))
         .answer::<calls::LoginChecks>(Vec::new())
         .on::<calls::AccountKid>(move |_| Ok(Reply::Done(kid.load(Ordering::SeqCst))))
         .answer::<calls::SetViewPreference>(())

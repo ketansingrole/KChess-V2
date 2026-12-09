@@ -1,4 +1,4 @@
-//! The login checks, and what Lichess says of each connected account: its email and kid mode.
+//! The login checks, and what Lichess says of each connected account: its kid mode.
 
 use gpui_kit::{App, Context, Window};
 use kchess_contracts::calls;
@@ -70,7 +70,7 @@ impl Accounts {
             .map_or_else(|| Epoch::default().current(), Epoch::current)
     }
 
-    /// Reads each connected account's email address and kid mode. A failure or a login without
+    /// Reads each connected account's kid mode. A failure or a login without
     /// the permission leaves it unknown and is logged. Only while `turn` is the latest check; the
     /// kid mode only while no write to it was sent since, which says what it is.
     fn read_details(&mut self, turn: Turn, cx: &mut Context<Self>) {
@@ -98,18 +98,12 @@ impl Accounts {
         for username in usernames {
             self.details_asked.insert(username.to_lowercase());
             let kid_write = self.kid_write(&username);
-            let core = cx.global::<AppCore>();
-            let email = core.lookup(calls::AccountEmail {
-                account: Username(username.clone()),
-            });
-            let kid = core.lookup(calls::AccountKid {
+            let kid = cx.global::<AppCore>().lookup(calls::AccountKid {
                 account: Username(username.clone()),
             });
             let task = cx.spawn(async move |this, cx| {
-                let (email, kid) = futures::join!(email, kid);
                 let mut details = AccountDetails {
-                    email: done(email).filter(|email: &String| !email.is_empty()),
-                    kid: done(kid),
+                    kid: done(kid.await),
                 };
                 this.update(cx, |this, cx| {
                     if this.login_reads.is_current(turn) {
@@ -250,7 +244,6 @@ mod tests {
             crate::scripted::start(cx)
         });
         script
-            .answer::<calls::AccountEmail>(Reply::Done("player@example.org".into()))
             .answer::<calls::AccountKid>(Reply::Done(false))
             .answer::<calls::SetAccountKid>(Reply::Done(true))
             .answer::<calls::LoginChecks>(Vec::new());
@@ -266,7 +259,6 @@ mod tests {
         accounts.read_with(cx, |accounts, _| {
             let details = accounts.details("player");
             assert_eq!(details.kid, Some(true));
-            assert_eq!(details.email.as_deref(), Some("player@example.org"));
         });
     }
 

@@ -61,19 +61,21 @@ pub fn broadcast_summaries(entries: &[Value], section: BroadcastSection) -> Vec<
         .collect()
 }
 
-/// The hosts Lichess serves its pictures from: `image.lichess.org`, and the older
-/// `image.lichess1.org`, which now sends there. Only these covers are kept; the listing named
-/// the first since 2026, so keeping only the second dropped every cover.
-const IMAGE_HOSTS: [&str; 2] = ["image.lichess.org", "image.lichess1.org"];
+const IMAGE_HOSTS: [crate::sources::Source; 2] = [
+    crate::sources::LICHESS_IMAGES,
+    crate::sources::LICHESS_IMAGES_OLD,
+];
 
 /// Whether `url` is an https address on one of Lichess's picture hosts.
 fn lichess_image(url: &str) -> bool {
     reqwest::Url::parse(url).is_ok_and(|url| {
         url.scheme() == "https"
             && url.port().is_none()
-            && url
-                .host_str()
-                .is_some_and(|host| IMAGE_HOSTS.contains(&host))
+            && url.host_str().is_some_and(|host| {
+                IMAGE_HOSTS
+                    .iter()
+                    .any(|source| crate::sources::host_of(source.url) == host)
+            })
     })
 }
 

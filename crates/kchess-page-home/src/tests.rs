@@ -132,7 +132,6 @@ fn lichess_activity(script: &Script, games: Vec<LichessGame>) {
 fn signed_in(script: &Script) {
     script
         .answer::<calls::LoadData>(app_data(&[("alice", true)]))
-        .answer::<calls::AccountEmail>(kchess_contracts::types::Reply::Done(String::new()))
         .answer::<calls::AccountKid>(kchess_contracts::types::Reply::Done(false));
 }
 
@@ -606,7 +605,6 @@ fn connecting_lichess_shows_the_accounts_activity(cx: &mut gpui_kit::TestAppCont
                 username: "alice".into(),
             })
             .answer::<calls::SyncGames>(app_data(&[("alice", true)]))
-            .answer::<calls::AccountEmail>(kchess_contracts::types::Reply::Done(String::new()))
             .answer::<calls::AccountKid>(kchess_contracts::types::Reply::Done(false));
     });
     assert!(home.read(|page| page.activity().is_none()));
@@ -788,7 +786,6 @@ fn the_activity_follows_the_account_chosen_to_play(cx: &mut gpui_kit::TestAppCon
     let mut home = open(cx, Vec::new(), |script| {
         script
             .answer::<calls::LoadData>(app_data(&[("alice", true), ("bob", true)]))
-            .answer::<calls::AccountEmail>(kchess_contracts::types::Reply::Done(String::new()))
             .answer::<calls::AccountKid>(kchess_contracts::types::Reply::Done(false));
         lichess_activity(script, Vec::new());
     });

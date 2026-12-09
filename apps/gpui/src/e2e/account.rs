@@ -1,9 +1,9 @@
-//! Settings → My accounts and what Lichess says of the account itself: its email address, kid
+//! Settings → My accounts and what Lichess says of the account itself: its kid
 //! mode switched on Lichess, and its Lichess settings used in KChess once the changes are seen.
 //! Each test reads what the app asked `fake_lichess`.
 
 use super::Harness;
-use super::fake_lichess::{self, ACCOUNT_EMAIL};
+use super::fake_lichess;
 use serde_json::json;
 
 /// Waits until a write starting with `start` reached Lichess.
@@ -35,19 +35,17 @@ fn signing_in_ends_with_the_sign_ins_sync_over(cx: &mut gpui_kit::TestAppContext
     assert!(!working, "the sign-in's sync still runs");
 }
 
-/// The account's row shows its email address, and its kid mode switch turns kid mode on on
-/// Lichess.
+/// The account's kid mode switch turns kid mode on on Lichess.
 #[gpui_kit::test]
-fn the_account_row_shows_its_email_and_switches_kid_mode(cx: &mut gpui_kit::TestAppContext) {
+fn the_account_row_switches_kid_mode(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, lichess) = Harness::signed_in(cx, false);
     app.open_settings("Accounts");
-    app.wait_for("the account's email address", |_, cx| {
+    app.wait_for("the account's kid mode", |_, cx| {
         crate::accounts::handle(cx)
             .read(cx)
             .details("Tester")
-            .email
-            .as_deref()
-            == Some(ACCOUNT_EMAIL)
+            .kid
+            .is_some()
     });
     assert_eq!(app.find("account-kid-Tester").checked(), Some(false));
     click(&mut app, "account-kid-Tester");

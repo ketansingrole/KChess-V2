@@ -1225,8 +1225,8 @@ async fn a_reset_ends_the_login_and_forgets_the_profiles_in_memory() {
 /// `loginChecks` asks Lichess about every stored login at once and names what each lacks.
 #[tokio::test]
 async fn login_checks_name_the_permissions_each_login_lacks() {
-    use kchess_core_lichess::lichess::oauth::OAUTH_SCOPES;
-    let every = OAUTH_SCOPES.join(",");
+    use kchess_core_lichess::lichess::oauth::{SIGN_IN_SCOPES, every_scope};
+    let every = every_scope().join(",");
     let fixture = serve(move |request| {
         assert_eq!(request.path(), "/api/token/test");
         assert_eq!(request.body, "lip_alice,lip_bob,lip_gone");
@@ -1262,8 +1262,9 @@ async fn login_checks_name_the_permissions_each_login_lacks() {
     let names: Vec<&str> = checks.iter().map(|check| check.username.as_str()).collect();
     assert_eq!(names, ["Bob", "Carol"]);
     assert!(!checks[0].missing.contains(&"board:play".to_string()));
-    assert!(checks[0].missing.contains(&"team:lead".to_string()));
-    assert_eq!(checks[1].missing.len(), OAUTH_SCOPES.len());
+    assert!(checks[0].missing.contains(&"puzzle:read".to_string()));
+    assert!(!checks[0].missing.contains(&"team:lead".to_string()));
+    assert_eq!(checks[1].missing.len(), SIGN_IN_SCOPES.len());
     assert_eq!(fixture.requests().len(), 1);
     assert!(!host.logged().contains("lip_"), "a login was logged");
 }

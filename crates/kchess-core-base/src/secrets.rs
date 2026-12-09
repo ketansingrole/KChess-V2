@@ -47,6 +47,7 @@ pub(crate) trait KeyStore: Send + Sync {
     fn read(&self) -> Result<Option<String>>;
     /// Store the key, replacing any other.
     fn write(&self, key: &str) -> Result<()>;
+    fn remove(&self) -> Result<()>;
 }
 
 /// A profile's credential sealing.
@@ -117,6 +118,11 @@ impl Credentials {
                 CoreError::new("A saved credential could not be read. Reconnect your account.")
             })?;
         String::from_utf8(plain).map_err(|_| invalid())
+    }
+
+    pub fn forget(&self) -> Result<()> {
+        *crate::tasks::lock(&self.key) = None;
+        self.keys.remove()
     }
 
     fn key(&self, create: bool) -> Result<[u8; 32]> {
@@ -243,6 +249,18 @@ impl KeyStore for SystemKeys {
             .set_password(key)
             .map_err(|_| CoreError::new(UNAVAILABLE))
     }
+
+    fn remove(&self) -> Result<()> {
+        let Some(account) = self.account(false)? else {
+            return Ok(());
+        };
+        match Self::entry(&account)?.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(_) => Err(CoreError::new(
+                "Could not remove KChess's key from the system keychain. Unlock it and try again.",
+            )),
+        }
+    }
 }
 
 /// The key in a profile file, for automated runs only (`Config::test`).
@@ -259,6 +277,17 @@ impl KeyStore for FileKeys {
 
     fn write(&self, key: &str) -> Result<()> {
         write_private(&self.0, key)
+    }
+
+    fn remove(&self) -> Result<()> {
+        match std::fs::remove_file(&self.0) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(CoreError::caused_by(
+                "Could not read or save the credential key.",
+                e,
+            )),
+        }
     }
 }
 
@@ -291,6 +320,33 @@ mod tests {
             }
             Ok(())
         }
+        fn remove(&self) -> Result<()> {
+            *self.key.lock().unwrap() = None;
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_forgotten_key_leaves_no_token_readable_and_is_gone_from_the_store() {
+        let memory = Arc::new(Memory::default());
+        let credentials = Credentials::new(Box::new(Arc::clone(&memory)));
+        let sealed = credentials.seal("lip_token").unwrap();
+        credentials.forget().unwrap();
+        assert_eq!(*memory.key.lock().unwrap(), None);
+        assert!(credentials.open(&sealed).is_err());
+        credentials.forget().unwrap();
+    }
+
+    #[test]
+    fn a_forgotten_test_key_file_is_removed() {
+        let dir = std::env::temp_dir().join(format!("kchess-forget-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let credentials = Credentials::for_profile(&dir, true);
+        credentials.seal("lip_token").unwrap();
+        assert!(dir.join(TEST_KEY_FILE).exists());
+        credentials.forget().unwrap();
+        assert!(!dir.join(TEST_KEY_FILE).exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

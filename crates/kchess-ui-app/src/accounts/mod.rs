@@ -39,13 +39,13 @@ pub struct Accounts {
     /// `loginChecks`: the connected accounts whose login lacks a permission KChess asks for now.
     /// Read once at start and after each connect, since it asks Lichess.
     pub login_checks: Vec<LoginCheck>,
-    /// Each connected account's email address and kid mode, as Lichess last answered: read with
+    /// Each connected account's kid mode, as Lichess last answered: read with
     /// the login checks, so a login without the permission leaves them unknown.
     details: HashMap<String, AccountDetails>,
     /// The connected accounts, in lower case, whose details were asked for since the last login
     /// check: one known only once the accounts are read (at start, before the first read had
     /// answered) is asked for then. The check at start found no account yet, so no account's kid
-    /// mode or email was ever read until another was connected.
+    /// mode was ever read until another was connected.
     details_asked: std::collections::HashSet<String>,
     /// An account action runs: connecting, following, importing, signing out or removing.
     pub busy: bool,
@@ -72,7 +72,6 @@ pub struct Accounts {
 /// What Lichess says of a connected account itself.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AccountDetails {
-    pub email: Option<String>,
     pub kid: Option<bool>,
 }
 

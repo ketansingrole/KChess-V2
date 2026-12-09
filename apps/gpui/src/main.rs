@@ -172,6 +172,8 @@ fn start_models(profile: startup::Profile, cx: &mut App) {
             can_check: updates::view::can_check,
         }),
         follow: Some(updates::view::follow_settings),
+        open_privacy: Some(|window, cx| help::open(Some("privacy"), window, cx)),
+        quit: Some(|cx| cx.dispatch_action(&menu::Quit)),
     });
     // A player's name opens their profile on the Players page, a FIDE id their FIDE card.
     cx.set_global(player_search::OpenPlayer(pages::players::open_player));

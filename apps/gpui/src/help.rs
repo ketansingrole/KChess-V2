@@ -126,6 +126,15 @@ pub(crate) const ARTICLES: &[Article] = &[
         text: include_str!("../help/accounts-and-privacy.md"),
     },
     Article {
+        key: "privacy",
+        icon: "eye-off",
+        keywords: "privacy data sent hosts addresses delete keychain permissions openai chatgpt",
+        text: concat!(
+            include_str!("../help/privacy.md"),
+            include_str!("../help/privacy-hosts.md")
+        ),
+    },
+    Article {
         key: "report-a-problem",
         icon: "file-text",
         keywords: "bug issue crash log diagnostics support",
@@ -278,5 +287,17 @@ mod tests {
             );
         }
         assert!((12..=16).contains(&ARTICLES.len()));
+    }
+
+    #[test]
+    fn the_privacy_policy_names_where_kchess_connects() {
+        let privacy = ARTICLES
+            .iter()
+            .find(|article| article.key == "privacy")
+            .expect("the privacy policy");
+        assert_eq!(privacy.title(), "Privacy");
+        for host in ["**lichess.org**", "**api.chess.com**", "**api.openai.com**"] {
+            assert!(privacy.text.contains(host), "{host}");
+        }
     }
 }

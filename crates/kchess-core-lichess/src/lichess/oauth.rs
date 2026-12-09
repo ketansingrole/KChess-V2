@@ -22,32 +22,6 @@ use kchess_contracts::types::{LichessServer, LoginCheck, UsageKind};
 /// The OAuth client id KChess sends to Lichess.
 pub(crate) const OAUTH_CLIENT_ID: &str = "kchess-desktop";
 
-/// Permissions asked for at login. Accounts connected before one was added are asked to
-/// reconnect: Settings lists them up front (`loginChecks`), and a feature that needs it asks the
-/// first time it is used.
-pub const OAUTH_SCOPES: [&str; 20] = [
-    "board:play",
-    "challenge:bulk",
-    "challenge:read",
-    "challenge:write",
-    "email:read",
-    "engine:read",
-    "engine:write",
-    "follow:read",
-    "follow:write",
-    "msg:write",
-    "preference:read",
-    "preference:write",
-    "puzzle:read",
-    "puzzle:write",
-    "study:read",
-    "study:write",
-    "team:lead",
-    "team:read",
-    "team:write",
-    "tournament:write",
-];
-
 /// How long the browser has to come back to the callback (`Lichess login timed out.`).
 pub(crate) const CALLBACK_TIMEOUT: Duration = Duration::from_secs(300);
 /// How long a connection may take to send its request line before it is dropped.
@@ -90,6 +64,7 @@ pub(crate) fn authorize_url(
     redirect: &str,
     challenge: &str,
     state: &str,
+    scopes: &[&str],
 ) -> CoreResult<String> {
     let mut url = reqwest::Url::parse(&format!("{base}/oauth"))
         .map_err(|cause| CoreError::caused_by("Invalid Lichess URL.", cause))?;
@@ -97,7 +72,7 @@ pub(crate) fn authorize_url(
         .append_pair("response_type", "code")
         .append_pair("client_id", OAUTH_CLIENT_ID)
         .append_pair("redirect_uri", redirect)
-        .append_pair("scope", &OAUTH_SCOPES.join(" "))
+        .append_pair("scope", &scopes.join(" "))
         .append_pair("code_challenge_method", "S256")
         .append_pair("code_challenge", challenge)
         .append_pair("state", state);
@@ -105,7 +80,9 @@ pub(crate) fn authorize_url(
 }
 
 mod page;
+pub mod scopes;
 pub use page::{callback_page, connection_page, look};
+pub use scopes::{FEATURE_SCOPES, SIGN_IN_SCOPES, every_scope};
 
 /// A callback request's target, parsed: its path and first value of `state` and `code`.
 pub struct Callback {
@@ -342,7 +319,14 @@ impl Lichess {
             .map_err(|cause| CoreError::caused_by("Could not start the Lichess sign-in.", cause))?
             .port();
         let redirect = format!("http://127.0.0.1:{port}/callback");
-        let url = authorize_url(self.client().base(), &redirect, &pkce.challenge, &state)?;
+        let scopes = self.scopes_to_ask().await;
+        let url = authorize_url(
+            self.client().base(),
+            &redirect,
+            &pkce.challenge,
+            &state,
+            &scopes,
+        )?;
         let noop = || {};
         let on_return: &(dyn Fn() + Sync) = on_return.unwrap_or(&noop);
         let cancel = self.lifetime().clone();
@@ -426,11 +410,19 @@ impl Lichess {
         Ok(answer.server)
     }
 
-    /// The connected accounts whose stored login lacks one of [`OAUTH_SCOPES`], asked of
-    /// Lichess in one `POST /api/token/test`. A login Lichess no longer knows misses every one.
-    /// Accounts without a readable login are left out: their own requests already ask to
-    /// reconnect.
     pub async fn login_checks(&self) -> CoreResult<Vec<LoginCheck>> {
+        Ok(self
+            .granted_scopes()
+            .await?
+            .into_iter()
+            .filter_map(|(username, granted)| {
+                let missing = scopes::missing_sign_in_scopes(granted.as_deref());
+                (!missing.is_empty()).then_some(LoginCheck { username, missing })
+            })
+            .collect())
+    }
+
+    async fn granted_scopes(&self) -> CoreResult<Vec<(String, Option<String>)>> {
         let mut logins = Vec::new();
         for account in self.connected_accounts().await? {
             if let Ok(Some(token)) = self.stored_login(&account).await {
@@ -449,12 +441,35 @@ impl Lichess {
             .await?;
         Ok(logins
             .into_iter()
-            .filter_map(|(username, token)| {
+            .map(|(username, token)| {
                 let granted = answer.get(&token).cloned().flatten();
-                let missing = missing_scopes(granted.as_ref().map(|info| info.scopes.as_str()));
-                (!missing.is_empty()).then_some(LoginCheck { username, missing })
+                (username, granted.map(|info| info.scopes))
             })
             .collect())
+    }
+
+    async fn scopes_to_ask(&self) -> Vec<&'static str> {
+        let granted: Vec<String> = match self.granted_scopes().await {
+            Ok(logins) => logins
+                .into_iter()
+                .filter_map(|(_, granted)| granted)
+                .flat_map(|granted| {
+                    granted
+                        .split(',')
+                        .map(|scope| scope.trim().to_string())
+                        .collect::<Vec<_>>()
+                })
+                .collect(),
+            Err(cause) => {
+                self.host().log(
+                    Level::Warn,
+                    "lichess",
+                    &format!("Could not read the permissions granted: {}", cause.message),
+                );
+                Vec::new()
+            }
+        };
+        scopes::scopes_to_ask(&granted, &self.client().policy().wanted_scopes().wanted())
     }
 }
 
@@ -470,19 +485,6 @@ struct TokenInfo {
     /// The granted scopes, separated by commas.
     #[serde(default)]
     scopes: String,
-}
-
-/// The scopes of [`OAUTH_SCOPES`] not in `granted` (comma-separated); all of them for a login
-/// Lichess does not know.
-fn missing_scopes(granted: Option<&str>) -> Vec<String> {
-    let granted: Vec<&str> = granted
-        .map(|scopes| scopes.split(',').map(str::trim).collect())
-        .unwrap_or_default();
-    OAUTH_SCOPES
-        .iter()
-        .filter(|scope| !granted.contains(scope))
-        .map(|scope| scope.to_string())
-        .collect()
 }
 
 #[cfg(test)]
@@ -505,6 +507,7 @@ mod tests {
             "http://127.0.0.1:4000/callback",
             "CH",
             "ST",
+            &SIGN_IN_SCOPES,
         )
         .unwrap();
         assert!(
@@ -519,23 +522,6 @@ mod tests {
                 || url.contains("follow:read")
                 || url.contains("follow%3aread")
         );
-    }
-
-    #[test]
-    fn missing_scopes_are_those_not_granted() {
-        let all: Vec<String> = OAUTH_SCOPES.iter().map(|s| s.to_string()).collect();
-        assert_eq!(missing_scopes(None), all);
-        assert_eq!(
-            missing_scopes(Some(&OAUTH_SCOPES.join(","))),
-            Vec::<String>::new()
-        );
-        let older = OAUTH_SCOPES
-            .iter()
-            .filter(|scope| **scope != "team:lead")
-            .copied()
-            .collect::<Vec<_>>()
-            .join(", ");
-        assert_eq!(missing_scopes(Some(&older)), vec!["team:lead".to_string()]);
     }
 
     #[test]

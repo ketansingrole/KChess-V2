@@ -83,18 +83,13 @@ async fn a_preference_of_another_shape_is_left_unread() {
 }
 
 #[tokio::test]
-async fn the_email_address_and_kid_mode_are_read() {
+async fn kid_mode_is_read() {
     let fixture = serve(|seen| match seen.path() {
-        "/api/account/email" => Reply::Json(200, json!({ "email": "a@example.org" }).to_string()),
         "/api/account/kid" => Reply::Json(200, json!({ "kid": true }).to_string()),
         _ => Reply::Json(404, "{}".into()),
     })
     .await;
     let lichess = alice(&fixture.base);
-    assert_eq!(
-        lichess.account_email("Alice").await.unwrap(),
-        Outcome::Done("a@example.org".to_string())
-    );
     assert_eq!(
         lichess.account_kid("Alice").await.unwrap(),
         Outcome::Done(true)
@@ -122,10 +117,6 @@ async fn a_login_without_the_scope_asks_to_reconnect() {
     let lichess = alice(&fixture.base);
     assert_eq!(
         lichess.account_kid("Alice").await.unwrap(),
-        Outcome::NeedsReconnect
-    );
-    assert_eq!(
-        lichess.account_email("Alice").await.unwrap(),
         Outcome::NeedsReconnect
     );
 }
