@@ -12,11 +12,11 @@ The baseline was 2026-12-09, `main` at 64f7556.
 | Area | Baseline | Now | Target |
 | --- | --- | --- | --- |
 | Typography | 7.5 | 9 | 9.5 |
-| Visual hierarchy | 8 | 8 | 9.5 |
-| Layout and use of space | 7.5 | 7.5 | 9.5 |
+| Visual hierarchy | 8 | 8.5 | 9.5 |
+| Layout and use of space | 7.5 | 8.5 | 9.5 |
 | Spacing and alignment | 8.5 | 8.5 | 9.5 |
-| Component consistency | 8 | 8.5 | 9.5 |
-| Empty, loading and error states | 8.5 | 8.5 | 9.5 |
+| Component consistency | 8 | 9 | 9.5 |
+| Empty, loading and error states | 8.5 | 9.5 | 9.5 |
 | Iconography | 8.5 | 8.5 | 9.5 |
 | Color and theming | 9 | 9 | 9.5 |
 | Board and game visuals | 9 | 9 | 9.5 |
@@ -49,38 +49,36 @@ Largest gain first in each row.
   and Tournaments' (20 px) are one heading; Home's rating (26 px), Practice's score (32 px) and
   Puzzle Rush's (28 px) are one display figure. The `raw_text_size` lint keeps it so.
 
-### Visual hierarchy (8)
+### Visual hierarchy (8.5)
 
 - Pages open on their controls with no title, and a panel's title ("Leaderboard", "Moves", "Your
   move") is the size of its rows.
-- Analysis's Moves and Review tabs show their empty state as a line of plain text, where every
-  other page draws an empty state.
+- Done: Analysis's Moves and Review tabs draw an empty state, with its icon and title, where
+  they showed a line of plain text.
 
-### Layout and use of space (7.5)
+### Layout and use of space (8.5)
 
-- Home fills a third of a 1320 px window: one board card and four shortcut tiles, with the rest
-  empty below and to the right.
 - Following, Database, Insights and Game history show a single strip at the top of an empty page
   before there is anything in them.
+- Done: Home's Recent games card is there from the start, saying what it will list, where a third
+  of the window beside the board was empty.
 
 ### Spacing and alignment (8.5)
 
-- Opening cards in a row put their ECO code and moves at different heights, as a name takes one
-  line or two.
 - Sections are 12, 14 or 16 px apart from page to page; a few paddings are off the 4 px grid (3,
   5, 10, 14, 18, 22, 30 px).
 
-### Component consistency (8.5)
+### Component consistency (9)
 
-- Empty states differ: some have a line under the title and some none, Database's is dashed and
-  the others are cards.
+- Database's empty state is dashed, every other page's a card.
+- Done: every first-use empty state has a line under its title.
 - Done: a bar of tabs that wraps shares its tabs between its rows: Practice's nine tabs were seven
   and then two stretched across the window, and are five and four.
 
-### Empty, loading and error states (8.5)
+### Empty, loading and error states (9.5)
 
-- Following's "Follow your first player", Insights' and Game history's empty states have no line
-  that says what will appear there.
+- Done: Following's, Insights', Studies', Puzzles' history and Game history's empty states say
+  what will appear there.
 
 ### Iconography (8.5)
 
@@ -107,4 +105,5 @@ Largest gain first in each row.
 
 | Pull request | Rows it raises |
 | --- | --- |
-| One type scale and the `raw_text_size` lint; wrapped tab rows shared evenly | Typography, Component consistency |
+| #963: one type scale and the `raw_text_size` lint; wrapped tab rows shared evenly | Typography, Component consistency |
+| Empty states for Analysis's tabs, a line under every first-use empty state, Home's Recent games from the start | Visual hierarchy, Layout and use of space, Component consistency, Empty, loading and error states |
