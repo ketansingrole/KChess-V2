@@ -346,8 +346,6 @@ fn an_insights_endgame_opens_the_positions_it_let_go(cx: &mut gpui_kit::TestAppC
             page.settled() && page.report_total() == Some(2.)
         })
     });
-    let line = app.find(("insights-endgame-won", 0usize));
-    assert_eq!(line.label(), Some("KR vs K: 1 let go"));
     // Below the headline and the breakdown cards, the line starts under the window's edge:
     // scrolled to, as a player would.
     let middle = app.with_window(|window, _| {
@@ -355,6 +353,8 @@ fn an_insights_endgame_opens_the_positions_it_let_go(cx: &mut gpui_kit::TestAppC
         gpui_kit::point(size.width * 0.6, size.height / 2.)
     });
     app.scroll_point(middle, gpui_kit::px(-400.));
+    let line = app.find(("insights-endgame-won", 0usize));
+    assert_eq!(line.label(), Some("KR vs K: 1 let go"));
     app.click(("insights-endgame-won", 0usize));
     app.find("drill-hint");
     let drill = app.with_window(|_, cx| {
