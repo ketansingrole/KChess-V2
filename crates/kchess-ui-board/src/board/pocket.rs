@@ -6,8 +6,7 @@ use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use shakmaty::{Color, Piece, Role};
 
 use super::{ChessBoard, looks};
@@ -111,7 +110,7 @@ pub fn pocket(board: &Entity<ChessBoard>, color: Color, cx: &App) -> Option<AnyE
                         .rounded(radii::BOX)
                         .bg(palette.text)
                         .text_color(palette.bg)
-                        .text_size(type_scale::MICRO)
+                        .text_size(font::CAPTION)
                         .font_weight(FontWeight::BOLD)
                         .line_height(px(12.))
                         .child(count.to_string()),

@@ -2,8 +2,7 @@
 //! the days played and the recent games.
 
 use super::*;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 impl PlayersPage {
     /// The names to pick before one is typed: the players looked up lately, and those followed
@@ -168,8 +167,8 @@ impl PlayersPage {
                             .id("players-error")
                             .test_support()
                             .aria_label(error.clone())
-                            .gap(space::S_NUDGE)
-                            .text_size(type_scale::BODY)
+                            .gap(px(6.))
+                            .text_size(font::BODY)
                             .text_color(palette.error)
                             .child(icon("circle-alert").size(px(14.)))
                             .child(error)
@@ -366,7 +365,7 @@ impl PlayersPage {
                     .profile
                     .as_ref()
                     .and_then(|profile| profile.bio.clone())
-                    .map(|bio| div().text_size(type_scale::BODY).child(bio)),
+                    .map(|bio| div().text_size(font::BODY).child(bio)),
             )
             .children(score.map(|score| {
                 h_flex()
@@ -375,7 +374,7 @@ impl PlayersPage {
                     .py(space::S)
                     .rounded(radii::BOX)
                     .bg(palette.elevated)
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .child(icon("scale").size(px(16.)))
                     .child(score)
             }))
@@ -404,14 +403,14 @@ impl PlayersPage {
                                 .flex_wrap()
                                 .gap(space::S)
                                 .items_baseline()
-                                .text_size(type_scale::CALLOUT)
+                                .text_size(font::SMALL)
                                 .text_color(palette.text_muted)
                                 .child(
                                     div()
                                         .id("players-rating")
                                         .test_support()
                                         .aria_label(rating.clone())
-                                        .text_size(type_scale::TITLE3)
+                                        .text_size(font::TITLE)
                                         .font_weight(FontWeight::MEDIUM)
                                         .text_color(palette.highlighted)
                                         .child(rating),
@@ -581,7 +580,7 @@ impl PlayersPage {
                 v_flex().id("players-board").max_h(px(512.)),
                 &self.list_scroll,
             )
-            .text_size(type_scale::BODY)
+            .text_size(font::BODY)
             .children(
                 shown
                     .into_iter()
@@ -601,8 +600,8 @@ impl PlayersPage {
             .test_support()
             .flex_wrap()
             .items_start()
-            .gap(space::L)
-            .text_size(type_scale::BODY)
+            .gap(px(16.))
+            .text_size(font::BODY)
             .children(tops.iter().enumerate().map(|(list, top)| {
                 let key = top.perf.as_str().to_string();
                 let label = kchess_domain::records::ratings::perf_label(&key)
@@ -736,8 +735,8 @@ pub(super) fn player_heading(
         .gap(space::XXS)
         .child(
             h_flex()
-                .gap(space::S)
-                .text_size(type_scale::TITLE3)
+                .gap(px(8.))
+                .text_size(font::TITLE)
                 .font_weight(FontWeight::MEDIUM)
                 .children(
                     title.map(|title| widgets::badge(title.to_string(), Look::Primary, palette)),
@@ -802,8 +801,8 @@ fn opponent_list(
     v_flex()
         .flex_1()
         .min_w(px(160.))
-        .gap(space::XS)
-        .text_size(type_scale::BODY)
+        .gap(px(4.))
+        .text_size(font::BODY)
         .child(div().font_weight(FontWeight::MEDIUM).child(title))
         .when(entries.is_empty(), |list| {
             list.child(div().text_color(palette.text_muted).child(none))
@@ -883,7 +882,7 @@ fn board_row(index: usize, entry: &LeaderboardEntry, palette: &Palette) -> AnyEl
                     )
                     .build(window, cx)
                 })
-                .text_size(type_scale::CALLOUT)
+                .text_size(font::SMALL)
                 .text_color(if progress > 0. {
                     palette.success
                 } else if progress < 0. {
@@ -912,7 +911,7 @@ pub(super) fn detail_rows(
             .py(space::S)
             .border_t_1()
             .border_color(palette.border)
-            .text_size(type_scale::BODY)
+            .text_size(font::BODY)
             .child(div().text_color(palette.text_muted).child(label))
             .child(value)
     }))

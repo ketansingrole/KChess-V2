@@ -8,8 +8,7 @@ use gpui_kit::component::select::Select;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 use super::{STUDY_BAR, StudyBar};
 use crate::studies::MAX_CHAPTERS;
@@ -114,7 +113,7 @@ impl StudyBar {
             .child(
                 div()
                     .w(px(280.))
-                    .text_size(type_scale::HEADLINE)
+                    .text_size(font::LARGE)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.highlighted)
                     .child(
@@ -139,8 +138,8 @@ impl StudyBar {
             )
             .child(
                 h_flex()
-                    .gap(space::XS)
-                    .text_size(type_scale::CALLOUT)
+                    .gap(px(4.))
+                    .text_size(font::SMALL)
                     .text_color(if error.is_some() {
                         palette.error
                     } else {
@@ -167,7 +166,7 @@ impl StudyBar {
 /// A line saying what went wrong, in the error colour.
 fn error_line(error: String, palette: &Palette) -> Div {
     div()
-        .text_size(type_scale::CALLOUT)
+        .text_size(font::SMALL)
         .text_color(palette.error)
         .child(error)
 }
@@ -305,7 +304,7 @@ fn unsaved(palette: &Palette, cx: &Context<StudyBar>) -> AnyElement {
             div()
                 .min_w_0()
                 .truncate()
-                .text_size(type_scale::HEADLINE)
+                .text_size(font::LARGE)
                 .text_color(palette.text_muted)
                 .child("Unsaved analysis"),
         )

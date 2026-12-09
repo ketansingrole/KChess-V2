@@ -10,8 +10,7 @@ use kchess_contracts::types::{
 };
 use kchess_domain::tree::pv_san;
 use kchess_domain::variant::Variant;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 /// What the report's result bar is given: a move's counts as the explorer draws them.
 fn results(white: u64, draws: u64, black: u64) -> LookupMove {
@@ -107,7 +106,7 @@ impl OpeningReport {
             .px(space::S)
             .py(space::S_NUDGE)
             .rounded(radii::BOX)
-            .text_size(type_scale::BODY)
+            .text_size(font::BODY)
             .cursor_pointer()
             .pressable(palette)
             .on_click(cx.listener(move |this, _, window, cx| this.play(&chosen, window, cx)))
@@ -117,7 +116,7 @@ impl OpeningReport {
                     .w(px(56.))
                     .flex_none()
                     .text_right()
-                    .text_size(type_scale::CALLOUT)
+                    .text_size(font::SMALL)
                     .text_color(palette.text_muted)
                     .child(widgets::format_count(games as f64)),
             )
@@ -168,7 +167,7 @@ impl OpeningReport {
             .px(space::S)
             .py(space::S_NUDGE)
             .rounded(radii::BOX)
-            .text_size(type_scale::CALLOUT)
+            .text_size(font::SMALL)
             .cursor_pointer()
             .pressable(palette)
             .on_click(move |_, window, cx| {
@@ -244,7 +243,7 @@ impl Render for OpeningReport {
                             .id("opening-games")
                             .test_support()
                             .aria_label(summary.clone())
-                            .text_size(type_scale::BODY)
+                            .text_size(font::BODY)
                             .text_color(palette.text_muted)
                             .child(summary),
                     )

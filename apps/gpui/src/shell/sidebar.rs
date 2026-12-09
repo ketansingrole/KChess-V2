@@ -3,8 +3,7 @@
 
 use super::*;
 use crate::prefs::ViewPreference;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use crate::theme::font;
 
 /// A row of the sidebar's navigation: 32px tall, an 18px icon 8px from its label.
 pub(super) fn nav_item(label: impl Into<SharedString>, glyph: Icon) -> SidebarMenuItem {
@@ -90,8 +89,8 @@ impl SidebarItem for NavBlock {
                     .when(!collapsed, |group| {
                         group.child(
                             div()
-                                .px(space::S_NUDGE)
-                                .text_size(type_scale::CALLOUT)
+                                .px(px(6.))
+                                .text_size(font::SMALL)
                                 .line_height(px(20.))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(dimmed)
@@ -139,8 +138,8 @@ impl SidebarItem for NavBlock {
                             .bg(border)
                     } else {
                         div()
-                            .px(space::S_NUDGE)
-                            .text_size(type_scale::CALLOUT)
+                            .px(px(6.))
+                            .text_size(font::SMALL)
                             .line_height(px(24.))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(dimmed)

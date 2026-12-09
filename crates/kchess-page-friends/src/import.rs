@@ -1,6 +1,5 @@
 use super::*;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 pub(crate) struct ImportDialog {
     list_scroll: widgets::NestedScroll,
@@ -157,8 +156,8 @@ impl ImportDialog {
             })
             .child(
                 h_flex()
-                    .gap(space::XS)
-                    .text_size(type_scale::CALLOUT)
+                    .gap(px(4.))
+                    .text_size(font::SMALL)
                     .text_color(palette.text_muted)
                     .child(format!("{already} already added"))
                     .when(removed > 0, |row| {
@@ -291,7 +290,7 @@ impl Render for ImportDialog {
                     .p(space::M)
                     .rounded(radii::BOX)
                     .bg(kchess_ui::theme::tint(palette.warning, 12.))
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .child(icon("triangle-alert").size(px(14.)))
                     .child(format!(
                         "@{}: couldn't read who it follows. {}",
@@ -300,7 +299,7 @@ impl Render for ImportDialog {
             }))
             .children(self.loading.error().map(|error| {
                 div()
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(format!("Couldn't reach Lichess: {error}"))
             }))

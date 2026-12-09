@@ -1,8 +1,7 @@
 //! The Over the board page's chess clock: its two faces, presses, pauses and their history.
 
 use super::*;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 impl LocalPage {
     pub(super) fn clock_snapshot(&self) -> Snapshot {
@@ -194,21 +193,21 @@ impl LocalPage {
         });
         let content = v_flex()
             .items_center()
-            .gap(space::M)
+            .gap(px(12.))
             .child(
                 div()
-                    .text_size(type_scale::HEADLINE)
+                    .text_size(font::LARGE)
                     .font_weight(FontWeight::MEDIUM)
                     .opacity(0.75)
                     .child(format!("Player {index}")),
             )
             .child(crate::widgets::timer(time.clone(), digits))
-            .child(div().text_size(type_scale::HEADLINE).opacity(0.75).child(
+            .child(div().text_size(font::LARGE).opacity(0.75).child(
                 crate::widgets::format_counted(moves as f64, "move", "moves"),
             ))
             .child(
                 div()
-                    .text_size(type_scale::CALLOUT)
+                    .text_size(font::SMALL)
                     .font_weight(FontWeight::MEDIUM)
                     .child(state),
             );
@@ -300,8 +299,8 @@ impl LocalPage {
         let [top_minutes, bottom_minutes, increment] = &self.clock_inputs;
         let number = |input: &Entity<InputState>, name: &'static str, unit: &'static str| {
             h_flex()
-                .gap(space::S_NUDGE)
-                .text_size(type_scale::BODY)
+                .gap(px(6.))
+                .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child(
                     div()

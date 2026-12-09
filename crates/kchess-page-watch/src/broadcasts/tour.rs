@@ -4,8 +4,7 @@
 use super::*;
 use kchess_contracts::check::BroadcastPlayerId;
 use kchess_contracts::types::{BroadcastPlayer, BroadcastPlayerDetail, BroadcastTeam};
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use kchess_ui_board::widgets::{Standing, standings_rows};
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -336,7 +335,7 @@ impl WatchPage {
                             .id("broadcast-player-summary")
                             .test_support()
                             .aria_label(summary.clone())
-                            .text_size(type_scale::HEADLINE)
+                            .text_size(font::LARGE)
                             .font_weight(FontWeight::MEDIUM)
                             .child(summary),
                     ),
@@ -395,7 +394,7 @@ fn player_game(
         .px(space::S)
         .py(space::S_NUDGE)
         .rounded(radii::BOX)
-        .text_size(type_scale::BODY)
+        .text_size(font::BODY)
         .cursor_pointer()
         .pressable(palette)
         .on_click(cx.listener(move |this, _, window, cx| {

@@ -5,8 +5,7 @@
 
 use crate::loading::Epoch;
 use crate::prefs::{ViewPreference, ViewPreferences};
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -558,7 +557,7 @@ impl Coordinates {
                 page.update(cx, |this, cx| this.redraw(cx)).ok();
             },
         )
-        .text_size(type_scale::HEADLINE)
+        .text_size(font::LARGE)
     }
 
     fn file_rank_row(
@@ -671,7 +670,7 @@ impl Render for Coordinates {
                             .justify_between()
                             .child(
                                 div()
-                                    .text_size(type_scale::HEADLINE)
+                                    .text_size(font::LARGE)
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(palette.highlighted)
                                     .child("Mode"),
@@ -1011,8 +1010,8 @@ impl Coordinates {
                         .gap(space::XS)
                         .child(
                             h_flex()
-                                .gap(space::XS)
-                                .text_size(type_scale::HEADLINE)
+                                .gap(px(4.))
+                                .text_size(font::LARGE)
                                 .child(format!("Average as {name}:"))
                                 .child(
                                     div()

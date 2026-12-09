@@ -15,8 +15,7 @@ use kchess_contracts::types::{
     GamePageQuery, GameResultFilter, Keyed, LichessGame, ReviewSide, ReviewSummary,
 };
 use kchess_domain::variant::Setup;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 use serde_json::Number;
 use shakmaty::Color;
@@ -494,8 +493,8 @@ impl HistoryPage {
                     .child(kchess_ui_board::game_rows::badge(outcome, None, palette))
                     .child(
                         h_flex()
-                            .gap(space::XS)
-                            .text_size(type_scale::HEADLINE)
+                            .gap(px(4.))
+                            .text_size(font::LARGE)
                             .child(div().font_weight(FontWeight::MEDIUM).child(account))
                             .child("vs")
                             .child(div().font_weight(FontWeight::MEDIUM).child(opponent))
@@ -506,7 +505,7 @@ impl HistoryPage {
                     )
                     .children(review_line.filter(|line| !line.is_empty()).map(|line| {
                         div()
-                            .text_size(type_scale::BODY)
+                            .text_size(font::BODY)
                             .text_color(palette.text_muted)
                             .child(line)
                     }))
@@ -697,10 +696,10 @@ impl HistoryPage {
             .into_any_element()
         } else {
             let head = h_flex()
-                .px(space::M)
-                .pb(space::S)
-                .gap(space::M)
-                .text_size(type_scale::CAPTION)
+                .px(px(14.))
+                .pb(px(8.))
+                .gap(px(12.))
+                .text_size(font::CAPTION)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.text_muted)
                 .child(div().w(px(64.)).child("RESULT"))

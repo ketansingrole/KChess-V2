@@ -8,8 +8,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, GameDbGameId};
 use kchess_contracts::types::{GameDbQuery, GameDbRow};
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use shakmaty::Color;
 
 use super::classics::winner;
@@ -241,8 +240,8 @@ impl Render for DatabaseFinder {
                 .test_support()
                 .aria_label(error.clone())
                 .relative()
-                .px(space::M)
-                .text_size(type_scale::BODY)
+                .px(px(12.))
+                .text_size(font::BODY)
                 .text_color(palette.error)
                 .child(widgets::live_region("guess-db-error-spoken", error.clone()))
                 .child(error)

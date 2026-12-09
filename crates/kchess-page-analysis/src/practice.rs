@@ -11,8 +11,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::LibraryId;
 use kchess_contracts::types::{Drill, Judgment, Named};
 use kchess_domain::variant::Variant;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use shakmaty::{Color, Square};
 
 use super::AnalysisPage;
@@ -330,7 +329,7 @@ impl AnalysisPage {
         let head = h_flex()
             .gap(space::S)
             .min_h(px(24.))
-            .text_size(type_scale::BODY)
+            .text_size(font::BODY)
             .child(div().font_weight(FontWeight::MEDIUM).child("Practice"))
             .when(practice.status != Status::Done, |head| {
                 head.child(widgets::caption(
@@ -380,9 +379,9 @@ impl AnalysisPage {
         named.then(|| {
             h_flex()
                 .flex_wrap()
-                .gap_x(space::L)
-                .gap_y(space::XS)
-                .text_size(type_scale::BODY)
+                .gap_x(px(16.))
+                .gap_y(px(4.))
+                .text_size(font::BODY)
                 .children([Color::White, Color::Black].map(|color| {
                     h_flex()
                         .gap(space::S)
@@ -400,7 +399,7 @@ impl AnalysisPage {
                                     .px(space::XS)
                                     .rounded(radii::SMALL)
                                     .bg(palette.accented)
-                                    .text_size(type_scale::CAPTION)
+                                    .text_size(font::CAPTION)
                                     .text_color(palette.text_muted)
                                     .child("you"),
                             )
@@ -427,8 +426,8 @@ impl AnalysisPage {
             };
             h_flex()
                 .flex_wrap()
-                .gap(space::XS)
-                .text_size(type_scale::BODY)
+                .gap(px(4.))
+                .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child(format!("{mover} played"))
                 .child(
@@ -523,7 +522,7 @@ impl AnalysisPage {
 /// One line of the practice card's status.
 fn status_line(text: AnyElement, color: Hsla) -> Div {
     div()
-        .text_size(type_scale::HEADLINE)
+        .text_size(font::LARGE)
         .font_weight(FontWeight::MEDIUM)
         .text_color(color)
         .child(text)

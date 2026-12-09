@@ -1,5 +1,6 @@
 //! Drawing the search box, the results and the keys beneath them.
 
+use crate::theme::font;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -31,10 +32,10 @@ impl Render for CommandPalette {
                 .map(|(at_group, group)| {
                     let heading = group.label.map(|label| {
                         div()
-                            .px(space::M)
-                            .pt(space::S_NUDGE)
-                            .pb(space::XS)
-                            .text_size(type_scale::CAPTION)
+                            .px(px(12.))
+                            .pt(px(6.))
+                            .pb(px(4.))
+                            .text_size(font::CAPTION)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.text_muted)
                             .child(label)
@@ -146,7 +147,7 @@ impl CommandPalette {
             .px(space::M)
             .py(space::S_NUDGE)
             .rounded(radii::BOX)
-            .text_size(type_scale::BODY)
+            .text_size(font::BODY)
             .when(chosen, |row| {
                 row.bg(crate::theme::tint(palette.primary, 12.))
             })
@@ -182,7 +183,7 @@ impl CommandPalette {
                     )))
                     .children(command.detail.map(|detail| {
                         div()
-                            .text_size(type_scale::CALLOUT)
+                            .text_size(font::SMALL)
                             .text_color(palette.dimmed)
                             .truncate()
                             .child(detail)
@@ -190,7 +191,7 @@ impl CommandPalette {
             )
             .children(command.hint.map(|hint| {
                 div()
-                    .text_size(type_scale::CALLOUT)
+                    .text_size(font::SMALL)
                     .text_color(palette.dimmed)
                     .child(hint)
             }))
@@ -250,7 +251,7 @@ impl CommandPalette {
                     .flex_1()
                     .h(px(32.))
                     .px_0()
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .aria_label("Search pages and commands"),
             )
             .when_some(
@@ -278,7 +279,7 @@ fn results_list(sections: Vec<AnyElement>, text: &str, palette: &Palette) -> Sta
                 div()
                     .py(space::XXL)
                     .text_center()
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child(format!("No results for “{text}”")),
             )
@@ -303,7 +304,7 @@ fn palette_footer(palette: &Palette) -> Div {
         .py(space::S_NUDGE)
         .border_t_1()
         .border_color(palette.border)
-        .text_size(type_scale::CAPTION)
+        .text_size(font::CAPTION)
         .text_color(palette.text_muted)
         .child(hint("↑ ↓", "navigate"))
         .child(hint("↵", "open"))
@@ -336,7 +337,7 @@ pub(crate) fn kbd(keys: &str, palette: &Palette) -> impl IntoElement {
                 .border_1()
                 .border_color(palette.border_accented)
                 .bg(palette.bg)
-                .text_size(type_scale::CAPTION)
+                .text_size(font::CAPTION)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
                 .child(key.to_uppercase())

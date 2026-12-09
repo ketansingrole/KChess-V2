@@ -9,8 +9,7 @@ use kchess_contracts::types::{
     TournamentDetail, TournamentFeatured, TournamentPlayer, TournamentStatus, TournamentSystem,
 };
 use kchess_domain::training::clock::format_clock;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use kchess_ui_nav::link::{Link, follow};
 use serde_json::Number;
 use shakmaty::Color;
@@ -93,7 +92,7 @@ impl TournamentsPage {
         let Some(detail) = detail else {
             let body = match open.and_then(|open| open.error.clone()) {
                 Some(error) => div()
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error)
                     .into_any_element(),
@@ -175,11 +174,10 @@ impl TournamentsPage {
             h_flex()
                 .gap(space::S)
                 .child(widgets::badge("You are in", Look::Success, palette))
-                .children(number(me.and_then(|me| me.rank.as_ref())).map(|rank| {
-                    div()
-                        .text_size(type_scale::BODY)
-                        .child(format!("Rank {rank}"))
-                }))
+                .children(
+                    number(me.and_then(|me| me.rank.as_ref()))
+                        .map(|rank| div().text_size(font::BODY).child(format!("Rank {rank}"))),
+                )
                 .children(game.map(|id| {
                     Button::new("tournament-game")
                         .primary()
@@ -230,13 +228,13 @@ impl TournamentsPage {
                             .gap(space::XXS)
                             .child(
                                 div()
-                                    .text_size(type_scale::TITLE2)
+                                    .text_size(font::HEADING)
                                     .font_weight(FontWeight::MEDIUM)
                                     .child(summary.name.clone()),
                             )
                             .child(
                                 h_flex()
-                                    .text_size(type_scale::BODY)
+                                    .text_size(font::BODY)
                                     .text_color(palette.text_muted)
                                     .child(line)
                                     .child(
@@ -256,7 +254,7 @@ impl TournamentsPage {
                     .p(space::M)
                     .rounded(radii::BOX)
                     .bg(palette.accented)
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .child(icon("eye").size(px(16.)))
                     .child(problem)
             }))
@@ -264,7 +262,7 @@ impl TournamentsPage {
                 detail
                     .description
                     .clone()
-                    .map(|text| div().text_size(type_scale::BODY).child(text)),
+                    .map(|text| div().text_size(font::BODY).child(text)),
             )
             .children(verdicts(detail, palette))
     }
@@ -500,7 +498,7 @@ impl TournamentsPage {
             });
             h_flex()
                 .justify_between()
-                .text_size(type_scale::BODY)
+                .text_size(font::BODY)
                 .child(
                     h_flex()
                         .gap(space::S)
@@ -629,7 +627,7 @@ fn duels(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
                     .px(space::S)
                     .py(space::S_NUDGE)
                     .rounded(radii::BOX)
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .cursor_pointer()
                     .pressable(palette)
                     .on_click(move |_, window, cx| follow(Link::WatchGame(id.clone()), window, cx))
@@ -675,8 +673,8 @@ fn totals(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
             .children(rows.into_iter().map(|(label, value)| {
                 h_flex()
                     .justify_between()
-                    .py(space::XS)
-                    .text_size(type_scale::BODY)
+                    .py(px(4.))
+                    .text_size(font::BODY)
                     .child(div().text_color(palette.text_muted).child(label))
                     .child(value)
             })),
@@ -692,8 +690,8 @@ fn verdicts(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
         .filter(|list| !list.is_empty())
         .map(|list| {
             v_flex()
-                .gap(space::XS)
-                .text_size(type_scale::BODY)
+                .gap(px(4.))
+                .text_size(font::BODY)
                 .children(list.iter().map(|entry| {
                     let ok = entry.verdict == "ok";
                     h_flex()

@@ -18,8 +18,7 @@
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 use kchess_ui::{dates, quick_pick, theme};
 use kchess_ui_app::{accounts, core, loading, network, played, reviews, settings};
@@ -1025,7 +1024,7 @@ impl Render for HistoryPage {
                     )
                     .children(error.map(|error| {
                         div()
-                            .text_size(type_scale::HEADLINE)
+                            .text_size(font::LARGE)
                             .text_color(palette.error)
                             .child(SharedString::from(error))
                     }))

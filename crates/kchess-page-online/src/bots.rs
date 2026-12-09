@@ -6,8 +6,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::OnlineBot;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use kchess_ui_app::loading::Loading;
 
 use super::OnlinePage;
@@ -89,7 +88,7 @@ impl OnlinePage {
                     .py(space::S_NUDGE)
                     .border_t_1()
                     .border_color(palette.border)
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .child(icon("bot").size(px(16.)).flex_none())
                     .child(
                         v_flex()

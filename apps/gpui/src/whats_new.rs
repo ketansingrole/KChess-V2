@@ -14,6 +14,7 @@
 //! on; a profile from before this preference existed gets the running release's notes.
 
 use crate::prefs::ViewPreference;
+use crate::theme::font;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
@@ -266,7 +267,7 @@ pub(crate) fn open_before_update(
                             .id("whats-new-cost")
                             .test_support()
                             .aria_label(cost)
-                            .text_size(type_scale::BODY)
+                            .text_size(font::BODY)
                             .text_color(palette.warning)
                             .child(cost)
                     })),
@@ -317,7 +318,7 @@ fn item_text(item: &Item) -> StyledText {
 fn release_block(index: usize, release: &Release, palette: &Palette) -> impl IntoElement + use<> {
     let text = |child: AnyElement| {
         div()
-            .text_size(type_scale::BODY)
+            .text_size(font::BODY)
             .line_height(relative(1.5))
             .text_color(palette.text)
             .child(child)
@@ -334,7 +335,7 @@ fn release_block(index: usize, release: &Release, palette: &Palette) -> impl Int
                 .gap(space::S)
                 .child(
                     div()
-                        .text_size(type_scale::CALLOUT)
+                        .text_size(font::SMALL)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.text_muted)
                         .child(kind.heading()),
@@ -376,7 +377,7 @@ fn release_block(index: usize, release: &Release, palette: &Palette) -> impl Int
                 .gap(space::S)
                 .child(
                     div()
-                        .text_size(type_scale::TITLE3)
+                        .text_size(font::TITLE)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(palette.highlighted)
                         .child(name),
@@ -408,7 +409,7 @@ fn list(releases: &[Release], palette: &Palette, height: Pixels) -> impl IntoEle
         .when(releases.is_empty(), |list| {
             list.child(
                 div()
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child("No release notes in this build"),
             )

@@ -10,8 +10,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{FideQuery, Username};
 use kchess_contracts::types::{FidePlayer, GameSite, PlayerSuggestion};
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 use kchess_ui_app::prefs::ViewPreference;
 
@@ -606,7 +605,7 @@ fn name_list<V: 'static>(
                     .h(px(24.))
                     .px(space::S)
                     .justify_between()
-                    .text_size(type_scale::CAPTION)
+                    .text_size(font::CAPTION)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.text_muted)
                     .child(label)
@@ -700,7 +699,7 @@ fn name_row<V: 'static>(
         .px(space::S)
         .gap(space::S)
         .rounded(radii::BOX)
-        .text_size(type_scale::BODY)
+        .text_size(font::BODY)
         .cursor_pointer()
         .when(selected, |row| {
             row.bg(crate::theme::tint(palette.primary, 12.))
@@ -764,7 +763,7 @@ fn name_row<V: 'static>(
         .children(row.detail.map(|detail| {
             div()
                 .flex_none()
-                .text_size(type_scale::CALLOUT)
+                .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .font_features(crate::widgets::tabular())
                 .child(detail)
@@ -772,7 +771,7 @@ fn name_row<V: 'static>(
         .children(row.hint.map(|hint| {
             div()
                 .flex_none()
-                .text_size(type_scale::CALLOUT)
+                .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .child(hint)
         }))

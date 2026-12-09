@@ -7,8 +7,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::variant::{Setup, Variant};
 use kchess_ui::icon;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use kchess_ui_nav::link::Link;
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Color, Position as _};
@@ -229,7 +228,7 @@ impl BooksPage {
                     div()
                         .id("books-problem")
                         .test_support()
-                        .text_size(type_scale::BODY)
+                        .text_size(font::BODY)
                         .text_color(palette.error)
                         .child(problem),
                 )

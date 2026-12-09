@@ -1,6 +1,5 @@
 use super::*;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 impl OpeningsPage {
     pub(super) fn render_card(
@@ -272,7 +271,7 @@ impl OpeningsPage {
             .when(total == 0, |card| {
                 card.child(
                     div()
-                        .text_size(type_scale::HEADLINE)
+                        .text_size(font::LARGE)
                         .text_color(palette.text_muted)
                         .child("No openings found"),
                 )
@@ -281,8 +280,8 @@ impl OpeningsPage {
             .when(total > LIMIT, |card| {
                 card.child(
                     div()
-                        .mt(space::S)
-                        .text_size(type_scale::CALLOUT)
+                        .mt(px(8.))
+                        .text_size(font::SMALL)
                         .text_color(palette.text_muted)
                         .child(format!("{LIMIT} of {total} openings")),
                 )
@@ -418,14 +417,14 @@ impl OpeningsPage {
                             .id("opening-title")
                             .test_support()
                             .aria_label(title.clone())
-                            .text_size(type_scale::HEADLINE)
+                            .text_size(font::LARGE)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.highlighted)
                             .child(title),
                     )
                     .children(opening.as_ref().map(|(_, eco)| {
                         div()
-                            .text_size(type_scale::HEADLINE)
+                            .text_size(font::LARGE)
                             .text_color(palette.text_muted)
                             .child(eco.clone())
                     })),
@@ -466,9 +465,9 @@ impl OpeningsPage {
         let figurine = crate::notation::figurine(cx);
         h_flex()
             .flex_wrap()
-            .gap_x(space::S)
-            .gap_y(space::XXS)
-            .text_size(type_scale::HEADLINE)
+            .gap_x(px(8.))
+            .gap_y(px(2.))
+            .text_size(font::LARGE)
             .children(steps.iter().enumerate().map(|(index, (_, san, _))| {
                 let upto = line[..=index].to_vec();
                 let current = index + 1 == steps.len();
@@ -521,7 +520,7 @@ impl OpeningsPage {
                 .gap(space::S)
                 .children(shown.into_iter().map(|block| {
                     div()
-                        .text_size(type_scale::HEADLINE)
+                        .text_size(font::LARGE)
                         .when(block.heading, |text| text.font_weight(FontWeight::MEDIUM))
                         .child(block.text)
                 }))
@@ -545,8 +544,8 @@ impl OpeningsPage {
                 })
                 .child(
                     h_flex()
-                        .gap(space::XS)
-                        .text_size(type_scale::CALLOUT)
+                        .gap(px(4.))
+                        .text_size(font::SMALL)
                         .text_color(palette.text_muted)
                         .child("Excerpt from")
                         .child(
@@ -586,8 +585,8 @@ impl OpeningsPage {
             .gap(space::XS)
             .child(
                 h_flex()
-                    .gap(space::XS)
-                    .text_size(type_scale::CALLOUT)
+                    .gap(px(4.))
+                    .text_size(font::SMALL)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.text_muted)
                     .child(format!("Popularity of {}", self.popularity_san))
@@ -682,8 +681,8 @@ fn detail_actions(
 
 fn section_title(title: &'static str, palette: &Palette) -> Div {
     div()
-        .mb(space::S)
-        .text_size(type_scale::HEADLINE)
+        .mb(px(8.))
+        .text_size(font::LARGE)
         .font_weight(FontWeight::MEDIUM)
         .text_color(palette.highlighted)
         .child(title)

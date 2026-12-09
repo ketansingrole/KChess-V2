@@ -7,8 +7,7 @@ use kchess_contracts::calls;
 use kchess_contracts::types::{
     AnalysisRequest, AnalysisUpdate, BroadcastGame, EngineLine, GameResult,
 };
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -482,7 +481,7 @@ impl WatchPage {
             .child(
                 div()
                     .min_w(px(60.))
-                    .text_size(type_scale::TITLE2)
+                    .text_size(font::HEADING)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(if active { palette.text } else { palette.dimmed })
                     .child(score),
@@ -493,13 +492,13 @@ impl WatchPage {
                     .min_w_0()
                     .child(
                         div()
-                            .text_size(type_scale::CALLOUT)
+                            .text_size(font::SMALL)
                             .font_weight(FontWeight::MEDIUM)
                             .child("Stockfish"),
                     )
                     .child(
                         div()
-                            .text_size(type_scale::CAPTION)
+                            .text_size(font::CAPTION)
                             .truncate()
                             .text_color(if error {
                                 palette.error
@@ -624,7 +623,7 @@ fn engine_settings(
                 .child(
                     h_flex()
                         .justify_between()
-                        .child(div().text_size(type_scale::HEADLINE).child("Lines"))
+                        .child(div().text_size(font::LARGE).child("Lines"))
                         .child(
                             div().w(px(96.)).child(
                                 Select::new(&lines_select)
@@ -684,5 +683,5 @@ fn engine_toggle(
             page.update(cx, |page, cx| page.engine_changed(cx)).ok();
         },
     )
-    .text_size(type_scale::HEADLINE)
+    .text_size(font::LARGE)
 }

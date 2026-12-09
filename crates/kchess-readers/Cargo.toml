@@ -12,9 +12,8 @@ serde_json.workspace = true
 kchess-hack = { version = "0.1", path = "../kchess-hack" }
 
 [dev-dependencies]
-# Reads the domain's rules corpus for the cases of the readers that left it (tests/rules_corpus.rs).
-flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
-sha2 = { version = "0.11", default-features = false }
+# The rules corpus's cases of the readers that left the domain (tests/rules_corpus.rs).
+kchess-testkit.workspace = true
 
 [lints]
 workspace = true

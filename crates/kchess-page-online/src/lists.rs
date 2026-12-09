@@ -7,8 +7,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{ChallengeInfo, DeclineReason, LobbyState, OngoingGame, OnlinePhase};
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use serde_json::Number;
 
 use super::OnlinePage;
@@ -118,12 +117,7 @@ impl OnlinePage {
             .child(
                 v_flex()
                     .child(widgets::heading("Challenges", palette))
-                    .child(
-                        div()
-                            .text_size(type_scale::CALLOUT)
-                            .text_color(tone)
-                            .child(status),
-                    ),
+                    .child(div().text_size(font::SMALL).text_color(tone).child(status)),
             )
             .when(challenges.is_empty(), |card| {
                 card.child(widgets::hint("No open challenges", palette))
@@ -189,7 +183,7 @@ impl OnlinePage {
             )
             .children(error.map(|error| {
                 div()
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error)
             }))
@@ -242,7 +236,7 @@ fn challenge_row(glyph: &'static str, palette: &Palette) -> Div {
         .py(space::S)
         .border_t_1()
         .border_color(palette.border)
-        .text_size(type_scale::BODY)
+        .text_size(font::BODY)
         .child(icon(glyph).size(px(16.)).flex_none())
 }
 
@@ -306,7 +300,7 @@ fn incoming_row(
             .child(widgets::caption(sub, palette))
             .children(challenge.problem.clone().map(|problem| {
                 div()
-                    .text_size(type_scale::CALLOUT)
+                    .text_size(font::SMALL)
                     .text_color(palette.warning)
                     .child(problem)
             })),
@@ -442,7 +436,7 @@ fn ongoing_row(
         .py(space::S)
         .border_t_1()
         .border_color(palette.border)
-        .text_size(type_scale::BODY)
+        .text_size(font::BODY)
         .child(div().size(px(56.)).flex_none().child(board))
         .child(
             v_flex()
@@ -466,7 +460,7 @@ fn ongoing_row(
                 .child(widgets::caption(sub, palette))
                 .child(
                     div()
-                        .text_size(type_scale::CALLOUT)
+                        .text_size(font::SMALL)
                         .when(mine, |text| {
                             text.text_color(palette.primary)
                                 .font_weight(FontWeight::MEDIUM)

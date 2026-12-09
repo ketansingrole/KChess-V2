@@ -3,8 +3,7 @@
 //! words, and the phrases that stood for another move.
 
 use kchess_contracts::calls;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use std::collections::HashMap;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -328,7 +327,7 @@ impl VoiceHistory {
 
 fn subtitle(text: &'static str, palette: &Palette) -> Div {
     div()
-        .text_size(type_scale::BODY)
+        .text_size(font::BODY)
         .font_weight(FontWeight::MEDIUM)
         .text_color(palette.highlighted)
         .child(text)
@@ -386,7 +385,7 @@ fn stat_tile(value: String, label: &'static str, palette: &Palette) -> Div {
         .bg(palette.elevated)
         .child(
             div()
-                .text_size(type_scale::TITLE2)
+                .text_size(font::HEADING)
                 .font_weight(FontWeight::MEDIUM)
                 .child(value),
         )
@@ -430,8 +429,8 @@ fn weak_words_column(entries: &[Entry], palette: &Palette) -> Div {
                 .gap(space::XXS)
                 .child(
                     h_flex()
-                        .gap(space::S)
-                        .text_size(type_scale::BODY)
+                        .gap(px(8.))
+                        .text_size(font::BODY)
                         .child(
                             div()
                                 .w(px(70.))
@@ -478,8 +477,8 @@ fn heard_meant_column(entries: &[Entry], palette: &Palette) -> Div {
         })
         .children(pairs.into_iter().map(|(heard, meant, count)| {
             h_flex()
-                .gap(space::S)
-                .text_size(type_scale::BODY)
+                .gap(px(8.))
+                .text_size(font::BODY)
                 .child(
                     div()
                         .text_color(palette.text_muted)
@@ -515,7 +514,7 @@ fn history_row(cells: [AnyElement; 5], palette: &Palette) -> Div {
         .py(space::S_NUDGE)
         .border_b_1()
         .border_color(palette.border)
-        .text_size(type_scale::BODY)
+        .text_size(font::BODY)
         .child(column(120.).child(at))
         .child(div().flex_1().min_w_0().child(heard))
         .child(column(110.).child(parsed))
@@ -585,7 +584,7 @@ impl Render for VoiceHistory {
         if let Some(error) = self.loading.error() {
             return card.child(
                 div()
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error.clone()),
             );

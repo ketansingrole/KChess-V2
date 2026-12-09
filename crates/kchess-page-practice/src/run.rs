@@ -3,8 +3,7 @@
 //! and the best scores the core keeps for each drill (`kchess_ui_app::runs::Records`).
 
 use kchess_contracts::types::{RunInput, RunKind};
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use std::time::{Duration, Instant};
 
 use gpui_kit::component::h_flex;
@@ -248,7 +247,7 @@ pub(crate) fn field(
         .gap(space::S)
         .child(
             div()
-                .text_size(type_scale::HEADLINE)
+                .text_size(font::LARGE)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
                 .child(label),
@@ -314,7 +313,7 @@ pub(crate) fn hud(
                         .id("run-score")
                         .test_support()
                         .aria_label(format!("{score}"))
-                        .text_size(type_scale::TITLE1)
+                        .text_size(font::DISPLAY)
                         .font_weight(FontWeight::MEDIUM)
                         .line_height(relative(1.))
                         .child(format!("{score}")),
@@ -346,7 +345,7 @@ pub(crate) fn training_list(
                 .gap(space::XS)
                 .children(label.map(|label| {
                     div()
-                        .text_size(type_scale::HEADLINE)
+                        .text_size(font::LARGE)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.highlighted)
                         .child(label)
@@ -367,7 +366,7 @@ pub(crate) fn training_list(
                         .py(space::S)
                         .border_1()
                         .rounded(radii::BOX)
-                        .text_size(type_scale::BODY)
+                        .text_size(font::BODY)
                         .cursor_pointer()
                         .border_color(if current {
                             palette.primary
@@ -395,7 +394,7 @@ pub(crate) fn training_list(
                         .children(item.aside.map(|aside| {
                             div()
                                 .ml_auto()
-                                .text_size(type_scale::CALLOUT)
+                                .text_size(font::SMALL)
                                 .text_color(palette.text_muted)
                                 .child(aside)
                         }))

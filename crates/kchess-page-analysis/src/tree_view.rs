@@ -3,8 +3,7 @@
 //! each move.
 
 use super::*;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 /// What a move's menu needs to know of it.
 #[derive(Clone)]
@@ -299,7 +298,7 @@ impl TreeView<'_> {
             .role(Role::Button)
             .keyboard_focus(palette.primary)
             .aria_label(text.clone())
-            .text_size(type_scale::BODY)
+            .text_size(font::BODY)
             .line_height(relative(1.5))
             .text_color(palette.text_muted)
             .cursor_pointer()

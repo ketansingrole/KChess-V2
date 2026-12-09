@@ -4,8 +4,7 @@
 use super::*;
 use kchess_contracts::check::LichessId;
 use kchess_contracts::types::UploadedGame;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 /// A list read from Lichess as the active account: the games once read, or why they are not.
 pub(crate) struct AccountGames<T> {
@@ -291,13 +290,9 @@ impl HistoryPage {
             .read(cx)
             .active(cx)
             .unwrap_or_default();
-        let card = widgets::card(palette).gap(space::S);
-        let note = |text: String, color: Hsla| {
-            div()
-                .text_size(type_scale::BODY)
-                .text_color(color)
-                .child(text)
-        };
+        let card = widgets::card(palette).gap(px(8.));
+        let note =
+            |text: String, color: Hsla| div().text_size(font::BODY).text_color(color).child(text);
         if !crate::network::online(cx) {
             return card
                 .child(note(
@@ -364,7 +359,7 @@ fn imported_row(index: usize, game: &UploadedGame, palette: &Palette) -> AnyElem
         .py(space::S)
         .gap(space::M)
         .rounded(crate::theme::radii::BOX)
-        .text_size(type_scale::BODY)
+        .text_size(font::BODY)
         .cursor_pointer()
         .pressable(palette)
         .on_click(move |_, window, cx| {
@@ -382,7 +377,7 @@ fn imported_row(index: usize, game: &UploadedGame, palette: &Palette) -> AnyElem
                 .when(!place.is_empty(), |column| {
                     column.child(
                         div()
-                            .text_size(type_scale::CALLOUT)
+                            .text_size(font::SMALL)
                             .text_color(palette.text_muted)
                             .truncate()
                             .child(place.join(" · ")),

@@ -8,8 +8,7 @@ use kchess_contracts::types::{Crosstable, Named, TvPastGame, WatchFrame, WatchPh
 use kchess_domain::perf::Speed;
 use kchess_domain::training::clock::format_clock;
 use kchess_domain::variant::{Setup, Variant};
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
@@ -484,8 +483,8 @@ impl Live {
                 let line = |side: Color, slot: usize| {
                     h_flex()
                         .justify_between()
-                        .gap(space::S)
-                        .text_size(type_scale::CALLOUT)
+                        .gap(px(8.))
+                        .text_size(font::SMALL)
                         .child(
                             kchess_ui_data::player_search::player_link(
                                 ("watch-past-player", index * 2 + slot),
@@ -508,7 +507,7 @@ impl Live {
                     line(!orientation, 0).into_any_element(),
                     line(orientation, 1).into_any_element(),
                     div()
-                        .text_size(type_scale::CALLOUT)
+                        .text_size(font::SMALL)
                         .text_color(palette.text_muted)
                         .child(past_result(entry))
                         .into_any_element(),
@@ -610,7 +609,7 @@ impl WatchPage {
                     .children(detail.map(|detail| {
                         div()
                             .truncate()
-                            .text_size(type_scale::CALLOUT)
+                            .text_size(font::SMALL)
                             .text_color(palette.text_muted)
                             .child(detail)
                     })),
@@ -1061,7 +1060,7 @@ fn head_to_head(table: &CrossRows, palette: &Palette) -> impl IntoElement + use<
         .border_1()
         .border_color(palette.border)
         .bg(palette.bg)
-        .text_size(type_scale::BODY)
+        .text_size(font::BODY)
         .font_features(widgets::tabular())
         .children(rows.collect::<Vec<_>>())
 }

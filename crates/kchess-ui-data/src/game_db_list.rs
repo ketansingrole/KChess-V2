@@ -7,8 +7,7 @@ use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::GameDbRow;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 use crate::theme::{Palette, radii};
 use crate::widgets::{KeyboardFocus as _, Pressable as _};
@@ -23,10 +22,10 @@ fn column(width: f32) -> Div {
 /// The list's column names. `narrow` keeps White, Black and the result.
 pub fn head(narrow: bool, palette: &Palette) -> Div {
     h_flex()
-        .px(space::M)
-        .pb(space::S)
-        .gap(space::M)
-        .text_size(type_scale::CAPTION)
+        .px(px(12.))
+        .pb(px(8.))
+        .gap(px(12.))
+        .text_size(font::CAPTION)
         .font_weight(FontWeight::MEDIUM)
         .text_color(palette.text_muted)
         .child(div().flex_1().child("WHITE"))
@@ -62,7 +61,7 @@ pub fn row(
             .children(elo.map(|elo| {
                 div()
                     .flex_none()
-                    .text_size(type_scale::CALLOUT)
+                    .text_size(font::SMALL)
                     .text_color(muted)
                     .child(elo.to_string())
             }))
@@ -77,7 +76,7 @@ pub fn row(
         .py(space::S)
         .gap(space::M)
         .rounded(radii::BOX)
-        .text_size(type_scale::BODY)
+        .text_size(font::BODY)
         .cursor_pointer()
         .pressable(palette)
         .on_click(on_click)

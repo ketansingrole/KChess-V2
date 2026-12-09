@@ -2,8 +2,7 @@
 //! shortest path is worked out by the rules and told up front; a timed run keeps a best per
 //! difficulty and length, untimed practice none.
 
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -438,7 +437,7 @@ impl Render for KnightPaths {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .text_size(type_scale::CALLOUT)
+                            .text_size(font::SMALL)
                             .text_color(palette.text_muted)
                             .child("Reach the green square in the fewest moves"),
                     )
@@ -518,8 +517,8 @@ impl KnightPaths {
                 h_flex()
                     .items_baseline()
                     .justify_between()
-                    .gap(space::S)
-                    .text_size(type_scale::TITLE2)
+                    .gap(px(8.))
+                    .text_size(font::HEADING)
                     .child(
                         div()
                             .id("knight-target")
@@ -539,7 +538,7 @@ impl KnightPaths {
                     .id("knight-notice")
                     .test_support()
                     .aria_label(notice.clone())
-                    .text_size(type_scale::CALLOUT)
+                    .text_size(font::SMALL)
                     .text_color(palette.text_muted)
                     .child(notice)
             }))

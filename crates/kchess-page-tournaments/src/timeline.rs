@@ -8,8 +8,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Speed;
 use kchess_contracts::types::{TournamentStatus, TournamentSummary};
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 use super::{TournamentsPage, control};
 use kchess_ui::icon;
@@ -202,8 +201,8 @@ pub(crate) fn legend(palette: &Palette) -> impl IntoElement {
         .id("tournaments-legend")
         .test_support()
         .flex_wrap()
-        .gap(space::L)
-        .text_size(type_scale::CALLOUT)
+        .gap(px(16.))
+        .text_size(font::SMALL)
         .text_color(palette.text_muted)
         .children(CATEGORIES.iter().map(|(_, label, color)| {
             h_flex()
@@ -262,7 +261,7 @@ impl TournamentsPage {
         if let Some(error) = self.loading.error() {
             body = body.child(
                 div()
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error.clone()),
             );
@@ -441,15 +440,15 @@ impl TournamentsPage {
                     .min_w_0()
                     .child(
                         div()
-                            .text_size(type_scale::HEADLINE)
+                            .text_size(font::LARGE)
                             .font_weight(FontWeight::MEDIUM)
                             .truncate()
                             .child(arena.name.clone()),
                     )
                     .child(
                         h_flex()
-                            .gap(space::XS)
-                            .text_size(type_scale::BODY)
+                            .gap(px(4.))
+                            .text_size(font::BODY)
                             .opacity(0.9)
                             .child(div().truncate().child(sub))
                             // "· 👤 23": the count after its icon.
@@ -561,7 +560,7 @@ fn schedule_canvas(
                         } else {
                             palette.border
                         })
-                        .text_size(type_scale::CALLOUT)
+                        .text_size(font::SMALL)
                         .text_color(if hour {
                             palette.highlighted
                         } else {

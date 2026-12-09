@@ -3,6 +3,7 @@
 //! 100, for 30 days: `kchess_ui_app::notifications`). Opening one goes where it points and marks it
 //! read; it closes again without leaving the page, so it never takes you away from a game.
 
+use crate::theme::font;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::popover::Popover;
@@ -180,7 +181,7 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
         .child(
             div()
                 .flex_1()
-                .text_size(type_scale::HEADLINE)
+                .text_size(font::LARGE)
                 .font_weight(FontWeight::SEMIBOLD)
                 .child("Notifications"),
         )
@@ -219,7 +220,7 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
                 .test_support()
                 .py(space::XXL)
                 .text_center()
-                .text_size(type_scale::HEADLINE)
+                .text_size(font::LARGE)
                 .text_color(palette.text_muted)
                 .child("No notifications"),
         );
@@ -230,10 +231,10 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
         }
         list = list.child(
             div()
-                .px(space::S)
-                .pt(space::S)
-                .pb(space::XXS)
-                .text_size(type_scale::CALLOUT)
+                .px(px(8.))
+                .pt(px(8.))
+                .pb(px(2.))
+                .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .child(heading),
         );
@@ -313,14 +314,14 @@ fn row(
                 .min_w_0()
                 .child(
                     div()
-                        .text_size(type_scale::HEADLINE)
+                        .text_size(font::LARGE)
                         .when(!entry.read, |title| title.font_weight(FontWeight::SEMIBOLD))
                         .child(entry.title.clone()),
                 )
                 .when(!detail.is_empty(), |text| {
                     text.child(
                         div()
-                            .text_size(type_scale::CALLOUT)
+                            .text_size(font::SMALL)
                             .text_color(palette.text_muted)
                             .truncate()
                             .child(detail),
@@ -328,7 +329,7 @@ fn row(
                 })
                 .child(
                     div()
-                        .text_size(type_scale::CALLOUT)
+                        .text_size(font::SMALL)
                         .text_color(palette.dimmed)
                         .child(when),
                 ),

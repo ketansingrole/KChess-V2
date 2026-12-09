@@ -3,8 +3,7 @@
 use super::*;
 use kchess_contracts::check::NoteText;
 use kchess_contracts::types::PlayerNote;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 impl PlayersPage {
     /// The active account's notes about the open player.
@@ -103,7 +102,7 @@ impl PlayersPage {
                 .py(space::XS)
                 .border_t_1()
                 .border_color(palette.border)
-                .child(div().text_size(type_scale::BODY).child(note.text.clone()))
+                .child(div().text_size(font::BODY).child(note.text.clone()))
                 .child(widgets::caption(
                     widgets::time_ago(note.date as f64, now),
                     palette,

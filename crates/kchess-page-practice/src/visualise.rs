@@ -3,8 +3,7 @@
 //! played out on the board and the next round starts; a timed run keeps a best per level and
 //! length, untimed practice none.
 
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -376,9 +375,9 @@ impl Visualise {
             .test_support()
             .aria_label(text)
             .flex_wrap()
-            .gap_x(space::S_NUDGE)
-            .gap_y(space::XXS)
-            .text_size(type_scale::TITLE2)
+            .gap_x(px(6.))
+            .gap_y(px(2.))
+            .text_size(font::HEADING)
             .font_weight(FontWeight::MEDIUM)
             .children(
                 round
@@ -533,7 +532,7 @@ impl Visualise {
                     .id("visualise-question")
                     .test_support()
                     .aria_label(prompt.clone())
-                    .text_size(type_scale::TITLE3)
+                    .text_size(font::TITLE)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.highlighted)
                     .child(prompt),

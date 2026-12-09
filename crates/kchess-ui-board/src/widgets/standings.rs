@@ -6,8 +6,7 @@ use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::icon;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 use crate::theme::{Palette, radii, tint};
 use kchess_ui_data::player_search::player_link;
@@ -54,7 +53,7 @@ pub fn standings_rows_linked<'a>(
             .px(space::S)
             .py(space::S_NUDGE)
             .rounded(radii::BOX)
-            .text_size(type_scale::BODY)
+            .text_size(font::BODY)
             .when(row.mine, |line| line.bg(tint(palette.primary, 14.)))
             .child(
                 div()

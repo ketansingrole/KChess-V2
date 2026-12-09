@@ -14,8 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{BroadcastSection, BroadcastSummary};
 use kchess_ui::icon;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use kchess_ui_nav::play_layout::side_padding;
 
 impl WatchPage {
@@ -68,7 +67,7 @@ impl WatchPage {
             .gap(space::M)
             .child(
                 div()
-                    .text_size(type_scale::TITLE2)
+                    .text_size(font::HEADING)
                     .font_weight(FontWeight::MEDIUM)
                     .child("Tournament broadcasts"),
             )
@@ -91,7 +90,7 @@ impl WatchPage {
             div()
                 .id("broadcast-alert-error")
                 .test_support()
-                .text_size(type_scale::BODY)
+                .text_size(font::BODY)
                 .text_color(palette.error)
                 .child(error)
                 .into_any_element()
@@ -154,7 +153,7 @@ impl WatchPage {
             )
             .children(broadcasts.searching.error().cloned().map(|error| {
                 div()
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error)
             }))
@@ -270,8 +269,8 @@ impl WatchPage {
                     .child(
                         h_flex()
                             .justify_between()
-                            .gap(space::S)
-                            .text_size(type_scale::CALLOUT)
+                            .gap(px(8.))
+                            .text_size(font::SMALL)
                             .text_color(palette.text_muted)
                             .child(
                                 div()
@@ -297,14 +296,14 @@ impl WatchPage {
                     )
                     .child(
                         div()
-                            .text_size(type_scale::HEADLINE)
+                            .text_size(font::LARGE)
                             .font_weight(FontWeight::MEDIUM)
                             .line_clamp(2)
                             .child(item.tour_name.clone()),
                     )
                     .children(item.players.clone().map(|players| {
                         div()
-                            .text_size(type_scale::CALLOUT)
+                            .text_size(font::SMALL)
                             .text_color(palette.text_muted)
                             .line_clamp(2)
                             .child(players)
@@ -424,14 +423,14 @@ impl WatchPage {
                             .min_w_0()
                             .child(
                                 div()
-                                    .text_size(type_scale::BODY)
+                                    .text_size(font::BODY)
                                     .font_weight(FontWeight::MEDIUM)
                                     .truncate()
                                     .child(item.tour_name.clone()),
                             )
                             .child(
                                 div()
-                                    .text_size(type_scale::CALLOUT)
+                                    .text_size(font::SMALL)
                                     .text_color(palette.text_muted)
                                     .truncate()
                                     .child(

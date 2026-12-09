@@ -6,8 +6,7 @@ use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::RunSummary;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, column_width, side_padding};
 
 use crate::theme::{Palette, radii, tint};
@@ -133,13 +132,13 @@ pub(crate) fn card(
                 .min_w_0()
                 .child(
                     div()
-                        .text_size(type_scale::HEADLINE)
+                        .text_size(font::LARGE)
                         .font_weight(FontWeight::MEDIUM)
                         .child(title),
                 )
                 .child(
                     div()
-                        .text_size(type_scale::BODY)
+                        .text_size(font::BODY)
                         .text_color(palette.text_muted)
                         .child(subtitle),
                 ),
@@ -151,7 +150,7 @@ pub(crate) fn card(
                 .px(space::S)
                 .py(space::XXS)
                 .rounded_full()
-                .text_size(type_scale::CALLOUT)
+                .text_size(font::SMALL)
                 .font_features(widgets::tabular())
                 .when(!complete, |badge| badge.text_color(palette.text_muted))
                 .when(complete, |badge| {

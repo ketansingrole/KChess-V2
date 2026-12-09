@@ -17,8 +17,7 @@
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 use kchess_ui::theme;
 use kchess_ui_app::{accounts, core, log, prefs, studies, timer};
@@ -770,8 +769,8 @@ impl StudiesPage {
                 .test_support()
                 .aria_label(error.clone())
                 .relative()
-                .mb(space::M)
-                .text_size(type_scale::HEADLINE)
+                .mb(px(12.))
+                .text_size(font::LARGE)
                 .text_color(palette.error)
                 .child(widgets::live_region("studies-error-spoken", error.clone()))
                 .child(error)

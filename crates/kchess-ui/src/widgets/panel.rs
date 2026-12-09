@@ -1,8 +1,7 @@
 //! The side panel's building blocks: headings, hints, cards, columns and empty states.
 
 use super::*;
-use crate::space;
-use crate::type_scale;
+use crate::theme::font;
 
 /// The panel beside a board.
 pub fn side_panel(palette: &Palette) -> Div {
@@ -21,7 +20,7 @@ pub fn side_panel(palette: &Palette) -> Div {
 /// A panel's or section's heading.
 pub fn heading(text: impl Into<SharedString>, palette: &Palette) -> Div {
     div()
-        .text_size(type_scale::HEADLINE)
+        .text_size(font::LARGE)
         .font_weight(FontWeight::MEDIUM)
         .text_color(palette.highlighted)
         .child(text.into())
@@ -30,7 +29,7 @@ pub fn heading(text: impl Into<SharedString>, palette: &Palette) -> Div {
 /// A short muted line under a heading.
 pub fn hint(text: impl Into<SharedString>, palette: &Palette) -> Div {
     div()
-        .text_size(type_scale::CALLOUT)
+        .text_size(font::SMALL)
         .line_height(relative(1.5))
         .text_color(palette.text_muted)
         .child(text.into())
@@ -39,7 +38,7 @@ pub fn hint(text: impl Into<SharedString>, palette: &Palette) -> Div {
 /// Small muted text: a detail, a count, a note beside what it is about.
 pub fn caption(text: impl IntoElement, palette: &Palette) -> Div {
     div()
-        .text_size(type_scale::CALLOUT)
+        .text_size(font::SMALL)
         .text_color(palette.text_muted)
         .child(text)
 }
@@ -88,8 +87,8 @@ pub fn retry_line(
 ) -> Div {
     h_flex()
         .flex_wrap()
-        .gap(space::S)
-        .text_size(type_scale::BODY)
+        .gap(px(8.))
+        .text_size(font::BODY)
         .text_color(color)
         .child(message.into())
         .child(
@@ -126,8 +125,8 @@ pub fn loaded_list<T>(
 /// Something loading: the turning spinner and a muted line ("Loading…"), as a hint reads.
 pub fn loading(text: impl Into<SharedString>, palette: &Palette) -> Div {
     h_flex()
-        .gap(space::S)
-        .text_size(type_scale::CALLOUT)
+        .gap(px(8.))
+        .text_size(font::SMALL)
         .line_height(relative(1.5))
         .text_color(palette.text_muted)
         .child(spinner(px(12.)))
@@ -257,7 +256,7 @@ pub fn section_title(
         .child(
             div()
                 .flex_none()
-                .text_size(type_scale::HEADLINE)
+                .text_size(font::LARGE)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
                 .child(title),
@@ -265,7 +264,7 @@ pub fn section_title(
         .children(count.map(|count| {
             div()
                 .min_w_0()
-                .text_size(type_scale::CALLOUT)
+                .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .overflow_hidden()
                 .whitespace_nowrap()
@@ -321,16 +320,16 @@ pub fn stat_tile(
         .gap(px(if headline { 4. } else { 2. }))
         .child(
             div()
-                .text_size(type_scale::CALLOUT)
+                .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .child(label.into()),
         )
         .child(
             div()
                 .text_size(if headline {
-                    type_scale::TITLE1
+                    font::DISPLAY
                 } else {
-                    type_scale::TITLE2
+                    font::HEADING
                 })
                 .font_weight(FontWeight::MEDIUM)
                 .when(headline, |value| value.text_color(palette.highlighted))
@@ -338,7 +337,7 @@ pub fn stat_tile(
         )
         .children(sub.map(|sub| {
             div()
-                .text_size(type_scale::CALLOUT)
+                .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .child(sub)
         }))
@@ -357,7 +356,7 @@ pub fn empty_state(
         .child(glyph.size(px(24.)).text_color(palette.text_muted))
         .child(
             div()
-                .text_size(type_scale::TITLE3)
+                .text_size(font::TITLE)
                 .text_center()
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
@@ -365,7 +364,7 @@ pub fn empty_state(
         )
         .children(description.map(|description| {
             div()
-                .text_size(type_scale::HEADLINE)
+                .text_size(font::LARGE)
                 .text_center()
                 .text_color(palette.text_muted)
                 .child(description)
@@ -391,8 +390,8 @@ pub fn chat_log(
         .id(id)
         .h(height)
         .overflow_y_scroll()
-        .gap(space::XS)
-        .text_size(type_scale::BODY)
+        .gap(px(4.))
+        .text_size(font::BODY)
         .when(rows.is_empty(), |log| {
             log.child(hint("No messages", palette))
         })

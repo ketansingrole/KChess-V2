@@ -9,8 +9,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::training::clock::format_clock;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 use super::AnalysisPage;
 use crate::board::Drawn;
@@ -177,7 +176,7 @@ impl AnalysisPage {
                 h_flex()
                     .flex_1()
                     .min_w_0()
-                    .text_size(type_scale::CALLOUT)
+                    .text_size(font::SMALL)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.text_muted)
                     .child(div().truncate().child(if self.path.is_empty() {
@@ -230,7 +229,7 @@ impl AnalysisPage {
             .justify_center()
             .border_1()
             .rounded(radii::BOX)
-            .text_size(type_scale::CALLOUT)
+            .text_size(font::SMALL)
             .font_weight(FontWeight::MEDIUM)
             .cursor_pointer()
             .when(on, |button| {
@@ -275,7 +274,7 @@ fn add_comment_button(palette: &Palette, cx: &Context<AnalysisPage>) -> impl Int
         .border_dashed()
         .border_color(palette.border_accented)
         .rounded(radii::BOX)
-        .text_size(type_scale::BODY)
+        .text_size(font::BODY)
         .text_color(palette.text_muted)
         .cursor_text()
         .press(
@@ -296,7 +295,7 @@ fn add_comment_button(palette: &Palette, cx: &Context<AnalysisPage>) -> impl Int
                 .rounded(radii::SMALL)
                 .border_1()
                 .border_color(palette.border_accented)
-                .text_size(type_scale::CAPTION)
+                .text_size(font::CAPTION)
                 .child("C"),
         )
 }

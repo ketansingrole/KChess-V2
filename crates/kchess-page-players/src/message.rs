@@ -1,8 +1,7 @@
 //! Writing to a player: the message dialog.
 
 use super::*;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 /// The message dialog: a private message from the active account.
 pub(crate) struct MessageDialog {
@@ -89,7 +88,7 @@ impl Render for MessageDialog {
             .child(Textarea::new(&self.text).aria_label("Message"))
             .children(self.sending.error().cloned().map(|error| {
                 div()
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error)
             }))

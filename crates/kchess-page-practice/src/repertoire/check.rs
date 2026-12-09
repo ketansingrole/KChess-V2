@@ -3,8 +3,7 @@
 //! one few games played, and one that scored well below the move most played instead. A listed
 //! move opens on the analysis board.
 
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use std::collections::HashMap;
 
 use gpui_kit::base::TestSupportExt as _;
@@ -398,7 +397,7 @@ pub(crate) fn answered(
                     .id(summary_id)
                     .test_support()
                     .aria_label(summary.clone())
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child(summary),
             ),
@@ -468,8 +467,8 @@ pub(crate) fn line_row(
         .pressable(palette)
         .child(
             h_flex()
-                .gap(space::XS)
-                .text_size(type_scale::BODY)
+                .gap(px(4.))
+                .text_size(font::BODY)
                 .when(!lead.is_empty(), |row| row.child(lead))
                 .child(div().font_weight(FontWeight::SEMIBOLD).child(played)),
         )

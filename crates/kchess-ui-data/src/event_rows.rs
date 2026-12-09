@@ -6,8 +6,7 @@ use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::{TournamentClock, TournamentStatus, TournamentSummary};
 use kchess_ui::icon;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 use crate::widgets::{self, KeyboardFocus as _};
 use kchess_ui::theme::{Palette, radii};
@@ -113,14 +112,14 @@ pub fn event_row(
                 .min_w_0()
                 .child(
                     div()
-                        .text_size(type_scale::HEADLINE)
+                        .text_size(font::LARGE)
                         .font_weight(FontWeight::MEDIUM)
                         .truncate()
                         .child(event.name.clone()),
                 )
                 .child(
                     div()
-                        .text_size(type_scale::CALLOUT)
+                        .text_size(font::SMALL)
                         .text_color(palette.text_muted)
                         .truncate()
                         .child(sub),
@@ -129,7 +128,7 @@ pub fn event_row(
         .children(detail.map(|detail| {
             div()
                 .flex_none()
-                .text_size(type_scale::BODY)
+                .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child(detail)
         }))

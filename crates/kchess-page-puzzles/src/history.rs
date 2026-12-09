@@ -15,8 +15,7 @@ use kchess_contracts::types::{
     Puzzle, PuzzleActivityEntry, PuzzleAttempt, PuzzleProgress, PuzzleProgressQuery,
     PuzzleWrongMove, Reply,
 };
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 
 use super::{Theme, ViewPreference, theme_name};
@@ -430,14 +429,14 @@ impl Render for PuzzleHistory {
             .into_any_element()
         } else if any && rows.is_empty() && unsolved_only && shown_count > 0 {
             div()
-                .text_size(type_scale::BODY)
+                .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child("Every one solved")
                 .into_any_element()
         } else if any && rows.is_empty() {
             let label = mode_look(if filter == "all" { "practice" } else { &filter }).0;
             div()
-                .text_size(type_scale::BODY)
+                .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child(format!("No {label} puzzles yet"))
                 .into_any_element()
@@ -518,10 +517,10 @@ impl PuzzleHistory {
         let compact = compact(self.area.size().width);
         let head = (!compact).then(|| {
             h_flex()
-                .px(space::M)
-                .pb(space::S)
-                .gap(space::M)
-                .text_size(type_scale::CAPTION)
+                .px(px(12.))
+                .pb(px(8.))
+                .gap(px(12.))
+                .text_size(font::CAPTION)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(muted)
                 .child(div().w(px(96.)).child("RESULT"))
@@ -587,7 +586,7 @@ impl PuzzleHistory {
             .py(space::S)
             .gap(space::M)
             .rounded(radii::BOX)
-            .text_size(type_scale::BODY)
+            .text_size(font::BODY)
             .hover(|row| row.bg(palette.accented))
             .child(badge)
             .child(mode);
@@ -605,7 +604,7 @@ impl PuzzleHistory {
                     .child(
                         div()
                             .truncate()
-                            .text_size(type_scale::CALLOUT)
+                            .text_size(font::SMALL)
                             .text_color(muted)
                             .child(details),
                     ),
@@ -644,7 +643,7 @@ impl PuzzleHistory {
                     .mb(space::S)
                     .child(
                         div()
-                            .text_size(type_scale::BODY)
+                            .text_size(font::BODY)
                             .text_color(palette.text_muted)
                             .child("Lichess needs your permission to show its puzzle history"),
                     )
@@ -665,8 +664,8 @@ impl PuzzleHistory {
                 .filter(|_| has_account)
                 .map(|error| {
                     div()
-                        .mb(space::S)
-                        .text_size(type_scale::BODY)
+                        .mb(px(8.))
+                        .text_size(font::BODY)
                         .text_color(palette.error)
                         .child(error)
                         .into_any_element()

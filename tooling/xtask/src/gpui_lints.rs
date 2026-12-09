@@ -289,6 +289,19 @@ impl<'ast> Visit<'ast> for Lints {
         if call.method == "detach" {
             self.detached(call);
         }
+        if call.method == "text_size"
+            && let Some(syn::Expr::Call(size)) = call.args.first()
+            && let syn::Expr::Path(function) = &*size.func
+            && function.path.is_ident("px")
+            && matches!(size.args.first(), Some(syn::Expr::Lit(_)))
+        {
+            self.report(
+                call.method.span(),
+                "raw_text_size",
+                "a text size written out drifts from the same role's size on other pages: use \
+                 `theme::font` (BODY, SMALL, TITLE, HEADING…), or add a step to it",
+            );
+        }
         visit::visit_expr_method_call(self, call);
     }
 
@@ -521,6 +534,20 @@ impl Render for Probe {
             lints_of(text),
             [("notify_in_render", 5), ("notify_in_render", 12)]
         );
+    }
+
+    #[test]
+    fn a_text_size_written_out_is_found() {
+        let text = r#"
+fn heading(size: Pixels) -> Div {
+    div()
+        .child(div().text_size(px(18.)).child("Team"))
+        .child(div().text_size(font::HEADING).child("Event"))
+        .child(div().text_size(size * 2.).child("Board"))
+        .child(div().text_size(px(size.0)).child("Badge"))
+}
+"#;
+        assert_eq!(lints_of(text), [("raw_text_size", 4)]);
     }
 
     #[test]

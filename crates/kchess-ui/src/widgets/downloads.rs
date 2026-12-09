@@ -3,8 +3,7 @@
 //! reads the same way there, whichever page also offers it.
 
 use super::*;
-use crate::space;
-use crate::type_scale;
+use crate::theme::font;
 
 #[derive(IntoElement)]
 pub struct DownloadRow {
@@ -99,7 +98,7 @@ impl RenderOnce for DownloadRow {
                     .gap(space::XXS)
                     .child(
                         div()
-                            .text_size(type_scale::HEADLINE)
+                            .text_size(font::LARGE)
                             .font_weight(FontWeight::MEDIUM)
                             .child(self.title),
                     )
@@ -114,7 +113,7 @@ impl RenderOnce for DownloadRow {
                             .test_support()
                             .role(Role::Status)
                             .aria_label(error.clone())
-                            .text_size(type_scale::CALLOUT)
+                            .text_size(font::SMALL)
                             .text_color(palette.error)
                             .child(error)
                     })),

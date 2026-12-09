@@ -1,8 +1,7 @@
 //! Drawing the page: its tabs, what went wrong, and the body of the tab shown.
 
 use super::*;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 impl WatchPage {
     fn notices(&self, cx: &mut Context<Self>, palette: &Palette) -> Vec<AnyElement> {
@@ -48,7 +47,7 @@ impl WatchPage {
                 div()
                     .id("watch-error")
                     .test_support()
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error)
                     .into_any_element(),

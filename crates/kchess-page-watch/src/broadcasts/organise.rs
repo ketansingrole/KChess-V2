@@ -12,8 +12,7 @@ use kchess_contracts::types::{
     BroadcastScope, BroadcastSource, BroadcastSourceKind, BroadcastVisibility, MyBroadcastRound,
     Reply,
 };
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use kchess_ui_data::game_db::GameDbHandle;
 use std::collections::HashSet;
 
@@ -595,7 +594,7 @@ fn event_switch(
             cx.notify();
         }),
     )
-    .text_size(type_scale::HEADLINE)
+    .text_size(font::LARGE)
 }
 
 /// A choice of a form, `chosen` at first.

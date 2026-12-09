@@ -3,6 +3,7 @@
 //! this version, whether a newer one is out, and its download and installation. They stay with
 //! the updater, which only the app has (`crate::updates`).
 
+use crate::theme::font;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -273,8 +274,8 @@ pub(crate) fn card(about: Div, settings: &Settings, palette: &Palette, cx: &App)
         .children(target_block)
         .children(updates.error.clone().map(|error| {
             h_flex()
-                .gap(space::S)
-                .text_size(type_scale::BODY)
+                .gap(px(8.))
+                .text_size(font::BODY)
                 .text_color(palette.error)
                 .child(icon("circle-alert").size(px(14.)))
                 .child(error)
@@ -397,7 +398,7 @@ fn update_head(
                         .gap_y(space::XS)
                         .child(
                             div()
-                                .text_size(type_scale::TITLE2)
+                                .text_size(font::HEADING)
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(palette.highlighted)
                                 .child(format!(
@@ -417,7 +418,7 @@ fn update_head(
                     h_flex()
                         .gap(space::S)
                         .flex_wrap()
-                        .text_size(type_scale::BODY)
+                        .text_size(font::BODY)
                         .text_color(palette.text_muted)
                         .when(!line.is_empty(), |row| row.child(line.to_string()))
                         .when(!has_target, |row| row.child(whats_new(palette))),
@@ -439,8 +440,8 @@ fn target_block(updates: &Updates, version: String, palette: &Palette) -> Div {
         .border_color(palette.border)
         .child(
             h_flex()
-                .gap(space::S)
-                .text_size(type_scale::BODY)
+                .gap(px(8.))
+                .text_size(font::BODY)
                 .child(widgets::badge(
                     updates.current.clone(),
                     Look::NeutralSoft,
@@ -451,8 +452,8 @@ fn target_block(updates: &Updates, version: String, palette: &Palette) -> Div {
         )
         .child(
             h_flex()
-                .gap(space::S)
-                .text_size(type_scale::CALLOUT)
+                .gap(px(8.))
+                .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .children(updates.released.as_ref().and_then(|date| {
                     crate::dates::written_date(date)

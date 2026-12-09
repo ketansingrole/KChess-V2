@@ -14,8 +14,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::icon;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use kchess_ui_nav::page::Page;
 use shakmaty::Color;
 
@@ -132,7 +131,7 @@ impl Repertoire {
     pub(super) fn opening_note(&self, drills_opening: bool, palette: &Palette) -> Option<Div> {
         (drills_opening && !self.preparing && !self.note.is_empty()).then(|| {
             div()
-                .text_size(type_scale::HEADLINE)
+                .text_size(font::LARGE)
                 .text_color(palette.text_muted)
                 .child(self.note.clone())
         })
@@ -323,7 +322,7 @@ pub(super) fn panel_head(help: Popover, palette: &Palette, cx: &mut Context<Repe
         .gap(space::S)
         .child(
             div()
-                .text_size(type_scale::HEADLINE)
+                .text_size(font::LARGE)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
                 .child("Repertoire"),
@@ -345,7 +344,7 @@ pub(super) fn comment_note(text: String, palette: &Palette) -> Div {
         .border_color(crate::theme::tint(palette.primary, 50.))
         .rounded_r(radii::BOX)
         .bg(palette.elevated)
-        .text_size(type_scale::BODY)
+        .text_size(font::BODY)
         .text_color(palette.toned)
         .child(text)
 }
@@ -369,8 +368,8 @@ pub(super) fn help_popover(drills_opening: bool) -> Popover {
         .content(move |_, _, _| {
             div()
                 .max_w(px(288.))
-                .p(space::M)
-                .text_size(type_scale::HEADLINE)
+                .p(px(12.))
+                .text_size(font::LARGE)
                 .child(how)
         })
 }

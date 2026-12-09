@@ -7,8 +7,7 @@ use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 
 use crate::core::{AppCore, ClientEvent, CoreEvent};
@@ -352,8 +351,8 @@ fn installed(handle: &Entity<PuzzleDb>, line: String, palette: &Palette) -> AnyE
         .gap(space::S)
         .child(
             h_flex()
-                .gap(space::S)
-                .text_size(type_scale::HEADLINE)
+                .gap(px(8.))
+                .text_size(font::LARGE)
                 .child(
                     icon("circle-check")
                         .size(px(16.))
@@ -438,7 +437,7 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
                 .bg(palette.bg)
                 .child(
                     div()
-                        .text_size(type_scale::HEADLINE)
+                        .text_size(font::LARGE)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.highlighted)
                         .child("Puzzle database"),
@@ -448,7 +447,7 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
         .child(div().when(!compact, |body| body.mt(space::S)).child(body))
         .children(this.shown_error(cx).map(|error| {
             div()
-                .text_size(type_scale::CALLOUT)
+                .text_size(font::SMALL)
                 .text_color(palette.error)
                 .child(error)
         }))

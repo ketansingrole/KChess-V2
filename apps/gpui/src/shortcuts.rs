@@ -1,6 +1,7 @@
 //! The keyboard shortcuts, listed in a dialog (View → Keyboard Shortcuts, ⌘/ or Quick Pick): the
 //! app's, and the keys the boards take while no text field has them.
 
+use crate::theme::font;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use kchess_ui::space;
@@ -156,7 +157,7 @@ fn list(palette: &Palette, height: Pixels, cx: &App) -> impl IntoElement {
                 .gap(space::XS)
                 .child(
                     div()
-                        .text_size(type_scale::CALLOUT)
+                        .text_size(font::SMALL)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.text_muted)
                         .child(heading),
@@ -164,8 +165,8 @@ fn list(palette: &Palette, height: Pixels, cx: &App) -> impl IntoElement {
                 .children(rows.into_iter().map(|(action, keys)| {
                     h_flex()
                         .justify_between()
-                        .gap(space::M)
-                        .text_size(type_scale::BODY)
+                        .gap(px(12.))
+                        .text_size(font::BODY)
                         .child(action)
                         .child(crate::palette::kbd(&keys, palette))
                 }))

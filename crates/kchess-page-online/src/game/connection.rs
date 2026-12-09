@@ -1,8 +1,7 @@
 //! The game's connection: its quality, the panels a hover shows, and what helps when it is lost.
 
 use super::*;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 /// The game's connection is gone for good: what happened, and the one action that helps. Asked
 /// over the game's page only, once per loss: when the loss arrives while the page is shown, or
@@ -110,8 +109,8 @@ fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
     v_flex()
         .id("own-connection-panel")
         .w(px(240.))
-        .gap(space::S)
-        .text_size(type_scale::CALLOUT)
+        .gap(px(8.))
+        .text_size(font::SMALL)
         .aria_label("Your connection")
         .child(
             h_flex()
@@ -122,7 +121,7 @@ fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
                         .gap(space::XXS)
                         .child(
                             div()
-                                .text_size(type_scale::TITLE2)
+                                .text_size(font::HEADING)
                                 .font_weight(FontWeight::MEDIUM)
                                 .child(format!("{}", current.round())),
                         )
@@ -231,8 +230,8 @@ fn opponent_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
     v_flex()
         .id("opponent-connection-panel")
         .w(px(220.))
-        .gap(space::S)
-        .text_size(type_scale::CALLOUT)
+        .gap(px(8.))
+        .text_size(font::SMALL)
         .aria_label(format!("{name}'s connection"))
         .child(div().font_weight(FontWeight::MEDIUM).child(name))
         .child(connection_row("Status", status, palette))
@@ -301,8 +300,8 @@ pub(super) fn connection(
         .open_delay(std::time::Duration::from_millis(200))
         .trigger(
             h_flex()
-                .gap(space::S)
-                .text_size(type_scale::CALLOUT)
+                .gap(px(8.))
+                .text_size(font::SMALL)
                 .font_weight(FontWeight::NORMAL)
                 .text_color(color)
                 .child(div().size(px(8.)).rounded_full().bg(color))

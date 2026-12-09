@@ -10,8 +10,7 @@
 )]
 
 use kchess_hack as _;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 use kchess_ui::theme;
 use kchess_ui_app::{accounts, core, loading};
@@ -93,7 +92,7 @@ fn team_row(
             div()
                 .flex_1()
                 .min_w_0()
-                .text_size(type_scale::HEADLINE)
+                .text_size(font::LARGE)
                 .font_weight(FontWeight::MEDIUM)
                 .truncate()
                 .child(team.name.clone()),
@@ -101,7 +100,7 @@ fn team_row(
         .child(
             div()
                 .flex_none()
-                .text_size(type_scale::BODY)
+                .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child(count),
         )
@@ -123,14 +122,14 @@ fn update_row(id: impl Into<ElementId>, update: &TeamUpdate, palette: &Palette) 
         .py(space::S_NUDGE)
         .child(
             div()
-                .text_size(type_scale::CALLOUT)
+                .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .truncate()
                 .child(about.join(" · ")),
         )
         .child(
             div()
-                .text_size(type_scale::BODY)
+                .text_size(font::BODY)
                 .text_color(palette.highlighted)
                 .child(update.text.clone()),
         )

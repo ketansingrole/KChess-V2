@@ -2,8 +2,7 @@
 //! boards, and the games from the position.
 
 use super::*;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 /// What every tile of the moves' grid shares: the position, its games and the tiles' width.
 #[derive(Clone, Copy)]
@@ -79,7 +78,7 @@ pub fn result_bar(entry: &LookupMove, min_label: u64, palette: &Palette) -> impl
         .overflow_hidden()
         .border_1()
         .border_color(palette.border)
-        .text_size(type_scale::CAPTION)
+        .text_size(font::CAPTION)
         .line_height(px(14.))
         .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
         .children(percents.into_iter().zip(looks).enumerate().map(
@@ -103,8 +102,8 @@ impl PositionExplorer {
         let toggle =
             |id: SharedString, label: String, on: bool| widgets::toggle_button(id, label, on);
         v_flex()
-            .gap(space::S)
-            .text_size(type_scale::CALLOUT)
+            .gap(px(8.))
+            .text_size(font::SMALL)
             .when(
                 !matches!(
                     prefs.kind,
@@ -355,7 +354,7 @@ impl PositionExplorer {
                             .keyboard_focus(palette.primary)
                             .aria_label(format!("Play {san}"))
                             .w(px(56.))
-                            .text_size(type_scale::BODY)
+                            .text_size(font::BODY)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.primary)
                             .cursor_pointer()
@@ -371,14 +370,14 @@ impl PositionExplorer {
                             div()
                                 .w(px(64.))
                                 .text_right()
-                                .text_size(type_scale::CALLOUT)
+                                .text_size(font::SMALL)
                                 .text_color(palette.text_muted)
                                 .child(widgets::format_count(games(entry) as f64)),
                         )
                         .child(result_bar(entry, 12, palette))
                     })
                     .when(tablebase, |row| {
-                        row.child(div().text_size(type_scale::CALLOUT).child(format!(
+                        row.child(div().text_size(font::SMALL).child(format!(
                             "{} for the current player",
                             category(entry.category, true)
                         )))
@@ -476,7 +475,7 @@ impl PositionExplorer {
             .border_1()
             .border_color(palette.border)
             .rounded(radii::BOX)
-            .text_size(type_scale::BODY)
+            .text_size(font::BODY)
             .cursor_pointer()
             .pressable(palette)
             .aria_label(label)
@@ -496,7 +495,7 @@ impl PositionExplorer {
             )
             .children(opening.map(|name| {
                 div()
-                    .text_size(type_scale::CALLOUT)
+                    .text_size(font::SMALL)
                     .text_color(palette.text_muted)
                     .truncate()
                     .child(name)
@@ -527,7 +526,7 @@ impl PositionExplorer {
                 .gap(space::XXS)
                 .child(
                     div()
-                        .text_size(type_scale::CALLOUT)
+                        .text_size(font::SMALL)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.text_muted)
                         .child(title),
@@ -560,7 +559,7 @@ impl PositionExplorer {
                         .px(space::XS)
                         .py(space::XXS)
                         .rounded(radii::BOX)
-                        .text_size(type_scale::CALLOUT)
+                        .text_size(font::SMALL)
                         .cursor_pointer()
                         .pressable(palette)
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -700,8 +699,8 @@ impl PositionExplorer {
         let fetched = crate::dates::local_format(result.saved.fetched_at as f64, "%b %-d, %Y");
         let empty = result.saved.moves.is_empty();
         v_flex()
-            .gap(space::S)
-            .text_size(type_scale::BODY)
+            .gap(px(8.))
+            .text_size(font::BODY)
             .child(
                 h_flex()
                     .gap(space::XS)
@@ -721,7 +720,7 @@ impl PositionExplorer {
                 body.child(
                     div()
                         .id("tablebase-dtz")
-                        .text_size(type_scale::CALLOUT)
+                        .text_size(font::SMALL)
                         .text_color(palette.text_muted)
                         .underline()
                         .tooltip(|window, cx| {
@@ -752,8 +751,8 @@ impl PositionExplorer {
     fn render_lookup_bar(&self, prefs: &Prefs, disabled: bool, cx: &mut Context<Self>) -> Div {
         h_flex()
             .flex_wrap()
-            .gap(space::M)
-            .text_size(type_scale::BODY)
+            .gap(px(12.))
+            .text_size(font::BODY)
             .child(
                 Button::new("explorer-lookup")
                     .xsmall()
@@ -804,8 +803,8 @@ impl PositionExplorer {
             return h_flex()
                 .id("explorer-signed-out")
                 .flex_wrap()
-                .gap(space::S)
-                .text_size(type_scale::BODY)
+                .gap(px(8.))
+                .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child("No Lichess account connected")
                 .child(widgets::connect_lichess("explorer-connect", cx).small())
@@ -814,7 +813,7 @@ impl PositionExplorer {
         // The list has its own Look up beside the switch; the grid only this.
         if self.layout == Layout::List {
             return div()
-                .text_size(type_scale::BODY)
+                .text_size(font::BODY)
                 .text_color(palette.error)
                 .child(failure.message.clone())
                 .into_any_element();

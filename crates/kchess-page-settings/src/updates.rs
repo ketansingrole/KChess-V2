@@ -4,8 +4,7 @@
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::Settings;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 use super::SettingsPage;
 use crate::log::ResultExt as _;
@@ -79,7 +78,7 @@ impl SettingsPage {
                     .id("about-lichess-server")
                     .test_support()
                     .aria_label(line.clone())
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child(line)
             }))
@@ -97,8 +96,8 @@ pub fn link(id: &'static str, label: &'static str, palette: &Palette) -> Statefu
         .items_center()
         // A 24 px target, as every control's.
         .min_h(px(24.))
-        .gap(space::XXS)
-        .text_size(type_scale::CALLOUT)
+        .gap(px(2.))
+        .text_size(font::SMALL)
         .text_color(palette.text_muted)
         .cursor_pointer()
         .pressable_text(palette.text)

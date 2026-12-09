@@ -1,8 +1,7 @@
 use super::*;
 use crate::draw::figure;
 use crate::figures::{Rows, blunder_rate, record, seconds};
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 pub(crate) fn time_use(
     time: Option<&TimeUseReport>,
@@ -50,9 +49,9 @@ pub(crate) fn time_use(
         }
         h_flex()
             .justify_between()
-            .gap(space::M)
-            .py(space::XS)
-            .text_size(type_scale::BODY)
+            .gap(px(12.))
+            .py(px(4.))
+            .text_size(font::BODY)
             .child(div().child(name))
             .child(
                 div()

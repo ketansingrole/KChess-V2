@@ -5,8 +5,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{ActivityDay, ActivityItem, ActivityKind, TimelineEntry};
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 use kchess_ui::icon;
 
@@ -160,7 +159,7 @@ fn rating(item: &ActivityItem, palette: &Palette) -> Div {
         div()
             .w(px(36.))
             .text_right()
-            .text_size(type_scale::CALLOUT)
+            .text_size(font::SMALL)
             .text_color(if moved > 0. {
                 palette.success
             } else if moved < 0. {
@@ -205,7 +204,7 @@ pub fn activity_list(
         .any(|group| group.rows.iter().any(|row| row.player.is_some()));
     let mut index = 0;
     v_flex()
-        .text_size(type_scale::BODY)
+        .text_size(font::BODY)
         .children(groups.iter().enumerate().map(|(at, group)| {
             let day = div()
                 .id(ElementId::NamedInteger(
@@ -214,7 +213,7 @@ pub fn activity_list(
                 ))
                 .test_support()
                 .flex_none()
-                .text_size(type_scale::CALLOUT)
+                .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .child(group.label.clone());
             let mut shown: Option<&str> = None;

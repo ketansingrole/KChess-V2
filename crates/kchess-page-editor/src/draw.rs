@@ -7,7 +7,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::icon;
-use kchess_ui::space;
+use kchess_ui::theme::font;
 use kchess_ui::theme::{Palette, radii, tint};
 use kchess_ui::type_scale;
 use kchess_ui::widgets::{self, KeyboardFocus as _, Pill, Pressable as _, Tone};
@@ -249,8 +249,8 @@ impl EditorPage {
             .child(field_label("Castling", palette))
             .child(
                 v_flex()
-                    .gap(space::S)
-                    .text_size(type_scale::BODY)
+                    .gap(px(8.))
+                    .text_size(font::BODY)
                     .child(
                         h_flex()
                             .gap(space::M)
@@ -277,7 +277,7 @@ impl EditorPage {
                         div().flex_1().min_w_0().child(
                             Input::new(&self.fen_input)
                                 .small()
-                                .text_size(type_scale::CALLOUT)
+                                .text_size(font::SMALL)
                                 .font_family("Menlo")
                                 .aria_label("FEN"),
                         ),
@@ -294,7 +294,7 @@ impl EditorPage {
             )
             .children(self.fen_error.clone().map(|error| {
                 div()
-                    .text_size(type_scale::CALLOUT)
+                    .text_size(font::SMALL)
                     .text_color(palette.error)
                     .child(error)
             }))
@@ -380,7 +380,7 @@ fn chosen<E: StatefulInteractiveElement + Styled>(cell: E, selected: bool, palet
 
 fn field_label(text: &'static str, palette: &Palette) -> Div {
     div()
-        .text_size(type_scale::CALLOUT)
+        .text_size(font::SMALL)
         .font_weight(FontWeight::MEDIUM)
         .text_color(palette.text_muted)
         .child(text)
@@ -414,7 +414,7 @@ impl Render for EditorPage {
                     div()
                         .id("editor-marked")
                         .test_support()
-                        .text_size(type_scale::CALLOUT)
+                        .text_size(font::SMALL)
                         .text_color(palette.text_muted)
                         .child(SharedString::new_static("Check the marked squares")),
                 )

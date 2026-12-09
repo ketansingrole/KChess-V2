@@ -1,8 +1,7 @@
 //! The book open: opened, its pages drawn as they scroll near and let go as they leave, its
 //! diagrams outlined on them, and its toolbar and pager.
 
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use std::path::PathBuf;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -345,7 +344,7 @@ impl BooksPage {
                 div()
                     .min_w_0()
                     .truncate()
-                    .text_size(type_scale::HEADLINE)
+                    .text_size(font::LARGE)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.highlighted)
                     .child(title)
@@ -389,8 +388,8 @@ impl BooksPage {
                     )
                     .child(
                         div()
-                            .px(space::XS)
-                            .text_size(type_scale::BODY)
+                            .px(px(4.))
+                            .text_size(font::BODY)
                             .text_color(palette.text_muted)
                             .child(format!("Page {} of {count}", self.page + 1)),
                     )

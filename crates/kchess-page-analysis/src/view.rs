@@ -4,8 +4,7 @@
 use super::position::{game_over, result_of};
 use super::*;
 use crate::prefs::ViewPreference;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use kchess_ui_nav::link::{Link, follow};
 
 impl AnalysisPage {
@@ -39,7 +38,7 @@ impl AnalysisPage {
                     .px(space::S)
                     .py(space::XS)
                     .rounded(radii::BOX)
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .font_weight(FontWeight::MEDIUM)
                     .cursor_pointer()
                     .when(chosen, |tab| {
@@ -64,8 +63,8 @@ impl AnalysisPage {
     fn render_moves(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         if self.root.children.is_empty() {
             return div()
-                .p(space::L)
-                .text_size(type_scale::BODY)
+                .p(px(16.))
+                .text_size(font::BODY)
                 .text_center()
                 .text_color(palette.text_muted)
                 .child("Make a move on the board, or import a game")
@@ -96,7 +95,7 @@ impl AnalysisPage {
                         .py(space::XS)
                         .border_b_1()
                         .border_color(palette.border)
-                        .text_size(type_scale::CALLOUT)
+                        .text_size(font::SMALL)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.text_muted)
                         .truncate()
@@ -479,9 +478,9 @@ impl AnalysisPage {
     ) -> AnyElement {
         let note = |text: &'static str| {
             div()
-                .px(space::S)
-                .py(space::XXL)
-                .text_size(type_scale::BODY)
+                .px(px(8.))
+                .py(px(24.))
+                .text_size(font::BODY)
                 .text_center()
                 .text_color(palette.text_muted)
                 .child(text)
@@ -515,9 +514,9 @@ impl AnalysisPage {
             Some(
                 div()
                     .flex_1()
-                    .px(space::S)
-                    .py(space::XXL)
-                    .text_size(type_scale::BODY)
+                    .px(px(8.))
+                    .py(px(24.))
+                    .text_size(font::BODY)
                     .text_center()
                     .text_color(palette.text_muted)
                     .child(if self.computer.is_some() {
@@ -676,7 +675,7 @@ impl AnalysisPage {
                             .id(("analysis-problem", ix))
                             .test_support()
                             .aria_label(error.clone())
-                            .text_size(type_scale::CALLOUT)
+                            .text_size(font::SMALL)
                             .text_color(palette.error)
                             .child(error)
                     }),

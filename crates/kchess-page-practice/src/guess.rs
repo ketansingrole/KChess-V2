@@ -6,8 +6,7 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::types::{AnalysisRequest, AnalysisUpdate, EngineLine};
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -896,7 +895,7 @@ impl GuessMoves {
                             .test_support()
                             .aria_label(error.clone())
                             .relative()
-                            .text_size(type_scale::HEADLINE)
+                            .text_size(font::LARGE)
                             .text_color(palette.error)
                             .child(widgets::live_region("guess-error-spoken", error.clone()))
                             .child(error)

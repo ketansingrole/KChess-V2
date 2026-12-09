@@ -3,8 +3,7 @@
 use super::actions::flip;
 use super::connection::{Failure, connection, connection_failure};
 use super::*;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 impl Steps for OnlinePage {
     fn steps(&self, cx: &App) -> Option<(usize, usize)> {
@@ -199,7 +198,7 @@ impl OnlinePage {
             .max_w(PANEL_MAX)
             .child(
                 h_flex()
-                    .text_size(type_scale::CALLOUT)
+                    .text_size(font::SMALL)
                     .text_color(palette.text_muted)
                     .font_weight(FontWeight::MEDIUM)
                     .child(format!(

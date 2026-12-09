@@ -6,7 +6,7 @@ use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{Disableable as _, Icon, v_flex};
 use gpui_kit::*;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use shakmaty::Color;
 
 use super::engine_move::{EngineMove, HasEngine};
@@ -127,7 +127,7 @@ pub(crate) fn board_column(
 pub(crate) fn engine_error(engine: &EngineMove, palette: &Palette) -> Option<Div> {
     engine.error.clone().map(|error| {
         div()
-            .text_size(type_scale::CALLOUT)
+            .text_size(font::SMALL)
             .text_color(palette.error)
             .child(error)
     })

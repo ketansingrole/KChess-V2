@@ -10,8 +10,7 @@
 )]
 
 use kchess_hack as _;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 use kchess_contracts::calls;
 use kchess_contracts::check::{FriendList, PresenceUsers, Username};
@@ -550,7 +549,7 @@ impl FriendsPage {
             .py(space::S)
             .border_t_1()
             .border_color(palette.border)
-            .text_size(type_scale::BODY)
+            .text_size(font::BODY)
             .child(self.render_identity(&name, index, palette))
             .child(
                 cell(60.)
@@ -635,8 +634,8 @@ impl FriendsPage {
                     )
                     .child(
                         h_flex()
-                            .gap(space::S)
-                            .text_size(type_scale::CALLOUT)
+                            .gap(px(8.))
+                            .text_size(font::SMALL)
                             .text_color(palette.text_muted)
                             .child(div().size(px(7.)).rounded_full().bg(dot))
                             .child(label)
@@ -870,8 +869,8 @@ impl FriendsPage {
             .gap(space::S)
             .child(
                 h_flex()
-                    .gap(space::S)
-                    .text_size(type_scale::BODY)
+                    .gap(px(8.))
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child(format!(
                         "{} {} · {online_count} online · {} on this computer · {} downloaded",
@@ -891,10 +890,10 @@ impl FriendsPage {
                     .p_0()
                     .child(
                         h_flex()
-                            .gap(space::M)
-                            .px(space::M)
-                            .py(space::S)
-                            .text_size(type_scale::CALLOUT)
+                            .gap(px(12.))
+                            .px(px(12.))
+                            .py(px(8.))
+                            .text_size(font::SMALL)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.text_muted)
                             .border_b_1()

@@ -5,8 +5,7 @@
 use kchess_contracts::calls;
 use kchess_contracts::check::{ChapterName, LichessId, PgnText, StudyId, Username};
 use kchess_contracts::types::{LichessStudy, RemoteStudy, Reply, Study, StudyCommand};
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use std::collections::HashMap;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -586,7 +585,7 @@ impl StudiesPage {
             .items_center()
             .child(
                 div()
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child("Send the analysis board to"),
             )
@@ -765,7 +764,7 @@ impl StudiesPage {
                         .test_support()
                         .aria_label(status.clone())
                         .relative()
-                        .text_size(type_scale::BODY)
+                        .text_size(font::BODY)
                         .child(widgets::live_region(
                             "lichess-studies-status-spoken",
                             status.clone(),

@@ -7,8 +7,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::{Account, UsageCell, UsageReport};
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 use super::SettingsPage;
 use crate::core::AppCore;
@@ -131,7 +130,7 @@ fn table_row(account: AnyElement, cells: [AnyElement; 3], palette: &Palette) -> 
         .py(space::S)
         .border_b_1()
         .border_color(palette.border)
-        .text_size(type_scale::BODY)
+        .text_size(font::BODY)
         .child(div().flex_1().min_w_0().child(account))
         .child(number_cell(kept))
         .child(number_cell(down))

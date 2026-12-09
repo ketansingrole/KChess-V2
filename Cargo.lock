@@ -4882,7 +4882,6 @@ dependencies = [
 name = "kchess-domain"
 version = "2026.11.11"
 dependencies = [
- "flate2",
  "kchess-contracts",
  "kchess-hack",
  "kchess-host",
@@ -4893,7 +4892,6 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "sha2 0.11.1",
  "shakmaty",
 ]
 
@@ -5455,11 +5453,10 @@ dependencies = [
 name = "kchess-readers"
 version = "2026.11.11"
 dependencies = [
- "flate2",
  "kchess-domain",
  "kchess-hack",
+ "kchess-testkit",
  "serde_json",
- "sha2 0.11.1",
 ]
 
 [[package]]
@@ -5509,9 +5506,11 @@ dependencies = [
 name = "kchess-testkit"
 version = "2026.11.11"
 dependencies = [
+ "flate2",
  "kchess-hack",
  "kchess-host",
  "serde_json",
+ "sha2 0.11.1",
  "tempfile",
 ]
 

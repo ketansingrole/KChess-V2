@@ -1,5 +1,4 @@
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 use std::collections::HashSet;
 use std::future::Future;
 
@@ -570,20 +569,20 @@ impl TeamsPage {
             .gap(space::S)
             .child(
                 div()
-                    .text_size(type_scale::TITLE2)
+                    .text_size(font::HEADING)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.highlighted)
                     .child(team.name.clone()),
             )
             .child(
                 div()
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child(facts.join(" · ")),
             )
             .children(team.description.as_deref().map(|text| {
                 div()
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .line_height(relative(1.5))
                     .child(shown_description(text))
             }))
@@ -655,7 +654,7 @@ impl TeamsPage {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .text_size(type_scale::CALLOUT)
+                            .text_size(font::SMALL)
                             .text_color(palette.text_muted)
                             .truncate()
                             .child(ago(request.date)),
@@ -685,7 +684,7 @@ impl TeamsPage {
             )
             .children(request.message.clone().map(|message| {
                 div()
-                    .text_size(type_scale::BODY)
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child(message)
             }))
@@ -851,7 +850,7 @@ impl TeamsPage {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .text_size(type_scale::CALLOUT)
+                    .text_size(font::SMALL)
                     .text_color(palette.text_muted)
                     .truncate()
                     .children(member.joined_at.map(|at| format!("Joined {}", ago(at)))),
@@ -884,7 +883,7 @@ fn player_link(id: (&'static str, usize), name: &str, palette: &Palette) -> AnyE
         .aria_label(shown.clone())
         .min_w_0()
         .flex_shrink_0()
-        .text_size(type_scale::BODY)
+        .text_size(font::BODY)
         .font_weight(FontWeight::MEDIUM)
         .truncate()
         .cursor_pointer()

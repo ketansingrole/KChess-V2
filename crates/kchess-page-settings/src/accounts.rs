@@ -7,8 +7,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::Account;
-use kchess_ui::space;
-use kchess_ui::type_scale;
+use kchess_ui::theme::font;
 
 use super::SettingsPage;
 use super::lichess_prefs::adopted;
@@ -100,7 +99,7 @@ fn identity(
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_size(type_scale::BODY)
+                .text_size(font::BODY)
                 .font_weight(FontWeight::MEDIUM)
                 .child(initials),
         )
@@ -147,7 +146,7 @@ fn kid_switch(username: &str, kid: bool) -> Div {
             accounts_handle(cx).update(cx, |accounts, cx| accounts.set_kid(name, on, window, cx));
         },
     )
-    .text_size(type_scale::BODY)
+    .text_size(font::BODY)
 }
 
 /// What can be done with an account: play online with it, reconnect it, take its Lichess
