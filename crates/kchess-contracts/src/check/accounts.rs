@@ -376,6 +376,29 @@ fn theme_setting(id: &str, msg: &'static str) -> Result<(), Refusal> {
     matches(id, patterns::theme_id, Some(msg), "", "")
 }
 
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
+#[serde(transparent)]
+pub struct SettingsFilePath(pub String);
+
+impl Validate for SettingsFilePath {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        const PATH: &str = "Choose a .json file.";
+        let path: String = decode(value, |_| Some(PATH))?;
+        ensure(
+            std::path::Path::new(&path).is_absolute()
+                && path.len() <= 4096
+                && !path.contains('\0')
+                && path.to_ascii_lowercase().ends_with(".json"),
+            Some(PATH),
+            "",
+            String::new,
+        )?;
+        Ok(SettingsFilePath(path))
+    }
+}
+
 impl Validate for Settings {
     fn validate(value: Value) -> Result<Self, Refusal> {
         let s: SentSettings = decode(value, settings_messages)?;

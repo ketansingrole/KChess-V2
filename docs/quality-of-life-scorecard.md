@@ -20,7 +20,7 @@ Home, History, Database, `kchess-ui`, `kchess-ui-nav`).
 | Discoverability | 7.5 | 9.5 | 9.5 |
 | Feedback and status | 8 | 9.5 | 9.5 |
 | Accessibility and comfort | 7.5 | 9.5 | 9.5 |
-| Managing games and data | 7.5 | 9 | 9.5 |
+| Managing games and data | 7.5 | 9.5 | 9.5 |
 
 ## What holds it up
 
@@ -93,11 +93,11 @@ Largest gain first in each row.
 - Done: a High contrast theme, whose text meets WCAG AAA (7:1) in light and dark; Settings ›
   Appearance › Reduce motion stills pieces and panels whatever the system says.
 
-### Managing games and data (9)
+### Managing games and data (9.5)
 
-- Settings and view preferences cannot be backed up to a file and restored.
 - Done: every saved file's notice offers Show in folder; History lists oldest first, keeps
-  to today, the past week, month or year, and deletes the games listed together with Undo.
+  to today, the past week, month or year, and deletes the games listed together with Undo;
+  Settings › Storage backs every setting up to a file and restores it.
 
 ## Progress
 

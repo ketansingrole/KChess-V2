@@ -168,3 +168,58 @@ fn offline_nothing_can_be_downloaded(cx: &mut gpui_kit::TestAppContext) {
     assert!(!settings.enabled("storage-voice-download"));
     assert!(!settings.enabled("storage-tablebases-download"));
 }
+
+#[gpui_kit::test]
+fn settings_are_backed_up_and_restored_from_files_chosen(cx: &mut gpui_kit::TestAppContext) {
+    let folder = Folder::new("backup");
+    let file = folder.0.join("kchess-settings.json");
+    let mut settings = open(cx);
+    settings.script.answer::<calls::SettingsExport>(());
+    settings.show(Section::Storage);
+    settings.click("data-back-up-settings");
+    let chosen = file.clone();
+    settings
+        .app
+        .cx()
+        .simulate_new_path_selection(move |_| Some(chosen));
+    settings.drawn(|_, _| ());
+    let exported = settings.script.calls::<calls::SettingsExport>();
+    assert_eq!(
+        exported[0][0].as_str(),
+        Some(file.to_string_lossy().as_ref())
+    );
+    assert!(settings.shows("show-in-folder"));
+
+    let restored = kchess_contracts::defaults::default_settings().expect("defaults");
+    settings.script.answer::<calls::SettingsImport>(restored);
+    settings.click("data-restore-settings");
+    settings.app.cx().run_until_parked();
+    assert!(settings.app.cx().did_prompt_for_paths());
+    let chosen = vec![file.clone()];
+    settings
+        .app
+        .cx()
+        .simulate_path_prompt_response(move |_| Some(chosen));
+    settings.drawn(|_, _| ());
+    assert_eq!(settings.script.count::<calls::SettingsImport>(), 1);
+
+    settings
+        .script
+        .fail::<calls::SettingsImport>("That file is not a KChess settings backup.");
+    settings.click("data-restore-settings");
+    settings.app.cx().run_until_parked();
+    let chosen = vec![file.clone()];
+    settings
+        .app
+        .cx()
+        .simulate_path_prompt_response(move |_| Some(chosen));
+    settings.drawn(|_, _| ());
+    let note = settings.app.cx().update({
+        let page = settings.page.clone();
+        move |cx| page.read(cx).backup_note.clone()
+    });
+    assert_eq!(
+        note.as_deref(),
+        Some("That file is not a KChess settings backup.")
+    );
+}

@@ -116,6 +116,9 @@ core_api! {
             settings: Settings;
             base: Option<Settings>
         ) -> Settings;
+        SettingsExport = "settingsExport" fn settings_export(path: SettingsFilePath) -> ();
+        #[writes(DesktopSettings)]
+        SettingsImport = "settingsImport" fn settings_import(path: SettingsFilePath) -> Settings;
     }
 
     /// Lichess accounts.

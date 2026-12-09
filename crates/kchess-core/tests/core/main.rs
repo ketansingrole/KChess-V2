@@ -59,6 +59,7 @@ mod gamedb_tournament;
 mod lichess_bulk_pairing;
 mod lichess_external_engine;
 mod profile_lock;
+mod settings_backup;
 mod simulation;
 mod store_import;
 mod store_reviews;

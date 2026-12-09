@@ -4193,6 +4193,80 @@
     }
   },
   {
+    "method": "settingsExport",
+    "args": [
+      "{profile}/kchess-settings.json"
+    ],
+    "answer": null
+  },
+  {
+    "method": "settingsImport",
+    "args": [
+      "{profile}/kchess-settings.json"
+    ],
+    "answer": {
+      "enginePath": "",
+      "voiceHistory": true,
+      "engineLevels": [
+        "beginner",
+        "club",
+        "expert",
+        "fm",
+        "im",
+        "gm",
+        "max"
+      ],
+      "reviewAuto": "recent",
+      "reviewOnBattery": false,
+      "receiveChallenges": true,
+      "onlineChat": true,
+      "correspondencePoll": 5.0,
+      "cloudEval": false,
+      "appearance": "system",
+      "boardTheme": "blue",
+      "lightTheme": "kchess",
+      "darkTheme": "kchess",
+      "pieceSet": "merida",
+      "pieceAnimation": "normal",
+      "coordinates": "outside",
+      "soundEnabled": true,
+      "soundVolume": 0.7,
+      "premove": true,
+      "promotion": "queen",
+      "showLegalMoves": true,
+      "notificationsEnabled": true,
+      "notifyActive": false,
+      "notifyBackground": true,
+      "notifyOpponentMove": true,
+      "notifyLowTime": true,
+      "notifyGameEvents": true,
+      "notifyComputerMove": true,
+      "notifySound": false,
+      "voicePushToTalk": false,
+      "voiceConfirmMoves": true,
+      "updateAutoCheck": true,
+      "updateAutoDownload": true,
+      "updateInstallOnQuit": true,
+      "notifyChallenges": true,
+      "notifyFollowing": true,
+      "zenMode": false,
+      "blindfold": false,
+      "showOpeningName": true,
+      "swipeNavigation": true,
+      "swipeIndicator": true,
+      "puzzleAutoNext": false,
+      "confirmCorrespondence": true,
+      "figurineNotation": false,
+      "openAtLogin": false,
+      "closeAction": "default",
+      "showTrayIcon": true,
+      "updateShowNotes": true,
+      "highlightMoves": true,
+      "premoveQueue": false,
+      "reduceMotion": false
+    }
+  },
+  {
     "method": "showChallenge",
     "args": [
       "Alice",

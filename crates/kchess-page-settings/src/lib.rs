@@ -322,6 +322,7 @@ pub struct SettingsPage {
     /// Storage: what clearing the scores and exporting diagnostics said.
     runs_note: Option<SharedString>,
     diagnostics_note: Option<SharedString>,
+    backup_note: Option<SharedString>,
     exporting: bool,
     voice_history: Option<Entity<voice_history::VoiceHistory>>,
     /// The offline speech model, and whether this page is downloading it.
@@ -662,6 +663,7 @@ impl SettingsPage {
             leftovers_error: None,
             runs_note: None,
             diagnostics_note: None,
+            backup_note: None,
             exporting: false,
             voice_history: None,
             voice_model: None,
