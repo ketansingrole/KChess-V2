@@ -113,7 +113,6 @@ impl Filter {
             .find(|filter| format!("{filter:?}") == name)
     }
 
-
     /// Whether a game of `outcome` is listed under the filter.
     fn shows(self, outcome: &str) -> bool {
         self == Filter::All || filter_of(outcome) == Some(self)
@@ -590,7 +589,10 @@ impl HistoryPage {
             cx,
             kchess_ui_app::prefs::ViewPreference::HistorySource(Some(format!("{source:?}"))),
         );
-        kchess_ui_app::prefs::set(cx, kchess_ui_app::prefs::ViewPreference::HistoryFilter(None));
+        kchess_ui_app::prefs::set(
+            cx,
+            kchess_ui_app::prefs::ViewPreference::HistoryFilter(None),
+        );
         self.page = 0;
         self.open = None;
         self.redo = None;

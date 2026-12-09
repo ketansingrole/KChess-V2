@@ -156,6 +156,7 @@ pub(super) fn app_commands(cx: &App) -> Vec<Command> {
         )
         .keywords("release notes changelog update version"),
     ];
+    list.extend(window_commands(cx));
     // A development build's own: every shared widget in each state.
     #[cfg(debug_assertions)]
     list.push(
@@ -178,6 +179,81 @@ pub(super) fn app_commands(cx: &App) -> Vec<Command> {
             )
             .detail("Studies")
             .keywords("account cloud chapters"),
+        );
+    }
+    list
+}
+
+/// The window's own: interface size, full screen, notifications and game sounds.
+fn window_commands(cx: &App) -> Vec<Command> {
+    let mut list = vec![
+        Command::new(
+            "app:zoom-in",
+            "Larger interface",
+            icon("monitor"),
+            |window, cx| crate::interface_zoom::step_window(1, window, cx),
+        )
+        .keywords("zoom in bigger text size scale")
+        .kbds(crate::menu::keys(&crate::menu::ZoomIn, cx)),
+        Command::new(
+            "app:zoom-out",
+            "Smaller interface",
+            icon("monitor"),
+            |window, cx| crate::interface_zoom::step_window(-1, window, cx),
+        )
+        .keywords("zoom out text size scale")
+        .kbds(crate::menu::keys(&crate::menu::ZoomOut, cx)),
+        Command::new(
+            "app:actual-size",
+            "Interface at its usual size",
+            icon("monitor"),
+            |window, cx| crate::interface_zoom::step_window(0, window, cx),
+        )
+        .keywords("zoom reset actual size auto scale")
+        .kbds(crate::menu::keys(&crate::menu::ActualSize, cx)),
+        Command::new(
+            "app:full-screen",
+            "Full screen",
+            icon("maximize"),
+            |window, _| window.toggle_fullscreen(),
+        )
+        .keywords("window maximize")
+        .kbds(crate::menu::keys(&crate::menu::ToggleFullScreen, cx)),
+        Command::new(
+            "app:notifications",
+            "Notifications",
+            icon("bell"),
+            crate::notifications::centre::toggle_panel,
+        )
+        .keywords("alerts bell messages")
+        .kbds(crate::menu::keys(&crate::menu::ShowNotifications, cx)),
+        Command::new(
+            "app:sound",
+            if crate::settings::frontend(cx).sound_enabled {
+                "Turn game sounds off"
+            } else {
+                "Turn game sounds on"
+            },
+            icon("volume-2"),
+            |_, cx| {
+                crate::settings::change(cx, |settings| {
+                    settings.frontend.sound_enabled = !settings.frontend.sound_enabled
+                })
+            },
+        )
+        .keywords("mute audio")
+        .kbds(crate::menu::keys(&crate::menu::ToggleSound, cx)),
+    ];
+    // Unread notifications, marked read in one go.
+    if crate::notifications::centre::unread(cx) > 0 {
+        list.push(
+            Command::new(
+                "app:mark-read",
+                "Mark all notifications read",
+                icon("check"),
+                |_, cx| crate::notifications::centre::mark_read(None, cx),
+            )
+            .keywords("alerts bell clear"),
         );
     }
     list
