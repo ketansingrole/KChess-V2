@@ -2256,6 +2256,20 @@
         "$ref": "#/$defs/GameDbSaved"
       }
     },
+    "gameDbRestoreDeleted": {
+      "params": [
+        {
+          "name": "database",
+          "optional": false,
+          "schema": {
+            "$ref": "#/$defs/DatabaseId"
+          }
+        }
+      ],
+      "answer": {
+        "$ref": "#/$defs/GameDbImported"
+      }
+    },
     "gameDbStatus": {
       "params": [],
       "answer": {

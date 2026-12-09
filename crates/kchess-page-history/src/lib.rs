@@ -92,6 +92,44 @@ impl Source {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Period {
+    Any,
+    Day,
+    Week,
+    Month,
+    Year,
+}
+
+const PERIODS: [(Period, &str); 5] = [
+    (Period::Any, "Any time"),
+    (Period::Day, "Today"),
+    (Period::Week, "Past week"),
+    (Period::Month, "Past month"),
+    (Period::Year, "Past year"),
+];
+
+impl Period {
+    fn label(self) -> &'static str {
+        PERIODS
+            .iter()
+            .find(|(p, _)| *p == self)
+            .map_or("Any time", |(_, l)| l)
+    }
+
+    fn since(self, now: f64) -> f64 {
+        const DAY: f64 = 24. * 60. * 60. * 1000.;
+        let days = match self {
+            Period::Any => return f64::NEG_INFINITY,
+            Period::Day => 1.,
+            Period::Week => 7.,
+            Period::Month => 30.,
+            Period::Year => 365.,
+        };
+        now - days * DAY
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Filter {
     All,
     Win,
@@ -300,6 +338,8 @@ fn analyse(game: &PlayedGame, window: &mut Window, cx: &mut App) {
 pub struct HistoryPage {
     source: Source,
     filter: Filter,
+    period: Period,
+    oldest_first: bool,
     /// The page of the list shown, from 0.
     page: usize,
     /// The game being gone through, and its board.
@@ -382,6 +422,8 @@ impl HistoryPage {
         let mut page = HistoryPage {
             source: Source::Computer,
             filter: Filter::All,
+            period: Period::Any,
+            oldest_first: false,
             page: 0,
             open: None,
             message: None,
@@ -454,10 +496,16 @@ impl HistoryPage {
 
     /// The games of the source shown, newest first, that the search finds.
     fn games<'a>(&self, cx: &'a App) -> Vec<&'a PlayedGame> {
-        self.all_games(cx)
+        let since = self.period.since(dates::now_millis() as f64);
+        let mut games: Vec<&PlayedGame> = self
+            .all_games(cx)
             .into_iter()
-            .filter(|game| self.found(game))
-            .collect()
+            .filter(|game| game.started_at >= since && self.found(game))
+            .collect();
+        if self.oldest_first {
+            games.reverse();
+        }
+        games
     }
 
     /// Every game of the source shown, newest first: the played games themselves, not copies
@@ -619,6 +667,18 @@ impl HistoryPage {
             cx,
             kchess_ui_app::prefs::ViewPreference::HistoryFilter(Some(format!("{filter:?}"))),
         );
+        self.page = 0;
+        cx.notify();
+    }
+
+    fn choose_period(&mut self, period: Period, cx: &mut Context<Self>) {
+        self.period = period;
+        self.page = 0;
+        cx.notify();
+    }
+
+    fn turn_order(&mut self, cx: &mut Context<Self>) {
+        self.oldest_first = !self.oldest_first;
         self.page = 0;
         cx.notify();
     }

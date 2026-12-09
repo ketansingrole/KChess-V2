@@ -203,6 +203,18 @@ impl HistoryPage {
                         &self.search_input,
                         "Search by opponent or opening",
                     )))
+                    .child(self.render_period(cx))
+                    .child(
+                        Button::new("history-order")
+                            .ghost()
+                            .icon(icon("arrow-up-down"))
+                            .label(if self.oldest_first {
+                                "Oldest first"
+                            } else {
+                                "Newest first"
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| this.turn_order(cx))),
+                    )
                     .child(
                         Button::new("history-export-all")
                             .outline()
@@ -217,6 +229,29 @@ impl HistoryPage {
             )
             .child(list)
             .into_any_element()
+    }
+
+    fn render_period(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let page = cx.entity().downgrade();
+        let chosen = self.period;
+        Button::new("history-period")
+            .ghost()
+            .icon(icon("calendar-days"))
+            .label(chosen.label())
+            .dropdown_menu(move |mut menu, _, _| {
+                for (period, label) in PERIODS {
+                    let page = page.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(label)
+                            .checked(period == chosen)
+                            .on_click(move |_, _, cx| {
+                                page.update(cx, |page, cx| page.choose_period(period, cx))
+                                    .ok();
+                            }),
+                    );
+                }
+                menu
+            })
     }
 
     /// The filters, each with its count of the games listed (`outcomes`, one for each).

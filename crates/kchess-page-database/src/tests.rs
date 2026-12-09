@@ -850,6 +850,16 @@ fn games_are_deleted_one_or_all_found_after_asking(cx: &mut gpui_kit::TestAppCon
     assert_eq!(deleted[0][0].as_str(), Some(TATA));
     assert_eq!(deleted[0][1], serde_json::json!([3]));
     page.after_animations();
+    page.script
+        .answer::<calls::GameDbRestoreDeleted>(GameDbImported {
+            database: tata(),
+            added: 1,
+            skipped: 0,
+        });
+    page.click("undo-delete-games");
+    let restored = page.script.calls::<calls::GameDbRestoreDeleted>();
+    assert_eq!(restored[0][0].as_str(), Some(TATA));
+    page.after_animations();
 
     page.click_label("Draws");
     page.click("database-found");

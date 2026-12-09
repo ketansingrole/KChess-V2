@@ -1597,3 +1597,33 @@ fn moves_count_full_moves() {
     assert_eq!(move_count(2), "1 move");
     assert_eq!(move_count(13), "7 moves");
 }
+
+#[gpui_kit::test]
+fn the_list_turns_oldest_first_and_keeps_to_a_period(cx: &mut gpui_kit::TestAppContext) {
+    let mut games = computer_games();
+    let now = kchess_ui::dates::now_millis() as u64;
+    games.push(played(
+        "today",
+        "computer",
+        ("You", "Stockfish 2"),
+        "1-0",
+        now - 1000,
+        &ITALIAN,
+    ));
+    let mut page = open(cx, games, Vec::new(), Vec::new());
+    assert_eq!(
+        page.listed().first().map(String::as_str),
+        Some("You vs Stockfish 2")
+    );
+    page.click("history-order");
+    assert_eq!(
+        page.listed().first().map(String::as_str),
+        Some("You vs Stockfish 1")
+    );
+    page.click("history-period");
+    page.click_label("Today");
+    assert_eq!(page.listed(), ["You vs Stockfish 2"]);
+    page.click("history-period");
+    page.click_label("Any time");
+    assert_eq!(page.listed().len(), 6);
+}

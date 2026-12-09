@@ -109,6 +109,10 @@ impl GameDbApi for Core {
         self.gamedb.delete_games(&database.0, selection).await
     }
 
+    async fn game_db_restore_deleted(&self, database: DatabaseId) -> Result<GameDbImported> {
+        self.gamedb.restore_deleted(&database.0).await
+    }
+
     async fn game_db_opening_report(&self, fen: Fen) -> Result<GameDbOpeningReport> {
         self.gamedb.opening_report(fen.0).await
     }

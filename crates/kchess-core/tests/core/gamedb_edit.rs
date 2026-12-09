@@ -561,3 +561,36 @@ async fn a_merge_keeps_to_200_games() {
     assert_eq!(pgn.matches(" \u{2013} Q, 1-0, Open 2024").count(), 200);
     core.close().await;
 }
+
+#[tokio::test]
+async fn deleted_games_are_put_back_once() {
+    let (_profile, files, core) = open().await;
+    let id = import(&core, files.path(), "Club", &four_games()).await;
+    let removed = core
+        .call(
+            "gameDbDeleteGames",
+            vec![
+                json!(id),
+                Value::Null,
+                json!({ "database": id, "player": "carl", "offset": 0, "limit": 1 }),
+            ],
+        )
+        .await
+        .expect("deletes");
+    assert_eq!(removed, 2);
+    assert_eq!(names(&core, &id).await, ["Ana-Ben", "Ben-Dora"]);
+    let restored = core
+        .call("gameDbRestoreDeleted", vec![json!(id)])
+        .await
+        .expect("puts them back");
+    assert_eq!(restored["added"], 2);
+    let mut back = names(&core, &id).await;
+    back.sort();
+    assert_eq!(back, ["Ana-Ben", "Ben-Dora", "Carl-Ana", "Dora-Carl"]);
+    let again = core
+        .call("gameDbRestoreDeleted", vec![json!(id)])
+        .await
+        .expect_err("nothing left to put back");
+    assert_eq!(again.message, "Those games can no longer be put back.");
+    core.close().await;
+}
