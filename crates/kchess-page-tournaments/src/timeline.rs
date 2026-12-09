@@ -7,14 +7,13 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Speed;
-use kchess_contracts::types::{TournamentStatus, TournamentSummary};
+use kchess_contracts::types::{TournamentStatus, TournamentSummary, TournamentSystem};
 use kchess_ui::space;
 use kchess_ui::theme::font;
-use kchess_ui::theme::icon_size;
 
 use super::{TournamentsPage, control};
 use kchess_ui::icon;
-use kchess_ui::theme::{Palette, radii, tint};
+use kchess_ui::theme::{Palette, icon_size, radii, tint};
 use kchess_ui_board::widgets;
 use kchess_ui_board::widgets::KeyboardFocus as _;
 use kchess_ui_board::widgets::Pressable as _;
@@ -342,7 +341,13 @@ impl TournamentsPage {
             .id("tournaments-error")
             .test_support()
             .child(
-                widgets::empty_state(icon("triangle-alert"), error, None, palette).child(
+                widgets::empty_state(
+                    icon("triangle-alert"),
+                    error,
+                    "Tournaments come from Lichess. Try again once you are back online.",
+                    palette,
+                )
+                .child(
                     h_flex().justify_center().mt(space::S).child(
                         widgets::try_again("tournaments-try-again")
                             .loading(self.loading.busy())
@@ -487,7 +492,16 @@ impl TournamentsPage {
         Some(
             widgets::card(palette)
                 .gap(space::XS)
-                .child(widgets::heading("Swiss", palette))
+                .child(
+                    h_flex()
+                        .gap(space::S_NUDGE)
+                        .child(widgets::heading("Swiss", palette))
+                        .child(widgets::info_tip(
+                            "swiss-about",
+                            crate::system_about(TournamentSystem::Swiss),
+                            palette,
+                        )),
+                )
                 .children(events.into_iter().enumerate().map(|(index, event)| {
                     let id = event.id.clone();
                     let page = page.clone();

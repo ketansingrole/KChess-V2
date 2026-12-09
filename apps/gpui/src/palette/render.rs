@@ -340,6 +340,6 @@ pub(crate) fn kbd(keys: &str, palette: &Palette) -> impl IntoElement {
                 .text_size(font::CAPTION)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
-                .child(key.to_uppercase())
+                .child(key.to_string())
         }))
 }

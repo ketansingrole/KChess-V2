@@ -1,4 +1,4 @@
-//! The keys bound to an action, as the app shows them: "⌘ K" on macOS, "Ctrl K" elsewhere.
+//! The keys bound to an action, as the app shows them: "⇧⌘P" on macOS, "Ctrl+Shift+P" elsewhere.
 
 use gpui_kit::{Action, App, FocusHandle, KeyBinding, Modifiers, Window};
 
@@ -17,8 +17,8 @@ pub fn page_has_keys(page: &FocusHandle, window: &Window, cx: &App) -> bool {
                 .is_some_and(|context| context.contains(BOARD_CONTEXT)))
 }
 
-/// The keys bound to `action`, as the shortcuts list, Quick Pick and tooltips show them: "⌘ K" on
-/// macOS, "Ctrl K" elsewhere. The first binding made for it outside any context wins (`init`
+/// The keys bound to `action`, as the shortcuts list, Quick Pick and tooltips show them; a space
+/// parts a sequence. The first binding made for it outside any context wins (`init`
 /// makes the one to show first), else its first.
 pub fn keys(action: &dyn Action, cx: &App) -> Option<String> {
     let keymap = cx.key_bindings();
@@ -41,47 +41,118 @@ pub fn all_keys(action: &dyn Action, cx: &App) -> Vec<String> {
         .collect()
 }
 
-/// The key of `action`'s binding alone, without its modifiers (the − of ⌘ −).
-pub fn key_alone(action: &dyn Action, cx: &App) -> Option<String> {
-    keys(action, cx)?.rsplit(' ').next().map(str::to_string)
+pub fn keystroke(text: &'static str) -> String {
+    gpui_kit::Keystroke::parse(text).map_or_else(
+        |_| text.to_string(),
+        |keystroke| keystroke_label(&keystroke.modifiers, &keystroke.key, Platform::running()),
+    )
 }
 
 fn binding_label(binding: &KeyBinding) -> String {
     binding
         .keystrokes()
         .iter()
-        .map(|keystroke| keystroke_label(keystroke.modifiers(), keystroke.key()))
+        .map(|keystroke| {
+            keystroke_label(keystroke.modifiers(), keystroke.key(), Platform::running())
+        })
         .collect::<Vec<_>>()
         .join(" ")
 }
 
-/// One keystroke as its chips read: the modifiers in the platform's order, then the key.
-fn keystroke_label(modifiers: &Modifiers, key: &str) -> String {
-    let mac = cfg!(target_os = "macos");
-    let mut parts: Vec<String> = Vec::new();
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Platform {
+    Mac,
+    Windows,
+    Linux,
+}
+
+impl Platform {
+    fn running() -> Platform {
+        if cfg!(target_os = "macos") {
+            Platform::Mac
+        } else if cfg!(target_os = "windows") {
+            Platform::Windows
+        } else {
+            Platform::Linux
+        }
+    }
+}
+
+fn keystroke_label(modifiers: &Modifiers, key: &str, platform: Platform) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    let mac = platform == Platform::Mac;
     if modifiers.control {
-        parts.push(if mac { "⌃" } else { "Ctrl" }.into());
+        parts.push(if mac { "⌃" } else { "Ctrl" });
     }
     if modifiers.alt {
-        parts.push(if mac { "⌥" } else { "Alt" }.into());
+        parts.push(if mac { "⌥" } else { "Alt" });
     }
     if modifiers.shift {
-        parts.push("⇧".into());
+        parts.push(if mac { "⇧" } else { "Shift" });
     }
     if modifiers.platform {
-        parts.push(if mac { "⌘" } else { "Win" }.into());
+        parts.push(match platform {
+            Platform::Mac => "⌘",
+            Platform::Windows => "Win",
+            Platform::Linux => "Super",
+        });
     }
-    parts.push(match key {
+    let key = key_label(key, platform);
+    if mac {
+        let mut label = parts.concat();
+        label.push_str(&key);
+        label
+    } else {
+        parts.push(&key);
+        parts.join("+")
+    }
+}
+
+fn key_label(key: &str, platform: Platform) -> String {
+    let mac = platform == Platform::Mac;
+    match key {
         "left" => "←".into(),
         "right" => "→".into(),
         "up" => "↑".into(),
         "down" => "↓".into(),
-        "-" => "−".into(),
+        "-" if mac => "−".into(),
+        "-" => "Minus".into(),
+        "+" if !mac => "Plus".into(),
         "escape" => "Esc".into(),
+        "enter" if mac => "↩".into(),
         "enter" => "Enter".into(),
         "space" => "Space".into(),
         "delete" => "Delete".into(),
+        "home" => "Home".into(),
+        "end" => "End".into(),
+        "pageup" => "Page Up".into(),
+        "pagedown" => "Page Down".into(),
+        "tab" => "Tab".into(),
         key => key.to_uppercase(),
-    });
-    parts.join(" ")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Platform, keystroke_label};
+
+    fn label(text: &'static str, platform: Platform) -> String {
+        let keystroke = gpui_kit::Keystroke::parse(text).unwrap();
+        keystroke_label(&keystroke.modifiers, &keystroke.key, platform)
+    }
+
+    #[test]
+    fn a_shortcut_reads_as_its_platform_writes_it() {
+        assert_eq!(label("shift-cmd-p", Platform::Mac), "⇧⌘P");
+        assert_eq!(label("ctrl-cmd-s", Platform::Mac), "⌃⌘S");
+        assert_eq!(label("shift-ctrl-p", Platform::Windows), "Ctrl+Shift+P");
+        assert_eq!(label("ctrl-+", Platform::Linux), "Ctrl+Plus");
+        assert_eq!(label("ctrl--", Platform::Windows), "Ctrl+Minus");
+        assert_eq!(label("cmd--", Platform::Mac), "⌘−");
+        assert_eq!(label("alt-left", Platform::Windows), "Alt+←");
+        assert_eq!(label("cmd-k", Platform::Linux), "Super+K");
+        assert_eq!(label("f11", Platform::Windows), "F11");
+        assert_eq!(label("enter", Platform::Mac), "↩");
+        assert_eq!(label("enter", Platform::Linux), "Enter");
+    }
 }

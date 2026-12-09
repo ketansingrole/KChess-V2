@@ -393,7 +393,7 @@ impl FenProblem {
             FenProblem::Fen => "That is not a valid FEN",
             FenProblem::Empty => "The board is empty",
             FenProblem::Kings => "Each side needs exactly one king",
-            FenProblem::PawnsOnBackrank => "Pawns can’t stand on the first or last rank",
+            FenProblem::PawnsOnBackrank => "Pawns can't stand on the first or last rank",
             FenProblem::TooManyPieces => "Each side can have at most 16 pieces",
             FenProblem::OppositeCheck => "The side not to move is in check",
             FenProblem::Illegal => "This position is not legal",

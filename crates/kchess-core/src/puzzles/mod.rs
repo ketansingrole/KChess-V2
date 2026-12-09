@@ -476,15 +476,8 @@ impl PuzzleService {
 
 /// How the database download words its failures.
 const WORDING: crate::download::Wording = crate::download::Wording {
-    network: |error| {
-        if error.is_timeout() {
-            "The puzzle download timed out.".to_string()
-        } else {
-            format!("fetch failed: {error}")
-        }
-    },
-    status: |status| format!("Lichess answered {status} for the puzzle database."),
-    too_large: "The puzzle database download is unexpectedly large.",
+    what: "the puzzle database",
+    from: "Lichess",
 };
 
 struct Progress {

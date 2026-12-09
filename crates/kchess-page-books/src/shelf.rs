@@ -241,7 +241,7 @@ impl BooksPage {
                 .child(widgets::empty_state(
                     icon("book-open"),
                     "Open a chess book",
-                    None,
+                    "Open a PDF book; its diagrams become boards you can analyse.",
                     palette,
                 ))
                 .child(open)

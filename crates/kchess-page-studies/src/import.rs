@@ -159,9 +159,9 @@ impl ImportStudy {
                     });
                     window.close_dialog(cx);
                     let id = result.id.unwrap_or_default();
-                    window.push_notification(
+                    window.push_notice(
                         widgets::action_notification(
-                            Notification::success("Study imported"),
+                            Notice::success("Study imported"),
                             "open-imported",
                             "Open",
                             move |window, cx| StudiesPage::open(id.clone(), window, cx),

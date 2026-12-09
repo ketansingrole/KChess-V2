@@ -69,7 +69,7 @@ pub async fn tournaments(lichess: &Lichess, account: &str) -> CoreResult<Tournam
             &format!("Could not load teams: {account} {}", cause.message),
         );
         problems.push(format!(
-            "Couldn’t load the teams of @{account}{}",
+            "Could not load the teams of @{account}{}",
             team_problem(&cause)
         ));
     }
@@ -122,7 +122,7 @@ async fn team_events(lichess: &Lichess, account: &str, events: &mut TeamEvents) 
                     &format!("Could not load Swiss events: {} {}", team.id, cause.message),
                 );
                 events.problems.push(format!(
-                    "Couldn’t load Swiss events of {}{}",
+                    "Could not load Swiss events of {}{}",
                     team.name,
                     team_problem(&cause)
                 ));
@@ -142,7 +142,7 @@ async fn team_events(lichess: &Lichess, account: &str, events: &mut TeamEvents) 
                     continue;
                 }
                 events.problems.push(format!(
-                    "Couldn’t load arenas of {}{}",
+                    "Could not load arenas of {}{}",
                     team.name,
                     team_problem(&cause)
                 ));

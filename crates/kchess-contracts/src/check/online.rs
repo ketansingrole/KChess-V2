@@ -304,7 +304,7 @@ impl Validate for OnlineOptions {
             [] => Some("Invalid game options."),
             ["minutes"] => Some("Invalid time control."),
             ["increment"] => Some("Invalid increment."),
-            ["color"] => Some("Invalid color."),
+            ["color"] => Some("Invalid colour."),
             ["rated"] => Some("Invalid rated option."),
             ["days"] => Some("Invalid days per move."),
             ["variant"] => Some("Invalid variant."),
@@ -316,7 +316,7 @@ impl Validate for OnlineOptions {
         })?;
         within(sent.minutes, 1, 180, Some("Invalid time control."), "")?;
         within(sent.increment, 0, 180, Some("Invalid increment."), "")?;
-        let color = Some("Invalid color.");
+        let color = Some("Invalid colour.");
         one_of(&sent.color, CHALLENGE_COLORS, color, "")?;
         let color: ChallengeColor = picked(Value::String(sent.color), CHALLENGE_COLORS, color)?;
         if let Some(days) = sent.days {

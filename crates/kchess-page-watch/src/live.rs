@@ -715,7 +715,7 @@ impl WatchPage {
             ))
             .when(frame.source == WatchSource::Game, |panel| {
                 panel.child(widgets::hint(
-                    "Moves shown with Lichess’s anti-cheat delay",
+                    "Moves shown with Lichess's anti-cheat delay",
                     palette,
                 ))
             })
@@ -754,7 +754,7 @@ impl WatchPage {
         let shown = self.live.clock(color, connected);
         match shown {
             Some((text, running)) => {
-                widgets::clock(text.into(), running, &palette).into_any_element()
+                widgets::clock(color, text.into(), running, &palette).into_any_element()
             }
             None => div().into_any_element(),
         }
@@ -775,7 +775,7 @@ impl WatchPage {
             .child(widgets::card(palette).flex_1().child(widgets::empty_state(
                 icon("tv"),
                 placeholder(self.target.is_some(), self.phase),
-                None,
+                "A game shown here follows the board live, with both clocks.",
                 palette,
             )))
             .into_any_element()
@@ -1003,7 +1003,7 @@ pub enum Action {
 /// by its id, a TV game's come once Lichess's delayed export lines up, unless that failed.
 fn moves_placeholder(frame: &WatchFrame) -> SharedString {
     if frame.source != WatchSource::Tv {
-        SharedString::new_static("Lichess does not send this game’s moves")
+        SharedString::new_static("Lichess does not send this game's moves")
     } else if let Some(error) = &frame.moves_error {
         error.clone().into()
     } else {
@@ -1222,6 +1222,6 @@ fn player_name(index: usize, name: &str, shown: String, palette: &Palette) -> An
             .child(shown)
             .into_any_element()
     } else {
-        div().child(shown).into_any_element()
+        widgets::spoken_as(("watch-player-name", index), shown).into_any_element()
     }
 }

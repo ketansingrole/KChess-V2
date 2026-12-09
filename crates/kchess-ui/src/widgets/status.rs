@@ -4,16 +4,62 @@ use super::*;
 use crate::space;
 use crate::theme::font;
 use crate::theme::icon_size;
-use gpui_kit::component::animation::{EffectTransition, cubic_bezier};
+use gpui_kit::component::animation::EffectTransition;
 
 /// Something under way: the loader turning, at `size`, in the text's color unless given one.
-/// Every wait in the app uses it; a still `loader-circle` icon reads as stuck.
-pub fn spinner(size: Pixels) -> gpui_kit::component::spinner::Spinner {
-    gpui_kit::component::spinner::Spinner::new()
-        .icon(icon("loader-circle"))
-        .with_size(size)
-        // An even turn: easing in and out reads as a stutter on a ring of dots.
-        .ease(|delta| delta)
+pub fn spinner(size: Pixels) -> Busy {
+    Busy { size, color: None }
+}
+
+#[derive(IntoElement)]
+pub struct Busy {
+    size: Pixels,
+    color: Option<Hsla>,
+}
+
+impl Busy {
+    pub fn color(mut self, color: Hsla) -> Busy {
+        self.color = Some(color);
+        self
+    }
+
+    pub(crate) fn turns(cx: &App) -> bool {
+        !cx.reduce_motion()
+    }
+
+    pub fn on(
+        self,
+        button: gpui_kit::component::button::Button,
+        cx: &App,
+    ) -> gpui_kit::component::button::Button {
+        if Busy::turns(cx) {
+            button.icon(self.turning())
+        } else {
+            button.icon(icon("hourglass"))
+        }
+    }
+
+    fn turning(&self) -> gpui_kit::component::spinner::Spinner {
+        gpui_kit::component::spinner::Spinner::new()
+            .icon(icon("loader-circle"))
+            .with_size(self.size)
+            .ease(|delta| delta)
+            .when_some(self.color, |spinner, color| spinner.color(color))
+    }
+}
+
+impl RenderOnce for Busy {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        if Busy::turns(cx) {
+            self.turning().into_any_element()
+        } else {
+            icon("hourglass")
+                .size(self.size)
+                .flex_none()
+                .when_some(self.color, |glyph, color| glyph.text_color(color))
+                .into_any_element()
+        }
+    }
 }
 
 /// How far a download, an import or a streak has come: an 8px track filled to `share` (0 to 1).
@@ -46,7 +92,7 @@ pub fn progress_bar(id: impl Into<ElementId>, share: Option<f32>, palette: &Pale
 
 /// How long a progress bar's fill takes to reach a new share: the core reports a download's
 /// progress at most four times a second, so at an even pace the fill moves without stopping.
-pub(crate) const FILL_GLIDE: std::time::Duration = std::time::Duration::from_millis(250);
+pub(crate) const FILL_GLIDE: std::time::Duration = crate::motion::MEDIUM;
 
 /// A value drawn by `draw` that moves to a new `target` at an even pace over `FILL_GLIDE`, from
 /// wherever it is when the target changes. It starts at its first target, and with motion reduced
@@ -162,8 +208,32 @@ pub fn is_escape(event: &KeyDownEvent) -> bool {
 pub fn low_time(text: &str) -> bool {
     text.starts_with("0:0") && text.contains('.')
 }
+
+pub fn spoken_time(text: &str) -> String {
+    let parts: Vec<&str> = text.split(':').collect();
+    let numbers: Option<Vec<f64>> = parts.iter().map(|part| part.parse().ok()).collect();
+    let (hours, minutes, seconds) = match numbers.as_deref() {
+        Some([minutes, seconds]) => (0., *minutes, *seconds),
+        Some([hours, minutes, seconds]) => (*hours, *minutes, *seconds),
+        _ => return text.to_string(),
+    };
+    let unit = |count: f64, one: &str, many: &str| {
+        format!("{count} {}", if count == 1. { one } else { many })
+    };
+    let mut said = Vec::new();
+    if hours > 0. {
+        said.push(unit(hours, "hour", "hours"));
+    }
+    if minutes > 0. {
+        said.push(unit(minutes, "minute", "minutes"));
+    }
+    if seconds > 0. || said.is_empty() {
+        said.push(unit(seconds, "second", "seconds"));
+    }
+    said.join(" ")
+}
 /// How long a result banner takes to ease in (`StatusBanner::enter`).
-pub(crate) const BANNER_ENTER: std::time::Duration = std::time::Duration::from_millis(180);
+pub(crate) const BANNER_ENTER: std::time::Duration = crate::motion::SHORT;
 
 /// The kind of a status banner.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -345,7 +415,7 @@ impl RenderOnce for StatusBanner {
             // Its height is there from the first frame, so what is under it moves once, as
             // without the entrance; only the banner's own surface eases in.
             Some(id) => EffectTransition::new(BANNER_ENTER)
-                .ease(cubic_bezier(0.23, 1., 0.32, 1.))
+                .ease(crate::motion::decelerate)
                 .fade(0., 1.)
                 .slide_y(px(-4.), px(0.))
                 .apply(banner, id)

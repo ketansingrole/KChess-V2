@@ -158,7 +158,7 @@ pub fn prepare_quit(
                             PromptLevel::Warning,
                             "Some changes could not be saved",
                             Some(&cause),
-                            &["Retry", without, "Cancel"],
+                            &["Try again", without, "Cancel"],
                             cx,
                         )
                     })

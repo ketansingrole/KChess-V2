@@ -192,7 +192,7 @@ fn require_installed(db: &Connection) -> Result<()> {
         .sql()?;
     let found = statement.query_row([], |_| Ok(())).optional().sql()?;
     found.ok_or_else(|| {
-        CoreError::new("Download the puzzle database first (Settings → Storage, or the Rush tab).")
+        CoreError::new("The puzzle database isn't downloaded yet. Download it to train offline.")
             .with_kind(ErrorKind::NoPuzzleDatabase)
     })
 }
@@ -639,7 +639,7 @@ mod tests {
         .expect_err("not installed");
         assert_eq!(
             error.message,
-            "Download the puzzle database first (Settings → Storage, or the Rush tab)."
+            "The puzzle database isn't downloaded yet. Download it to train offline."
         );
         // A frontend tells it by its kind, not its words.
         assert_eq!(error.kind, Some(ErrorKind::NoPuzzleDatabase));

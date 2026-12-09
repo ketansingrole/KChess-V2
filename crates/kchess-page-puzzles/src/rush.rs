@@ -526,9 +526,20 @@ impl PuzzleRush {
                 }))
             })
             .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(self.title_of(key)),
+                h_flex()
+                    .gap(space::S_NUDGE)
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(self.title_of(key)),
+                    )
+                    .children(self.configs.get(&key).map(|config| {
+                        widgets::info_tip(
+                            SharedString::from(format!("rush-about-{}", key.as_str())),
+                            config.rules.clone(),
+                            palette,
+                        )
+                    })),
             )
             .children(best.map(|best| widgets::caption(format!("Best: {best}"), palette)))
     }
@@ -702,7 +713,7 @@ impl PuzzleRush {
         let combo_on = config.is_some_and(|config| config.combo);
         let best = self.saved.as_ref().is_some_and(|saved| saved.is_best);
         let over = match state.over {
-            Some(RushEnd::Time) => "Time’s up".to_string(),
+            Some(RushEnd::Time) => "Time's up".to_string(),
             Some(RushEnd::Strikes) if config.and_then(|config| config.strikes) == Some(1.) => {
                 "Streak over".into()
             }

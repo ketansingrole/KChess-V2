@@ -478,7 +478,7 @@ fn choose_download(location: &ManagedLocation, release: &Release) -> Result<Down
         })?,
     };
     if size > MAX_DOWNLOAD_BYTES as f64 {
-        return Err(CoreError::new("Stockfish download is unexpectedly large."));
+        return Err(DOWNLOAD_WORDING.too_large());
     }
     Ok(Download {
         name: asset.name,
@@ -552,28 +552,14 @@ struct Release {
 
 /// How the release check words its failures.
 const RELEASE_WORDING: download::Wording = download::Wording {
-    network: |cause| {
-        if cause.is_timeout() {
-            "Could not check Stockfish releases (timed out).".into()
-        } else {
-            "Could not check Stockfish releases (network error).".into()
-        }
-    },
-    status: |status| format!("Could not check Stockfish releases ({status})."),
-    too_large: "Invalid Stockfish release metadata.",
+    what: "the list of Stockfish releases",
+    from: "GitHub",
 };
 
 /// How the download words its failures.
 const DOWNLOAD_WORDING: download::Wording = download::Wording {
-    network: |cause| {
-        if cause.is_timeout() {
-            "Stockfish download timed out.".into()
-        } else {
-            "Stockfish download failed (network error).".into()
-        }
-    },
-    status: |status| format!("Stockfish download failed ({status})."),
-    too_large: "Stockfish download is unexpectedly large.",
+    what: "Stockfish",
+    from: "GitHub",
 };
 
 /// The most the release metadata may take.

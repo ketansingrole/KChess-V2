@@ -312,7 +312,7 @@ impl TeamsPage {
                     .test_support()
                     .role(Role::Status),
             ),
-            ("You’re not in a team yet", |teams| teams.is_empty()),
+            ("You're not in a team yet", |teams| teams.is_empty()),
             |card, teams| {
                 card.child(
                     v_flex().children(teams.iter().enumerate().map(|(index, team)| {
@@ -332,7 +332,7 @@ impl TeamsPage {
         if self.updates_loading.needs_reconnect() {
             return Some(card.child(crate::widgets::reconnect_banner(
                 "teams-updates-reconnect",
-                format!("Connect @{account} again to allow reading your teams’ messages"),
+                format!("Connect @{account} again to allow reading your teams' messages"),
                 false,
             )));
         }

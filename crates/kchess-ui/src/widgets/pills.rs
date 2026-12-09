@@ -412,7 +412,9 @@ fn pill<Choose: Fn(usize, &mut Window, &mut App) + 'static>(
         .text_size(text_size)
         .font_weight(FontWeight::MEDIUM)
         .when(chosen, |tab| {
-            tab.bg(palette.accented).text_color(palette.highlighted)
+            tab.bg(palette.accented)
+                .text_color(palette.highlighted)
+                .shadow(vec![chosen_edge(palette)])
         })
         .when(!chosen && tab.disabled, |tab| {
             tab.text_color(palette.text_muted).opacity(0.75)
@@ -441,6 +443,16 @@ fn pill<Choose: Fn(usize, &mut Window, &mut App) + 'static>(
                 })
                 .child(badge)
         }))
+}
+
+fn chosen_edge(palette: &Palette) -> BoxShadow {
+    BoxShadow {
+        color: palette.border_accented,
+        offset: point(px(0.), px(0.)),
+        blur_radius: px(0.),
+        spread_radius: px(1.),
+        inset: true,
+    }
 }
 
 #[cfg(test)]

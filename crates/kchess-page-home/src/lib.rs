@@ -29,7 +29,7 @@ use kchess_ui_board::{board, game, widgets};
 use kchess_ui_data::rating_history;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Icon, h_flex, v_flex};
+use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Variant;
@@ -747,6 +747,7 @@ impl Render for HomePage {
         let tiles = tiles(per_row, &palette);
 
         let mut games = self.with_recent(cx, <[PlayedGame]>::to_vec);
+        let has_games = !games.is_empty();
         let now = self.now_card(games.first(), stacked, &palette, cx);
         games.truncate(RECENT);
         let recent = if games.is_empty() {
@@ -758,14 +759,16 @@ impl Render for HomePage {
         // A connected account's (or Chess.com player's) activity follows; until then, one line to
         // connect it.
         let activity = self.activity.as_ref().map(|(_, view)| view.clone());
-        let connect = activity.is_none().then(|| connect_card(cx, &palette));
+        let new_profile = !has_games && activity.is_none();
+        let connect = (activity.is_none() && !new_profile).then(|| connect_card(cx, &palette));
         let starts = v_flex()
             .flex_1()
             .min_w_0()
             .gap(space::L)
             .child(tiles)
             .children(today)
-            .child(recent);
+            .when(has_games, |starts| starts.child(recent))
+            .when(new_profile, |starts| starts.child(start_card(cx, &palette)));
         // The connect card is one more card in the grid; a connected account's section, with its
         // own heading, stands further off.
         let section_gap = match (connect.is_some(), stacked) {
@@ -981,7 +984,7 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
             h_flex()
                 .justify_between()
                 .mb(space::XS)
-                .child(widgets::heading("Recent games", palette))
+                .child(widgets::heading("Your games", palette))
                 .child(view_all("home-view-all").on_click(|_, window, cx| {
                     kchess_ui_nav::shell::open(Page::History, window, cx)
                 })),
@@ -1059,13 +1062,80 @@ fn no_recent_games(palette: &Palette) -> Div {
                 .child(widgets::empty_state(
                     icon("history"),
                     "No games yet",
-                    Some("The games you play here are listed with their results".into()),
+                    "The games you play here are listed with their results.",
                     palette,
                 )),
         )
 }
 
 /// One line to connect a Lichess account, until one is.
+fn start_card(cx: &App, palette: &Palette) -> Div {
+    let row = |glyph: &'static str, title: &'static str, line: &'static str, action: AnyElement| {
+        h_flex()
+            .flex_wrap()
+            .items_center()
+            .gap(space::M)
+            .py(space::S_NUDGE)
+            .child(icon(glyph).size(icon_size::NAV).text_color(palette.toned))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w(px(180.))
+                    .child(
+                        div()
+                            .text_size(font::LARGE)
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .text_size(font::BODY)
+                            .text_color(palette.text_muted)
+                            .child(line),
+                    ),
+            )
+            .child(action)
+    };
+    let open = |id: &'static str, label: &'static str, page: Page| {
+        Button::new(id)
+            .outline()
+            .small()
+            .label(label)
+            .on_click(move |_, window, cx| kchess_ui_nav::shell::open(page, window, cx))
+            .into_any_element()
+    };
+    widgets::card(palette)
+        .flex_1()
+        .min_w_0()
+        .gap(space::XS)
+        .child(
+            div()
+                .mb(space::XS)
+                .child(widgets::heading("Start here", palette)),
+        )
+        .child(row(
+            "cpu",
+            "Play the computer",
+            "Any strength, with no account or connection.",
+            open("home-start-computer", "Play", Page::Computer),
+        ))
+        .child(row(
+            "puzzle",
+            "Solve puzzles",
+            "Offline, once the puzzle database is downloaded (about 300 MB).",
+            open("home-start-puzzles", "Puzzles", Page::Puzzles),
+        ))
+        .child(row(
+            "globe",
+            "Connect Lichess",
+            "To play people online, join tournaments, and sync your games and ratings.",
+            widgets::connect_lichess("home-connect", cx)
+                .outline()
+                .small()
+                .into_any_element(),
+        ))
+}
+
 fn connect_card(cx: &App, palette: &Palette) -> Div {
     widgets::card(palette).py(space::L).child(
         h_flex()
@@ -1096,7 +1166,7 @@ fn connect_card(cx: &App, palette: &Palette) -> Div {
                         div()
                             .text_size(font::BODY)
                             .text_color(palette.text_muted)
-                            .child("Your ratings and games"),
+                            .child("Play people online, and sync your ratings and games"),
                     ),
             )
             .child(widgets::connect_lichess("home-connect", cx).outline()),
@@ -1150,9 +1220,9 @@ impl PageView for HomePage {
     }
 }
 
-/// A list card's "View all", its arrow trailing the label.
+/// A list card's "Show all", its arrow trailing the label.
 pub(crate) fn view_all(id: impl Into<ElementId>) -> gpui_kit::component::button::Button {
-    widgets::trailing_icon(widgets::text_button(id), "View all", "arrow-right")
+    widgets::trailing_icon(widgets::text_button(id), "Show all", "arrow-right")
 }
 
 fn play_button(unfinished: bool) -> Button {

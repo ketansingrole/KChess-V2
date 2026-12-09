@@ -131,15 +131,8 @@ pub(super) fn installed(db: &Connection) -> Result<HashSet<String>> {
 
 /// How the broadcast games download words its failures.
 const WORDING: download::Wording = download::Wording {
-    network: |error| {
-        if error.is_timeout() {
-            "The broadcast games download timed out.".to_string()
-        } else {
-            format!("Could not download the broadcast games: {error}")
-        }
-    },
-    status: |status| format!("Lichess answered {status} for the broadcast games."),
-    too_large: "The broadcast games download is unexpectedly large.",
+    what: "the broadcast games",
+    from: "Lichess",
 };
 
 /// A download saved to a file, removed however its import ends.

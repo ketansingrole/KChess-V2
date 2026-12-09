@@ -665,7 +665,7 @@ impl PlayersPage {
             .child(widgets::heading("Activity", palette));
         if self.days_error {
             return card.child(widgets::hint(
-                "Lichess isn’t sending this player’s activity",
+                "Lichess isn't sending this player's activity",
                 palette,
             ));
         }
@@ -695,7 +695,7 @@ impl PlayersPage {
         if self.games_error {
             return card.child(widgets::retry_line(
                 "players-games-retry",
-                "Lichess isn’t sending this player’s games right now",
+                "Lichess isn't sending this player's games right now",
                 palette.text_muted,
                 cx.listener(|this, _, _, cx| this.load_activity(cx)),
             ));

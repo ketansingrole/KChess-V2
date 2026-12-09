@@ -1061,7 +1061,7 @@ impl WatchPage {
                 .child(widgets::card(palette).child(widgets::empty_state(
                     icon("layout-grid"),
                     "Add games from Following or TV to watch them side by side",
-                    None,
+                    "Each board follows its game live, with its clocks.",
                     palette,
                 )))
                 .into_any_element();
