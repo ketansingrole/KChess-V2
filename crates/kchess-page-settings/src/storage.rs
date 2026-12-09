@@ -671,4 +671,19 @@ mod tests {
             assert!(contrast >= 3., "{theme}: {contrast:.2}:1");
         }
     }
+
+    /// The high-contrast theme's text and muted text meet WCAG's AAA 7:1 on its
+    /// background in both modes, for people who need more than the other themes give.
+    #[test]
+    fn high_contrast_meets_aaa() {
+        for (theme, palette) in palettes()
+            .into_iter()
+            .filter(|(theme, _)| theme.starts_with("high-contrast,"))
+        {
+            for (part, color) in [("text", palette.text), ("muted text", palette.text_muted)] {
+                let contrast = rgb(color).contrast(rgb(palette.bg));
+                assert!(contrast >= 7., "{theme}: {part} {contrast:.2}:1");
+            }
+        }
+    }
 }

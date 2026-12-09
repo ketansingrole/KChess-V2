@@ -247,7 +247,7 @@ mod tests {
     #[test]
     fn every_preset_resolves_in_both_modes() {
         let presets = presets().as_array().unwrap();
-        assert_eq!(presets.len(), 23);
+        assert_eq!(presets.len(), 24);
         for theme in presets {
             for (mode, dark) in [("light", false), ("dark", true)] {
                 if let Some(palette) = theme.get(mode) {
