@@ -85,7 +85,7 @@ pub(super) fn reveal_faded(t: f32) -> f32 {
     if t <= lit {
         0.
     } else {
-        kchess_ui::motion::standard((t - lit) / (1. - lit))
+        kchess_ui::motion::ease_in_out((t - lit) / (1. - lit))
     }
 }
 

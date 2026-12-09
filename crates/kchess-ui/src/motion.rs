@@ -20,6 +20,10 @@ pub fn standard(t: f32) -> f32 {
     cubic_bezier(0.2, 0., 0., 1.)(t)
 }
 
+pub fn ease_in_out(t: f32) -> f32 {
+    cubic_bezier(0.77, 0., 0.175, 1.)(t)
+}
+
 /// Set by the app itself: the end-to-end harness fixes `reduce_motion` and must not have the
 /// test machine's setting replace it.
 struct FollowSystem;

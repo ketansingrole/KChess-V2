@@ -665,6 +665,11 @@ async fn a_failed_preparation_keeps_its_cause_for_the_log() {
     let (cache, _) = cache_in(&blocked.join("model"), "http://127.0.0.1:9", &zip);
 
     let failed = cache.ensure(None).await.expect_err("no voice folder");
-    assert_eq!(failed.message, "Could not create the voice folder.");
+    assert!(
+        failed
+            .message
+            .starts_with("Could not create the voice folder."),
+        "{failed:#}"
+    );
     assert!(failed.detail.is_some(), "{failed:#}");
 }

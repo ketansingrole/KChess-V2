@@ -174,7 +174,7 @@ impl Local {
     /// A player's clock beside the board, as read out.
     fn game_clock(&mut self, color: Color) -> String {
         let face = usize::from(color == Color::Black);
-        self.label(("local-clock", face)).unwrap_or_default()
+        self.label(("clock", face)).unwrap_or_default()
     }
 
     /// The chess clock's face of Player `index`, as read out.
@@ -499,7 +499,7 @@ fn a_new_game_needs_a_valid_start_and_asks_before_replacing_one(cx: &mut gpui_ki
 #[gpui_kit::test]
 fn a_new_game_starts_on_the_clock_and_odds_chosen(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx);
-    assert!(!page.shows(("local-clock", 0usize)), "no clock without one");
+    assert!(!page.shows(("clock", 0usize)), "no clock without one");
     page.open_new_game();
     page.click_label("Clock");
     page.press("down");
@@ -507,8 +507,8 @@ fn a_new_game_starts_on_the_clock_and_odds_chosen(cx: &mut gpui_kit::TestAppCont
     page.fill_in("Black's minutes (odds)", "5");
     page.start_from_form();
     assert!(!page.dialog_open());
-    assert_eq!(page.game_clock(Color::White), "White clock, 3:00");
-    assert_eq!(page.game_clock(Color::Black), "Black clock, 5:00");
+    assert_eq!(page.game_clock(Color::White), "White clock, 3 minutes");
+    assert_eq!(page.game_clock(Color::Black), "Black clock, 5 minutes");
     assert_eq!(
         page.label("moves-empty").as_deref(),
         Some("The first move starts the clock")
@@ -592,7 +592,7 @@ fn a_flag_falls_and_the_game_is_lost_on_time(cx: &mut gpui_kit::TestAppContext) 
     let (title, detail) = page.status().expect("the result");
     assert_eq!(title, "White wins");
     assert!(detail.is_some_and(|detail| detail.to_lowercase().contains("time")));
-    assert_eq!(page.game_clock(Color::Black), "Black clock, 0:00.0");
+    assert_eq!(page.game_clock(Color::Black), "Black clock, 0 seconds");
     assert!(!page.enabled("local-takeback"));
     assert!(page.read(|page| page.ticker.is_none()));
 }
@@ -1193,9 +1193,12 @@ fn a_saved_timed_game_resumes_with_its_times(cx: &mut gpui_kit::TestAppContext) 
         });
     });
     assert_eq!(page.moves(), ["e4"]);
-    assert_eq!(page.game_clock(Color::White), "White clock, 1:00");
+    assert_eq!(page.game_clock(Color::White), "White clock, 1 minute");
     let black = page.game_clock(Color::Black);
-    assert!(black.starts_with("Black clock, 0:5"), "{black}");
+    assert!(
+        black.starts_with("Black clock, 5") && black.ends_with("seconds"),
+        "{black}"
+    );
     assert!(
         page.read(|page| page.ticker.is_some()),
         "Black's clock runs"
