@@ -137,8 +137,8 @@ pub(crate) fn engine_missing(to: &str) -> (Tone, Icon, String, Option<String>) {
     (
         Tone::Alert,
         icon("triangle-alert"),
-        "Stockfish not found".to_string(),
-        Some(format!("Install or choose an engine in Settings {to}")),
+        kchess_ui_nav::engine_setup::TITLE.to_string(),
+        Some(kchess_ui_nav::engine_setup::detail(to)),
     )
 }
 

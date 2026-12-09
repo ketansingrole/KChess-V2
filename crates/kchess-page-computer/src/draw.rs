@@ -102,42 +102,28 @@ impl ComputerPage {
         .into_any_element()
     }
 
-    /// The banner when the engine is missing, with a way to look for it again.
+    /// The banner when the engine is missing, with the ways to set it up and to look for it.
     fn render_missing_engine(&self, cx: &Context<Self>) -> AnyElement {
         let checking = self.engine == Engine::Checking;
-        let standard = self.setup_variant().standard_rules();
-        let banner = widgets::StatusBanner::new(
+        let check = Button::new("check-engine")
+            .link()
+            .small()
+            .icon(icon("rotate-cw"))
+            .label("Check again")
+            .loading(checking)
+            .on_click(cx.listener(|this, _, _, cx| this.check_engine(cx)))
+            .into_any_element();
+        if self.setup_variant().standard_rules() {
+            return kchess_ui_nav::engine_setup::banner("engine-setup", "to play", Some(check))
+                .into_any_element();
+        }
+        widgets::StatusBanner::new(
             Tone::Alert,
             icon("triangle-alert"),
-            if standard {
-                "Stockfish not found"
-            } else {
-                "Fairy-Stockfish not found"
-            }
-            .into(),
-        );
-        // Fairy-Stockfish comes with KChess; Settings cannot install it.
-        let banner = if standard {
-            banner.detail("Install or choose an engine in Settings to play".into())
-        } else {
-            banner
-        };
-        banner
-            .extra(
-                h_flex()
-                    .gap(px(12.))
-                    .child(
-                        Button::new("check-engine")
-                            .link()
-                            .small()
-                            .icon(icon("rotate-cw"))
-                            .label("Check again")
-                            .loading(checking)
-                            .on_click(cx.listener(|this, _, _, cx| this.check_engine(cx))),
-                    )
-                    .into_any_element(),
-            )
-            .into_any_element()
+            "Fairy-Stockfish not found".into(),
+        )
+        .extra(h_flex().gap(px(12.)).child(check).into_any_element())
+        .into_any_element()
     }
 
     /// The opponent's avatar, name, level and material.

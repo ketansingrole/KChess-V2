@@ -560,7 +560,8 @@ fn a_missing_engine_is_said_and_checked_again(cx: &mut gpui_kit::TestAppContext)
         script.answer::<calls::EngineStatus>(engine_status(false));
     });
     assert!(computer.read(|page| page.engine == Engine::Missing));
-    assert!(computer.shows_label("Stockfish not found"));
+    assert!(computer.shows_label("Stockfish isn't set up"));
+    assert!(computer.shows("engine-setup-download"));
     assert!(!computer.read(ComputerPage::takes_moves));
     computer.play("e2e4");
     assert!(computer.moves().is_empty());

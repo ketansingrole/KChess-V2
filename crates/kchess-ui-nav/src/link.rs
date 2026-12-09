@@ -31,7 +31,10 @@ pub enum Link {
     /// Practice → Openings on a study's repertoire.
     TrainStudy(String),
     /// Practice → Openings on a study's lines for a side, its due lines first.
-    ReviewStudy { study: String, color: Color },
+    ReviewStudy {
+        study: String,
+        color: Color,
+    },
     /// Practice → Openings on an opening's line (Openings' Train).
     TrainOpening(OpeningChoice),
     /// Practice → Your mistakes on the drills of one kind of tactic from an Insights filter's
@@ -43,13 +46,19 @@ pub enum Link {
     /// Practice → Endgames → Your endgames, on these positions (FEN) of them.
     YourEndgames(Vec<String>),
     /// Guess the move through a game's PGN as a side (the winner's by default), on Practice.
-    GuessMoves { pgn: String, side: Option<Color> },
+    GuessMoves {
+        pgn: String,
+        side: Option<Color>,
+    },
     /// The missed puzzles that are due again, on Puzzles.
     ReviewPuzzles(Vec<Puzzle>),
     /// Puzzles from one opening, by its name (Openings' Train with puzzles).
     OpeningPuzzles(String),
     /// The board editor on a setup's position, facing `orientation`.
-    EditPosition { setup: Setup, orientation: Color },
+    EditPosition {
+        setup: Setup,
+        orientation: Color,
+    },
     /// The Database page listing the games that reached a FEN's position.
     GamesAt(String),
     /// The Database page listing a database's games of a player that reach a pawn structure.
@@ -85,6 +94,7 @@ pub enum Link {
     /// A Lichess tournament on Tournaments known only by its id (a game's): a Swiss event if
     /// KChess knows it as one, else an arena.
     TournamentById(String),
+    DownloadStockfish,
 }
 
 impl Link {
@@ -113,6 +123,7 @@ impl Link {
             Link::Challenge(_) | Link::ChallengePlayer(_) | Link::OnlineGame(_) => Page::Online,
             Link::WatchPlayer(_) | Link::WatchGame(_) => Page::Watch,
             Link::Tournament { .. } | Link::TournamentById(_) => Page::Tournaments,
+            Link::DownloadStockfish => Page::Settings,
         }
     }
 }
@@ -186,6 +197,7 @@ mod tests {
                 },
                 Page::Database,
             ),
+            (Link::DownloadStockfish, Page::Settings),
         ] {
             assert_eq!(link.page(), page, "{link:?}");
         }

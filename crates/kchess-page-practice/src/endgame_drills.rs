@@ -446,6 +446,9 @@ impl Render for EndgameDrills {
                     .announce()
                     .when_some(detail.map(SharedString::from), |banner, value| {
                         banner.detail(value)
+                    })
+                    .when(missing, |banner| {
+                        banner.extra(kchess_ui_nav::engine_setup::actions("engine-setup", None))
                     }),
             )
             .children(engine_error(&self.engine, &palette))

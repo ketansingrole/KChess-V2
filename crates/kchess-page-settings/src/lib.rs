@@ -208,8 +208,8 @@ fn other_rows(section: Section) -> &'static [&'static str] {
 /// A category's other search words: what its custom rows hold, and other names for it.
 fn other_words(section: Section) -> &'static str {
     match section {
-        Section::Appearance => "zoom figurine symbols letters colors",
-        Section::Themes => "app theme colors custom",
+        Section::Appearance => "zoom figurine symbols letters colours colors",
+        Section::Themes => "app theme colours colors custom",
         Section::Sound => "mute audio",
         Section::Notifications => "alerts background tray menu bar startup login minimize quit",
         Section::Gameplay => "legal dots auto-queen auto next",
@@ -1252,6 +1252,18 @@ impl PageView for SettingsPage {
 
     fn opened_by() -> Option<Box<dyn gpui_kit::Action>> {
         Some(Box::new(kchess_ui_nav::page::OpenSettings))
+    }
+
+    fn follow(
+        &mut self,
+        link: kchess_ui_nav::link::Link,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if link == kchess_ui_nav::link::Link::DownloadStockfish {
+            self.show(Section::Engine, cx);
+            self.install_engine_with_room(window, cx);
+        }
     }
 }
 
