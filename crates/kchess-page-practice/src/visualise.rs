@@ -483,7 +483,7 @@ impl Render for Visualise {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(14.));
+            .gap(px(16.));
         let panel = if running && let Some(round) = &self.round {
             self.with_round(panel, round, &palette, cx)
         } else {

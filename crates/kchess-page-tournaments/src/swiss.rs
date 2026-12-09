@@ -319,7 +319,7 @@ impl Render for SwissForm {
         let creating = matches!(self.target, Target::Team);
         let pair = |a: Div, b: Div| h_flex().gap(px(16.)).child(a.flex_1()).child(b.flex_1());
         v_flex()
-            .gap(px(14.))
+            .gap(px(16.))
             .when(creating, |form| {
                 form.child(widgets::field(
                     "Team",

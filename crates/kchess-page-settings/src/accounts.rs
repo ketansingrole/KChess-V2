@@ -270,7 +270,7 @@ fn account_row(
         .flex_wrap()
         .justify_between()
         .gap(px(12.))
-        .py(px(14.))
+        .py(px(16.))
         .border_t_1()
         .border_color(palette.border)
         .child(identity(
@@ -386,7 +386,7 @@ impl SettingsPage {
                     .flex_wrap()
                     .justify_between()
                     .gap(px(12.))
-                    .py(px(14.))
+                    .py(px(16.))
                     .border_t_1()
                     .border_color(palette.border)
                     .child(identity(

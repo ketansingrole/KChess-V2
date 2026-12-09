@@ -348,7 +348,7 @@ impl Render for Repertoire {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(14.))
+            .gap(px(16.))
             .child(panel_head(help, &palette, cx))
             .child(run::field(
                 "Lines from",

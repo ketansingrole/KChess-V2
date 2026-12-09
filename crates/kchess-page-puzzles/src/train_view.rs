@@ -443,7 +443,7 @@ impl PuzzlesPage {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(14.))
+            .gap(px(16.))
             .child(field("Mode", mode_tabs.into_any_element(), palette))
             .child(widgets::caption(
                 match &source {

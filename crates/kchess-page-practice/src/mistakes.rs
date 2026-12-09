@@ -831,7 +831,7 @@ impl Mistakes {
             .overflow_y_scroll()
             .child(
                 v_flex()
-                    .gap(px(14.))
+                    .gap(px(16.))
                     .px(side_padding(window))
                     .pt(kchess_ui_nav::play_layout::PAGE_TOP)
                     .pb(kchess_ui_nav::play_layout::PAGE_BOTTOM)

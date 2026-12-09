@@ -268,7 +268,7 @@ pub(crate) fn card(about: Div, settings: &Settings, palette: &Palette, cx: &App)
     let head = update_head(updates, &line, target.is_some(), (primary, check), palette);
     let target_block = target.map(|version| target_block(updates, version, palette));
     widgets::card(palette)
-        .gap(px(14.))
+        .gap(px(16.))
         .child(head)
         .children(target_block)
         .children(updates.error.clone().map(|error| {
@@ -434,7 +434,7 @@ fn target_block(updates: &Updates, version: String, palette: &Palette) -> Div {
         .map(|(received, total)| (received as f32 / total as f32).min(1.));
     v_flex()
         .gap(px(8.))
-        .pt(px(14.))
+        .pt(px(16.))
         .border_t_1()
         .border_color(palette.border)
         .child(

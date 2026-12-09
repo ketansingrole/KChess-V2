@@ -947,7 +947,7 @@ impl WatchPage {
             v_flex()
                 .gap(px(12.))
                 .child(widgets::heading("More games", palette))
-                .child(h_flex().flex_wrap().gap(px(14.)).children(cells))
+                .child(h_flex().flex_wrap().gap(px(16.)).children(cells))
                 .into_any_element(),
         )
     }

@@ -286,7 +286,7 @@ fn row(
         .test_support()
         .group("notification")
         .items_start()
-        .gap(px(10.))
+        .gap(px(12.))
         .px(px(8.))
         .py(px(6.))
         .rounded(cx.theme().radius)

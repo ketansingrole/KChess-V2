@@ -74,7 +74,7 @@ impl RenderOnce for DownloadRow {
             .aria_label(label)
             .w_full()
             .gap(px(12.))
-            .py(px(10.))
+            .py(px(12.))
             .child(
                 div()
                     .flex()

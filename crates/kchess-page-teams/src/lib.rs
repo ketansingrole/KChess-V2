@@ -81,7 +81,7 @@ fn team_row(
         .role(Role::Button)
         .keyboard_focus(palette.primary)
         .aria_label(format!("{}, {count}", team.name))
-        .gap(px(10.))
+        .gap(px(12.))
         .px(px(8.))
         .py(px(6.))
         .rounded(radii::BOX)

@@ -368,7 +368,7 @@ impl Render for CreateArena {
         let playable = self.playable_here(cx);
         let pair = |a: Div, b: Div| h_flex().gap(px(16.)).child(a.flex_1()).child(b.flex_1());
         v_flex()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(widgets::field("Name", Input::new(&self.name).aria_label("Name"), None, &palette))
             .child(pair(
                 widgets::field("Clock", Select::new(&self.clock).accessibility_label("Clock"), None, &palette),

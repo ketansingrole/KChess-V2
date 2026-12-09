@@ -552,7 +552,7 @@ impl HistoryPage {
         if count == 0 {
             let body = lichess_empty(has_accounts, sync, palette);
             return widgets::card(palette)
-                .py(px(30.))
+                .py(px(32.))
                 .child(body)
                 .into_any_element();
         }
@@ -696,7 +696,7 @@ impl HistoryPage {
             .into_any_element()
         } else {
             let head = h_flex()
-                .px(px(14.))
+                .px(px(16.))
                 .pb(px(8.))
                 .gap(px(12.))
                 .text_size(font::CAPTION)

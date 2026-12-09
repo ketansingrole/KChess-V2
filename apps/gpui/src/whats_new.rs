@@ -342,7 +342,7 @@ fn release_block(index: usize, release: &Release, palette: &Palette) -> impl Int
                 .children(items.into_iter().map(move |item| {
                     h_flex()
                         .items_start()
-                        .gap(px(10.))
+                        .gap(px(12.))
                         .child(
                             div()
                                 .flex_none()
@@ -363,7 +363,7 @@ fn release_block(index: usize, release: &Release, palette: &Palette) -> impl Int
         .id(("whats-new-release", index))
         .test_support()
         .aria_label(name.clone())
-        .gap(px(14.))
+        .gap(px(16.))
         .when(index > 0, |block| {
             block.pt(px(20.)).border_t_1().border_color(palette.border)
         })

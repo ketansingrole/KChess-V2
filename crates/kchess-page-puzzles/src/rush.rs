@@ -545,7 +545,7 @@ impl PuzzleRush {
             let cell = |text: String, width: f32| div().w(px(width)).child(text);
             v_flex()
                 .gap(px(4.))
-                .mt(px(14.))
+                .mt(px(16.))
                 .child(widgets::heading(
                     format!("Your recent {mode} runs"),
                     palette,
@@ -735,7 +735,7 @@ impl PuzzleRush {
                 .child(
                     h_flex()
                         .flex_wrap()
-                        .gap(px(14.))
+                        .gap(px(16.))
                         .child(result_figure("Score", state.score.to_string(), palette))
                         .child(result_figure("Moves", state.moves.to_string(), palette))
                         .child(result_figure("Accuracy", format!("{accuracy}%"), palette))
@@ -900,7 +900,7 @@ impl PuzzleRush {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(14.))
+            .gap(px(16.))
             .child(widgets::heading(title, palette));
         let panel = if self.stage == Stage::Running {
             self.with_running(panel, palette, cx)

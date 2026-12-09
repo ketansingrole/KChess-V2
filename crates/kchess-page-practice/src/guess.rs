@@ -877,7 +877,7 @@ impl GuessMoves {
             .child(
                 v_flex()
                     .mt(px(12.))
-                    .gap(px(14.))
+                    .gap(px(16.))
                     .max_w(px(560.))
                     .child(run::field(
                         "Game",
@@ -1164,7 +1164,7 @@ impl GuessMoves {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(14.))
+            .gap(px(16.))
             .child(
                 v_flex()
                     .child(widgets::heading(
@@ -1211,7 +1211,7 @@ fn guess_actions(finished: bool, palette: &Palette, cx: &Context<GuessMoves>) ->
     h_flex()
         .flex_wrap()
         .gap(px(8.))
-        .pt(px(14.))
+        .pt(px(16.))
         .border_t_1()
         .border_color(palette.border)
         .child(

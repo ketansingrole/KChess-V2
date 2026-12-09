@@ -132,7 +132,7 @@ impl OpeningsPage {
             .when(open, |entry| {
                 entry.child(
                     v_flex()
-                        .ml(px(14.))
+                        .ml(px(16.))
                         .pl(px(12.))
                         .border_l_1()
                         .border_color(palette.border)
@@ -409,7 +409,7 @@ impl OpeningsPage {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(14.))
+            .gap(px(16.))
             .child(detail_head(cx))
             .child(
                 v_flex()
@@ -437,7 +437,7 @@ impl OpeningsPage {
                     .id("opening-more")
                     .flex_1()
                     .min_h_0()
-                    .gap(px(14.))
+                    .gap(px(16.))
                     .overflow_y_scroll()
                     .child(self.explorer.clone())
                     .when(self.popularity_months > 0, |more| {
@@ -445,7 +445,7 @@ impl OpeningsPage {
                     })
                     .children(description.map(|description| {
                         div()
-                            .pt(px(14.))
+                            .pt(px(16.))
                             .border_t_1()
                             .border_color(palette.border)
                             .child(description)
@@ -580,7 +580,7 @@ impl OpeningsPage {
 
     fn render_popularity(&self, palette: &Palette) -> Div {
         v_flex()
-            .pt(px(14.))
+            .pt(px(16.))
             .border_t_1()
             .border_color(palette.border)
             .gap(px(4.))

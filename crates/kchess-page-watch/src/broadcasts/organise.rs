@@ -796,7 +796,7 @@ impl Render for EventDialog {
         let pair = |a: Div, b: Div| h_flex().gap(px(16.)).child(a.flex_1()).child(b.flex_1());
         let editing = self.editing.is_some();
         v_flex()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(field("Name", &self.name))
             .child(pair(
                 field("Format", &self.format),
@@ -1068,7 +1068,7 @@ impl Render for RoundDialog {
         let editing = self.editing.is_some();
         let pair = |a: Div, b: Div| h_flex().gap(px(16.)).child(a.flex_1()).child(b.flex_1());
         v_flex()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(widgets::field(
                 "Name",
                 Input::new(&self.name).aria_label("Name"),

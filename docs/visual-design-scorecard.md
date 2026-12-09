@@ -14,7 +14,7 @@ The baseline was 2026-12-09, `main` at 64f7556.
 | Typography | 7.5 | 9.5 | 9.5 |
 | Visual hierarchy | 8 | 9.5 | 9.5 |
 | Layout and use of space | 7.5 | 9.5 | 9.5 |
-| Spacing and alignment | 8.5 | 8.5 | 9.5 |
+| Spacing and alignment | 8.5 | 9.5 | 9.5 |
 | Component consistency | 8 | 9.5 | 9.5 |
 | Empty, loading and error states | 8.5 | 9.5 | 9.5 |
 | Iconography | 8.5 | 9.5 | 9.5 |
@@ -64,11 +64,13 @@ Largest gain first in each row.
 - Done: Home's Recent games card is there from the start, saying what it will list, where a third
   of the window beside the board was empty.
 
-### Spacing and alignment (8.5)
+### Spacing and alignment (9.5)
 
-- Sections are 12, 14 or 16 px apart from page to page; a few paddings are off the 4 px grid (10,
-  14 and 30 px). The spacing scale in #967 takes this row; 18 and 5 px around Settings' rows and
-  options stay, since a chosen option's thicker border takes from them.
+- Kept: 2 and 6 px inside small controls (a badge, a chip, an icon beside its label), the half
+  steps of the 4 px grid; 18 and 5 px around Settings' rows and options, since a chosen option's
+  thicker border takes from them.
+- Done: sections are 12 or 16 px apart, where they were 12, 14 or 16; paddings of 3, 10, 14, 22
+  and 30 px are 4, 12, 16, 24 and 32, on the 4 px grid.
 
 ### Component consistency (9.5)
 
@@ -118,3 +120,4 @@ Largest gain first in each row.
 | Empty states for Analysis's tabs, a line under every first-use empty state, Home's Recent games from the start | Visual hierarchy, Layout and use of space, Component consistency, Empty, loading and error states |
 | One icon scale and the `raw_icon_size` lint, chess colors named once, labels in full | Iconography, Color and theming, Board and game visuals, Fit at every window size |
 | Section titles at the title size; what stays as it is, and why | Typography, Visual hierarchy, Layout and use of space, Component consistency, Motion and feedback |
+| Spacing on the 4 px grid | Spacing and alignment |

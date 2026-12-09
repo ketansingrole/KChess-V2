@@ -449,7 +449,7 @@ impl HomePage {
                         .flex_1()
                         .min_w_0()
                         .self_stretch()
-                        .gap(px(14.))
+                        .gap(px(16.))
                         // With nothing to name, the action stands level with the board's middle.
                         .when(!has_about, |side| side.justify_center())
                         .when(has_about, |side| side.child(about).child(div().flex_1()))
@@ -458,7 +458,7 @@ impl HomePage {
             )
         } else {
             now.w(side_length + px(34.))
-                .gap(px(14.))
+                .gap(px(16.))
                 .child(board_view)
                 .when(has_about, |card| card.child(about))
                 .child(div().flex_1())

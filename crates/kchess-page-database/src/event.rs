@@ -339,7 +339,7 @@ impl EventTable {
                     .role(Role::Button)
                     .keyboard_focus(palette.primary)
                     .aria_label(label)
-                    .px(px(3.))
+                    .px(px(4.))
                     .rounded(radii::BOX)
                     .cursor_pointer()
                     .pressable(palette)

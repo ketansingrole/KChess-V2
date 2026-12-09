@@ -251,7 +251,7 @@ pub fn activity_list(
                             )
                         })
                         // Under its player's name, past the picture.
-                        .when(players && narrow, |line| line.ml(px(22.)))
+                        .when(players && narrow, |line| line.ml(px(24.)))
                         .child(line((id, index), &row.item, palette))
                         .child(rating(&row.item, palette))
                         .into_any_element(),

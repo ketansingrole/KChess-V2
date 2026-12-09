@@ -480,7 +480,7 @@ impl Render for PuzzleStats {
         if self.account.is_empty() {
             return page(
                 widgets::card(&palette)
-                    .py(px(30.))
+                    .py(px(32.))
                     .child(
                         widgets::empty_state(
                             icon("user-plus"),

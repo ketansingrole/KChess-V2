@@ -99,7 +99,7 @@ pub fn event_row(
         .role(Role::Button)
         .keyboard_focus(palette.primary)
         .aria_label(describe(event))
-        .gap(px(10.))
+        .gap(px(12.))
         .px(px(8.))
         .py(px(6.))
         .rounded(radii::BOX)

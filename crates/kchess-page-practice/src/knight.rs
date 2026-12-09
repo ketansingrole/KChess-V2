@@ -427,7 +427,7 @@ impl Render for KnightPaths {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(14.))
+            .gap(px(16.))
             .child(
                 h_flex()
                     .justify_between()

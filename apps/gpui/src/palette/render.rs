@@ -294,7 +294,7 @@ fn palette_footer(palette: &Palette) -> Div {
     h_flex()
         .flex_none()
         .flex_wrap()
-        .gap_x(px(14.))
+        .gap_x(px(16.))
         .gap_y(px(4.))
         .px(px(12.))
         .py(px(6.))

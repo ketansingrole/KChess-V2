@@ -216,7 +216,7 @@ impl TournamentsPage {
         ));
         let tools = self.tools(detail, cx);
         widgets::card(palette)
-            .gap(px(14.))
+            .gap(px(16.))
             .child(
                 h_flex()
                     .items_start()

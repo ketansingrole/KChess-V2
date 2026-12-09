@@ -395,7 +395,7 @@ pub fn explain_block(
     let panel = |content: AnyElement| {
         v_flex()
             .gap(px(6.))
-            .p(px(10.))
+            .p(px(12.))
             .rounded(radii::BOX)
             .bg(palette.accented)
             .text_size(font::BODY)

@@ -106,7 +106,7 @@ pub fn pocket(board: &Entity<ChessBoard>, color: Color, cx: &App) -> Option<AnyE
                         .absolute()
                         .right(px(-3.))
                         .bottom(px(-3.))
-                        .px(px(3.))
+                        .px(px(4.))
                         .rounded(radii::BOX)
                         .bg(palette.text)
                         .text_color(palette.bg)

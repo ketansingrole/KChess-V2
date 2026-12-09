@@ -769,7 +769,7 @@ impl BulkPairings {
             .iter()
             .map(|rule| rule_switch(*rule, form.rules.contains(rule), cx));
         v_flex()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(widgets::field(
                 "Games",
                 v_flex().gap(px(8.)).children(rows).child(

@@ -28,7 +28,7 @@ impl SettingsPage {
         let about = self.about_row(palette);
         let status = match updater {
             Some(updater) => (updater.card)(about, settings, palette, cx),
-            None => widgets::card(palette).gap(px(14.)).child(about),
+            None => widgets::card(palette).gap(px(16.)).child(about),
         };
         let mut rows = self.rows();
         if updater.is_some_and(|updater| (updater.can_check)(cx)) {
@@ -52,7 +52,7 @@ impl SettingsPage {
         h_flex()
             .gap(px(16.))
             .flex_wrap()
-            .pt(px(14.))
+            .pt(px(16.))
             .border_t_1()
             .border_color(palette.border)
             .child(external_link(

@@ -533,7 +533,7 @@ impl Live {
             v_flex()
                 .gap(px(12.))
                 .child(widgets::heading("Previously on this channel", palette))
-                .child(h_flex().flex_wrap().gap(px(14.)).children(cells))
+                .child(h_flex().flex_wrap().gap(px(16.)).children(cells))
                 .into_any_element(),
         )
     }
@@ -1103,7 +1103,7 @@ fn h2h_row(
                 .flex_1()
                 .min_w_0()
                 .gap(px(4.))
-                .px(px(10.))
+                .px(px(12.))
                 .children(row.title.clone().map(|title| {
                     div()
                         .flex_none()
@@ -1136,7 +1136,7 @@ fn h2h_row(
             div()
                 .id(("watch-h2h-all", index))
                 .w(px(48.))
-                .pr(px(10.))
+                .pr(px(12.))
                 .text_right()
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(lead(row.all_time, other.all_time))
@@ -1198,7 +1198,7 @@ fn live_actions(frame: &WatchFrame, palette: &Palette, cx: &Context<WatchPage>) 
                 .into(),
         ],
     )
-    .pt(px(14.))
+    .pt(px(16.))
     .border_t_1()
     .border_color(palette.border)
 }

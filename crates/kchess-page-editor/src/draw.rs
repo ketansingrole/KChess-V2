@@ -304,7 +304,7 @@ impl EditorPage {
     fn render_panel_actions(&self, blocked: bool, palette: &Palette, cx: &Context<Self>) -> Div {
         v_flex()
             .flex_none()
-            .pt(px(14.))
+            .pt(px(16.))
             .border_t_1()
             .border_color(palette.border)
             .gap(px(8.))
@@ -468,7 +468,7 @@ impl Render for EditorPage {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(14.))
+            .gap(px(16.))
             .child(settings)
             .child(self.render_panel_actions(problem.is_some(), &palette, cx));
         div()

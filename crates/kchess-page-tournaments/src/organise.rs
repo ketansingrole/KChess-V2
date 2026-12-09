@@ -395,7 +395,7 @@ impl Render for TeamBattleForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         v_flex()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(widgets::field(
                 "Team ids",
                 Textarea::new(&self.teams).aria_label("Team ids"),
@@ -545,7 +545,7 @@ impl Render for NextRound {
             .then_some(SharedString::new_static("Pick a time in the future"));
         let invalid = problem.is_some();
         v_flex()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(widgets::field(
                 "Starts",
                 Input::new(&self.at).aria_label("Next round starts"),

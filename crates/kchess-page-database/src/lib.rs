@@ -286,7 +286,7 @@ impl Render for DatabasePage {
             v_flex()
                 .id("database-empty")
                 .test_support()
-                .py(px(30.))
+                .py(px(32.))
                 .px(px(20.))
                 .rounded(radii::BOX)
                 .border_2()

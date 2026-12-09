@@ -373,7 +373,7 @@ impl LocalPage {
             .child(
                 h_flex()
                     .gap(px(8.))
-                    .pt(px(14.))
+                    .pt(px(16.))
                     .border_t_1()
                     .border_color(palette.border)
                     .child(
