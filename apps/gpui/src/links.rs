@@ -286,9 +286,10 @@ fn show_picture(
                 "picture",
                 &format!("a board picture was not read: {refusal}"),
             );
-            window.push_notification(
-                gpui_kit::component::notification::Notification::error(refusal.to_string())
-                    .title("Could not set up that position"),
+            kchess_ui_app::notifications::error(
+                Some("Could not set up that position"),
+                refusal.to_string(),
+                window,
                 cx,
             );
         }
@@ -358,11 +359,10 @@ pub(crate) fn open_dropped(paths: &ExternalPaths, window: &mut Window, cx: &mut 
 /// What `open_dropped` read: opened as a game, a position or a study, or refused.
 fn open_dropped_text(text: Option<String>, window: &mut Window, cx: &mut App) {
     let Some(text) = text else {
-        window.push_notification(
-            gpui_kit::component::notification::Notification::error(
-                "Drop a PGN or FEN file under 2 MB",
-            )
-            .title("Could not open that file"),
+        kchess_ui_app::notifications::error(
+            Some("Could not open that file"),
+            "Drop a PGN or FEN file under 2 MB",
+            window,
             cx,
         );
         return;

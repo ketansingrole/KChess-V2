@@ -108,6 +108,20 @@ fn battle_team(detail: &TournamentDetail, chosen: usize) -> Option<String> {
     teams.get(chosen).or(teams.first()).cloned()
 }
 
+fn system_about(system: TournamentSystem) -> &'static str {
+    match system {
+        TournamentSystem::Arena => {
+            "Arena: play as many games as you can before the clock runs out. You are paired again \
+             as soon as a game ends. A win scores 2, a draw 1, and two wins in a row start a \
+             streak that doubles them."
+        }
+        TournamentSystem::Swiss => {
+            "Swiss: a set number of rounds. Each round everyone plays one game, against someone \
+             on a similar score. A win scores 1, a draw half a point."
+        }
+    }
+}
+
 /// The pairing system Lichess names `name` ("arena", "swiss").
 fn system_named(name: &str) -> TournamentSystem {
     if name == TournamentSystem::Swiss.as_str() {
@@ -1057,6 +1071,11 @@ impl PageView for TournamentsPage {
 
     fn hidden(this: &Entity<Self>, _window: &mut Window, cx: &mut App) {
         this.update(cx, |tournaments, _| tournaments.hidden());
+    }
+
+    fn location(&self, _cx: &App) -> Option<SharedString> {
+        let detail = self.open.as_ref()?.detail.as_ref()?;
+        Some(detail.summary.name.clone().into())
     }
 
     /// A tournament another page links to (a team's events on Teams, a game's on Play on

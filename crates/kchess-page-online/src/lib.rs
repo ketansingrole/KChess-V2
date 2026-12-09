@@ -725,9 +725,8 @@ impl Render for OnlinePage {
                     widgets::empty_state(
                         icon("globe"),
                         "No Lichess account connected",
-                        None,
-                        &palette,
-                    )
+                        "Playing people online needs a Lichess account. The computer and over-the-board games work without one.",
+                        &palette)
                     .child(
                         h_flex()
                             .justify_center()
@@ -835,7 +834,7 @@ impl PageView for OnlinePage {
     const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
         page: Page::Online,
         label: "Play on Lichess",
-        short: "Play",
+        short: "Play online",
         icon: "globe",
         group: Some(kchess_ui_nav::page::NavGroup::Lichess),
         keywords: "lichess seek pairing",

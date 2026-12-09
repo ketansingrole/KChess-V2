@@ -100,6 +100,27 @@ pub(super) fn play_commands(cx: &App) -> Vec<Command> {
     list
 }
 
+pub(super) fn help_commands(whole: bool) -> Vec<Command> {
+    crate::help::ARTICLES
+        .iter()
+        .map(|article| {
+            let key = article.key;
+            Command::new(
+                format!("help:{key}"),
+                article.title(),
+                icon(article.icon),
+                move |window, cx| crate::help::open(Some(key), window, cx),
+            )
+            .detail("Help")
+            .keywords(if whole {
+                article.words()
+            } else {
+                article.keywords.to_string()
+            })
+        })
+        .collect()
+}
+
 /// Syncing or connecting Lichess, and the sidebar.
 pub(super) fn app_commands(cx: &App) -> Vec<Command> {
     let connected = !crate::accounts::handle(cx).read(cx).connected().is_empty();
@@ -140,6 +161,14 @@ pub(super) fn app_commands(cx: &App) -> Vec<Command> {
         )
         .keywords("toggle navigation")
         .kbds(crate::menu::keys(&crate::menu::ToggleSidebar, cx)),
+        Command::new(
+            "app:help",
+            "KChess Help",
+            icon("circle-help"),
+            |window, cx| crate::help::open(None, window, cx),
+        )
+        .keywords("help guide manual how documentation support problem")
+        .kbds(crate::menu::keys(&crate::help::ShowHelp, cx)),
         Command::new(
             "app:shortcuts",
             "Keyboard shortcuts",

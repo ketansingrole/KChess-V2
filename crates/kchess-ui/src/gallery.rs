@@ -341,7 +341,7 @@ fn surface_samples() -> Vec<Sample> {
                 widgets::empty_state(
                     icon("book-open"),
                     "No studies yet",
-                    Some("Import a PGN to start one.".into()),
+                    "Import a PGN to start one.",
                     palette,
                 )
                 .into_any_element()

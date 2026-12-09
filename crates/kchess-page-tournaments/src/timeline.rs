@@ -7,7 +7,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Speed;
-use kchess_contracts::types::{TournamentStatus, TournamentSummary};
+use kchess_contracts::types::{TournamentStatus, TournamentSummary, TournamentSystem};
 
 use super::{TournamentsPage, control};
 use kchess_ui::icon;
@@ -339,7 +339,13 @@ impl TournamentsPage {
             .id("tournaments-error")
             .test_support()
             .child(
-                widgets::empty_state(icon("triangle-alert"), error, None, palette).child(
+                widgets::empty_state(
+                    icon("triangle-alert"),
+                    error,
+                    "Tournaments come from Lichess. Try again once you are back online.",
+                    palette,
+                )
+                .child(
                     h_flex().justify_center().mt(px(8.)).child(
                         widgets::try_again("tournaments-try-again")
                             .loading(self.loading.busy())
@@ -482,7 +488,16 @@ impl TournamentsPage {
         Some(
             widgets::card(palette)
                 .gap(px(4.))
-                .child(widgets::heading("Swiss", palette))
+                .child(
+                    h_flex()
+                        .gap(px(6.))
+                        .child(widgets::heading("Swiss", palette))
+                        .child(widgets::info_tip(
+                            "swiss-about",
+                            crate::system_about(TournamentSystem::Swiss),
+                            palette,
+                        )),
+                )
                 .children(events.into_iter().enumerate().map(|(index, event)| {
                     let id = event.id.clone();
                     let page = page.clone();

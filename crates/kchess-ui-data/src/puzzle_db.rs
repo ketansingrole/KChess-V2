@@ -197,7 +197,7 @@ impl PuzzleDb {
     }
 
     /// How far the download has come, as a bar's share and in words.
-    fn progress_line(&self) -> (Option<f32>, String) {
+    pub fn progress_line(&self) -> (Option<f32>, String) {
         let progress = self.progress.clone().unwrap_or(PuzzleDbProgress {
             phase: PuzzleDbPhase::Downloading,
             received: 0,

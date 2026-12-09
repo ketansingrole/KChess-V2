@@ -104,10 +104,12 @@ pub(super) fn modes(include_go: bool, cx: &App) -> Vec<Command> {
         ),
         ("@", "Find a player", icon("at-sign"), None),
         ("#", "Change a setting", icon("sliders-horizontal"), None),
-        ("?", "Help", icon("circle-help"), None),
+        ("?", "Search help", icon("circle-help"), None),
     ];
     rows.into_iter()
-        .filter(|(prefix, ..)| (include_go || !prefix.is_empty()) && *prefix != "?")
+        .filter(|(prefix, ..)| {
+            (include_go || !prefix.is_empty()) && !(include_go && *prefix == "?")
+        })
         .map(|(prefix, label, glyph, kbds)| {
             let mut command = Command::new(format!("mode:{prefix}"), label, glyph, |_, _| {});
             if !prefix.is_empty() {

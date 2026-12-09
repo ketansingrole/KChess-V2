@@ -130,14 +130,11 @@ impl ImportDialog {
                     } else {
                         "Nobody new to add"
                     },
-                    Some(
-                        if users.is_empty() {
-                            "Follow players on lichess.org and they will show up here"
-                        } else {
-                            "Everyone they follow is already in Following"
-                        }
-                        .into(),
-                    ),
+                    if users.is_empty() {
+                        "Follow players on lichess.org and they will show up here"
+                    } else {
+                        "Everyone they follow is already in Following"
+                    },
                     palette,
                 )
                 .into_any_element()

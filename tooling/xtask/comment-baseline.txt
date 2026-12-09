@@ -44,7 +44,7 @@ apps/gpui/src/e2e/puzzles.rs 83
 apps/gpui/src/e2e/review.rs 49
 apps/gpui/src/e2e/screens.rs 154
 apps/gpui/src/e2e/settings.rs 58
-apps/gpui/src/e2e/shell.rs 71
+apps/gpui/src/e2e/shell.rs 70
 apps/gpui/src/e2e/social.rs 21
 apps/gpui/src/e2e/stability.rs 92
 apps/gpui/src/e2e/studies.rs 65
@@ -73,7 +73,7 @@ apps/gpui/src/palette/settings.rs 6
 apps/gpui/src/palette/view.rs 18
 apps/gpui/src/profile.rs 11
 apps/gpui/src/setting_notice.rs 7
-apps/gpui/src/shell.rs 128
+apps/gpui/src/shell.rs 127
 apps/gpui/src/shell/settings_dialog.rs 18
 apps/gpui/src/shell/sidebar.rs 53
 apps/gpui/src/shortcuts.rs 9
@@ -932,7 +932,7 @@ crates/kchess-ui-board/src/widgets/tests.rs 20
 crates/kchess-ui-data/src/activity.rs 17
 crates/kchess-ui-data/src/database_target.rs 18
 crates/kchess-ui-data/src/event_rows.rs 9
-crates/kchess-ui-data/src/game_db.rs 79
+crates/kchess-ui-data/src/game_db.rs 77
 crates/kchess-ui-data/src/game_db_list.rs 8
 crates/kchess-ui-data/src/lib.rs 10
 crates/kchess-ui-data/src/player_search.rs 86
@@ -940,7 +940,7 @@ crates/kchess-ui-data/src/puzzle_db.rs 47
 crates/kchess-ui-data/src/rating_history.rs 34
 crates/kchess-ui-data/src/room.rs 15
 crates/kchess-ui-data/src/test_app.rs 14
-crates/kchess-ui-explorer/src/draw.rs 27
+crates/kchess-ui-explorer/src/draw.rs 26
 crates/kchess-ui-explorer/src/lib.rs 79
 crates/kchess-ui-explorer/src/prefs.rs 3
 crates/kchess-ui-explorer/src/tests.rs 87
@@ -972,7 +972,7 @@ crates/kchess-ui/src/widgets/highlight.rs 5
 crates/kchess-ui/src/widgets/inputs.rs 6
 crates/kchess-ui/src/widgets/mod.rs 36
 crates/kchess-ui/src/widgets/pager.rs 16
-crates/kchess-ui/src/widgets/panel.rs 43
+crates/kchess-ui/src/widgets/panel.rs 42
 crates/kchess-ui/src/widgets/pills.rs 41
 crates/kchess-ui/src/widgets/scroll.rs 51
 crates/kchess-ui/src/widgets/status.rs 47

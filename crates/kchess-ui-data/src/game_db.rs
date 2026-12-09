@@ -537,6 +537,51 @@ impl GameDb {
             .detach();
     }
 
+    pub fn progress_line(&self) -> (Option<f32>, String) {
+        match &self.progress {
+            Some(progress) if progress.phase == GameDbPhase::Downloading => (
+                progress
+                    .total_bytes
+                    .filter(|total| *total > 0)
+                    .map(|total| (progress.bytes as f64 / total as f64).min(1.) as f32),
+                match &progress.message {
+                    Some(month) if progress.database.starts_with(LICHESS) => format!(
+                        "Downloading Lichess games · {month} · {}",
+                        widgets::format_counted(progress.games as f64, "game", "games")
+                    ),
+                    Some(month) => format!("Downloading broadcast games · {month}"),
+                    None if progress.database == MASTER => {
+                        "Downloading broadcast games…".to_string()
+                    }
+                    None if progress.database == TCEC => "Downloading engine games…".to_string(),
+                    None if progress.games > 0 => format!(
+                        "Downloading · {}",
+                        widgets::format_counted(progress.games as f64, "game", "games")
+                    ),
+                    None => "Downloading games…".to_string(),
+                },
+            ),
+            Some(progress) if progress.phase == GameDbPhase::Indexing => (
+                None,
+                format!(
+                    "Building the opening tree · {}",
+                    widgets::format_counted(progress.games as f64, "game", "games")
+                ),
+            ),
+            Some(progress) => (
+                progress
+                    .total_bytes
+                    .filter(|total| *total > 0)
+                    .map(|total| (progress.bytes as f64 / total as f64).min(1.) as f32),
+                format!(
+                    "Importing · {}",
+                    widgets::format_counted(progress.games as f64, "game", "games")
+                ),
+            ),
+            None => (None, "Importing…".to_string()),
+        }
+    }
+
     /// Whether an import runs: its progress then shows, with Cancel.
     pub fn busy(&self, cx: &App) -> bool {
         self.status
@@ -627,51 +672,7 @@ pub fn import_card(cx: &App, primary: bool, palette: &Palette) -> impl IntoEleme
     let this = handle.read(cx);
     let hint = |text: String| widgets::caption(text, palette);
     let body: AnyElement = if this.busy(cx) {
-        let progress = this.progress.clone();
-        let (share, text) = match &progress {
-            Some(progress) if progress.phase == GameDbPhase::Downloading => (
-                progress
-                    .total_bytes
-                    .filter(|total| *total > 0)
-                    .map(|total| (progress.bytes as f64 / total as f64).min(1.) as f32),
-                match &progress.message {
-                    // Strong games, counted as the month is read.
-                    Some(month) if progress.database.starts_with(LICHESS) => format!(
-                        "Downloading Lichess games · {month} · {}",
-                        widgets::format_counted(progress.games as f64, "game", "games")
-                    ),
-                    Some(month) => format!("Downloading broadcast games · {month}"),
-                    None if progress.database == MASTER => {
-                        "Downloading broadcast games…".to_string()
-                    }
-                    None if progress.database == TCEC => "Downloading engine games…".to_string(),
-                    // A player's games, counted as they arrive.
-                    None if progress.games > 0 => format!(
-                        "Downloading · {}",
-                        widgets::format_counted(progress.games as f64, "game", "games")
-                    ),
-                    None => "Downloading games…".to_string(),
-                },
-            ),
-            Some(progress) if progress.phase == GameDbPhase::Indexing => (
-                None,
-                format!(
-                    "Building the opening tree · {}",
-                    widgets::format_counted(progress.games as f64, "game", "games")
-                ),
-            ),
-            Some(progress) => (
-                progress
-                    .total_bytes
-                    .filter(|total| *total > 0)
-                    .map(|total| (progress.bytes as f64 / total as f64).min(1.) as f32),
-                format!(
-                    "Importing · {}",
-                    widgets::format_counted(progress.games as f64, "game", "games")
-                ),
-            ),
-            None => (None, "Importing…".to_string()),
-        };
+        let (share, text) = this.progress_line();
         let cancel = handle.downgrade();
         v_flex()
             .gap(px(8.))

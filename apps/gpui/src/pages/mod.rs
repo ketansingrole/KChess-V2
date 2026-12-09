@@ -70,6 +70,7 @@ pub(crate) fn register_pages() {
 #[cfg(test)]
 mod tests {
     use super::Page;
+    use kchess_ui_nav::page::NavGroup;
 
     fn registered() {
         super::register_pages();
@@ -93,6 +94,19 @@ mod tests {
         let count = shown.len();
         shown.dedup();
         assert_eq!(shown.len(), count, "two rows read the same");
+        for page in Page::in_sidebar() {
+            let short = page.info().short;
+            let headings = [
+                NavGroup::Play,
+                NavGroup::Train,
+                NavGroup::Review,
+                NavGroup::Lichess,
+            ];
+            assert!(
+                headings.iter().all(|group| group.heading() != Some(short)),
+                "{page:?}'s row reads as a group's heading"
+            );
+        }
         let groups: Vec<_> = Page::all().filter_map(|page| page.info().group).collect();
         let mut seen = Vec::new();
         for group in groups {

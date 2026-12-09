@@ -484,9 +484,8 @@ impl Render for PuzzleStats {
                         widgets::empty_state(
                             icon("user-plus"),
                             "No Lichess account connected",
-                            None,
-                            &palette,
-                        )
+                            "Your Lichess puzzle rating, Storm and Streak records show here once an account is connected.",
+                            &palette)
                         .child(
                             h_flex()
                                 .mt(px(12.))
@@ -685,7 +684,7 @@ impl PuzzleStats {
                             area.child(widgets::empty_state(
                                 icon("chart-line"),
                                 "No rating history yet",
-                                None,
+                                "Each rated puzzle you solve adds a point to this chart.",
                                 palette,
                             ))
                         }
@@ -704,7 +703,7 @@ impl PuzzleStats {
             widgets::empty_state(
                 icon("key-round"),
                 "Lichess needs your permission",
-                Some("Reconnect this account to load puzzle statistics".into()),
+                "Reconnect this account to load puzzle statistics",
                 palette,
             )
             .child(
@@ -730,7 +729,7 @@ impl PuzzleStats {
             widgets::empty_state(
                 icon("puzzle"),
                 "Nothing in this period",
-                Some("Solve some puzzles on Lichess or in rated mode here, then refresh".into()),
+                "Solve some puzzles on Lichess or in rated mode here, then refresh",
                 palette,
             )
             .into_any_element()
@@ -832,9 +831,8 @@ impl PuzzleStats {
                     widgets::empty_state(
                         icon("user-plus"),
                         "No Lichess account connected",
-                        None,
-                        palette,
-                    )
+                        "Your Lichess puzzle rating, Storm and Streak records show here once an account is connected.",
+                        palette)
                     .child(
                         h_flex()
                             .mt(px(8.))

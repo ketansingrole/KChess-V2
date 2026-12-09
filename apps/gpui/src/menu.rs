@@ -406,6 +406,7 @@ fn set_menus(cx: &mut App) {
             MenuItem::action("Zoom", Zoom),
         ]),
         Menu::new("Help").items([
+            MenuItem::action("KChess Help", crate::help::ShowHelp),
             MenuItem::action("Keyboard Shortcuts", ShowShortcuts),
             MenuItem::action("What's New", ShowWhatsNew),
         ]),

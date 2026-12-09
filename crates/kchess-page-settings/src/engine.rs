@@ -4,7 +4,6 @@
 
 use crate::log::ResultExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -228,9 +227,10 @@ impl SettingsPage {
                 let result = match result {
                     Ok(result) => result,
                     Err(cause) => {
-                        window.push_notification(
-                            Notification::error(kchess_ui_app::loading::failure("engine", &cause))
-                                .title("Could not download Stockfish"),
+                        kchess_ui_app::notifications::error(
+                            Some("Could not download Stockfish"),
+                            kchess_ui_app::loading::failure("engine", &cause),
+                            window,
                             cx,
                         );
                         cx.notify();
@@ -297,9 +297,10 @@ impl SettingsPage {
             this.update_in(cx, |this, window, cx| {
                 this.engine_busy = false;
                 if let Err(cause) = result {
-                    window.push_notification(
-                        Notification::error(kchess_ui_app::loading::failure("engine", &cause))
-                            .title("Could not delete Stockfish"),
+                    kchess_ui_app::notifications::error(
+                        Some("Could not delete Stockfish"),
+                        kchess_ui_app::loading::failure("engine", &cause),
+                        window,
                         cx,
                     );
                     cx.notify();

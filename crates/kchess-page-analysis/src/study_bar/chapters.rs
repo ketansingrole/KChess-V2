@@ -407,11 +407,13 @@ impl StudyBar {
                                         analysis.open_study(&id, chapter.as_deref(), cx)
                                     });
                                     if let Err(cause) = opened {
-                                        window.push_notification(Notification::error(cause), cx);
+                                        kchess_ui_app::notifications::error(
+                                            None, cause, window, cx,
+                                        );
                                     }
                                 }
                                 Err(cause) => {
-                                    window.push_notification(Notification::error(cause), cx)
+                                    kchess_ui_app::notifications::error(None, cause, window, cx)
                                 }
                             })
                             .ok();

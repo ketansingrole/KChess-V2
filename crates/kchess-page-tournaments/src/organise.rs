@@ -3,7 +3,6 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::select::{Select, SelectState};
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -101,6 +100,12 @@ impl TournamentsPage {
                         .when(action == Action::End, |button| button.danger())
                         .icon(icon(glyph))
                         .label(label)
+                        .when(action == Action::SaveTrf, |button| {
+                            button.tooltip(
+                                "A Tournament Report File: the results as FIDE rating officers \
+                                 read them",
+                            )
+                        })
                         .loading(busy)
                         .disabled(busy)
                         .on_click(
@@ -175,8 +180,10 @@ impl TournamentsPage {
                         kchess_ui_board::export::saved_notice("Saved the TRF", path),
                         cx,
                     ),
-                    Some(Err(cause)) => window.push_notification(
-                        Notification::error(cause).title("Could not save the TRF"),
+                    Some(Err(cause)) => kchess_ui_app::notifications::error(
+                        Some("Could not save the TRF"),
+                        cause,
+                        window,
                         cx,
                     ),
                     None => {}

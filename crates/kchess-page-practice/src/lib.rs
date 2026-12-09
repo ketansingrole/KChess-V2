@@ -677,6 +677,10 @@ impl PageView for PracticePage {
         PracticePage::new(window, cx)
     }
 
+    fn location(&self, cx: &App) -> Option<SharedString> {
+        Tab::location(cx)
+    }
+
     fn follow(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {
         match link {
             Link::Mistakes => self.show_tab(Tab::Mistakes, window, cx),

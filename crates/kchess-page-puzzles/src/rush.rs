@@ -523,9 +523,20 @@ impl PuzzleRush {
                 }))
             })
             .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(self.title_of(key)),
+                h_flex()
+                    .gap(px(6.))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(self.title_of(key)),
+                    )
+                    .children(self.configs.get(&key).map(|config| {
+                        widgets::info_tip(
+                            SharedString::from(format!("rush-about-{}", key.as_str())),
+                            config.rules.clone(),
+                            palette,
+                        )
+                    })),
             )
             .children(best.map(|best| widgets::caption(format!("Best: {best}"), palette)))
     }

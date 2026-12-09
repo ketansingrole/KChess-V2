@@ -21,6 +21,7 @@ mod beside_board;
 mod core_crates;
 mod doctests;
 mod documents;
+mod error_notices;
 mod http;
 mod look;
 mod messages;

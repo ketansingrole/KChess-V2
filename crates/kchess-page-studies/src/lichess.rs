@@ -8,9 +8,8 @@ use kchess_contracts::types::{LichessStudy, RemoteStudy, Reply, Study, StudyComm
 use std::collections::HashMap;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -563,11 +562,7 @@ impl StudiesPage {
                         };
                         this.load_lichess(true, window, cx);
                     }
-                    Err(cause) => window.push_notification(
-                        Notification::error(kchess_ui_app::loading::failure("studies", &cause))
-                            .title("Could not send to Lichess"),
-                        cx,
-                    ),
+                    Err(cause) => kchess_ui_app::notifications::error(Some("Could not send to Lichess"), kchess_ui_app::loading::failure("studies", &cause), window, cx),
                 }
                 cx.notify();
             })

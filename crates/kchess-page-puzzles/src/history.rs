@@ -440,17 +440,22 @@ impl Render for PuzzleHistory {
                 .child(format!("No {label} puzzles yet"))
                 .into_any_element()
         } else if rows.is_empty() {
-            widgets::empty_state(icon("puzzle"), "No puzzles yet", None, &palette)
-                .child(
-                    h_flex().mt(px(8.)).child(
-                        Button::new("puzzle-history-train")
-                            .primary()
-                            .icon(icon("puzzle"))
-                            .label("Train")
-                            .on_click(cx.listener(|_, _, _, cx| cx.emit(HistoryEvent::Train))),
-                    ),
-                )
-                .into_any_element()
+            widgets::empty_state(
+                icon("puzzle"),
+                "No puzzles yet",
+                "Each puzzle you solve or miss is kept here, so you can try the missed ones again.",
+                &palette,
+            )
+            .child(
+                h_flex().mt(px(8.)).child(
+                    Button::new("puzzle-history-train")
+                        .primary()
+                        .icon(icon("puzzle"))
+                        .label("Train")
+                        .on_click(cx.listener(|_, _, _, cx| cx.emit(HistoryEvent::Train))),
+                ),
+            )
+            .into_any_element()
         } else {
             self.render_table(rows, &palette, cx)
         };

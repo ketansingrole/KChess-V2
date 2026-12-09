@@ -83,6 +83,16 @@ impl Source {
         Source::Imported,
     ];
 
+    fn label(self) -> &'static str {
+        match self {
+            Source::Computer => "Computer",
+            Source::Board => "Over the board",
+            Source::Lichess => "Online",
+            Source::Bookmarks => "Bookmarks",
+            Source::Imported => "Imported",
+        }
+    }
+
     fn kept(cx: &App) -> Option<Source> {
         let name = kchess_ui_app::prefs::get(cx).history_source.clone()?;
         Source::ALL
@@ -1071,17 +1081,21 @@ impl kchess_ui_nav::page::PageAction for Action {
 impl PageView for HistoryPage {
     const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
         page: Page::History,
-        label: "Game history",
-        short: "Game history",
+        label: "Your games",
+        short: "Your games",
         icon: "history",
         group: Some(kchess_ui_nav::page::NavGroup::Review),
-        keywords: "past games archive",
+        keywords: "game history past games archive",
     };
 
     type Action = Action;
 
     fn create(window: &mut Window, cx: &mut Context<Self>) -> Self {
         HistoryPage::new(window, cx)
+    }
+
+    fn location(&self, _cx: &App) -> Option<SharedString> {
+        Some(self.source.label().into())
     }
 
     fn follow(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {

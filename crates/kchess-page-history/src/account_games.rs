@@ -164,7 +164,7 @@ impl HistoryPage {
                     Ok(_) => {}
                     Err(cause) => {
                         let message = crate::loading::failure("history", &cause);
-                        window.push_notification(Notification::error(message), cx);
+                        kchess_ui_app::notifications::error(None, message, window, cx);
                     }
                 }
                 cx.notify();
@@ -329,7 +329,7 @@ impl HistoryPage {
                 .child(widgets::empty_state(
                     glyph,
                     format!("{none} on @{account}"),
-                    None,
+                    "Games you mark on Lichess are listed here.",
                     palette,
                 ))
                 .into_any_element(),

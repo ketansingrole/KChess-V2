@@ -11,19 +11,17 @@ pub(super) fn source_tabs(
 ) -> impl IntoElement {
     let connected = !crate::accounts::handle(cx).read(cx).connected().is_empty();
     let mut sources = vec![Source::Computer, Source::Board, Source::Lichess];
-    let mut labels = vec!["Computer", "Over the board", "Online"];
     if connected {
         sources.extend([Source::Bookmarks, Source::Imported]);
-        labels.extend(["Bookmarks", "Imported"]);
     }
     let page = cx.entity().downgrade();
     widgets::header_pills(
         "history-source",
-        labels
-            .into_iter()
-            .map(|label| widgets::Pill {
+        sources
+            .iter()
+            .map(|source| widgets::Pill {
                 icon: None,
-                label: SharedString::new_static(label),
+                label: SharedString::new_static(source.label()),
                 badge: None,
                 disabled: false,
             })
@@ -44,10 +42,15 @@ pub(super) fn empty(
     action: Button,
     palette: &Palette,
 ) -> impl IntoElement {
-    widgets::card(palette)
-        .items_center()
-        .py(px(28.))
-        .child(widgets::empty_state(glyph, title, None, palette).child(action))
+    widgets::card(palette).items_center().py(px(28.)).child(
+        widgets::empty_state(
+            glyph,
+            title,
+            "Every game you finish in KChess is kept here, to replay and review.",
+            palette,
+        )
+        .child(action),
+    )
 }
 
 impl HistoryPage {

@@ -349,7 +349,7 @@ impl SettingsPage {
                 card.child(widgets::empty_state(
                     icon("user-x"),
                     "No account connected",
-                    None,
+                    "Connect Lichess to play online, sync your games and see your ratings.",
                     palette,
                 ))
             })

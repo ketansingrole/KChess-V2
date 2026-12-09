@@ -362,7 +362,7 @@ impl StudiesPage {
                         });
                         then(result, window, cx);
                     }
-                    Err(cause) => window.push_notification(Notification::error(cause), cx),
+                    Err(cause) => kchess_ui_app::notifications::error(None, cause, window, cx),
                 })
                 .ok();
             })
@@ -438,15 +438,22 @@ impl StudiesPage {
         let saved = crate::export::save_text(&format!("{name}.pgn"), document_pgn(study), cx);
         window
             .spawn(cx, async move |cx| {
-                let note = match saved.await {
-                    Some(Ok(path)) => crate::export::saved_notice("PGN saved", path),
-                    Some(Err(cause)) => {
-                        Notification::error(format!("Couldn't save the PGN: {cause}"))
-                    }
+                let saved = match saved.await {
+                    Some(saved) => saved,
                     None => return,
                 };
-                cx.update(|window, cx| window.push_notification(note, cx))
-                    .ok();
+                cx.update(|window, cx| match saved {
+                    Ok(path) => {
+                        window.push_notification(crate::export::saved_notice("PGN saved", path), cx)
+                    }
+                    Err(cause) => kchess_ui_app::notifications::error(
+                        Some("Couldn't save the PGN"),
+                        cause.to_string(),
+                        window,
+                        cx,
+                    ),
+                })
+                .ok();
             })
             .detach();
     }
@@ -539,7 +546,7 @@ impl StudiesPage {
                             "studies",
                             &format!("Study upload failed: {cause}"),
                         );
-                        window.push_notification(Notification::error(cause), cx)
+                        kchess_ui_app::notifications::error(None, cause, window, cx)
                     }
                 }
                 cx.notify();
@@ -832,7 +839,13 @@ impl StudiesPage {
 /// No studies yet: make one, or import a PGN.
 fn no_studies(palette: &Palette) -> impl IntoElement + use<> {
     widgets::card(palette).child(
-        widgets::empty_state(icon("library-big"), "No studies yet", None, palette).child(
+        widgets::empty_state(
+            icon("library-big"),
+            "No studies yet",
+            "A study keeps games and lines in chapters, with your notes and arrows.",
+            palette,
+        )
+        .child(
             h_flex()
                 .justify_center()
                 .gap(px(8.))

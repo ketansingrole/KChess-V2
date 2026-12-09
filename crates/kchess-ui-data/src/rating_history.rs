@@ -416,7 +416,7 @@ impl Render for RatingHistory {
                             area.child(widgets::empty_state(
                                 icon("chart-line"),
                                 "No rating points",
-                                Some("Try another mode or date range".into()),
+                                "Try another mode or date range",
                                 &palette,
                             ))
                         }

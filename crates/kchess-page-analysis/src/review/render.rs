@@ -472,7 +472,19 @@ fn accuracy_row(analysis: &GameAnalysis, palette: &Palette) -> Div {
 fn acpl_row(analysis: &GameAnalysis, palette: &Palette) -> Div {
     h_flex()
         .pb(px(6.))
-        .child(table_label("Avg. centipawn loss".into(), None, palette))
+        .child(
+            h_flex()
+                .flex_1()
+                .min_w_0()
+                .gap(px(4.))
+                .child(table_label("Avg. centipawn loss".into(), None, palette).flex_none())
+                .child(widgets::info_tip(
+                    "acpl-about",
+                    "How much a side lost on the engine's evaluation per move, on average, in \
+                     hundredths of a pawn. Lower is better: strong players stay under 30.",
+                    palette,
+                )),
+        )
         .children(SIDES.map(|color| {
             table_cell(
                 div()

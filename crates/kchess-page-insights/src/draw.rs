@@ -92,9 +92,8 @@ fn no_games(palette: &Palette) -> AnyElement {
             widgets::empty_state(
                 icon("chart-pie"),
                 "No saved online games to explore",
-                None,
-                palette,
-            )
+                "Insights finds patterns in your synced online games: openings, results and mistakes.",
+                palette)
             .child(
                 h_flex()
                     .justify_center()
@@ -128,7 +127,7 @@ fn no_match(palette: &Palette) -> AnyElement {
             widgets::empty_state(
                 icon("chart-pie"),
                 "No finished games match",
-                Some("Sync games from History, or widen the filters".into()),
+                "Sync games from History, or widen the filters",
                 palette,
             )
             .child(
@@ -190,7 +189,7 @@ impl Render for InsightsPage {
                 .child(widgets::empty_state(
                     icon("chart-pie"),
                     "No finished games match",
-                    None,
+                    "Widen the filters to include more games.",
                     &palette,
                 ))
                 .into_any_element()

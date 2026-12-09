@@ -2,7 +2,6 @@ use std::collections::HashSet;
 use std::future::Future;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -228,7 +227,7 @@ impl TeamsPage {
                     Ok(_) => {}
                     Err(cause) => {
                         let message = crate::loading::failure("teams", &cause);
-                        window.push_notification(Notification::error(message), cx);
+                        kchess_ui_app::notifications::error(None, message, window, cx);
                     }
                 }
                 cx.notify();
