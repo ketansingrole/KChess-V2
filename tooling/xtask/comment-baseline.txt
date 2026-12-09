@@ -643,7 +643,7 @@ crates/kchess-page-database/src/draw.rs 14
 crates/kchess-page-database/src/event.rs 20
 crates/kchess-page-database/src/follow.rs 19
 crates/kchess-page-database/src/games.rs 32
-crates/kchess-page-database/src/lib.rs 38
+crates/kchess-page-database/src/lib.rs 37
 crates/kchess-page-database/src/lichess.rs 18
 crates/kchess-page-database/src/manage.rs 18
 crates/kchess-page-database/src/merge.rs 6
@@ -653,14 +653,14 @@ crates/kchess-page-database/src/search.rs 29
 crates/kchess-page-database/src/tests.rs 86
 crates/kchess-page-database/src/tidy.rs 11
 crates/kchess-page-history/src/account_games.rs 21
-crates/kchess-page-history/src/lib.rs 68
+crates/kchess-page-history/src/lib.rs 67
 crates/kchess-page-history/src/lichess.rs 31
 crates/kchess-page-history/src/list.rs 21
 crates/kchess-page-history/src/replay.rs 14
 crates/kchess-page-history/src/tests.rs 112
 crates/kchess-page-home/src/lib.rs 101
 crates/kchess-page-home/src/lichess.rs 44
-crates/kchess-page-home/src/tests.rs 80
+crates/kchess-page-home/src/tests.rs 79
 crates/kchess-page-local/src/clock.rs 36
 crates/kchess-page-local/src/draw.rs 33
 crates/kchess-page-local/src/lib.rs 76
@@ -699,7 +699,7 @@ crates/kchess-page-practice/src/endgame_drills.rs 30
 crates/kchess-page-practice/src/endgames.rs 43
 crates/kchess-page-practice/src/engine_move.rs 17
 crates/kchess-page-practice/src/guess.rs 74
-crates/kchess-page-practice/src/guess_db.rs 20
+crates/kchess-page-practice/src/guess_db.rs 19
 crates/kchess-page-practice/src/guess_find.rs 22
 crates/kchess-page-practice/src/knight.rs 32
 crates/kchess-page-practice/src/lesson.rs 49
@@ -745,7 +745,7 @@ crates/kchess-page-settings/src/data.rs 15
 crates/kchess-page-settings/src/defaults.rs 26
 crates/kchess-page-settings/src/engine.rs 25
 crates/kchess-page-settings/src/host.rs 20
-crates/kchess-page-settings/src/lib.rs 100
+crates/kchess-page-settings/src/lib.rs 99
 crates/kchess-page-settings/src/lichess_engines.rs 6
 crates/kchess-page-settings/src/lichess_prefs.rs 13
 crates/kchess-page-settings/src/rows.rs 48
@@ -949,7 +949,7 @@ crates/kchess-ui-nav/src/lib.rs 9
 crates/kchess-ui-nav/src/link.rs 42
 crates/kchess-ui-nav/src/page.rs 96
 crates/kchess-ui-nav/src/part.rs 25
-crates/kchess-ui-nav/src/play_layout.rs 100
+crates/kchess-ui-nav/src/play_layout.rs 97
 crates/kchess-ui-nav/src/sections.rs 8
 crates/kchess-ui-nav/src/shell.rs 25
 crates/kchess-ui-nav/src/swipe.rs 22
