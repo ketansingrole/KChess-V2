@@ -201,7 +201,12 @@ fn other_rows(section: Section) -> &'static [&'static str] {
         Section::Engine => &["Status", "Game review", "Review my games automatically"],
         Section::Ai => &["ChatGPT"],
         Section::Online => &["Check correspondence games"],
-        Section::Storage => &["Local scores", "Settings backup", "Diagnostics"],
+        Section::Storage => &[
+            "Local scores",
+            "Settings backup",
+            "Diagnostics",
+            "Delete all data",
+        ],
         Section::Gestures | Section::Analysis | Section::Accounts | Section::Updates => &[],
     }
 }
