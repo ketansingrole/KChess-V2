@@ -312,7 +312,7 @@ fn pgn(game: &PlayedGame) -> Option<String> {
 
 /// PGN's `Date`: the UTC day the game started, "2026.10.22".
 fn date_header(millis: f64) -> String {
-    crate::dates::utc_format(millis, "%Y.%m.%d").unwrap_or_else(|| "????.??.??".into())
+    crate::dates::utc_pgn_date(millis).unwrap_or_else(|| "????.??.??".into())
 }
 
 /// The game the last swipe back closed, to open again going forward while nothing changed since.
@@ -824,7 +824,7 @@ impl HistoryPage {
             } else {
                 "board"
             },
-            crate::dates::today("%Y-%m-%d")
+            crate::dates::today_iso()
         );
         let composing = cx.background_spawn(async move {
             let pgns: Vec<String> = games.iter().filter_map(pgn).collect();

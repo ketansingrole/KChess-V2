@@ -114,7 +114,7 @@ fn hours(seconds: f64) -> String {
 
 fn local_date(millis: f64) -> String {
     kchess_ui::dates::local(millis)
-        .map(|date| date.strftime("%-d %b %Y").to_string())
+        .map(|date| kchess_ui::locale::format(kchess_ui::locale::Form::Date, date.datetime()))
         .unwrap_or_else(|| "?".into())
 }
 

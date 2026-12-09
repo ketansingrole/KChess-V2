@@ -63,7 +63,7 @@ pub fn describe(event: &TournamentSummary) -> String {
         TournamentStatus::Started => "running".to_string(),
         TournamentStatus::Created => format!(
             "starts {}",
-            kchess_ui::dates::local_format(event.starts_at as f64, "%H:%M")
+            kchess_ui::dates::local_format(event.starts_at as f64, kchess_ui::locale::Form::Time)
         ),
     };
     format!(
@@ -89,7 +89,8 @@ pub fn event_row(
     open: impl Fn(&mut Window, &mut App) + 'static,
     palette: &Palette,
 ) -> AnyElement {
-    let start = kchess_ui::dates::local_format(event.starts_at as f64, "%b %-d, %H:%M");
+    let start =
+        kchess_ui::dates::local_format(event.starts_at as f64, kchess_ui::locale::Form::DayTime);
     let sub = format!(
         "{} {} · {start}",
         control(&event.clock),

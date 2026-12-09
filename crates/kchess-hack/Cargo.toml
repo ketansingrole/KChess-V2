@@ -79,7 +79,7 @@ syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["extra-trai
 tinystr = { version = "0.8", default-features = false, features = ["alloc", "zerovec"] }
 tokio = { version = "1", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "test-util"] }
 uuid = { version = "1", features = ["serde", "v4"] }
-writeable = { version = "0.6", default-features = false, features = ["alloc"] }
+writeable = { version = "0.6", default-features = false, features = ["alloc", "either"] }
 yoke = { version = "0.8", features = ["derive"] }
 zerofrom = { version = "0.1", default-features = false, features = ["alloc", "derive"] }
 zeroize = { version = "1", features = ["derive"] }

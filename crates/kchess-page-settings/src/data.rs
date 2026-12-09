@@ -311,10 +311,7 @@ impl SettingsPage {
             };
             serde_json::to_string_pretty(&report).unwrap_or_default()
         });
-        let name = format!(
-            "kchess-diagnostics-{}.json",
-            crate::dates::today("%Y-%m-%d")
-        );
+        let name = format!("kchess-diagnostics-{}.json", crate::dates::today_iso());
         let chosen = crate::export::choose_new_path(&name, cx);
         let executor = cx.background_executor().clone();
         cx.spawn(async move |this, cx| {
@@ -348,7 +345,7 @@ impl SettingsPage {
     }
 
     fn back_up_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let name = format!("kchess-settings-{}.json", crate::dates::today("%Y-%m-%d"));
+        let name = format!("kchess-settings-{}.json", crate::dates::today_iso());
         let chosen = crate::export::choose_new_path(&name, cx);
         let flushed = kchess_ui_app::settings::flush(cx);
         self.exports.backup_task = Some(cx.spawn_in(window, async move |this, cx| {
@@ -448,8 +445,10 @@ impl SettingsPage {
         let requests = total(&usage, |used| used.requests);
         let since = usage
             .since
-            .and_then(crate::dates::local)
-            .map(|date| format!(" since {}", date.strftime("%-m/%-d/%Y")))
+            .map(|at| {
+                let day = crate::dates::local_format(at, kchess_ui::locale::Form::NumericDate);
+                format!(" since {day}")
+            })
             .unwrap_or_default();
         let downloads = format!(
             "{} downloaded from Lichess · {}{since}",

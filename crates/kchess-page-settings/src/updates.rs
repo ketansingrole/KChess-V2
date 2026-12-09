@@ -128,7 +128,10 @@ fn external_link(
 fn lichess_server_line(server: &kchess_contracts::types::LichessServer) -> String {
     let commit: String = server.commit.chars().take(7).collect();
     match crate::dates::written_date(&server.date) {
-        Some(built) => format!("Lichess server {} · {commit}", built.strftime("%b %-d, %Y")),
+        Some(built) => format!(
+            "Lichess server {} · {commit}",
+            crate::dates::date_format(built, kchess_ui::locale::Form::Date)
+        ),
         None => format!("Lichess server {commit}"),
     }
 }

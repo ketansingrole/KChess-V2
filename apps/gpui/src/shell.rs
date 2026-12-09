@@ -554,6 +554,7 @@ impl Workspace {
                     .focus(window.is_window_active());
                 if window.is_window_active() {
                     crate::motion::refresh(cx);
+                    kchess_ui::locale::refresh();
                     kchess_ui::contrast::refresh(cx);
                     this.follow_in_menus(window, cx);
                 }

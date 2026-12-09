@@ -120,7 +120,7 @@ fn with_extension(path: PathBuf, extension: Option<&std::ffi::OsStr>) -> PathBuf
 
 /// A file name from the players and today's date (`ExportGame`'s): safe characters only.
 pub fn game_file_name(white: &str, black: &str) -> String {
-    let today = crate::dates::today("%Y-%m-%d");
+    let today = crate::dates::today_iso();
     file_name(&format!("{white} vs {black} {today}"))
 }
 
@@ -157,7 +157,7 @@ fn game_pgn(game: &PlayedGame) -> Option<String> {
         return Some(pgn.clone());
     }
     let result = kchess_domain::result::GameResult::from(game.result).as_str();
-    let date = crate::dates::today("%Y.%m.%d");
+    let date = crate::dates::today_pgn();
     kchess_domain::pgn::setup_pgn(
         game.setup.variant,
         &game.setup.fen,

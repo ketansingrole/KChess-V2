@@ -118,6 +118,7 @@ fn main() {
         cx.set_global(kchess_ui::Logger(log::write));
         motion::init(cx);
         kchess_ui::contrast::init(cx);
+        kchess_ui::locale::follow_system();
         menu::init(cx);
         help::init(cx);
         notifications::init(cx);

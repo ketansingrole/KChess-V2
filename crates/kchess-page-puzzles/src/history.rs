@@ -15,6 +15,7 @@ use kchess_contracts::types::{
     Puzzle, PuzzleActivityEntry, PuzzleAttempt, PuzzleProgress, PuzzleProgressQuery,
     PuzzleWrongMove, Reply,
 };
+use kchess_ui::locale::Form;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
@@ -167,15 +168,15 @@ fn played_text(at: f64, now: &jiff::ZonedDateTime) -> String {
         return String::new();
     };
     let today = now.date();
-    let time = played.strftime("%-I:%M %p").to_string();
+    let format = |form| kchess_ui::locale::format(form, played.datetime());
     if played.date() == today {
-        time
+        format(Form::Time)
     } else if today.yesterday().ok() == Some(played.date()) {
-        format!("Yesterday {time}")
+        format!("Yesterday {}", format(Form::Time))
     } else if played.year() == now.year() {
-        played.strftime("%b %-d").to_string()
+        format(Form::MonthDay)
     } else {
-        played.strftime("%b %-d, %Y").to_string()
+        format(Form::Date)
     }
 }
 
@@ -255,7 +256,7 @@ impl PuzzleHistory {
 
     /// The tab was shown for `account` (the rated account; empty without one).
     pub(crate) fn shown(&mut self, account: String, cx: &mut Context<Self>) {
-        let today = crate::dates::today("%Y-%m-%d");
+        let today = crate::dates::today_iso();
         let read = self.progress_reads.start();
         let progress = cx.global::<AppCore>().lookup(calls::PuzzleProgress {
             query: PuzzleProgressQuery { today, limit: 200 },

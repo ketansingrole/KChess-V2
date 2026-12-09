@@ -43,7 +43,6 @@ updates:
       - { dependency-name: hyper, update-types: [version-update:semver-major, version-update:semver-minor] }
       - { dependency-name: hyper-rustls, update-types: [version-update:semver-major, version-update:semver-minor] }
       - { dependency-name: hyper-util, update-types: [version-update:semver-major, version-update:semver-minor] }
-      - { dependency-name: icu_locale_core, update-types: [version-update:semver-major, version-update:semver-minor] }
       - { dependency-name: icu_provider, update-types: [version-update:semver-major, version-update:semver-minor] }
       - { dependency-name: indexmap, update-types: [version-update:semver-major, version-update:semver-minor] }
       - { dependency-name: libc, update-types: [version-update:semver-major, version-update:semver-minor] }

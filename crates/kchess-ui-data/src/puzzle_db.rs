@@ -246,11 +246,9 @@ impl PuzzleDb {
             widgets::format_counted(status.count as f64, "puzzle", "puzzles"),
             format_bytes(status.bytes as f64)
         );
-        if let Some(day) = status
-            .imported_at
-            .and_then(|at| crate::dates::local(at as f64))
-        {
-            line.push_str(&format!(" · downloaded {}", day.strftime("%-m/%-d/%Y")));
+        if let Some(at) = status.imported_at {
+            let day = crate::dates::local_format(at as f64, kchess_ui::locale::Form::NumericDate);
+            line.push_str(&format!(" · downloaded {day}"));
         }
         line
     }

@@ -44,7 +44,7 @@ reviews hold are cited from the published texts as their reviewers know them.
 | Writing | 7 | 9 | 9.5 |
 | Perceived performance | 8 | 9 | 9.5 |
 | Privacy and trust | 7.5 | 9 | 9.5 |
-| Localization | 2 | 2 | 9.5 |
+| Localization | 2 | 4 | 9.5 |
 
 ## What holds it up
 
@@ -206,16 +206,25 @@ profile (ADR 0082). What remains:
 - Delete all data erases the profile when KChess quits: erase it before quitting, so a crash in
   between cannot leave it.
 
-### Localization (2)
+### Localization (4)
+
+Dates, times, numbers and plural forms now follow the system's region, through ICU4X's CLDR
+formatters (ADR 0084): the region is read on macOS (with its 24-hour switch), Windows (with its
+short time) and Linux (`LC_ALL`, `LC_TIME`, `LANG`); the 58 fixed `strftime` pattern strings, Database's
+and Insights' own month and weekday names, and the "," grouping in counts, percentages and sizes
+go through one module (`kchess_ui::locale`), and a boundary test refuses a new fixed pattern.
+What remains:
 
 - No string catalog: about 4,000 user-visible strings and 1,100 formatted ones in the app,
   and 1,000 or more messages composed in the core. Estimated 30–45 engineer-days to externalize.
-- 37 fixed date patterns in four orders, 12- and 24-hour times, "," grouping always, nothing read
-  from the system locale; plurals in English's two forms only.
+  Plurals keep English's two forms, chosen by `icu_plurals`, until the catalog brings the others.
+- The formats are English's in the system's region (`en-DE` for `de-DE`), so month and weekday
+  names stay English until real locales arrive; numbers written with `{:.1}` outside the shared
+  helpers still use ".", and about five nouns still add "s" by hand.
 - 167 physical edges and no logical ones, though GPUI Kit offers both.
-- The stages: the system locale with formats from ICU4X (dates, numbers, plurals); a Fluent
-  catalog with a pseudo-locale run of the layout audit; every page through it; logical edges and
-  a right-to-left audit; two real locales.
+- The stages left: a Fluent catalog with a pseudo-locale run of the layout audit (stage 2); every
+  page through it (stage 3); logical edges and a right-to-left audit (stage 4); two real locales
+  (stage 5).
 
 ## Progress
 
@@ -224,3 +233,4 @@ profile (ADR 0082). What remains:
 | #967 | Consistency (one spacing scale, with a lint) |
 | #975 | Accessibility, Motion, Platform, Input, Navigation, Feedback, Errors, Onboarding, Writing |
 | This pull request | Layout, Perceived performance, Privacy |
+| Localization stage 1 (`wt/l10n`) | Localization (the system's formats) |

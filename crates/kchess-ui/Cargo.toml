@@ -15,19 +15,31 @@ gpui-kit = "=0.13.0"
 serde_json.workspace = true
 # Dates and times in local time and UTC (`src/dates.rs`), as the app's.
 jiff = "1.0"
+# Dates, times, numbers and plural forms in the system's formats (`src/locale.rs`), with CLDR's
+# data compiled in (docs/adr/0084-system-locale-formats-through-icu4x.md).
+icu_calendar = "2"
+icu_datetime = "2"
+icu_decimal = "2"
+icu_locale_core = "2"
+icu_plurals = "2"
+icu_time = "2"
+fixed_decimal = "0.7"
 kchess-hack = { version = "0.1", path = "../kchess-hack" }
 
 # KDE's animation setting, under the user's config folder (`motion.rs`).
 [target.'cfg(target_os = "linux")'.dependencies]
 dirs = "7"
 
-# The system's reduced-motion and increased-contrast settings (NSWorkspace).
+# The system's reduced-motion and increased-contrast settings (NSWorkspace), and its region
+# format and 24-hour time (NSLocale, NSDateFormatter).
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSDateFormatter", "NSFormatter", "NSLocale", "NSString"] }
 
-# The system's reduced-motion and high-contrast settings (`SystemParametersInfoW`).
+# The system's reduced-motion and high-contrast settings (`SystemParametersInfoW`), and its
+# regional format and short time (`GetUserDefaultLocaleName`, `GetLocaleInfoEx`).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 # Headless windows and app contexts for the tests (`#[gpui_kit::test]`).

@@ -10,5 +10,5 @@ pub(crate) use kchess_games::puzzle::OnBoard;
 
 /// The local calendar day, `YYYY-MM-DD`, which the day streak counts.
 pub fn local_day() -> String {
-    crate::dates::today("%Y-%m-%d")
+    crate::dates::today_iso()
 }
