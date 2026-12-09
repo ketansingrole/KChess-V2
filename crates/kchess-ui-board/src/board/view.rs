@@ -2,6 +2,7 @@
 //! picker, and `Render`.
 
 use super::*;
+use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 
 impl ChessBoard {
@@ -274,7 +275,7 @@ impl ChessBoard {
                                     .items_center()
                                     .justify_center()
                                     .cursor_pointer()
-                                    .bg(rgb(0xb0b0b0))
+                                    .bg(rgb(chess::PROMOTION_CHOICE))
                                     .when(!lit, |choice| {
                                         choice.rounded_full().shadow(disc(25., 3., 0x808080))
                                     })
@@ -648,13 +649,13 @@ impl ChessBoard {
                     .rounded_full()
                     .bg(badge.color)
                     .border_1()
-                    .border_color(rgb(0xffffff))
+                    .border_color(rgb(chess::BADGE_TEXT))
                     .flex()
                     .items_center()
                     .justify_center()
                     .text_size(diameter * 0.55)
                     .font_weight(FontWeight::MEDIUM)
-                    .text_color(rgb(0xffffff))
+                    .text_color(rgb(chess::BADGE_TEXT))
                     .child(badge.glyph)
             })
     }

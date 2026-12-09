@@ -9,6 +9,7 @@ use gpui_kit::*;
 use kchess_contracts::Speed;
 use kchess_contracts::types::{TournamentStatus, TournamentSummary};
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 use super::{TournamentsPage, control};
 use kchess_ui::icon;
@@ -434,7 +435,7 @@ impl TournamentsPage {
                 }
             })
             .on_click(cx.listener(move |this, _, _, cx| this.show_event("arena", &id, cx)))
-            .child(perf_icon(arena).size(px(22.)).flex_none())
+            .child(perf_icon(arena).size(icon_size::XL).flex_none())
             .child(
                 v_flex()
                     .min_w_0()
@@ -454,10 +455,12 @@ impl TournamentsPage {
                             // "· 👤 23": the count after its icon.
                             .when(players > 0., |line| {
                                 line.child("·")
-                                    .child(icon("user").size(px(12.)))
+                                    .child(icon("user").size(icon_size::TINY))
                                     .child(format!("{players}"))
                             })
-                            .when(joined, |line| line.child(icon("check").size(px(12.)))),
+                            .when(joined, |line| {
+                                line.child(icon("check").size(icon_size::TINY))
+                            }),
                     ),
             )
             .into_any_element()

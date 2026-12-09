@@ -8,6 +8,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::online_game::model::ChatEntry;
+use kchess_ui::theme::icon_size;
 
 use super::OnlinePage;
 use crate::state::{OnlineHandle, Phase};
@@ -150,7 +151,7 @@ impl OnlinePage {
                 this.read_chat(cx);
                 cx.notify();
             }))
-            .child(icon("message-circle").size(px(16.)))
+            .child(icon("message-circle").size(icon_size::MEDIUM))
             .child(div().font_weight(FontWeight::MEDIUM).child("Chat"))
             .when(unread > 0, |head| {
                 head.child(widgets::badge(unread.to_string(), Look::Primary, palette))

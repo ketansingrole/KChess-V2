@@ -1,7 +1,9 @@
 //! The player line above and below a board: names, avatars, clocks and material.
 
 use super::*;
+use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 /// What the move box's row under a board takes in the board's column: the gap and its line.
 pub const MOVE_BOX_ROW: Pixels = px(8. + 36.);
@@ -37,7 +39,7 @@ pub fn avatar(glyph: Icon, side: Side, active: bool, palette: &Palette) -> impl 
         .flex()
         .items_center()
         .justify_center()
-        .child(glyph.size(px(16.)))
+        .child(glyph.size(icon_size::MEDIUM))
         .when(active, |avatar| {
             avatar.child(
                 div()
@@ -66,8 +68,8 @@ pub fn avatar(glyph: Icon, side: Side, active: bool, palette: &Palette) -> impl 
                         .border_2()
                         .border_color(palette.bg)
                         .bg(match side {
-                            Side::White => rgb(0xf4f4f4),
-                            Side::Black => rgb(0x1c1c1c),
+                            Side::White => rgb(chess::SIDE_WHITE),
+                            Side::Black => rgb(chess::SIDE_BLACK),
                         }),
                 ),
         )
@@ -162,10 +164,10 @@ pub fn side_dot(color: shakmaty::Color) -> Div {
         .flex_none()
         .rounded_full()
         .border_1()
-        .border_color(rgb(0x6b6b6b))
+        .border_color(rgb(chess::SIDE_OUTLINE))
         .bg(rgb(if color == shakmaty::Color::White {
-            0xf4f4f2
+            chess::SIDE_WHITE
         } else {
-            0x1f1f1f
+            chess::SIDE_BLACK
         }))
 }

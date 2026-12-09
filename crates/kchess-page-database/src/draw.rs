@@ -20,6 +20,7 @@ use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource, GameDbResult};
 use kchess_ui::icon;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_data::game_db_list;
 
 impl DatabasePage {
@@ -415,7 +416,7 @@ impl DatabasePage {
                 .gap(px(8.))
                 .text_size(font::SMALL)
                 .text_color(palette.text_muted)
-                .child(icon("crosshair").size(px(14.)))
+                .child(icon("crosshair").size(icon_size::SMALL))
                 .child(
                     div()
                         .truncate()

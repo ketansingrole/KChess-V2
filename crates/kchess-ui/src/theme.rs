@@ -67,6 +67,42 @@ pub mod font {
     pub const GIANT: Pixels = px(72.);
 }
 
+pub mod icon_size {
+    use gpui_kit::{Pixels, px};
+
+    pub const TINY: Pixels = px(12.);
+    pub const SMALL: Pixels = px(14.);
+    pub const MEDIUM: Pixels = px(16.);
+    pub const NAV: Pixels = px(18.);
+    pub const LARGE: Pixels = px(20.);
+    pub const XL: Pixels = px(24.);
+    pub const HUGE: Pixels = px(28.);
+    pub const GIANT: Pixels = px(48.);
+}
+
+pub mod chess {
+    pub const EVAL_WHITE: u32 = 0xf2f0ea;
+    pub const EVAL_BLACK: u32 = 0x403d39;
+    pub const EVAL_TICK: u32 = 0x68645e;
+    pub const EVAL_MIDDLE: u32 = 0xd64f008c;
+    pub const SIDE_WHITE: u32 = 0xf4f4f4;
+    pub const SIDE_BLACK: u32 = 0x1c1c1c;
+    pub const SIDE_OUTLINE: u32 = 0x6b6b6b;
+    pub const WHITE_WINS: u32 = 0xf5f5f5;
+    pub const WHITE_WINS_TEXT: u32 = 0x222222;
+    pub const DRAWS: u32 = 0x9e9e9e;
+    pub const DRAWS_TEXT: u32 = 0xffffff;
+    pub const BLACK_WINS: u32 = 0x333333;
+    pub const BLACK_WINS_TEXT: u32 = 0xeeeeee;
+    pub const LIGHT_SQUARE: u32 = 0xf0d9b5;
+    pub const LIGHT_SQUARE_TEXT: u32 = 0x3a2e1e;
+    pub const GOOD_MOVE: u32 = 0x22ac38;
+    pub const INTERESTING_MOVE: u32 = 0xea45d8;
+    pub const HINT: u32 = 0x16a34a;
+    pub const PROMOTION_CHOICE: u32 = 0xb0b0b0;
+    pub const BADGE_TEXT: u32 = 0xffffff;
+}
+
 /// The default theme's id: no palette, KChess's own colors.
 const DEFAULT_THEME: &str = "kchess";
 

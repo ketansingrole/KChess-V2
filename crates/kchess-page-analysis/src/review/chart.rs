@@ -1,6 +1,7 @@
 //! The evaluation chart: White's winning chances over the game, with the review's labels.
 
 use kchess_contracts::types::Judgment;
+use kchess_ui::theme::chess;
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::*;
@@ -66,7 +67,7 @@ fn paint_eval_chart(
     let count = points.len();
     // GPUI clips the canvas to a rectangle, so the chart rounds its own corners.
     let corner = radii::BOX;
-    window.paint_quad(fill(bounds, rgb(0x403d39)).corner_radii(corner));
+    window.paint_quad(fill(bounds, rgb(chess::EVAL_BLACK)).corner_radii(corner));
     if count < 2 {
         return;
     }
@@ -84,7 +85,7 @@ fn paint_eval_chart(
             point(bounds.origin.x, middle),
             size(bounds.size.width, px(1.)),
         ),
-        rgba(0xd64f008c),
+        rgba(chess::EVAL_MIDDLE),
     ));
     if let Some(current) = current {
         // Within a corner's reach of a side, the line stops at the rounded edge.
@@ -121,7 +122,7 @@ fn paint_eval_chart(
             )
             .corner_radii(radius)
             .border_widths(px(1.))
-            .border_color(rgb(0x403d39)),
+            .border_color(rgb(chess::EVAL_BLACK)),
         );
     }
 }
@@ -170,7 +171,7 @@ fn paint_white_area(
         }
         area.close();
         if let Ok(path) = area.build() {
-            window.paint_path(path, rgb(0xf2f0ea));
+            window.paint_path(path, rgb(chess::EVAL_WHITE));
         }
     }
 }

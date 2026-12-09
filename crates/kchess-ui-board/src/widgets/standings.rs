@@ -7,6 +7,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::icon;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 use crate::theme::{Palette, radii, tint};
 use kchess_ui_data::player_search::player_link;
@@ -111,7 +112,7 @@ pub fn standings_rows_linked<'a>(
                     .when(row.hot, |score| {
                         score
                             .text_color(palette.warning)
-                            .child(icon("flame").size(px(14.)))
+                            .child(icon("flame").size(icon_size::SMALL))
                     })
                     .child(row.score.clone()),
             )

@@ -1,5 +1,6 @@
 //! The sidebar's account menu, in its footer beside Settings.
 
+use crate::theme::icon_size;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::h_flex;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
@@ -58,12 +59,12 @@ pub(crate) fn menu_button(expanded: bool, cx: &App) -> AnyElement {
                 .min_w_0()
                 .gap(px(8.))
                 .when(!expanded, |row| row.justify_center())
-                .child(glyph.size(px(18.)).flex_none())
+                .child(glyph.size(icon_size::NAV).flex_none())
                 .when(expanded, |row| {
                     row.child(div().flex_1().min_w_0().truncate().child(label.clone()))
                         .child(
                             icon("chevrons-up-down")
-                                .size(px(18.))
+                                .size(icon_size::NAV)
                                 .flex_none()
                                 .text_color(dimmed),
                         )

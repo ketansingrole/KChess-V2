@@ -15,6 +15,7 @@ use kchess_contracts::check::LichessId;
 use kchess_contracts::types::{BroadcastAlert, BroadcastTourDetail};
 use kchess_ui::icon;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 impl Broadcasts {
     /// The alerts as last read.
@@ -195,7 +196,7 @@ impl WatchPage {
                     }))
                     .child(
                         icon("bell-ring")
-                            .size(px(16.))
+                            .size(icon_size::MEDIUM)
                             .flex_none()
                             .text_color(palette.text_muted),
                     )

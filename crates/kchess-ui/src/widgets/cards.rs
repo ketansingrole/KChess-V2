@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::theme::font;
+use crate::theme::icon_size;
 
 /// A select's entry, known by its value: two entries may share a label (a study and an opening).
 #[derive(Clone)]
@@ -145,7 +146,7 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
                         .object_fit(ObjectFit::Contain)
                         .into_any_element(),
                     None => icon("library-big")
-                        .size(px(48.))
+                        .size(icon_size::GIANT)
                         .text_color(palette.text_muted)
                         .into_any_element(),
                 }),
@@ -216,7 +217,7 @@ pub fn add_card(
         .cursor_pointer()
         .hover(move |card| card.bg(hover))
         .on_click(on_click)
-        .child(icon("plus").size(px(24.)))
+        .child(icon("plus").size(icon_size::XL))
         .child(
             div()
                 .text_size(font::BODY)
