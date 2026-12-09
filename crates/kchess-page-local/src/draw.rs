@@ -2,6 +2,7 @@
 //! faces.
 
 use super::*;
+use kchess_ui::theme::font;
 
 /// The row above the page that holds the mode tabs, and its gap to the board: the board is
 /// sized to leave room for it.
@@ -116,7 +117,7 @@ impl Render for LocalPage {
             .children(self.moves.message(&palette))
             .children(self.saver.problems(cx).into_iter().map(|error| {
                 div()
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(palette.error)
                     .child(error)
             }));
@@ -316,7 +317,7 @@ impl LocalPage {
         h_flex()
             .gap(px(8.))
             .flex_wrap()
-            .text_size(px(12.))
+            .text_size(font::SMALL)
             .text_color(palette.text_muted)
             .children(
                 crate::game::setup_label(self.setup())
@@ -335,7 +336,7 @@ impl LocalPage {
                         page.update(cx, |this, cx| this.set_auto_flip(*on, cx)).ok();
                     },
                 )
-                .text_size(px(12.))
+                .text_size(font::SMALL)
             })
             .child(widgets::view_toggles(cx))
     }

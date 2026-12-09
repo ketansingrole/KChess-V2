@@ -8,6 +8,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, Username};
 use kchess_contracts::types::{GameSite, LichessGame};
+use kchess_ui::theme::font;
 use shakmaty::Color;
 
 use super::classics::{CLASSICS, eras, winner};
@@ -251,7 +252,7 @@ impl GameFinder {
                     .test_support()
                     .aria_label(error.clone())
                     .relative()
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(widgets::live_region(
                         "guess-find-error-spoken",
@@ -288,7 +289,7 @@ pub(crate) fn famous_games(
                 .px(px(8.))
                 .gap(px(8.))
                 .rounded(radii::BOX)
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .cursor_pointer()
                 .pressable(palette)
                 .on_click({
@@ -328,7 +329,7 @@ pub(crate) fn famous_games(
                 div()
                     .px(px(8.))
                     .pb(px(2.))
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(muted)
                     .child(era),

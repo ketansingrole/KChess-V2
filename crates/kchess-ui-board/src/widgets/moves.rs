@@ -3,6 +3,7 @@
 use super::*;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use kchess_domain::variant::Setup;
+use kchess_ui::theme::font;
 
 /// A move of a list: its number and whether Black plays it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,7 +44,7 @@ pub(crate) const SHEET_NUMBER_WIDTH: Pixels = px(36.);
 /// A sheet's text: 13 px on 20 px lines, in figures of one width so the moves line up.
 pub fn sheet_text<E: Styled>(sheet: E) -> E {
     sheet
-        .text_size(px(13.))
+        .text_size(font::BODY)
         .line_height(px(20.))
         .font_features(tabular())
 }
@@ -455,7 +456,7 @@ pub fn text_entry(
         .bg(palette.bg)
         .when(!enabled, |entry| entry.opacity(0.55))
         .child(
-            div().flex_1().min_w_0().text_size(px(13.)).child(
+            div().flex_1().min_w_0().text_size(font::BODY).child(
                 Input::new(input)
                     .appearance(false)
                     .small()

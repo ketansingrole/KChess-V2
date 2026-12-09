@@ -11,6 +11,7 @@ use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{TournamentId, Username};
 use kchess_contracts::types::{NewArena, TournamentDetail, TournamentStatus};
+use kchess_ui::theme::font;
 
 use super::TournamentsPage;
 use super::form::{self, Choices};
@@ -414,7 +415,7 @@ impl Render for CreateArena {
                         .p(px(12.))
                         .rounded(radii::BOX)
                         .bg(palette.accented)
-                        .text_size(px(13.))
+                        .text_size(font::BODY)
                         .child(icon("eye").size(px(16.)).flex_none())
                         .child(div().flex_1().min_w_0().child(
                             "KChess can play only Rapid and Classical arena games; players will join faster ones on Lichess",

@@ -1,6 +1,7 @@
 //! A player's rating history by mode and range (Home's activity and Players): Lichess's own
 //! history, with modes it has no points for filled from games.
 
+use kchess_ui::theme::font;
 use std::rc::Rc;
 
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
@@ -363,7 +364,7 @@ impl Render for RatingHistory {
                                 h_flex()
                                     .h(px(18.))
                                     .gap(px(4.))
-                                    .text_size(px(12.))
+                                    .text_size(font::SMALL)
                                     .text_color(palette.text_muted)
                                     .children(change.into_iter().flat_map(|change| {
                                         change_line(change, values[values.len() - 1], &palette)

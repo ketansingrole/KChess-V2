@@ -13,6 +13,7 @@ use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseName, GameId, LichessId, Username};
 use kchess_contracts::types::{BulkClock, BulkPair, BulkPairing, BulkRule, NewBulkPairing, Reply};
+use kchess_ui::theme::font;
 use kchess_ui_nav::link::{Link, follow};
 
 use super::create::{CLOCKS, INCREMENTS};
@@ -530,7 +531,7 @@ impl BulkPairings {
         h_flex()
             .gap(px(8.))
             .items_center()
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .child(
                 div()
                     .flex_1()
@@ -626,7 +627,7 @@ impl BulkPairings {
                     .child(
                         v_flex()
                             .gap(px(2.))
-                            .child(div().text_size(px(14.)).child(summary))
+                            .child(div().text_size(font::LARGE).child(summary))
                             .child(widgets::caption(when, palette)),
                     )
                     .child(actions),
@@ -648,7 +649,7 @@ impl BulkPairings {
             .gap(px(12.))
             .children(status.map(|status| {
                 div()
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child(status)
             }))
@@ -695,7 +696,7 @@ impl BulkPairings {
                     index + 1
                 ))),
             ))
-            .child(div().text_size(px(13.)).child("vs"))
+            .child(div().text_size(font::BODY).child("vs"))
             .child(div().flex_1().child(
                 Select::new(&row.black).accessibility_label(SharedString::from(format!(
                     "Black in game {}",
@@ -889,7 +890,7 @@ fn form_switch(
             cx.notify();
         }),
     )
-    .text_size(px(14.))
+    .text_size(font::LARGE)
 }
 
 /// A rule of the games, on or off.
@@ -909,5 +910,5 @@ fn rule_switch(rule: BulkRule, on: bool, cx: &Context<BulkPairings>) -> Div {
             cx.notify();
         }),
     )
-    .text_size(px(14.))
+    .text_size(font::LARGE)
 }

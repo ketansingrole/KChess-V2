@@ -10,6 +10,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, GameDbGameId};
 use kchess_contracts::types::{GameDbEventPlayer, GameDbEventReport, GameDbEventResult};
+use kchess_ui::theme::font;
 
 use crate::DatabasePage;
 use crate::core::AppCore;
@@ -283,7 +284,7 @@ impl EventTable {
         });
         v_flex()
             .gap(px(2.))
-            .text_size(px(12.))
+            .text_size(font::SMALL)
             .child(header)
             .children(rows)
     }
@@ -372,7 +373,7 @@ impl Render for EventTable {
                     .id("event-summary")
                     .test_support()
                     .aria_label(summary.clone())
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child(summary),
             )

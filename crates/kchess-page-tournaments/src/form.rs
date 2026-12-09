@@ -8,6 +8,7 @@ use gpui_kit::component::select::SelectState;
 use gpui_kit::*;
 use kchess_contracts::error::CoreError;
 use kchess_contracts::types::{Reply, TournamentSummary};
+use kchess_ui::theme::font;
 use kchess_ui_app::loading::{Loading, Turn};
 use kchess_ui_board::widgets::{self, Choice, StatusBanner};
 
@@ -114,7 +115,7 @@ pub(super) fn rated_switch<T: 'static>(
             cx.notify();
         }),
     )
-    .text_size(px(14.))
+    .text_size(font::LARGE)
 }
 
 /// Lichess wants `account` connected again before it lets it create tournaments.

@@ -19,6 +19,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::theme::font;
 
 // The app's services, the design system and the board, under the names this page's modules use.
 use kchess_ui::theme;
@@ -1025,7 +1026,7 @@ fn form_field(label: &str, hint: Option<String>, control: AnyElement, palette: &
         .child(
             h_flex()
                 .gap(px(4.))
-                .text_size(px(14.))
+                .text_size(font::LARGE)
                 .font_weight(FontWeight::MEDIUM)
                 .child(label.to_string())
                 .children(hint.map(|hint| {
@@ -1076,13 +1077,13 @@ fn time_grid(minutes_now: f64, palette: &Palette) -> Div {
                 .on_click(set_form(|form, value| form.minutes = value, *minutes))
                 .child(
                     div()
-                        .text_size(px(14.))
+                        .text_size(font::LARGE)
                         .font_weight(FontWeight::MEDIUM)
                         .child(format!("{minutes} min")),
                 )
                 .child(
                     div()
-                        .text_size(px(11.))
+                        .text_size(font::CAPTION)
                         .text_color(palette.text_muted)
                         .child(*label),
                 )
@@ -1179,7 +1180,7 @@ fn form_footer(
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .child(div().font_weight(FontWeight::MEDIUM).child(summary_line))
                 .when(!form.correspondence, |column| {
                     column.child(widgets::caption(

@@ -8,6 +8,7 @@ use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource};
 use kchess_ui::icon;
 use kchess_ui::name_dialog::NameDialog;
+use kchess_ui::theme::font;
 use kchess_ui_board::widgets;
 use kchess_ui_data::game_db::{GameDbHandle, total_bytes};
 
@@ -171,7 +172,7 @@ impl Render for ManageDatabases {
                 .aria_label(format!("Total {}", widgets::format_bytes(total as f64)))
                 .pt(px(8.))
                 .justify_between()
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .child(div().text_color(palette.text_muted).child("Total"))
                 .child(
                     div()
@@ -231,14 +232,14 @@ fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl 
                 .child(
                     div()
                         .truncate()
-                        .text_size(px(14.))
+                        .text_size(font::LARGE)
                         .font_weight(FontWeight::MEDIUM)
                         .child(info.name.clone()),
                 )
                 .child(
                     div()
                         .truncate()
-                        .text_size(px(12.))
+                        .text_size(font::SMALL)
                         .text_color(palette.text_muted)
                         .child(detail(&info)),
                 ),

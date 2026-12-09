@@ -2,6 +2,7 @@
 //! list's message.
 
 use super::*;
+use kchess_ui::theme::font;
 
 /// The page's top row: where the games come from.
 pub(super) fn source_tabs(
@@ -177,7 +178,7 @@ impl HistoryPage {
             })
             .collect::<Vec<_>>();
         let list = widgets::card(palette)
-            .text_size(px(14.))
+            .text_size(font::LARGE)
             .child(header)
             .children(rows)
             .when(nothing_shown, |card| card.child(no_match(cx)))
@@ -304,7 +305,7 @@ impl HistoryPage {
     fn render_header(&self, narrow: bool, palette: &Palette) -> AnyElement {
         let head = |label: &'static str| {
             div()
-                .text_size(px(12.))
+                .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .child(label)
                 .into_any_element()
@@ -387,7 +388,7 @@ impl HistoryPage {
                 cell.child(
                     div()
                         .truncate()
-                        .text_size(px(12.))
+                        .text_size(font::SMALL)
                         .text_color(palette.text_muted)
                         .child(lit(details)),
                 )

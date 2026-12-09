@@ -1,6 +1,7 @@
 //! Rows of a settings section: a label, its hint and its control.
 
 use super::*;
+use kchess_ui::theme::font;
 
 /// A switch with its label beside it: the switch is a 24 px target (WCAG 2.5.8) named by the
 /// label, which takes the row's text size and toggles it too.
@@ -123,14 +124,14 @@ pub fn setting_info(
                     title.clone(),
                 ))
                 .test_support()
-                .text_size(px(14.))
+                .text_size(font::LARGE)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
                 .child(title),
         )
         .children(hint.map(|hint| {
             div()
-                .text_size(px(12.))
+                .text_size(font::SMALL)
                 .line_height(relative(1.45))
                 .text_color(palette.text_muted)
                 .child(hint)
@@ -214,7 +215,7 @@ pub fn field(
         .gap(px(8.))
         .child(
             div()
-                .text_size(px(14.))
+                .text_size(font::LARGE)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
                 .child(label),
@@ -222,7 +223,7 @@ pub fn field(
         .child(control)
         .children(problem.map(|problem| {
             div()
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .text_color(palette.error)
                 .child(problem)
         }))

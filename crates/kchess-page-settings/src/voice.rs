@@ -6,6 +6,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::theme::font;
 
 use super::SettingsPage;
 use crate::microphone::Access;
@@ -154,7 +155,7 @@ impl SettingsPage {
                     .gap(px(8.))
                     .child(
                         div()
-                            .text_size(px(14.))
+                            .text_size(font::LARGE)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.highlighted)
                             .child("Microphone access"),
@@ -254,14 +255,14 @@ impl SettingsPage {
                     .gap(px(4.))
                     .child(
                         div()
-                            .text_size(px(14.))
+                            .text_size(font::LARGE)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.highlighted)
                             .child("Test your microphone"),
                     )
                     .children(status.map(|status| {
                         div()
-                            .text_size(px(12.))
+                            .text_size(font::SMALL)
                             .text_color(if self.mic_error.is_some() {
                                 palette.error
                             } else {

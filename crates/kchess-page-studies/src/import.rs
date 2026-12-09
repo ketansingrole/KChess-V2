@@ -1,6 +1,7 @@
 //! `Import a study`: its dialog, and the chapters and name read from the PGN pasted in it.
 
 use super::*;
+use kchess_ui::theme::font;
 
 /// Why an import was refused.
 pub(super) const INVALID_IMPORT: &str = "Paste valid PGN with up to 64 chapters";
@@ -188,7 +189,7 @@ impl Render for ImportStudy {
             .gap(px(12.))
             .child(
                 div()
-                    .text_size(px(14.))
+                    .text_size(font::LARGE)
                     .text_color(palette.text_muted)
                     .child("Paste PGN chapters"),
             )

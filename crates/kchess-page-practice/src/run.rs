@@ -3,6 +3,7 @@
 //! and the best scores the core keeps for each drill (`kchess_ui_app::runs::Records`).
 
 use kchess_contracts::types::{RunInput, RunKind};
+use kchess_ui::theme::font;
 use std::time::{Duration, Instant};
 
 use gpui_kit::component::h_flex;
@@ -246,7 +247,7 @@ pub(crate) fn field(
         .gap(px(8.))
         .child(
             div()
-                .text_size(px(14.))
+                .text_size(font::LARGE)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
                 .child(label),
@@ -312,7 +313,7 @@ pub(crate) fn hud(
                         .id("run-score")
                         .test_support()
                         .aria_label(format!("{score}"))
-                        .text_size(px(32.))
+                        .text_size(font::DISPLAY)
                         .font_weight(FontWeight::MEDIUM)
                         .line_height(relative(1.))
                         .child(format!("{score}")),
@@ -344,7 +345,7 @@ pub(crate) fn training_list(
                 .gap(px(4.))
                 .children(label.map(|label| {
                     div()
-                        .text_size(px(14.))
+                        .text_size(font::LARGE)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.highlighted)
                         .child(label)
@@ -365,7 +366,7 @@ pub(crate) fn training_list(
                         .py(px(8.))
                         .border_1()
                         .rounded(radii::BOX)
-                        .text_size(px(13.))
+                        .text_size(font::BODY)
                         .cursor_pointer()
                         .border_color(if current {
                             palette.primary
@@ -393,7 +394,7 @@ pub(crate) fn training_list(
                         .children(item.aside.map(|aside| {
                             div()
                                 .ml_auto()
-                                .text_size(px(12.))
+                                .text_size(font::SMALL)
                                 .text_color(palette.text_muted)
                                 .child(aside)
                         }))

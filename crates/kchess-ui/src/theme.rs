@@ -53,6 +53,20 @@ pub mod radii {
     pub const BOARD: Pixels = BOX;
 }
 
+pub mod font {
+    use gpui_kit::{Pixels, px};
+
+    pub const CAPTION: Pixels = px(11.);
+    pub const SMALL: Pixels = px(12.);
+    pub const BODY: Pixels = px(13.);
+    pub const LARGE: Pixels = px(14.);
+    pub const TITLE: Pixels = px(16.);
+    pub const HEADING: Pixels = px(20.);
+    pub const DISPLAY: Pixels = px(28.);
+    pub const HERO: Pixels = px(36.);
+    pub const GIANT: Pixels = px(72.);
+}
+
 /// The default theme's id: no palette, KChess's own colors.
 const DEFAULT_THEME: &str = "kchess";
 

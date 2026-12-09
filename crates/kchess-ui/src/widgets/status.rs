@@ -1,6 +1,7 @@
 //! What a page says about its state: the status banner, spinners and retry lines.
 
 use super::*;
+use crate::theme::font;
 use gpui_kit::component::animation::{EffectTransition, cubic_bezier};
 
 /// Something under way: the loader turning, at `size`, in the text's color unless given one.
@@ -281,7 +282,7 @@ impl RenderOnce for StatusBanner {
             // Its own height in a full panel too: squeezed there, a plain line lost 4 px to a
             // turn's text that a Back to game button kept, and the moves under it jumped.
             .flex_none()
-            .when(plain, |banner| banner.h(px(24.)).text_size(px(14.)))
+            .when(plain, |banner| banner.h(px(24.)).text_size(font::LARGE))
             .when(!plain, |banner| {
                 banner
                     // Its actions go under the text where the two do not fit side by side:
@@ -292,7 +293,7 @@ impl RenderOnce for StatusBanner {
                     .px(px(12.))
                     .py(px(8.))
                     .rounded(radii::BOX)
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .bg(background)
             })
             .when(self.announce, |banner| {
@@ -331,7 +332,7 @@ impl RenderOnce for StatusBanner {
                     .children(self.detail.map(|detail| {
                         div()
                             .line_height(px(18.))
-                            .text_size(px(12.))
+                            .text_size(font::SMALL)
                             .text_color(palette.toned)
                             .child(detail)
                     })),

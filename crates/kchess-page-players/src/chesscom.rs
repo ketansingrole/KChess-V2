@@ -6,6 +6,7 @@ use super::cards::{detail_rows, player_heading};
 use super::*;
 use kchess_contracts::check::{ChesscomUsername, Validate as _};
 use kchess_contracts::types::{ChesscomPlayer, ChesscomRating, ChesscomSpeed};
+use kchess_ui::theme::font;
 
 /// The sites a player is looked up on, in the order offered.
 pub(super) const SITES: [GameSite; 2] = [GameSite::Lichess, GameSite::Chesscom];
@@ -201,7 +202,7 @@ impl PlayersPage {
                 player
                     .name
                     .clone()
-                    .map(|name| div().text_size(px(13.)).child(name)),
+                    .map(|name| div().text_size(font::BODY).child(name)),
             )
             .child(if ratings.is_empty() {
                 widgets::hint("No rated games yet", palette).into_any_element()

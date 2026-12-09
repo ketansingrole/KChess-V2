@@ -1,6 +1,7 @@
 //! The Train tab drawn: its choices, the board or what stands in for it, and the status panel.
 
 use super::*;
+use kchess_ui::theme::font;
 
 impl PuzzlesPage {
     /// No puzzles left at this difficulty: the ways to find more.
@@ -204,7 +205,7 @@ impl PuzzlesPage {
                     "Replaying {theme} mistakes{left}"
                 )))
                 .gap(px(8.))
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .child(icon("rotate-ccw").size(px(14.)).text_color(palette.primary))
                 .child(
                     div()
@@ -242,7 +243,7 @@ impl PuzzlesPage {
             .flex_wrap()
             .gap_x(px(12.))
             .gap_y(px(4.))
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .text_color(palette.text_muted);
         for (value, label, tone, always) in parts {
             if always || value > 0. {
@@ -526,7 +527,7 @@ fn field(label: &'static str, control: AnyElement, palette: &Palette) -> Div {
         .gap(px(8.))
         .child(
             div()
-                .text_size(px(14.))
+                .text_size(font::LARGE)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
                 .child(label),
@@ -659,7 +660,7 @@ fn rated_line(text: String, failed: bool, palette: &Palette) -> impl IntoElement
         .test_support()
         .role(gpui_kit::Role::Status)
         .aria_label(SharedString::from(text.clone()))
-        .text_size(px(12.))
+        .text_size(font::SMALL)
         .text_color(if failed {
             palette.error
         } else {

@@ -13,6 +13,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
+use kchess_ui::theme::font;
 
 use super::SettingsPage;
 use crate::core::AppCore;
@@ -147,7 +148,7 @@ fn kept_list(headline: String, kept: Vec<(u64, (Kind, DownloadRow))>, palette: &
                 .test_support()
                 .aria_label(headline.clone())
                 .pb(px(4.))
-                .text_size(px(20.))
+                .text_size(font::HEADING)
                 .font_weight(FontWeight::MEDIUM)
                 .child(headline),
         )
@@ -338,7 +339,7 @@ impl SettingsPage {
                                 .id("storage-free")
                                 .test_support()
                                 .aria_label(free.clone())
-                                .text_size(px(12.))
+                                .text_size(font::SMALL)
                                 .text_color(palette.text_muted)
                                 .child(free)
                         })),

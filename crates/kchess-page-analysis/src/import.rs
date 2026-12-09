@@ -6,6 +6,7 @@ use super::*;
 use crate::game::played::GameOrigin;
 use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, LichessId, StudyId};
+use kchess_ui::theme::font;
 
 impl AnalysisPage {
     #[doc(hidden)]
@@ -26,7 +27,7 @@ impl AnalysisPage {
                     .gap(px(12.))
                     .child(
                         div()
-                            .text_size(px(14.))
+                            .text_size(font::LARGE)
                             .text_color(cx.global::<Palette>().text_muted)
                             .child("Paste a FEN, a PGN, a Lichess game or study link, or a Chess.com game link"),
                     )

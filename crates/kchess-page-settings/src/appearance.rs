@@ -2,6 +2,7 @@
 //! preview to pick.
 
 use super::*;
+use kchess_ui::theme::font;
 
 /// The width of the picture in an option of `width`, inside its border and padding.
 pub(super) fn picture_width(width: Pixels) -> Pixels {
@@ -302,7 +303,7 @@ fn own_themes(dir: &str, problems: &[String], palette: &Palette) -> Div {
         )
         .children(problems.iter().map(|problem| {
             div()
-                .text_size(px(12.))
+                .text_size(font::SMALL)
                 .text_color(palette.warning)
                 .child(format!("• {problem}"))
         }))

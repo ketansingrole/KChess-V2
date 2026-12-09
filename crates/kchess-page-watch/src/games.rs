@@ -9,6 +9,7 @@ use kchess_contracts::types::{
     ChatLine, FEATURED_CHANNEL, GameStatus, GamesUpdate, LiveGame, LiveStreamer, Named, Simul,
 };
 use kchess_domain::watch_chat::{self, WatchChat};
+use kchess_ui::theme::font;
 use kchess_ui_app::loading::Loading;
 use kchess_ui_app::log::ResultExt as _;
 use std::time::Instant;
@@ -616,7 +617,7 @@ impl WatchPage {
                         v_flex()
                             .flex_1()
                             .min_w_0()
-                            .text_size(px(14.))
+                            .text_size(font::LARGE)
                             .font_weight(FontWeight::MEDIUM)
                             .child(div().truncate().child(shown(&game.white)))
                             .child(div().truncate().child(shown(&game.black))),
@@ -663,7 +664,7 @@ impl WatchPage {
                                     name,
                                     palette.primary,
                                 )
-                                .text_size(px(14.))
+                                .text_size(font::LARGE)
                                 .font_weight(FontWeight::MEDIUM),
                             )
                             .child(widgets::caption("Playing now", palette)),
@@ -721,7 +722,7 @@ impl WatchPage {
             .children(load.error().cloned().map(|error| {
                 div()
                     .px(px(8.))
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(palette.error)
                     .child(error)
             }))
@@ -778,14 +779,14 @@ impl WatchPage {
                                     .min_w_0()
                                     .child(
                                         div()
-                                            .text_size(px(14.))
+                                            .text_size(font::LARGE)
                                             .font_weight(FontWeight::MEDIUM)
                                             .truncate()
                                             .child(shown),
                                     )
                                     .children(line.map(|line| {
                                         div()
-                                            .text_size(px(12.))
+                                            .text_size(font::SMALL)
                                             .text_color(palette.text_muted)
                                             .truncate()
                                             .child(line)
@@ -905,7 +906,7 @@ impl WatchPage {
                 let id = game.id.clone();
                 let name = |player: &WatchPlayer| {
                     div()
-                        .text_size(px(12.))
+                        .text_size(font::SMALL)
                         .truncate()
                         .child(label(player))
                         .into_any_element()
@@ -973,7 +974,7 @@ impl WatchPage {
         );
         let name = |side: Color| {
             div()
-                .text_size(px(12.))
+                .text_size(font::SMALL)
                 .truncate()
                 .child(game.as_ref().map_or_else(String::new, |game| {
                     label(player_of(&game.white, &game.black, side))
@@ -998,7 +999,7 @@ impl WatchPage {
                     div()
                         .id(("watch-board-status", index))
                         .test_support()
-                        .text_size(px(12.))
+                        .text_size(font::SMALL)
                         .text_color(palette.text_muted)
                         .child(status),
                 )
