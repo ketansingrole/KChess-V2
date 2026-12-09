@@ -1,6 +1,3 @@
-//! A picture of a chess board to its position (`kchess_recognise`), compared with every bundled
-//! piece set. Slow enough to run off the main thread: callers run it with `background_spawn`.
-
 use std::sync::LazyLock;
 
 pub use kchess_recognise::{Area, Recognised, Refusal, find_boards};
@@ -9,7 +6,6 @@ use shakmaty::{Color, Piece, Role};
 
 use kchess_ui_board::board::looks;
 
-/// Every bundled piece set, drawn as references the first time a picture is read at each size.
 static RECOGNISER: LazyLock<Recogniser> = LazyLock::new(|| {
     let sets = looks::piece_sets()
         .iter()
@@ -28,17 +24,14 @@ static RECOGNISER: LazyLock<Recogniser> = LazyLock::new(|| {
     Recogniser::new(sets)
 });
 
-/// The position in a picture (PNG, JPEG, GIF, WebP, BMP or TIFF) of a 2D board.
 pub fn read_board_picture(bytes: &[u8]) -> Result<Recognised, Refusal> {
     RECOGNISER.read(bytes)
 }
 
-/// The position in `image`, a picture already decoded: a diagram cut out of a book's page.
 pub(crate) fn read_board_image(image: &image::DynamicImage) -> Result<Recognised, Refusal> {
     RECOGNISER.read_image(image)
 }
 
-/// Whether a file's name is a picture's, by its extension.
 pub fn is_picture_file(path: &std::path::Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
@@ -56,7 +49,6 @@ mod corpus;
 mod tests {
     use super::corpus::{CHANGES, Case, Change, run_all, table};
 
-    /// Every set on every board at every size with every change, `per` positions each.
     fn cases(sizes: &[u32], changes: &[Change], per: u64) -> Vec<Case> {
         let mut cases = Vec::new();
         let mut seed = 0;
@@ -81,8 +73,6 @@ mod tests {
         cases
     }
 
-    /// What every reading must reach: the board found in every picture, 99% of each set's
-    /// squares and 95% of all positions read right.
     fn assert_reads_well(outcomes: &[super::corpus::Outcome]) {
         assert!(
             outcomes.iter().all(|outcome| outcome.found),
@@ -99,10 +89,6 @@ mod tests {
         assert!(share >= 0.95, "{:.1}% of positions", share * 100.);
     }
 
-    /// Every piece set on every board theme, once each, the sizes and changes taken in turn: 143
-    /// pictures. Measured 2026-11-26: every board found, 99.93% of squares and 98.6% of positions
-    /// read right (the least, pixel: 99.52% of squares); the sweep below has the numbers by set,
-    /// board, size and change.
     #[test]
     fn every_set_on_every_board_is_read() {
         let changes = CHANGES;
@@ -126,7 +112,6 @@ mod tests {
         assert_reads_well(&outcomes);
     }
 
-    /// The export's own picture of the start position, as bytes, from Black's side.
     #[test]
     fn an_exported_picture_is_read() {
         let options = kchess_ui_board::game_image::ImageOptions {
@@ -155,35 +140,10 @@ mod tests {
         assert!(!super::is_picture_file(std::path::Path::new("game.pgn")));
     }
 
-    /// The whole sweep, 2145 pictures (every set on every board at 240, 400 and 640 pixels, with
-    /// each change): `cargo test -p kchess-ui-board picture::tests::sweep -- --ignored --nocapture`
-    /// (half a minute; the recogniser is optimized in test builds too).
-    ///
-    /// Measured 2026-11-26, squares and positions read right (every board found):
-    ///
-    /// | set       | squares | positions |   | change      | squares | positions |
-    /// | --------- | ------- | --------- | - | ----------- | ------- | --------- |
-    /// | cburnett  | 100.00% | 100.0%    |   | as drawn    | 100.00% | 99.8%     |
-    /// | merida    | 99.99%  | 99.5%     |   | coordinates | 99.96%  | 98.4%     |
-    /// | chessnut  | 100.00% | 100.0%    |   | margin      | 99.99%  | 99.5%     |
-    /// | pirouetti | 99.85%  | 93.3%     |   | scaled      | 99.75%  | 95.3%     |
-    /// | letter    | 99.93%  | 95.9%     |   | JPEG        | 99.96%  | 97.7%     |
-    /// | mpchess   | 99.98%  | 98.5%     |   |             |         |           |
-    /// | fantasy   | 99.99%  | 99.5%     |   | 240 px      | 99.82%  | 95.8%     |
-    /// | spatial   | 99.97%  | 98.5%     |   | 400 px      | 99.97%  | 98.9%     |
-    /// | celtic    | 99.99%  | 99.5%     |   | 640 px      | 100.00% | 99.7%     |
-    /// | rhosgfx   | 99.98%  | 99.0%     |   |             |         |           |
-    /// | pixel     | 99.57%  | 95.9%     |   | all         | 99.93%  | 98.1%     |
-    ///
-    /// 83 of the 95 squares read wrongly were marked doubtful. The misses gather at the smallest
-    /// squares: pixel art and Pirouetti's outline-less white pieces on light squares, scaled to
-    /// 25-pixel squares.
     #[test]
     #[ignore = "a long measurement"]
     fn sweep() {
         let started = std::time::Instant::now();
-        // `KCHESS_RECOGNISE_SET=<set>` measures one piece set alone.
-        // `KCHESS_RECOGNISE_CASE=<seed>` reads one picture alone, as the dumps name them.
         let only = kchess_host::env::var("KCHESS_RECOGNISE_SET");
         let case = kchess_host::env::var("KCHESS_RECOGNISE_CASE");
         let outcomes = run_all(
@@ -210,8 +170,6 @@ mod tests {
         }
     }
 
-    /// Reads the pictures `KCHESS_RECOGNISE_FILES` names (separated by `:`), printing each one's
-    /// position or refusal: for trying the reader on pictures that cannot be in the repository.
     #[test]
     #[ignore = "reads files named in KCHESS_RECOGNISE_FILES"]
     fn read_files() {

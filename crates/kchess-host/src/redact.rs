@@ -1,12 +1,7 @@
-//! Diagnostics redaction: every log a user may hand over (the app's diagnostics export, the
-//! shared service's `logs/service.log`, the command line's stderr) passes through `redact`.
-
 use std::sync::OnceLock;
 
 use regex::Regex;
 
-/// The home folder, bearer tokens, Lichess tokens, credential fields and
-/// email addresses.
 pub fn redact(text: &str) -> String {
     static RULES: OnceLock<Vec<(Regex, &'static str)>> = OnceLock::new();
     let rules = RULES.get_or_init(|| {
@@ -47,7 +42,6 @@ mod tests {
         assert!(!line.contains("hunter2"), "{line}");
         assert!(!line.contains("example.com"), "{line}");
         assert!(line.contains("GET /api/account"));
-        // Usernames stay, so logs can still be matched to an account.
         assert!(redact("synced @KChessTester").contains("KChessTester"));
     }
 }

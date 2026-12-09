@@ -1,5 +1,3 @@
-//! A system without a tray KChess knows: nothing shows, so closing the window quits.
-
 use super::{Events, Icon, Item};
 
 pub(super) struct Tray;

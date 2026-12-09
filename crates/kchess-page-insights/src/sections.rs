@@ -1,11 +1,7 @@
-//! The breakdowns' cards: result rows, time use, tactics, endgames, pawn structures and openings.
-
 use super::*;
 use crate::draw::figure;
 use crate::figures::{Rows, blunder_rate, record, seconds};
 
-/// Time use: the clock against the opponent's, blunders short of time, and time by phase;
-/// `theirs` for a downloaded player's.
 pub(crate) fn time_use(
     time: Option<&TimeUseReport>,
     theirs: bool,
@@ -87,14 +83,12 @@ pub(crate) fn time_use(
     )
 }
 
-/// A breakdown's entries as result rows.
 pub(crate) fn result_rows(rows: Rows, palette: &Palette) -> Vec<AnyElement> {
     rows.into_iter()
         .map(|(label, record)| widgets::result_row(label, None, record, palette).into_any_element())
         .collect()
 }
 
-/// One breakdown: its title and its rows.
 pub(crate) fn section(title: &'static str, rows: Vec<AnyElement>, palette: &Palette) -> Div {
     widgets::card(palette)
         .w_full()
@@ -103,7 +97,6 @@ pub(crate) fn section(title: &'static str, rows: Vec<AnyElement>, palette: &Pale
         .children(rows)
 }
 
-/// A result row that opens something: a button named `label`.
 fn opening_row(
     id: impl Into<ElementId>,
     label: String,
@@ -127,9 +120,6 @@ fn opening_row(
         .into_any_element()
 }
 
-/// The pawn structures the player had and played against, each a result row that opens its
-/// games on the Database page in `own`: Your games, when there is one, or the downloaded
-/// player's database (`theirs`).
 pub(crate) fn structure_parts(
     structures: Option<&StructureReport>,
     own: Option<&str>,
@@ -170,7 +160,6 @@ pub(crate) fn structure_parts(
             })
             .collect()
     };
-    // A downloaded player's are theirs, and their opponents' the others.
     let (mine, others) = if theirs {
         ("Their pawn structures", "Opponents' pawn structures")
     } else {
@@ -188,9 +177,6 @@ pub(crate) fn structure_parts(
     .collect()
 }
 
-/// The tactics behind the player's mistakes and blunders, each kind a result row of the games
-/// it was in, which opens that kind's positions in Your mistakes (from `query`'s games; a
-/// downloaded player's, with none, are no positions of yours to practise).
 pub(crate) fn tactic_parts(
     tactics: Option<&TacticsReport>,
     query: Option<&InsightsQuery>,
@@ -234,10 +220,6 @@ pub(crate) fn tactic_parts(
     vec![("Tactics you miss", rows)]
 }
 
-/// The endgames the tablebases decide, won ones and drawn ones, each kind of endgame a result
-/// row; one whose win or draw a move of yours let go opens those positions in Your endgames
-/// (a downloaded player's, `theirs`, are no positions of yours to practise). Without the
-/// tablebases, the way to them.
 pub(crate) fn endgame_parts(
     endgames: Option<&EndgameReport>,
     theirs: bool,
@@ -298,7 +280,6 @@ pub(crate) fn endgame_parts(
     .collect()
 }
 
-/// The openings played, with the best and weakest.
 pub(crate) fn openings_card(
     openings: &[OpeningRecord],
     best: Option<(String, String)>,

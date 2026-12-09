@@ -1,7 +1,3 @@
-//! Validation of Lichess board-API events. The schema: an object is anything with the keys (arrays
-//! included, their indices as keys), unknown keys pass through, an optional key may be absent but
-//! not null, and the event's `type` picks the schema.
-
 use serde_json::{Map, Value};
 
 use kchess_domain::{js, rules};
@@ -9,7 +5,6 @@ use kchess_domain::{js, rules};
 const UNREADABLE: &str = "Lichess sent an unreadable game event. Reconnect to refresh the board.";
 const INVALID_MOVES: &str = "Lichess sent an invalid move list.";
 
-/// The event types the validator knows; other types are ignored by the caller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EventKind {
     GameState,
@@ -24,7 +19,6 @@ pub enum EventKind {
 }
 
 impl EventKind {
-    /// Every kind, with the `type` Lichess names it by.
     pub const ALL: [(EventKind, &'static str); 9] = [
         (EventKind::GameState, "gameState"),
         (EventKind::GameFull, "gameFull"),
@@ -37,7 +31,6 @@ impl EventKind {
         (EventKind::ChallengeDeclined, "challengeDeclined"),
     ];
 
-    /// The kind Lichess names `key`; `None` for any other `type`.
     pub fn from_key(key: &str) -> Option<EventKind> {
         EventKind::ALL
             .iter()
@@ -45,12 +38,10 @@ impl EventKind {
             .map(|(kind, _)| *kind)
     }
 
-    /// The kind of a validated event; `None` for one without a known `type`.
     pub fn of(event: &Value) -> Option<EventKind> {
         event["type"].as_str().and_then(EventKind::from_key)
     }
 
-    /// A challenge made, cancelled or declined: the challenge inbox reads it.
     pub fn is_challenge(self) -> bool {
         matches!(
             self,
@@ -59,26 +50,17 @@ impl EventKind {
     }
 }
 
-/// What a value must be.
 enum Check {
-    /// A string of at most this many UTF-16 units.
     Str(usize),
-    /// A game id: 8 to 12 letters and digits.
     Id,
-    /// A finite number.
     Num,
-    /// A finite number, not negative.
     Clock,
     Bool,
-    /// One of these strings.
     Pick(&'static [&'static str]),
-    /// null, or what the inner schema accepts.
     Nullable(&'static Check),
-    /// A loose object with these entries.
     Object(&'static [Field]),
 }
 
-/// One entry of a loose object: `required` entries must be present; optional ones may be absent.
 struct Field {
     key: &'static str,
     required: bool,
@@ -109,7 +91,6 @@ const PLAYER: &[Field] = &[
     opt("aiLevel", Check::Num),
 ];
 
-/// Lichess sends `"id": null` for an AI opponent.
 const GAME_OPPONENT: &[Field] = &[
     opt("username", Check::Str(usize::MAX)),
     opt("id", Check::Nullable(&Check::Str(usize::MAX))),
@@ -126,7 +107,6 @@ const EXPIRATION: &[Field] = &[
     req("millisToMove", Check::Clock),
 ];
 
-/// The game state, with or without its `type`.
 const STATE: &[Field] = &[
     req("moves", Check::Str(10_000)),
     req("status", Check::Str(usize::MAX)),
@@ -172,7 +152,6 @@ const CHAT_LINE: &[Field] = &[
     req("room", Check::Str(usize::MAX)),
 ];
 
-/// The entries an event of this type must have, by its `type`.
 fn entries_of_type(kind: EventKind) -> &'static [Field] {
     match kind {
         EventKind::GameState => STATE,
@@ -186,7 +165,6 @@ fn entries_of_type(kind: EventKind) -> &'static [Field] {
     }
 }
 
-/// An object, or an array with its indices as keys.
 fn entries(input: &Value) -> Option<Map<String, Value>> {
     match input {
         Value::Object(map) => Some(map.clone()),
@@ -201,7 +179,6 @@ fn entries(input: &Value) -> Option<Map<String, Value>> {
     }
 }
 
-/// The loose object `input` must be, with its output (unknown entries kept as they are).
 fn object(input: &Value, fields: &[Field]) -> Option<Map<String, Value>> {
     let entries = entries(input)?;
     let mut out = Map::new();
@@ -222,7 +199,6 @@ fn object(input: &Value, fields: &[Field]) -> Option<Map<String, Value>> {
     Some(out)
 }
 
-/// The output of `value` under `check`, or None when the schema rejects it.
 fn check(value: &Value, schema: &Check) -> Option<Value> {
     let accepted = |ok: bool| ok.then(|| value.clone());
     match schema {
@@ -249,8 +225,6 @@ fn check(value: &Value, schema: &Check) -> Option<Value> {
     }
 }
 
-/// The event, or None when it is not one this client reads (no `type`,
-/// or an unknown one); an error when a recognized event is malformed.
 pub fn validate(raw: &Value) -> Result<Option<Value>, String> {
     let Value::Object(map) = raw else {
         return Ok(None);
@@ -282,7 +256,6 @@ pub fn validate(raw: &Value) -> Result<Option<Value>, String> {
     Ok(Some(Value::Object(event)))
 }
 
-/// Every space-separated move is UCI or a crazyhouse drop (`P@e4`).
 fn moves_are_valid(moves: &str) -> bool {
     let trimmed = js::trim(moves);
     !trimmed.is_empty()
@@ -292,7 +265,6 @@ fn moves_are_valid(moves: &str) -> bool {
             .all(|token| rules::is_uci_text(token) || rules::is_drop_text(token))
 }
 
-/// 8 to 12 letters and digits.
 fn is_game_id(text: &str) -> bool {
     (8..=12).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_alphanumeric())
 }
@@ -321,7 +293,6 @@ mod tests {
 
     #[test]
     fn a_game_against_the_lichess_ai_starts_with_a_null_opponent_id() {
-        // Rejecting it as unreadable kept games against the AI from opening.
         let start = json!({
             "type": "gameStart",
             "game": {

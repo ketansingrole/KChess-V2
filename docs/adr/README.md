@@ -1,0 +1,87 @@
+# Architecture decision records
+
+Why the code is the way it is, where the code alone cannot say. Rust code carries no comments
+([0001](0001-code-carries-no-comments.md)): a decision a reader could not recover from the code is
+recorded here, naming the files it governs. The documents test checks that every path an ADR
+names exists, so move or supersede a record when its code moves.
+
+To add one, copy the template in `.claude/skills/delete-comment/SKILL.md`, number it after the last,
+and list it below. To change a decision, write a new record that supersedes the old one and mark
+the old one's status `Superseded by NNNN`.
+
+| ADR | Decision |
+|---|---|
+| [0001](0001-code-carries-no-comments.md) | Rust code carries no comments; decisions live in ADRs |
+| [0002](0002-kchess-background-app-side-crate.md) | The tray icon and the login entry live in an app-side crate without GPUI |
+| [0003](0003-kchess-background-login-entry.md) | The login entry is a file in the folder each system reads at login |
+| [0004](0004-kchess-background-tray-linux.md) | The Linux tray is a StatusNotifierItem over D-Bus, without its bus name in a sandbox |
+| [0005](0005-kchess-background-tray-macos.md) | The macOS menu bar item shows an 18-point template image and its own enabled states |
+| [0006](0006-kchess-background-tray-menu-and-events.md) | The tray menu is data rebuilt whole, and its events arrive on any thread |
+| [0007](0007-kchess-background-tray-windows.md) | The Windows tray icon lives on a hidden top-level window and is added again when Explorer restarts |
+| [0008](0008-kchess-books-hayro-guarded.md) | Books are read and drawn with hayro, and a panic in it is a refusal, not a crash |
+| [0009](0009-kchess-books-page-size.md) | Book pages are drawn on opaque white, at most 2,400 pixels wide and 6,000 tall |
+| [0010](0010-kchess-core-chesscom-archive-months.md) | A Chess.com sync reads months newest first, and a month or index without its list is an error |
+| [0011](0011-kchess-core-chesscom-removal-wins.md) | Removing a Chess.com player wins over an add or sync in flight |
+| [0012](0012-kchess-core-chesscom-requests.md) | Chess.com requests are sent one at a time, retried after a rate limit, and conditional |
+| [0013](0013-kchess-core-chesscom-spelling.md) | A Chess.com player's name is spelled as their profile URL spells it |
+| [0014](0014-kchess-core-chesscom-test-binary.md) | The Chess.com client's integration tests are one test binary in its own crate |
+| [0015](0015-kchess-games-clock-id.md) | A Game history id falls back to the clock when the system has no randomness |
+| [0016](0016-kchess-hack-one-feature-set.md) | Every workspace package depends on kchess-hack so dependencies build with one feature set |
+| [0017](0017-kchess-host-app-store.md) | The Mac App Store build is recognised by its sandbox, and its updater and Stockfish download stay off |
+| [0018](0018-kchess-host-core-config.md) | The core's configuration lives in kchess-host, with host-agnostic field names |
+| [0019](0019-kchess-host-dev-overrides.md) | A packaged build ignores development overrides and test switches |
+| [0020](0020-kchess-host-env-overrides.md) | Tests set KCHESS_* switches as in-memory overrides, never in the process environment |
+| [0021](0021-kchess-host-kchess-cores.md) | Work sized by core count reads KCHESS_CORES, which CI-like runs set to 2 |
+| [0022](0022-kchess-host-opens-in-browser.md) | Frontends open only https pages, or plain http on 127.0.0.1 |
+| [0023](0023-kchess-host-poisoned-lock.md) | A poisoned mutex is used, not propagated |
+| [0024](0024-kchess-host-redact.md) | Every log a user may hand over passes through redact, which keeps usernames |
+| [0025](0025-kchess-host-rustls-ring.md) | Every HTTP client is built through kchess-host, with ring as the rustls provider |
+| [0026](0026-kchess-host-wall-clock.md) | Saved and shown times read the wall clock in kchess-host; deadlines use a monotonic clock |
+| [0027](0027-kchess-host-write-private.md) | Private files are written to a temporary file beside them and renamed over |
+| [0028](0028-kchess-page-editor-board-draws-unfinished-position.md) | The editor's board draws the pieces as they stand, not a legal position |
+| [0029](0029-kchess-page-editor-castling-unticked.md) | A castling right whose king or rook leaves the standard start is unticked |
+| [0030](0030-kchess-page-editor-chosen-cell-border.md) | Every spare cell has the border, clear but on the chosen one |
+| [0031](0031-kchess-page-editor-fields-refreshed-after-update.md) | The editor refills its FEN box and selects once the update under way ends |
+| [0032](0032-kchess-page-editor-pages-open-through-links.md) | A page opens another page through the shell's links, never naming it |
+| [0033](0033-kchess-page-editor-picture-turn-around.md) | A position read from a picture can be turned around until another is set up |
+| [0034](0034-kchess-page-editor-preset-unchosen.md) | Set the board shows no choice once a preset is set up |
+| [0035](0035-kchess-page-editor-spare-light-square.md) | Spare pieces sit on a fixed light square |
+| [0036](0036-kchess-page-editor-spare-pieces-keyboard.md) | A spare piece is chosen on mouse down and on click |
+| [0037](0037-kchess-page-editor-undo-fen-box-first.md) | The editor's Undo and Redo are page actions the FEN box takes first |
+| [0038](0038-kchess-page-editor-voice-bar-row-start.md) | The editor's voice bar sits at the start of its row |
+| [0039](0039-kchess-page-friends-latest-answer-only.md) | Following shows only the latest presence poll's and record read's answers |
+| [0040](0040-kchess-page-friends-latest-profile-read.md) | A later profile read replaces the one under way |
+| [0041](0041-kchess-page-friends-order-kept.md) | Following keeps its list's order while you use it |
+| [0042](0042-kchess-page-friends-presence-poll.md) | Following polls presence every 20 seconds while it exists |
+| [0043](0043-kchess-page-friends-profiles-reread.md) | Following reads every profile afresh every five minutes, to tell whose games are new |
+| [0044](0044-kchess-page-friends-search-lists-recent.md) | Following's search lists recent players, not the ones followed |
+| [0045](0045-kchess-page-friends-text-button-target.md) | A text button is at least a 24 px target |
+| [0046](0046-kchess-page-insights-choice-only-on-player-change.md) | Insights refills its account choice only when the accounts or downloaded players change |
+| [0047](0047-kchess-page-insights-content-in-card.md) | Insights draws its headline figures and breakdowns in cards, as every page's content is |
+| [0048](0048-kchess-page-insights-filters-above-headline.md) | Insights' filters keep their own line above the headline, shown only once there are games |
+| [0049](0049-kchess-page-insights-four-hour-blocks.md) | Insights breaks results down by time of day in four-hour blocks, not by hour |
+| [0050](0050-kchess-page-insights-player-prefix.md) | Insights names a downloaded player in the account choice by "db:" and their database's id |
+| [0051](0051-kchess-page-openings-explorer-first.md) | An opening's explorer comes before its description and popularity |
+| [0052](0052-kchess-page-teams-loading-one-line.md) | The account's teams load as one line, the height of their empty state |
+| [0053](0053-kchess-page-teams-team-view-loadings.md) | A team's loads outlive the team open, and its writes report a reconnect through the team's load |
+| [0054](0054-kchess-readers-chesscom-bounded-dates.md) | A Chess.com archive game's date is bounded, so one bad header cannot fail a month's sync |
+| [0055](0055-kchess-readers-chesscom-lichess-rows.md) | Chess.com games are kept as the rows Lichess games become, in Lichess's words |
+| [0056](0056-kchess-readers-chesscom-speed.md) | A Chess.com game's speed comes from its time control, with Chess.com's class for daily games and unreadable controls |
+| [0057](0057-kchess-readers-lichess-ai-opponent.md) | A Lichess game event's opponent id may be null |
+| [0058](0058-kchess-readers-lichess-html-errors.md) | An HTML page from Lichess never becomes an error's detail |
+| [0059](0059-kchess-readers-pure-crate.md) | The readers of what Lichess and Chess.com send are a pure crate of their own |
+| [0060](0060-kchess-testkit-failures-are-answers.md) | Library and program code answers a failure instead of panicking |
+| [0061](0061-kchess-testkit-loopback-client-hangs-up-first.md) | A loopback stand-in waits for its client to hang up before closing |
+| [0062](0062-kchess-testkit-memory-smallest-batch-growth.md) | A memory benchmark judges bytes kept per cycle by the smallest batch's growth |
+| [0063](0063-kchess-testkit-ndjson-stream-notices-hang-up.md) | A stand-in's NDJSON stream checks for a hung-up client before each line |
+| [0064](0064-kchess-testkit-seeded-random-tests.md) | Random tests run fixed seeds with a SplitMix64 generator, replayable by SEED |
+| [0065](0065-kchess-testkit-workspace-binaries-built-once-per-run.md) | Tests build a workspace binary once per test run, under a lock in Cargo's profile folder |
+| [0066](0066-kchess-ui-reader-book-page-resolutions.md) | A book page is drawn at 2.5 pixels per point to show and 4 to read a diagram, read with 12% of its size around it |
+| [0067](0067-kchess-ui-reader-corpus-image-crate-optimized.md) | The picture corpus scales and encodes JPEG through the image crate's own compiled code |
+| [0068](0068-kchess-ui-reader-drawn-image-texture-release.md) | Whoever drops a drawn book page or cover releases its texture |
+| [0069](0069-kchess-ui-reader-off-main-thread.md) | Reading a picture and drawing or reading a book's page run off the main thread |
+| [0070](0070-kchess-ui-reader-picture-reading-measured.md) | Picture reading is held to 99% of each set's squares and 95% of positions, measured on the app's own pictures |
+| [0071](0071-kchess-ui-reader-reader-crate-beside-board.md) | Reading positions from pictures and books lives in its own crate beside the board crate |
+| [0072](0072-kchess-voice-helper-process.md) | Vosk runs in its own helper process, loading libvosk at run time |
+| [0073](0073-kchess-voice-library-outlives-functions.md) | libvosk stays loaded for as long as the functions taken from it |
+| [0074](0074-kchess-voice-pipe-protocol.md) | The voice helper answers framed requests on stdin with one JSON line each on stdout |

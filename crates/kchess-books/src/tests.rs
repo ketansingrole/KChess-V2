@@ -1,7 +1,5 @@
 use super::*;
 
-/// A PDF whose pages are `pages` (width, height, content stream), written out with its cross
-/// reference table, as a PDF writer would.
 fn pdf(pages: &[(u32, u32, &str)]) -> Vec<u8> {
     let mut objects = vec![
         "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
@@ -45,8 +43,6 @@ fn pdf(pages: &[(u32, u32, &str)]) -> Vec<u8> {
     out
 }
 
-/// Each page is drawn at the width asked, on white, with what it draws where it draws it: PDF's
-/// origin is the page's bottom left, a picture's its top left.
 #[test]
 fn pages_are_drawn_at_the_width_asked() {
     let book = Book::open(pdf(&[
@@ -62,7 +58,6 @@ fn pages_are_drawn_at_the_width_asked() {
     let page = book.render(0, 400).unwrap();
     assert_eq!(page.dimensions(), (400, 600));
     let at = |x, y| page.get_pixel(x, y).0;
-    // The square's middle, 100 to 200 points up: 200 to 400 pixels from the bottom.
     assert_eq!(at(200, 300), [0, 0, 0, 255]);
     assert_eq!(at(10, 10), [255, 255, 255, 255]);
     assert_eq!(at(200, 590), [255, 255, 255, 255]);
@@ -73,11 +68,9 @@ fn pages_are_drawn_at_the_width_asked() {
 
     assert_eq!(book.render(1, 100).unwrap().dimensions(), (100, 50));
     assert!(book.render(2, 100).is_none());
-    // As wide as `MAX_WIDTH` at most.
     assert_eq!(book.render(1, 100_000).unwrap().width(), MAX_WIDTH);
 }
 
-/// What is no book is refused, saying why.
 #[test]
 fn what_is_no_book_is_refused() {
     assert_eq!(
@@ -92,7 +85,6 @@ fn what_is_no_book_is_refused() {
     );
 }
 
-/// A book is cheap to clone and goes to another thread to be drawn.
 #[test]
 fn a_book_is_drawn_on_another_thread() {
     let book = Book::open(pdf(&[(100, 100, "0 0 0 rg 0 0 100 100 re f")])).unwrap();

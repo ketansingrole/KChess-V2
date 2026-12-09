@@ -1,17 +1,7 @@
-//! The board editor: set up any position, as on Lichess.
-//! Drag pieces anywhere (off the board removes them), drag new ones in from the spare rows, or
-//! pick a spare piece (or the bin) and click squares; choose the side to move, castling rights
-//! and en passant, or type a FEN, in any variant KChess plays (a Crazyhouse FEN keeps its
-//! pockets, a Three-check one its checks). Then analyse the position or play it: Play Stockfish
-//! and Play a friend here open their pages through the shell (`kchess_ui_nav::link`), never
-//! naming them.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
 mod draw;
@@ -45,7 +35,6 @@ use shakmaty::{ByColor, ByRole, Color, RemainingChecks, Role};
 use fen::{castling_pieces, standard_castling_pieces, variant_fen};
 
 const EMPTY_BOARD: &str = "8/8/8/8/8/8/8/8";
-/// The spare rows above and below the board, and the voice bar, take this much of its height.
 const SPARE_ROWS: Pixels = px(56.);
 const VOICE_BAR: Pixels = px(36.);
 const ROLES: [Role; 6] = [
@@ -63,14 +52,11 @@ const CASTLING: [(&str, &str); 4] = [
     ("q", "Black O-O-O"),
 ];
 
-/// Set the board's first two choices; every other one's value is its FEN.
 const PRESET_START: &str = "start";
 const PRESET_EMPTY: &str = "empty";
 
 type Presets = SearchableVec<SearchableGroup<Choice>>;
 
-/// What Set the board offers: the starting position and an empty board, the popular openings as
-/// the Openings page lists them, and the endgames Practice drills, under their groups.
 fn presets() -> Presets {
     let mut endgames: Vec<SearchableGroup<Choice>> = Vec::new();
     for drill in &kchess_domain::training::data::data().endgame_drills {
@@ -101,7 +87,6 @@ fn presets() -> Presets {
     )
 }
 
-/// What the editor's buttons do, for Quick Pick to offer the same.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
     StartPosition,
@@ -115,12 +100,9 @@ pub enum Action {
 
 pub struct EditorPage {
     setup: EditorSetup,
-    /// The variant the position is played in.
     variant: Variant,
     variant_select: Entity<SelectState<Vec<SharedString>>>,
-    /// Set the board: a preset position, chosen and then shown unchosen again.
     preset_select: Entity<SelectState<Presets>>,
-    /// A Crazyhouse position's pockets and a Three-check one's checks left, from its FEN.
     pockets: Option<ByColor<ByRole<u8>>>,
     checks: Option<ByColor<RemainingChecks>>,
     orientation: Color,
@@ -129,27 +111,16 @@ pub struct EditorPage {
     fen_input: Entity<InputState>,
     fen_error: Option<SharedString>,
     ep_select: Entity<SelectState<Vec<SharedString>>>,
-    /// The en passant squares the select offers, after `None`.
     ep_squares: Vec<String>,
     layout: PlayLayout,
-    /// The FEN box and the selects are to be refilled as the update under way ends, where there
-    /// is a window (`refresh_fields_soon`).
     stale_fields: bool,
     focus: FocusHandle,
-    /// “white knight F three”, “remove E four”, “clear board”, “black to move”.
     voice: Control,
-    /// A piece said without a colour takes the colour said last.
     last_color: &'static str,
-    /// Undo and redo: each position as `(variant, FEN)`, the one shown last of `undone`.
     edits: Vec<(Variant, String)>,
     undone: Vec<(Variant, String)>,
-    /// The position as last recorded, which the next change is undone to.
     shown: (Variant, String),
-    /// Squares of a position read from a picture that it was unsure of, ringed until a piece is
-    /// put on or taken off each, or another position is set up.
     marked: Vec<shakmaty::Square>,
-    /// Whether the position was read from a picture, which may have been drawn from the other
-    /// side than it was read: until another position is set up, it can be turned around.
     from_picture: bool,
     _subscriptions: Vec<Subscription>,
 }
@@ -161,7 +132,6 @@ impl Focusable for EditorPage {
 }
 
 impl EditorPage {
-    /// The en-passant square picked is the position's.
     fn follow_ep(
         ep_select: &Entity<SelectState<Vec<SharedString>>>,
         cx: &mut Context<Self>,
@@ -184,7 +154,6 @@ impl EditorPage {
         )
     }
 
-    /// The variant picked is the position's.
     fn follow_variant(
         variant_select: &Entity<SelectState<Vec<SharedString>>>,
         cx: &mut Context<Self>,
@@ -243,7 +212,6 @@ impl EditorPage {
                 |this, select, event: &SelectEvent<Presets>, window, cx| {
                     if let SelectEvent::Confirm(Some(preset)) = event {
                         this.set_preset(preset, cx);
-                        // Unchosen again, so it never names a board edited since.
                         select.update(cx, |select, cx| select.set_selected_index(None, window, cx));
                     }
                 },
@@ -292,8 +260,6 @@ impl EditorPage {
         page
     }
 
-    /// The editor on a position (the analysis board's, in its variant), facing
-    /// the same way.
     pub(crate) fn set_position(
         &mut self,
         variant: Variant,
@@ -312,8 +278,6 @@ impl EditorPage {
         self.changed(cx);
     }
 
-    /// The editor on a position read from a picture, facing as the picture did, with the squares
-    /// it was unsure of ringed to check.
     pub(crate) fn set_picture_position(
         &mut self,
         fen: &str,
@@ -328,14 +292,11 @@ impl EditorPage {
         self.redraw(cx);
     }
 
-    /// The squares ringed to check.
     #[cfg(any(test, feature = "test-support"))]
     pub fn marked(&self) -> &[shakmaty::Square] {
         &self.marked
     }
 
-    /// Take a FEN: its board, side, castling and en passant, and a variant FEN's pockets or
-    /// checks, which name its variant. False when it is no FEN.
     fn read_fen(&mut self, text: &str) -> bool {
         let Some(mut parsed) = kchess_domain::rules::parse_fen(text.trim()) else {
             return false;
@@ -356,12 +317,10 @@ impl EditorPage {
         true
     }
 
-    /// The position's FEN, in its variant.
     fn fen(&self) -> String {
         variant_fen(self.variant, &self.setup.fen(), self.pockets, self.checks)
     }
 
-    /// The position as a game starts from it.
     pub(crate) fn game_setup(&self) -> Setup {
         if self.variant.standard_rules() {
             setup_from_fen(&self.fen())
@@ -373,8 +332,6 @@ impl EditorPage {
         }
     }
 
-    /// Why the position cannot be played yet: standard chess's reasons, or another variant's
-    /// rules refusing it.
     fn problem(&self) -> Option<String> {
         let fen = self.fen();
         if self.variant.standard_rules() {
@@ -385,10 +342,6 @@ impl EditorPage {
             .then(|| format!("Not a legal {} position", self.variant.label()))
     }
 
-    /// A piece placed, moved or removed. A castling right whose king or rook now stands
-    /// elsewhere than the standard start is unticked: Chess960 castling is ticked on purpose, or
-    /// comes with a pasted FEN.
-    /// `square` holding `piece` (its colour and role), or emptied.
     fn put_piece(&mut self, square: &str, piece: Option<(&str, &str)>, cx: &mut Context<Self>) {
         match editor::with_piece(&self.setup.board, square, piece) {
             Ok(board) => self.set_board(board, cx),
@@ -420,8 +373,6 @@ impl EditorPage {
         self.changed(cx);
     }
 
-    /// The position changed: the board, the FEN box and the en passant choices follow, and Undo
-    /// can go back to the one before.
     fn changed(&mut self, cx: &mut Context<Self>) {
         let now = self.snapshot();
         if now != self.shown {
@@ -437,9 +388,6 @@ impl EditorPage {
         self.redraw(cx);
     }
 
-    /// Catch the FEN box and the selects up with the position once the update under way ends,
-    /// once for however many changes it makes: they need the window, which a board event or a
-    /// voice command does not bring.
     fn refresh_fields_soon(&mut self, cx: &mut Context<Self>) {
         if std::mem::replace(&mut self.stale_fields, true) {
             return;
@@ -450,7 +398,6 @@ impl EditorPage {
         });
     }
 
-    /// The position as Undo keeps it: its variant and FEN.
     fn snapshot(&self) -> (Variant, String) {
         (self.variant, self.fen())
     }
@@ -464,7 +411,6 @@ impl EditorPage {
         self.show_changed(cx);
     }
 
-    /// Back to the position before the last change (⌘Z, Edit → Undo).
     pub(crate) fn undo(&mut self, cx: &mut Context<Self>) {
         if let Some(before) = self.edits.pop() {
             self.undone.push(self.shown.clone());
@@ -472,7 +418,6 @@ impl EditorPage {
         }
     }
 
-    /// The change Undo took back, again (⇧⌘Z, Edit → Redo).
     pub(crate) fn redo(&mut self, cx: &mut Context<Self>) {
         if let Some(after) = self.undone.pop() {
             self.edits.push(self.shown.clone());
@@ -491,7 +436,6 @@ impl EditorPage {
             None,
             None,
         );
-        // An unfinished position is no legal one: the board draws the pieces as they stand.
         state.fen = self.setup.fen();
         state.edit = Some(self.tool);
         state.circles = self.marked.iter().copied().map(Circle::yellow).collect();
@@ -500,7 +444,6 @@ impl EditorPage {
         cx.notify();
     }
 
-    /// The FEN box shows the position; a valid FEN entered there sets the board.
     fn apply_fen(&mut self, cx: &mut Context<Self>) {
         let text = self.fen_input.read(cx).value().to_string();
         if text.trim() == self.fen() {
@@ -512,7 +455,6 @@ impl EditorPage {
         }
     }
 
-    /// The board set up from a FEN, as typed in the FEN box. False when it is no FEN.
     fn take_fen(&mut self, fen: &str, cx: &mut Context<Self>) -> bool {
         if !self.read_fen(fen) {
             return false;
@@ -523,8 +465,6 @@ impl EditorPage {
         true
     }
 
-    /// The position Set the board offers as `preset`: the variant's start, an empty board, or a
-    /// FEN.
     fn set_preset(&mut self, preset: &str, cx: &mut Context<Self>) {
         match preset {
             PRESET_START => self.start_position(cx),
@@ -574,7 +514,6 @@ impl EditorPage {
         self.changed(cx);
     }
 
-    /// Run an action as its button does, if it is still allowed.
     pub(crate) fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         if !self.actions(cx).contains(&action) {
             return;
@@ -595,7 +534,6 @@ impl EditorPage {
         window.push_notification("FEN copied", cx);
     }
 
-    /// The variant's usual start (Horde's, Racing Kings'), or standard chess's.
     fn start_position(&mut self, cx: &mut Context<Self>) {
         let usual = (!self.variant.standard_rules()).then(|| self.variant.default_fen());
         let variant = self.variant;
@@ -623,8 +561,6 @@ impl EditorPage {
         self.redraw(cx);
     }
 
-    /// A picture read from one side was drawn from the other: each piece goes to the opposite
-    /// square and the board turns with it, so it still looks as the picture did.
     fn turn_around(&mut self, cx: &mut Context<Self>) {
         self.setup = self.setup.turned_around();
         self.orientation = !self.orientation;
@@ -714,14 +650,10 @@ impl PageView for EditorPage {
     }
 }
 
-/// The board editor on a setup's position.
 pub fn edit_position(setup: Setup, orientation: Color, window: &mut Window, cx: &mut App) {
     follow(Link::EditPosition { setup, orientation }, window, cx);
 }
 
-/// The board editor on a position read from a picture, facing as the picture did (`orientation`
-/// at the bottom), with the squares it was unsure of (`marked`) ringed, to check before analysing
-/// or playing it.
 pub fn edit_picture(
     fen: &str,
     orientation: Color,

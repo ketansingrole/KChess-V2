@@ -1,7 +1,3 @@
-//! The Teams page over a scripted core, in a shell holding only it: the teams found and the
-//! account's own, a team opened with its members, events and messages, joining and leaving, a
-//! leader's tools, and what the page shows when Lichess fails or asks to connect again.
-
 use std::rc::Rc;
 
 use gpui_kit::Focusable as _;
@@ -35,7 +31,6 @@ fn team(id: &str, name: &str, members: u64) -> LichessTeam {
     }
 }
 
-/// The club as the account sees it: a member, and as `leader`, one of its leaders.
 fn club(leader: bool) -> LichessTeam {
     let mut club = team(CLUB, "KChess Club", 25);
     club.joined = Some(true);
@@ -79,9 +74,6 @@ fn arena() -> TournamentSummary {
     .expect("an arena")
 }
 
-/// What the page reads, answered: two pages of popular teams (the club on the first, the quiet
-/// one on the second, which a search for "quiet" finds alone), the account's teams and messages,
-/// and the club's members, events, requests and messages.
 fn script_lichess(script: &Script, leader: bool) {
     script
         .on::<calls::SearchTeams>(|call| {
@@ -130,7 +122,6 @@ fn script_lichess(script: &Script, leader: bool) {
         .answer::<calls::MessageTeam>(Reply::Done(true));
 }
 
-/// The page as its tests drive it (`PageWindow`).
 struct Teams(PageWindow<TeamsPage>);
 
 impl std::ops::Deref for Teams {
@@ -147,10 +138,6 @@ impl std::ops::DerefMut for Teams {
     }
 }
 
-/// The page in a window of its own, tall enough to show a team whole, in a shell holding only
-/// it, over a scripted core whose Lichess answers as `script_lichess` does; with `account`, the
-/// active account is alice, and a leader of the club with `leader`. The page is shown as the
-/// sidebar shows it.
 fn open(cx: &mut gpui_kit::TestAppContext, account: bool, leader: bool) -> Teams {
     let (mut app, script) = Started::scripted(cx);
     script_lichess(&script, leader);
@@ -188,7 +175,6 @@ impl Teams {
     }
 }
 
-/// The page lists Lichess's most popular teams, a page at a time.
 #[gpui_kit::test]
 fn the_most_popular_teams_are_listed_a_page_at_a_time(cx: &mut gpui_kit::TestAppContext) {
     let mut teams = open(cx, false, false);
@@ -208,12 +194,10 @@ fn the_most_popular_teams_are_listed_a_page_at_a_time(cx: &mut gpui_kit::TestApp
         .map(|args| args[1].as_u64())
         .collect();
     assert_eq!(pages, [Some(1), Some(2)]);
-    // No account: neither its teams nor its messages are asked for.
     assert_eq!(teams.script.count::<calls::TeamsOf>(), 0);
     assert!(!teams.shows("teams-updates-reconnect"));
 }
 
-/// A search lists the teams it finds, and emptied, lists the most popular again.
 #[gpui_kit::test]
 fn a_search_finds_teams_by_name(cx: &mut gpui_kit::TestAppContext) {
     let mut teams = open(cx, false, false);
@@ -245,8 +229,6 @@ fn a_search_finds_teams_by_name(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
-/// A team opens with its members and its events; an event opens on Tournaments and a member
-/// on Players, neither page named, and Back returns to the lists.
 #[gpui_kit::test]
 fn a_team_shows_its_members_and_events(cx: &mut gpui_kit::TestAppContext) {
     let opened: Rc<std::cell::RefCell<Vec<String>>> = Rc::default();
@@ -265,7 +247,6 @@ fn a_team_shows_its_members_and_events(cx: &mut gpui_kit::TestAppContext) {
             .label(("teams-event", 0usize))
             .is_some_and(|label| label.starts_with("Club Arena, 3+2 rated, 12 players"))
     );
-    // Without an account, joining is not offered.
     assert!(!teams.shows("teams-join"));
     teams.click(("teams-event", 0usize));
     teams.click(("teams-member-name", 0usize));
@@ -284,17 +265,14 @@ fn a_team_shows_its_members_and_events(cx: &mut gpui_kit::TestAppContext) {
     assert!(teams.shows(("teams-found", 0usize)));
 }
 
-/// Where the test's `OpenPlayer` writes the players it was asked to open.
 struct Players(Rc<std::cell::RefCell<Vec<String>>>);
 
 impl gpui_kit::Global for Players {}
 
-/// Join puts the account in a team anyone may join at once.
 #[gpui_kit::test]
 fn join_enters_an_open_team(cx: &mut gpui_kit::TestAppContext) {
     let mut teams = open(cx, true, false);
     teams.open_team("open-rooks");
-    // Lichess has the account in the team once it joined.
     teams.script.answer::<calls::Team>(LichessTeam {
         joined: Some(true),
         ..team("open-rooks", "Open Rooks", 4)
@@ -308,15 +286,12 @@ fn join_enters_an_open_team(cx: &mut gpui_kit::TestAppContext) {
     assert!(teams.shows("teams-leave"));
 }
 
-/// A team whose leaders review who joins asks for a message, sends it with the request, and
-/// shows the request as sent.
 #[gpui_kit::test]
 fn joining_a_reviewed_team_sends_a_message(cx: &mut gpui_kit::TestAppContext) {
     let mut teams = open(cx, true, false);
     teams.open_team(QUIET);
     teams.click("teams-join");
     assert_eq!(teams.script.count::<calls::JoinTeam>(), 0, "asked first");
-    // Lichess has the request once it is sent.
     teams.script.answer::<calls::Team>(LichessTeam {
         open: false,
         requested: Some(true),
@@ -334,7 +309,6 @@ fn joining_a_reviewed_team_sends_a_message(cx: &mut gpui_kit::TestAppContext) {
     assert!(teams.shows("teams-requested"));
 }
 
-/// Leave asks first, then takes the account out of the team.
 #[gpui_kit::test]
 fn leave_asks_then_leaves(cx: &mut gpui_kit::TestAppContext) {
     let mut teams = open(cx, true, false);
@@ -347,7 +321,6 @@ fn leave_asks_then_leaves(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(leaves[0][1].as_str(), Some(CLUB));
 }
 
-/// A leader sees who asked to join, with their message, and accepts or declines them.
 #[gpui_kit::test]
 fn a_leader_answers_requests_to_join(cx: &mut gpui_kit::TestAppContext) {
     let mut teams = open(cx, true, true);
@@ -358,7 +331,6 @@ fn a_leader_answers_requests_to_join(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(answers.len(), 1);
     assert_eq!(answers[0][2].as_str(), Some("hopeful"));
     assert_eq!(answers[0][3].as_bool(), Some(true));
-    // Answered, the request leaves the list; read again, it is back to decline.
     assert!(!teams.shows(("teams-accept", 0usize)));
     teams.open_team(CLUB);
     teams.click(("teams-decline", 0usize));
@@ -366,7 +338,6 @@ fn a_leader_answers_requests_to_join(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(answers[1][3].as_bool(), Some(false));
 }
 
-/// A leader removes a member once they confirm, and never themselves.
 #[gpui_kit::test]
 fn a_leader_removes_a_member_once_confirmed(cx: &mut gpui_kit::TestAppContext) {
     let mut teams = open(cx, true, true);
@@ -389,13 +360,11 @@ fn a_leader_removes_a_member_once_confirmed(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(members, Some(24));
 }
 
-/// A leader writes to every member of the team at once, asked first.
 #[gpui_kit::test]
 fn a_leader_messages_every_member(cx: &mut gpui_kit::TestAppContext) {
     let mut teams = open(cx, true, true);
     teams.open_team(CLUB);
     teams.click("teams-message");
-    // The field has the keys as the dialog opens.
     teams.type_text("Club Swiss tonight");
     teams.click("team-message-send");
     assert_eq!(teams.script.count::<calls::MessageTeam>(), 0, "asked first");
@@ -405,7 +374,6 @@ fn a_leader_messages_every_member(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(sent[0][2].as_str(), Some("Club Swiss tonight"));
 }
 
-/// The page lists the account's teams and their leaders' messages.
 #[gpui_kit::test]
 fn the_accounts_teams_and_their_messages_are_listed(cx: &mut gpui_kit::TestAppContext) {
     let mut teams = open(cx, true, false);
@@ -424,7 +392,6 @@ fn the_accounts_teams_and_their_messages_are_listed(cx: &mut gpui_kit::TestAppCo
     );
 }
 
-/// A team that cannot be read says why, with Try again, which reads it again.
 #[gpui_kit::test]
 fn a_team_that_fails_to_load_can_be_asked_again(cx: &mut gpui_kit::TestAppContext) {
     let mut teams = open(cx, true, false);
@@ -440,8 +407,6 @@ fn a_team_that_fails_to_load_can_be_asked_again(cx: &mut gpui_kit::TestAppContex
     assert!(teams.shows("teams-leave"));
 }
 
-/// A write Lichess refuses because the account must connect again says so on the team, and
-/// opening another team forgets it.
 #[gpui_kit::test]
 fn a_refused_write_asks_to_connect_again(cx: &mut gpui_kit::TestAppContext) {
     let mut teams = open(cx, true, false);
@@ -452,14 +417,11 @@ fn a_refused_write_asks_to_connect_again(cx: &mut gpui_kit::TestAppContext) {
     teams.click("teams-leave");
     teams.click("ok");
     assert!(teams.shows("teams-reconnect"));
-    // Still a member: nothing was left.
     assert!(teams.shows("teams-leave"));
     teams.open_team("open-rooks");
     assert!(!teams.shows("teams-reconnect"));
 }
 
-/// The messages of the account's teams, when Lichess needs the account to connect again, say
-/// so in their place.
 #[gpui_kit::test]
 fn messages_that_need_a_new_login_ask_for_one(cx: &mut gpui_kit::TestAppContext) {
     let mut teams = open(cx, true, false);

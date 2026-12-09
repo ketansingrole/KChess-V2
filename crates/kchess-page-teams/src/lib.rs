@@ -1,9 +1,3 @@
-//! The Teams page: the Lichess teams of the active account first, the messages their leaders
-//! sent, and finding teams by name (the most popular while the search is empty); a team opens with
-//! its description, leaders, events, members and messages, where you join or leave it, and a
-//! leader answers join requests, removes members and messages every member.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
@@ -15,10 +9,8 @@
     )
 )]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
-// The app's services, the design system and the board, under the names this page's modules use.
 use kchess_ui::theme;
 use kchess_ui_app::{accounts, core, loading};
 use kchess_ui_board::widgets;
@@ -47,20 +39,15 @@ use team::TeamView;
 
 pub struct TeamsPage {
     search: Entity<InputState>,
-    /// The search the found teams answer, and their page from 0.
     searched: String,
     found_page: usize,
     found: Option<TeamList>,
     found_loading: Loading,
-    /// The active account's teams, for that account.
     mine: Option<(String, Vec<LichessTeam>)>,
     mine_loading: Loading,
-    /// The messages from the account's teams, a page at a time from 0.
     updates: Option<TeamUpdatePage>,
     updates_page: usize,
     updates_loading: Loading,
-    /// The account must connect again to read its teams' messages.
-    /// The team open in place of the lists, when one is.
     view: TeamView,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -72,17 +59,14 @@ impl Focusable for TeamsPage {
     }
 }
 
-/// "42 members".
 fn members(count: u64) -> String {
     widgets::format_counted(count as f64, "member", "members")
 }
 
-/// "5 min ago", for a message or a request.
 fn ago(millis: i64) -> String {
     widgets::time_ago(millis as f64, kchess_games::now_ms() as f64)
 }
 
-/// A team as a row that opens it: its name, and how many members it has.
 fn team_row(
     id: impl Into<ElementId>,
     team: &LichessTeam,
@@ -123,7 +107,6 @@ fn team_row(
         .into_any_element()
 }
 
-/// One message a leader sent: who, to which team and when, over its text.
 fn update_row(id: impl Into<ElementId>, update: &TeamUpdate, palette: &Palette) -> AnyElement {
     let mut about = vec![format!("@{}", update.sender)];
     if let Some(team) = &update.team {
@@ -162,7 +145,6 @@ impl TeamsPage {
                 window,
                 |this, search, event: &InputEvent, _, cx| match event {
                     InputEvent::PressEnter { .. } => this.find(0, cx),
-                    // Emptied, the field lists the most popular teams again.
                     InputEvent::Change
                         if search.read(cx).value().trim().is_empty()
                             && !this.searched.is_empty() =>
@@ -172,7 +154,6 @@ impl TeamsPage {
                     _ => {}
                 },
             ),
-            // Another account chosen: its teams and messages.
             cx.observe(&accounts, |this, _, cx| {
                 let account = Self::account(cx);
                 let shown = this.mine.as_ref().map(|(name, _)| name.clone());
@@ -203,7 +184,6 @@ impl TeamsPage {
         crate::accounts::handle(cx).read(cx).active(cx)
     }
 
-    /// The page was shown: the account's teams and messages afresh, and the popular teams once.
     fn shown(&mut self, cx: &mut Context<Self>) {
         self.load_account(cx);
         if self.found.is_none() && !self.found_loading.busy() {
@@ -214,7 +194,6 @@ impl TeamsPage {
         }
     }
 
-    /// The active account's teams and the first page of their messages; nothing without one.
     fn load_account(&mut self, cx: &mut Context<Self>) {
         let Some(account) = Self::account(cx) else {
             self.mine_loading.stop();
@@ -239,7 +218,6 @@ impl TeamsPage {
         self.load_updates(0, cx);
     }
 
-    /// One page (from 0) of the messages from the account's teams.
     fn load_updates(&mut self, page: usize, cx: &mut Context<Self>) {
         let Some(account) = Self::account(cx) else {
             return;
@@ -264,7 +242,6 @@ impl TeamsPage {
         );
     }
 
-    /// The teams the search names, or the most popular while it is empty: page `page` from 0.
     fn find(&mut self, page: usize, cx: &mut Context<Self>) {
         let text = self.search.read(cx).value().trim().to_string();
         if text != self.searched {
@@ -290,7 +267,6 @@ impl TeamsPage {
         cx.notify();
     }
 
-    /// Opens the team `id`, in place of the lists.
     pub(crate) fn show_team(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.view.id.as_deref() != Some(id) {
             self.view.reset(Some(id.to_string()));
@@ -299,7 +275,6 @@ impl TeamsPage {
         cx.notify();
     }
 
-    /// Back to the lists, which are read again: a team joined or left there shows.
     fn close_team(&mut self, cx: &mut Context<Self>) {
         self.view.reset(None);
         self.load_account(cx);
@@ -328,8 +303,6 @@ impl TeamsPage {
                 "teams-mine-retry",
                 cx.listener(|this, _, _, cx| this.load_account(cx)),
             ),
-            // One line, the height of "You’re not in a team yet": two placeholder rows that
-            // turned into it moved Messages and the search up 42px (Windows Stress, 2026-12-03).
             Some(
                 widgets::loading("Loading…", palette)
                     .id("teams-mine-loading")
@@ -460,7 +433,6 @@ impl Render for TeamsPage {
             .id("teams-page")
             .test_support()
             .track_focus(&self.focus)
-            // Escape goes back to the lists from a team, while no text field has the keys.
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if this.view.id.is_some()
                     && kchess_ui::keys::page_has_keys(&this.focus, window, cx)
@@ -510,7 +482,6 @@ impl PageView for TeamsPage {
     }
 }
 
-/// The team `id`'s page.
 #[cfg(any(test, feature = "test-support"))]
 pub fn open_team(id: &str, window: &mut Window, cx: &mut App) {
     let id = id.to_string();

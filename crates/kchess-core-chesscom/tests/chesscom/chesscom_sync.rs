@@ -1,8 +1,3 @@
-//! Chess.com game sync (`crates/kchess-core-chesscom/src/chesscom.rs`) against a local fixture of
-//! its public API: the archive list, months read once they have ended, conditional requests for
-//! the current month, a rate limit waited out, a removal that overtakes an add or a sync, and an
-//! unknown player.
-
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -90,7 +85,6 @@ impl Profile {
     }
 }
 
-/// The archive list names a past month and this one; the profile says how Chess.com spells the name.
 fn archives(base_month: &str) -> String {
     json!({ "archives": [
         format!("https://api.chess.com/pub/player/alice/games/{PAST}"),
@@ -159,7 +153,6 @@ async fn a_player_is_synced_and_a_second_sync_asks_only_for_this_month_if_change
     assert_eq!(month_requests.len(), 2);
     assert_eq!(month_requests[1].header("If-None-Match"), Some("\"now\""));
     assert_eq!(profile.games("Alice@chess.com").await.len(), 3);
-    // Every request names the app.
     assert!(fixture.requests().iter().all(|seen| {
         seen.header("User-Agent")
             .is_some_and(|agent| agent.starts_with("KChess"))
@@ -198,8 +191,6 @@ async fn a_rate_limited_month_is_asked_again_after_the_wait() {
     assert_eq!(games[0]["status"], "outoftime");
 }
 
-/// A past month answered without its list of games is not imported as empty: it was marked
-/// complete and never asked for again, so its games never arrived.
 #[tokio::test]
 async fn a_month_without_its_games_is_asked_again() {
     let asked = Arc::new(AtomicUsize::new(0));
@@ -231,8 +222,6 @@ async fn a_month_without_its_games_is_asked_again() {
     assert_eq!(profile.games("Alice@chess.com").await.len(), 1);
 }
 
-/// An archive index answered without its list is not an empty one: the sync once read
-/// nothing and still marked the player synced. A list that is empty is read as empty.
 #[tokio::test]
 async fn an_archive_index_without_its_list_is_not_a_sync() {
     let asked = Arc::new(AtomicUsize::new(0));
@@ -257,8 +246,6 @@ async fn an_archive_index_without_its_list_is_not_a_sync() {
     assert_eq!(asked.load(Ordering::SeqCst), 2);
 }
 
-/// The player, their archives and accounts are gone, and the add that was overtaken failed
-/// without waiting for Chess.com to answer (`open` is never sent).
 async fn removed_during_add(
     profile: &Profile,
     adding: tokio::task::JoinHandle<
@@ -319,9 +306,6 @@ async fn removing_a_player_during_their_sync_leaves_nothing_behind() {
     drop(open);
 }
 
-/// Regression: a removal while the add was still looking the player up on Chess.com was undone
-/// when the lookup answered: the add stored the player again and synced their games, so the
-/// removed player came back (Windows CI, where the add was slow enough to be overtaken there).
 #[tokio::test]
 async fn removing_a_player_while_they_are_looked_up_does_not_add_them_back() {
     let (open, gate) = watch::channel(false);
@@ -352,9 +336,6 @@ async fn removing_a_player_while_they_are_looked_up_does_not_add_them_back() {
     drop(open);
 }
 
-/// Regression: a sync whose call was cancelled (a socket client cancelling it or leaving aborts
-/// the call's task) left its entry behind, and every later sync of the player joined that dead
-/// entry and failed at once with "Sync was cancelled." until the player was removed.
 #[tokio::test]
 async fn a_cancelled_sync_does_not_fail_the_next_one() {
     let (open, gate) = watch::channel(false);
@@ -442,8 +423,6 @@ async fn chesscom_games_are_reviewed_without_asking_lichess() {
     assert_eq!(queue[0]["checked"], true, "{queue}");
 }
 
-/// A Chess.com game keeps the rating after it and no change: its history is those ratings, a
-/// point a day per speed (Home's rating cards and chart for a Chess.com player).
 #[tokio::test]
 async fn chesscom_ratings_make_a_history_without_rating_changes() {
     let fixture = serve(move |seen: &Request| match seen.path() {
