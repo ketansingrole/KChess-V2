@@ -103,6 +103,8 @@ pub struct FriendsPage {
     timeline_loading: Loading,
     timeline_shown: usize,
     focus: FocusHandle,
+    rows: ListState,
+    listed: Vec<Account>,
     _poll: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -181,6 +183,8 @@ impl FriendsPage {
             timeline_loading: Loading::default(),
             timeline_shown: TIMELINE_FIRST,
             focus: cx.focus_handle(),
+            rows: widgets::long_list_state(),
+            listed: Vec::new(),
             _poll: poll,
             _subscriptions: subscriptions,
         }
@@ -845,7 +849,7 @@ impl FriendsPage {
         actions
     }
 
-    fn render_list(
+    fn render_list_top(
         &self,
         friends: &[Account],
         accounts: &Accounts,
@@ -887,7 +891,7 @@ impl FriendsPage {
                     .when(self.loading, |row| row.child(widgets::spinner(px(14.)))),
             )
             .child(
-                widgets::card(palette)
+                widgets::card_part(widgets::CardPart::Top, palette)
                     .p_0()
                     .child(
                         h_flex()
@@ -907,21 +911,92 @@ impl FriendsPage {
                             .child(head_cell("You vs them", 100.))
                             .child(div().w(px(130.)).child("Synced"))
                             .child(div().w(px(218.))),
-                    )
-                    .children(
-                        friends
-                            .iter()
-                            .enumerate()
-                            .map(|(index, friend)| self.row(friend, accounts, index, palette)),
                     ),
+            )
+            .into_any_element()
+    }
+
+    fn sorted_friends(&self, cx: &App) -> Vec<Account> {
+        let mut friends = cx.global::<AccountsHandle>().0.read(cx).tracked();
+        friends.sort_by_key(|friend| {
+            let name = key(&friend.username);
+            let at = self
+                .order
+                .as_ref()
+                .and_then(|order| order.iter().position(|kept| *kept == name));
+            (
+                at.unwrap_or(usize::MAX),
+                rank(&friend.username, &self.status),
+            )
+        });
+        friends
+    }
+
+    fn render_item(
+        &mut self,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let palette = *cx.global::<Palette>();
+        let sides = side_padding(window);
+        if index == 0 {
+            return div()
+                .pt(PAGE_TOP)
+                .px(sides)
+                .child(self.render_head(cx, &palette))
+                .into_any_element();
+        }
+        if index > self.listed.len() {
+            let shown = !self.listed.is_empty();
+            return div()
+                .pb(PAGE_BOTTOM)
+                .px(sides)
+                .child(
+                    v_flex()
+                        .gap(space::XL)
+                        .when(shown, |foot| {
+                            foot.child(
+                                widgets::card_part(widgets::CardPart::Bottom, &palette)
+                                    .p_0()
+                                    .pb(space::XS),
+                            )
+                        })
+                        .children(self.timeline_card(window, cx, &palette)),
+                )
+                .into_any_element();
+        }
+        let handle = cx.global::<AccountsHandle>().0.clone();
+        let accounts = handle.read(cx);
+        let row = self
+            .listed
+            .get(index - 1)
+            .map(|friend| self.row(friend, accounts, index - 1, &palette));
+        div()
+            .px(sides)
+            .child(
+                widgets::card_part(widgets::CardPart::Middle, &palette)
+                    .p_0()
+                    .children(row),
             )
             .into_any_element()
     }
 }
 
 impl Render for FriendsPage {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *cx.global::<Palette>();
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.listed = self.sorted_friends(cx);
+        widgets::fit_long_list(&self.rows, self.listed.len());
+        div()
+            .id("friends-page")
+            .track_focus(&self.focus)
+            .size_full()
+            .child(list(self.rows.clone(), cx.processor(Self::render_item)).size_full())
+    }
+}
+
+impl FriendsPage {
+    fn render_head(&mut self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let busy = accounts::handle(cx).read(cx).busy;
         let typed_name = self.input.read(cx).value().to_string();
         let search = player_search::name_search(
@@ -942,23 +1017,12 @@ impl Render for FriendsPage {
             &self.names,
             |page: &mut Self| &mut page.names,
             |page, name, window, cx| page.pick(name, window, cx),
-            &palette,
+            palette,
             cx,
         );
+        let friends = self.listed.clone();
         let handle = cx.global::<AccountsHandle>().0.clone();
         let accounts = handle.read(cx);
-        let mut friends = accounts.tracked();
-        friends.sort_by_key(|friend| {
-            let name = key(&friend.username);
-            let at = self
-                .order
-                .as_ref()
-                .and_then(|order| order.iter().position(|kept| *kept == name));
-            (
-                at.unwrap_or(usize::MAX),
-                rank(&friend.username, &self.status),
-            )
-        });
         let actions = self.header_actions(&friends, accounts, cx);
         let header = v_flex()
             .gap(space::M)
@@ -967,32 +1031,18 @@ impl Render for FriendsPage {
                 header.child(h_flex().justify_end().gap(space::S).children(actions))
             });
         let body = if friends.is_empty() {
-            widgets::card(&palette)
+            widgets::card(palette)
                 .child(widgets::empty_state(
                     icon("users"),
                     "Follow your first player",
                     "See when the players you follow are online and watch their games.",
-                    &palette,
+                    palette,
                 ))
                 .into_any_element()
         } else {
-            self.render_list(&friends, accounts, &palette)
+            self.render_list_top(&friends, accounts, palette)
         };
-        div()
-            .id("friends-page")
-            .track_focus(&self.focus)
-            .size_full()
-            .overflow_y_scroll()
-            .child(
-                v_flex()
-                    .gap(space::XL)
-                    .px(side_padding(window))
-                    .pt(PAGE_TOP)
-                    .pb(PAGE_BOTTOM)
-                    .child(header)
-                    .child(body)
-                    .children(self.timeline_card(window, cx, &palette)),
-            )
+        v_flex().gap(space::XL).child(header).child(body)
     }
 }
 
