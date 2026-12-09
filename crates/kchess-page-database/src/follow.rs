@@ -179,6 +179,32 @@ impl DatabasePage {
                 // The page that asked (Tournaments, Watch) says so.
                 GameDbEvent::TournamentDownloaded { .. }
                 | GameDbEvent::BroadcastDownloaded { .. } => {}
+                GameDbEvent::GamesDeleted { database, removed } if *removed > 0 => {
+                    let database = database.clone();
+                    window.push_notification(
+                        widgets::action_notification(
+                            Notification::new().title(format!(
+                                "{} deleted",
+                                widgets::format_counted(*removed as f64, "game", "games")
+                            )),
+                            "undo-delete-games",
+                            "Undo",
+                            move |_, cx| {
+                                let db = cx.global::<GameDbHandle>().0.clone();
+                                db.update(cx, |db, cx| db.restore_deleted(database.clone(), cx));
+                            },
+                        ),
+                        cx,
+                    );
+                }
+                GameDbEvent::GamesDeleted { .. } => {}
+                GameDbEvent::GamesRestored { added } => window.push_notification(
+                    Notification::success(format!(
+                        "{} put back",
+                        widgets::format_counted(*added as f64, "game", "games")
+                    )),
+                    cx,
+                ),
                 GameDbEvent::DuplicatesRemoved { removed } => window.push_notification(
                     Notification::success(format!(
                         "{} removed",

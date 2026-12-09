@@ -1,13 +1,40 @@
 //! Arrows and circles the player draws with the right button (or Shift), and where they snap.
 
 use super::*;
+use kchess_domain::trainer::analysis_tree::Shape;
 
 /// A shape the player drew with the right button: an arrow, or a circle where `from == to`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::board) struct Drawn {
-    pub(in crate::board) from: Square,
-    pub(in crate::board) to: Square,
-    pub(in crate::board) brush: &'static str,
+pub struct Drawn {
+    pub from: Square,
+    pub to: Square,
+    pub brush: &'static str,
+}
+
+const BRUSHES: [(char, &str); 4] = [('G', "green"), ('R', "red"), ('B', "blue"), ('Y', "yellow")];
+
+impl Drawn {
+    pub fn of_shape(shape: &Shape) -> Option<Drawn> {
+        let square = |name: &str| Square::from_ascii(name.as_bytes()).ok();
+        let brush = BRUSHES.iter().find(|(c, _)| *c == shape.brush)?.1;
+        Some(Drawn {
+            from: square(&shape.from)?,
+            to: square(&shape.to)?,
+            brush,
+        })
+    }
+
+    pub fn shape(&self) -> Shape {
+        let brush = BRUSHES
+            .iter()
+            .find(|(_, b)| *b == self.brush)
+            .map_or('G', |(c, _)| *c);
+        Shape {
+            from: self.from.to_string(),
+            to: self.to.to_string(),
+            brush,
+        }
+    }
 }
 
 /// A drawing under way: where it started, its brush, the square it ends on so far, and whether
@@ -69,6 +96,12 @@ fn toggle_shape(shapes: &mut Vec<Drawn>, shape: Drawn) {
 }
 
 impl ChessBoard {
+    pub(in crate::board) fn drew(&mut self, cx: &mut Context<Self>) {
+        if self.given.drawn.is_some() {
+            cx.emit(BoardEvent::Drew(self.drawn.clone()));
+        }
+    }
+
     /// A right press: it ends a drag or a drawing under way, or starts a drawing.
     pub(in crate::board) fn right_press(&mut self, event: &MouseDownEvent, cx: &mut Context<Self>) {
         if self.state.preview || self.cancel_gesture(cx) {
@@ -153,6 +186,7 @@ impl ChessBoard {
         };
         if let Some(to) = to {
             toggle_shape(&mut self.drawn, Drawn { from, to, brush });
+            self.drew(cx);
         }
         cx.notify();
     }

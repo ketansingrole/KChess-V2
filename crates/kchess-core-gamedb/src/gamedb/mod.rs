@@ -91,6 +91,7 @@ struct Inner {
     listed: Arc<explore::Listed>,
     /// "Your games" and the keeper that rebuilds it.
     own: own::Own,
+    deleted: Mutex<HashMap<String, tempfile::TempPath>>,
     /// Tests: imports stay open until they are cancelled (`hold_imports`).
     #[cfg(test)]
     hold_imports: AtomicBool,
@@ -463,6 +464,7 @@ impl GameDbService {
                 running: Mutex::new(None),
                 listed: Arc::default(),
                 own: own::Own::new(),
+                deleted: Mutex::new(HashMap::new()),
                 #[cfg(test)]
                 hold_imports: AtomicBool::new(false),
             }),

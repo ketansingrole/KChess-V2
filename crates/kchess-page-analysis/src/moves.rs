@@ -269,6 +269,7 @@ impl AnalysisPage {
                 glyph,
                 color,
             });
+        state.drawn = Some(self.drawn_on_node());
         let marks = self.review_marks(cx);
         let mate = state.badge.take();
         let novelty = self.novelty_badge(last_move);

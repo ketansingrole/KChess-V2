@@ -45,17 +45,40 @@ const TCEC: &str = "tcec";
 /// What the databases tell the views that asked for something.
 pub enum GameDbEvent {
     /// A player's games are in their database, `database`.
-    PlayerInstalled { database: String, username: String },
+    PlayerInstalled {
+        database: String,
+        username: String,
+    },
     /// A month of strong Lichess games is in its floor's database, `database`.
-    LichessInstalled { database: String },
+    LichessInstalled {
+        database: String,
+    },
     /// Games were copied into `database`.
-    Copied { database: DatabaseInfo, added: u64 },
+    Copied {
+        database: DatabaseInfo,
+        added: u64,
+    },
     /// The copies of games in a database were removed, `removed` of them.
-    DuplicatesRemoved { removed: u64 },
+    DuplicatesRemoved {
+        removed: u64,
+    },
+    GamesDeleted {
+        database: String,
+        removed: u64,
+    },
+    GamesRestored {
+        added: u64,
+    },
     /// A tournament's games, `added` of them, were downloaded into `database`.
-    TournamentDownloaded { database: DatabaseInfo, added: u64 },
+    TournamentDownloaded {
+        database: DatabaseInfo,
+        added: u64,
+    },
     /// A broadcast's games, `added` of them, were downloaded into `database`.
-    BroadcastDownloaded { database: DatabaseInfo, added: u64 },
+    BroadcastDownloaded {
+        database: DatabaseInfo,
+        added: u64,
+    },
 }
 
 /// Saves `pgn` (a game from the board) in the database `into`, or a new one named `name`: a new
@@ -331,7 +354,36 @@ impl GameDb {
             games,
             search,
         });
-        self.run(GameDbPhase::Indexing, &database, delete, |_, _| {}, cx);
+        let deleted = database.clone();
+        self.run(
+            GameDbPhase::Indexing,
+            &database,
+            delete,
+            move |removed, cx| {
+                cx.emit(GameDbEvent::GamesDeleted {
+                    database: deleted,
+                    removed,
+                })
+            },
+            cx,
+        );
+    }
+
+    pub fn restore_deleted(&mut self, database: String, cx: &mut Context<Self>) {
+        let restore = cx.global::<AppCore>().request(calls::GameDbRestoreDeleted {
+            database: DatabaseId(database.clone()),
+        });
+        self.run(
+            GameDbPhase::Reading,
+            &database,
+            restore,
+            |imported, cx| {
+                cx.emit(GameDbEvent::GamesRestored {
+                    added: imported.added,
+                })
+            },
+            cx,
+        );
     }
 
     /// Removes the games of `database` that copy an earlier one, its indexes built again.

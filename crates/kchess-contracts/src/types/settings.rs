@@ -6,6 +6,7 @@ wire_enum!(#[doc = "Where board coordinates are shown."] CoordinateMode, COORDIN
     None = "none",
     Inside = "inside",
     Outside = "outside",
+    Squares = "squares",
 });
 
 wire_enum!(#[doc = "How a pawn reaching the last rank is promoted: always ask, always to a queen, or a queen only when premoving."] PromotionMode, PROMOTION_MODES {

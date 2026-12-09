@@ -57,10 +57,12 @@ impl AnalysisPage {
                 }
                 _ => {}
             }),
-            cx.subscribe(board, |this, _, event: &BoardEvent, cx| {
-                if let BoardEvent::Move(uci) = event {
+            cx.subscribe(board, |this, _, event: &BoardEvent, cx| match event {
+                BoardEvent::Move(uci) => {
                     this.play(uci, cx);
                 }
+                BoardEvent::Drew(drawn) => this.save_drawn(drawn, cx),
+                _ => {}
             }),
             cx.subscribe(
                 &crate::voice::handle(cx),

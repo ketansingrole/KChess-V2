@@ -121,12 +121,12 @@ fn animation(code: u8) -> Option<PieceAnimation> {
     })
 }
 
-/// Lichess's coordinates: none, inside, outside, or on every square (3), which KChess draws
-/// inside the board.
+/// Lichess's coordinates: none, inside, outside, or on every square.
 fn coordinates(code: u8) -> Option<CoordinateMode> {
     Some(match code {
         0 => CoordinateMode::None,
-        1 | 3 => CoordinateMode::Inside,
+        1 => CoordinateMode::Inside,
+        3 => CoordinateMode::Squares,
         2 => CoordinateMode::Outside,
         _ => return None,
     })
@@ -164,6 +164,16 @@ mod tests {
         now.blindfold = false;
         now.zen_mode = false;
         now
+    }
+
+    #[test]
+    fn lichess_coordinates_on_every_square_are_kept() {
+        let prefs = LichessPreferences {
+            coords: Some(3),
+            ..LichessPreferences::default()
+        };
+        let (next, _) = adopted(&prefs, &now());
+        assert_eq!(next.coordinates, CoordinateMode::Squares);
     }
 
     /// Each Lichess code reaches its KChess choice, and only what differs is listed.
@@ -221,7 +231,7 @@ mod tests {
             piece_set: Some("no-such-set".into()),
             board_theme: Some("no-such-board".into()),
             animation: Some(9),
-            coords: Some(3),
+            coords: Some(9),
             ..LichessPreferences::default()
         };
         let (next, changes) = adopted(&prefs, &now());

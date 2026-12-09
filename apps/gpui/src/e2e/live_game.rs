@@ -369,7 +369,7 @@ fn a_crazyhouse_pawn_is_dropped_from_the_pocket(cx: &mut gpui_kit::TestAppContex
 /// Quick Pick offers the game's own actions: a draw offer goes to Lichess as the button sends
 /// it, and resigning asks first there too.
 #[gpui_kit::test]
-fn quick_pick_offers_a_draw_and_asks_before_resigning(cx: &mut gpui_kit::TestAppContext) {
+fn quick_pick_offers_a_draw_and_resigns_after_asking(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, lichess) = past_the_opening(cx);
     let run = |app: &mut Harness, label: &str| {
         app.press("secondary-k");
@@ -378,6 +378,8 @@ fn quick_pick_offers_a_draw_and_asks_before_resigning(cx: &mut gpui_kit::TestApp
         app.press("enter");
     };
     run(&mut app, "Offer draw");
+    app.click("ok");
+    app.wait_gone("ok");
     let offered = lichess.clone();
     app.wait_for("the draw offer to reach Lichess", move |_, _| {
         offered

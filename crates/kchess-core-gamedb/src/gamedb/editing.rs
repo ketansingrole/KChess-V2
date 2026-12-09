@@ -10,6 +10,7 @@ use super::{
     names, new_id, own, progress, schema, search,
 };
 use crate::store::sql::Sql as _;
+use crate::tasks::lock;
 use kchess_contracts::check::PgnPacking;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{DatabaseSource, GameDbImported, GameDbPhase as Phase, GameDbSaved};
@@ -149,13 +150,20 @@ impl GameDbService {
         reporter.send(Phase::Indexing, import::Count::default(), true);
         let (file, dir) = (self.inner.file(id), self.inner.dir.clone());
         let outcome = tokio::task::spawn_blocking(move || {
-            edit::remove(&file, &dir, &ids, TREE_ROWS, &mut reporter)
+            let kept = keep_deleted(&file, &ids);
+            edit::remove(&file, &dir, &ids, TREE_ROWS, &mut reporter).map(|removed| (removed, kept))
         })
         .await
         .map_err(|_| CoreError::new("The games could not be deleted. Try again."))
         .and_then(|outcome| outcome);
         match outcome {
-            Ok(removed) => {
+            Ok((removed, kept)) => {
+                let mut deleted = lock(&self.inner.deleted);
+                match kept {
+                    Some(kept) => deleted.insert(id.to_string(), kept),
+                    None => deleted.remove(id),
+                };
+                drop(deleted);
                 self.inner.listed.forget();
                 guard.end = Some(progress(Phase::Done, id, import::Count::default(), None));
                 Ok(removed)
@@ -165,6 +173,27 @@ impl GameDbService {
                 Err(error)
             }
         }
+    }
+
+    pub async fn restore_deleted(&self, id: &str) -> Result<GameDbImported> {
+        let kept = lock(&self.inner.deleted).remove(id);
+        let Some(kept) = kept else {
+            return Err(CoreError::new("Those games can no longer be put back."));
+        };
+        let path = kept.to_string_lossy().into_owned();
+        let result = self
+            .import(
+                path,
+                PgnPacking::Plain,
+                Some(id.to_string()),
+                None,
+                DatabaseSource::Imported,
+            )
+            .await;
+        if result.is_err() {
+            lock(&self.inner.deleted).insert(id.to_string(), kept);
+        }
+        result
     }
 
     /// How many games of database `id` copy an earlier one.
@@ -410,6 +439,20 @@ impl GameDbService {
             .await?;
         Ok((merged, info.name))
     }
+}
+
+fn keep_deleted(file: &std::path::Path, ids: &[i64]) -> Option<tempfile::TempPath> {
+    let mut kept = tempfile::Builder::new()
+        .prefix("kchess-deleted-")
+        .suffix(".pgn")
+        .tempfile()
+        .ok()?;
+    let db = schema::open_read(file).ok()?;
+    let written = {
+        let mut out = std::io::BufWriter::new(kept.as_file_mut());
+        edit::write_pgn(&db, ids, &mut out, &|| false).ok()?
+    };
+    (written > 0).then(|| kept.into_temp_path())
 }
 
 #[cfg(test)]

@@ -66,6 +66,91 @@ pub fn with_comment_text(comment: &str, text: &str) -> String {
 }
 
 /// A move's annotation glyph ("!?") and its name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shape {
+    pub from: String,
+    pub to: String,
+    pub brush: char,
+}
+
+fn shape_command(command: &str) -> Option<(bool, &str)> {
+    let body = command.strip_prefix("[%")?.strip_suffix(']')?;
+    let (name, list) = body.split_once(js::is_space)?;
+    match name {
+        "csl" => Some((false, list)),
+        "cal" => Some((true, list)),
+        _ => None,
+    }
+}
+
+fn shape_of(entry: &str, arrow: bool) -> Option<Shape> {
+    let mut chars = entry.chars();
+    let brush = chars.next().filter(|c| "GRBY".contains(*c))?;
+    let squares = chars.as_str();
+    let valid = |square: &str| {
+        let mut c = square.chars();
+        matches!(
+            (c.next(), c.next(), c.next()),
+            (Some('a'..='h'), Some('1'..='8'), None)
+        )
+    };
+    let (from, to) = if arrow {
+        squares.split_at_checked(2)?
+    } else {
+        (squares, squares)
+    };
+    (valid(from) && valid(to)).then(|| Shape {
+        from: from.to_string(),
+        to: to.to_string(),
+        brush,
+    })
+}
+
+pub fn comment_shapes(comments: &[String]) -> Vec<Shape> {
+    comments
+        .iter()
+        .flat_map(|comment| comment_parts(comment).1)
+        .filter_map(shape_command)
+        .flat_map(|(arrow, list)| {
+            list.split(',')
+                .filter_map(move |entry| shape_of(entry.trim_matches(js::is_space), arrow))
+        })
+        .collect()
+}
+
+pub fn with_comment_shapes(comment: &str, shapes: &[Shape]) -> String {
+    let (text, commands) = comment_parts(comment);
+    let mut kept: Vec<String> = commands
+        .into_iter()
+        .filter(|command| shape_command(command).is_none())
+        .map(str::to_string)
+        .collect();
+    let list = |arrow: bool| {
+        shapes
+            .iter()
+            .filter(|shape| (shape.from != shape.to) == arrow)
+            .map(|shape| {
+                let to = if arrow { shape.to.as_str() } else { "" };
+                format!("{}{}{to}", shape.brush, shape.from)
+            })
+            .collect::<Vec<_>>()
+            .join(",")
+    };
+    for (name, arrow) in [("csl", false), ("cal", true)] {
+        let entries = list(arrow);
+        if !entries.is_empty() {
+            kept.push(format!("[%{name} {entries}]"));
+        }
+    }
+    let text = text.trim_matches(js::is_space);
+    let commands = kept.join(" ");
+    match (text.is_empty(), commands.is_empty()) {
+        (true, _) => commands,
+        (false, true) => text.to_string(),
+        (false, false) => format!("{text} {commands}"),
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Glyph {
     pub nag: f64,
@@ -304,6 +389,30 @@ pub fn promote_plan(indices: &[u64]) -> Vec<(usize, u64)> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn shapes_are_read_from_and_written_to_a_comment() {
+        let comment = "Strong [%clk 0:10:00] [%csl Ge4,Rd5] [%cal Bg1f3,Zz9z9]".to_string();
+        let shapes = comment_shapes(std::slice::from_ref(&comment));
+        let shape = |from: &str, to: &str, brush| Shape {
+            from: from.into(),
+            to: to.into(),
+            brush,
+        };
+        assert_eq!(
+            shapes,
+            vec![
+                shape("e4", "e4", 'G'),
+                shape("d5", "d5", 'R'),
+                shape("g1", "f3", 'B')
+            ]
+        );
+        assert_eq!(
+            with_comment_shapes(&comment, &[shape("e2", "e4", 'Y'), shape("f7", "f7", 'G')]),
+            "Strong [%clk 0:10:00] [%csl Gf7] [%cal Ye2e4]"
+        );
+        assert_eq!(with_comment_shapes("[%cal Ge2e4]", &[]), "");
+    }
     use super::*;
 
     #[test]

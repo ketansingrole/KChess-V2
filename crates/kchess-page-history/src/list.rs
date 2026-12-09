@@ -203,6 +203,8 @@ impl HistoryPage {
                         &self.search_input,
                         "Search by opponent or opening",
                     )))
+                    .child(self.render_period(cx))
+                    .child(self.render_order(cx))
                     .child(
                         Button::new("history-export-all")
                             .outline()
@@ -213,10 +215,49 @@ impl HistoryPage {
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.export_shown(window, cx)),
                             ),
-                    ),
+                    )
+                    .child(render_delete_listed(
+                        shown.iter().all(|(game, _)| !game.finished),
+                        cx,
+                    )),
             )
             .child(list)
             .into_any_element()
+    }
+
+    fn render_order(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        Button::new("history-order")
+            .ghost()
+            .icon(icon("arrow-up-down"))
+            .label(if self.oldest_first {
+                "Oldest first"
+            } else {
+                "Newest first"
+            })
+            .on_click(cx.listener(|this, _, _, cx| this.turn_order(cx)))
+    }
+
+    fn render_period(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let page = cx.entity().downgrade();
+        let chosen = self.period;
+        Button::new("history-period")
+            .ghost()
+            .icon(icon("calendar-days"))
+            .label(chosen.label())
+            .dropdown_menu(move |mut menu, _, _| {
+                for (period, label) in PERIODS {
+                    let page = page.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(label)
+                            .checked(period == chosen)
+                            .on_click(move |_, _, cx| {
+                                page.update(cx, |page, cx| page.choose_period(period, cx))
+                                    .ok();
+                            }),
+                    );
+                }
+                menu
+            })
     }
 
     /// The filters, each with its count of the games listed (`outcomes`, one for each).
@@ -467,6 +508,15 @@ fn row_actions(
                     ))
             })
         })
+}
+
+fn render_delete_listed(nothing: bool, cx: &Context<HistoryPage>) -> impl IntoElement + use<> {
+    Button::new("history-delete-listed")
+        .ghost()
+        .icon(icon("trash-2"))
+        .label("Delete these games…")
+        .disabled(nothing)
+        .on_click(cx.listener(|this, _, window, cx| this.ask_delete_listed(window, cx)))
 }
 
 /// What the list shows when the search and filter leave nothing: a way to show every game.
