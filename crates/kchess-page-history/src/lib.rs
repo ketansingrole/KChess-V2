@@ -810,16 +810,15 @@ impl HistoryPage {
     /// Save the games listed (filter and search applied) as one PGN file where the player picks.
     /// Clock sessions have no moves to save and are left out.
     fn export_shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let pgns: Vec<String> = self
+        let games: Vec<PlayedGame> = self
             .listed(cx)
             .into_iter()
             .filter(|game| game.source != HistoryKind::Clock)
-            .filter_map(pgn)
+            .cloned()
             .collect();
-        if pgns.is_empty() {
+        if games.is_empty() {
             return;
         }
-        let count = pgns.len();
         let name = format!(
             "kchess-{}-games-{}.pgn",
             if self.source == Source::Computer {
@@ -829,13 +828,26 @@ impl HistoryPage {
             },
             crate::dates::today("%Y-%m-%d")
         );
-        let saved = crate::export::save_text(&name, pgns.join("\n\n"), cx);
-        let title = format!(
-            "Saved {}",
-            widgets::format_counted(count as f64, "game", "games")
-        );
+        let composing = cx.background_spawn(async move {
+            let pgns: Vec<String> = games.iter().filter_map(pgn).collect();
+            (pgns.len(), pgns.join("\n\n"))
+        });
+        let chosen = crate::export::choose_new_path(&name, cx);
+        let executor = cx.background_executor().clone();
         cx.spawn_in(window, async move |this, cx| {
-            let saved = saved.await;
+            let (saved, count) = match chosen.await {
+                Some(Ok(path)) => {
+                    let (count, text) = composing.await;
+                    let written =
+                        crate::export::write_file(&executor, path, text.into_bytes()).await;
+                    (Some(written), count)
+                }
+                other => (other, 0),
+            };
+            let title = format!(
+                "Saved {}",
+                widgets::format_counted(count as f64, "game", "games")
+            );
             this.update_in(cx, |this, window, cx| {
                 this.saved(title.into(), saved, window, cx)
             })
