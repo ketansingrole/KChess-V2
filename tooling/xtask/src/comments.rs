@@ -249,7 +249,7 @@ pub fn write_baseline(_: &[String]) -> Result {
         .and_then(|text| parse_baseline(&text).ok())
         .unwrap_or_default();
     let counts = counts(&sources(&repo)?);
-    let risen = drift(&old, &counts).risen;
+    let Drift { risen, fallen } = drift(&old, &counts);
     std::fs::write(&path, render(&counts)).map_err(|cause| format!("{BASELINE}: {cause}"))?;
     println!(
         "{BASELINE}: {} → {} comment lines in {} files",
@@ -257,6 +257,9 @@ pub fn write_baseline(_: &[String]) -> Result {
         total(&counts),
         counts.len()
     );
+    if !fallen.is_empty() {
+        println!("lowered for {} files", fallen.len());
+    }
     if !old.is_empty() && !risen.is_empty() {
         println!("raised for: {}", risen.join(", "));
     }
