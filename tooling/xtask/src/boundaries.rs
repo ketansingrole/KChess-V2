@@ -24,6 +24,7 @@ mod documents;
 mod http;
 mod look;
 mod messages;
+mod no_comments;
 mod pages;
 mod test_only;
 mod tests_last;

@@ -11,6 +11,7 @@ mod bench;
 mod boundaries;
 mod calls_corpus;
 mod check;
+mod comments;
 mod ci_times;
 mod deb;
 mod deltas;
@@ -307,6 +308,15 @@ const COMMANDS: &[Command] = &[
              (kchess-contracts/tests/calls_corpus.json)",
         )],
         run: |_| calls_corpus::write(),
+    },
+    Command {
+        name: "comment-baseline",
+        forms: &[(
+            "",
+            "Write again the comment lines each Rust file may hold \
+             (tooling/xtask/comment-baseline.txt), after removing comments",
+        )],
+        run: comments::write_baseline,
     },
     Command {
         name: "wire-schema",

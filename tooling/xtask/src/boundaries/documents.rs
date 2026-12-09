@@ -37,11 +37,10 @@ fn missing_paths(documents: &[(String, String)], exists: impl Fn(&str) -> bool) 
     found
 }
 
-/// The repository's documents: the Markdown at its root and in `docs/`.
 fn documents() -> Vec<(String, String)> {
     let root = root();
     let mut documents = Vec::new();
-    for folder in [root.clone(), root.join("docs")] {
+    for folder in [root.clone(), root.join("docs"), root.join("docs/adr")] {
         for entry in std::fs::read_dir(&folder).expect("the documents' folder") {
             let path = entry.expect("an entry").path();
             if path.extension().is_some_and(|extension| extension == "md") {
