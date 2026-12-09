@@ -8,6 +8,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Speed;
 use kchess_contracts::types::{TournamentStatus, TournamentSummary};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use super::{TournamentsPage, control};
@@ -201,7 +202,7 @@ pub(crate) fn legend(palette: &Palette) -> impl IntoElement {
         .id("tournaments-legend")
         .test_support()
         .flex_wrap()
-        .gap(px(16.))
+        .gap(space::L)
         .text_size(font::SMALL)
         .text_color(palette.text_muted)
         .children(CATEGORIES.iter().map(|(_, label, color)| {
@@ -447,7 +448,7 @@ impl TournamentsPage {
                     )
                     .child(
                         h_flex()
-                            .gap(px(4.))
+                            .gap(space::XS)
                             .text_size(font::BODY)
                             .opacity(0.9)
                             .child(div().truncate().child(sub))

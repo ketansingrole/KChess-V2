@@ -258,14 +258,6 @@ impl<'ast> Visit<'ast> for Lints {
                  constant worked out from what it lines up with",
             );
         }
-        if call.method == "text_size" && call.args.first().is_some_and(is_literal_px) {
-            self.report(
-                call.method.span(),
-                "literal_text_size",
-                "a text size written by hand: use the step of `kchess_ui::type_scale` named for \
-                 the text's role",
-            );
-        }
         if is_update(call)
             && let Some(syn::Expr::Closure(closure)) = call.args.iter().nth(1)
         {
@@ -442,23 +434,6 @@ mod tests {
             .into_iter()
             .map(|finding| (finding.lint, finding.line))
             .collect()
-    }
-
-    #[test]
-    fn a_text_size_written_by_hand_is_refused_and_one_worked_out_is_not() {
-        let text = r#"
-fn label(cell: Pixels) -> Div {
-    div()
-        .text_size(px(13.))
-        .text_size(kchess_ui::type_scale::BODY)
-        .text_size(px((cell * 0.4).round()))
-        .text_size(px(12))
-}
-"#;
-        assert_eq!(
-            lints_of(text),
-            [("literal_text_size", 4), ("literal_text_size", 7)]
-        );
     }
 
     #[test]

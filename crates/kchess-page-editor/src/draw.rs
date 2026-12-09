@@ -7,9 +7,9 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::icon;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::{Palette, radii, tint};
-use kchess_ui::type_scale;
 use kchess_ui::widgets::{self, KeyboardFocus as _, Pill, Pressable as _, Tone};
 use kchess_ui_audio::voice::control::BarSpec;
 use kchess_ui_board::board::{self, EditTool, PieceGhost, SparePiece, looks};
@@ -249,7 +249,7 @@ impl EditorPage {
             .child(field_label("Castling", palette))
             .child(
                 v_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .text_size(font::BODY)
                     .child(
                         h_flex()

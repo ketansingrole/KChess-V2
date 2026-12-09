@@ -8,6 +8,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, Username};
 use kchess_contracts::types::{GameSite, LichessGame};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use shakmaty::Color;
 
@@ -327,8 +328,8 @@ pub(crate) fn famous_games(
             .gap(space::XXS)
             .child(
                 div()
-                    .px(px(8.))
-                    .pb(px(2.))
+                    .px(space::S)
+                    .pb(space::XXS)
                     .text_size(font::SMALL)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(muted)

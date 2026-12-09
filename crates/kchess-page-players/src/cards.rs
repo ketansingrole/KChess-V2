@@ -2,6 +2,7 @@
 //! the days played and the recent games.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 impl PlayersPage {
@@ -167,7 +168,7 @@ impl PlayersPage {
                             .id("players-error")
                             .test_support()
                             .aria_label(error.clone())
-                            .gap(px(6.))
+                            .gap(space::S_NUDGE)
                             .text_size(font::BODY)
                             .text_color(palette.error)
                             .child(icon("circle-alert").size(px(14.)))
@@ -600,7 +601,7 @@ impl PlayersPage {
             .test_support()
             .flex_wrap()
             .items_start()
-            .gap(px(16.))
+            .gap(space::L)
             .text_size(font::BODY)
             .children(tops.iter().enumerate().map(|(list, top)| {
                 let key = top.perf.as_str().to_string();
@@ -735,7 +736,7 @@ pub(super) fn player_heading(
         .gap(space::XXS)
         .child(
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .text_size(font::TITLE)
                 .font_weight(FontWeight::MEDIUM)
                 .children(
@@ -801,7 +802,7 @@ fn opponent_list(
     v_flex()
         .flex_1()
         .min_w(px(160.))
-        .gap(px(4.))
+        .gap(space::XS)
         .text_size(font::BODY)
         .child(div().font_weight(FontWeight::MEDIUM).child(title))
         .when(entries.is_empty(), |list| {

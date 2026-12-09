@@ -2,6 +2,7 @@
 //! The Daily tab shows it too.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// What the status panel's Next button does.
@@ -219,7 +220,7 @@ fn status_look(shown: &PuzzleBoard, player: Color) -> (Tone, Icon, String) {
 /// The finished puzzle's rating and themes.
 fn puzzle_facts(puzzle: &Puzzle, themes: &[Theme], palette: &Palette) -> Div {
     v_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .text_size(font::BODY)
         .child(
             h_flex()

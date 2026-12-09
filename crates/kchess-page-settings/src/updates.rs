@@ -4,6 +4,7 @@
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::Settings;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use super::SettingsPage;
@@ -96,7 +97,7 @@ pub fn link(id: &'static str, label: &'static str, palette: &Palette) -> Statefu
         .items_center()
         // A 24 px target, as every control's.
         .min_h(px(24.))
-        .gap(px(2.))
+        .gap(space::XXS)
         .text_size(font::SMALL)
         .text_color(palette.text_muted)
         .cursor_pointer()

@@ -7,6 +7,7 @@ use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 
@@ -351,7 +352,7 @@ fn installed(handle: &Entity<PuzzleDb>, line: String, palette: &Palette) -> AnyE
         .gap(space::S)
         .child(
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .text_size(font::LARGE)
                 .child(
                     icon("circle-check")

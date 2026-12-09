@@ -21,7 +21,6 @@ use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::space;
-use kchess_ui::type_scale;
 
 use crate::assets::icon;
 use crate::theme::Palette;

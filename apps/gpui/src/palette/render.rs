@@ -6,7 +6,6 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::space;
-use kchess_ui::type_scale;
 
 use super::command::Command;
 use super::view::CommandPalette;
@@ -32,9 +31,9 @@ impl Render for CommandPalette {
                 .map(|(at_group, group)| {
                     let heading = group.label.map(|label| {
                         div()
-                            .px(px(12.))
-                            .pt(px(6.))
-                            .pb(px(4.))
+                            .px(space::M)
+                            .pt(space::S_NUDGE)
+                            .pb(space::XS)
                             .text_size(font::CAPTION)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.text_muted)

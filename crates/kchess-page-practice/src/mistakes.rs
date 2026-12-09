@@ -3,6 +3,7 @@
 //! it back in ten minutes), and the games they come from.
 
 use kchess_contracts::calls;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 use std::time::Duration;
@@ -685,8 +686,8 @@ impl Mistakes {
                 h_flex()
                     .flex_wrap()
                     .justify_end()
-                    .gap_x(px(8.))
-                    .gap_y(px(2.))
+                    .gap_x(space::S)
+                    .gap_y(space::XXS)
                     .text_size(font::SMALL)
                     .font_weight(FontWeight::MEDIUM)
                     .children(judgment_counts(&items).into_iter().map(|(judgment, text)| {

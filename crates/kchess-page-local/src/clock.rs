@@ -1,6 +1,7 @@
 //! The Over the board page's chess clock: its two faces, presses, pauses and their history.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 impl LocalPage {
@@ -193,7 +194,7 @@ impl LocalPage {
         });
         let content = v_flex()
             .items_center()
-            .gap(px(12.))
+            .gap(space::M)
             .child(
                 div()
                     .text_size(font::LARGE)
@@ -299,7 +300,7 @@ impl LocalPage {
         let [top_minutes, bottom_minutes, increment] = &self.clock_inputs;
         let number = |input: &Entity<InputState>, name: &'static str, unit: &'static str| {
             h_flex()
-                .gap(px(6.))
+                .gap(space::S_NUDGE)
                 .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child(

@@ -8,6 +8,7 @@ use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource};
 use kchess_ui::icon;
 use kchess_ui::name_dialog::NameDialog;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_board::widgets;
 use kchess_ui_data::game_db::{GameDbHandle, total_bytes};
@@ -165,21 +166,24 @@ impl Render for ManageDatabases {
             .into_iter()
             .enumerate()
             .map(|(index, info)| row(index, info, busy, &palette));
-        v_flex().gap(px(4.)).child(v_flex().children(rows)).child(
-            h_flex()
-                .id("manage-total")
-                .test_support()
-                .aria_label(format!("Total {}", widgets::format_bytes(total as f64)))
-                .pt(px(8.))
-                .justify_between()
-                .text_size(font::BODY)
-                .child(div().text_color(palette.text_muted).child("Total"))
-                .child(
-                    div()
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(widgets::format_bytes(total as f64)),
-                ),
-        )
+        v_flex()
+            .gap(space::XS)
+            .child(v_flex().children(rows))
+            .child(
+                h_flex()
+                    .id("manage-total")
+                    .test_support()
+                    .aria_label(format!("Total {}", widgets::format_bytes(total as f64)))
+                    .pt(space::S)
+                    .justify_between()
+                    .text_size(font::BODY)
+                    .child(div().text_color(palette.text_muted).child("Total"))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(widgets::format_bytes(total as f64)),
+                    ),
+            )
     }
 }
 

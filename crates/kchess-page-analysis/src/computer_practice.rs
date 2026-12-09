@@ -4,6 +4,7 @@
 //! it asks for (`bestLine`), adds both sides' moves to the tree as a line from the position
 //! practice started in, and shows the rating on the board and in the card above the moves.
 
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::time::Instant;
 
@@ -401,7 +402,7 @@ impl AnalysisPage {
         Some(
             h_flex()
                 .flex_wrap()
-                .gap(px(4.))
+                .gap(space::XS)
                 .text_size(font::BODY)
                 .child(
                     div()

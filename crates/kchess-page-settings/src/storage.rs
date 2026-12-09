@@ -13,6 +13,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use super::SettingsPage;
@@ -147,7 +148,7 @@ fn kept_list(headline: String, kept: Vec<(u64, (Kind, DownloadRow))>, palette: &
                 .id("storage-total")
                 .test_support()
                 .aria_label(headline.clone())
-                .pb(px(4.))
+                .pb(space::XS)
                 .text_size(font::HEADING)
                 .font_weight(FontWeight::MEDIUM)
                 .child(headline),

@@ -1,7 +1,6 @@
 //! Pill tabs and pill choices.
 
 use super::*;
-use crate::type_scale;
 
 /// A setting's choices: pills as wide as their labels, at the row's right edge.
 pub fn setting_pills(
@@ -188,14 +187,14 @@ const PILL_HEIGHT: Pixels = px(26.);
 const PILL_PADDING: Pixels = px(12.);
 const PILL_INNER_GAP: Pixels = px(8.);
 const PILL_ICON: Pixels = px(18.);
-const PILL_TEXT: Pixels = type_scale::HEADLINE;
+const PILL_TEXT: Pixels = crate::theme::font::LARGE;
 /// A segment's side padding, the gap between its parts, its icon and its text: smaller than a
 /// tab's, so a panel's five lengths or two modes with icons share one row of a 300 px panel.
 const SEGMENT_PADDING: Pixels = px(8.);
 const SEGMENT_INNER_GAP: Pixels = px(6.);
 const SEGMENT_ICON: Pixels = px(16.);
-const SEGMENT_TEXT: Pixels = type_scale::BODY;
-const BADGE_TEXT: Pixels = type_scale::CAPTION;
+const SEGMENT_TEXT: Pixels = crate::theme::font::BODY;
+const BADGE_TEXT: Pixels = crate::theme::font::CAPTION;
 const BADGE_PADDING: Pixels = px(4.);
 
 /// Which of a bar's pills go on each of its rows: as many in order as fit at their labels'

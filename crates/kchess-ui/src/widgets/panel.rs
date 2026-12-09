@@ -1,6 +1,7 @@
 //! The side panel's building blocks: headings, hints, cards, columns and empty states.
 
 use super::*;
+use crate::space;
 use crate::theme::font;
 
 /// The panel beside a board.
@@ -87,7 +88,7 @@ pub fn retry_line(
 ) -> Div {
     h_flex()
         .flex_wrap()
-        .gap(px(8.))
+        .gap(space::S)
         .text_size(font::BODY)
         .text_color(color)
         .child(message.into())
@@ -125,7 +126,7 @@ pub fn loaded_list<T>(
 /// Something loading: the turning spinner and a muted line ("Loading…"), as a hint reads.
 pub fn loading(text: impl Into<SharedString>, palette: &Palette) -> Div {
     h_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .text_size(font::SMALL)
         .line_height(relative(1.5))
         .text_color(palette.text_muted)
@@ -390,7 +391,7 @@ pub fn chat_log(
         .id(id)
         .h(height)
         .overflow_y_scroll()
-        .gap(px(4.))
+        .gap(space::XS)
         .text_size(font::BODY)
         .when(rows.is_empty(), |log| {
             log.child(hint("No messages", palette))

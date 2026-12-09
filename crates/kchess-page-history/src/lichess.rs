@@ -15,6 +15,7 @@ use kchess_contracts::types::{
     GamePageQuery, GameResultFilter, Keyed, LichessGame, ReviewSide, ReviewSummary,
 };
 use kchess_domain::variant::Setup;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 use serde_json::Number;
@@ -493,7 +494,7 @@ impl HistoryPage {
                     .child(kchess_ui_board::game_rows::badge(outcome, None, palette))
                     .child(
                         h_flex()
-                            .gap(px(4.))
+                            .gap(space::XS)
                             .text_size(font::LARGE)
                             .child(div().font_weight(FontWeight::MEDIUM).child(account))
                             .child("vs")
@@ -696,9 +697,9 @@ impl HistoryPage {
             .into_any_element()
         } else {
             let head = h_flex()
-                .px(px(14.))
-                .pb(px(8.))
-                .gap(px(12.))
+                .px(space::M)
+                .pb(space::S)
+                .gap(space::M)
                 .text_size(font::CAPTION)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.text_muted)

@@ -7,6 +7,7 @@ use crate::prefs::ViewPreference;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, Position};
 use kchess_contracts::types::{AnalysisReason, AnalysisRequest, EngineLine, LichessEngineChoice};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 
@@ -556,7 +557,7 @@ impl AnalysisPage {
                 .into_any_element(),
         };
         h_flex()
-            .gap(px(4.))
+            .gap(space::XS)
             .text_size(font::SMALL)
             .text_color(palette.text_muted)
             .child(icon("cloud").size(px(12.)))
@@ -702,7 +703,7 @@ fn arrows_switch(page: WeakEntity<AnalysisPage>, arrows: bool, engine_on: bool) 
 /// No engine yet: a link to set up Stockfish.
 fn setup_stockfish(palette: &Palette) -> AnyElement {
     h_flex()
-        .gap(px(4.))
+        .gap(space::XS)
         .text_size(font::SMALL)
         .text_color(palette.text_muted)
         .child(

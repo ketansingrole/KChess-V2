@@ -8,6 +8,7 @@ use gpui_kit::component::select::Select;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use super::{STUDY_BAR, StudyBar};
@@ -138,7 +139,7 @@ impl StudyBar {
             )
             .child(
                 h_flex()
-                    .gap(px(4.))
+                    .gap(space::XS)
                     .text_size(font::SMALL)
                     .text_color(if error.is_some() {
                         palette.error

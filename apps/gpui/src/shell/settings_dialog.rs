@@ -7,7 +7,6 @@ use gpui_kit::component::sidebar::{SidebarItem as _, SidebarMenu};
 use gpui_kit::component::{ActiveTheme as _, Collapsible as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_ui::space;
-use kchess_ui::type_scale;
 
 use super::{NavBlock, TOPBAR_HEIGHT, Workspace, nav_item, page_style};
 use crate::assets::icon;

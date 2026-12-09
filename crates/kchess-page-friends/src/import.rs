@@ -1,4 +1,5 @@
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 pub(crate) struct ImportDialog {
@@ -156,7 +157,7 @@ impl ImportDialog {
             })
             .child(
                 h_flex()
-                    .gap(px(4.))
+                    .gap(space::XS)
                     .text_size(font::SMALL)
                     .text_color(palette.text_muted)
                     .child(format!("{already} already added"))

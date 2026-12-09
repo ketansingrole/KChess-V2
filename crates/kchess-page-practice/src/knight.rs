@@ -2,6 +2,7 @@
 //! shortest path is worked out by the rules and told up front; a timed run keeps a best per
 //! difficulty and length, untimed practice none.
 
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::time::Duration;
 
@@ -517,7 +518,7 @@ impl KnightPaths {
                 h_flex()
                     .items_baseline()
                     .justify_between()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .text_size(font::HEADING)
                     .child(
                         div()

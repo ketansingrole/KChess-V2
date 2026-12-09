@@ -10,7 +10,6 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::Settings;
 use kchess_ui::space;
-use kchess_ui::type_scale;
 
 use super::{Phase, Updates, UpdatesHandle};
 use crate::assets::icon;
@@ -274,7 +273,7 @@ pub(crate) fn card(about: Div, settings: &Settings, palette: &Palette, cx: &App)
         .children(target_block)
         .children(updates.error.clone().map(|error| {
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .text_size(font::BODY)
                 .text_color(palette.error)
                 .child(icon("circle-alert").size(px(14.)))
@@ -440,7 +439,7 @@ fn target_block(updates: &Updates, version: String, palette: &Palette) -> Div {
         .border_color(palette.border)
         .child(
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .text_size(font::BODY)
                 .child(widgets::badge(
                     updates.current.clone(),
@@ -452,7 +451,7 @@ fn target_block(updates: &Updates, version: String, palette: &Palette) -> Div {
         )
         .child(
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .children(updates.released.as_ref().and_then(|date| {

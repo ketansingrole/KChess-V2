@@ -18,6 +18,7 @@
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use kchess_ui::{dates, theme};
@@ -253,7 +254,7 @@ fn about(
         }))
         .children(detail.map(|detail| {
             div()
-                .mt(px(2.))
+                .mt(space::XXS)
                 .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child(detail)

@@ -11,7 +11,6 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::space;
-use kchess_ui::type_scale;
 use std::time::Duration;
 
 use crate::assets::icon;
@@ -845,7 +844,7 @@ impl Workspace {
                 bar.child(
                     h_flex()
                         .id("offline")
-                        .gap(px(4.))
+                        .gap(space::XS)
                         .text_size(font::LARGE)
                         .text_color(cx.theme().muted_foreground)
                         .tooltip(|window, cx| {
@@ -862,7 +861,7 @@ impl Workspace {
             .when(working(cx), |bar| {
                 bar.child(
                     h_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .text_size(font::LARGE)
                         .text_color(cx.theme().muted_foreground)
                         .child(crate::widgets::spinner(px(16.)))

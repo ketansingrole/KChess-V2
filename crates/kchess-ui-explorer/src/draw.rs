@@ -2,6 +2,7 @@
 //! boards, and the games from the position.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// What every tile of the moves' grid shares: the position, its games and the tiles' width.
@@ -102,7 +103,7 @@ impl PositionExplorer {
         let toggle =
             |id: SharedString, label: String, on: bool| widgets::toggle_button(id, label, on);
         v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .text_size(font::SMALL)
             .when(
                 !matches!(
@@ -699,7 +700,7 @@ impl PositionExplorer {
         let fetched = crate::dates::local_format(result.saved.fetched_at as f64, "%b %-d, %Y");
         let empty = result.saved.moves.is_empty();
         v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .text_size(font::BODY)
             .child(
                 h_flex()
@@ -751,7 +752,7 @@ impl PositionExplorer {
     fn render_lookup_bar(&self, prefs: &Prefs, disabled: bool, cx: &mut Context<Self>) -> Div {
         h_flex()
             .flex_wrap()
-            .gap(px(12.))
+            .gap(space::M)
             .text_size(font::BODY)
             .child(
                 Button::new("explorer-lookup")
@@ -803,7 +804,7 @@ impl PositionExplorer {
             return h_flex()
                 .id("explorer-signed-out")
                 .flex_wrap()
-                .gap(px(8.))
+                .gap(space::S)
                 .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child("No Lichess account connected")

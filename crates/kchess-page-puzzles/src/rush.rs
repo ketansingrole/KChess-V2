@@ -4,6 +4,7 @@
 
 use crate::loading::{Epoch, Turn};
 use kchess_contracts::calls;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -566,7 +567,7 @@ impl PuzzleRush {
                     // Saved by KChess under its config's variant; any other word is shown as is.
                     let standard = RushVariant::from_key(variant) == Some(RushVariant::Standard);
                     h_flex()
-                        .py(px(4.))
+                        .py(space::XS)
                         .text_size(font::BODY)
                         .border_t_1()
                         .border_color(palette.border)

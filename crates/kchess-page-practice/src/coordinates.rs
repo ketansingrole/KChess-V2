@@ -5,6 +5,7 @@
 
 use crate::loading::Epoch;
 use crate::prefs::{ViewPreference, ViewPreferences};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::time::Duration;
 
@@ -1010,7 +1011,7 @@ impl Coordinates {
                         .gap(space::XS)
                         .child(
                             h_flex()
-                                .gap(px(4.))
+                                .gap(space::XS)
                                 .text_size(font::LARGE)
                                 .child(format!("Average as {name}:"))
                                 .child(

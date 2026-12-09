@@ -3,6 +3,7 @@
 //! one few games played, and one that scored well below the move most played instead. A listed
 //! move opens on the analysis board.
 
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::collections::HashMap;
 
@@ -467,7 +468,7 @@ pub(crate) fn line_row(
         .pressable(palette)
         .child(
             h_flex()
-                .gap(px(4.))
+                .gap(space::XS)
                 .text_size(font::BODY)
                 .when(!lead.is_empty(), |row| row.child(lead))
                 .child(div().font_weight(FontWeight::SEMIBOLD).child(played)),

@@ -2,6 +2,7 @@
 //! walk or solve, against scripted replies or Stockfish. A finished chapter is saved as a
 //! `lesson` run.
 
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::time::Duration;
 
@@ -902,7 +903,7 @@ impl Lesson {
             )
             .child(
                 v_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .text_size(font::LARGE)
                     .line_height(relative(1.5))
                     .children(

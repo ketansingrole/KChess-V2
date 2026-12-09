@@ -4,6 +4,7 @@
 use super::*;
 use kchess_contracts::check::LichessId;
 use kchess_contracts::types::UploadedGame;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// A list read from Lichess as the active account: the games once read, or why they are not.
@@ -290,7 +291,7 @@ impl HistoryPage {
             .read(cx)
             .active(cx)
             .unwrap_or_default();
-        let card = widgets::card(palette).gap(px(8.));
+        let card = widgets::card(palette).gap(space::S);
         let note =
             |text: String, color: Hsla| div().text_size(font::BODY).text_color(color).child(text);
         if !crate::network::online(cx) {

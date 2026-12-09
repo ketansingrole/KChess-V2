@@ -3,6 +3,7 @@
 
 use kchess_contracts::types::{ReviewCurrent, ReviewSource, StoredReview};
 use kchess_domain::review::{Classification, GameAnalysis, PhaseAccuracy};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::collections::HashMap;
 
@@ -195,7 +196,7 @@ impl AnalysisPage {
         };
         Some(
             v_flex()
-                .gap(px(6.))
+                .gap(space::S_NUDGE)
                 .children(reason.map(|reason| div().text_size(font::BODY).child(reason)))
                 .children(crate::ai::explain_block(
                     "review",
@@ -387,7 +388,7 @@ fn progress_row(current: &ReviewCurrent, palette: &Palette) -> Div {
     let done = current.done as f64;
     let total = (current.total as f64).max(1.);
     h_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .text_size(font::CAPTION)
         .text_color(palette.text_muted)
         .child("Reviewing…")

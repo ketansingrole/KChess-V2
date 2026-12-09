@@ -12,6 +12,7 @@ use kchess_contracts::check::{DatabaseId, PlayerName};
 use kchess_contracts::types::{GameDbPlayerReport, GameDbRecord, GameDbRow, GameDbSideReport};
 use kchess_ui::chart::{ChartPoint, LineChart};
 use kchess_ui::icon;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use crate::DatabasePage;
@@ -183,7 +184,7 @@ impl PlayerReport {
                 .id((id, index))
                 .test_support()
                 .aria_label(said)
-                .gap(px(8.))
+                .gap(space::S)
                 .text_size(font::SMALL)
                 .child(
                     div()

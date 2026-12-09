@@ -11,6 +11,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::LibraryId;
 use kchess_contracts::types::{Drill, Judgment, Named};
 use kchess_domain::variant::Variant;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use shakmaty::{Color, Square};
 
@@ -379,8 +380,8 @@ impl AnalysisPage {
         named.then(|| {
             h_flex()
                 .flex_wrap()
-                .gap_x(px(16.))
-                .gap_y(px(4.))
+                .gap_x(space::L)
+                .gap_y(space::XS)
                 .text_size(font::BODY)
                 .children([Color::White, Color::Black].map(|color| {
                     h_flex()
@@ -426,7 +427,7 @@ impl AnalysisPage {
             };
             h_flex()
                 .flex_wrap()
-                .gap(px(4.))
+                .gap(space::XS)
                 .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child(format!("{mover} played"))

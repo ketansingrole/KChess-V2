@@ -7,7 +7,6 @@ use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::{CustomThemeReport, Library, Settings};
 use kchess_ui::space;
-use kchess_ui::type_scale;
 
 use crate::core::AppCore;
 use kchess_contracts::{CoreError, calls};

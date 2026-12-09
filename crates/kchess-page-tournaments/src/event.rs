@@ -9,6 +9,7 @@ use kchess_contracts::types::{
     TournamentDetail, TournamentFeatured, TournamentPlayer, TournamentStatus, TournamentSystem,
 };
 use kchess_domain::training::clock::format_clock;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_nav::link::{Link, follow};
 use serde_json::Number;
@@ -673,7 +674,7 @@ fn totals(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
             .children(rows.into_iter().map(|(label, value)| {
                 h_flex()
                     .justify_between()
-                    .py(px(4.))
+                    .py(space::XS)
                     .text_size(font::BODY)
                     .child(div().text_color(palette.text_muted).child(label))
                     .child(value)
@@ -690,7 +691,7 @@ fn verdicts(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
         .filter(|list| !list.is_empty())
         .map(|list| {
             v_flex()
-                .gap(px(4.))
+                .gap(space::XS)
                 .text_size(font::BODY)
                 .children(list.iter().map(|entry| {
                     let ok = entry.verdict == "ok";

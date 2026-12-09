@@ -5,7 +5,6 @@ use crate::theme::font;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use kchess_ui::space;
-use kchess_ui::type_scale;
 
 use crate::theme::Palette;
 
@@ -165,7 +164,7 @@ fn list(palette: &Palette, height: Pixels, cx: &App) -> impl IntoElement {
                 .children(rows.into_iter().map(|(action, keys)| {
                     h_flex()
                         .justify_between()
-                        .gap(px(12.))
+                        .gap(space::M)
                         .text_size(font::BODY)
                         .child(action)
                         .child(crate::palette::kbd(&keys, palette))

@@ -19,6 +19,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 // The app's services, the design system and the board, under the names this page's modules use.
@@ -1026,7 +1027,7 @@ fn form_field(label: &str, hint: Option<String>, control: AnyElement, palette: &
         .gap(space::S)
         .child(
             h_flex()
-                .gap(px(4.))
+                .gap(space::XS)
                 .text_size(font::LARGE)
                 .font_weight(FontWeight::MEDIUM)
                 .child(label.to_string())

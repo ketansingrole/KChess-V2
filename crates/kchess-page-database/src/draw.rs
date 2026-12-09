@@ -19,6 +19,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource, GameDbResult};
 use kchess_ui::icon;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_data::game_db_list;
 
@@ -412,7 +413,7 @@ impl DatabasePage {
     ) -> Option<impl IntoElement + use<>> {
         self.position.clone().map(|fen| {
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .child(icon("crosshair").size(px(14.)))

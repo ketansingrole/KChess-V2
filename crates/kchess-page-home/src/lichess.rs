@@ -16,6 +16,7 @@ use kchess_contracts::types::{
     RatingSeries, UserPerf,
 };
 use kchess_contracts::{CoreError, calls};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use crate::core::AppCore;
@@ -403,8 +404,8 @@ impl LichessActivity {
         let account_line = h_flex()
             .flex_wrap()
             .items_baseline()
-            .gap_x(px(10.))
-            .gap_y(px(2.))
+            .gap_x(space::M_NUDGE)
+            .gap_y(space::XXS)
             .text_size(font::BODY)
             .text_color(palette.text_muted)
             .child(format!("@{}", self.handle()))
@@ -427,7 +428,7 @@ impl LichessActivity {
             .child(
                 v_flex()
                     .min_w_0()
-                    .gap(px(2.))
+                    .gap(space::XXS)
                     .child(widgets::heading(self.source.heading(), palette).text_size(font::TITLE))
                     .child(account_line),
             )
@@ -565,7 +566,7 @@ impl LichessActivity {
                 div()
                     .id("home-lichess-error")
                     .test_support()
-                    .py(px(24.))
+                    .py(space::XXL)
                     .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error)

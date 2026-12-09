@@ -3,6 +3,7 @@
 //! words, and the phrases that stood for another move.
 
 use kchess_contracts::calls;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::collections::HashMap;
 
@@ -429,7 +430,7 @@ fn weak_words_column(entries: &[Entry], palette: &Palette) -> Div {
                 .gap(space::XXS)
                 .child(
                     h_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .text_size(font::BODY)
                         .child(
                             div()
@@ -477,7 +478,7 @@ fn heard_meant_column(entries: &[Entry], palette: &Palette) -> Div {
         })
         .children(pairs.into_iter().map(|(heard, meant, count)| {
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .text_size(font::BODY)
                 .child(
                     div()

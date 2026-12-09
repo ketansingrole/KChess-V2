@@ -7,6 +7,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, Username};
 use kchess_contracts::types::{ChallengeColor, GameLinks, OnlineOptions, Reply};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_app::loading::Loading;
 
@@ -131,7 +132,7 @@ impl OnlinePage {
                     let copied = url.clone();
                     card = card.child(
                         h_flex()
-                            .gap(px(8.))
+                            .gap(space::S)
                             .text_size(font::BODY)
                             .child(
                                 div()

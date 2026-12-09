@@ -8,6 +8,7 @@ use kchess_contracts::types::{Crosstable, Named, TvPastGame, WatchFrame, WatchPh
 use kchess_domain::perf::Speed;
 use kchess_domain::training::clock::format_clock;
 use kchess_domain::variant::{Setup, Variant};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 use std::collections::BTreeMap;
@@ -483,7 +484,7 @@ impl Live {
                 let line = |side: Color, slot: usize| {
                     h_flex()
                         .justify_between()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .text_size(font::SMALL)
                         .child(
                             kchess_ui_data::player_search::player_link(

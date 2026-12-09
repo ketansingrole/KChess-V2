@@ -15,6 +15,7 @@ use kchess_contracts::types::{
     Puzzle, PuzzleActivityEntry, PuzzleAttempt, PuzzleProgress, PuzzleProgressQuery,
     PuzzleWrongMove, Reply,
 };
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 
@@ -517,9 +518,9 @@ impl PuzzleHistory {
         let compact = compact(self.area.size().width);
         let head = (!compact).then(|| {
             h_flex()
-                .px(px(12.))
-                .pb(px(8.))
-                .gap(px(12.))
+                .px(space::M)
+                .pb(space::S)
+                .gap(space::M)
                 .text_size(font::CAPTION)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(muted)
@@ -664,7 +665,7 @@ impl PuzzleHistory {
                 .filter(|_| has_account)
                 .map(|error| {
                     div()
-                        .mb(px(8.))
+                        .mb(space::S)
                         .text_size(font::BODY)
                         .text_color(palette.error)
                         .child(error)

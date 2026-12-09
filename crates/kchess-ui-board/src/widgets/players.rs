@@ -1,6 +1,7 @@
 //! The player line above and below a board: names, avatars, clocks and material.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// What the move box's row under a board takes in the board's column: the gap and its line.
@@ -136,7 +137,7 @@ pub fn material(fen: &str, white: bool, set: &str, palette: &Palette) -> Option<
     Some(
         h_flex()
             .flex_none()
-            .gap(px(4.))
+            .gap(space::XS)
             .text_size(font::SMALL)
             .font_weight(FontWeight::MEDIUM)
             .text_color(palette.toned)

@@ -12,7 +12,6 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{NotificationEntry, NotificationLink};
 use kchess_ui::space;
-use kchess_ui::type_scale;
 
 use crate::assets::icon;
 use crate::pages::Page;
@@ -231,9 +230,9 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
         }
         list = list.child(
             div()
-                .px(px(8.))
-                .pt(px(8.))
-                .pb(px(2.))
+                .px(space::S)
+                .pt(space::S)
+                .pb(space::XXS)
                 .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .child(heading),

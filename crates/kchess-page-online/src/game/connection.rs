@@ -1,6 +1,7 @@
 //! The game's connection: its quality, the panels a hover shows, and what helps when it is lost.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// The game's connection is gone for good: what happened, and the one action that helps. Asked
@@ -109,7 +110,7 @@ fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
     v_flex()
         .id("own-connection-panel")
         .w(px(240.))
-        .gap(px(8.))
+        .gap(space::S)
         .text_size(font::SMALL)
         .aria_label("Your connection")
         .child(
@@ -230,7 +231,7 @@ fn opponent_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
     v_flex()
         .id("opponent-connection-panel")
         .w(px(220.))
-        .gap(px(8.))
+        .gap(space::S)
         .text_size(font::SMALL)
         .aria_label(format!("{name}'s connection"))
         .child(div().font_weight(FontWeight::MEDIUM).child(name))
@@ -300,7 +301,7 @@ pub(super) fn connection(
         .open_delay(std::time::Duration::from_millis(200))
         .trigger(
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .text_size(font::SMALL)
                 .font_weight(FontWeight::NORMAL)
                 .text_color(color)

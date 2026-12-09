@@ -2,6 +2,7 @@
 
 use super::*;
 use kchess_contracts::types::FEATURED_CHANNEL;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 impl WatchPage {
@@ -38,7 +39,7 @@ impl WatchPage {
             .child(header)
             .children(failed.map(|error| {
                 div()
-                    .px(px(8.))
+                    .px(space::S)
                     .text_size(font::SMALL)
                     .text_color(palette.error)
                     .child(error)
@@ -120,7 +121,7 @@ impl WatchPage {
             .child(header)
             .children(self.presence_error.clone().map(|error| {
                 div()
-                    .px(px(8.))
+                    .px(space::S)
                     .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(format!("Could not refresh followed players: {error}"))
@@ -129,7 +130,7 @@ impl WatchPage {
                 div()
                     .id("watch-following-error")
                     .test_support()
-                    .px(px(8.))
+                    .px(space::S)
                     .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error)

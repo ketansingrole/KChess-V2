@@ -9,6 +9,7 @@ use kchess_contracts::types::{
     ChatLine, FEATURED_CHANNEL, GameStatus, GamesUpdate, LiveGame, LiveStreamer, Named, Simul,
 };
 use kchess_domain::watch_chat::{self, WatchChat};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_app::loading::Loading;
 use kchess_ui_app::log::ResultExt as _;
@@ -721,7 +722,7 @@ impl WatchPage {
             .child(header)
             .children(load.error().cloned().map(|error| {
                 div()
-                    .px(px(8.))
+                    .px(space::S)
                     .text_size(font::SMALL)
                     .text_color(palette.error)
                     .child(error)

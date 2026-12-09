@@ -1,4 +1,5 @@
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 impl OpeningsPage {
@@ -280,7 +281,7 @@ impl OpeningsPage {
             .when(total > LIMIT, |card| {
                 card.child(
                     div()
-                        .mt(px(8.))
+                        .mt(space::S)
                         .text_size(font::SMALL)
                         .text_color(palette.text_muted)
                         .child(format!("{LIMIT} of {total} openings")),
@@ -465,8 +466,8 @@ impl OpeningsPage {
         let figurine = crate::notation::figurine(cx);
         h_flex()
             .flex_wrap()
-            .gap_x(px(8.))
-            .gap_y(px(2.))
+            .gap_x(space::S)
+            .gap_y(space::XXS)
             .text_size(font::LARGE)
             .children(steps.iter().enumerate().map(|(index, (_, san, _))| {
                 let upto = line[..=index].to_vec();
@@ -544,7 +545,7 @@ impl OpeningsPage {
                 })
                 .child(
                     h_flex()
-                        .gap(px(4.))
+                        .gap(space::XS)
                         .text_size(font::SMALL)
                         .text_color(palette.text_muted)
                         .child("Excerpt from")
@@ -585,7 +586,7 @@ impl OpeningsPage {
             .gap(space::XS)
             .child(
                 h_flex()
-                    .gap(px(4.))
+                    .gap(space::XS)
                     .text_size(font::SMALL)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.text_muted)
@@ -681,7 +682,7 @@ fn detail_actions(
 
 fn section_title(title: &'static str, palette: &Palette) -> Div {
     div()
-        .mb(px(8.))
+        .mb(space::S)
         .text_size(font::LARGE)
         .font_weight(FontWeight::MEDIUM)
         .text_color(palette.highlighted)

@@ -1,6 +1,7 @@
 //! The Train tab drawn: its choices, the board or what stands in for it, and the status panel.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 impl PuzzlesPage {
@@ -204,7 +205,7 @@ impl PuzzlesPage {
                 .aria_label(SharedString::from(format!(
                     "Replaying {theme} mistakes{left}"
                 )))
-                .gap(px(8.))
+                .gap(space::S)
                 .text_size(font::BODY)
                 .child(icon("rotate-ccw").size(px(14.)).text_color(palette.primary))
                 .child(
@@ -241,8 +242,8 @@ impl PuzzlesPage {
         let day_streak = f64::from(self.progress.day_streak);
         let mut line = h_flex()
             .flex_wrap()
-            .gap_x(px(12.))
-            .gap_y(px(4.))
+            .gap_x(space::M)
+            .gap_y(space::XS)
             .text_size(font::BODY)
             .text_color(palette.text_muted);
         for (value, label, tone, always) in parts {

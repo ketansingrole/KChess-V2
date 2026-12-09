@@ -10,6 +10,7 @@
 )]
 
 use kchess_hack as _;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use kchess_contracts::calls;
@@ -634,7 +635,7 @@ impl FriendsPage {
                     )
                     .child(
                         h_flex()
-                            .gap(px(8.))
+                            .gap(space::S)
                             .text_size(font::SMALL)
                             .text_color(palette.text_muted)
                             .child(div().size(px(7.)).rounded_full().bg(dot))
@@ -869,7 +870,7 @@ impl FriendsPage {
             .gap(space::S)
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child(format!(
@@ -890,9 +891,9 @@ impl FriendsPage {
                     .p_0()
                     .child(
                         h_flex()
-                            .gap(px(12.))
-                            .px(px(12.))
-                            .py(px(8.))
+                            .gap(space::M)
+                            .px(space::M)
+                            .py(space::S)
                             .text_size(font::SMALL)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.text_muted)

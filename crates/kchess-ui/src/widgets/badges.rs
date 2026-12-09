@@ -2,6 +2,7 @@
 //! writes them, and figures of one width.
 
 use super::*;
+use crate::space;
 use crate::theme::font;
 
 /// A notification with one action (Undo, Open) that closes it when used.
@@ -177,8 +178,8 @@ pub fn result_row(
         (loss, palette.loss),
     ];
     v_flex()
-        .gap(px(4.))
-        .py(px(4.))
+        .gap(space::XS)
+        .py(space::XS)
         .text_size(font::BODY)
         .child(
             h_flex()

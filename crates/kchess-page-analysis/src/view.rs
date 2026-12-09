@@ -4,6 +4,7 @@
 use super::position::{game_over, result_of};
 use super::*;
 use crate::prefs::ViewPreference;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_nav::link::{Link, follow};
 
@@ -63,7 +64,7 @@ impl AnalysisPage {
     fn render_moves(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         if self.root.children.is_empty() {
             return div()
-                .p(px(16.))
+                .p(space::L)
                 .text_size(font::BODY)
                 .text_center()
                 .text_color(palette.text_muted)
@@ -478,8 +479,8 @@ impl AnalysisPage {
     ) -> AnyElement {
         let note = |text: &'static str| {
             div()
-                .px(px(8.))
-                .py(px(24.))
+                .px(space::S)
+                .py(space::XXL)
                 .text_size(font::BODY)
                 .text_center()
                 .text_color(palette.text_muted)
@@ -514,8 +515,8 @@ impl AnalysisPage {
             Some(
                 div()
                     .flex_1()
-                    .px(px(8.))
-                    .py(px(24.))
+                    .px(space::S)
+                    .py(space::XXL)
                     .text_size(font::BODY)
                     .text_center()
                     .text_color(palette.text_muted)

@@ -14,6 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{BroadcastSection, BroadcastSummary};
 use kchess_ui::icon;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_nav::play_layout::side_padding;
 
@@ -269,7 +270,7 @@ impl WatchPage {
                     .child(
                         h_flex()
                             .justify_between()
-                            .gap(px(8.))
+                            .gap(space::S)
                             .text_size(font::SMALL)
                             .text_color(palette.text_muted)
                             .child(

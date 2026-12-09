@@ -2,6 +2,7 @@
 //! panel beside it.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 impl ComputerPage {
@@ -214,7 +215,7 @@ impl ComputerPage {
         let setup_label = crate::game::setup_label(self.game.setup());
         h_flex()
             .flex_wrap()
-            .gap(px(8.))
+            .gap(space::S)
             .text_size(font::SMALL)
             .text_color(palette.text_muted)
             .children(setup_label.map(|label| div().font_weight(FontWeight::MEDIUM).child(label)))

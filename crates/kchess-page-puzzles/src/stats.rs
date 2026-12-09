@@ -14,6 +14,7 @@ use kchess_contracts::check::{Days, Username};
 use kchess_contracts::types::{
     LichessUser, PuzzleDashboard, RatingSeries, Reply, StormDashboard, StormHighs,
 };
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 
@@ -428,7 +429,7 @@ fn storm_days(days: &[kchess_contracts::types::StormDay], palette: &Palette) -> 
             .text_size(font::BODY)
             .child(
                 h_flex()
-                    .pb(px(6.))
+                    .pb(space::S_NUDGE)
                     .text_size(font::CAPTION)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.text_muted)
@@ -741,7 +742,7 @@ impl PuzzleStats {
                 .text_size(font::BODY)
                 .child(
                     h_flex()
-                        .pb(px(6.))
+                        .pb(space::S_NUDGE)
                         .text_size(font::CAPTION)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.text_muted)

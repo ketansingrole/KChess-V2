@@ -14,6 +14,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::icon;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_nav::page::Page;
 use shakmaty::Color;
@@ -368,7 +369,7 @@ pub(super) fn help_popover(drills_opening: bool) -> Popover {
         .content(move |_, _, _| {
             div()
                 .max_w(px(288.))
-                .p(px(12.))
+                .p(space::M)
                 .text_size(font::LARGE)
                 .child(how)
         })

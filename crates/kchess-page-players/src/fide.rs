@@ -5,6 +5,7 @@
 use super::*;
 use kchess_contracts::check::FideId;
 use kchess_contracts::types::{FidePlayer, FideRatingHistory, FideRatingPoint, RatingSeries};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// FIDE's ratings as the chart draws a rating history: a line per time control, each rating from
@@ -211,7 +212,7 @@ impl PlayersPage {
                     .gap(space::XXS)
                     .child(
                         h_flex()
-                            .gap(px(8.))
+                            .gap(space::S)
                             .text_size(font::TITLE)
                             .font_weight(FontWeight::MEDIUM)
                             .children(
