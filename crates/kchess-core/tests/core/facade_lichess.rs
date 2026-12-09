@@ -410,12 +410,6 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
             true,
         ),
         (
-            "accountEmail",
-            vec![json!("Alice")],
-            vec!["GET /api/account/email"],
-            true,
-        ),
-        (
             "accountKid",
             vec![json!("Alice")],
             vec!["GET /api/account/kid"],

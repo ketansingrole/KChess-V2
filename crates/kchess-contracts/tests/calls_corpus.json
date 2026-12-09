@@ -7,13 +7,6 @@
     "answer": null
   },
   {
-    "method": "accountEmail",
-    "args": [
-      "Alice"
-    ],
-    "answer": ""
-  },
-  {
     "method": "accountKid",
     "args": [
       "Alice"

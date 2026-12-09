@@ -212,7 +212,6 @@ fn open(
             Ok(players.chesscom.lock().expect("the players").clone())
         })
         .answer::<calls::LoginChecks>(Vec::new())
-        .answer::<calls::AccountEmail>(Reply::NeedsReconnect)
         .answer::<calls::AccountKid>(Reply::NeedsReconnect)
         .on::<calls::GamePage>(move |call| Ok(paged.page(call.query)))
         .on::<calls::ReviewSummaries>(|call| {
