@@ -1049,13 +1049,13 @@ fn no_recent_games(palette: &Palette) -> Div {
     widgets::card(palette)
         .flex_1()
         .min_w_0()
-        .gap(px(4.))
+        .gap(space::XS)
         .child(widgets::heading("Recent games", palette))
         .child(
             v_flex()
                 .flex_1()
                 .justify_center()
-                .py(px(24.))
+                .py(space::XXL)
                 .child(widgets::empty_state(
                     icon("history"),
                     "No games yet",

@@ -1,6 +1,7 @@
 //! The player line above and below a board: names, avatars, clocks and material.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;

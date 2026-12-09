@@ -5,6 +5,7 @@ use super::*;
 use crate::prefs::ViewPreference;
 use crate::theme::font;
 use crate::theme::icon_size;
+use kchess_ui::space;
 
 /// A row of the sidebar's navigation: 32px tall, an 18px icon 8px from its label.
 pub(super) fn nav_item(label: impl Into<SharedString>, glyph: Icon) -> SidebarMenuItem {

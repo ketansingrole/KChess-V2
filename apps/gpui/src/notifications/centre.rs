@@ -300,7 +300,7 @@ fn row(
         .child(
             icon(glyph(&entry.link))
                 .size(icon_size::MEDIUM)
-                .mt(px(2.))
+                .mt(space::XXS)
                 .flex_none()
                 .text_color(if entry.read {
                     palette.text_muted

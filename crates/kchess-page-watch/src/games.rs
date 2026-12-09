@@ -612,8 +612,8 @@ impl WatchPage {
                 h_flex()
                     .id(("watch-following-game", index))
                     .test_support()
-                    .gap(px(8.))
-                    .p(px(8.))
+                    .gap(space::S)
+                    .p(space::S)
                     .child(
                         icon("swords")
                             .size(icon_size::MEDIUM)
@@ -657,8 +657,8 @@ impl WatchPage {
             let watched = name.clone();
             rows.push(
                 h_flex()
-                    .gap(px(8.))
-                    .p(px(8.))
+                    .gap(space::S)
+                    .p(space::S)
                     .child(
                         icon("swords")
                             .size(icon_size::MEDIUM)

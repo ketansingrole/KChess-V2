@@ -8,6 +8,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::online_game::model::ChatEntry;
+use kchess_ui::space;
 use kchess_ui::theme::icon_size;
 
 use super::OnlinePage;

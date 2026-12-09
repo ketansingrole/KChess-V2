@@ -2,6 +2,7 @@
 //! boards, and the games from the position.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;

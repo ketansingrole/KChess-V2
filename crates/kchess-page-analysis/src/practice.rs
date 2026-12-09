@@ -457,7 +457,7 @@ impl AnalysisPage {
             ),
             Status::Solved => status_line(
                 h_flex()
-                    .gap(px(4.))
+                    .gap(space::XS)
                     .child(icon("check").size(icon_size::MEDIUM))
                     .child(format!("{answer_san} is the best move"))
                     .into_any_element(),

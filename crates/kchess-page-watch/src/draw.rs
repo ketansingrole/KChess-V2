@@ -171,6 +171,6 @@ impl WatchPage {
 /// The page's badge for a live game.
 pub(crate) fn live_badge(palette: &Palette) -> Div {
     widgets::badge("Live", Look::Error, palette)
-        .gap(px(4.))
+        .gap(space::XS)
         .child(icon("radio").size(icon_size::TINY))
 }

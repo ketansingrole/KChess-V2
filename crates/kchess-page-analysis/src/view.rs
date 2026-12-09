@@ -65,8 +65,8 @@ impl AnalysisPage {
     fn render_moves(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         if self.root.children.is_empty() {
             return div()
-                .px(px(16.))
-                .py(px(32.))
+                .px(space::L)
+                .py(space::XXXL)
                 .child(widgets::empty_state(
                     icon("list-tree"),
                     "No moves yet",
@@ -485,8 +485,8 @@ impl AnalysisPage {
             paused_note(pause, palette)
         } else if self.root.children.is_empty() {
             div()
-                .px(px(16.))
-                .py(px(32.))
+                .px(space::L)
+                .py(space::XXXL)
                 .child(widgets::empty_state(
                     icon("chart-line"),
                     "Nothing to review yet",

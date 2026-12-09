@@ -114,13 +114,18 @@ fn line(id: (&'static str, usize), item: &ActivityItem, palette: &Palette) -> Di
         .username
         .as_deref()
         .and_then(|name| text.find(name).map(|at| (name.to_string(), at)));
-    let row = h_flex().flex_1().min_w_0().gap(px(8.)).items_start().child(
-        icon(glyph(item.kind))
-            .size(icon_size::SMALL)
-            .mt(px(2.))
-            .flex_none()
-            .text_color(palette.text_muted),
-    );
+    let row = h_flex()
+        .flex_1()
+        .min_w_0()
+        .gap(space::S)
+        .items_start()
+        .child(
+            icon(glyph(item.kind))
+                .size(icon_size::SMALL)
+                .mt(space::XXS)
+                .flex_none()
+                .text_color(palette.text_muted),
+        );
     match named {
         Some((name, at)) => row.child(
             h_flex()

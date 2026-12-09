@@ -450,7 +450,7 @@ impl Render for PuzzleHistory {
                 &palette,
             )
             .child(
-                h_flex().mt(px(8.)).child(
+                h_flex().mt(space::S).child(
                     Button::new("puzzle-history-train")
                         .primary()
                         .icon(icon("puzzle"))

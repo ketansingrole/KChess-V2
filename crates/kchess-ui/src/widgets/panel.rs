@@ -354,7 +354,7 @@ pub fn empty_state(
 ) -> Div {
     v_flex()
         .items_center()
-        .gap(px(8.))
+        .gap(space::S)
         .child(glyph.size(icon_size::XL).text_color(palette.text_muted))
         .child(
             div()

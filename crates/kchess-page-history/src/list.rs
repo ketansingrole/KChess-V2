@@ -50,7 +50,7 @@ pub(super) fn empty(
 ) -> impl IntoElement {
     widgets::card(palette)
         .items_center()
-        .py(px(28.))
+        .py(space::XXXL)
         .child(widgets::empty_state(glyph, title, Some(description.into()), palette).child(action))
 }
 
@@ -537,8 +537,8 @@ fn no_match(cx: &Context<HistoryPage>) -> impl IntoElement + use<> {
     let palette = *cx.global::<Palette>();
     v_flex()
         .items_center()
-        .gap(px(8.))
-        .py(px(20.))
+        .gap(space::S)
+        .py(space::XL)
         .child(
             icon("search")
                 .size(icon_size::LARGE)

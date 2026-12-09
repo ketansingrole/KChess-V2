@@ -347,7 +347,7 @@ fn release_block(index: usize, release: &Release, palette: &Palette) -> impl Int
                         .child(
                             div()
                                 .flex_none()
-                                .pt(px(2.))
+                                .pt(space::XXS)
                                 .child(icon(name).size(icon_size::MEDIUM).text_color(color)),
                         )
                         .child(text(item_text(item).into_any_element()).flex_1().min_w_0())
