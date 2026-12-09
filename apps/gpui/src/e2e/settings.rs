@@ -668,3 +668,50 @@ fn an_account_without_the_newer_permissions_offers_to_reconnect(cx: &mut gpui_ki
     app.find("account-sync-Tester");
     assert!(!app.shows("account-reconnect-Tester"));
 }
+
+#[gpui_kit::test]
+fn a_compact_settings_dialog_shows_its_categories_or_one_with_a_way_back(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    use gpui_kit::{px, size};
+    let mut app = Harness::start(cx);
+    app.cx
+        .simulate_window_resize(app.window, size(px(640.), px(620.)));
+    app.click("settings");
+    assert!(app.shows("settings-sections"));
+    assert!(!app.shows("settings-page"));
+    assert!(!app.shows("settings-categories"));
+    app.click("s1-2");
+    assert!(app.shows("settings-page"));
+    assert!(!app.shows("settings-sections"));
+    assert_eq!(
+        app.find("settings-categories").label(),
+        Some("All settings")
+    );
+    app.click("settings-categories");
+    assert!(app.shows("settings-sections"));
+    assert!(!app.shows("settings-page"));
+    app.cx
+        .simulate_window_resize(app.window, size(px(1320.), px(880.)));
+    app.settle();
+    assert!(app.shows("settings-sections"));
+    assert!(app.shows("settings-page"));
+    assert!(!app.shows("settings-categories"));
+}
+
+#[gpui_kit::test]
+fn settings_opened_at_a_category_in_a_compact_window_shows_that_category(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    use gpui_kit::{px, size};
+    let mut app = Harness::start(cx);
+    app.cx
+        .simulate_window_resize(app.window, size(px(640.), px(620.)));
+    app.with_window(|window, cx| {
+        crate::shell::open_settings(crate::pages::settings::Section::Sound, window, cx)
+    });
+    app.settle();
+    assert!(app.shows("settings-page"));
+    assert!(app.shows("settings-categories"));
+    assert!(!app.shows("settings-sections"));
+}

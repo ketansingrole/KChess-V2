@@ -1034,6 +1034,9 @@ impl Harness {
         if !self.shows(SETTINGS_SHOWN) {
             self.click("settings");
         }
+        if self.shows("settings-categories") {
+            self.click("settings-categories");
+        }
         use crate::pages::settings::{Section, SectionGroup};
         let section = Section::ALL
             .into_iter()

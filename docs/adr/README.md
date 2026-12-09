@@ -88,3 +88,4 @@ the old one's status `Superseded by NNNN`.
 | [0075](0075-kchess-ui-spacing-scale.md) | Space takes a step of one spacing scale |
 | [0080](0080-platform-menus-dialogs-and-keys.md) | One set of menus, dialogs and key names, each in the platform's own form |
 | [0076](0076-a11y-spoken-text-contrast-floors.md) | Page text is spoken, notices go through one live region, and every theme meets contrast floors |
+| [0081](0081-window-minimum-follows-interface-size.md) | The smallest window follows the interface size, and one size class lays out every page |

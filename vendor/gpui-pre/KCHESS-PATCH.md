@@ -62,6 +62,13 @@ until the bar next drew: the bar could not move the window and the buttons did n
 The app sets the zoom (`crates/kchess-ui-nav/src/interface_zoom.rs`) and moves the macOS traffic lights to
 stay centred on its top bar.
 
+A patch adds `Window::set_min_size` (`src/window.rs`, with its `PlatformWindow` method in
+`src/platform.rs`), so the window's smallest size can follow the interface size after the window
+opened (ADR 0081): `vendor/gpui-pre-macos` sets the content's minimum size, `vendor/gpui-pre-windows`
+keeps it in a `Cell` its `WM_GETMINMAXINFO` reads, the test platform records it
+(`Window::min_size`), and Linux, whose backend is not patched, keeps the size the window opened
+with.
+
 ## Reusing cached views
 
 The app draws its shell, pages and their parts as cached views (`AnyView::cached`,

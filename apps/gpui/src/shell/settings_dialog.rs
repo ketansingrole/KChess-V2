@@ -7,6 +7,7 @@ use gpui_kit::component::sidebar::{SidebarItem as _, SidebarMenu};
 use gpui_kit::component::{ActiveTheme as _, Collapsible as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_ui::space;
+use kchess_ui_nav::size_class::SizeClass;
 
 use super::{NavBlock, TOPBAR_HEIGHT, Workspace, nav_item, page_style};
 use crate::assets::icon;
@@ -17,6 +18,7 @@ use crate::theme::Palette;
 #[derive(Default)]
 pub(super) struct Sections {
     scroll: ScrollHandle,
+    listing: bool,
 }
 
 /// The dialog's rounded corner inside its 1px border.
@@ -25,8 +27,9 @@ fn inner_corner() -> Pixels {
 }
 
 impl Sections {
-    pub(super) fn to_top(&self) {
+    pub(super) fn to_top(&mut self) {
         self.scroll.set_offset(point(px(0.), px(0.)));
+        self.listing = true;
     }
 
     /// Scroll to the group of the category shown, which the palette may have chosen, or Settings
@@ -46,6 +49,7 @@ impl Workspace {
         if let Some(settings) = self.pages.get::<SettingsPage>() {
             settings.update(cx, |page, cx| page.show(section, cx));
         }
+        self.sections.listing = false;
         self.sections.scroll_to(section);
         cx.notify();
     }
@@ -60,16 +64,20 @@ impl Workspace {
         if let Some(settings) = self.pages.get::<SettingsPage>() {
             settings.update(cx, |page, cx| page.reveal(section, row, cx));
         }
+        self.sections.listing = false;
         self.sections.scroll_to(section);
         cx.notify();
     }
 
+    fn shown_section(&self, cx: &App) -> Section {
+        self.pages
+            .get::<SettingsPage>()
+            .map_or(Section::Appearance, |page| page.read(cx).section())
+    }
+
     /// Settings' categories in its dialog, in their groups.
     fn section_blocks(&self, cx: &mut Context<Self>) -> Vec<NavBlock> {
-        let shown = self
-            .pages
-            .get::<SettingsPage>()
-            .map_or(Section::Appearance, |page| page.read(cx).section());
+        let shown = self.shown_section(cx);
         SectionGroup::ALL
             .into_iter()
             .map(|group| {
@@ -90,8 +98,26 @@ impl Workspace {
     }
 
     /// The dialog's title bar: its name, a way back to the section's defaults and close.
-    fn settings_dialog_head(&self, cx: &Context<Self>, palette: &Palette) -> Div {
+    fn settings_dialog_head(&self, pane: Pane, cx: &Context<Self>, palette: &Palette) -> Div {
         let close = cx.listener(|this, _, window, cx| this.choose(this.back, window, cx));
+        let shown = self.shown_section(cx);
+        let title = match pane {
+            Pane::SectionAlone => shown.label(),
+            Pane::Both | Pane::ListAlone => "Settings",
+        };
+        let back = (pane == Pane::SectionAlone).then(|| {
+            Button::new("settings-categories")
+                .ghost()
+                .small()
+                .icon(icon("chevron-left"))
+                .label("Settings")
+                .accessibility_label("All settings")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.sections.listing = true;
+                    this.sections.scroll_to(this.shown_section(cx));
+                    cx.notify();
+                }))
+        });
         let restore = self.pages.get::<SettingsPage>().and_then(|page| {
             let settings = &cx
                 .global::<crate::settings::SettingsHandle>()
@@ -107,13 +133,16 @@ impl Workspace {
             .gap(space::S)
             .border_b_1()
             .border_color(palette.border)
+            .children(back)
             .child(
                 div()
                     .flex_1()
+                    .min_w_0()
+                    .truncate()
                     .text_size(font::TITLE)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.highlighted)
-                    .child("Settings"),
+                    .child(title),
             )
             .children(restore)
             .child(
@@ -141,17 +170,7 @@ impl Workspace {
         let margin = px(24.);
         let width = (viewport.width - margin * 2.).min(px(1040.));
         let height = viewport.height - TOPBAR_HEIGHT - margin * 2.;
-        let blocks: Vec<AnyElement> = self
-            .section_blocks(cx)
-            .into_iter()
-            .enumerate()
-            .map(|(ix, block)| {
-                block
-                    .collapsed(false)
-                    .render(SharedString::from(format!("s{}", ix + 1)), window, cx)
-                    .into_any_element()
-            })
-            .collect();
+        let pane = Pane::for_width(width, self.sections.listing);
         div()
             .id("settings-backdrop")
             .absolute()
@@ -189,43 +208,100 @@ impl Workspace {
                     .overflow_hidden()
                     // A press inside is the dialog's own, not one outside it.
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(self.settings_dialog_head(cx, &palette))
-                    .child(
-                        h_flex()
-                            .flex_1()
-                            .min_h_0()
-                            .items_stretch()
-                            .child(
-                                v_flex()
-                                    .id("settings-sections")
-                                    .test_support()
-                                    .w(px(232.))
-                                    .flex_none()
-                                    .overflow_y_scroll()
-                                    .track_scroll(&self.sections.scroll)
-                                    .px_3()
-                                    .py_2()
-                                    .gap_1()
-                                    .border_r_1()
-                                    .border_color(palette.border)
-                                    .bg(cx.theme().tokens.sidebar)
-                                    // GPUI clips the dialog to a rectangle, not its rounded
-                                    // one: the sidebar's fill takes the corner, inside the border.
-                                    .rounded_bl(inner_corner())
-                                    .children(blocks),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .h_full()
-                                    // The page scrolls clear of the dialog's rounded corner, which
-                                    // its pictures and labels were drawn straight over.
-                                    .pb(inner_corner())
-                                    .child(self.pages.view().cached(page_style())),
-                            ),
-                    ),
+                    .child(self.settings_dialog_head(pane, cx, &palette))
+                    .child(self.settings_dialog_body(pane, window, cx, &palette)),
             )
             .into_any_element()
+    }
+
+    fn settings_dialog_body(
+        &self,
+        pane: Pane,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> Div {
+        let blocks: Vec<AnyElement> = self
+            .section_blocks(cx)
+            .into_iter()
+            .enumerate()
+            .map(|(ix, block)| {
+                block
+                    .collapsed(false)
+                    .render(SharedString::from(format!("s{}", ix + 1)), window, cx)
+                    .into_any_element()
+            })
+            .collect();
+        let list = v_flex()
+            .id("settings-sections")
+            .test_support()
+            .when(pane == Pane::Both, |list| {
+                list.w(SECTIONS_WIDTH)
+                    .flex_none()
+                    .border_r_1()
+                    .border_color(palette.border)
+            })
+            .when(pane == Pane::ListAlone, |list| {
+                list.flex_1().rounded_br(inner_corner())
+            })
+            .overflow_y_scroll()
+            .track_scroll(&self.sections.scroll)
+            .px_3()
+            .py_2()
+            .gap_1()
+            .bg(cx.theme().tokens.sidebar)
+            // GPUI clips the dialog to a rectangle, not its rounded
+            // one: the sidebar's fill takes the corner, inside the border.
+            .rounded_bl(inner_corner())
+            .children(blocks);
+        let page = div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            // The page scrolls clear of the dialog's rounded corner, which
+            // its pictures and labels were drawn straight over.
+            .pb(inner_corner())
+            .child(self.pages.view().cached(page_style()));
+        h_flex()
+            .flex_1()
+            .min_h_0()
+            .items_stretch()
+            .when(pane != Pane::SectionAlone, |row| row.child(list))
+            .when(pane != Pane::ListAlone, |row| row.child(page))
+    }
+}
+
+const SECTIONS_WIDTH: Pixels = px(232.);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pane {
+    Both,
+    ListAlone,
+    SectionAlone,
+}
+
+impl Pane {
+    fn for_width(width: Pixels, listing: bool) -> Pane {
+        if !SizeClass::of(width).is_compact() {
+            Pane::Both
+        } else if listing {
+            Pane::ListAlone
+        } else {
+            Pane::SectionAlone
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Pane;
+    use gpui_kit::px;
+
+    #[test]
+    fn a_compact_dialog_shows_the_list_or_the_section() {
+        assert_eq!(Pane::for_width(px(592.), true), Pane::ListAlone);
+        assert_eq!(Pane::for_width(px(592.), false), Pane::SectionAlone);
+        assert_eq!(Pane::for_width(px(976.), true), Pane::Both);
+        assert_eq!(Pane::for_width(px(976.), false), Pane::Both);
     }
 }

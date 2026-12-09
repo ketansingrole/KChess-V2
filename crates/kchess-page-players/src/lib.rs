@@ -990,7 +990,7 @@ impl Render for PlayersPage {
             .map(|friend| friend.username)
             .collect();
         let search = self.search(&followed, cx, &palette);
-        let narrow = window.viewport_size().width < px(1060.);
+        let narrow = !kchess_ui_nav::size_class::SizeClass::of_page(window).is_expanded_or_larger();
         let fide = self
             .fide
             .as_ref()

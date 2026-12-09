@@ -1041,6 +1041,31 @@ fn a_failed_or_empty_page_says_so(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
+#[gpui_kit::test]
+fn a_compact_page_lists_synced_games_without_their_secondary_columns(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    let synced = vec![
+        lichess("g1", "alice", "bob", Some("white")),
+        lichess("g2", "alice", "carol", Some("black")),
+    ];
+    let mut page = open(cx, Vec::new(), vec![account("alice", false)], synced);
+    page.click_label("Online");
+    assert!(page.shows("lichess-games-head"));
+    let compact = gpui_kit::size(gpui_kit::px(560.), gpui_kit::px(900.));
+    page.reopen(Some(compact), HistoryPage::new);
+    page.show();
+    page.settle();
+    page.drawn(|_, _| ());
+    page.click_label("Online");
+    page.drawn(|_, _| ());
+    assert!(page.read(|page| page.narrow()));
+    assert!(!page.shows("lichess-games-head"));
+    assert_eq!(page.listed(), ["Game against bob", "Game against carol"]);
+    page.click(("lichess-game", 0usize));
+    assert_eq!(page.open_lichess().as_deref(), Some("g1"));
+}
+
 /// A synced game opens once its PGN is read, steps to its neighbours on the list's page, is
 /// reviewed on the analysis board at the move shown, and closes back to the list.
 #[gpui_kit::test]

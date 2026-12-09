@@ -1034,7 +1034,7 @@ impl FriendsPage {
                 .child(activity::activity_list(
                     "friends-timeline",
                     &activity::timeline_groups(&entries[..entries.len().min(self.timeline_shown)]),
-                    window.viewport_size().width < px(900.),
+                    kchess_ui_nav::size_class::SizeClass::of_page(window).is_compact(),
                     palette,
                 ))
                 .when(entries.len() > self.timeline_shown, |card| {

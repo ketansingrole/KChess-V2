@@ -651,7 +651,7 @@ impl Render for LichessActivity {
             .min_w(px(300.))
             .child(self.history.clone());
         let recent_card = self.render_recent(busy, online, &palette);
-        let stacked = window.viewport_size().width < px(900.);
+        let stacked = kchess_ui_nav::size_class::SizeClass::of_page(window).is_compact();
         v_flex().gap(space::L).child(header).child(cards).child(
             if stacked {
                 v_flex()
