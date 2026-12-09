@@ -256,8 +256,4 @@ impl PlayersPage {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::fide_series;
-    use kchess_contracts::types::{FideRatingHistory, FideRatingPoint};
-
-}
+mod tests {}

@@ -1,20 +1,16 @@
-use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use gpui_kit::Focusable as _;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{AppContext as _, ElementId, Focusable as _};
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     Account, ActivityItem, ActivityKind, AppData, CachedProfile, FollowedRatings, FollowedUser,
-    FollowingProblem, FollowingReport, GameLibraryOverview, GameRecord, LichessUser,
-    PresenceReport, Reply, TimelineEntry, UsageReport, UserPresence,
+    FollowingReport, GameLibraryOverview, GameRecord, LichessUser, PresenceReport, Reply,
+    TimelineEntry, UsageReport, UserPresence,
 };
 use kchess_ui_app::scripted::Script;
 use kchess_ui_board::testing::{PageWindow, Started};
-use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::PageView as _;
 
 use super::{Action, FriendsPage};
@@ -209,7 +205,7 @@ fn script_core(script: &Script, kept: &Kept) {
 
 struct Friends {
     driver: PageWindow<FriendsPage>,
-    kept: Kept,
+    _kept: Kept,
 }
 
 impl std::ops::Deref for Friends {
@@ -244,7 +240,10 @@ fn open(cx: &mut gpui_kit::TestAppContext, players: &[&str]) -> Friends {
     let size = gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(2000.));
     let mut driver = PageWindow::open(app, script, size, FriendsPage::new);
     driver.show();
-    Friends { driver, kept }
+    Friends {
+        driver,
+        _kept: kept,
+    }
 }
 
 impl Friends {
@@ -257,13 +256,6 @@ impl Friends {
         let page = self.page.clone();
         self.app
             .with_window(|_, cx| page.read(cx).input.read(cx).value().to_string())
-    }
-
-    fn refresh_accounts(&mut self) {
-        self.app.with_window(|_, cx| {
-            kchess_ui_app::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx))
-        });
-        self.app.cx().run_until_parked();
     }
 
     fn type_name(&mut self, name: &str) {
@@ -280,10 +272,6 @@ impl Friends {
             .collect()
     }
 }
-
-struct Players(Rc<RefCell<Vec<String>>>);
-
-impl gpui_kit::Global for Players {}
 
 #[gpui_kit::test]
 fn a_name_entered_is_followed_and_synced(cx: &mut gpui_kit::TestAppContext) {
@@ -369,4 +357,3 @@ fn import_adds_the_players_ticked(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(friends.script.count::<calls::SyncGames>(), 0);
     assert_eq!(friends.names(2)[1], "@fay");
 }
-

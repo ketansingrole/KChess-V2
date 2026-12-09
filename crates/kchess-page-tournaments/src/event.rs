@@ -775,35 +775,4 @@ fn podium_place(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{facts, featured_clock, featured_running, status_line};
-    use kchess_contracts::types::{TournamentDetail, TournamentFeatured};
-    use serde_json::{Value, json};
-    use shakmaty::Color;
-
-    /// `fields` over a waiting arena with no players.
-    fn detail(fields: Value) -> TournamentDetail {
-        let mut detail = json!({
-            "id": "a", "system": "arena", "name": "Hourly", "status": "created",
-            "variant": "standard", "variantName": "Standard", "rated": false,
-            "clock": { "limit": 180, "increment": 0 }, "nbPlayers": 0, "startsAt": 0,
-            "playable": true, "standing": [],
-        });
-        for (key, value) in fields.as_object().expect("fields") {
-            detail[key] = value.clone();
-        }
-        serde_json::from_value(detail).expect("a tournament")
-    }
-
-    fn featured(fields: Value) -> TournamentFeatured {
-        let mut featured = json!({
-            "id": "g", "fen": "", "orientation": "white",
-            "white": { "name": "A" }, "black": { "name": "B" },
-        });
-        for (key, value) in fields.as_object().expect("fields") {
-            featured[key] = value.clone();
-        }
-        serde_json::from_value(featured).expect("a featured game")
-    }
-
-}
+mod tests {}

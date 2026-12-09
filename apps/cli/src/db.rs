@@ -390,11 +390,4 @@ pub async fn run(core: &CoreClient, events: &mut ClientEvents, db: Db) -> Result
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn words(text: &str) -> Vec<String> {
-        text.split_whitespace().map(str::to_string).collect()
-    }
-
-}
+mod tests {}

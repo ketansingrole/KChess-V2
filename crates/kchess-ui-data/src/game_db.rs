@@ -722,28 +722,7 @@ pub fn import_card(cx: &App, primary: bool, palette: &Palette) -> impl IntoEleme
 }
 
 #[cfg(test)]
-mod room_tests {
-}
+mod room_tests {}
 
 #[cfg(test)]
-mod write_tests {
-    use super::GameDbHandle;
-    use kchess_contracts::calls;
-    use kchess_contracts::types::{DatabaseInfo, DatabaseSource, GameDbStatus};
-
-    fn database(id: &str) -> DatabaseInfo {
-        DatabaseInfo {
-            id: id.into(),
-            name: id.into(),
-            source: DatabaseSource::Imported,
-            games: 1,
-            bytes: 1,
-            updated_at: 0,
-            index_depth: 0,
-            attribution: None,
-            player: None,
-            lichess_rating: None,
-        }
-    }
-
-}
+mod write_tests {}

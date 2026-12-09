@@ -19,7 +19,4 @@ pub fn random_uuid() -> Result<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

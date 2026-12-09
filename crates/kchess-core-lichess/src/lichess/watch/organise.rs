@@ -351,13 +351,4 @@ pub async fn broadcast_games(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    /// The reader this replaced, which picked `ok` from the JSON.
-    fn by_value(raw: &Value) -> bool {
-        raw.get("ok").and_then(Value::as_bool) == Some(true)
-    }
-
-}
+mod tests {}

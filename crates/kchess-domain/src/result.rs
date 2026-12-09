@@ -117,7 +117,6 @@ pub mod empty_as_none {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     /// What the PGN reader accepted before the type: the dashes typesetting puts in a result,
     /// and nothing else (`½-½` and spaces included) read as a result.
@@ -145,5 +144,4 @@ mod tests {
         assert!(GameResult::is_token("1/2–1/2"));
         assert!(!GameResult::is_token("draw"));
     }
-
 }

@@ -463,23 +463,6 @@ fn off_between(colour: [f32; 3], [a, b]: [[f32; 3]; 2]) -> f32 {
 mod tests {
     use super::*;
 
-    /// A plain checkerboard with `square`-pixel squares at `(left, top)` on a white page.
-    fn checkerboard(page: (usize, usize), left: usize, top: usize, square: usize) -> Picture {
-        let (width, height) = page;
-        let mut rgb = vec![[255.; 3]; width * height];
-        for y in top..top + 8 * square {
-            for x in left..left + 8 * square {
-                let dark = ((x - left) / square + (y - top) / square) % 2 == 1;
-                rgb[y * width + x] = if dark {
-                    [181., 136., 99.]
-                } else {
-                    [240., 217., 181.]
-                };
-            }
-        }
-        Picture { width, height, rgb }
-    }
-
     /// A piece's flat base a little off a square's edge, stepping more strongly than the edge
     /// beside it, does not pull the board's lines off the squares (pixel-art pieces at 640 pixels
     /// put the bottom rank 8 pixels off).
@@ -499,5 +482,4 @@ mod tests {
         assert!((refined.start - 28.).abs() < 0.1, "{refined:?}");
         assert!((refined.step - 80.).abs() < 0.01, "{refined:?}");
     }
-
 }

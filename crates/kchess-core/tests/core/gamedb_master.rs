@@ -4,10 +4,9 @@
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use kchess_core::{Config, Core, TestSwitches};
-use serde_json::{Value, json};
+use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use tokio::sync::mpsc;
 
@@ -84,16 +83,6 @@ impl Archive {
             "sha256sums.txt".into(),
             format!("{}\n", sums.join("\n")).into_bytes(),
         );
-    }
-
-    /// Lists `month` and streams its body through the sender this answers, never ending it.
-    fn stream(&self, month: &str) -> mpsc::UnboundedSender<String> {
-        let (send, receive) = mpsc::unbounded_channel();
-        self.streams
-            .lock()
-            .unwrap()
-            .insert(file_name(month), receive);
-        send
     }
 
     async fn serve(&self) -> Fixture {
@@ -174,38 +163,8 @@ fn deep_games(profile: &Path) -> usize {
         .len()
 }
 
-async fn master_games(core: &Core) -> u64 {
-    let status = core.call("gameDbStatus", vec![]).await.expect("status");
-    status["databases"]
-        .as_array()
-        .expect("databases")
-        .iter()
-        .find(|database| database["id"] == "master")
-        .map_or(0, |database| database["games"].as_u64().expect("a count"))
-}
-
 fn month_requests(fixture: &Fixture, month: &str) -> usize {
     fixture.to(&format!("{ARCHIVE}{}", file_name(month))).len()
-}
-
-/// Waits until some of `month` is in its download file, reported as downloading.
-async fn downloading(profile: &Path, host: &support::Recording, month: &str) {
-    let partial = profile.join(format!("databases/master-{month}.pgn.zst.partial"));
-    let arrived = async {
-        while std::fs::metadata(&partial).map_or(0, |m| m.len()) == 0 {
-            tokio::time::sleep(Duration::from_millis(1)).await;
-        }
-    };
-    tokio::time::timeout(fixtures::REQUEST_WAIT, arrived)
-        .await
-        .expect("the month starts to arrive");
-    assert!(
-        host.named("gamedb:progress")
-            .iter()
-            .any(|p| p["phase"] == "downloading" && p["message"] == month),
-        "{:?}",
-        phases(host)
-    );
 }
 
 #[tokio::test]
@@ -288,4 +247,3 @@ async fn the_master_games_install_by_month_and_a_later_call_brings_only_new_mont
     assert_eq!(page["total"], 2);
     core.close().await;
 }
-

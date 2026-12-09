@@ -267,26 +267,4 @@ impl RushState {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn storm() -> RushConfig {
-        RushConfig {
-            mode: RushMode::Storm,
-            variant: RushVariant::Standard,
-            title: "Storm".into(),
-            rules: String::new(),
-            duration_ms: Some(180_000.0),
-            strikes: None,
-            skips: 0.0,
-            penalty_ms: 10_000.0,
-            combo: true,
-            ladder: Ladder {
-                from: 800.0,
-                to: 2600.0,
-                count: 100.0,
-            },
-        }
-    }
-
-}
+mod tests {}

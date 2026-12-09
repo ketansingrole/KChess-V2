@@ -973,7 +973,6 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::{Value, json};
 
     #[test]
     fn a_position_names_its_turn_mate_and_legal_moves() {
@@ -1083,5 +1082,4 @@ mod tests {
         let start = analysis_request("analyze", &strings(&["startpos"])).unwrap();
         assert_eq!(start.moves, None);
     }
-
 }

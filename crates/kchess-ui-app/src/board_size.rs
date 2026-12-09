@@ -82,9 +82,4 @@ pub fn fit_again(cx: &mut App) {
 }
 
 #[cfg(test)]
-mod tests {
-    use gpui_kit::px;
-
-    use super::{CHOSEN, DRAGGED, MIN, fitted};
-
-}
+mod tests {}

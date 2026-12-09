@@ -103,4 +103,3 @@ pub fn side(name: &str) -> kchess_domain::color::Color {
 pub fn arg(args: &[Value], i: usize) -> Option<&Value> {
     args.get(i).filter(|v| !v.is_null())
 }
-

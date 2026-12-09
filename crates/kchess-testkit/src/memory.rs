@@ -8,7 +8,4 @@ pub fn kept_per_cycle(samples: &[isize], per_batch: usize) -> isize {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

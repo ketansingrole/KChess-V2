@@ -52,4 +52,3 @@ fn the_app_crates_compile_for_the_apps_tests_as_for_their_own() {
         "test-only items outside test-support: {found:?}"
     );
 }
-

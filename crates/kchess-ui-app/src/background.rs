@@ -32,8 +32,4 @@ pub fn opens_at_login_here() -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{chosen, keeps_running_with};
-    use kchess_contracts::types::CloseAction;
-
-}
+mod tests {}

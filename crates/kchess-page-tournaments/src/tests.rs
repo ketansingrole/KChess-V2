@@ -3,15 +3,13 @@
 //! leaving, creating arenas and Swiss events, an organiser's tools, bulk pairings, the links it
 //! follows and sends, and what it shows when Lichess fails or asks to connect again.
 
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     BulkPairing, Reply, TeamStanding, TournamentDetail, TournamentList, TournamentStanding,
-    TournamentSummary, TournamentSystem,
+    TournamentSummary,
 };
 use kchess_ui_app::scripted::Script;
 use kchess_ui_board::testing::{PageWindow, Started};
-use kchess_ui_nav::link::Link;
 use serde_json::{Value, json};
 
 use super::TournamentsPage;
@@ -253,20 +251,6 @@ impl Tournaments {
     fn open_event(&mut self, system: &str, id: &str) {
         self.on_page(|page, _, cx| page.show_event(system, id, cx));
     }
-
-    /// The name of the event shown, once its details came.
-    fn shown_name(&mut self) -> Option<String> {
-        self.read(|page| {
-            let detail = page.open.as_ref()?.detail.as_ref()?;
-            Some(detail.summary.name.clone())
-        })
-    }
-
-    /// The page has the keys, as the shell gives them when it shows it.
-    fn focus_page(&mut self) {
-        let page = self.page.clone();
-        self.drawn(|window, cx| page.read(cx).focus.clone().focus(window, cx));
-    }
 }
 
 /// Return in the entry code joins with that code, as the Join button does; Escape in the field
@@ -364,4 +348,3 @@ fn bulk_pairings_cancel_and_schedule(cx: &mut gpui_kit::TestAppContext) {
     assert!(!page.shows("bulk-schedule"), "back to the list");
     assert!(page.shows(("bulk-cancel", 0usize)));
 }
-

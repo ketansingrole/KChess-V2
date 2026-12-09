@@ -840,34 +840,6 @@ mod tests {
             assert_eq!(games[1], "[Event \"Next\"]\n\n1. d4 *");
         }
     }
-
-    /// The reader this replaced, which picked each field from the JSON.
-    fn by_value(raw: &Value) -> Option<(String, String, i64)> {
-        let id = raw.get("id").and_then(Value::as_str);
-        let name = raw.get("name").and_then(Value::as_str);
-        let optional_number = |key: &str| -> Option<Option<i64>> {
-            match raw.get(key) {
-                None => Some(None),
-                Some(value) => value.as_i64().map(Some).or_else(|| {
-                    value
-                        .as_f64()
-                        .filter(|n| n.fract() == 0.0)
-                        .map(|n| Some(n as i64))
-                }),
-            }
-        };
-        let (Some(id), Some(name)) = (id, name) else {
-            return None;
-        };
-        let valid = super::super::is_lichess_id(id) && js::utf16_len(name) <= 200;
-        let (Some(created), Some(updated)) =
-            (optional_number("createdAt"), optional_number("updatedAt"))
-        else {
-            return None;
-        };
-        valid.then(|| (id.into(), name.into(), updated.or(created).unwrap_or(0)))
-    }
-
 }
 
 #[cfg(test)]

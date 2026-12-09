@@ -5,11 +5,7 @@
 //! (`apps/gpui/src/e2e/puzzles.rs`) drive the same over a real core.
 
 mod choices;
-mod tabs;
 mod train;
-
-use std::cell::RefCell;
-use std::rc::Rc;
 
 use gpui_kit::Pixels;
 use kchess_contracts::calls;
@@ -17,14 +13,11 @@ use kchess_contracts::types::{
     Account, AppData, Puzzle, PuzzleDbStatus, PuzzleDraw, PuzzleProgress, Reply,
 };
 use kchess_ui_app::scripted::Script;
-use kchess_ui_board::analysis::{Analysis, AnalysisBoard, Open, Saving, Shown};
 use kchess_ui_board::testing::{PageWindow, Started};
 use kchess_ui_nav::page::PageTab as _;
 use serde_json::{Value, json};
 
-use super::panel::coach_allowed;
-use super::{PuzzleStatus, PuzzlesPage, Tab, as_contract, theme_groups, theme_name, themes};
-use crate::widgets::{self, format_bytes};
+use super::{PuzzlesPage, Tab, as_contract};
 use kchess_contracts::types::LocalLadderQuery;
 
 /// The page as its tests drive it.
@@ -142,41 +135,6 @@ pub(super) fn open(
     Page { driver }
 }
 
-/// What the analysis board was asked to open.
-#[derive(Clone, Default)]
-pub(super) struct Board(Rc<RefCell<Vec<String>>>);
-
-impl Board {
-    /// The app's analysis board, for `page`: what it was asked to open, read back.
-    pub(super) fn set(page: &mut Page) -> Rc<RefCell<Vec<String>>> {
-        let board = Board::default();
-        let opened = board.0.clone();
-        page.in_window(move |_, cx| cx.set_global(Analysis(Rc::new(board))));
-        opened
-    }
-}
-
-impl AnalysisBoard for Board {
-    fn open(&self, open: Open, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {
-        let opened = match open {
-            Open::Puzzle {
-                puzzle,
-                wrong_moves,
-            } => format!("puzzle {} {}", puzzle.id, wrong_moves.len()),
-            _ => "something else".to_string(),
-        };
-        self.0.borrow_mut().push(opened);
-    }
-
-    fn shown(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Shown> {
-        None
-    }
-
-    fn save_study(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Saving> {
-        None
-    }
-}
-
 /// The first argument of each call to `C`, in order.
 pub(super) fn args<C: kchess_contracts::calls::CoreCall>(page: &Page) -> Vec<Value> {
     page.script
@@ -197,4 +155,3 @@ fn the_sessions_whole_floats_reach_the_core_as_integers() {
     assert_eq!((ladder.from, ladder.to, ladder.count), (600, 1800, 30));
     assert!(as_contract::<LocalLadderQuery>(&serde_json::json!({ "from": "x" })).is_err());
 }
-

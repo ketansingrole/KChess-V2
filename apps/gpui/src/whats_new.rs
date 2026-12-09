@@ -419,11 +419,7 @@ fn list(releases: &[Release], palette: &Palette, height: Pixels) -> impl IntoEle
 
 #[cfg(test)]
 mod tests {
-    use super::{Item, Kind, NEXT, NOTES, date_label, parse, releases_up_to, to_show};
-
-    const SAMPLE: &str = "# What's new\n\nIntro text.\n\n## Unreleased\n\n- **Next**: not yet.\n\n\
-        ## 2026.11.4 (2026-11-20)\n\n- **Guess the move**: a drill, see [Practice](https://x).\n  \
-        It carries on.\n- A plain `fix`.\n\n## 2026.11.3 (2026-11-04)\n\n- **Older**: before.\n";
+    use super::{NEXT, NOTES, date_label, parse};
 
     /// The notes built into the app read (`kchess_delta::notes::problems`, which
     /// `cargo xtask release-verify` also runs), with the next release's items as `release-version`

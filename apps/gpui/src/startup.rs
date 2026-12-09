@@ -196,5 +196,4 @@ mod tests {
         );
         assert!(readable(|| Ok(()), || Err::<(), _>(CoreError::new("x"))).is_err());
     }
-
 }

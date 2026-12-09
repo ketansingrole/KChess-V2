@@ -354,11 +354,6 @@ impl Lane {
     pub(crate) fn release(&self) {
         usable_connection(&self.connection, self.host.as_ref(), self.scope).take();
     }
-
-    #[cfg(test)]
-    fn is_open(&self) -> bool {
-        usable_connection(&self.connection, self.host.as_ref(), self.scope).is_some()
-    }
 }
 
 /// The stop flag of the call running on a lane, while it runs: dropped (the call ended, or

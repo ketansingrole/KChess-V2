@@ -130,7 +130,4 @@ pub(super) fn explosion() -> Vec<f32> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

@@ -126,4 +126,3 @@ async fn a_player_is_read_with_each_speeds_rating_best_and_record() {
         .unwrap();
     assert!(accounts.is_empty());
 }
-

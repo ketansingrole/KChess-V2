@@ -3,13 +3,6 @@
 
 use std::process::Command;
 
-fn xtask(args: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_xtask"))
-        .args(args)
-        .output()
-        .expect("xtask runs")
-}
-
 /// A library built twice into `profile`: the fingerprint of each build (Cargo's layout, its
 /// fingerprint as little-endian hexadecimal) and its `.rlib`, the older build's 1.5 MB.
 fn replaced_build(profile: &std::path::Path) -> std::path::PathBuf {
@@ -122,4 +115,3 @@ fn sweep_deletes_replaced_builds_and_on_macos_the_objects_no_program_uses() {
         assert!(!said.contains("object file"), "{said}");
     }
 }
-

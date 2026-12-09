@@ -48,4 +48,3 @@ fn the_shell_and_the_sounds_build_beside_the_board() {
         "a crate every page waits for names the board; move what it uses below the board: {found:?}"
     );
 }
-

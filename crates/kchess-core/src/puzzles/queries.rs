@@ -708,5 +708,4 @@ mod tests {
         assert_eq!(error.message, "Puzzle import cancelled.");
         assert_eq!(read_status(&db, false).expect("status").count, before);
     }
-
 }

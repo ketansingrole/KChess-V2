@@ -39,8 +39,4 @@ impl LowTime {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::LowTime;
-    use shakmaty::Color::{Black, White};
-
-}
+mod tests {}

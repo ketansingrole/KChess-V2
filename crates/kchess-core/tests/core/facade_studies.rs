@@ -86,4 +86,3 @@ async fn a_linked_chapter_is_deleted_on_lichess_and_here() {
     assert!(!baseline.contains("Chapter2"));
     core.close().await;
 }
-

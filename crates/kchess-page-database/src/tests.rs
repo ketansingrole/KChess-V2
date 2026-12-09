@@ -5,25 +5,19 @@
 //! a month of strong Lichess games; and the list of databases to manage. The app's end-to-end
 //! tests (`apps/gpui/src/e2e/database.rs`) drive the same over a real core.
 
-use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use gpui_kit::Pixels;
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{AppContext as _, Pixels};
 use kchess_contracts::calls;
 use kchess_contracts::types::{
-    DatabaseInfo, DatabaseSource, GameDbEventPlayer, GameDbEventReport, GameDbEventResult,
-    GameDbImported, GameDbMerged, GameDbName, GameDbNameGroup, GameDbOpening, GameDbPage,
-    GameDbPlayerReport, GameDbQuery, GameDbRating, GameDbRecord, GameDbResult, GameDbRow,
-    GameDbSide, GameDbSideReport, GameDbSort, GameDbStatus, GameDbStructure, GameResult, GameSite,
-    LichessArchive, LichessHeld, PlayerGames, ProfileArea, Speed,
+    DatabaseInfo, DatabaseSource, GameDbImported, GameDbPage, GameDbQuery, GameDbRow, GameDbStatus,
+    GameResult, GameSite, PlayerGames, ProfileArea, Speed,
 };
-use kchess_ui_board::testing::{Opened, PageWindow, RecordingBoard, Started};
-use kchess_ui_nav::link::Link;
-use kchess_ui_nav::page::PageView as _;
+use kchess_ui_board::testing::{PageWindow, RecordingBoard, Started};
 
-use super::{Action, DatabasePage};
+use super::DatabasePage;
 
 /// The database most tests show: a PGN file imported.
 const TATA: &str = "tata";
@@ -74,10 +68,6 @@ fn games() -> Vec<GameDbRow> {
     ]
 }
 
-const GUKESH_CARLSEN: &str = "Gukesh D against Carlsen, Magnus, 1/2-1/2";
-const CARLSEN_GUKESH: &str = "Carlsen, Magnus against Gukesh D, 1-0";
-const SMITH_JONES: &str = "Smith against Jones, 0-1";
-
 /// The core's side of the test: the databases it lists, the number of games its searches find
 /// and the searches asked of it.
 #[derive(Clone, Default)]
@@ -104,7 +94,7 @@ impl Core {
 /// core it reads.
 struct Database {
     driver: PageWindow<DatabasePage>,
-    board: RecordingBoard,
+    _board: RecordingBoard,
     core: Core,
 }
 
@@ -165,7 +155,7 @@ fn open(cx: &mut gpui_kit::TestAppContext, databases: Vec<DatabaseInfo>) -> Data
     let driver = PageWindow::open(app, script, size(), DatabasePage::new);
     let mut page = Database {
         driver,
-        board,
+        _board: board,
         core,
     };
     page.show();
@@ -173,20 +163,6 @@ fn open(cx: &mut gpui_kit::TestAppContext, databases: Vec<DatabaseInfo>) -> Data
 }
 
 impl Database {
-    /// The games listed, by their White, Black and result.
-    fn listed(&mut self) -> Vec<String> {
-        self.drawn(|window, _| {
-            use gpui_kit::test::TestQueryExt as _;
-            window
-                .elements()
-                .iter()
-                .filter_map(|element| element.label())
-                .filter(|label| label.contains(" against ") && !label.starts_with("Actions for "))
-                .map(str::to_string)
-                .collect()
-        })
-    }
-
     /// The search sent last.
     fn searched(&self) -> GameDbQuery {
         self.core
@@ -198,10 +174,6 @@ impl Database {
             .expect("a search")
     }
 
-    fn searches(&self) -> usize {
-        self.core.searches.lock().expect("the searches").len()
-    }
-
     /// Let a dialog's closing animation end.
     fn after_animations(&mut self) {
         self.wait(Duration::from_secs(1));
@@ -211,18 +183,6 @@ impl Database {
         self.in_window(|window, cx| window.has_active_dialog(cx))
     }
 
-    /// Let typing settle, so its search is sent.
-    fn settle_typing(&mut self) {
-        self.wait(kchess_ui_data::player_search::SEARCH_WAIT);
-    }
-
-    /// The core lists `databases` now, as after a change elsewhere.
-    fn list(&mut self, databases: Vec<DatabaseInfo>) {
-        *self.core.databases.lock().expect("the databases") = databases;
-        let script = self.script.clone();
-        self.in_window(move |_, cx| script.changed_elsewhere(cx, vec![ProfileArea::GameDb]));
-    }
-
     /// The text typed in the page's field `field`.
     fn typed(
         &mut self,
@@ -230,15 +190,6 @@ impl Database {
     ) -> String {
         self.read_with(|page, cx| field(page).read(cx).value().to_string())
     }
-}
-
-/// Choose the item `down` places under the one chosen in the select named `label`, by keys.
-fn choose(page: &mut Database, label: &str, down: usize) {
-    page.click_label(label);
-    for _ in 0..down {
-        page.press("down");
-    }
-    page.press("enter");
 }
 
 /// Delete database asks first, then deletes the database shown; the page shows the one left.
@@ -261,85 +212,6 @@ fn a_database_is_deleted_after_asking(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(deleted.len(), 1);
     assert_eq!(deleted[0][0].as_str(), Some(TATA));
     assert_eq!(page.searched().database, "master");
-}
-
-fn names(names: &[(&str, u64)]) -> GameDbNameGroup {
-    GameDbNameGroup {
-        names: names
-            .iter()
-            .map(|(name, games)| GameDbName {
-                name: (*name).into(),
-                games: *games,
-            })
-            .collect(),
-    }
-}
-
-fn record(games: u64, wins: u64, draws: u64, losses: u64) -> GameDbRecord {
-    GameDbRecord {
-        games,
-        wins,
-        draws,
-        losses,
-    }
-}
-
-fn carlsen() -> GameDbPlayerReport {
-    let mut best = game(1, "Carlsen, Magnus", "Gukesh D", GameResult::WhiteWins);
-    best.black_elo = Some(2725);
-    GameDbPlayerReport {
-        name: "Carlsen, Magnus".into(),
-        first_year: Some(2023),
-        last_year: Some(2024),
-        white: GameDbSideReport {
-            record: record(2, 2, 0, 0),
-            openings: vec![GameDbOpening {
-                name: "Ruy Lopez".into(),
-                record: record(2, 2, 0, 0),
-            }],
-        },
-        black: GameDbSideReport {
-            record: record(1, 0, 1, 0),
-            openings: Vec::new(),
-        },
-        ratings: vec![
-            GameDbRating {
-                year: 2023,
-                month: 5,
-                rating: 2850,
-            },
-            GameDbRating {
-                year: 2024,
-                month: 1,
-                rating: 2830,
-            },
-        ],
-        best: vec![best],
-    }
-}
-
-fn player(name: &str, half_points: u32, results: Vec<GameDbEventResult>) -> GameDbEventPlayer {
-    GameDbEventPlayer {
-        name: name.into(),
-        rating: Some(2700),
-        half_points,
-        wins: half_points / 2,
-        draws: half_points % 2,
-        losses: 0,
-        tiebreak_quarters: 3,
-        performance: Some(2800),
-        results,
-    }
-}
-
-fn result(game: u64, opponent: u32, white: bool, half_points: u8) -> GameDbEventResult {
-    GameDbEventResult {
-        game,
-        opponent,
-        white,
-        half_points,
-        round: Some("1".into()),
-    }
 }
 
 /// A game's menu deletes it after asking; the search's menu deletes every game it finds.
@@ -396,15 +268,6 @@ fn a_game_is_copied_to_another_database(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(copied.len(), 1);
     assert_eq!(copied[0][0].as_str(), Some(TATA));
     assert_eq!(copied[0][1], serde_json::json!([2]));
-}
-
-/// The chapter the games were merged into, opened on the analysis board.
-fn merged_chapter() -> Opened {
-    Opened::StudyLine {
-        study: "s1".into(),
-        chapter: "c1".into(),
-        moves: Vec::new(),
-    }
 }
 
 /// A game's menu → Save as PGN asks where, then writes it there.
@@ -484,20 +347,3 @@ fn a_player_s_games_are_downloaded_and_shown(cx: &mut gpui_kit::TestAppContext) 
     assert_eq!(asked.len(), 2);
     assert_eq!(asked[1], asked[0]);
 }
-
-fn archive() -> LichessArchive {
-    LichessArchive {
-        months: vec!["2026-11".into(), "2026-10".into(), "2026-09".into()],
-        held: vec![
-            LichessHeld {
-                min_rating: 2400,
-                months: vec!["2026-11".into()],
-            },
-            LichessHeld {
-                min_rating: 2200,
-                months: vec!["2026-11".into(), "2026-10".into(), "2026-09".into()],
-            },
-        ],
-    }
-}
-

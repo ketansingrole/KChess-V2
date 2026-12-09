@@ -439,43 +439,6 @@ mod tests {
         prefs.writes = None;
     }
 
-    /// A view that reads a preference while rendering, counting its renders.
-    struct Reader {
-        renders: std::rc::Rc<std::cell::Cell<u32>>,
-        shown: std::rc::Rc<std::cell::Cell<usize>>,
-    }
-
-    impl gpui_kit::Render for Reader {
-        fn render(
-            &mut self,
-            _: &mut gpui_kit::Window,
-            cx: &mut gpui_kit::Context<Self>,
-        ) -> impl gpui_kit::IntoElement {
-            self.renders.set(self.renders.get() + 1);
-            self.shown.set(get(cx).analysis_lines.unwrap_or(0));
-            gpui_kit::div()
-        }
-    }
-
-    /// Holds the reader as a cached view, as the shell holds the page and pages hold the board.
-    struct Holder(gpui_kit::Entity<Reader>);
-
-    impl gpui_kit::Render for Holder {
-        fn render(
-            &mut self,
-            _: &mut gpui_kit::Window,
-            _: &mut gpui_kit::Context<Self>,
-        ) -> impl gpui_kit::IntoElement {
-            use gpui_kit::{ParentElement as _, Styled as _};
-            let mut style = gpui_kit::StyleRefinement::default();
-            style.size.width = Some(gpui_kit::relative(1.).into());
-            style.size.height = Some(gpui_kit::relative(1.).into());
-            gpui_kit::div()
-                .size_full()
-                .child(self.0.clone().cached(style))
-        }
-    }
-
     /// An earlier release's file becomes the preference, wins over one saved before it, and is
     /// removed; a damaged one is removed without changing anything.
     #[gpui_kit::test]

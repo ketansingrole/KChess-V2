@@ -197,11 +197,6 @@ impl Practice {
         !self.game.over() && self.game.board().turn() != self.game.color()
     }
 
-    #[cfg(test)]
-    pub(crate) fn failed(&self) -> bool {
-        self.failed
-    }
-
     /// The rating of the player's move at `index` in the moves, once known.
     pub fn rating(&self, index: usize) -> Option<Rating> {
         self.ratings.get(&index).copied()
@@ -403,8 +398,6 @@ impl Practice {
 mod tests {
     use super::*;
 
-    const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-
     fn host() -> Host {
         Host {
             now: 0.,
@@ -418,22 +411,6 @@ mod tests {
             uci: uci.into(),
             score: Some(Eval::Cp(cp)),
         }
-    }
-
-    fn practice(moves: &[&str]) -> Practice {
-        let moves = moves.iter().map(|uci| uci.to_string()).collect();
-        Practice::new(Setup::standard(), moves, &host()).unwrap()
-    }
-
-    /// The look at the position, the player's move, the reply that rates it: one cycle.
-    fn cycle(practice: &mut Practice, played: &str, look: Line, reply: Line) -> Vec<Effect> {
-        let request = practice.next(&host()).unwrap().expect("a look");
-        assert_eq!(request.kind, Kind::Look);
-        practice.answer(&request, look, &host());
-        assert!(practice.play(played, &host()).0);
-        let request = practice.next(&host()).unwrap().expect("a reply");
-        assert_eq!(request.kind, Kind::Reply);
-        practice.answer(&request, reply, &host())
     }
 
     #[test]
@@ -469,5 +446,4 @@ mod tests {
         assert_eq!(practice.rating(0), Some(Rating::Best));
         assert_eq!(practice.next(&host()).unwrap(), None);
     }
-
 }

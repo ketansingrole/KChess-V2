@@ -12,15 +12,10 @@ use fixtures::{
     MemoryStore, MemoryTokens, Recording, Reply, capabilities_for, game_json, http_client, ndjson,
     serve,
 };
-use kchess_contracts::types::{LichessGame, PerfType, RelationAction, StoredReview};
-use kchess_core_lichess::lichess::accounts::{
-    AccountRow, CachedValue, Lichess, LichessStore, Reply as Outcome,
-};
+use kchess_core_lichess::lichess::accounts::Lichess;
 use kchess_core_lichess::lichess::client::LichessClient;
 use kchess_core_lichess::lichess::policy::Policy;
-use kchess_domain::color::Color;
 use serde_json::{Value, json};
-use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 pub(crate) fn service(
@@ -98,24 +93,29 @@ async fn syncing_pages_backwards_and_saves_each_page() {
     assert!(store.cursors.lock().unwrap().contains_key("alice"));
 }
 
-/// A sync whose download is interrupted by `interrupt`, run from inside the fixture (so the
-/// interruption lands while the page is in flight).
-async fn interrupted_sync(interrupt: fn(&Lichess)) -> (Arc<MemoryStore>, Result<(), String>) {
+/// 2026-11-15: the sync read its accounts, then waited on the players' play times, and only then
+/// took the account's epoch: data cleared meanwhile went unseen, and the sync went on from the
+/// cursor read before the clear, so the older games never came back.
+#[tokio::test]
+async fn data_cleared_while_the_play_times_are_read_stops_the_sync() {
     let slot: Arc<OnceLock<Arc<Lichess>>> = Arc::new(OnceLock::new());
     let for_fixture = Arc::clone(&slot);
-    let fixture = serve(move |seen| {
-        if seen.path() == "/api/games/user/Alice" {
+    let fixture = serve(move |seen| match seen.path() {
+        "/api/users" => {
             if let Some(lichess) = for_fixture.get() {
-                interrupt(lichess);
+                lichess.cancel_account_syncs(&["Alice".to_string()]);
             }
-            Reply::Text(
+            Reply::Json(
                 200,
-                "application/x-ndjson",
-                ndjson(&page_of("Game", 1, 7_000_000)),
+                json!([{ "username": "Alice", "playTime": { "total": 10 } }]).to_string(),
             )
-        } else {
-            Reply::Json(404, "{}".into())
         }
+        "/api/games/user/Alice" => Reply::Text(
+            200,
+            "application/x-ndjson",
+            ndjson(&page_of("Game", 1, 7_000_000)),
+        ),
+        _ => Reply::Json(404, "{}".into()),
     })
     .await;
     let host = Arc::new(Recording::default());
@@ -127,145 +127,8 @@ async fn interrupted_sync(interrupt: fn(&Lichess)) -> (Arc<MemoryStore>, Result<
         MemoryTokens::with(&[("Alice", "lip_alice")]),
     );
     let _ = slot.set(Arc::clone(&lichess));
-    let outcome = lichess
-        .sync_games(Some("Alice"))
-        .await
-        .map_err(|error| error.message);
-    (store, outcome)
+    let outcome = lichess.sync_games(Some("Alice")).await;
+    assert_eq!(outcome.unwrap_err().message, "Sync was cancelled.");
+    assert!(store.games.lock().unwrap().is_empty());
+    assert!(store.cursors.lock().unwrap().is_empty());
 }
-
-/// A store that saves reviews only with their page of games: its `save_reviews` refuses, so a sync
-/// that wrote reviews on its own would fail.
-struct PageOnly(Arc<MemoryStore>);
-
-impl LichessStore for PageOnly {
-    fn accounts<'a>(
-        &'a self,
-    ) -> futures_util::future::BoxFuture<'a, kchess_contracts::error::Result<Vec<AccountRow>>> {
-        Box::pin(async move { self.0.accounts().await })
-    }
-    fn dismissed_friends<'a>(
-        &'a self,
-    ) -> futures_util::future::BoxFuture<'a, kchess_contracts::error::Result<Vec<String>>> {
-        Box::pin(async move { self.0.dismissed_friends().await })
-    }
-    fn pending_game_ids<'a>(
-        &'a self,
-        account: &'a str,
-    ) -> futures_util::future::BoxFuture<'a, kchess_contracts::error::Result<Vec<String>>> {
-        Box::pin(async move { self.0.pending_game_ids(account).await })
-    }
-    fn save_games_page<'a>(
-        &'a self,
-        account: &'a str,
-        games: &'a [LichessGame],
-        reviews: &'a [StoredReview],
-        current: &'a (dyn Fn() -> bool + Sync),
-    ) -> futures_util::future::BoxFuture<'a, kchess_contracts::error::Result<()>> {
-        Box::pin(async move {
-            self.0
-                .save_games_page(account, games, reviews, current)
-                .await
-        })
-    }
-    fn save_games_cursor<'a>(
-        &'a self,
-        account: &'a str,
-        synced_at: i64,
-        current: &'a (dyn Fn() -> bool + Sync),
-    ) -> futures_util::future::BoxFuture<'a, kchess_contracts::error::Result<()>> {
-        Box::pin(async move { self.0.save_games_cursor(account, synced_at, current).await })
-    }
-    fn read_api_cache<'a>(
-        &'a self,
-        key: &'a str,
-    ) -> futures_util::future::BoxFuture<'a, kchess_contracts::error::Result<Option<CachedValue>>>
-    {
-        Box::pin(async move { self.0.read_api_cache(key).await })
-    }
-    fn write_api_cache<'a>(
-        &'a self,
-        key: &'a str,
-        value: &'a Value,
-        current: &'a (dyn Fn() -> bool + Sync),
-    ) -> futures_util::future::BoxFuture<'a, kchess_contracts::error::Result<()>> {
-        Box::pin(async move { self.0.write_api_cache(key, value, current).await })
-    }
-    fn save_login<'a>(
-        &'a self,
-        username: &'a str,
-        ciphertext: &'a str,
-        current: &'a (dyn Fn() -> bool + Sync),
-    ) -> futures_util::future::BoxFuture<'a, kchess_contracts::error::Result<()>> {
-        Box::pin(async move { self.0.save_login(username, ciphertext, current).await })
-    }
-    fn save_reviews<'a>(
-        &'a self,
-        _reviews: &'a [StoredReview],
-        _current: &'a (dyn Fn() -> bool + Sync),
-    ) -> futures_util::future::BoxFuture<'a, kchess_contracts::error::Result<Vec<StoredReview>>>
-    {
-        Box::pin(async move {
-            Err(kchess_contracts::error::CoreError::new(
-                "Reviews are saved with their page.",
-            ))
-        })
-    }
-    fn save_synced_play_time<'a>(
-        &'a self,
-        account: &'a str,
-        play_time: i64,
-        current: &'a (dyn Fn() -> bool + Sync),
-    ) -> futures_util::future::BoxFuture<'a, kchess_contracts::error::Result<()>> {
-        Box::pin(async move {
-            self.0
-                .save_synced_play_time(account, play_time, current)
-                .await
-        })
-    }
-    fn receives_challenges<'a>(
-        &'a self,
-    ) -> futures_util::future::BoxFuture<'a, kchess_contracts::error::Result<bool>> {
-        Box::pin(async move { self.0.receives_challenges().await })
-    }
-    fn mark_checked<'a>(
-        &'a self,
-        ids: &'a [String],
-        current: &'a (dyn Fn() -> bool + Sync),
-    ) -> futures_util::future::BoxFuture<'a, kchess_contracts::error::Result<()>> {
-        Box::pin(async move { self.0.mark_checked(ids, current).await })
-    }
-}
-
-/// One player of an analysed game, as Lichess exports it.
-fn analysed_player(name: &str, accuracy: f64) -> Value {
-    json!({
-        "user": { "id": name, "name": name },
-        "rating": 1500,
-        "analysis": { "inaccuracy": 0, "mistake": 0, "blunder": 0, "acpl": 10, "accuracy": accuracy }
-    })
-}
-
-/// A finished game with Lichess's analysis: its page of games carries a review.
-fn analysed_game() -> Value {
-    let mut game = game_json("abcdefgh", 1_000, "alice", "bob");
-    game["players"] = json!({
-        "white": analysed_player("alice", 95.0),
-        "black": analysed_player("bob", 40.0),
-    });
-    game["moves"] = json!("e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#");
-    game["status"] = json!("mate");
-    game["variant"] = json!("standard");
-    game["speed"] = json!("blitz");
-    game["perf"] = json!("blitz");
-    game["analysis"] = json!([
-        { "eval": 30 },
-        { "eval": 40 },
-        { "eval": 20 },
-        { "eval": 30 },
-        { "eval": 50 },
-        { "mate": 1, "best": "g7g6", "variation": "g6 Qf3 Nf6", "judgment": { "name": "Blunder", "comment": "g6 was best." } }
-    ]);
-    game
-}
-

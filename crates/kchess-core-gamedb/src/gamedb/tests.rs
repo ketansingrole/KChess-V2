@@ -957,11 +957,8 @@ struct Own {
     profile: tempfile::TempDir,
     database: Arc<Database>,
     games: Arc<GameDbService>,
-    host: Arc<TestHost>,
+    _host: Arc<TestHost>,
 }
-
-/// Longer than any test: the keeper runs a pass only when the test settles it.
-const NEVER_QUIET: Duration = Duration::from_secs(3_600);
 
 impl Own {
     async fn new(profile: tempfile::TempDir) -> Own {
@@ -976,7 +973,7 @@ impl Own {
             games: Arc::new(GameDbService::new(&config, host.clone())),
             profile,
             database,
-            host,
+            _host: host,
         }
     }
 
@@ -1026,13 +1023,6 @@ impl Own {
             .unwrap();
     }
 
-    async fn remove_played(&self, id: &'static str) {
-        self.database
-            .write_async(move |ctx| crate::store::library::remove_archived_game(ctx.db, id))
-            .await
-            .unwrap();
-    }
-
     async fn own(&self) -> Option<DatabaseInfo> {
         let status = self.games.status().await.unwrap();
         status
@@ -1040,35 +1030,10 @@ impl Own {
             .into_iter()
             .find(|database| database.id == own::OWN_ID)
     }
-
-    /// Waits for the keeper's `rebuilds`th rebuild: told by the keeper, never slept for.
-    async fn rebuilt(&self, rebuilds: u64) {
-        let mut report = self.games.own_report();
-        tokio::time::timeout(
-            Duration::from_secs(60),
-            report.wait_for(|report| report.rebuilds >= rebuilds),
-        )
-        .await
-        .expect("the rebuild ends")
-        .unwrap();
-    }
-
-    /// The names of what a rebuild writes before its database is whole.
-    fn half_written(&self) -> Vec<String> {
-        std::fs::read_dir(&self.games.inner.dir)
-            .map(|entries| {
-                entries
-                    .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-                    .filter(|name| {
-                        name.ends_with(".partial")
-                            || name.starts_with(".tree-")
-                            || name.starts_with(".deep-")
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
 }
+
+/// Longer than any test: the keeper runs a pass only when the test settles it.
+const NEVER_QUIET: Duration = Duration::from_secs(3_600);
 
 /// A synced Lichess game of Alice's: with Lichess's PGN, or with only its moves.
 fn synced(id: &str, sans: &[&str], with_pgn: bool) -> serde_json::Value {
@@ -1091,36 +1056,6 @@ fn synced(id: &str, sans: &[&str], with_pgn: bool) -> serde_json::Value {
         "moves": sans.join(" "),
         "pgn": if with_pgn { serde_json::Value::String(pgn) } else { serde_json::Value::Null },
     })
-}
-
-/// A game that reaches its own position only past the opening tree: e4 e5, the knights go out
-/// and back ten times (40 plies), then h4 h5, then `then`. Its UCI moves, and the FEN after h4
-/// h5, 44 plies in.
-fn past_the_tree(then: &[&'static str]) -> (Vec<&'static str>, String) {
-    let mut moves: Vec<&'static str> = vec!["e2e4", "e7e5"];
-    for _ in 0..10 {
-        moves.extend(["g1f3", "g8f6", "f3g1", "f6g8"]);
-    }
-    moves.extend(["h2h4", "h7h5"]);
-    let mut pos = shakmaty::Chess::default();
-    for uci in &moves {
-        let m = uci
-            .parse::<shakmaty::uci::UciMove>()
-            .unwrap()
-            .to_move(&pos)
-            .unwrap();
-        pos.play_unchecked(m);
-    }
-    let fen = shakmaty::fen::Fen::from_position(&pos, shakmaty::EnPassantMode::Legal).to_string();
-    moves.extend(then);
-    (moves, fen)
-}
-
-fn by(player: &str) -> GameDbQuery {
-    GameDbQuery {
-        player: Some(player.to_string()),
-        ..query(own::OWN_ID)
-    }
 }
 
 /// The games a position search found in "Your games" are found again once it is written

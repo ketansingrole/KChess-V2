@@ -112,16 +112,4 @@ fn supplies_on_battery(dir: &std::path::Path) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::supplies_on_battery;
-    use std::path::Path;
-
-    fn supply(dir: &Path, name: &str, files: &[(&str, &str)]) {
-        let supply = dir.join(name);
-        std::fs::create_dir_all(&supply).unwrap();
-        for (file, text) in files {
-            std::fs::write(supply.join(file), format!("{text}\n")).unwrap();
-        }
-    }
-
-}
+mod tests {}

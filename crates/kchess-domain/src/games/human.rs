@@ -184,7 +184,6 @@ pub fn pick(candidates: &[Candidate], rating: u32, roll: f64) -> Option<String> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kchess_testkit::random::{self, Rng};
 
     fn line(uci: &str, cp: f64) -> Candidate {
         Candidate {
@@ -283,10 +282,4 @@ mod tests {
         assert_eq!(chances[1], 0.0);
         assert!((chances[0] - 0.5).abs() < 1e-9 && (chances[2] - 0.5).abs() < 1e-9);
     }
-
-    /// A roll in [0, 1) from the seeded generator.
-    fn roll(rng: &mut Rng) -> f64 {
-        (rng.next_u64() >> 11) as f64 / (1u64 << 53) as f64
-    }
-
 }

@@ -160,8 +160,4 @@ fn keeps_wheel(offset: Pixels, max: Pixels, delta: Pixels) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Action, Event, Owner, decide, keeps_wheel};
-    use gpui_kit::{TouchPhase, px};
-
-}
+mod tests {}

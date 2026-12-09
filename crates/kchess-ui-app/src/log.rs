@@ -172,22 +172,7 @@ impl IoResultExt for std::io::Result<()> {
 
 /// The log as this crate's tests read it.
 #[cfg(test)]
-pub(crate) mod testing {
-    use super::{OnceLock, init, read};
-
-    /// The tests' log, one per test process: the log starts once, so every test writes to it.
-    pub(crate) fn logged() -> String {
-        static DIR: OnceLock<tempfile::TempDir> = OnceLock::new();
-        let dir = DIR.get_or_init(|| tempfile::tempdir().expect("a temporary folder"));
-        init(dir.path());
-        read().join("")
-    }
-}
+pub(crate) mod testing {}
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    use super::testing::logged;
-
-}
+mod tests {}

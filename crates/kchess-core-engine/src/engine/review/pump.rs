@@ -183,7 +183,4 @@ pub(super) async fn pump_loop(s: &Arc<Shared>) -> Result<bool> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

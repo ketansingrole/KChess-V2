@@ -100,7 +100,4 @@ pub fn ids(menu: &[Item]) -> Vec<u32> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

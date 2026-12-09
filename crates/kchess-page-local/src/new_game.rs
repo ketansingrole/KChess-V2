@@ -288,14 +288,9 @@ impl Render for NewGame {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        Setup, Variant, chess960, chess960_number, chosen_clock, chosen_setup, fen_problem,
-        own_start,
-    };
-    use kchess_domain::games::Clock;
-    use kchess_domain::games::local::{LocalClock, LocalGame};
+    use super::{Setup, Variant, chess960, chosen_clock, chosen_setup, fen_problem};
 
-    const ENDGAME: &str = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1";
+    use kchess_domain::games::local::LocalGame;
 
     #[test]
     fn a_standard_fen_castling_from_chess960_squares_plays_as_chess960() {

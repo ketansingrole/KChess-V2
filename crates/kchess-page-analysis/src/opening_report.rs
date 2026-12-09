@@ -270,8 +270,4 @@ impl Render for OpeningReport {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::line_text;
-    use kchess_contracts::types::{GameDbOpeningLine, NoveltyMove};
-
-}
+mod tests {}

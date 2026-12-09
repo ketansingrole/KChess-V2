@@ -4,12 +4,11 @@
 use crate::fixtures;
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use fixtures::{Recording, Reply, http_client, serve};
 use kchess_contracts::types::UsageKind;
 use kchess_core_lichess::lichess::policy::{Lane, Policy, Usage};
-use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 fn policy_with(host: Arc<Recording>, timeout: Duration) -> Arc<Policy> {
@@ -25,18 +24,6 @@ fn policy_with(host: Arc<Recording>, timeout: Duration) -> Arc<Policy> {
 /// Traffic counted against nobody.
 fn nobody(policy: &Policy) -> Usage {
     policy.usage("", UsageKind::Other)
-}
-
-/// Polls `request` once and hands it back still waiting: a request takes its place in the
-/// policy's queue on its first poll, so the next step finds it queued. Fails the test if it was
-/// admitted at once.
-async fn queued<F: std::future::Future + Unpin>(mut request: F) -> F {
-    tokio::select! {
-        biased;
-        _ = &mut request => panic!("admitted at once"),
-        () = std::future::ready(()) => {}
-    }
-    request
 }
 
 /// A gzip body as a compressing server sends it.

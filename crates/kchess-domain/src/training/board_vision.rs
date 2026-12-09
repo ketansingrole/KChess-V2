@@ -166,7 +166,4 @@ pub fn knight_fen(square: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

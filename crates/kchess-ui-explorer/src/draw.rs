@@ -889,7 +889,4 @@ impl Render for PositionExplorer {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{LookupMove, results, shares};
-
-}
+mod tests {}

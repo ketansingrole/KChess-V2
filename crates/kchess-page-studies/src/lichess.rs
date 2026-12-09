@@ -814,7 +814,4 @@ fn location(offline: bool, chapters: Option<usize>) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{downloaded_note, location};
-
-}
+mod tests {}

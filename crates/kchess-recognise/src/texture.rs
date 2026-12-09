@@ -137,46 +137,4 @@ fn box_line(line: &[[f32; 3]], out: &mut [[f32; 3]], window: f32) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A `side`-pixel white picture hatched with rising lines `spacing` pixels apart along a row
-    /// and `thickness` thick, their edges grey where they cross a pixel in part.
-    fn hatched(side: usize, spacing: f32, thickness: f32) -> Picture {
-        const FINE: usize = 4;
-        let rgb = (0..side * side)
-            .map(|index| {
-                let (x, y) = (index % side, index / side);
-                let mut ink = 0;
-                for sy in 0..FINE {
-                    for sx in 0..FINE {
-                        let u = x as f32 + (sx as f32 + 0.5) / FINE as f32;
-                        let v = y as f32 + (sy as f32 + 0.5) / FINE as f32;
-                        ink += usize::from((u + v).rem_euclid(spacing) < thickness);
-                    }
-                }
-                [255. * (1. - ink as f32 / (FINE * FINE) as f32); 3]
-            })
-            .collect();
-        Picture {
-            width: side,
-            height: side,
-            rgb,
-        }
-    }
-
-    /// The darkest and lightest of `picture` away from its edges.
-    fn range(picture: &Picture, away: usize) -> (f32, f32) {
-        let mut low = f32::MAX;
-        let mut high = f32::MIN;
-        for y in away..picture.height - away {
-            for x in away..picture.width - away {
-                let v = crate::picture::luma(picture.rgb[y * picture.width + x]);
-                low = low.min(v);
-                high = high.max(v);
-            }
-        }
-        (low, high)
-    }
-
-}
+mod tests {}

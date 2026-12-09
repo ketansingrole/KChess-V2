@@ -152,16 +152,4 @@ fn newest_report(dir: &Path, since: SystemTime) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The log, started once for the test process (whichever test starts it first): every line
-    /// written goes to it.
-    fn logged() -> String {
-        static DIR: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
-        let dir = DIR.get_or_init(|| tempfile::tempdir().expect("a temporary folder"));
-        crate::log::init(dir.path());
-        crate::log::read().join("")
-    }
-
-}
+mod tests {}

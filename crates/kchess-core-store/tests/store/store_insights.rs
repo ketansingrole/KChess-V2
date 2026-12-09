@@ -7,29 +7,6 @@ use kchess_core_store::store::{games, insights};
 use serde_json::{Value, json};
 use support::store::{Store, game, insights_query, list, profile};
 
-#[derive(Clone, Copy, Default)]
-struct Counts {
-    total: usize,
-    win: usize,
-    loss: usize,
-    draw: usize,
-}
-
-impl Counts {
-    fn add(&mut self, result: &str) {
-        self.total += 1;
-        match result {
-            "win" => self.win += 1,
-            "loss" => self.loss += 1,
-            _ => self.draw += 1,
-        }
-    }
-
-    fn json(self) -> Value {
-        json!({ "total": self.total, "win": self.win, "loss": self.loss, "draw": self.draw })
-    }
-}
-
 fn fresh() -> Store {
     let store = profile();
     store.exec("INSERT INTO accounts (username, connected) VALUES ('Alice', 1)");
@@ -53,18 +30,6 @@ fn insights(store: &Store) -> Value {
             )
         })
         .expect("insights")
-}
-
-/// UTC milliseconds from a Gregorian civil date.
-fn epoch_ms(year: i64, month: i64, day: i64, hour: i64, minute: i64) -> i64 {
-    let year = year - if month <= 2 { 1 } else { 0 };
-    let era = year.div_euclid(400);
-    let year_of_era = year - era * 400;
-    let shifted_month = month + if month > 2 { -3 } else { 9 };
-    let day_of_year = (153 * shifted_month + 2) / 5 + day - 1;
-    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    let days = era * 146_097 + day_of_era - 719_468;
-    (((days * 24 + hour) * 60 + minute) * 60) * 1000
 }
 
 /// Variant games stay out of the standard figures, are listed to choose, and each variant reports

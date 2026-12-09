@@ -1056,13 +1056,6 @@ mod tests {
         }
     }
 
-    fn visit(squares: &[&str], within: u32) -> Task {
-        Task::Visit {
-            squares: m(squares),
-            within,
-        }
-    }
-
     fn step(fen: &str, task: Task) -> Step {
         Step {
             fen: fen.to_string(),
@@ -1070,27 +1063,6 @@ mod tests {
             shapes: Vec::new(),
             task,
         }
-    }
-
-    fn course(id: &str, chapter: &str) -> Course {
-        Course {
-            id: id.to_string(),
-            group: ENDGAME_GROUPS[0].to_string(),
-            title: "Title".into(),
-            subtitle: "Subtitle".into(),
-            chapters: vec![Chapter {
-                id: chapter.to_string(),
-                title: "Chapter".into(),
-                steps: vec![step(
-                    "6k1/8/6K1/8/8/8/8/R7 w - - 0 1",
-                    Task::Mate { within: 1 },
-                )],
-            }],
-        }
-    }
-
-    fn id_problems(courses: Vec<Course>) -> Vec<String> {
-        problems(&Data { courses })
     }
 
     fn found(step: &Step) -> Vec<String> {
@@ -1140,5 +1112,4 @@ mod tests {
         let none = step("4k3/8/8/8/8/8/8/K6R w - - 0 1", Task::Mate { within: 1 });
         assert_eq!(found(&none), ["no forced mate in 1"]);
     }
-
 }

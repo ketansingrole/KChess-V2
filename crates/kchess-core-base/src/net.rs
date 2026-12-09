@@ -52,15 +52,6 @@ impl NetError {
         }
     }
 
-    /// No connection was made. Only the tests ask it; the core retries on `is_request`.
-    #[cfg(test)]
-    fn is_connect(&self) -> bool {
-        match self {
-            NetError::Http(cause) => cause.is_connect(),
-            NetError::Transport { timeout, .. } => !timeout,
-        }
-    }
-
     /// The same failure without its URL, for a message a person reads.
     pub fn without_url(self) -> NetError {
         match self {
@@ -381,7 +372,6 @@ pub fn retry_after(headers: &reqwest::header::HeaderMap) -> Option<Duration> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use futures_util::StreamExt as _;
 
     /// Every request of the core goes through an `Http` that has its host's transport: no source
     /// outside this file holds a reqwest client of its own or builds an `Http` without one. A
@@ -450,40 +440,4 @@ mod tests {
         let mut response = answered("thirteen byte");
         assert_eq!(read_bounded(&mut response, 12).await.expect("read"), None);
     }
-
-    struct Echo;
-
-    impl Transport for Echo {
-        fn execute(&self, request: reqwest::Request) -> Answer {
-            let text = format!("{} {}", request.method(), request.url().path());
-            let url = request.url().clone();
-            Box::pin(async move {
-                answer(
-                    url,
-                    200,
-                    &[("content-type", "text/plain")],
-                    futures_util::stream::iter([Ok(bytes::Bytes::from(text))]),
-                )
-            })
-        }
-    }
-
-    struct Silent;
-
-    impl Transport for Silent {
-        fn execute(&self, _: reqwest::Request) -> Answer {
-            Box::pin(std::future::pending())
-        }
-    }
-
-    fn through(transport: impl Transport, timeout: Option<Duration>) -> Http {
-        Http::build(
-            kchess_host::http::client(),
-            timeout,
-            None,
-            Some(Arc::new(transport)),
-        )
-        .unwrap()
-    }
-
 }

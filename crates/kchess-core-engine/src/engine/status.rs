@@ -214,20 +214,6 @@ fn executable(path: &Path) -> bool {
 mod tests {
     use super::*;
 
-    use crate::test_host::QUIET;
-
-    fn locations(dir: &Path) -> EngineLocations {
-        EngineLocations {
-            managed_dir: dir.join("managed"),
-            target: Target {
-                platform: "linux",
-                arch: "x64",
-            },
-            bundled: dir.join("stockfish"),
-            variant: dir.join("fairy-stockfish"),
-        }
-    }
-
     #[test]
     fn trusts_only_the_managed_engine_and_chosen_paths() {
         let trust = EngineTrust::default();

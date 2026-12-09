@@ -860,8 +860,4 @@ impl PuzzleStats {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::theme_rows;
-    use serde_json::json;
-
-}
+mod tests {}

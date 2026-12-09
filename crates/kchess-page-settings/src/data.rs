@@ -541,9 +541,4 @@ struct DiagnosticsVersions {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::data_rows;
-    use kchess_contracts::types::Account;
-    use serde_json::json;
-
-}
+mod tests {}

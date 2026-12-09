@@ -563,14 +563,9 @@ pub fn read_game_file(path: &std::path::Path) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        DROPPED_MAX, PlayedGame, game_file_name, game_pgn, read_game_file, shown_fen,
-        with_extension,
-    };
-    use gpui_kit::AppContext as _;
+    use super::{PlayedGame, game_pgn, read_game_file, shown_fen};
     use kchess_domain::variant::{Setup, Variant};
     use shakmaty::Color;
-    use std::ffi::OsStr;
 
     fn game(variant: Variant, fen: &str, moves: &[&str], ply: Option<usize>) -> PlayedGame {
         let mut game = PlayedGame::new(
@@ -627,6 +622,29 @@ mod tests {
         assert!(pgn.contains("1. e4 e5"));
     }
 
+    /// A FIFO named `.pgn` is refused at once: opening it waited for a writer that never came.
+    #[cfg(unix)]
+    #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test's own thread waits for mkfifo, which ends at once"
+    )]
+    fn a_fifo_named_like_a_game_is_refused_without_waiting() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("game.pgn");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&path)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success());
+        let (answer, answered) = std::sync::mpsc::channel();
+        std::thread::spawn(move || answer.send(read_game_file(&path)).ok());
+        let read = answered
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("the read answers without waiting for a writer");
+        assert_eq!(read, None);
+    }
+
     /// A `.pgn` symlink to `/dev/zero` reported a length of 0 and was read until memory ran out.
     #[cfg(unix)]
     #[test]
@@ -636,5 +654,4 @@ mod tests {
         std::os::unix::fs::symlink("/dev/zero", &path).unwrap();
         assert_eq!(read_game_file(&path), None);
     }
-
 }

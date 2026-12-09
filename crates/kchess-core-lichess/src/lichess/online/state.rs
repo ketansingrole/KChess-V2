@@ -334,19 +334,4 @@ pub(crate) use crate::tasks::lock;
 pub use kchess_domain::js::number_to_string as js_number;
 
 #[cfg(test)]
-mod tests {
-    use super::{Handle, LiveGame, Started, State, reports_live_game};
-    use crate::lichess::online::state::Lane;
-    use kchess_contracts::types::OnlinePhase;
-    use tokio_util::sync::CancellationToken;
-
-    fn with_live(id: &str, correspondence: bool) -> State {
-        let mut st = State::new();
-        st.live = Some(LiveGame {
-            id: id.into(),
-            correspondence,
-        });
-        st
-    }
-
-}
+mod tests {}

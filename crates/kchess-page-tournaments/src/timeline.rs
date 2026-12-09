@@ -582,25 +582,4 @@ fn schedule_canvas(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Category, category_of, range, rows};
-    use kchess_contracts::types::TournamentSummary;
-    use serde_json::{Value, json};
-
-    /// An arena with `fields` over a plain hourly one.
-    fn arena(fields: Value) -> TournamentSummary {
-        let mut arena = json!({
-            "id": "a", "system": "arena", "name": "Hourly", "status": "created",
-            "variant": "standard", "variantName": "Standard", "rated": true,
-            "clock": { "limit": 180, "increment": 0 }, "nbPlayers": 0, "startsAt": 0,
-            "playable": true,
-        });
-        for (key, value) in fields.as_object().expect("fields") {
-            arena[key] = value.clone();
-        }
-        serde_json::from_value(arena).expect("an arena")
-    }
-
-    const HOUR: f64 = 3_600_000.;
-
-}
+mod tests {}

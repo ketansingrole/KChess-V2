@@ -212,16 +212,6 @@ fn shelved(cx: &mut gpui_kit::TestAppContext, studies: Vec<Study>) -> (Board, Sh
     (board, shelf)
 }
 
-/// The study commands sent, by their kind.
-fn sent(board: &Board) -> Vec<String> {
-    board
-        .script
-        .calls::<calls::StudyCommand>()
-        .iter()
-        .map(|call| call[0]["op"].as_str().unwrap_or("?").to_string())
-        .collect()
-}
-
 /// The library study `id` opened from another page, as the Studies page opens one.
 fn open_study(board: &mut Board, id: &str) {
     let id = id.to_string();

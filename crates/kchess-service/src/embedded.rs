@@ -64,11 +64,11 @@ impl InProcessCore for InProcess {
 mod tests {
     use std::sync::Mutex;
 
-    use kchess_client::{Answer, ClientEvent, CoreHandle, Hello, Log, Mode, Options};
-    use kchess_contracts::{Capability, CoreError, CoreEvent, HostReply, HostRequest};
+    use kchess_client::{Answer, CoreHandle, Hello, Log, Mode, Options};
+    use kchess_contracts::Capability;
     use kchess_core::Config;
     use kchess_host::lock;
-    use serde_json::{Value, json};
+    use serde_json::json;
 
     use super::*;
 
@@ -167,5 +167,4 @@ mod tests {
         assert_eq!(connections.route(Capability::Browser, Some(me)), Some(me));
         core.close().await;
     }
-
 }

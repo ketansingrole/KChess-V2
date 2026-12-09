@@ -3,10 +3,7 @@
 //! and the games the account imported. Each test reads what the app asked `fake_lichess`.
 
 use super::Harness;
-use super::fake_lichess::{self, LINKED_PUZZLE, RACE, RIVAL};
-use crate::pages::Page;
-use crate::pages::history::HistoryPage;
-use crate::pages::puzzles::Tab;
+use super::fake_lichess::{self, RIVAL};
 use gpui_kit::test::TestWindowExt as _;
 
 /// Waits until a write starting with `start` and holding each of `parts` reached Lichess.
@@ -66,4 +63,3 @@ fn a_note_about_a_player_is_saved_on_lichess(cx: &mut gpui_kit::TestAppContext) 
         "Plays the London every time",
     );
 }
-

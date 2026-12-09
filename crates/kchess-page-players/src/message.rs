@@ -115,5 +115,4 @@ impl Render for MessageDialog {
 }
 
 #[cfg(test)]
-mod tests {
-}
+mod tests {}

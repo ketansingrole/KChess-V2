@@ -213,7 +213,4 @@ pub(crate) fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::round_key;
-
-}
+mod tests {}

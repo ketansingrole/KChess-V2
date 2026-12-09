@@ -650,5 +650,4 @@ mod tests {
         Run::new(&mut model, &ctx).read_connection(&idle(3));
         assert_eq!(model.online_phase, GamePhase::Idle);
     }
-
 }

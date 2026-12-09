@@ -608,7 +608,4 @@ impl<V: 'static> PageWindow<V> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Started;
-
-}
+mod tests {}

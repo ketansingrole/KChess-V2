@@ -296,16 +296,6 @@ enum Kind {
     Live,
     /// A correspondence game, talked about before KChess opens it, with a gallery.
     Correspondence,
-    /// A round of a Swiss event: its players have no chat on the web, so Bob says nothing, and
-    /// it draws a gallery.
-    Swiss,
-    /// An arena's pairing: likewise.
-    Arena,
-    /// A simul's board, Bob its host: likewise.
-    Simul,
-    /// A real-time game against Bob as a bot: it greets both rooms and says goodbye in both,
-    /// and a gallery watches.
-    Bot,
 }
 
 fn simulate(seed: u64, rng: &mut Rng, kind: Kind) {
@@ -325,10 +315,6 @@ fn simulate(seed: u64, rng: &mut Rng, kind: Kind) {
             Kind::Correspondence => {
                 sim = sim.with_chat_history(GAME, &HISTORY).with_spectators(GAME)
             }
-            Kind::Swiss => sim = sim.in_swiss(GAME).with_spectators(GAME),
-            Kind::Arena => sim = sim.in_arena(GAME).with_spectators(GAME),
-            Kind::Simul => sim = sim.in_simul(GAME).with_spectators(GAME),
-            Kind::Bot => sim = sim.against_bot(GAME).with_spectators(GAME),
             Kind::Live => {}
         }
         let profile = open(&sim);
@@ -469,4 +455,3 @@ fn random_live_chats_show_what_lichess_has() {
         simulate(seed, rng, Kind::Live);
     });
 }
-

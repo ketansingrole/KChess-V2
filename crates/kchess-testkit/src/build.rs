@@ -133,23 +133,4 @@ pub fn is_package_variable(key: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::cell::Cell;
-    use std::ffi::OsStr;
-    use std::time::{Duration, SystemTime};
-
-    use super::*;
-
-    fn making<'a>(
-        profile: &'a Path,
-        content: &'a str,
-        builds: &'a Cell<usize>,
-    ) -> impl FnOnce() -> io::Result<()> + 'a {
-        move || {
-            builds.set(builds.get() + 1);
-            let path = profile.join(format!("tool{}", std::env::consts::EXE_SUFFIX));
-            std::fs::write(path, content)
-        }
-    }
-
-}
+mod tests {}

@@ -75,7 +75,4 @@ pub fn nearest(levels: &[String], rating: u32) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

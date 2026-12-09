@@ -359,36 +359,4 @@ impl Render for GameFinder {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::GameFinder;
-    use gpui_kit::AppContext as _;
-    use kchess_contracts::types::LichessGame;
-
-    fn lichess_game() -> LichessGame {
-        serde_json::from_value(serde_json::json!({
-            "id": "g", "account": "alice", "createdAt": 0, "lastMoveAt": 0, "rated": true,
-            "speed": "blitz", "perf": "blitz", "status": "mate", "color": "white",
-            "opponent": "bob", "moves": "",
-        }))
-        .expect("a Lichess game")
-    }
-
-    fn started(
-        cx: &mut gpui_kit::TestAppContext,
-    ) -> (
-        kchess_ui_board::testing::Started,
-        kchess_testkit::Server,
-        gpui_kit::Entity<GameFinder>,
-    ) {
-        // Lichess, refusing everything.
-        let server = kchess_testkit::Server::start(|_, out| {
-            kchess_testkit::respond(out, 500, "text/plain", b"")
-        })
-        .expect("a stand-in Lichess");
-        let mut app =
-            kchess_ui_board::testing::Started::with_lichess(cx, Some(server.base().to_string()));
-        let finder = app.with_window(|window, cx| cx.new(|cx| GameFinder::new(window, cx)));
-        (app, server, finder)
-    }
-
-}
+mod tests {}

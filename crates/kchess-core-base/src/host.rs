@@ -57,9 +57,6 @@ pub fn logged<T>(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::test_host::TestHost;
-    use kchess_contracts::error::CoreError;
 
     /// One `logged`: the game databases and the puzzles each wrote their own, the same but for
     /// their words. A service's `logged` names its scope and calls this one.

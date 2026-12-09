@@ -125,10 +125,4 @@ pub fn follow(link: Link, window: &mut Window, cx: &mut App) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Link;
-    use crate::page::Page;
-    use kchess_domain::variant::{Setup, Variant};
-    use shakmaty::Color;
-
-}
+mod tests {}

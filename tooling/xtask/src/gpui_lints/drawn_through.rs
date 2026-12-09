@@ -169,8 +169,4 @@ pub(super) fn drawn_through(files: &[(&str, &syn::File)]) -> Vec<(usize, Finding
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::gpui_lints::tests::lints_of;
-
-}
+mod tests {}

@@ -399,18 +399,4 @@ fn answer(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Drill as _, heard_color, square_color};
-    use kchess_contracts::calls;
-    use kchess_contracts::types::{RunKind, RunSaved, RunSummary};
-    use serde_json::json;
-
-    fn summary() -> RunSummary {
-        serde_json::from_value(json!({
-            "kind": RunKind::SquareColor, "best": { "standard": { "score": 7, "playedAt": 0 } },
-            "recent": [], "total": 1,
-        }))
-        .expect("a summary")
-    }
-
-}
+mod tests {}

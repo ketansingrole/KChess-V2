@@ -4,20 +4,14 @@
 
 use crate::support;
 
-use std::net::TcpListener;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
 use kchess_core::{Config, Core};
 use kchess_core_base::test_host::TestHost;
-use kchess_core_engine::engine::search;
-use serde_json::json;
 
 /// What a closed core answers.
 const CLOSED: &str = "The KChess core is closed.";
-/// How long closing may take before the test calls it stuck.
-const LIMIT: Duration = Duration::from_secs(20);
 
 fn open(dir: &Path, host: &Arc<TestHost>) -> Arc<Core> {
     Arc::new(Core::open(Config::new(dir.to_path_buf()), host.clone()).expect("the profile opens"))

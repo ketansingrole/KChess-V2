@@ -297,5 +297,4 @@ mod tests {
             Answer::Right { solved: true, .. }
         ));
     }
-
 }

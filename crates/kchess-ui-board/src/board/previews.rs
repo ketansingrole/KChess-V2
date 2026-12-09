@@ -72,15 +72,4 @@ impl<K: Eq + Hash> Previews<K> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use shakmaty::Color;
-
-    const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-    const E4: &str = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
-
-    fn state(fen: &str) -> BoardState {
-        BoardState::preview(fen, Default::default(), Color::White, None)
-    }
-
-}
+mod tests {}

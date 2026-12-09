@@ -521,5 +521,4 @@ mod tests {
         );
         assert!(games[0].fen.is_some(), "the position is still taken");
     }
-
 }

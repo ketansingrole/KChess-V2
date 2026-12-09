@@ -580,44 +580,6 @@ mod tests {
         url
     }
 
-    /// Offers byte ranges; the first answer stops halfway, a range request gets the rest.
-    async fn serve_dropping_once(body: Vec<u8>) -> String {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/puzzles.csv.zst", listener.local_addr().unwrap());
-        tokio::spawn(async move {
-            while let Ok((mut socket, _)) = listener.accept().await {
-                let mut request = [0u8; 4096];
-                let read = socket.read(&mut request).await.unwrap_or(0);
-                let request = String::from_utf8_lossy(&request[..read]).to_lowercase();
-                let from: Option<usize> = request
-                    .lines()
-                    .find_map(|line| line.strip_prefix("range: bytes="))
-                    .and_then(|range| range.trim_end_matches('-').parse().ok());
-                let answer = match from {
-                    None => {
-                        let head = format!(
-                            "HTTP/1.1 200 OK\r\naccept-ranges: bytes\r\netag: \"db\"\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
-                            body.len()
-                        );
-                        [head.as_bytes(), &body[..body.len() / 2]].concat()
-                    }
-                    Some(from) => {
-                        let head = format!(
-                            "HTTP/1.1 206 Partial Content\r\ncontent-range: bytes {from}-{}/{}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
-                            body.len() - 1,
-                            body.len(),
-                            body.len() - from
-                        );
-                        [head.as_bytes(), &body[from..]].concat()
-                    }
-                };
-                let _ = socket.write_all(&answer).await;
-                let _ = socket.shutdown().await;
-            }
-        });
-        url
-    }
-
     /// The service, its host and the usage it counts.
     fn service(dir: &Path) -> (PuzzleService, Arc<TestHost>, Arc<crate::usage::UsageLog>) {
         let host = TestHost::new();
@@ -704,16 +666,76 @@ mod tests {
         assert_eq!(closed.message, "Puzzle service closed.");
     }
 
-    /// Waits until the download has started; fails the test if it never does (an install that
-    /// ended at once would otherwise leave the test polling forever).
-    async fn downloading(puzzles: &PuzzleService) {
+    /// 2026-11-24: a download's end was reported after its slot was freed, so a download another
+    /// window started in between could report its first progress before it, and the late end hid
+    /// the new download's progress and Cancel. The end now always comes first.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_downloads_end_is_reported_before_the_next_one_starts() {
+        struct Slow {
+            host: Arc<TestHost>,
+            ending: tokio::sync::Notify,
+        }
+        impl Host for Slow {
+            fn log(&self, level: crate::host::Level, scope: &str, message: &str) {
+                self.host.log(level, scope, message);
+            }
+            fn emit(&self, event: CoreEvent) {
+                if let CoreEvent::PuzzleDbProgress(progress) = &event
+                    && progress.phase == Phase::Failed
+                {
+                    // The worker pauses on its way to report the end; the next download starts.
+                    self.ending.notify_one();
+                    std::thread::sleep(Duration::from_millis(300));
+                }
+                self.host.emit(event);
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let slow = Arc::new(Slow {
+            host: TestHost::new(),
+            ending: tokio::sync::Notify::new(),
+        });
+        let puzzles = Arc::new(PuzzleService::new(
+            Config::new(dir.path().to_path_buf()),
+            Arc::clone(&slow) as Arc<dyn Host>,
+            Arc::new(crate::usage::UsageLog::default()) as Arc<dyn Meter>,
+        ));
+        // The next download reports its first bytes, then waits.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let hanging = format!("http://{}/puzzles.csv.zst", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                tokio::spawn(async move {
+                    let mut request = [0u8; 4096];
+                    let _ = socket.read(&mut request).await;
+                    let head = "HTTP/1.1 200 OK\r\ncontent-length: 100000\r\n\r\n";
+                    let _ = socket.write_all(head.as_bytes()).await;
+                    let _ = socket.write_all(&[0u8; 1000]).await;
+                    std::future::pending::<()>().await;
+                });
+            }
+        });
+        let next = tokio::spawn({
+            let (puzzles, slow) = (Arc::clone(&puzzles), Arc::clone(&slow));
+            async move {
+                slow.ending.notified().await;
+                puzzles.install(hanging).await
+            }
+        });
+        let refused = serve(404, Some(b"gone".to_vec())).await;
+        assert!(puzzles.install(refused).await.is_err());
         tokio::time::timeout(Duration::from_secs(30), async {
-            while !puzzles.status().await.unwrap().busy {
+            while phases(&slow.host).len() < 2 {
                 tokio::time::sleep(Duration::from_millis(5)).await;
             }
         })
         .await
-        .expect("the download starts");
+        .expect("the next download reports its progress");
+        let phases = phases(&slow.host);
+        assert_eq!(phases[..2], ["failed", "downloading"], "{phases:?}");
+        puzzles.cancel();
+        next.await.unwrap().unwrap();
+        puzzles.close().await;
     }
 
     /// A task that panicked holding the running download's lock poisoned it, and the poisoned

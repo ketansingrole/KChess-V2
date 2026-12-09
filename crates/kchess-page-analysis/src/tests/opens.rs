@@ -5,27 +5,16 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::types::{
-    AnalysisSession, ChapterInput, Library, MistakeGame, SessionDocument, Study, StudyChapter,
-    StudyCommandResult,
+    AnalysisSession, Library, SessionDocument, Study, StudyChapter, StudyCommandResult,
 };
-use kchess_domain::variant::{Setup, Variant};
 use kchess_ui_board::analysis::{Open, Opening};
 
-use super::{AFTER_E4, Board, GAME, open, open_board};
+use super::{Board, GAME, open, open_board};
 
 /// `open` sent to the board, as another page sends it.
 fn send(board: &mut Board, open: Open) {
     board.in_window(move |window, cx| kchess_ui_board::analysis::open(open, window, cx));
     board.after_animations();
-}
-
-/// `send`, allowed to replace the moves on the board when it asks.
-fn replace(board: &mut Board, open: Open) {
-    send(board, open);
-    if board.dialog_open() {
-        board.press("enter");
-        board.after_animations();
-    }
 }
 
 fn pgn(text: &str) -> Open {
@@ -34,11 +23,6 @@ fn pgn(text: &str) -> Open {
         opening: Opening::default(),
         unreadable: true,
     }
-}
-
-fn notifications(board: &mut Board) -> usize {
-    use gpui_kit::component::WindowExt as _;
-    board.drawn(|window, cx| window.notifications(cx).len())
 }
 
 /// A game sent opens and the board is shown; one sent over unsaved moves asks first, and

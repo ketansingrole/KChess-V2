@@ -208,7 +208,4 @@ fn reading_order(boards: &mut Vec<Area>) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

@@ -2,10 +2,6 @@
 //! leave them gone, the explorer's pages come from Lichess and Wikibooks, a reset forgets the
 //! network usage, and the puzzle database download fails, or stops when cancelled.
 
-use crate::fixtures::{Reply, serve};
-use crate::signed_in;
-use crate::support;
-
 use std::sync::Arc;
 
 use kchess_core::{Config, Core, TestSwitches};
@@ -13,7 +9,6 @@ use kchess_core_base::test_host::TestHost;
 use serde_json::json;
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-const DATABASE: &str = "/database/lichess_db_puzzle.csv.zst";
 
 fn open(dir: &tempfile::TempDir, origin: &str) -> Arc<Core> {
     let config = Config {
@@ -58,4 +53,3 @@ async fn cleared_runs_and_a_removed_game_are_gone() {
     assert_eq!(games().await, 0);
     core.close().await;
 }
-

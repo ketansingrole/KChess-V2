@@ -25,17 +25,6 @@ fn press(app: &mut Harness, n: usize) {
     app.click(("clock-face", 1 + n % 2));
 }
 
-/// The pictures of the turned faces as the page draws them now.
-fn faces(app: &mut Harness) -> Vec<std::sync::Arc<gpui_kit::RenderImage>> {
-    use crate::pages::local::LocalPage;
-    app.with_window(|_, cx| {
-        crate::shell::view::<LocalPage>(cx)
-            .expect("the page")
-            .read(cx)
-            .turned_faces()
-    })
-}
-
 /// The process's resident memory, in MiB, where the system says.
 fn resident_mib() -> Option<f64> {
     let statm = std::fs::read_to_string("/proc/self/statm").ok()?;

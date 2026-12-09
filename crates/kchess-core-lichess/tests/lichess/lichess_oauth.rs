@@ -139,4 +139,3 @@ async fn a_login_completes_through_the_loopback_callback() {
         vec![("Alice".to_string(), "enc:lip_new".to_string())]
     );
 }
-

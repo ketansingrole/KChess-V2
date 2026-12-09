@@ -2,9 +2,8 @@
 //! link, a Chess.com link opened from the synced games, and what is refused and why.
 
 use kchess_contracts::calls;
-use kchess_contracts::types::ChapterInput;
 
-use super::{AFTER_E4, Board, GAME, open};
+use super::{Board, GAME, open};
 
 const FIELD: &str = "FEN, PGN or Lichess link";
 
@@ -80,4 +79,3 @@ fn a_cancelled_fetch_is_not_opened(cx: &mut gpui_kit::TestAppContext) {
     assert!(board.pgn().contains("Nc6"), "{}", board.pgn());
     assert!(!board.read(|page| page.importing.is_some()));
 }
-

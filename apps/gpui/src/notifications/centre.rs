@@ -386,8 +386,4 @@ pub(crate) fn go(entry: &NotificationEntry, window: &mut Window, cx: &mut App) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{bell_label, detail, expired};
-    use kchess_contracts::types::NotificationLink;
-
-}
+mod tests {}

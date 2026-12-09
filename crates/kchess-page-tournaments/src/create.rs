@@ -429,7 +429,4 @@ impl Render for CreateArena {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{duration_label, given_name, minutes_label, next_round_hour};
-
-}
+mod tests {}

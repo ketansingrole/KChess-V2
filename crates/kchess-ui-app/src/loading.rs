@@ -310,9 +310,4 @@ pub fn fetch<V: 'static, T: 'static>(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Loading;
-    use kchess_contracts::CoreError;
-    use kchess_contracts::types::Reply;
-
-}
+mod tests {}

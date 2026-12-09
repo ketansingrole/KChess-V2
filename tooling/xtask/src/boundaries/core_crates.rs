@@ -89,4 +89,3 @@ fn the_crates_the_app_is_built_from_never_build_the_core() {
          embed one through a dev-dependency, its benchmark through `embedded-core`): {found:?}"
     );
 }
-

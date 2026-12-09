@@ -85,4 +85,3 @@ fn the_core_logs_no_secret() {
     let found = secrets_logged(&files);
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
-

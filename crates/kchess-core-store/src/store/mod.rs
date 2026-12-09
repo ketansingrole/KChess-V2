@@ -330,12 +330,6 @@ impl StoreCache {
         });
     }
 
-    /// The kept count, as it was kept, for the tests that close the database.
-    #[cfg(test)]
-    fn kept_count(&self, key: &str) -> Option<i64> {
-        lock(&self.games).as_ref()?.1.counts.get(key).copied()
-    }
-
     /// Forgets every kept read: a connection opened afresh counts its changes from zero again.
     pub(crate) fn clear(&self) {
         *lock(&self.library) = None;
@@ -787,5 +781,4 @@ mod tests {
             .expect("drop");
         assert_eq!(left, 0);
     }
-
 }

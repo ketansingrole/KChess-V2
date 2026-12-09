@@ -92,18 +92,4 @@ pub(crate) fn log(cx: &App, level: Level, scope: &str, message: &str) {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Mutex;
-
-    use super::*;
-
-    static LINES: Mutex<Vec<String>> = Mutex::new(Vec::new());
-
-    fn remember(level: Level, scope: &str, message: &str) {
-        LINES
-            .lock()
-            .unwrap()
-            .push(format!("{} [{scope}] {message}", level.name()));
-    }
-
-}
+mod tests {}

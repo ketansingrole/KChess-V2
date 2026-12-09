@@ -731,11 +731,10 @@ pub fn review_repertoire_line(
 mod tests {
     use super::*;
     use crate::store::documents::{DAMAGED_STUDIES, read_document_text};
+    use crate::store::library_import;
     use crate::store::library_import::read_studies;
-    use crate::store::{StoreContext, library_import};
 
     use crate::test_host::QUIET;
-    use kchess_contracts::check::{MissCounts, Validate as _};
 
     // The store's calls with what the window sends and reads: JSON in, JSON out.
 
@@ -770,10 +769,6 @@ mod tests {
         super::run_study_command(db, typed(&command), now, incremental, based_on).map(json_of)
     }
 
-    fn cached_library(ctx: &StoreContext, now: f64) -> Result<Value> {
-        library_import::cached_library(ctx, now).map(json_of)
-    }
-
     fn snapshot_of(host: &dyn Host, db: &Connection, now: f64) -> Result<Value> {
         library_import::library(host, db, now).map(json_of)
     }
@@ -789,28 +784,12 @@ mod tests {
         super::add_mistakes(host, db, review_key, color, now).map(json_of)
     }
 
-    fn mistake_games(host: &dyn Host, db: &Connection) -> Result<Value> {
-        super::mistake_games(host, db).map(json_of)
-    }
-
     fn answer_mistake(db: &Connection, id: &str, solved: bool, now: f64) -> Result<Value> {
         super::answer_mistake(db, id, solved, now).map(json_of)
     }
 
     fn joined_tournaments(host: &dyn Host, db: &Connection, now: f64) -> Result<Value> {
         super::joined_tournaments(host, db, now).map(json_of)
-    }
-
-    fn kind(name: &str) -> SessionKind {
-        serde_json::from_value(json!(name)).expect("a session kind")
-    }
-
-    fn session(host: &dyn Host, db: &Connection, name: &str) -> Result<Value> {
-        super::session(host, db, kind(name)).map(json_of)
-    }
-
-    fn save_session(db: &Connection, name: &str, value: Value) -> Result<()> {
-        super::save_session(db, kind(name), value)
     }
 
     fn record_repertoire_miss(
@@ -822,10 +801,6 @@ mod tests {
         super::record_repertoire_miss(host, db, key, fen).map(json_of)
     }
 
-    fn clear_repertoire_misses(host: &dyn Host, db: &Connection, key: &str) -> Result<Value> {
-        super::clear_repertoire_misses(host, db, key).map(json_of)
-    }
-
     fn review_repertoire_line(
         host: &dyn Host,
         db: &Connection,
@@ -835,16 +810,6 @@ mod tests {
         now: f64,
     ) -> Result<Value> {
         super::review_repertoire_line(host, db, key, line, correct, now).map(json_of)
-    }
-
-    fn restore_repertoire_misses(
-        host: &dyn Host,
-        db: &Connection,
-        key: &str,
-        misses: &Value,
-    ) -> Result<Value> {
-        let misses = MissCounts::validate(misses.clone()).map_err(CoreError::new)?;
-        super::restore_repertoire_misses(host, db, key, &misses.0).map(json_of)
     }
 
     // Viewing an arena as Bob (not in it) forgot Alice's membership, and Bob joining the same
@@ -920,28 +885,6 @@ mod tests {
         let replaced = session(&["g1f3"]);
         save(replaced.clone(), None).expect("without a base, replaced");
         assert_eq!(stored(), Some(replaced));
-    }
-
-    /// The broadcast alerts as the reader this replaced read them, entry by entry.
-    fn alerts_by_value(raw: &Value) -> Vec<BroadcastAlert> {
-        raw.as_array()
-            .map(|entries| {
-                entries
-                    .iter()
-                    .filter_map(|entry| {
-                        serde_json::from_value::<BroadcastAlert>(entry.clone()).ok()
-                    })
-                    .filter(BroadcastAlert::readable)
-                    .take(MAX_BROADCAST_ALERTS)
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
-
-    /// The mistake drills' shape as the check this replaced read it.
-    fn mistakes_readable_by_value(raw: &Value) -> bool {
-        raw.get("version").and_then(Value::as_f64) == Some(1.0)
-            && raw.get("items").is_some_and(Value::is_array)
     }
 
     fn study_db() -> Connection {
@@ -1445,22 +1388,4 @@ mod tests {
         let after = snapshot_of(&QUIET, &db, now).expect("library");
         assert_eq!(after["repertoireSchedule"], schedule);
     }
-
-    fn played(id: &str) -> Value {
-        json!({
-            "id": id, "source": "board", "startedAt": 1, "updatedAt": 2, "white": "A",
-            "black": "B", "result": "1-0", "reason": "Checkmate", "timeControl": "-",
-            "finished": true, "setup": { "variant": "standard", "fen": START }, "moves": BLUNDER,
-        })
-    }
-
-    fn game_ids(library: &Value) -> Vec<&str> {
-        library["games"]
-            .as_array()
-            .expect("games")
-            .iter()
-            .map(|game| game["id"].as_str().expect("id"))
-            .collect()
-    }
-
 }

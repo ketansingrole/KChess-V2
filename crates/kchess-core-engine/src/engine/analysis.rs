@@ -707,5 +707,4 @@ mod tests {
         let second = black(1);
         assert_eq!((second.rank, second.mate), (2.0, Some(-3.0)));
     }
-
 }

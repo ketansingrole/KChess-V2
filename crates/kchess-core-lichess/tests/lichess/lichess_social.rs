@@ -6,10 +6,7 @@ use crate::fixtures;
 
 use std::sync::Arc;
 
-use serde_json::json;
-
-use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, form_fields, lichess_service, serve};
-use kchess_contracts::types::PerfType;
+use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, lichess_service, serve};
 use kchess_core_lichess::lichess::accounts::{Lichess, Reply as Outcome};
 
 fn service(base: &str) -> Arc<Lichess> {
@@ -76,4 +73,3 @@ async fn imported_games_read_from_their_pgn() {
     assert_eq!(sent.header("accept"), Some("application/x-chess-pgn"));
     assert_eq!(sent.header("authorization"), Some("Bearer lip_alice"));
 }
-

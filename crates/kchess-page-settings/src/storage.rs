@@ -564,46 +564,4 @@ fn separated(rows: Vec<DownloadRow>, palette: &Palette) -> impl Iterator<Item = 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Kind, Measured, headline, largest_first};
-    use gpui_kit::Hsla;
-    use kchess_domain::theme::Rgb;
-    use kchess_ui::theme::{Palette, colors};
-
-    const KINDS: [Kind; 9] = [
-        Kind::App,
-        Kind::Leftovers,
-        Kind::Own,
-        Kind::Engine,
-        Kind::Puzzles,
-        Kind::Databases,
-        Kind::Tablebases,
-        Kind::Speech,
-        Kind::Other,
-    ];
-
-    /// Every theme's palette, light and dark.
-    fn palettes() -> Vec<(String, Palette)> {
-        let presets: Vec<kchess_contracts::types::AppTheme> =
-            serde_json::from_value(kchess_domain::theme::presets().clone()).unwrap();
-        std::iter::once("kchess".to_string())
-            .chain(presets.into_iter().map(|theme| theme.id))
-            .flat_map(|id| {
-                [false, true].map(|dark| {
-                    let palette = Palette::of(&colors(&id, &[], dark), dark);
-                    (format!("{id}, dark {dark}"), palette)
-                })
-            })
-            .collect()
-    }
-
-    fn rgb(color: Hsla) -> Rgb {
-        let color = color.to_rgb();
-        Rgb(
-            f64::from(color.r) * 255.,
-            f64::from(color.g) * 255.,
-            f64::from(color.b) * 255.,
-        )
-    }
-
-}
+mod tests {}

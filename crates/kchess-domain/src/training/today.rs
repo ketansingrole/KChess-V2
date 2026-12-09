@@ -101,53 +101,7 @@ impl Today {
             && self.endgames == 0
             && self.puzzles.is_empty()
     }
-
-    /// The repertoire lines due, in every repertoire.
-    #[cfg(test)]
-    pub(crate) fn lines(&self) -> usize {
-        self.repertoires
-            .iter()
-            .map(|repertoire| repertoire.due)
-            .sum()
-    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::keyed::Keyed;
-    use crate::training::repetition::DAY_MS;
-    use serde_json::json;
-
-    const NOW: f64 = 1_800_000_000_000.0;
-
-    fn due<'a>(
-        studies: &'a [Study],
-        schedule: &'a RepertoireSchedule,
-        mistakes: &'a [Drill],
-        missed: &'a [(&'static str, Card)],
-        puzzles: &'a [(Puzzle, Card)],
-    ) -> Due<'a> {
-        Due {
-            studies,
-            schedule,
-            mistakes,
-            endgames: missed.iter().map(|(drill, card)| (*drill, card)).collect(),
-            puzzles: puzzles
-                .iter()
-                .map(|(puzzle, card)| (puzzle, card))
-                .collect(),
-        }
-    }
-
-    fn card(due: f64) -> Card {
-        Card {
-            interval: 0.0,
-            ease: 2.5,
-            due,
-            reps: 0,
-            lapses: 1,
-        }
-    }
-
-}
+mod tests {}

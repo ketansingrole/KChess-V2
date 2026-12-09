@@ -222,4 +222,3 @@ async fn a_lichess_players_games_make_their_database_and_a_second_download_repla
         [("Some_Player".to_string(), "Newcomer".to_string())]
     );
 }
-

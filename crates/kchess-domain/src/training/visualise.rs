@@ -389,50 +389,6 @@ fn piece_choices(
 mod tests {
     use super::*;
     use kchess_testkit::random::{self, Rng};
-    use shakmaty::CastlingMode;
-    use shakmaty::fen::Fen;
-    use shakmaty::uci::UciMove;
-
-    fn position(fen: &str) -> Chess {
-        fen.parse::<Fen>()
-            .expect("a FEN")
-            .into_position(CastlingMode::Standard)
-            .expect("a legal position")
-    }
-
-    fn moves(start: &Chess, ucis: &[&str]) -> Vec<Move> {
-        let mut position = start.clone();
-        ucis.iter()
-            .map(|uci| {
-                let m = uci
-                    .parse::<UciMove>()
-                    .expect("a UCI move")
-                    .to_move(&position)
-                    .expect("a legal move");
-                position.play_unchecked(m);
-                m
-            })
-            .collect()
-    }
-
-    /// Draws that always give the first choice.
-    fn first() -> impl FnMut() -> f64 {
-        || 0.
-    }
-
-    fn piece(color: Color, role: Role) -> Option<Piece> {
-        Some(Piece { color, role })
-    }
-
-    /// Every round asked from `line` under `count` seeded draws.
-    fn rounds_of(start: &Chess, line: &[Move], count: u64, mut check: impl FnMut(&Round)) {
-        for seed in 0..count {
-            let mut rng = Rng::new(seed);
-            let mut draw = move || rng.below(1_000_000) as f64 / 1_000_000.;
-            let round = ask(start.clone(), line.to_vec(), &mut draw).expect("a question");
-            check(&round);
-        }
-    }
 
     /// Random games, random rounds: every round's moves replay legally from its position, and its
     /// answer is the rules' answer, among its choices once.

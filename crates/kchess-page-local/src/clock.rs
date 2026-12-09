@@ -513,12 +513,7 @@ fn face_tone(clock: &OtbClock, side: Side, time: &str) -> FaceTone {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        Config, FaceTone, OtbClock, Side, clock_config, digit_size, face_state, face_tone,
-        next_quarter_turn, quarter_turn,
-    };
-    use gpui_kit::{px, size};
-    use kchess_domain::training::clock::format_clock;
+    use super::{Config, clock_config};
 
     const SET: Config = Config {
         minutes: 5.,
@@ -535,5 +530,4 @@ mod tests {
         // Finite, but endless once counted in milliseconds.
         assert_eq!(clock_config(SET, ["1e306", "1e306", "1e306"]), SET);
     }
-
 }

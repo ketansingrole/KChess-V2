@@ -151,18 +151,4 @@ pub(crate) fn interrupted(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::Duration;
-
-    /// How long a turn that should come may take: a stuck line fails here, named, rather than
-    /// hanging the run.
-    const UNTIL_LIMIT: Duration = Duration::from_secs(5);
-
-    async fn within<T>(what: &str, wait: impl Future<Output = T>) -> T {
-        tokio::time::timeout(UNTIL_LIMIT, wait)
-            .await
-            .unwrap_or_else(|_| panic!("{what} did not come within {UNTIL_LIMIT:?}"))
-    }
-
-}
+mod tests {}

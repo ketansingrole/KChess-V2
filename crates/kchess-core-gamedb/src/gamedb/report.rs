@@ -183,7 +183,4 @@ pub(crate) fn player(db: &Connection, name: &str) -> Result<GameDbPlayerReport> 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::opening_name;
-
-}
+mod tests {}

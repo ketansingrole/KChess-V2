@@ -202,5 +202,4 @@ fn hooks(cx: &App) -> AccountHooks {
 }
 
 #[cfg(test)]
-mod tests {
-}
+mod tests {}

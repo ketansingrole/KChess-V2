@@ -104,7 +104,4 @@ fn append(file: &Path, text: &str) -> Result {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

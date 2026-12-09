@@ -612,4 +612,3 @@ fn random_arenas_bring_every_pairing_to_the_board() {
         simulate(seed, rng, System::Arena);
     });
 }
-

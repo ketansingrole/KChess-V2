@@ -737,5 +737,4 @@ mod tests {
             json!({ "type": "result", "id": 7, "error": "The answer was too large to send." })
         );
     }
-
 }

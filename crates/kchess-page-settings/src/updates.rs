@@ -147,8 +147,4 @@ impl SettingsPage {
 }
 
 #[cfg(test)]
-mod lichess_server_tests {
-    use super::lichess_server_line;
-    use kchess_contracts::types::LichessServer;
-
-}
+mod lichess_server_tests {}

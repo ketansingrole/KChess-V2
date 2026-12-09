@@ -115,5 +115,4 @@ mod tests {
             .unwrap();
         assert_eq!(e4.children.len(), 2);
     }
-
 }

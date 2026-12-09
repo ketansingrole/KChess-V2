@@ -321,20 +321,4 @@ fn kit_config(resolved: &Colors, dark: bool) -> serde_json::Result<ThemeConfig> 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    struct Blank;
-
-    impl gpui_kit::Render for Blank {
-        fn render(
-            &mut self,
-            _: &mut Window,
-            _: &mut gpui_kit::Context<Self>,
-        ) -> impl gpui_kit::IntoElement {
-            gpui_kit::div()
-        }
-    }
-
-}
+mod tests {}

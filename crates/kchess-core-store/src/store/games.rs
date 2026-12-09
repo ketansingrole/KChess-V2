@@ -1054,9 +1054,7 @@ pub fn save_synced_play_time(db: &Connection, username: &str, play_time: i64) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kchess_contracts::types::{
-        CoordinateMode, EngineLevel, PieceAnimation, PromotionMode, ReviewAuto,
-    };
+    use kchess_contracts::types::EngineLevel;
 
     fn database() -> Connection {
         let db = Connection::open_in_memory().unwrap();

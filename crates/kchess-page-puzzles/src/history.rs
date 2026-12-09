@@ -743,9 +743,7 @@ fn shows_loading(busy: bool, no_rows: bool) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{PuzzleHistory, compact, rows_of, shows_loading};
-    use gpui_kit::AppContext as _;
-    use kchess_ui_board::testing::Started;
+    use super::rows_of;
 
     use serde_json::json;
 

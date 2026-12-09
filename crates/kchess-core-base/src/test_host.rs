@@ -88,8 +88,4 @@ impl Host for TestHost {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use kchess_contracts::{HostAsk, HostRequest};
-
-}
+mod tests {}

@@ -479,10 +479,7 @@ pub fn ask_name(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        Bases, CLOSED, Saving, StudyLibrary, Write, chapter_items, forget_removed, saved_chapter,
-        written_chapter,
-    };
+    use super::{Bases, CLOSED, Saving, StudyLibrary, Write};
     use crate::writer::{Queued, Writer, write_in_order};
     use futures::channel::mpsc;
     use futures::executor::LocalPool;
@@ -589,14 +586,6 @@ mod tests {
         }
     }
 
-    fn answer(studies: Vec<Study>, order: Option<&[&str]>) -> StudyCommandResult {
-        StudyCommandResult {
-            studies,
-            order: order.map(|order| order.iter().map(|id| id.to_string()).collect()),
-            ..Default::default()
-        }
-    }
-
     fn chapter_save(id: Option<&str>, chapter: Option<&str>, pgn: &str) -> StudyCommand {
         StudyCommand::Save {
             name: "A".into(),
@@ -631,5 +620,4 @@ mod tests {
         assert_eq!(key, ("a".to_string(), "c".to_string()));
         assert_eq!(pgn.as_deref(), Some("1. d4 *"));
     }
-
 }

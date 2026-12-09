@@ -2,13 +2,10 @@
 //! marked N, and the opening report on the position shown, whose lines play onto the board and
 //! whose games open on it, to be saved back to their database.
 
-use std::time::Duration;
-
 use kchess_contracts::calls;
 use kchess_contracts::types::{
-    DatabaseInfo, DatabaseSource, GameDbFoundGame, GameDbNovelty, GameDbOpeningLine,
-    GameDbOpeningReport, GameDbRow, GameDbSaved, GameDbStatus, GameResult, NoveltyMove,
-    ProfileArea,
+    DatabaseInfo, DatabaseSource, GameDbFoundGame, GameDbOpeningLine, GameDbOpeningReport,
+    GameDbRow, GameDbSaved, GameDbStatus, GameResult, NoveltyMove, ProfileArea,
 };
 
 use super::{Board, GAME, open_board};

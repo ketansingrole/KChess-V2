@@ -751,13 +751,4 @@ impl Render for PuzzleBoard {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::time::Duration;
-
-    use gpui_kit::AppContext as _;
-
-    use super::{PuzzleBoard, counts_as_solved};
-
-    use crate::testing::Started;
-
-}
+mod tests {}

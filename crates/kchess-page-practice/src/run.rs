@@ -444,8 +444,4 @@ pub(crate) fn sparkline(scores: Vec<f64>, palette: &Palette) -> impl IntoElement
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Duration, RunClock, Tally, judged, length_label, record_variant};
-    use crate::voice::VoiceOutcome;
-
-}
+mod tests {}

@@ -144,5 +144,4 @@ mod tests {
             assert_eq!(written(), 0, "an unchanged value was written again");
         });
     }
-
 }

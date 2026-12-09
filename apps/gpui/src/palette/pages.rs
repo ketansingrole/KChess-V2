@@ -60,15 +60,6 @@ pub(super) fn page_commands(cx: &App) -> Vec<Command> {
         .collect()
 }
 
-/// The page's keys beside its commands, by id (`page_commands`).
-#[cfg(test)]
-pub(crate) fn page_command_keys(cx: &App) -> Vec<(String, String)> {
-    page_commands(cx)
-        .into_iter()
-        .filter_map(|command| Some((command.id.clone(), command.kbds?)))
-        .collect()
-}
-
 /// Something worth returning to, above the recent entries.
 pub(super) fn resume(cx: &App) -> Vec<Command> {
     let online = crate::online::handle(cx).read(cx);

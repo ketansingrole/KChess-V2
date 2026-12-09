@@ -234,7 +234,7 @@ fn text(value: Value) -> Result<String> {
 mod tests {
     use super::*;
     use crate::host::Level;
-    use crate::test_host::TestHost;
+
     use kchess_contracts::CoreEvent;
     use serde_json::json;
 
@@ -346,5 +346,4 @@ mod tests {
         .await;
         assert_eq!(receive.await.unwrap(), Ok(json!("real")));
     }
-
 }

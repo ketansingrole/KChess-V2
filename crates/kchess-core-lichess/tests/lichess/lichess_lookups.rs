@@ -8,18 +8,14 @@ use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use fixtures::{
-    MemoryStore, MemoryTokens, Recording, Reply, Request, http_client, lichess_service, serve,
-};
-use kchess_contracts::types::{LookupOptions, PositionLookupKind as Kind, TablebaseCategory};
+use fixtures::{Recording, Reply, http_client, serve};
+use kchess_contracts::types::{LookupOptions, PositionLookupKind as Kind};
 use kchess_core_base::net::{Answer, Http, Transport, answer};
-use kchess_core_lichess::lichess::accounts::Lichess;
 use kchess_core_lichess::lichess::client::http_client_builder;
 use kchess_core_lichess::lichess::lookups::{
-    CloudCache, Endpoints, LOOKUP_TIMEOUT, LookupCache, PositionLookups, cloud_eval,
+    Endpoints, LOOKUP_TIMEOUT, LookupCache, PositionLookups,
 };
 use serde_json::{Value, json};
-use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 const INITIAL: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -55,7 +51,7 @@ impl LookupCache for MemoryCache {
 /// A lookup service whose endpoints are the fixture, with a settable clock.
 struct Lookups {
     service: PositionLookups,
-    cache: Arc<MemoryCache>,
+    _cache: Arc<MemoryCache>,
     clock: Arc<AtomicI64>,
 }
 
@@ -99,7 +95,7 @@ fn lookups_through(
     );
     Lookups {
         service,
-        cache,
+        _cache: cache,
         clock,
     }
 }
@@ -116,14 +112,6 @@ fn line(moves: &[&str]) -> Vec<String> {
 
 fn opening_body() -> Value {
     json!({ "moves": [{ "uci": "e2e4", "white": 100, "draws": 20, "black": 50 }] })
-}
-
-async fn wait_for_requests(fixture: &fixtures::Fixture, count: usize) {
-    fixture
-        .wait_for(&format!("{count} lookup request(s)"), |requests| {
-            requests.len() >= count
-        })
-        .await;
 }
 
 /// Lichess in the test's process: the first request is refused with a 429 and a 30-second
@@ -259,26 +247,3 @@ async fn asks_the_masters_database_and_lists_its_top_games() {
     assert_eq!(game.san.as_deref(), Some("e4"));
     assert_eq!(game.winner, Some(kchess_domain::color::Color::White));
 }
-
-fn service(base: &str, host: &Arc<Recording>) -> Arc<Lichess> {
-    lichess_service(
-        base,
-        host,
-        MemoryStore::with_accounts(&[]),
-        MemoryTokens::with(&[]),
-    )
-}
-
-/// The explorer's login: the token of the account it is set to use, or none.
-struct FixedLogin(Option<String>);
-
-impl kchess_core_lichess::lichess::lookups::ExplorerLogin for FixedLogin {
-    fn token(
-        &self,
-    ) -> futures_util::future::BoxFuture<'_, kchess_contracts::error::Result<Option<String>>> {
-        Box::pin(async move { Ok(self.0.clone()) })
-    }
-}
-
-const CONNECT: &str = "Connect a Lichess account in Settings to use the opening explorer.";
-

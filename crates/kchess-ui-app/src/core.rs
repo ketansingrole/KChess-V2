@@ -792,34 +792,35 @@ pub fn service_folder() -> Option<std::path::PathBuf> {
 #[cfg(test)]
 mod tests {
 
-    use super::{Answer, Reads};
-    use kchess_contracts::types::ProfileArea;
-
-    /// What reads each profile area again when another window writes it, or why nothing does.
-    /// A new area does not compile here until that is decided.
-    fn observed_by(area: ProfileArea) -> &'static str {
-        match area {
-            ProfileArea::Studies => "studies.rs",
-            ProfileArea::PlayedGames => "played.rs",
-            ProfileArea::Drills => "pages/practice/mistakes.rs",
-            ProfileArea::Sessions => "pages/home: the game to continue",
-            ProfileArea::Tournaments => "pages/tournaments: the events joined",
-            ProfileArea::Repertoire => {
-                "ignored: the repertoire trainer reads it each time it is shown, and a reload \
-                 would replace the line being practised"
+    /// 2026-11-15: a cloud evaluation the next position replaced kept running in the core, since
+    /// the app's call ran detached on the core's runtime; dropping it now ends the work.
+    #[test]
+    fn a_dropped_lookup_stops_its_work() {
+        struct Dropped(std::sync::mpsc::Sender<()>);
+        impl Drop for Dropped {
+            fn drop(&mut self) {
+                let _ = self.0.send(());
             }
-            ProfileArea::LichessGames => "accounts/mod.rs: every write of it writes Accounts too",
-            ProfileArea::Accounts | ProfileArea::Usage => "accounts/mod.rs",
-            ProfileArea::DesktopSettings => "settings.rs: the SettingsSaved event",
-            ProfileArea::Puzzles => "kchess-ui-data puzzle_db.rs",
-            ProfileArea::VoiceHistory | ProfileArea::Engine | ProfileArea::Tablebases => {
-                "pages/settings"
-            }
-            ProfileArea::ViewPreferences => "prefs.rs",
-            ProfileArea::Broadcasts => "kchess-page-watch broadcasts.rs: the alerts shown",
-            ProfileArea::Notifications => "apps/gpui notifications/centre.rs",
-            ProfileArea::GameDb => "kchess-ui-data game_db.rs",
         }
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let (sender, dropped) = std::sync::mpsc::channel();
+        let (started, running) = std::sync::mpsc::channel();
+        let lookup = super::run_on(
+            runtime.handle(),
+            async move {
+                let _work = Dropped(sender);
+                let _ = started.send(());
+                std::future::pending::<Result<(), kchess_contracts::CoreError>>().await
+            },
+            true,
+        );
+        running.recv().unwrap();
+        drop(lookup);
+        assert!(
+            dropped
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .is_ok(),
+            "the work went on after its lookup was dropped"
+        );
     }
-
 }

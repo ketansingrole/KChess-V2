@@ -243,20 +243,4 @@ impl Render for YourGamesCheck {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{GameDbRepertoireGap, Step, Whose, reason};
-
-    fn step(moves: &[&str]) -> Step {
-        Step {
-            start: String::new(),
-            fen: String::new(),
-            ply: 2,
-            line: Vec::new(),
-            moves: moves
-                .iter()
-                .map(|san| (String::new(), san.to_string(), String::new()))
-                .collect(),
-        }
-    }
-
-}
+mod tests {}

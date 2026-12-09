@@ -670,11 +670,6 @@ mod tests {
             }
         }
 
-        /// `Number.isInteger(v)`
-        fn integer(v: Option<&Value>) -> Option<f64> {
-            finite(v).filter(|n| n.fract() == 0.0)
-        }
-
         fn is_variant(v: Option<&Value>) -> Option<Variant> {
             string(v).and_then(Variant::from_key)
         }
@@ -684,99 +679,6 @@ mod tests {
                 Some(Value::Object(map)) => Some(map),
                 _ => None,
             }
-        }
-
-        fn decode_chapters(
-            raw: Option<&Value>,
-            fallback: StudyChapter,
-        ) -> Option<Vec<StudyChapter>> {
-            let chapters = match raw {
-                None | Some(Value::Null) => {
-                    return tree::valid_pgn(&fallback.pgn).then(|| vec![fallback]);
-                }
-                Some(Value::Array(chapters)) => chapters,
-                Some(_) => return None,
-            };
-            if chapters.is_empty() || chapters.len() > MAX_CHAPTERS {
-                return None;
-            }
-            chapters
-                .iter()
-                .map(|c| {
-                    let c = object(Some(c))?;
-                    let (id, name, pgn) = (
-                        string(c.get("id"))?,
-                        string(c.get("name"))?,
-                        string(c.get("pgn"))?,
-                    );
-                    tree::valid_pgn(pgn).then(|| StudyChapter {
-                        id: id.into(),
-                        name: name.into(),
-                        pgn: pgn.into(),
-                    })
-                })
-                .collect()
-        }
-
-        pub(super) fn decode_study(raw: &Value) -> Option<Study> {
-            let item = object(Some(raw))?;
-            let id = string(item.get("id"))?;
-            let name = string(item.get("name"))?;
-            let pgn = string(item.get("pgn"))?;
-            let updated_at = finite(item.get("updatedAt"))?;
-            let chapters = decode_chapters(
-                item.get("chapters"),
-                StudyChapter {
-                    id: id.into(),
-                    name: name.into(),
-                    pgn: pgn.into(),
-                },
-            )?;
-            let cloud = object(item.get("cloud")).and_then(|cloud| {
-                let (account, cid, downloaded) = (
-                    string(cloud.get("account"))?,
-                    string(cloud.get("id"))?,
-                    string(cloud.get("downloadedPgn"))?,
-                );
-                cloud_id(cid).then(|| StudyCloud {
-                    account: account.into(),
-                    id: cid.into(),
-                    downloaded_pgn: downloaded.into(),
-                    structure_changed: cloud.get("structureChanged") == Some(&Value::Bool(true)),
-                    downloaded_at: cloud.get("downloadedAt").and_then(Value::as_f64),
-                    lichess_modified: cloud.get("lichessModified").and_then(Value::as_f64),
-                })
-            });
-            Some(Study {
-                id: id.into(),
-                name: name.into(),
-                pgn: chapters[0].pgn.clone(),
-                chapters,
-                updated_at: float(updated_at),
-                cloud,
-            })
-        }
-
-        /// Invalid studies are left out rather than failing the whole library.
-        pub(super) fn decode_studies(raw: &Value) -> Option<Vec<Study>> {
-            let doc = object(Some(raw))?;
-            let version = js::to_number(doc.get("version"));
-            if !doc.contains_key("version")
-                || !(version == 1.0 || version == 2.0)
-                || !doc.contains_key("items")
-            {
-                return None;
-            }
-            let Value::Array(items) = doc.get("items")? else {
-                return None;
-            };
-            Some(
-                items
-                    .iter()
-                    .take(MAX_STUDIES)
-                    .filter_map(decode_study)
-                    .collect(),
-            )
         }
 
         pub(super) fn decode_archived_game(raw: &Value) -> Option<PlayedGame> {
@@ -835,81 +737,6 @@ mod tests {
                 clock_summary: clock_summary.map(String::from),
             })
         }
-
-        pub(super) fn decode_mistakes(raw: &Value) -> Option<Vec<Drill>> {
-            let doc = object(Some(raw))?;
-            if finite(doc.get("version")) != Some(1.0) {
-                return None;
-            }
-            let Some(Value::Array(items)) = doc.get("items") else {
-                return None;
-            };
-            Some(
-                items
-                    .iter()
-                    .take(MAX_MISTAKES)
-                    .filter_map(|raw| {
-                        if js::falsy(Some(raw)) {
-                            return None;
-                        }
-                        let item = object(Some(raw))?;
-                        let id = string(item.get("id"))?;
-                        let fen = string(item.get("fen"))?;
-                        let Some(Value::Array(solution)) = item.get("solution") else {
-                            return None;
-                        };
-                        let solution: Vec<&str> = solution
-                            .iter()
-                            .map(|m| string(Some(m)))
-                            .collect::<Option<_>>()?;
-                        // A drill from a variant game is played by that variant's rules.
-                        let variant = match item.get("variant") {
-                            None | Some(Value::Null) => None,
-                            Some(variant) => {
-                                Some(string(Some(variant)).and_then(Variant::from_key)?)
-                            }
-                        };
-                        let playable = match variant {
-                            Some(variant) => {
-                                replay::replay_setup_count(variant, fen, &solution)? + 1
-                            }
-                            None => replay::replay_positions_count(fen, &solution),
-                        };
-                        if playable != solution.len() + 1 {
-                            return None;
-                        }
-                        let due_at = finite(item.get("dueAt"))?;
-                        let streak = integer(item.get("streak"))?;
-                        let attempts = integer(item.get("attempts"))?;
-                        // A kind this release does not know is no kind, not a broken drill.
-                        let tactic = string(item.get("tactic")).and_then(MissedTactic::from_key);
-                        Some(Drill {
-                            id: id.into(),
-                            fen: fen.into(),
-                            solution: solution.into_iter().map(String::from).collect(),
-                            judgment: Named::from(js::to_string(item.get("judgment"))),
-                            due_at: float(due_at),
-                            streak: float(streak),
-                            attempts: float(attempts),
-                            variant,
-                            tactic,
-                        })
-                    })
-                    .collect(),
-            )
-        }
-    }
-
-    /// A study, a library of them, a played game and a mistakes document as the library stores
-    /// them, every field present.
-    fn recorded_study() -> Value {
-        json!({ "id": "s", "name": "S", "pgn": "1. e4 *", "updatedAt": 1.5,
-            "chapters": [
-                { "id": "c1", "name": "One", "pgn": "1. e4 *" },
-                { "id": "c2", "name": "Two", "pgn": "1. d4 *" },
-            ],
-            "cloud": { "account": "a", "id": "abcdEFGH", "downloadedPgn": "1. e4 *",
-                "structureChanged": true, "downloadedAt": 5, "lichessModified": 6.5 } })
     }
 
     fn recorded_game() -> Value {
@@ -919,12 +746,6 @@ mod tests {
             "finished": true, "setup": { "variant": "atomic", "fen": START },
             "moves": ["e2e4", "e7e5"], "timeControl": "5+0", "clockSummary": "1:00 0:59",
         })
-    }
-
-    fn recorded_drill() -> Value {
-        json!({ "id": "r:3", "fen": START, "solution": ["e2e4", "e7e5"], "variant": "atomic",
-            "judgment": "blunder", "dueAt": 1234.5, "streak": 2, "attempts": 3,
-            "tactic": "missedFork" })
     }
 
     #[test]
@@ -941,5 +762,4 @@ mod tests {
         assert!(checked > 350, "{checked}");
         assert!(decode_archived_game(&recorded_game()).is_some());
     }
-
 }

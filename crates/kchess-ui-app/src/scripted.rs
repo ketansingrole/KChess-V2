@@ -235,18 +235,4 @@ pub fn start(cx: &mut App) -> Script {
 }
 
 #[cfg(test)]
-mod tests {
-    use gpui_kit::TestAppContext;
-    use kchess_contracts::calls::{self, CoreCall as _};
-    use kchess_contracts::types::{ProfileArea, UsageReport};
-
-    use crate::core::{AppCore, ClientEvent, CoreEvent};
-
-    fn usage(db_bytes: u64) -> UsageReport {
-        UsageReport {
-            db_bytes,
-            ..UsageReport::default()
-        }
-    }
-
-}
+mod tests {}

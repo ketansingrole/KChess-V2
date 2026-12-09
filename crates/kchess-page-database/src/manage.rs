@@ -249,23 +249,4 @@ fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{detail, renamable, total_bytes, update};
-    use kchess_contracts::types::{DatabaseInfo, DatabaseSource};
-
-    fn info(source: DatabaseSource, games: u64, bytes: u64) -> DatabaseInfo {
-        DatabaseInfo {
-            id: "d".into(),
-            name: "D".into(),
-            source,
-            games,
-            bytes,
-            updated_at: 0,
-            index_depth: 0,
-            attribution: None,
-            player: None,
-            lichess_rating: None,
-        }
-    }
-
-}
+mod tests {}

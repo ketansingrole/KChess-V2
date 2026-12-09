@@ -98,16 +98,4 @@ impl Edits {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn tree(moves: &[&str]) -> TreeNode {
-        let mut root = TreeNode::new(None);
-        let mut path = String::new();
-        for uci in moves {
-            path = root.add_move(&path, uci).expect("a legal move");
-        }
-        root
-    }
-
-}
+mod tests {}

@@ -370,32 +370,5 @@ pub fn run(args: &[String]) -> Result {
     Ok(())
 }
 
-/// Stand-ins for what packaging builds, in `dir`: each program holds its own name, and the voice
-/// runtime a library and its notice.
-#[cfg(all(test, unix))]
-pub fn stand_in(dir: &Path) -> Built {
-    let voice = dir.join("voice");
-    std::fs::create_dir_all(&voice).unwrap();
-    std::fs::write(voice.join("libvosk.so"), b"vosk").unwrap();
-    std::fs::write(voice.join("NOTICE.txt"), b"notice").unwrap();
-    let file = |name: &str| {
-        let path = dir.join(name);
-        std::fs::write(&path, name).unwrap();
-        path
-    };
-    Built {
-        app: file("app"),
-        service: file("service"),
-        cli: file("cli"),
-        stockfish: file("stockfish"),
-        fairy: file("fairy"),
-        voice,
-        licenses: file("licenses"),
-    }
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

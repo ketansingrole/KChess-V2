@@ -54,7 +54,4 @@ pub fn drawing<R>(draw: impl FnOnce() -> R) -> R {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{call, drawing};
-
-}
+mod tests {}

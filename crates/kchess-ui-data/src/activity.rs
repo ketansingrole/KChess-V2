@@ -273,9 +273,4 @@ pub fn activity_list(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{day_label, timeline_groups_on};
-    use kchess_contracts::types::TimelineEntry;
-    use serde_json::json;
-
-}
+mod tests {}

@@ -106,6 +106,4 @@ fn statements(lines: &[&str], chains: bool) -> Vec<(usize, String)> {
 }
 
 #[cfg(test)]
-mod tests {
-
-}
+mod tests {}

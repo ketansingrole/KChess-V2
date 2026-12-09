@@ -56,4 +56,3 @@ fn what_is_no_book_is_refused() {
         "That PDF is locked with a password"
     );
 }
-

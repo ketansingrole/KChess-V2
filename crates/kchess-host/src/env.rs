@@ -64,7 +64,4 @@ fn cores_within(machine: usize, setting: Option<&str>) -> usize {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

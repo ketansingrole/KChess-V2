@@ -614,35 +614,10 @@ pub fn outside_gutter(cx: &App) -> Pixels {
 }
 
 #[cfg(test)]
-mod premove_tests {
-    use super::{board_of, fadings, slides, slides_now};
-    use shakmaty::{Color, Piece, Role, Square};
-
-}
+mod premove_tests {}
 
 #[cfg(test)]
-mod fen_tests {
-    use super::board_of;
-    use shakmaty::{Board, Square};
-
-}
+mod fen_tests {}
 
 #[cfg(test)]
-mod keyboard_tests {
-    use super::{BoardState, ChessBoard, Press, keyboard};
-    use kchess_domain::variant::Variant;
-    use shakmaty::{Color, Role, Square};
-
-    fn board(fen: &str, variant: Variant, orientation: Color) -> ChessBoard {
-        let position = kchess_domain::rules::setup_start(variant, fen).expect("a position");
-        let turn = kchess_domain::rules::fen_turn(fen);
-        ChessBoard::new(BoardState::of(&position, orientation, Some(turn), None))
-    }
-
-    fn walk(cursor: Square, orientation: Color, keys: &[&str]) -> Square {
-        keys.iter().fold(cursor, |square, key| {
-            keyboard::step(square, orientation, key).expect("an arrow")
-        })
-    }
-
-}
+mod keyboard_tests {}

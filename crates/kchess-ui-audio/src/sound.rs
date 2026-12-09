@@ -350,19 +350,4 @@ pub fn play_at(sound: Sound, gain: f64, cx: &mut App) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Opens device number `next`, keeping each one's ended flag for the test to fire.
-    fn open_counting<'a>(
-        next: &'a mut u32,
-        flags: &'a mut Vec<Arc<AtomicBool>>,
-    ) -> impl FnOnce(Arc<AtomicBool>) -> Result<u32, &'static str> + 'a {
-        move |ended| {
-            *next += 1;
-            flags.push(ended);
-            Ok(*next)
-        }
-    }
-
-}
+mod tests {}

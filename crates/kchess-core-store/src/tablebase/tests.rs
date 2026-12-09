@@ -150,4 +150,3 @@ async fn a_position_the_tables_on_disk_do_not_cover_is_left_to_lichess() {
             .is_none()
     );
 }
-

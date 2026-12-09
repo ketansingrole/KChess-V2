@@ -412,7 +412,7 @@ mod tests {
     use crate::gamedb::{GameDbService, schema, write_database};
     use crate::host::Config;
     use crate::test_host::TestHost;
-    use kchess_contracts::types::{GameRecord, GameSite, InsightsFilters, PlayerGames, Speed};
+    use kchess_contracts::types::{GameRecord, GameSite, InsightsFilters, PlayerGames};
 
     /// A player's games as Lichess and Chess.com export them: Scout loses a rated blitz game
     /// Lichess analysed, letting a mate in one in short of time; wins a casual rapid game on

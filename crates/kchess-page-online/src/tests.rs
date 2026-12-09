@@ -5,23 +5,20 @@
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{px, size};
+use kchess_contracts::CoreEvent;
 use kchess_contracts::calls;
 use kchess_contracts::types::{
-    Account, AppData, ChallengeInfo, GameLinks, OngoingGame, OnlineBot, OnlineConnection,
-    PresenceReport, Reply, StartResult, UsageReport,
+    Account, AppData, OnlineConnection, PresenceReport, StartResult, UsageReport,
 };
-use kchess_contracts::{CoreEvent, ErrorKind};
 use kchess_domain::online_game::server::ServerEvent;
 use kchess_ui_app::core::{AppCore, ClientEvent};
 use kchess_ui_app::scripted::Script;
 use kchess_ui_board::testing::{PageWindow, Started};
-use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::PageView as _;
 use serde_json::{Value, json};
 
 use crate::OnlinePage;
 use crate::game::LiveAction;
-use crate::state::Phase;
 
 /// The account signed in, which plays.
 const ME: &str = "alice";
@@ -44,16 +41,6 @@ fn data(accounts: &[&str]) -> AppData {
             })
             .collect(),
         game_count: 0,
-    }
-}
-
-fn bot(username: &str) -> OnlineBot {
-    OnlineBot {
-        username: username.into(),
-        title: Some("BOT".into()),
-        blitz: Some(1500),
-        rapid: Some(1600),
-        classical: None,
     }
 }
 
@@ -136,12 +123,6 @@ fn sent<C: kchess_contracts::calls::CoreCall>(script: &Script) -> Vec<Value> {
         .collect()
 }
 
-/// The live game's state, read.
-fn online<R>(page: &mut Page, read: impl FnOnce(&crate::state::OnlineState) -> R) -> R {
-    page.app
-        .with_window(|_, cx| read(crate::state::handle(cx).read(cx)))
-}
-
 /// A game against Bob starts, alice White, sent whole with `moves` played: real time at 5+3,
 /// or correspondence at three days a move.
 fn start_game(page: &mut Page, moves: &str, correspondence: bool) {
@@ -179,28 +160,6 @@ fn state(page: &mut Page, moves: &str, more: Value) {
         state[key] = value.clone();
     }
     stream(page, state);
-}
-
-fn challenge(id: &str, direction: &str) -> ChallengeInfo {
-    serde_json::from_value(json!({
-        "id": id, "account": ME, "direction": direction,
-        "opponent": { "name": "Bob", "rating": 1650, "provisional": true },
-        "variant": "standard", "variantName": "Standard", "rated": true, "speed": "blitz",
-        "timeControl": { "type": "clock", "limit": 300, "increment": 3 }, "color": "white",
-        "playable": true, "receivedAt": 0,
-    }))
-    .expect("a challenge")
-}
-
-fn ongoing(id: &str, playable: bool) -> OngoingGame {
-    serde_json::from_value(json!({
-        "gameId": id, "account": ME, "opponent": { "name": "Bob", "rating": 1700 },
-        "color": "white",
-        "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
-        "lastMove": "e2e4", "isMyTurn": true, "secondsLeft": 90_000, "variant": "standard",
-        "speed": "correspondence", "rated": false, "playable": playable,
-    }))
-    .expect("an ongoing game")
 }
 
 /// A game before each side has moved is aborted, not resigned; once under way, a draw is
@@ -307,12 +266,3 @@ fn a_live_move_is_sent_at_once(cx: &mut gpui_kit::TestAppContext) {
         [vec![json!(GAME), json!("e2e4")]]
     );
 }
-
-fn lost(kind: &str) -> OnlineConnection {
-    serde_json::from_value(json!({
-        "session": 5, "account": ME, "gameId": GAME, "lane": "game", "phase": "disconnected",
-        "kind": kind, "message": "Lichess won't open this game here",
-    }))
-    .expect("a connection report")
-}
-

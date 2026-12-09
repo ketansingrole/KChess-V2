@@ -1144,31 +1144,4 @@ fn simul_line(simul: &Simul) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{game_status, pairing};
-    use kchess_contracts::types::{LiveGame, WatchPlayer};
-    use shakmaty::Color;
-
-    fn game(finished: bool, winner: Option<Color>, status: &str) -> LiveGame {
-        LiveGame {
-            id: "abcdefgh".into(),
-            white: WatchPlayer {
-                name: "Ada".into(),
-                title: Some("GM".into()),
-                rating: Some(2700.0),
-            },
-            black: WatchPlayer {
-                name: "Bo".into(),
-                ..WatchPlayer::default()
-            },
-            variant: kchess_domain::variant::Variant::Standard.into(),
-            speed: None,
-            finished,
-            status: Some(status.into()),
-            winner,
-            fen: None,
-            last_move: None,
-        }
-    }
-
-}
+mod tests {}

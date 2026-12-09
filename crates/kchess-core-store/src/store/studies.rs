@@ -1027,15 +1027,6 @@ mod tests {
             .expect("study")
     }
 
-    fn chapter_names(study: &Value) -> Vec<String> {
-        study["chapters"]
-            .as_array()
-            .expect("chapters")
-            .iter()
-            .map(|c| c["name"].as_str().expect("name").to_string())
-            .collect()
-    }
-
     fn create(db: &Connection, name: &str, pgn: &str) -> String {
         run(db, json!({ "op": "save", "name": name, "pgn": pgn })).expect("create")["id"]
             .as_str()

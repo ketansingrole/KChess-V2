@@ -624,17 +624,4 @@ impl KnightPaths {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Drill as _, Heard, arrival, heard_jump, knight_challenge, knight_moves};
-    use kchess_contracts::calls;
-    use kchess_contracts::types::{RunKind, RunSaved, RunSummary};
-    use serde_json::json;
-
-    fn summary() -> RunSummary {
-        serde_json::from_value(json!({
-            "kind": RunKind::KnightPath, "best": {}, "recent": [], "total": 0,
-        }))
-        .expect("a summary")
-    }
-
-}
+mod tests {}

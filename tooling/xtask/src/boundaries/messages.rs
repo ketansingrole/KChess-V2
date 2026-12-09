@@ -49,4 +49,3 @@ fn no_error_message_holds_its_cause() {
         "errors whose message holds their cause; use CoreError::wrap: {found:?}"
     );
 }
-

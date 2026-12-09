@@ -802,5 +802,4 @@ mod tests {
     thread_local! {
         static OPENED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     }
-
 }

@@ -1121,5 +1121,4 @@ pub fn open_event(system: &'static str, id: &str, window: &mut Window, cx: &mut 
 mod tests;
 
 #[cfg(test)]
-mod unit_tests {
-}
+mod unit_tests {}

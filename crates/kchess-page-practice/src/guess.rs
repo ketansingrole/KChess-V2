@@ -1283,5 +1283,4 @@ mod tests {
         let mate = line(None, Some(-2.));
         assert_eq!(eval_of(&mate, Color::Black), Some(Eval::Mate(2)));
     }
-
 }

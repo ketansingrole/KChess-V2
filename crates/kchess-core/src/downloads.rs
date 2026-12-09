@@ -49,28 +49,4 @@ impl Downloads {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Every address of `downloads`. Destructured, so a download added to `Downloads` must be
-    /// named here, and is then checked against the origin below.
-    fn all(downloads: &Downloads) -> [&str; 6] {
-        let Downloads {
-            puzzles,
-            broadcast_games,
-            lichess_games,
-            tcec_latest,
-            tcec_files,
-            tablebases,
-        } = downloads;
-        [
-            puzzles,
-            broadcast_games,
-            lichess_games,
-            tcec_latest,
-            tcec_files,
-            tablebases,
-        ]
-    }
-
-}
+mod tests {}

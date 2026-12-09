@@ -279,5 +279,4 @@ enum Act {
 }
 
 #[cfg(test)]
-mod tests {
-}
+mod tests {}

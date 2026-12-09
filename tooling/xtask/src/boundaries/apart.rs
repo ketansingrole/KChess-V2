@@ -64,4 +64,3 @@ fn the_engines_never_build_the_lichess_client() {
          through `kchess-core` instead: {found:?}"
     );
 }
-

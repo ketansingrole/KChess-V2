@@ -196,9 +196,4 @@ impl OnlinePage {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::link_options;
-    use crate::state::Form;
-    use kchess_domain::variant::Variant;
-
-}
+mod tests {}

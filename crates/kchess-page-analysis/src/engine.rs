@@ -852,23 +852,4 @@ fn engine_choice(page: &WeakEntity<AnalysisPage>, cx: &App) -> Option<AnyElement
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{AnalysisReason, AnalysisUpdate, cloud_status, search_status};
-
-    fn update(depth: f64, nps: Option<f64>, done: bool) -> AnalysisUpdate {
-        AnalysisUpdate {
-            id: 1,
-            fen: "fen".into(),
-            depth,
-            nps,
-            lines: Vec::new(),
-            done,
-            context: "c".into(),
-            client_id: None,
-            reason: done.then_some(AnalysisReason::Completed),
-            engine: "sf".into(),
-            error: None,
-        }
-    }
-
-}
+mod tests {}

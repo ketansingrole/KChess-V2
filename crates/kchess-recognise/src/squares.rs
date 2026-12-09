@@ -1189,48 +1189,4 @@ fn holes(size: usize, pixels: &[usize], [left, top, right, bottom]: Bounds) -> u
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn square(size: usize, colour: [f32; 3]) -> Vec<[f32; 3]> {
-        vec![colour; size * size]
-    }
-
-    /// A `size`-pixel dark square of a printed diagram, read as a textured square is: rising
-    /// lines `spacing` apart and `thickness` thick in black and white, with what `drawn` puts
-    /// over them (ink 0, paper 255, `None` the hatching), averaged over the period.
-    fn printed(
-        size: usize,
-        spacing: usize,
-        thickness: usize,
-        drawn: impl Fn(usize, usize) -> Option<f32>,
-    ) -> Cell {
-        let crisp: Vec<f32> = (0..size * size)
-            .map(|index| {
-                let (x, y) = (index % size, index / size);
-                drawn(x, y).unwrap_or(if (x + y) % spacing < thickness {
-                    0.
-                } else {
-                    255.
-                })
-            })
-            .collect();
-        let picture = Picture {
-            width: size,
-            height: size,
-            rgb: crisp.iter().map(|&v| [v; 3]).collect(),
-        };
-        let blur = spacing as f32;
-        let mut cell = Cell::new(size, crate::texture::smooth(&picture, blur).rgb, blur);
-        let tone = 255. * (1. - thickness as f32 / spacing as f32);
-        cell.background = [tone; 3];
-        cell.paper = (255. + tone) / 2.;
-        cell.floor = (0..size * size)
-            .filter(|&index| band(size, blur)(index))
-            .map(|index| luma(cell.rgb[index]))
-            .fold(f32::MAX, f32::min);
-        cell.crisp = crisp;
-        cell
-    }
-
-}
+mod tests {}

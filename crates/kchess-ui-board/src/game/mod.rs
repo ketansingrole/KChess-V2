@@ -220,7 +220,4 @@ mod setup_tests {
 }
 
 #[cfg(test)]
-mod variant_tests {
-    use kchess_domain::variant::{Setup, Variant};
-
-}
+mod variant_tests {}

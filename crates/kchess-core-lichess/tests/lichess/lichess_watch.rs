@@ -4,21 +4,16 @@
 use crate::fixtures;
 use crate::support::until;
 
-use std::sync::atomic::{AtomicU16, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
-use fixtures::{
-    MemoryStore, MemoryTokens, Recording, Reply, Request, lichess_service,
-    lichess_service_with_idle, serve,
-};
+use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, Request, lichess_service, serve};
 use kchess_contracts::check::{BroadcastQuery, WatchSession, check};
-use kchess_contracts::types::{BroadcastSection, WatchPhase};
+use kchess_contracts::types::BroadcastSection;
 use kchess_core_lichess::lichess::accounts::Lichess;
 use kchess_core_lichess::lichess::watch::{
-    BroadcastUpdate, LineUpTiming, Spectator, TvMoves, WatchFrame, WatchSink, WatchState,
-    WatchTarget, align_tv_moves, broadcast_game, broadcast_summaries, parse_game_details,
-    parse_tv_game, tv_moves, tv_moves_since,
+    BroadcastUpdate, Spectator, TvMoves, WatchFrame, WatchSink, WatchState, WatchTarget,
+    align_tv_moves, broadcast_game, broadcast_summaries, parse_game_details, parse_tv_game,
+    tv_moves, tv_moves_since,
 };
 use kchess_domain::perf::Speed;
 use kchess_domain::replay;
@@ -58,39 +53,6 @@ fn service(base: &str, host: &Arc<Recording>) -> Arc<Lichess> {
     )
 }
 
-/// Watches one game whose stream sends `records` and closes; answers the last state reported.
-async fn last_state_of_a_closed_game_stream(records: Vec<Value>) -> WatchState {
-    let fixture = serve(move |seen: &Request| {
-        if seen.path() != "/api/stream/game/Game0001" {
-            return Reply::Hang;
-        }
-        let (tx, rx) = mpsc::unbounded_channel::<String>();
-        for record in &records {
-            tx.send(format!("{record}\n")).unwrap();
-        }
-        Reply::Stream(rx)
-    })
-    .await;
-    let host = Arc::new(Recording::default());
-    let sink = Arc::new(Sink::default());
-    let spectator = Spectator::new(
-        service(&fixture.base, &host),
-        Arc::clone(&sink) as Arc<dyn WatchSink>,
-    );
-    spectator.watch(WatchTarget::Game("Game0001".into()));
-    until("the end of the feed", || {
-        sink.states
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|state| state.phase == WatchPhase::Ended || state.phase == WatchPhase::Error)
-    })
-    .await;
-    let last = sink.states.lock().unwrap().last().cloned().unwrap();
-    spectator.stop();
-    last
-}
-
 fn game_description(status: &str, winner: Option<&str>) -> Value {
     let mut description = json!({
         "id": "Game0001", "variant": { "key": "standard" }, "speed": "bullet",
@@ -106,22 +68,56 @@ fn game_description(status: &str, winner: Option<&str>) -> Value {
     description
 }
 
-const AFTER_E4_E5: &str = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2";
-
-fn tv_frame(id: &str, fen: &str) -> String {
-    let frame = json!({
-        "t": "featured",
-        "d": {
-            "id": id,
-            "fen": fen,
-            "orientation": "white",
-            "players": [
-                { "color": "white", "seconds": 600, "user": { "name": "Alice", "title": "IM" }, "rating": 2300 },
-                { "color": "black", "seconds": 590, "user": { "name": "Bob" } }
-            ]
+/// 2026-11-15: the description Lichess sends again as a game ends has no `fen`, so the last
+/// frame went back to the starting position and lost the last move.
+#[tokio::test]
+async fn a_game_that_ends_keeps_its_final_position() {
+    let fixture = serve(|seen: &Request| {
+        if seen.path() != "/api/stream/game/Game0001" {
+            return Reply::Hang;
         }
-    });
-    format!("{frame}\n")
+        let (tx, rx) = mpsc::unbounded_channel::<String>();
+        for record in [
+            game_description("started", None),
+            json!({ "fen": INITIAL, "wc": 60, "bc": 60 }),
+            json!({
+                "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+                "lm": "e2e4", "wc": 59, "bc": 60
+            }),
+            game_description("resign", Some("white")),
+        ] {
+            tx.send(format!("{record}\n")).unwrap();
+        }
+        Reply::Stream(rx)
+    })
+    .await;
+    let host = Arc::new(Recording::default());
+    let sink = Arc::new(Sink::default());
+    let spectator = Spectator::new(
+        service(&fixture.base, &host),
+        Arc::clone(&sink) as Arc<dyn WatchSink>,
+    );
+    spectator.watch(WatchTarget::Game("Game0001".into()));
+    until("the final frame", || {
+        sink.frames
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|frame| frame.status.as_ref().map(|status| status.as_str()) == Some("resign"))
+    })
+    .await;
+    let last = sink.frames.lock().unwrap().last().cloned().unwrap();
+    spectator.stop();
+    assert_eq!(
+        last.status.as_ref().map(|status| status.as_str()),
+        Some("resign")
+    );
+    assert!(
+        last.fen.starts_with("rnbqkbnr/pppppppp/8/8/4P3/"),
+        "the board went back to the start: {}",
+        last.fen
+    );
+    assert_eq!(last.last_move.as_deref(), Some("e2e4"));
 }
 
 /// The position after the first `ply` moves of `line_uci`, as the TV feed sends it.
@@ -130,36 +126,6 @@ fn fen_after(ply: usize) -> String {
     replay::replay_setup(Variant::Standard, INITIAL, &uci)
         .unwrap()
         .fen
-}
-
-/// The board, side, castling and en passant of a FEN: the feed's frames reset the counters.
-fn position(fen: &str) -> String {
-    fen.split(' ').take(4).collect::<Vec<_>>().join(" ")
-}
-
-fn feed_move(ply: usize) -> String {
-    let record = json!({
-        "t": "fen",
-        "d": { "fen": fen_after(ply), "lm": line_uci()[ply - 1], "wc": 500, "bc": 500 },
-    });
-    format!("{record}\n")
-}
-
-/// Lichess's export of an ongoing game leaves out its last three moves. Answers the export with
-/// the moves up to three plies before the feed's last one, or `failing`'s status while it is set.
-fn lagging_export(feed_ply: &AtomicUsize, failing: &AtomicU16) -> Reply {
-    match failing.load(Ordering::SeqCst) {
-        0 => {
-            let exported = feed_ply.load(Ordering::SeqCst).saturating_sub(3);
-            let game = json!({
-                "variant": "standard", "speed": "rapid", "rated": true, "status": "started",
-                "clock": { "initial": 600, "increment": 0 },
-                "moves": san()[..exported].join(" "),
-            });
-            Reply::Json(200, game.to_string())
-        }
-        status => Reply::Json(status, json!({ "error": "Server error" }).to_string()),
-    }
 }
 
 #[test]
@@ -436,31 +402,6 @@ fn refuses_a_list_with_a_gap_or_that_ends_somewhere_else_than_the_board() {
         )
         .is_none()
     );
-}
-
-/// A host that keeps which client each event went to (None: every client).
-#[derive(Default)]
-struct Delivered(Mutex<Vec<(Option<u64>, String, Value)>>);
-
-impl kchess_core_base::host::Host for Delivered {
-    fn log(&self, _: kchess_core_base::host::Level, _: &str, _: &str) {}
-
-    fn emit(&self, event: kchess_core_base::host::CoreEvent) {
-        let name = event.name().to_string();
-        self.0
-            .lock()
-            .unwrap()
-            .push((None, name, event.into_payload().unwrap()));
-    }
-
-    fn emit_to(&self, connection: u64, event: kchess_core_base::host::CoreEvent) {
-        let name = event.name().to_string();
-        let payload = event.into_payload().unwrap();
-        self.0
-            .lock()
-            .unwrap()
-            .push((Some(connection), name, payload));
-    }
 }
 
 #[test]

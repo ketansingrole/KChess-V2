@@ -1061,34 +1061,4 @@ impl Coordinates {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{
-        Drill as _, FILES, Mode, Press, chosen, pressed, random_square, record_base, side_scores,
-        squares_on, toggled,
-    };
-    use kchess_contracts::calls;
-    use kchess_contracts::types::{RunKind, RunSaved, RunSummary};
-    use serde_json::json;
-
-    fn summary(runs: &[(&str, f64, Option<&str>)]) -> RunSummary {
-        let recent: Vec<serde_json::Value> = runs
-            .iter()
-            .enumerate()
-            .map(|(id, (variant, score, side))| {
-                let detail = match side {
-                    Some(side) => json!({ "side": side }),
-                    None => json!({}),
-                };
-                json!({
-                    "id": id, "kind": RunKind::Coordinates, "variant": variant, "score": score,
-                    "detail": detail, "playedAt": 0,
-                })
-            })
-            .collect();
-        serde_json::from_value(json!({
-            "kind": RunKind::Coordinates, "best": {}, "recent": recent, "total": runs.len(),
-        }))
-        .expect("a summary")
-    }
-
-}
+mod tests {}

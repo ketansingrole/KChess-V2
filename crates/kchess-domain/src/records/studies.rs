@@ -136,5 +136,4 @@ mod tests {
         }
         assert!(read >= 10, "most of the documents are studies");
     }
-
 }

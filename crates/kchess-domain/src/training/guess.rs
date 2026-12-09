@@ -317,15 +317,6 @@ pub fn summarize(guesses: &[Judged]) -> Summary {
 mod tests {
     use super::*;
 
-    /// The engine's best and the guess's evaluation, the move played not looked at.
-    fn engine(best: Eval, guessed: Eval) -> Evals {
-        Evals {
-            best: Some(best),
-            guessed: Some(guessed),
-            played: None,
-        }
-    }
-
     #[test]
     fn castling_either_way_is_the_move_played() {
         let castles = crate::rules::standard_from_fen("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1")
@@ -351,10 +342,4 @@ mod tests {
             Grade::Master
         );
     }
-
-    /// Lichess's curve: 2 / (1 + e^(-0.00368208 cp)) - 1.
-    fn curve(cp: f64) -> f64 {
-        2. / (1. + (-0.003_682_08 * cp).exp()) - 1.
-    }
-
 }

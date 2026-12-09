@@ -73,18 +73,4 @@ pub mod option_by_name {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde::{Deserialize, Serialize};
-
-    #[derive(Serialize, Deserialize, Debug, PartialEq, schemars::JsonSchema)]
-    struct Sides {
-        #[serde(with = "by_name")]
-        #[schemars(with = "ColorName")]
-        turn: Color,
-        #[serde(default, with = "option_by_name")]
-        #[schemars(with = "Option<ColorName>")]
-        winner: Option<Color>,
-    }
-
-}
+mod tests {}

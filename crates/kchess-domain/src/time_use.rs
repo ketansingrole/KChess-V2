@@ -219,5 +219,4 @@ mod tests {
         assert_eq!(time.short_before(5), Some(true));
         assert_eq!(time.short_before(6), None);
     }
-
 }

@@ -3,19 +3,13 @@
 //! games against each other, and boards side by side with games added to them).
 
 use crate::fixtures;
-use crate::support::until;
 
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::Arc;
 
 use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, Request, lichess_service, serve};
-use kchess_contracts::types::{ChatRoom, GamesUpdate};
 use kchess_core_lichess::lichess::accounts::Lichess;
-use kchess_core_lichess::lichess::watch::{
-    GameStreams, current_game, current_simuls, game_chat, live_streamers, tv_channel_games,
-};
+use kchess_core_lichess::lichess::watch::tv_channel_games;
 use serde_json::{Value, json};
-use tokio::sync::mpsc;
 
 fn service(base: &str, host: &Arc<Recording>) -> Arc<Lichess> {
     lichess_service(
@@ -24,17 +18,6 @@ fn service(base: &str, host: &Arc<Recording>) -> Arc<Lichess> {
         MemoryStore::with_accounts(&[]),
         MemoryTokens::with(&[]),
     )
-}
-
-/// The `watch:games` updates the host was sent, in order.
-fn updates(host: &Recording) -> Vec<GamesUpdate> {
-    host.events
-        .lock()
-        .unwrap()
-        .iter()
-        .filter(|(name, _)| name == "watch:games")
-        .map(|(_, payload)| serde_json::from_value(payload.clone()).unwrap())
-        .collect()
 }
 
 fn line(value: Value) -> String {
@@ -92,28 +75,3 @@ async fn a_tv_channels_games_show_where_their_moves_have_reached() {
         Some("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
     );
 }
-
-/// A games-stream record of `id`, between `white` and `black`, as Lichess sends it.
-fn streamed(id: &str, white: &str, black: &str, status: &str, winner: Option<&str>) -> String {
-    let mut game = json!({
-        "id": id, "rated": false, "variant": "standard", "speed": "blitz",
-        "status": if status == "started" { 20 } else { 30 },
-        "statusName": status,
-        "players": { "white": { "userId": white, "rating": 1500 },
-                     "black": { "userId": black, "rating": 1600 } },
-    });
-    if let Some(winner) = winner {
-        game["winner"] = json!(winner);
-    }
-    line(game)
-}
-
-/// A game's export line at its start plus `moves`.
-fn exported(id: &str, moves: &str, status: &str) -> String {
-    line(json!({
-        "id": id, "variant": "standard", "speed": "blitz", "status": status, "moves": moves,
-        "players": { "white": { "user": { "name": "Alice" }, "rating": 1500 },
-                     "black": { "user": { "name": "Bob" }, "rating": 1600 } },
-    }))
-}
-

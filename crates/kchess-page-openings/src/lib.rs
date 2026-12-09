@@ -535,9 +535,8 @@ mod tests;
 
 #[cfg(test)]
 mod catalog_tests {
-    use std::sync::Arc;
 
-    use super::{OpeningNode, catalog, entry, fold, fold_char, group_of, opening_tree};
+    use super::entry;
 
     #[test]
     fn a_card_names_its_line() {
@@ -547,5 +546,4 @@ mod catalog_tests {
         assert_eq!(card.eco, "B20");
         assert_eq!(card.san, "1.e4 c5");
     }
-
 }

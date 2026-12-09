@@ -427,8 +427,28 @@ fn differing(
 mod tests {
     use super::*;
 
-    fn set(names: &[&str]) -> BTreeSet<String> {
-        names.iter().map(|name| name.to_string()).collect()
+    /// 2026-11-21: the app enabled `Win32_Storage_EnhancedStorage` of the `windows` crate for one
+    /// constant, which GPUI's Windows crate did not. So the rest of the workspace built `windows`
+    /// without it, and with it every GPUI crate above `windows` again: CI's Windows headless job,
+    /// restoring the app job's build, recompiled GPUI's chain in most of the 8 minutes its test
+    /// build took. `check` compares the two builds' features on every platform.
+    #[test]
+    fn one_feature_set_for_the_app_and_the_rest() {
+        let app = feature_sets(
+            "windows v0.62.2 [Win32_Foundation,Win32_Storage_EnhancedStorage]\n\
+             kchess-ui v2026.11.7 (/repo/crates/kchess-ui) [test-support]\n\
+             tokio v1.54.1 [rt]\n",
+        );
+        let rest = feature_sets(
+            "windows v0.62.2 [Win32_Foundation]\n\
+             kchess-ui v2026.11.7 (/repo/crates/kchess-ui) []\n\
+             tokio v1.54.1 [rt]\n\
+             yaml-rust2 v0.13.0 [default]\n",
+        );
+        assert_eq!(
+            differing(&app, &rest),
+            ["windows v0.62.2 (the app only: [Win32_Storage_EnhancedStorage]; the rest only: [])"]
+        );
+        assert!(differing(&rest, &rest).is_empty());
     }
-
 }

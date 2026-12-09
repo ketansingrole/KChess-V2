@@ -4,7 +4,7 @@
 use crate::support;
 
 use kchess_core_store::store::{
-    games::{self, MAX_GAMES},
+    games::{self},
     reviews,
 };
 use serde_json::{Value, json};

@@ -440,12 +440,9 @@ pub(crate) fn choose_opening(choice: kchess_ui_board::game::OpeningChoice, cx: &
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        Keyed, Kind, RepertoireAction, TreeNode, due_in, expected_text, leads_to, pick_weak,
-        player_names, same_move_at, schedule_text, study_roots, to_play, weakness,
-    };
+    use super::{Kind, RepertoireAction, same_move_at};
     use kchess_contracts::calls;
-    use kchess_contracts::types::{Library, StudyChapter as Chapter};
+    use kchess_contracts::types::Library;
     use serde_json::json;
 
     /// A line of a study, drilled as White: the opponent's replies come by themselves, a move
@@ -530,17 +527,6 @@ mod tests {
             assert!(!trainer.line_missed);
         });
     }
-    use kchess_domain::training::repertoire_lines::merge;
-    use kchess_domain::training::repetition::Summary;
-    use shakmaty::Color;
-
-    fn chapter(pgn: &str) -> Chapter {
-        Chapter {
-            id: pgn.into(),
-            name: pgn.into(),
-            pgn: pgn.into(),
-        }
-    }
 
     #[test]
     fn castling_either_way_is_the_same_move() {
@@ -550,5 +536,4 @@ mod tests {
         let black = "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1";
         assert!(same_move_at(black, "e8c8", "e8a8"));
     }
-
 }

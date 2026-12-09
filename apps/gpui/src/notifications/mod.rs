@@ -726,19 +726,4 @@ fn kept_read(kind: NotificationKind, outcome: Outcome, away: bool) -> Option<boo
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Outcome, decide};
-    use crate::pages::Page;
-    use kchess_contracts::types::{NotificationKind, Settings};
-
-    fn settings() -> Settings {
-        let mut settings: Settings =
-            kchess_contracts::defaults::default_settings().expect("the default settings read");
-        settings.frontend.notifications_enabled = true;
-        settings.frontend.notify_active = true;
-        settings.frontend.notify_background = true;
-        settings.frontend.notify_low_time = true;
-        settings
-    }
-
-}
+mod tests {}

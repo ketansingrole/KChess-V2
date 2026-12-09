@@ -2,15 +2,7 @@
 //! clicked in the list, moves played on the board, the More menu's edits and their Undo, and
 //! a move's comment and annotation written under the list.
 
-use crate::game::tree::path_of;
-
 use super::{Board, GAME, open};
-
-/// The path of the line `moves`, in UCI.
-fn path(moves: &[&str]) -> String {
-    let moves: Vec<String> = moves.iter().map(|uci| (*uci).to_string()).collect();
-    path_of(&moves)
-}
 
 /// Copy FEN, Copy PGN and Copy line put the position, the game and the line shown on the
 /// clipboard.
@@ -35,4 +27,3 @@ fn the_copies_reach_the_clipboard(cx: &mut gpui_kit::TestAppContext) {
     let line = clipboard(&mut board);
     assert!(line.contains("Nc6") && !line.contains("c5"), "{line}");
 }
-

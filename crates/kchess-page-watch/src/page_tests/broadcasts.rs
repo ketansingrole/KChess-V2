@@ -1,16 +1,10 @@
 //! Broadcasts: the list, a search, a tournament's rounds and boards, one board followed, the
 //! engine beside it, alerts, and the tools of a broadcast's organiser.
 
-use std::time::Duration;
-
-use gpui_kit::ElementId;
-use kchess_contracts::types::{
-    AnalysisRequest, BroadcastGame, BroadcastPage, GameResult, Reply, WatchPlayer,
-};
-use kchess_ui_nav::page::PageView;
+use kchess_contracts::types::{BroadcastGame, BroadcastPage, GameResult, Reply, WatchPlayer};
 
 use super::*;
-use crate::{Action, Tab, live};
+use crate::Tab;
 
 /// The session the core answers a round's feed with.
 const ROUND: u64 = 20;
@@ -124,67 +118,10 @@ fn broadcasts_with(
     page
 }
 
-fn broadcasts(cx: &mut gpui_kit::TestAppContext) -> Watch {
-    broadcasts_with(cx, |_| {})
-}
-
 /// The tournament opened from its card, its round's boards come.
 fn open_tour(page: &mut Watch) {
     page.click(("broadcast-card", 1usize));
     page.emit(round_update(ROUND, "round002", boards(), None));
-}
-
-/// The rounds the core was asked to follow, in order.
-fn rounds_followed(page: &Watch) -> Vec<Value> {
-    page.script
-        .calls::<calls::WatchBroadcast>()
-        .into_iter()
-        .map(|args| args[0].clone())
-        .collect()
-}
-
-/// The alerts set, each its tournament, on or off, and its round.
-fn alerts_set(page: &Watch) -> Vec<(Value, Value, Value)> {
-    page.script
-        .calls::<calls::SetBroadcastAlert>()
-        .into_iter()
-        .map(|args| {
-            let arg = |index: usize| args.get(index).cloned().unwrap_or(Value::Null);
-            (arg(0), arg(1), arg(2))
-        })
-        .collect()
-}
-
-/// The searches the core was asked for, the last one last.
-fn last_analysis(page: &Watch) -> AnalysisRequest {
-    let asked = page.script.calls::<calls::StartAnalysis>();
-    from(asked.last().expect("an analysis asked for")[0].clone())
-}
-
-/// The engine's answer to `request`, at `depth`, its best line `pv`.
-fn analysis(request: &AnalysisRequest, depth: f64, pv: &[&str], error: Option<&str>) -> CoreEvent {
-    let root = request.root_fen.as_deref().unwrap_or(&request.fen);
-    let context =
-        crate::game::tree::analysis_context(root, request.moves.as_deref().unwrap_or_default());
-    let mut update = json!({
-        "id": 1, "fen": request.fen, "depth": depth, "done": false, "context": context,
-        "clientId": request.client_id, "engine": "Stockfish",
-        "lines": [{ "rank": 1, "depth": depth, "cp": 35, "pv": pv }],
-    });
-    if let Some(error) = error {
-        update["error"] = json!(error);
-    }
-    CoreEvent::Analysis(from(update))
-}
-
-/// The round list's choice `times` steps `key` ("up" or "down") from the round shown, as the
-/// keyboard chooses in it.
-fn choose_round(page: &mut Watch, key: &str, times: usize) {
-    page.click_label("Round");
-    for _ in 0..times {
-        page.press(key);
-    }
-    page.press("enter");
 }
 
 /// New broadcast makes one with the name typed, and opens it as the account's own; its menu
@@ -290,4 +227,3 @@ fn an_organiser_edits_the_event(cx: &mut gpui_kit::TestAppContext) {
     page.click("broadcast-event-cancel");
     assert!(!dialog_open(&mut page));
 }
-

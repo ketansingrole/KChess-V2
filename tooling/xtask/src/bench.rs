@@ -526,25 +526,4 @@ fn row(options: &Options, medians: &[Option<f64>]) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn gated(build: &str, draw: f64, busy: f64) -> Value {
-        json!({
-            "build": build,
-            "report": {"scenario": "analysis-stepping", "draw_ms_p50": draw, "main_thread_busy_fraction": busy}
-        })
-    }
-
-    fn two_builds() -> Options {
-        Options {
-            builds: vec![("main".into(), "a".into()), ("base".into(), "b".into())],
-            runs: 1,
-            seconds: 1,
-            scenarios: vec!["analysis-stepping".into()],
-            out: None,
-            fail_above: Some(2.),
-        }
-    }
-
-}
+mod tests {}

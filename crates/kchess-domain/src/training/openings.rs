@@ -423,30 +423,4 @@ pub fn opening_replies(moves: &[ExplorerMove], yours: bool) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn find<'a>(nodes: &'a [OpeningNode], label: &str) -> &'a OpeningNode {
-        nodes
-            .iter()
-            .find(|node| node.label == label)
-            .unwrap_or_else(|| panic!("{label} is in the tree"))
-    }
-
-    fn walk<'a>(nodes: &'a [OpeningNode], into: &mut HashMap<&'a str, &'a OpeningNode>) {
-        for node in nodes {
-            into.insert(node.name.as_str(), node);
-            walk(&node.children, into);
-        }
-    }
-
-    /// Of several lines with one name, the entry opens the shortest, the first on a tie.
-    fn line(eco: &str, name: &str, moves: &str) -> Line {
-        Line {
-            eco: eco.to_string(),
-            name: name.to_string(),
-            moves: moves.split(' ').map(str::to_string).collect(),
-        }
-    }
-
-}
+mod tests {}

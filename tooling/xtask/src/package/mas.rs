@@ -285,5 +285,4 @@ mod tests {
         assert_eq!(plist.matches("<key>").count(), 2);
         assert!(plist.contains("com.apple.security.inherit"));
     }
-
 }

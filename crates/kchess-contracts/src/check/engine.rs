@@ -243,5 +243,4 @@ mod tests {
             Err("Invalid variant.".into())
         );
     }
-
 }

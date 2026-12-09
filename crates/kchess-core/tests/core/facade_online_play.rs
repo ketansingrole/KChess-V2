@@ -136,4 +136,3 @@ async fn a_live_games_calls_reach_lichess_until_it_is_left() {
     assert_eq!(last_phase(), Some(json!("disconnected")));
     core.close().await;
 }
-

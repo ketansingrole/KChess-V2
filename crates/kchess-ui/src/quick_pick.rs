@@ -207,7 +207,4 @@ pub fn push_recent(recent: &[String], id: &str, limit: usize) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Mode, byte_ranges, found, lower, match_query, parse, push_recent};
-
-}
+mod tests {}

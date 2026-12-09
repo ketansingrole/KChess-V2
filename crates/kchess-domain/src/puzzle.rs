@@ -517,8 +517,6 @@ mod tests {
         assert_eq!(bad.openings, "");
     }
 
-    use std::hash::Hasher;
-
     /// A solid row (solid for the rating bucket and for themes) with the given cells.
     fn row(id: &str, rating: u32, themes: &str, tags: &str) -> String {
         format!(

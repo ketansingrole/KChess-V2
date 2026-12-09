@@ -3,11 +3,9 @@
 //! request with this computer's engine, streamed up as it searches.
 
 use crate::fixtures;
-use crate::signed_in;
 use crate::support;
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use fixtures::{Reply, Request, serve};
 use kchess_core::host::Host;
@@ -16,7 +14,6 @@ use kchess_core_lichess::lichess::client::LichessClient;
 use kchess_core_lichess::lichess::external_engine::EngineHost;
 use kchess_core_lichess::lichess::policy::Policy;
 use serde_json::{Value, json};
-use signed_in::ALICE_LOGIN;
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -129,4 +126,3 @@ async fn a_provider_streams_its_search_for_a_request() {
     provider.stop();
     assert!(!provider.serving());
 }
-

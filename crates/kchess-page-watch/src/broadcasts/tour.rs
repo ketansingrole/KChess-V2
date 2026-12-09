@@ -426,7 +426,4 @@ fn player_game(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::score;
-
-}
+mod tests {}

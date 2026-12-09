@@ -562,24 +562,4 @@ pub fn engine_head(head: EngineHead, palette: &Palette) -> Div {
 }
 
 #[cfg(test)]
-mod tests {
-    use gpui_kit::test::TestWindowExt as _;
-    use gpui_kit::{
-        AppContext as _, Context, IntoElement, ParentElement as _, Render, Styled as _, Window,
-        div, px,
-    };
-    use shakmaty::Color;
-
-    /// A bar shorter than its two rounded ends, as a panel laid out before it has room draws it.
-    struct Short;
-
-    impl Render for Short {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div()
-                .w(px(10.))
-                .h(px(4.))
-                .child(super::eval_bar(None, Color::White, None).size_full())
-        }
-    }
-
-}
+mod tests {}

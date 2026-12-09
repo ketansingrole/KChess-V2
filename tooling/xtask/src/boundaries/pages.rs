@@ -45,4 +45,3 @@ fn no_page_crate_names_another() {
         "a page crate names another; follow a `kchess_ui_nav::link::Link` instead: {found:?}"
     );
 }
-

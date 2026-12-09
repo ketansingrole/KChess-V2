@@ -20,9 +20,6 @@ const START: i64 = 1_700_000_000_000;
 /// One game every ten minutes, interleaved across the players.
 const STRIDE: i64 = 600_000;
 const REVIEWED: i64 = 2_000;
-/// Enough games for the query plans and the storage cache. The full library's database peaks at
-/// about 430 MB of temporary disk, too much to build once per test while other tests run.
-const SMALL: i64 = 50;
 
 /// A profile with `per_account` finished games for each of `ACCOUNTS` (the first two connected),
 /// realistic move and PGN lengths, and `REVIEWED` complete reviews of Alice's newest games.
@@ -198,20 +195,6 @@ fn measure(store: &Store, read: &Read, runs: usize) -> (Duration, Duration, usiz
     times.sort();
     let size = serde_json::to_string(&value).map_or(0, |text| text.len());
     (cold, times[times.len() / 2], size)
-}
-
-/// `EXPLAIN QUERY PLAN` of `sql`, one detail line per step.
-fn plan(store: &Store, sql: &str) -> Vec<String> {
-    store
-        .rows(&format!("EXPLAIN QUERY PLAN {sql}"))
-        .iter()
-        .map(|row| row["detail"].as_str().unwrap_or_default().to_string())
-        .collect()
-}
-
-/// A count straight from the file, to check the store's answers against.
-fn count(store: &Store, sql: &str) -> i64 {
-    store.rows(sql)[0]["n"].as_i64().expect("a count")
 }
 
 #[test]

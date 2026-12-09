@@ -1012,9 +1012,7 @@ impl Render for PuzzleRush {
 
 #[cfg(test)]
 mod tests {
-    use kchess_contracts::types::RunKind;
     use kchess_domain::training::rush::{RushChoice, RushEnd, RushState};
-    use kchess_ui_app::runs::Records;
 
     /// A move made after the clock ran out, before the next tick took the time off, scores
     /// nothing and ends the run: it once counted, and its combo bonus could keep the run going.
@@ -1045,67 +1043,5 @@ mod tests {
         assert_eq!(left, Some(0.));
         assert_eq!(over, Some(RushEnd::Time));
         assert!(stage);
-    }
-
-    /// Storm, Streak and Rush over a scripted core, in the page as the shell shows it.
-    mod page {
-        use std::time::Duration;
-
-        use kchess_contracts::calls;
-        use kchess_contracts::types::{Puzzle, RunKind, RunSaved, RunSummary};
-        use serde_json::json;
-
-        use super::super::{PuzzleRush, RushAction, Stage};
-        use crate::tests::{Page, args, database, mate_in_one, open};
-        use crate::{Action, Tab};
-
-        fn summary(kind: RunKind, best: f64) -> RunSummary {
-            serde_json::from_value(json!({
-                "kind": kind, "best": { "standard": { "score": best, "playedAt": 0 } },
-                "recent": [{ "kind": kind, "variant": "standard", "score": best,
-                             "playedAt": 1_700_000_000_000_i64, "id": 1, "detail": { "accuracy": 90 } }],
-                "total": 1,
-            }))
-            .expect("a summary")
-        }
-
-        /// The ladder: `count` mates in one, rising in rating.
-        fn ladder(count: usize) -> Vec<Puzzle> {
-            (0..count)
-                .map(|rung| {
-                    let mut puzzle = mate_in_one(&format!("Rung{rung:02}"));
-                    puzzle.rating = 1000. + 100. * rung as f64;
-                    puzzle
-                })
-                .collect()
-        }
-
-        /// The Rush tab with the database downloaded, best scores kept and runs saved.
-        fn rush(cx: &mut gpui_kit::TestAppContext, rungs: usize) -> Page {
-            open(cx, Tab::Rush, |core| {
-                core.answer::<calls::PuzzleDbStatus>(database(true))
-                    .answer::<calls::LocalLadder>(ladder(rungs))
-                    .on::<calls::RunSummary>(|call| Ok(summary(call.kind, 7.)))
-                    .on::<calls::SaveRun>(|call| {
-                        Ok(RunSaved {
-                            summary: summary(call.run.kind, call.run.score),
-                            is_best: call.run.score > 7.,
-                        })
-                    });
-            })
-        }
-
-        impl Page {
-            fn run<R>(&mut self, read: impl FnOnce(&PuzzleRush) -> R) -> R {
-                let rush = self.read(|page| page.rush.clone().expect("Rush"));
-                self.read_with(|_, cx| read(rush.read(cx)))
-            }
-
-            fn rush_actions(&mut self) -> Vec<Action> {
-                use kchess_ui_nav::page::PageView as _;
-                self.read_with(|page, cx| page.actions(cx))
-            }
-        }
-
     }
 }

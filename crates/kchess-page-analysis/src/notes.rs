@@ -300,7 +300,4 @@ fn add_comment_button(palette: &Palette, cx: &Context<AnalysisPage>) -> impl Int
 }
 
 #[cfg(test)]
-mod tests {
-    use super::with_glyph;
-
-}
+mod tests {}

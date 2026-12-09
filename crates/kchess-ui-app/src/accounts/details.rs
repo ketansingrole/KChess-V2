@@ -205,7 +205,6 @@ impl Accounts {
 mod tests {
     use super::*;
     use crate::accounts::testing::*;
-    use crate::accounts::{handle, init};
 
     /// Kid mode turned on while the details read at start is still out: that read, asked
     /// before the write and answered after it, does not put the mode back off.
@@ -235,5 +234,4 @@ mod tests {
             assert_eq!(details.email.as_deref(), Some("player@example.org"));
         });
     }
-
 }

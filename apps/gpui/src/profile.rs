@@ -27,6 +27,4 @@ pub(crate) fn data_dir() -> std::io::Result<PathBuf> {
 }
 
 #[cfg(test)]
-mod tests {
-
-}
+mod tests {}

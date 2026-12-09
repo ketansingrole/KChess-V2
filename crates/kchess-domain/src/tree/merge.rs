@@ -490,5 +490,4 @@ mod tests {
         assert_eq!(read, tree, "{written}");
         assert_eq!(read.to_pgn().unwrap(), written);
     }
-
 }

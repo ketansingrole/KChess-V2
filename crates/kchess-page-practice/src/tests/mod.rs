@@ -3,19 +3,13 @@
 //! what the page asked of the core read back. The app's end-to-end tests
 //! (`apps/gpui/src/e2e/practice.rs`) drive the same over a real core.
 
-mod drills;
-mod guess;
 mod mistakes;
-mod repertoire;
-
-use std::time::Duration;
 
 use gpui_kit::Pixels;
 use kchess_contracts::calls;
 use kchess_contracts::types::{Library, RunKind, RunSaved, RunSummary};
 use kchess_ui_board::testing::{PageWindow, Started};
-use kchess_ui_nav::link::Link;
-use kchess_ui_nav::page::{PageTab as _, PageView as _};
+use kchess_ui_nav::page::PageTab as _;
 use serde_json::json;
 
 use super::{PracticePage, Tab};
@@ -24,6 +18,8 @@ use super::{PracticePage, Tab};
 pub(super) struct Practice {
     driver: PageWindow<PracticePage>,
 }
+
+impl Practice {}
 
 impl std::ops::Deref for Practice {
     type Target = PageWindow<PracticePage>;
@@ -88,16 +84,3 @@ pub(super) fn open_with(
     driver.show();
     Practice { driver }
 }
-
-impl Practice {
-    /// Let `time` pass on GPUI's clock.
-    pub(super) fn after(&mut self, time: Duration) {
-        self.wait(time);
-    }
-
-    /// The tab shown.
-    pub(super) fn tab(&mut self) -> Tab {
-        self.read_with(|_, cx| Tab::stored(cx))
-    }
-}
-

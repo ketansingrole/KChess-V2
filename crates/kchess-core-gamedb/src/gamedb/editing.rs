@@ -458,7 +458,6 @@ fn keep_deleted(file: &std::path::Path, ids: &[i64]) -> Option<tempfile::TempPat
 #[cfg(test)]
 mod tests {
     use super::super::tests::{GAMES, imported, service, source};
-    use super::*;
 
     /// A replacement holding no game it can keep (its one game has an illegal move) fails and
     /// leaves the game it would replace, and the database's other games, as they were.
@@ -483,5 +482,4 @@ mod tests {
             "failed"
         );
     }
-
 }

@@ -1,9 +1,6 @@
 //! The game database through the core's methods: checked arguments, an import, a search and a
 //! game, and closing the core while an import runs.
 
-use std::sync::Arc;
-use std::time::Duration;
-
 use kchess_core::{Config, Core};
 use serde_json::{Value, json};
 

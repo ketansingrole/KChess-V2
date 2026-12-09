@@ -250,9 +250,7 @@ async fn finish(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        BoxedSave, Waited, all_saved, finish, flush_all, on_quit, saves_again, wait_saved,
-    };
+    use super::{BoxedSave, Waited, finish, flush_all, on_quit, wait_saved};
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::task::{Context, Poll, Waker};
@@ -361,5 +359,4 @@ mod tests {
         });
         assert_eq!(*order.borrow(), ["page", "service"]);
     }
-
 }

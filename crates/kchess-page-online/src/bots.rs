@@ -128,8 +128,4 @@ impl OnlinePage {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::ratings;
-    use kchess_contracts::types::OnlineBot;
-
-}
+mod tests {}

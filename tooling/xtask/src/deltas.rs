@@ -469,27 +469,4 @@ pub fn run(args: &[String]) -> Result {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("xtask-deltas-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
-    /// A stand-in for an NSIS installer: `/S /D=<folder>` installs `app` as KChess.exe, a voice
-    /// library and the uninstaller every installer writes for itself.
-    #[cfg(unix)]
-    fn fake_installer(path: &Path, app: &str) {
-        let script = format!(
-            "#!/bin/sh\nfor a; do case \"$a\" in /D=*) d=\"${{a#/D=}}\";; esac; done\n\
-             mkdir -p \"$d/voice\"\nprintf {app} > \"$d/KChess.exe\"\nprintf v > \"$d/voice/x.dll\"\n\
-             printf u > \"$d/Uninstall KChess.exe\"\n"
-        );
-        std::fs::write(path, script).unwrap();
-        crate::package::executable(path).unwrap();
-    }
-
-}
+mod tests {}

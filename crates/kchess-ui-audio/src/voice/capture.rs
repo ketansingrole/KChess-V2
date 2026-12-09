@@ -414,29 +414,4 @@ impl Heard {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Heard, heard};
-
-    use super::{
-        AtomicBool, CaptureError, Duration, Ordering, await_open, level, parse_wav, pcm_base64,
-    };
-
-    fn wav(samples: &[i16], rate: u32, channels: u16) -> Vec<u8> {
-        let data: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
-        let mut out = b"RIFF".to_vec();
-        out.extend((36 + data.len() as u32).to_le_bytes());
-        out.extend(b"WAVEfmt ");
-        out.extend(16u32.to_le_bytes());
-        out.extend(1u16.to_le_bytes());
-        out.extend(channels.to_le_bytes());
-        out.extend(rate.to_le_bytes());
-        out.extend((rate * u32::from(channels) * 2).to_le_bytes());
-        out.extend((channels * 2).to_le_bytes());
-        out.extend(16u16.to_le_bytes());
-        out.extend(b"data");
-        out.extend((data.len() as u32).to_le_bytes());
-        out.extend(data);
-        out
-    }
-
-}
+mod tests {}

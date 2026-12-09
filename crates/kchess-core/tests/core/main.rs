@@ -33,6 +33,7 @@ mod facade_dispatch;
 mod facade_effects;
 mod facade_gamedb;
 mod facade_online_play;
+mod facade_puzzles;
 mod facade_studies;
 mod facade_tournaments;
 mod gamedb_edit;

@@ -1,13 +1,9 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::Arc;
 
-use kchess_contracts::types::ChesscomAccount;
 use kchess_core_base::host::Config;
 use kchess_core_chesscom::chesscom::Chesscom;
-use kchess_core_store::store::{Database, chesscom, games, reviews};
+use kchess_core_store::store::Database;
 use serde_json::{Value, json};
-use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 use crate::fixtures::{Fixture, Reply, Request, serve};
@@ -158,32 +154,3 @@ async fn a_player_is_synced_and_a_second_sync_asks_only_for_this_month_if_change
             .is_some_and(|agent| agent.starts_with("KChess"))
     }));
 }
-
-async fn removed_during_add(
-    profile: &Profile,
-    adding: tokio::task::JoinHandle<
-        Result<Vec<ChesscomAccount>, kchess_contracts::error::CoreError>,
-    >,
-) {
-    let left = profile.chesscom.remove("alice").await.expect("removed");
-    assert!(left.is_empty());
-    let outcome = tokio::time::timeout(Duration::from_secs(10), adding)
-        .await
-        .expect("the removal stops the request in flight")
-        .unwrap();
-    assert!(outcome.is_err(), "the add was overtaken: {outcome:?}");
-    assert!(profile.games("Alice@chess.com").await.is_empty());
-    let accounts = profile
-        .database
-        .read_async(|c| chesscom::accounts(c.db))
-        .await
-        .unwrap();
-    assert!(accounts.is_empty());
-    let archives = profile
-        .database
-        .read_async(|c| chesscom::archives(c.db, "alice"))
-        .await
-        .unwrap();
-    assert_eq!(archives, json!([]));
-}
-

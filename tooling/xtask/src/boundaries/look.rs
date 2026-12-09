@@ -170,4 +170,3 @@ fn the_app_reads_its_look_and_feel_in_one_call() {
         "read with `crate::settings::frontend(cx)` at {found:?}"
     );
 }
-

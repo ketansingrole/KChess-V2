@@ -369,6 +369,28 @@ fn verify_zip(identity: &Identity, zip: &Path) -> Result {
 
 #[cfg(test)]
 mod tests {
+    /// 2026-11-07: `hdiutil create` failed with "Resource busy" on a CI runner, once, and
+    /// failed the package job; a second try makes the image.
+    #[test]
+    fn a_busy_tool_is_tried_again() {
+        let mut calls = 0;
+        let made = super::retrying(3, std::time::Duration::ZERO, || {
+            calls += 1;
+            if calls < 2 {
+                Err("hdiutil: create failed - Resource busy".into())
+            } else {
+                Ok(())
+            }
+        });
+        assert!(made.is_ok());
+        assert_eq!(calls, 2);
+        let mut calls = 0;
+        let failed = super::retrying(3, std::time::Duration::ZERO, || {
+            calls += 1;
+            Err(format!("busy {calls}"))
+        });
+        assert_eq!(failed.unwrap_err(), "busy 3");
+    }
 
     use super::*;
 
@@ -400,5 +422,4 @@ mod tests {
         let older = zip_of(&Identity::new("2026.11.0".into()));
         assert!(check_zip(&identity, |name| older.get(name).cloned()).is_err());
     }
-
 }

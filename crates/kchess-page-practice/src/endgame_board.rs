@@ -243,7 +243,4 @@ impl Shown<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::taken_back;
-
-}
+mod tests {}

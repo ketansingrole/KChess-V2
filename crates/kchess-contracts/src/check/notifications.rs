@@ -68,12 +68,4 @@ impl Validate for NotificationInput {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn check(value: serde_json::Value) -> Result<NotificationInput, Refusal> {
-        NotificationInput::validate(value)
-    }
-
-}
+mod tests {}

@@ -5,18 +5,10 @@
 use crate::support;
 
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
-use kchess_core_engine::engine::analysis::{Analysis, AnalysisSink, AnalysisUpdate, Reason};
-use kchess_domain::replay::replay_positions;
+use kchess_core_engine::engine::analysis::{Analysis, AnalysisSink, AnalysisUpdate};
 use serde_json::json;
-use support::{context, fake_path, log_path, received, scheduler, wait_until};
-
-const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-const ITALIAN: &str = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3";
-/// White mates in one with Ra8#.
-const MATE_IN_ONE: &str = "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1";
-const WAIT: Duration = Duration::from_secs(20);
+use support::{context, fake_path, log_path, scheduler};
 
 type Updates = Arc<Mutex<Vec<AnalysisUpdate>>>;
 
@@ -27,15 +19,6 @@ fn recorder() -> (Updates, AnalysisSink) {
         sink_updates.lock().expect("updates").push(update);
     });
     (updates, sink)
-}
-
-fn find(updates: &Updates, test: impl Fn(&AnalysisUpdate) -> bool) -> Option<AnalysisUpdate> {
-    updates
-        .lock()
-        .expect("updates")
-        .iter()
-        .find(|update| test(update))
-        .cloned()
 }
 
 fn analysis_with(mode: &str, log: &std::path::Path) -> (Analysis, Arc<support::Recording>) {

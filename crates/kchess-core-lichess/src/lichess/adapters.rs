@@ -388,7 +388,7 @@ impl LookupCache for DbLookups {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::host::{Config, Host};
+    use crate::host::Config;
 
     use crate::test_host::TestHost;
     use serde_json::json;
@@ -453,16 +453,4 @@ mod tests {
         );
         database.close_async().await;
     }
-
-    /// The reader this replaced, which picked the value and time from the row.
-    fn cached_by_value(row: &Value) -> Option<CachedValue> {
-        match row {
-            Value::Object(object) => Some(CachedValue {
-                value: object.get("value").cloned().unwrap_or(Value::Null),
-                fetched_at: object.get("fetchedAt").and_then(Value::as_i64).unwrap_or(0),
-            }),
-            _ => None,
-        }
-    }
-
 }

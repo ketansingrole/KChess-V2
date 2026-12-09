@@ -53,7 +53,4 @@ fn clip(name: &str) -> Option<std::borrow::Cow<'static, [u8]>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

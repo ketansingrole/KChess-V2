@@ -539,5 +539,4 @@ mod tests {
             assert_eq!(check::<DatabaseId>(bad).unwrap_err(), DATABASE);
         }
     }
-
 }

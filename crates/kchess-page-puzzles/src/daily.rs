@@ -288,20 +288,4 @@ impl Render for DailyPuzzle {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    use gpui_kit::AppContext as _;
-    use kchess_contracts::calls;
-
-    fn puzzle(id: &str) -> kchess_contracts::types::Puzzle {
-        serde_json::from_value(serde_json::json!({
-            "id": id,
-            "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
-            "solution": ["h5f7"], "rating": 1100, "themes": ["mateIn1"],
-        }))
-        .expect("a puzzle")
-    }
-
-}
+mod tests {}

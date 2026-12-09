@@ -602,5 +602,4 @@ mod tests {
         listed.sort_unstable();
         assert_eq!(nightly, listed);
     }
-
 }

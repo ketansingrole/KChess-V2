@@ -2,12 +2,10 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::Poll;
-use std::time::Duration;
 
 use futures_util::poll;
 use kchess_contracts::error::CoreError;
 use kchess_core_engine::engine::scheduler::{Priority, Scheduler};
-use kchess_core_engine::engine::uci::search_cancelled;
 use tokio_util::sync::CancellationToken;
 
 #[tokio::test]
@@ -61,4 +59,3 @@ async fn an_aborted_signal_never_starts_work() {
     assert!(result.is_err());
     assert_eq!(ran.load(Ordering::SeqCst), 0);
 }
-

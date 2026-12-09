@@ -221,7 +221,4 @@ pub(super) fn names_self(expr: &syn::Expr) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use crate::gpui_lints::tests::lints_of;
-
-}
+mod tests {}

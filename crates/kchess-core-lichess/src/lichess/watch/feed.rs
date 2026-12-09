@@ -676,8 +676,6 @@ fn last_path_id(url: Option<&str>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lichess::decode::object;
-    use serde_json::json;
 
     #[test]
     fn keeps_only_the_board_and_side_to_move() {
@@ -697,19 +695,4 @@ mod tests {
         assert_eq!(uci_or_none(Some("P@e4")).as_deref(), Some("P@e4"));
         assert_eq!(uci_or_none(Some("e2e4x")), None);
     }
-
-    /// The player reader this replaced, which took the player from the JSON.
-    fn player_by_value(raw: Option<&Value>) -> WatchPlayer {
-        let Some(player) = raw
-            .filter(|value| value.is_object())
-            .and_then(read::<RawPlayer>)
-        else {
-            return WatchPlayer {
-                name: "?".into(),
-                ..WatchPlayer::default()
-            };
-        };
-        player_of(&Object(Some(player)))
-    }
-
 }

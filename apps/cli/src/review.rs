@@ -217,7 +217,7 @@ pub async fn run(
 
 #[cfg(test)]
 mod tests {
-    use super::{Fault, Judgment, ReviewStatus, Variant, failure, main_line, report};
+    use super::{Fault, Judgment, Variant, main_line, report};
     use serde_json::json;
 
     /// The line's key is the one the core stores its review under, made from the core's reading

@@ -201,31 +201,4 @@ fn chain(error: &(dyn std::error::Error + 'static)) -> String {
 pub type Result<T> = std::result::Result<T, CoreError>;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// An error with a cause of its own, as `std::io` or `rusqlite` give: its words, then its
-    /// cause's.
-    #[derive(Debug)]
-    struct Outer(std::io::Error);
-
-    impl fmt::Display for Outer {
-        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            f.write_str("could not write the page")
-        }
-    }
-
-    impl std::error::Error for Outer {
-        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-            Some(&self.0)
-        }
-    }
-
-    fn nested() -> Outer {
-        Outer(std::io::Error::new(
-            std::io::ErrorKind::StorageFull,
-            "no space left",
-        ))
-    }
-
-}
+mod tests {}

@@ -366,8 +366,4 @@ impl Render for PlayerReport {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{record_text, score, years};
-    use kchess_contracts::types::{GameDbPlayerReport, GameDbRecord};
-
-}
+mod tests {}

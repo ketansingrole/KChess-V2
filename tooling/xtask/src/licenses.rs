@@ -344,8 +344,4 @@ pub fn write(path: &Path) -> Result {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{MIT, direct_dependencies, license_text, names, offers, shipped_crates};
-    use std::collections::BTreeSet;
-
-}
+mod tests {}

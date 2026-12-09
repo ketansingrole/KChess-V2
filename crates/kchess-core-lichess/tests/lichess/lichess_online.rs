@@ -6,24 +6,22 @@ use crate::fixtures;
 use crate::support::until;
 
 use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use fixtures::{MemoryStore, Recording, Reply, Request, capabilities_for, http_client, serve};
+use fixtures::{MemoryStore, Recording, Reply, capabilities_for, http_client, serve};
 use futures_util::future::BoxFuture;
-use kchess_contracts::Variant;
-use kchess_contracts::error::{CoreError, Result as CoreResult};
-use kchess_contracts::types::{Assistance, ChallengeColor, ChatRoom, TournamentSystem};
+use kchess_contracts::error::Result as CoreResult;
+use kchess_contracts::types::{Assistance, ChallengeColor};
 use kchess_core_base::host::Host;
 use kchess_core_lichess::lichess::accounts::Lichess;
 use kchess_core_lichess::lichess::challenges::{ChallengeInfo, PlayerRef, TimeControl};
 use kchess_core_lichess::lichess::client::{LichessClient, TokenSource};
-use kchess_core_lichess::lichess::online::{OnlineAction, OnlineOptions, OnlineSession, Resumed};
+use kchess_core_lichess::lichess::online::{OnlineOptions, OnlineSession};
 use kchess_core_lichess::lichess::policy::Policy;
 use kchess_core_lichess::lichess::stream::Backoff;
 use serde_json::{Number, Value, json};
-use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 /// One scripted answer of the token source.
@@ -31,10 +29,6 @@ use tokio_util::sync::CancellationToken;
 enum Script {
     /// The token, or none when the account has no login.
     Now(Option<String>),
-    /// Waits for the gate, then answers.
-    Gate(watch::Receiver<bool>, Option<String>),
-    /// Waits for the gate, then the credential store fails.
-    Fail(watch::Receiver<bool>, String),
 }
 
 /// Tokens per account. Each account answers with its queued scripts in order; the last one
@@ -45,30 +39,7 @@ struct ScriptedTokens {
     calls: Mutex<HashMap<String, usize>>,
 }
 
-impl ScriptedTokens {
-    fn set(&self, account: &str, script: Script) {
-        self.queued
-            .lock()
-            .unwrap()
-            .insert(account.to_lowercase(), VecDeque::from([script]));
-    }
-
-    fn queue(&self, account: &str, scripts: Vec<Script>) {
-        self.queued
-            .lock()
-            .unwrap()
-            .insert(account.to_lowercase(), VecDeque::from(scripts));
-    }
-
-    fn calls_for(&self, account: &str) -> usize {
-        self.calls
-            .lock()
-            .unwrap()
-            .get(&account.to_lowercase())
-            .copied()
-            .unwrap_or(0)
-    }
-}
+impl ScriptedTokens {}
 
 impl TokenSource for ScriptedTokens {
     fn token<'a>(&'a self, account: &'a str) -> BoxFuture<'a, CoreResult<Option<String>>> {
@@ -85,22 +56,6 @@ impl TokenSource for ScriptedTokens {
             };
             match script.unwrap_or_else(|| Script::Now(Some(format!("{account}-token")))) {
                 Script::Now(token) => Ok(token),
-                Script::Gate(mut gate, token) => {
-                    while !*gate.borrow() {
-                        if gate.changed().await.is_err() {
-                            break;
-                        }
-                    }
-                    Ok(token)
-                }
-                Script::Fail(mut gate, message) => {
-                    while !*gate.borrow() {
-                        if gate.changed().await.is_err() {
-                            break;
-                        }
-                    }
-                    Err(CoreError::new(message))
-                }
             }
         })
     }
@@ -150,36 +105,6 @@ fn rig(accounts: &[(&str, bool)]) -> (Arc<Recording>, Arc<MemoryStore>, Arc<Scri
         Arc::new(Recording::default()),
         MemoryStore::with_accounts(accounts),
         Arc::new(ScriptedTokens::default()),
-    )
-}
-
-/// Every payload the host received for `event`, in order.
-fn emitted(host: &Recording, event: &str) -> Vec<Value> {
-    host.events
-        .lock()
-        .unwrap()
-        .iter()
-        .filter(|(name, _)| name == event)
-        .map(|(_, payload)| payload.clone())
-        .collect()
-}
-
-fn states(host: &Recording) -> Vec<Value> {
-    emitted(host, "online:state")
-}
-
-fn has_state(host: &Recording, phase: &str, game: &str) -> bool {
-    states(host)
-        .iter()
-        .any(|state| state["phase"] == phase && state["gameId"] == game)
-}
-
-/// The default answer of the account and game routes: a game of Alice's, and every stream
-/// refused (`401`).
-fn refuse(seen: &Request) -> Reply {
-    Reply::Json(
-        401,
-        json!({ "error": format!("refused {}", seen.path()) }).to_string(),
     )
 }
 
@@ -239,129 +164,78 @@ fn seek_options(target: Option<&str>) -> OnlineOptions {
     }
 }
 
-/// The form fields of a request body, decoded.
-fn form(seen: &Request) -> Vec<(String, String)> {
-    reqwest::Url::parse(&format!("http://fixture.invalid/?{}", seen.body))
-        .expect("form body")
-        .query_pairs()
-        .map(|(key, value)| (key.into_owned(), value.into_owned()))
-        .collect()
-}
-
-fn field(seen: &Request, name: &str) -> Option<String> {
-    form(seen)
-        .into_iter()
-        .find(|(key, _)| key == name)
-        .map(|(_, value)| value)
-}
-
 /* ── session ───────────────────────────────────────────────── */
 
-/// A small deterministic generator (the seeded runs of the property test).
-struct Lcg(u64);
-
-impl Lcg {
-    fn next(&mut self, bound: u64) -> u64 {
-        self.0 = self
-            .0
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        (self.0 >> 33) % bound
-    }
+/// 2026-11-15: the cancel of a challenge ended by Cancel waited on the session staying the same,
+/// so a seek started before that cancel ran left the challenge open on Lichess to be accepted.
+#[tokio::test]
+async fn a_seek_started_right_after_cancel_still_withdraws_the_challenge() {
+    let fixture = serve(|seen| match (seen.method.as_str(), seen.path()) {
+        ("POST", "/api/challenge/Bob") => Reply::Json(
+            200,
+            json!({ "id": "AbCd1234", "url": "https://lichess.org/AbCd1234" }).to_string(),
+        ),
+        ("POST", _) => Reply::Json(200, json!({ "ok": true }).to_string()),
+        _ => Reply::Hang,
+    })
+    .await;
+    let (host, store, tokens) = rig(&[("Alice", true)]);
+    let online = session(&fixture.base, &host, &store, &tokens);
+    online
+        .start(&seek_options(Some("Bob")))
+        .await
+        .expect("the challenge is sent");
+    online.cancel();
+    // The seek begins before the cancel's own task has run.
+    let seeking = online.clone();
+    let mut seek = Box::pin(async move { seeking.start(&seek_options(None)).await });
+    let _ = futures_util::poll!(&mut seek);
+    fixture.requested("/api/challenge/AbCd1234/cancel", 1).await;
+    online.close();
+    drop(seek);
 }
 
 /* ── actions ───────────────────────────────────────────────── */
 
-/// A session attached to game AbCd1234 of Alice (a correspondence game of the same account is
-/// listed first and must not be picked).
-async fn playing(
-    extra: impl Fn(&Request) -> Option<Reply> + Send + 'static,
-) -> (Arc<Recording>, fixtures::Fixture, OnlineSession) {
-    // The event stream answers at once and stays open with nothing to say, as Lichess's does. One
-    // that never answered held the game stream, and every request after it, for the stream's
-    // header deadline: each test of a live game took 5 s.
-    let mut open = Vec::new();
-    let fixture = serve(move |seen| {
-        if let Some(reply) = extra(seen) {
-            return reply;
+/// 2026-11-20: a failed check for a game in progress left help locked while every frontend took
+/// it as lent. Each change of the lock is now reported, once, so they follow it: locked while
+/// the check runs, still locked when it fails, lent once a check finds no game.
+#[tokio::test]
+async fn each_change_of_the_assistance_lock_is_reported_once() {
+    let failing = Arc::new(AtomicBool::new(true));
+    let fails = Arc::clone(&failing);
+    let fixture = serve(move |seen| match seen.path() {
+        "/api/account/playing" if fails.load(Ordering::SeqCst) => {
+            Reply::Json(503, json!({ "error": "Unavailable" }).to_string())
         }
-        match seen.path() {
-            "/api/stream/event" => {
-                let (events, stream) = tokio::sync::mpsc::unbounded_channel();
-                open.push(events);
-                Reply::Stream(stream)
-            }
-            "/api/account/playing" => Reply::Json(
-                200,
-                json!({
-                    "nowPlaying": [
-                        { "gameId": "Corr1234", "speed": "correspondence" },
-                        { "gameId": "AbCd1234", "speed": "rapid" }
-                    ]
-                })
-                .to_string(),
-            ),
-            _ => Reply::Hang,
-        }
+        "/api/account/playing" => Reply::Json(200, json!({ "nowPlaying": [] }).to_string()),
+        _ => Reply::Hang,
     })
     .await;
-    let host = Arc::new(Recording::default());
-    let store = MemoryStore::with_accounts(&[("Alice", true)]);
-    let tokens = Arc::new(ScriptedTokens::default());
+    let (host, store, tokens) = rig(&[("Alice", true)]);
     let online = session(&fixture.base, &host, &store, &tokens);
-    let resumed = online.resume().await.unwrap();
-    crate::support::wire::assert_wire("resumeOnline.live", &resumed);
+    let reported = || -> Vec<Value> {
+        host.events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(name, _)| name == "online:assistance")
+            .map(|(_, payload)| payload.clone())
+            .collect()
+    };
+    assert!(online.resume().await.is_err());
+    assert_eq!(online.assistance(), Assistance::Unverified);
+    assert!(online.resume().await.is_err());
     assert_eq!(
-        resumed,
-        Some(Resumed {
-            id: "AbCd1234".into(),
-            account: "Alice".into()
-        })
+        reported(),
+        [json!("unverified")],
+        "a failure again changes nothing"
     );
-    assert!(online.playing());
-    (host, fixture, online)
-}
-
-/// A recovery after the connection dropped from Alice's live game: the first finds it, a cancel
-/// leaves it protected, and the second checks Alice first, each account answering `second`.
-async fn recovering_from_a_protected_game(
-    accounts: &[(&str, bool)],
-    second: fn(&str) -> Reply,
-) -> (
-    Arc<Recording>,
-    fixtures::Fixture,
-    OnlineSession,
-    CoreResult<Option<Resumed>>,
-) {
-    let again = Arc::new(AtomicBool::new(false));
-    let answering = Arc::clone(&again);
-    let fixture = serve(move |seen| {
-        let account = seen
-            .header("Authorization")
-            .and_then(|value| value.strip_prefix("Bearer "))
-            .and_then(|token| token.strip_suffix("-token"))
-            .unwrap_or_default()
-            .to_string();
-        match seen.path() {
-            "/api/account/playing" if answering.load(Ordering::SeqCst) => second(&account),
-            "/api/account/playing" if account == "Alice" => Reply::Json(
-                200,
-                json!({ "nowPlaying": [{ "gameId": "AbCd1234", "speed": "rapid" }] }).to_string(),
-            ),
-            "/api/account/playing" => Reply::Json(200, json!({ "nowPlaying": [] }).to_string()),
-            _ => Reply::Hang,
-        }
-    })
-    .await;
-    let (host, store, tokens) = rig(accounts);
-    let online = session(&fixture.base, &host, &store, &tokens);
-    let first = online.resume().await.unwrap();
-    assert_eq!(first.map(|found| found.account), Some("Alice".to_string()));
-    online.cancel();
-    assert!(online.playing(), "the left game stays protected");
-    again.store(true, Ordering::SeqCst);
-    let second = online.resume().await;
-    (host, fixture, online, second)
+    failing.store(false, Ordering::SeqCst);
+    assert_eq!(online.resume().await.unwrap(), None);
+    assert_eq!(online.assistance(), Assistance::Allowed);
+    assert_eq!(reported(), [json!("unverified"), json!("allowed")]);
+    online.close();
 }
 
 type Senders = Arc<Mutex<Vec<tokio::sync::mpsc::UnboundedSender<String>>>>;
@@ -392,6 +266,61 @@ async fn two_accounts(bob: Option<Reply>) -> (fixtures::Fixture, Senders, Sender
     (fixture, alice_streams, bob_streams)
 }
 
+/// 2026-11-24: only the selected account's event stream was open, so a real-time game started on
+/// another connected account (on the website, or a phone) went unseen while help was lent, until
+/// a check of every account that the correspondence setting can turn off. Every connected
+/// account's games are followed now, each account by one stream.
+#[tokio::test]
+async fn a_game_started_on_another_account_locks_help_at_once() {
+    let (fixture, _alice, bob) = two_accounts(None).await;
+    let (host, store, tokens) = rig(&[("Alice", true), ("Bob", true)]);
+    let online = session(&fixture.base, &host, &store, &tokens);
+    assert_eq!(online.resume().await.unwrap().map(|found| found.id), None);
+    online.stay_connected("Alice");
+    until("Bob's games are followed", || {
+        !bob.lock().unwrap().is_empty()
+    })
+    .await;
+    assert_eq!(online.assistance(), Assistance::Allowed);
+    let sender = bob.lock().unwrap()[0].clone();
+    let game = json!({ "gameId": "Phone123", "speed": "rapid" });
+    sender
+        .send(format!(
+            "{}\n",
+            json!({ "type": "gameStart", "game": game })
+        ))
+        .unwrap();
+    until("the game on Bob locks help", || {
+        online.assistance() == Assistance::LiveGame
+    })
+    .await;
+    assert!(!online.playing(), "it is not opened on Alice's board");
+    sender
+        .send(format!(
+            "{}\n",
+            json!({ "type": "gameFinish", "game": game })
+        ))
+        .unwrap();
+    until("its end lends help again", || {
+        online.assistance() == Assistance::Allowed
+    })
+    .await;
+    let streams = |token: &str| {
+        fixture
+            .to("/api/stream/event")
+            .iter()
+            .filter(|seen| seen.header("Authorization") == Some(token))
+            .count()
+    };
+    assert_eq!(
+        streams("Bearer Alice-token"),
+        1,
+        "Alice's is the lobby's alone"
+    );
+    assert_eq!(streams("Bearer Bob-token"), 1);
+    online.close();
+}
+
 #[tokio::test]
 async fn accepts_a_challenge_as_its_account_and_opens_the_game_at_once() {
     let fixture = serve(|seen| match seen.path() {
@@ -409,9 +338,3 @@ async fn accepts_a_challenge_as_its_account_and_opens_the_game_at_once() {
 }
 
 /* ── Recovery, ownership and duplicate scenarios ─────────── */
-
-/// Waits for the challenge listing `ongoing` started in the background to end.
-async fn challenges_listed(online: &OnlineSession) {
-    crate::support::until("the challenge listing ends", || !online.lists_challenges()).await;
-}
-

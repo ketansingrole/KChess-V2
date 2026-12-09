@@ -10,8 +10,6 @@ use std::path::Path;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-#[cfg(unix)]
-use std::time::Duration;
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -130,7 +128,6 @@ enum Member<'a> {
     File(&'a str, &'a [u8]),
     #[cfg(unix)]
     Dir(&'a str),
-    Link(&'a str, &'a str),
 }
 
 fn set_raw_name(header: &mut tar::Header, name: &str) {
@@ -158,15 +155,6 @@ fn tar_gz(members: &[Member]) -> Vec<u8> {
                 header.set_size(0);
                 header.set_mode(0o755);
                 set_raw_name(&mut header, name);
-                header.set_cksum();
-                builder.append(&header, std::io::empty()).unwrap();
-            }
-            Member::Link(name, target) => {
-                header.set_entry_type(tar::EntryType::Symlink);
-                header.set_size(0);
-                header.set_mode(0o777);
-                set_raw_name(&mut header, name);
-                header.set_link_name(target).unwrap();
                 header.set_cksum();
                 builder.append(&header, std::io::empty()).unwrap();
             }
@@ -201,28 +189,6 @@ fn location(dir: &Path, base: &str) -> ManagedLocation {
     location
 }
 
-/// Install a version that is already on disk, to be replaced by an install.
-fn seed_installed(dir: &Path, version: &str, binary: &str) {
-    std::fs::create_dir_all(dir).unwrap();
-    std::fs::write(dir.join(EXE), binary).unwrap();
-    std::fs::write(dir.join(VERSION_FILE), format!("{version}\n")).unwrap();
-}
-
-fn assert_kept_old_version(dir: &Path) {
-    assert_eq!(
-        std::fs::read_to_string(dir.join(EXE)).unwrap(),
-        "old engine"
-    );
-    assert_eq!(
-        std::fs::read_to_string(dir.join(VERSION_FILE))
-            .unwrap()
-            .trim(),
-        "sf_16"
-    );
-    assert!(!dir.join(format!("{EXE}.pending")).exists());
-    assert!(!dir.join(format!("{VERSION_FILE}.pending")).exists());
-}
-
 struct Resume(Arc<AtomicUsize>);
 
 impl Drop for Resume {
@@ -234,9 +200,6 @@ impl Drop for Resume {
 #[derive(Clone, Copy)]
 enum HandoffMode {
     Allow,
-    Refuse,
-    #[cfg(unix)]
-    Hang,
 }
 
 struct TestHandoff {
@@ -263,9 +226,6 @@ impl EngineHandoff for TestHandoff {
                     self.suspended.fetch_add(1, Ordering::SeqCst);
                     Ok(Box::new(Resume(Arc::clone(&self.resumed))) as EngineGuard)
                 }
-                HandoffMode::Refuse => Err(CoreError::new("owners refused")),
-                #[cfg(unix)]
-                HandoffMode::Hang => std::future::pending().await,
             }
         })
     }
@@ -397,18 +357,6 @@ fn zip_archives_refuse_traversal_absolute_paths_and_links() {
 
 // --- Asset choice ---
 
-fn names(names: &[&str]) -> Vec<ReleaseAsset> {
-    names
-        .iter()
-        .map(|name| ReleaseAsset {
-            name: name.to_string(),
-            browser_download_url: None,
-            size: None,
-            digest: None,
-        })
-        .collect()
-}
-
 #[test]
 fn expected_digest_requires_a_sha256_hex_digest() {
     let hex64 = "ab".repeat(32);
@@ -448,24 +396,3 @@ fn an_official_release_downloads_from_the_official_repository_only() {
         "http://127.0.0.1:9/a"
     ));
 }
-
-static WRONG_PIN: PinnedRelease = PinnedRelease {
-    tag: "sf_17",
-    assets: &[(
-        "linux",
-        "x64",
-        LINUX_ASSET,
-        "0000000000000000000000000000000000000000000000000000000000000000",
-    )],
-};
-
-static OTHER_TAG: PinnedRelease = PinnedRelease {
-    tag: "sf_19",
-    assets: &[(
-        "linux",
-        "x64",
-        LINUX_ASSET,
-        "0000000000000000000000000000000000000000000000000000000000000000",
-    )],
-};
-

@@ -722,11 +722,4 @@ pub async fn interactive(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Variant, choices};
-
-    fn words(list: &[&str]) -> Vec<String> {
-        list.iter().map(|word| (*word).to_string()).collect()
-    }
-
-}
+mod tests {}

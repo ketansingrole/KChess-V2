@@ -1170,37 +1170,6 @@ fn count_of(value: Option<&Value>) -> f64 {
 mod tests {
     use super::*;
 
-    type Figures = (Option<u64>, Option<u64>, [u64; 3]);
-
-    /// The side's figures as the accuracy report read them before, field by field (None: left
-    /// out); numbers as bits, so NaN compares equal.
-    fn side_by_value(summary: &Value, color: &str) -> Option<Figures> {
-        let side = summary.get(color).filter(|s| truthy(Some(s)))?;
-        Some((
-            side.get("accuracy")
-                .and_then(Value::as_f64)
-                .map(f64::to_bits),
-            side.get("acpl").and_then(Value::as_f64).map(f64::to_bits),
-            [
-                count_of(side.get("inaccuracy")).to_bits(),
-                count_of(side.get("mistake")).to_bits(),
-                count_of(side.get("blunder")).to_bits(),
-            ],
-        ))
-    }
-
-    fn side_by_record(summary: &Value, color: &str) -> Option<Figures> {
-        let sides: SummarySides = into_object(summary.clone()).unwrap_or_default();
-        let SummarySide(Some(side)) = sides.get(color)? else {
-            return None;
-        };
-        Some((
-            side.accuracy.0.map(f64::to_bits),
-            side.acpl.0.map(f64::to_bits),
-            side.counts().map(f64::to_bits),
-        ))
-    }
-
     /// An empty `[FEN ""]` is the usual start: such a game once went unreplayed.
     #[test]
     fn an_empty_fen_tag_replays_from_the_usual_start() {

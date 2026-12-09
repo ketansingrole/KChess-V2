@@ -929,8 +929,4 @@ fn player_timeline(name: &str, days: Vec<ActivityDay>) -> Vec<TimelineEntry> {
         .collect()
 }
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-}
+mod tests {}

@@ -228,18 +228,4 @@ impl Meter for UsageBatch {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    use crate::test_host::TestHost;
-
-    fn batch(dir: &Path) -> Arc<UsageBatch> {
-        let host: Arc<dyn Host> = TestHost::quiet();
-        let database = Arc::new(Database::new(
-            crate::host::Config::new(dir.to_path_buf()),
-            Arc::clone(&host),
-        ));
-        UsageBatch::new(database, host, dir.to_path_buf())
-    }
-
-}
+mod tests {}

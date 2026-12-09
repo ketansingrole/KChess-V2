@@ -67,16 +67,4 @@ pub fn verdict(yours: Counts, main: Option<Counts>, total: u64, white: bool) -> 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn counts(games: u64, white: u64, draws: u64) -> Counts {
-        Counts {
-            games,
-            white,
-            draws,
-            black: games - white - draws,
-        }
-    }
-
-}
+mod tests {}

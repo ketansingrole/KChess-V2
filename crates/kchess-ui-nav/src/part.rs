@@ -90,46 +90,4 @@ impl<V: 'static> Render for Part<V> {
 }
 
 #[cfg(test)]
-mod tests {
-    use gpui_kit::component::{h_flex, v_flex};
-    use gpui_kit::test::{TestSupportExt as _, TestWindowExt as _};
-    use gpui_kit::{
-        AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
-        ParentElement as _, Render, Styled as _, TestAppContext, Window, div, px, size,
-    };
-
-    use super::Part;
-    use crate::play_layout::{PANEL_MAX, PANEL_MIN, panel_style};
-
-    /// A board page's row: a 600 px board and its panel, cached, whose content is wider than the
-    /// room left (an engine line).
-    struct Row {
-        panel: Option<Entity<Part<Row>>>,
-    }
-
-    impl Row {
-        fn render_panel(&mut self, _: &mut Window, _: &mut Context<Self>) -> AnyElement {
-            v_flex()
-                .id("panel")
-                .test_support()
-                .h(px(200.))
-                .flex_1()
-                .min_w(PANEL_MIN)
-                .max_w(PANEL_MAX)
-                .child(div().flex_none().w(px(540.)).h(px(20.)))
-                .into_any_element()
-        }
-    }
-
-    impl Render for Row {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            let panel = self.panel.clone().expect("the panel");
-            h_flex()
-                .size_full()
-                .items_start()
-                .child(div().flex_none().w(px(600.)).h(px(200.)))
-                .child(panel.cached(panel_style(px(200.), PANEL_MAX)))
-        }
-    }
-
-}
+mod tests {}

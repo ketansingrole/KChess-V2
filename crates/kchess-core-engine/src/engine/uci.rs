@@ -890,7 +890,4 @@ fn uci_command_name(command: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

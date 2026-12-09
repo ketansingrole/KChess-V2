@@ -1,8 +1,6 @@
 //! Practice, offline: the board-vision drills and the trainers that need no account.
 
 use super::Harness;
-use crate::game::puzzle::PuzzleStatus;
-use crate::pages::Page;
 
 fn practice(cx: &mut gpui_kit::TestAppContext) -> Harness {
     let mut app = Harness::start(cx);
@@ -17,16 +15,6 @@ pub(super) fn tab(app: &mut Harness, tab: crate::pages::practice::Tab) {
         app.find(super::tab("practice-tabs", tab)).selected(),
         Some(true)
     );
-}
-
-/// Wait until the element's accessible label is `label`.
-fn wait_for_label(app: &mut Harness, id: &'static str, label: &str) {
-    use gpui_kit::test::TestWindowExt as _;
-    app.wait_for(&format!("{id} to read {label:?}"), |window, _| {
-        window
-            .try_find(id)
-            .is_some_and(|element| element.label() == Some(label))
-    });
 }
 
 /// Scroll `list` until `id` is in view.
@@ -117,15 +105,6 @@ fn your_endgames_replay_what_your_games_let_slip(cx: &mut gpui_kit::TestAppConte
     app.find("endgame-courses");
 }
 
-/// Start guessing `pgn` as White, pasted in.
-pub(super) fn guess_game(app: &mut Harness, pgn: &str) {
-    tab(app, crate::pages::practice::Tab::Guess);
-    app.click_label("Game PGN");
-    app.type_text(pgn);
-    app.click("guess-start");
-    app.find("chess-board");
-}
-
 /// A guess made before the core says whether the engine is installed waits for that answer and is
 /// then judged by the engine. It was judged at once as if there were no engine: Windows CI showed
 /// `d5` where the engine marks `d5?!` (2026-11-10, `a_game_opened_for_guessing_starts_as_its_side`).
@@ -160,4 +139,3 @@ fn a_guess_before_the_engine_answers_waits_for_it(cx: &mut gpui_kit::TestAppCont
         .update(|cx| guess.update(cx, |guess, cx| guess.answer_engine_status(true, cx)));
     app.wait_for_moves(&["d4", "d5?!", "c4"]);
 }
-

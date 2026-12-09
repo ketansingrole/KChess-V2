@@ -160,20 +160,4 @@ pub(crate) fn track<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Sub
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{MIN_SIZE, WindowState, parse, restored};
-
-    const SCREEN: (f32, f32, f32, f32) = (0., 25., 1440., 875.);
-
-    fn state(x: f32, y: f32, width: f32, height: f32) -> WindowState {
-        WindowState {
-            x,
-            y,
-            width,
-            height,
-            maximized: false,
-            full_screen: false,
-        }
-    }
-
-}
+mod tests {}

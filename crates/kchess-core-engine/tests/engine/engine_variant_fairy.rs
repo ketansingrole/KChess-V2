@@ -4,62 +4,10 @@
 
 use crate::support;
 
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::Arc;
 
 use kchess_core_engine::engine::EngineContext;
-use kchess_core_engine::engine::analysis::{Analysis, AnalysisSink, AnalysisUpdate};
-use kchess_domain::variant::Variant;
 use serde_json::json;
-
-/// The first update of the search that `done` accepts.
-async fn analyse(
-    engine: std::path::PathBuf,
-    fen: &str,
-    variant: &str,
-    done: impl Fn(&AnalysisUpdate) -> bool,
-) -> AnalysisUpdate {
-    let host = support::host();
-    let mut locations = support::locations();
-    locations.variant = engine;
-    let ctx = EngineContext::new(
-        host.clone(),
-        Arc::new(support::hub(&host)),
-        support::scheduler(2, false),
-        locations,
-    );
-    let analysis = Analysis::new(ctx);
-    let updates: Arc<Mutex<Vec<AnalysisUpdate>>> = Arc::default();
-    let recorded = Arc::clone(&updates);
-    let sink: AnalysisSink = Arc::new(move |update| recorded.lock().expect("updates").push(update));
-    let id = analysis
-        .start_analysis(
-            json!({ "fen": fen, "lines": 3, "infinite": true, "variant": variant }),
-            "",
-            sink,
-        )
-        .expect("a valid request");
-    let update = support::wait_until(Duration::from_secs(30), "the lines wanted", || {
-        updates
-            .lock()
-            .expect("updates")
-            .iter()
-            .find(|u| u.id == id && done(u))
-            .cloned()
-    })
-    .await;
-    analysis.stop_analysis(true);
-    update
-}
-
-async fn wait_until_review(
-    host: &support::reviews::ScriptedHost,
-) -> kchess_core_engine::engine::review::StoredReview {
-    support::wait_until(Duration::from_secs(60), "the complete review", || {
-        host.complete_updates().into_iter().next()
-    })
-    .await
-}
 
 /// The computer's search over the real Fairy-Stockfish, which `random` makes play its random
 /// move (the weakest levels) or its best.
@@ -126,4 +74,3 @@ async fn the_computer_plays_a_variant_by_its_rules() {
         search.stop_engine(true);
     }
 }
-

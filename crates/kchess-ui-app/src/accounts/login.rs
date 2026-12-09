@@ -165,10 +165,4 @@ impl Accounts {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::accounts::testing::*;
-    use crate::accounts::{AccountHooks, handle, set_active_account};
-    use gpui_kit::AppContext as _;
-
-}
+mod tests {}

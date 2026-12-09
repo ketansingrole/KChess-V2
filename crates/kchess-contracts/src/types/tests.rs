@@ -66,4 +66,3 @@ fn a_lichess_variant_key_keeps_its_bytes() {
     assert_eq!(played("fromPosition"), Some(Variant::Standard));
     assert_eq!(played("bughouse"), None);
 }
-

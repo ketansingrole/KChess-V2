@@ -325,5 +325,4 @@ mod tests {
         });
         assert_eq!(validate(&bad_speed).unwrap_err(), UNREADABLE);
     }
-
 }

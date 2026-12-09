@@ -400,7 +400,4 @@ fn go_command(work: &Work) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

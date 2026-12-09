@@ -1410,5 +1410,4 @@ mod tests {
         assert_eq!(game.rating_diff, Some(-8));
         assert_eq!(game.opening.as_deref(), Some("Sicilian"));
     }
-
 }

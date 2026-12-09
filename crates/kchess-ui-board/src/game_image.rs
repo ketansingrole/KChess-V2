@@ -517,24 +517,4 @@ pub(crate) fn game_gif(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{
-        ImageOptions, Pixmap, Rect, TextLine, game_gif, position_png, render_image,
-        rotated_text_image,
-    };
-    use std::sync::atomic::AtomicBool;
-
-    fn game() -> ImageOptions {
-        ImageOptions {
-            setup: kchess_domain::variant::Setup::standard(),
-            moves: ["e2e4", "e7e5", "g1f3"].map(String::from).to_vec(),
-            orientation: shakmaty::Color::White,
-            board_theme: "brown".into(),
-            piece_set: "cburnett".into(),
-            white: "You".into(),
-            black: "Stockfish".into(),
-            size: 360,
-        }
-    }
-
-}
+mod tests {}

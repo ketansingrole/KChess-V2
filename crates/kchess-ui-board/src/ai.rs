@@ -455,14 +455,4 @@ pub fn explain_block(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::given_lines;
-    use kchess_contracts::types::{AiKind, AiRequest};
-
-    fn started_ai(cx: &mut gpui_kit::TestAppContext) -> crate::testing::Started {
-        let mut app = crate::testing::Started::new(cx);
-        app.with_window(|_, cx| super::init(cx));
-        app
-    }
-
-}
+mod tests {}

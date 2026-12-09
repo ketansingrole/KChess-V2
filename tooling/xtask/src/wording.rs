@@ -221,4 +221,3 @@ fn the_app_shows_no_boilerplate() {
     let found = boilerplate(&files);
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
-

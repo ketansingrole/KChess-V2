@@ -676,7 +676,7 @@ pub fn board_bar<V: 'static>(
 
 #[cfg(test)]
 mod tests {
-    use super::{Action, Offer, Said, Setup, SpokenMove, Turn, VoiceMoves, meant, spoken_move};
+    use super::{Action, Offer, Said, Setup, SpokenMove, Turn, VoiceMoves, spoken_move};
     use crate::voice::{Heard, VoiceEvent};
     use kchess_contracts::types::VoiceSource;
     use kchess_domain::voice::PuzzleCommand;

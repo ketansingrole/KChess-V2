@@ -2,39 +2,10 @@
 //! computer levels, saving through the core and opening again as saved, the search's revealed
 //! row, ChatGPT, and the updater's switches.
 
-use std::sync::{Arc, Mutex};
-
-use gpui_kit::AppContext as _;
 use kchess_contracts::calls;
-use kchess_contracts::types::{
-    AiConnection, AiEffort, AiModel, AiModelList, CloseAction, CoordinateMode, PieceAnimation,
-};
+use kchess_contracts::types::{AiConnection, AiEffort, AiModel, AiModelList};
 
-use super::{Section, Settings, open, open_with};
-use crate::SettingsPage;
-
-/// The page opened again in a window of its own, over the same app, at `section`: whether its
-/// switch `id` is on.
-fn reopened_checked(settings: &mut Settings, section: Section, id: &'static str) -> Option<bool> {
-    let (window, page) = settings.app.open_window(Default::default(), |window, cx| {
-        cx.new(|cx| SettingsPage::new(window, cx))
-    });
-    settings
-        .app
-        .cx()
-        .update(|cx| page.update(cx, |page, cx| page.show(section, cx)));
-    settings.app.cx().run_until_parked();
-    settings
-        .app
-        .cx()
-        .update_window(window, |_, window, cx| {
-            use gpui_kit::test::TestWindowExt as _;
-            window.simulate_next_frame(cx);
-            window.render_frame(cx);
-            window.find(id).checked()
-        })
-        .expect("the window")
-}
+use super::{Section, open_with};
 
 fn chatgpt(connected: bool) -> AiConnection {
     AiConnection {
@@ -81,4 +52,3 @@ fn chatgpt_connects_and_disconnects(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(settings.script.count::<calls::AiDisconnect>(), 1);
     assert!(settings.shows("ai-connect"));
 }
-

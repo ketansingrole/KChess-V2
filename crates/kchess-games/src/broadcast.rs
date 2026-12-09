@@ -10,31 +10,4 @@ pub fn opening_round(tour: &BroadcastTourDetail) -> Option<&BroadcastRoundRef> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::opening_round;
-    use kchess_contracts::types::{BroadcastRoundRef, BroadcastTourDetail};
-
-    fn round(id: &str, ongoing: bool) -> BroadcastRoundRef {
-        BroadcastRoundRef {
-            id: id.into(),
-            name: id.into(),
-            ongoing,
-            finished: false,
-            starts_at: None,
-        }
-    }
-
-    fn tour(rounds: Vec<BroadcastRoundRef>, default_round_id: Option<&str>) -> BroadcastTourDetail {
-        BroadcastTourDetail {
-            id: "t".into(),
-            name: "T".into(),
-            description: None,
-            rounds,
-            default_round_id: default_round_id.map(String::from),
-            info: Default::default(),
-            team_table: false,
-            group: None,
-        }
-    }
-
-}
+mod tests {}

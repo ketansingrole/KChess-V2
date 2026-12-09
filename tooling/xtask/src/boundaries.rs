@@ -159,12 +159,6 @@ fn check_in(repo: &Path) -> Result {
     }
 }
 
-const RULE: Rule = Rule {
-    needle: "kchess_core",
-    why: "a reason",
-    allowed: &["apps/gpui/src/core.rs"],
-};
-
 fn file(path: &str, text: &str) -> (String, String) {
     (path.to_string(), text.to_string())
 }
@@ -174,6 +168,30 @@ fn the_frontends_keep_their_boundaries() {
     if let Err(failure) = check_in(&root()) {
         panic!("{failure}");
     }
+}
+
+/// 2026-12-03: the app builds `kchess-service` only in its tests and with `embedded-core`, which
+/// clippy's run turns on (`bench`), so a use outside `core.rs` compiles there and breaks only the
+/// app as it ships.
+#[test]
+fn the_app_names_the_service_only_where_it_starts_the_core() {
+    let rule = &RULES[1];
+    assert_eq!(rule.needle, "kchess_service");
+    let files = [
+        file("apps/gpui/src/core.rs", "kchess_service::embed()\n"),
+        file("apps/cli/src/core.rs", "use kchess_service::Layout;\n"),
+        file("apps/gpui/src/e2e/mod.rs", "kchess_service::embed()\n"),
+        file(
+            "apps/gpui/src/profile.rs",
+            "fn a() {}\nlet l = kchess_service::Layout::current();\n",
+        ),
+    ];
+    let found = offences(rule, &files);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].starts_with("apps/gpui/src/profile.rs:2: names `kchess_service`"),
+        "{found:?}"
+    );
 }
 
 #[test]

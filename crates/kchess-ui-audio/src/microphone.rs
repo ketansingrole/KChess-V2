@@ -175,7 +175,7 @@ fn status() -> Access {
 /// microphone", the one switch every app installed outside the Store shares. Windows lists no
 /// switch of KChess's own, so the privacy page has nothing more to change while all three allow.
 #[cfg_attr(
-    not(any(target_os = "windows", test)),
+    not(target_os = "windows"),
     allow(dead_code, reason = "only Windows keeps these switches")
 )]
 fn windows_access(machine: Option<&str>, user: Option<&str>, desktop: Option<&str>) -> Access {
@@ -301,7 +301,4 @@ mod mac {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

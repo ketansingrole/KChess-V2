@@ -660,44 +660,7 @@ impl Visualise {
 
 #[cfg(test)]
 mod tests {
-    use super::{Drill as _, Expected, LEVEL_PLIES, LEVELS, games};
-    use kchess_contracts::calls;
-    use kchess_contracts::types::{RunKind, RunSaved, RunSummary};
-    use serde_json::json;
-
-    fn summary() -> RunSummary {
-        serde_json::from_value(json!({
-            "kind": RunKind::Visualise, "best": {}, "recent": [], "total": 0,
-        }))
-        .expect("a summary")
-    }
-
-    /// Answer the round on screen, right or wrong, as a person would: a choice by its number, or
-    /// a square typed.
-    fn answer(
-        drill: &mut super::Visualise,
-        right: bool,
-        cx: &mut gpui_kit::Context<super::Visualise>,
-    ) {
-        match drill.expected_for_test().expect("a round") {
-            Expected::Choice {
-                right: index,
-                count,
-            } => {
-                let index = if right { index } else { (index + 1) % count };
-                drill.choose(index, cx);
-            }
-            Expected::Square(square) => {
-                let typed = match (right, square.as_str()) {
-                    (true, _) => square.clone(),
-                    (false, "a1") => "h8".to_string(),
-                    (false, _) => "a1".to_string(),
-                };
-                assert_eq!(drill.asks_square(), drill.given.is_none());
-                drill.typed(&typed, cx);
-            }
-        }
-    }
+    use super::{LEVEL_PLIES, games};
 
     use kchess_domain::training::visualise::{Answer, Question, round};
     use kchess_testkit::random::{self, Rng};

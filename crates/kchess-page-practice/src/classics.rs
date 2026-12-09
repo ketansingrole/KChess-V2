@@ -455,7 +455,7 @@ pub(crate) fn winner(pgn: &str) -> shakmaty::Color {
 mod tests {
     use shakmaty::Position as _;
 
-    use super::{CLASSICS, winner};
+    use super::CLASSICS;
     use crate::game::view;
 
     /// Every famous game replays, legally, to the end its article gives: a move copied wrong
@@ -495,5 +495,4 @@ mod tests {
             assert_eq!(end.is_checkmate(), mates, "{}", classic.players);
         }
     }
-
 }

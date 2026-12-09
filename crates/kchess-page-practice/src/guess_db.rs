@@ -299,16 +299,4 @@ impl Render for DatabaseFinder {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::side_of;
-    use kchess_contracts::types::GameDbRow;
-    use shakmaty::Color;
-
-    fn row(white: &str, black: &str) -> GameDbRow {
-        serde_json::from_value(serde_json::json!({
-            "id": 1, "white": white, "black": black, "result": "1-0", "plies": 40,
-        }))
-        .expect("a database row")
-    }
-
-}
+mod tests {}

@@ -147,7 +147,4 @@ fn kde_reduces(globals: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

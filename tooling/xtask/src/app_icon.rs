@@ -514,24 +514,4 @@ pub fn write() -> Result {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The largest visible difference between two images: of any pixel's opacity, and of the
-    /// colour of any pixel both show (a fully transparent pixel's colour is not seen).
-    fn largest_difference(a: &RgbaImage, b: &RgbaImage) -> u8 {
-        assert_eq!(a.dimensions(), b.dimensions());
-        a.pixels()
-            .zip(b.pixels())
-            .map(|(a, b)| {
-                let alpha = a[3].abs_diff(b[3]);
-                if a[3] < 16 || b[3] < 16 {
-                    return alpha;
-                }
-                (0..3).map(|i| a[i].abs_diff(b[i])).fold(alpha, u8::max)
-            })
-            .max()
-            .unwrap_or(0)
-    }
-
-}
+mod tests {}

@@ -384,23 +384,7 @@ fn red_between(from: u32, to: u32, share: f32) -> Hsla {
 }
 
 #[cfg(test)]
-mod check_tests {
-    use super::{BoardState, check_rings};
-    use gpui_kit::px;
-    use shakmaty::{Color, Square};
-
-    fn state(fen: &str) -> BoardState {
-        let position =
-            kchess_domain::rules::setup_start(kchess_domain::variant::Variant::Standard, fen)
-                .expect("a position");
-        BoardState::of(&position, Color::White, None, None)
-    }
-
-}
+mod check_tests {}
 
 #[cfg(test)]
-mod corner_tests {
-    use super::{Corners, radii, square_corners};
-    use gpui_kit::px;
-
-}
+mod corner_tests {}

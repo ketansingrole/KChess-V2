@@ -85,15 +85,6 @@ impl<K: Ord> KeyedLocks<K> {
         locks.insert(key, std::sync::Arc::downgrade(&made));
         made
     }
-
-    /// How many keys have a lock someone still has.
-    #[cfg(test)]
-    fn held(&self) -> usize {
-        lock(&self.locks)
-            .values()
-            .filter(|held| held.strong_count() > 0)
-            .count()
-    }
 }
 
 impl<K: Ord> Default for KeyedLocks<K> {
@@ -312,9 +303,6 @@ impl<T: Clone> SingleFlight<T> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
 
     /// A Windows checkout ends lines with "\r\n": a search for "\n#[cfg(test)]\nmod tests"
     /// never found the test module there, so its tests' spawns counted as the core's
@@ -399,5 +387,4 @@ mod tests {
             "spawned outside the core's scope: {found:#?}"
         );
     }
-
 }

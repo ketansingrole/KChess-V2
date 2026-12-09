@@ -406,12 +406,4 @@ impl DatabasePage {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{
-        GameDbQuery, GameDbSide, GameDbSort, MOST_MOVES, TypedFilters, moves, page_window,
-        sort_key, sort_of, speed_of, structure_of, year,
-    };
-    use crate::STRUCTURES;
-    use kchess_contracts::types::Speed;
-
-}
+mod tests {}

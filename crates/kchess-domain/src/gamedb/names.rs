@@ -77,14 +77,4 @@ pub fn same_players(names: &[(String, u64)]) -> Vec<Vec<(String, u64)>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn named(names: &[(&str, u64)]) -> Vec<(String, u64)> {
-        names
-            .iter()
-            .map(|(name, games)| (name.to_string(), *games))
-            .collect()
-    }
-
-}
+mod tests {}

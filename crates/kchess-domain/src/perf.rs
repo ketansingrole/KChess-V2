@@ -147,7 +147,4 @@ pub(crate) const PERF_KEYS: [&str; 14] = {
 };
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

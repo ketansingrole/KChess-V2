@@ -895,7 +895,4 @@ fn player_link(id: (&'static str, usize), name: &str, palette: &Palette) -> AnyE
 }
 
 #[cfg(test)]
-mod tests {
-    use super::TeamView;
-
-}
+mod tests {}

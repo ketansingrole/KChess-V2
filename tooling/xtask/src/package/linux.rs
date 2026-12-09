@@ -366,10 +366,6 @@ pub fn package_snap(
 mod tests {
     use super::*;
 
-    fn digest(bytes: &[u8]) -> &'static str {
-        kchess_delta::digest(bytes).leak()
-    }
-
     #[test]
     fn the_appimage_pins_name_fixed_releases() {
         for pin in [APPIMAGETOOL, APPIMAGE_RUNTIME] {
@@ -380,5 +376,4 @@ mod tests {
             );
         }
     }
-
 }

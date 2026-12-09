@@ -8,28 +8,24 @@ use kchess_core_base::time::now_ms;
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
 use kchess_core_engine::engine::review::{
-    Pause, ReviewEval, ReviewRequest, ReviewStore, Reviews, StoredReview,
+    Pause, ReviewRequest, ReviewStore, Reviews, StoredReview,
 };
 use kchess_core_engine::engine::scheduler::Scheduler;
-use kchess_core_engine::engine::search::Search;
-use serde_json::json;
 use support::reviews::{GameRow, ReviewDb, ScriptedHost, settings};
-use support::{Recording, context, fake_path, log_path, received, scheduler, wait_until};
+use support::{Recording, context, fake_path, log_path, scheduler};
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 /// 3. Qh5 Nf6?? 4. Qxf7#: Black's third move loses (the scripted engine sees it as a blunder).
 const SCHOLARS: [&str; 7] = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"];
-const WAIT: Duration = Duration::from_secs(30);
 
 struct Rig {
     reviews: Reviews,
     host: Arc<ScriptedHost>,
     store: Arc<ReviewDb>,
-    recording: Arc<Recording>,
-    log: PathBuf,
+    _recording: Arc<Recording>,
+    _log: PathBuf,
 }
 
 /// Reviews with the engine `mode` on `scheduler`, storing into a fresh profile.
@@ -49,8 +45,8 @@ fn rig_on(scheduler: Arc<Scheduler>, mode: &str, name: &str, auto: &str, on_batt
         reviews,
         host,
         store,
-        recording,
-        log,
+        _recording: recording,
+        _log: log,
     }
 }
 
@@ -75,16 +71,6 @@ fn request(list: &[&str]) -> ReviewRequest {
 /// The key the store and the queue give a review of these moves.
 fn key_of(fen: &str, list: &[&str]) -> String {
     kchess_domain::records::review::review_key(fen, list, None)
-}
-
-fn updates_of(rig: &Rig) -> Vec<StoredReview> {
-    rig.host
-        .updates
-        .lock()
-        .expect("updates")
-        .iter()
-        .map(|update| update.review.clone())
-        .collect()
 }
 
 #[tokio::test]
@@ -179,14 +165,6 @@ fn stored(list: &[&str], source: kchess_contracts::types::ReviewSource) -> Store
     }
 }
 
-/// How many times the engine has been told a new game starts.
-fn new_games(rig: &Rig) -> usize {
-    received(&rig.log)
-        .iter()
-        .filter(|line| *line == "ucinewgame")
-        .count()
-}
-
 /// Games are marked as looked up on Lichess only while the lookup is still wanted.
 #[tokio::test]
 async fn games_are_marked_checked_only_while_wanted() {
@@ -237,4 +215,3 @@ async fn the_review_of_the_moves_that_play_is_found() {
     assert_eq!(found.key, key_of(START, &["e2e4", "e7e5"]));
     rig.reviews.stop_reviews().await;
 }
-

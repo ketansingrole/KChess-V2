@@ -257,7 +257,6 @@ impl Clocking {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::result::GameResult;
 
     /// The board says where its moves lead: the position, a mate's winner and a repetition.
     #[test]
@@ -276,5 +275,4 @@ mod tests {
         assert!(draw.draw().is_some());
         assert_eq!(draw.outcome_winner(), None);
     }
-
 }

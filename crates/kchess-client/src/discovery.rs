@@ -309,5 +309,4 @@ mod tests {
         assert!(private_dir(&file).is_err());
         assert!(private_dir(&root.path().join("missing").join("deeper")).is_err());
     }
-
 }

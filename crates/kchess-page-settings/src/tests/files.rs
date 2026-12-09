@@ -2,13 +2,10 @@
 //! where the player chooses, and an engine file chosen.
 
 use std::path::PathBuf;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use kchess_contracts::calls;
-use kchess_contracts::types::EngineStatus;
 
-use super::{Section, Settings, engine_status, open, open_with};
+use super::{Section, Settings, open};
 
 /// A folder of the test's own, removed when it ends.
 struct Folder(PathBuf);

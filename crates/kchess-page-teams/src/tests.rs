@@ -1,7 +1,3 @@
-use std::rc::Rc;
-
-use gpui_kit::Focusable as _;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     LichessTeam, Reply, TeamJoinRequest, TeamList, TeamMember, TeamUpdate, TeamUpdatePage,
@@ -9,7 +5,6 @@ use kchess_contracts::types::{
 };
 use kchess_ui_app::scripted::Script;
 use kchess_ui_board::testing::{PageWindow, Started};
-use kchess_ui_nav::link::Link;
 use serde_json::json;
 
 use super::TeamsPage;
@@ -175,10 +170,6 @@ impl Teams {
     }
 }
 
-struct Players(Rc<std::cell::RefCell<Vec<String>>>);
-
-impl gpui_kit::Global for Players {}
-
 #[gpui_kit::test]
 fn join_enters_an_open_team(cx: &mut gpui_kit::TestAppContext) {
     let mut teams = open(cx, true, false);
@@ -229,4 +220,3 @@ fn a_leader_removes_a_member_once_confirmed(cx: &mut gpui_kit::TestAppContext) {
     let members = teams.read(|page| page.view.team.as_ref().map(|team| team.nb_members));
     assert_eq!(members, Some(24));
 }
-

@@ -147,45 +147,4 @@ impl ReviewState {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{tablebase_said, tried_nag};
-    use kchess_contracts::types::Judgment;
-    use kchess_domain::records::review::{ReviewEval, ReviewSource, StoredReview};
-    use kchess_domain::trainer::analysis_tree::move_glyph;
-    use shakmaty::Color;
-
-    /// A rook ending with `turn` to move.
-    fn rook_ending(turn: &str) -> String {
-        format!("8/8/8/8/8/2k5/8/R3K3 {turn} - - 0 1")
-    }
-
-    /// A review of one move from `fen`, the tables' move there `best`, scored `before` and `after`
-    /// (White's side) by the tables when `tablebase`.
-    fn reviewed(fen: &str, best: &str, before: f64, after: f64, tablebase: bool) -> StoredReview {
-        let eval = |cp: f64, best: Option<&str>| {
-            Some(ReviewEval {
-                cp: Some(cp),
-                best: best.map(str::to_string),
-                tablebase,
-                ..ReviewEval::default()
-            })
-        };
-        StoredReview {
-            key: "k".into(),
-            fen: fen.into(),
-            moves: vec!["a1a2".into()],
-            source: ReviewSource::Local,
-            engine: None,
-            evals: vec![eval(before, Some(best)), eval(after, None)],
-            depth: 20,
-            complete: true,
-            updated_at: 0,
-            game_id: None,
-            judgments: None,
-            accuracy: None,
-            variant: None,
-            rest: Default::default(),
-        }
-    }
-
-}
+mod tests {}

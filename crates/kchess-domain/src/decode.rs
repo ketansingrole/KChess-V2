@@ -164,19 +164,4 @@ pub(crate) mod cases {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[derive(Debug, Default, Deserialize, PartialEq)]
-    #[serde(default)]
-    struct Shape {
-        loose: Loose<u8>,
-        plain: Option<Value>,
-        #[serde(deserialize_with = "present")]
-        kept: Option<Value>,
-        #[serde(deserialize_with = "present")]
-        strict: Option<u8>,
-    }
-
-}
+mod tests {}

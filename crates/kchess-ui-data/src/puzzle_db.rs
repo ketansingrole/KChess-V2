@@ -453,12 +453,4 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::time::Duration;
-
-    use super::PuzzleDbHandle;
-    use crate::test_app::Started;
-
-}
+mod tests {}

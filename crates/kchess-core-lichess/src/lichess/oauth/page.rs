@@ -98,34 +98,4 @@ __THEME__
 </style></head><body><main><div class="brand">__ICON__KChess</div><div class="mark" aria-hidden="true">__MARK__</div><h1>__TITLE__</h1><p>__MESSAGE__</p><p class="hint">__HINT__</p></main></body></html>"##;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use sha2::{Digest, Sha256};
-
-    /// `value` with every object's keys sorted, as the rules corpus digests an answer.
-    fn sorted(value: &Value) -> Value {
-        match value {
-            Value::Array(items) => Value::Array(items.iter().map(sorted).collect()),
-            Value::Object(map) => {
-                let mut keys: Vec<&String> = map.keys().collect();
-                keys.sort();
-                Value::Object(
-                    keys.into_iter()
-                        .map(|key| (key.clone(), sorted(&map[key])))
-                        .collect(),
-                )
-            }
-            other => other.clone(),
-        }
-    }
-
-    /// The first 16 hex digits of the SHA-256 of an answer's JSON, as the rules corpus keeps it.
-    fn digest(answer: &Value) -> String {
-        Sha256::digest(sorted(answer).to_string().as_bytes())
-            .iter()
-            .take(8)
-            .map(|byte| format!("{byte:02x}"))
-            .collect()
-    }
-
-}
+mod tests {}

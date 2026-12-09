@@ -35,5 +35,4 @@ pub fn switched(name: &str, on: bool) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-}
+mod tests {}

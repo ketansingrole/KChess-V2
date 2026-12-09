@@ -525,17 +525,4 @@ impl Validate for StudyCommand {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::types::ViewPreference;
-    use serde_json::json;
-
-    fn obj(fields: Vec<(&str, Value)>) -> Value {
-        Value::Object(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
-    }
-
-    fn sent(command: StudyCommand) -> serde_json::Value {
-        serde_json::to_value(command).unwrap()
-    }
-
-}
+mod tests {}

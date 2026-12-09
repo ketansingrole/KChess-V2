@@ -96,4 +96,3 @@ async fn recognizes_in_order_and_reuses_one_helper() {
     voice.start(&grammar(), 16_000.0).await.expect("restart");
     assert_eq!(requests(folder.path()), "GAAFG");
 }
-

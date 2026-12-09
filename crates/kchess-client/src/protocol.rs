@@ -399,19 +399,6 @@ mod tests {
         assert!(answer.into_result().unwrap_err().aborted);
     }
 
-    /// A frame whose body is exactly `size` bytes.
-    fn event_of(size: usize) -> Frame {
-        let empty = Frame::Event {
-            name: "e".into(),
-            payload: json!(""),
-        };
-        let overhead = serde_json::to_vec(&empty).expect("json").len();
-        Frame::Event {
-            name: "e".into(),
-            payload: json!("a".repeat(size - overhead)),
-        }
-    }
-
     /// A read that fails is an error, not a closed connection.
     #[tokio::test]
     async fn a_broken_connection_is_an_error() {
@@ -501,5 +488,4 @@ mod tests {
             fingerprint(&renamed, methods, schema)
         );
     }
-
 }

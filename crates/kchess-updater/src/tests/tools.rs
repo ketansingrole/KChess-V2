@@ -3,12 +3,10 @@
 //! run as stand-ins, so every platform's path runs on any.
 
 use super::super::{
-    Install, InstallLock, Package, Signer, Tools, authenticode, codesign_details, codesign_verify,
-    copy_tree, deb_helper, detect, developer_requirement, downloads_in, http, installed,
-    installed_files, installer_command, last_install_error, meets_requirement, receive_all, recent,
-    signer, swap_file, tidy,
+    Install, Package, Signer, Tools, authenticode, codesign_details, codesign_verify,
+    developer_requirement, downloads_in, meets_requirement, signer, swap_file,
 };
-use super::{block_on, processes, scratch, serve};
+use super::{processes, scratch};
 use std::path::{Path, PathBuf};
 
 /// `codesign --display --verbose=2` of a Developer ID build, as macOS prints it on stderr.
@@ -128,21 +126,6 @@ fn gone() -> u32 {
     let id = done.id();
     done.wait().unwrap();
     id
-}
-
-/// Wait until `path` exists, as a program started in the background writes it. A stand-in that
-/// writes what it was given writes it beside and renames it in, so it appears whole: a file
-/// read as soon as `echo` made it was once still empty (CI, 2026-12-05).
-#[cfg(all(unix, not(target_os = "macos")))]
-fn appears(path: &Path) -> bool {
-    let started = std::time::Instant::now();
-    while !path.exists() {
-        if started.elapsed() > std::time::Duration::from_secs(10) {
-            return false;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    true
 }
 
 /// Tools whose programs are `folder`'s stand-ins, and a reopened app waits for no one.

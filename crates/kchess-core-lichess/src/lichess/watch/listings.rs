@@ -914,19 +914,4 @@ pub async fn current_simuls(lichess: &Lichess) -> CoreResult<Vec<Simul>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    /// The reader this replaced, which picked the tournament and rounds from the JSON.
-    fn by_value(raw: &Value) -> Value {
-        let rounds = raw
-            .get("rounds")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
-        let round = shown_round(rounds).unwrap_or(Value::Null);
-        json!({ "tour": raw.get("tour"), "round": round })
-    }
-
-}
+mod tests {}

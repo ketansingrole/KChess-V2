@@ -96,17 +96,4 @@ fn split(san: &str) -> Vec<Part> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Part, split};
-
-    fn pieces(san: &str) -> String {
-        split(san)
-            .into_iter()
-            .map(|part| match part {
-                Part::Piece(letter) => format!("[{letter}]"),
-                Part::Text(c) => c.to_string(),
-            })
-            .collect()
-    }
-
-}
+mod tests {}

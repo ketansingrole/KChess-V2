@@ -658,36 +658,4 @@ impl Render for LichessActivity {
 }
 
 #[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::{LichessActivity, local_profile, shown_perfs};
-
-    use gpui_kit::AppContext as _;
-    use kchess_contracts::calls;
-    use kchess_contracts::types::{CachedProfile, GameLibraryOverview, GamePage};
-    use kchess_ui_app::scripted::Script;
-    use kchess_ui_board::testing::Started;
-
-    /// What a fresh profile's core reads for an account with no synced games and no profile.
-    fn nothing_saved(script: &Script) {
-        script
-            .answer::<calls::GameLibraryOverview>(GameLibraryOverview {
-                by_account: Default::default(),
-                versus: Default::default(),
-            })
-            .answer::<calls::GamePage>(GamePage {
-                games: Vec::new(),
-                total: 0,
-            })
-            .answer::<calls::GameRatingHistory>(Vec::new())
-            .answer::<calls::CachedProfile>(CachedProfile {
-                profile: None,
-                rating_history: None,
-                profile_fetched_at: None,
-            })
-            .answer::<calls::Profile>(Default::default())
-            .answer::<calls::RatingHistory>(Vec::new());
-    }
-
-}
+mod tests {}

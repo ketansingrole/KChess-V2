@@ -647,27 +647,4 @@ impl Render for VoiceHistory {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Entry, VoiceOutcome, Word, mishearings, stats, weak_words};
-
-    fn entry(heard: &str, outcome: &str, expected: Option<&str>, words: &[(&str, f64)]) -> Entry {
-        Entry {
-            id: 0.,
-            at: 0.,
-            heard: heard.into(),
-            confidence: 0.,
-            outcome: VoiceOutcome::from_key(outcome).expect("an outcome"),
-            parsed: None,
-            retry_of: None,
-            expected: expected.map(String::from),
-            words: words
-                .iter()
-                .map(|(word, conf)| Word {
-                    word: (*word).into(),
-                    conf: *conf,
-                })
-                .collect(),
-        }
-    }
-
-}
+mod tests {}

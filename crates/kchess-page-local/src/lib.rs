@@ -1016,33 +1016,10 @@ mod page_tests;
 
 #[cfg(test)]
 mod tests {
-    use super::{Action, board_actions, looking_back, shown_ply, timed_out};
-    use kchess_domain::games::Clock;
-    use kchess_domain::games::local::{LocalClock, LocalGame};
-    use kchess_domain::variant::Setup;
+    use super::Action;
+
     use kchess_ui_nav::page::PageView as _;
     use shakmaty::Color;
-
-    fn new_game() -> LocalGame {
-        match LocalGame::resume(None, 0.) {
-            Ok(game) => game,
-            Err(cause) => panic!("a new game: {cause}"),
-        }
-    }
-
-    /// A game on a one-minute clock, `moves` played at the start.
-    fn timed(moves: &[&str]) -> LocalGame {
-        let mut game = new_game();
-        let clock = LocalClock::even(Clock {
-            minutes: 1.,
-            increment: 0.,
-        });
-        assert_eq!(game.start(Setup::standard(), Some(clock), 0.), Ok(()));
-        for uci in moves {
-            assert!(game.play(uci, 0.).0.is_some(), "{uci} is legal");
-        }
-        game
-    }
 
     /// The page over the scripted core, with no saved game, once it has read that there is none.
     pub(crate) fn page(
@@ -1102,5 +1079,4 @@ mod tests {
             })
         });
     }
-
 }

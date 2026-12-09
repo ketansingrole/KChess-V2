@@ -865,16 +865,4 @@ impl Render for Mistakes {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{MistakeGame, judgment_counts, title};
-    use serde_json::{Value, json};
-
-    fn drill() -> kchess_contracts::types::Drill {
-        serde_json::from_value(json!({
-            "id": "k:1", "fen": "", "solution": [], "judgment": "mistake",
-            "dueAt": 0, "streak": 0, "attempts": 0,
-        }))
-        .expect("a drill")
-    }
-
-}
+mod tests {}

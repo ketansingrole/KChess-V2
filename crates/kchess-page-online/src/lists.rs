@@ -497,19 +497,4 @@ fn ongoing_row(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{color_text, time_left};
-    use kchess_contracts::types::ChallengeInfo;
-    use serde_json::json;
-
-    fn challenge(color: &str, direction: &str) -> ChallengeInfo {
-        serde_json::from_value(json!({
-            "id": "c1", "account": "me", "direction": direction, "opponent": { "name": "Bob" },
-            "variant": "standard", "variantName": "Standard", "rated": false, "speed": "blitz",
-            "timeControl": { "type": "unlimited" }, "color": color, "playable": true,
-            "receivedAt": 0,
-        }))
-        .expect("a challenge")
-    }
-
-}
+mod tests {}

@@ -355,24 +355,6 @@ mod tests {
         }
     }
 
-    /// The plan SQLite makes for `sql`: one detail per step, reading "SEARCH <table> USING …
-    /// (<constraints>)", "SCAN <table> [USING …]" or a step of its own (a temporary b-tree).
-    fn plan(db: &Connection, sql: &str) -> Vec<String> {
-        let mut statement = db
-            .prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
-            .expect("plan");
-        // A day stands in for each parameter.
-        let days = vec!["2026-10-19"; statement.parameter_count()];
-        // Each row is (id, parent, notused, detail).
-        statement
-            .query_map(rusqlite::params_from_iter(days), |row| {
-                row.get::<_, String>(3)
-            })
-            .expect("plan rows")
-            .collect::<rusqlite::Result<_>>()
-            .expect("plan rows")
-    }
-
     fn progress_at(db: &Connection, today: &str) -> Value {
         serde_json::to_value(progress(db, &query(today)).expect("progress")).expect("json")
     }

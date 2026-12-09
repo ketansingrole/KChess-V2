@@ -121,7 +121,4 @@ pub fn run(args: &[String]) -> Result {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

@@ -358,12 +358,4 @@ fn surface_samples() -> Vec<Sample> {
 }
 
 #[cfg(test)]
-mod tests {
-    use gpui_kit::test::TestWindowExt as _;
-    use gpui_kit::{AppContext as _, TestAppContext, px};
-
-    use super::{Gallery, samples};
-    use crate::theme::{Palette, ThemeChoice, apply, colors};
-    use kchess_contracts::types::Appearance;
-
-}
+mod tests {}

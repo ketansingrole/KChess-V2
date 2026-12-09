@@ -158,44 +158,4 @@ pub fn text<'a>(run: &'a RunRecord, name: &str) -> Option<&'a str> {
 }
 
 #[cfg(test)]
-mod tests {
-    use gpui_kit::{AppContext as _, Entity};
-    use serde_json::json;
-
-    use super::*;
-
-    /// A drill's records as a page keeps them, and what its saves told it.
-    struct Drill {
-        records: Records,
-        bests: Vec<bool>,
-    }
-
-    fn summary(total: i64) -> RunSummary {
-        RunSummary {
-            kind: RunKind::Coordinates,
-            best: Keyed::default(),
-            recent: Vec::new(),
-            total,
-        }
-    }
-
-    fn drill(cx: &mut gpui_kit::TestAppContext) -> Entity<Drill> {
-        cx.new(|_| Drill {
-            records: Records::default(),
-            bests: Vec::new(),
-        })
-    }
-
-    fn save(drill: &Entity<Drill>, score: f64, cx: &mut gpui_kit::TestAppContext) {
-        drill.update(cx, |drill, cx| {
-            drill.records.save(
-                input(RunKind::Coordinates, "find", score, []),
-                "runs-test",
-                |drill: &mut Drill| &mut drill.records,
-                |drill, saved, _| drill.bests.push(saved.is_ok_and(|saved| saved.is_best)),
-                cx,
-            )
-        });
-    }
-
-}
+mod tests {}

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use super::{
     Arch, Asset, Delta, Entry, Error, MAX_HEADER, Node, Source, Tree, UPDATE_EXE,
-    WINDOWS_INSTALLER, build, digest, file_digest, name, stage_windows,
+    WINDOWS_INSTALLER, build, digest, stage_windows,
 };
 
 /// A folder of its own, removed when the test ends, even by a panic.

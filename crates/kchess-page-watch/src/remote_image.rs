@@ -253,32 +253,16 @@ impl RemoteImages {
 
 /// What the page's tests read of the pictures.
 #[cfg(test)]
-pub(crate) mod probe {
-    use super::{RemoteImages, State};
-
-    /// Whether the picture at `url` has arrived.
-    pub(crate) fn arrived(images: &RemoteImages, url: &str) -> bool {
-        matches!(images.images.get(url), Some(State::Ready(_)))
-    }
-
-    /// Whether the picture at `url` could not be had.
-    pub(crate) fn failed(images: &RemoteImages, url: &str) -> bool {
-        matches!(images.images.get(url), Some(State::Failed))
-    }
-}
+pub(crate) mod probe {}
 
 #[cfg(test)]
 mod tests {
-    use super::{client_builder, fetch, format_of, runtime};
+
     use reqwest::Url;
 
     fn allowed(url: &str) -> bool {
         Url::parse(url).is_ok_and(|url| super::allowed(&url))
     }
-    use gpui_kit::ImageFormat;
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     #[test]
     fn only_lichess_image_hosts_over_https() {
@@ -294,40 +278,4 @@ mod tests {
         assert!(!allowed("https://lichess.org:8443/cover.jpg"));
         assert!(!allowed("file:///etc/passwd"));
     }
-
-    /// A stand-in Lichess on the pictures' runtime answering each path as `answer` says: its
-    /// status line, its headers and its body.
-    fn stand_in(answer: fn(&str) -> (&'static str, String, Vec<u8>)) -> String {
-        let runtime = runtime().expect("runtime");
-        let (bound, address) = std::sync::mpsc::channel();
-        runtime.spawn(async move {
-            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-            bound.send(listener.local_addr().unwrap()).unwrap();
-            loop {
-                let (mut socket, _) = listener.accept().await.unwrap();
-                tokio::spawn(async move {
-                    let mut buffer = [0u8; 4096];
-                    while let Ok(read) = socket.read(&mut buffer).await {
-                        if read == 0 {
-                            return;
-                        }
-                        let request = String::from_utf8_lossy(&buffer[..read]).to_string();
-                        let path = request.split_whitespace().nth(1).unwrap_or("/").to_string();
-                        let (status, headers, body) = answer(&path);
-                        let head = format!(
-                            "HTTP/1.1 {status}\r\n{headers}Content-Length: {}\r\n\r\n",
-                            body.len()
-                        );
-                        if socket.write_all(head.as_bytes()).await.is_err()
-                            || socket.write_all(&body).await.is_err()
-                        {
-                            return;
-                        }
-                    }
-                });
-            }
-        });
-        format!("http://{}", address.recv().unwrap())
-    }
-
 }

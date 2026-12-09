@@ -271,9 +271,4 @@ impl EngineLook {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{PositionEngine, next_client};
-    use kchess_contracts::types::AnalysisRequest;
-    use serde_json::json;
-
-}
+mod tests {}

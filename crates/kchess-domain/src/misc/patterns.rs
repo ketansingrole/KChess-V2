@@ -297,5 +297,4 @@ mod tests {
         assert!(chesscom_username("abc") && chesscom_username("a_b-c"));
         assert!(!chesscom_username("ab") && !chesscom_username("a b"));
     }
-
 }

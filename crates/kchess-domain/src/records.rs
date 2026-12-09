@@ -19,7 +19,7 @@ pub use ratings::DISPLAY_NAMES as RATING_DISPLAY_NAMES;
 
 #[cfg(test)]
 mod tests {
-    use super::{ratings, review};
+    use super::review;
     use crate::rules::INITIAL_FEN;
     use crate::variant::Variant;
 
@@ -36,5 +36,4 @@ mod tests {
         assert_ne!(key(Some(Variant::Crazyhouse)), atomic);
         assert_ne!(review::review_key(INITIAL_FEN, &["e2e4"], None), standard);
     }
-
 }

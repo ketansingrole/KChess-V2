@@ -242,7 +242,4 @@ impl MoveBox {
 const REFUSED: &str = "Enter a legal move, such as Nf3 or g1f3";
 
 #[cfg(test)]
-mod tests {
-    use super::Faces;
-
-}
+mod tests {}

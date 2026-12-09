@@ -358,14 +358,6 @@ mod tests {
 
     const HOUR: Duration = Duration::from_secs(3600);
 
-    fn folder(built: Option<SystemTime>, merged: bool) -> Folder {
-        Folder {
-            target: PathBuf::from("t"),
-            built,
-            merged,
-        }
-    }
-
     /// A repository with one commit on `origin/main`, and a worktree beside it at `head`.
     fn repo() -> (tempfile::TempDir, PathBuf, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
@@ -555,21 +547,5 @@ mod tests {
         let said = sweep_at(&root, SystemTime::now() + 3 * HOUR, true, |_| Some(LOW));
         assert!(theirs.is_dir());
         assert!(said[0].starts_with("Would delete"), "{said:?}");
-    }
-
-    fn walk(folder: &Path) -> Vec<PathBuf> {
-        let mut found = Vec::new();
-        for path in std::fs::read_dir(folder)
-            .unwrap()
-            .flatten()
-            .map(|e| e.path())
-        {
-            found.push(path.clone());
-            if path.is_dir() {
-                found.extend(walk(&path));
-            }
-        }
-        found.sort();
-        found
     }
 }

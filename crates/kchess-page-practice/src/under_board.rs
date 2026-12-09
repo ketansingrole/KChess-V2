@@ -115,7 +115,4 @@ pub(crate) fn column(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::square_typed;
-
-}
+mod tests {}

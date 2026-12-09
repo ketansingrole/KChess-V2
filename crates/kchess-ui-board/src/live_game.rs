@@ -230,4 +230,19 @@ mod tests {
         page.read_with(cx, |page, _| page.asked)
     }
 
+    /// 2026-11-25: the Database page, opened as the app started, was refused its games before
+    /// Lichess had answered whether a game was in progress, and kept the refusal once help was
+    /// lent. Refused while help is held back, a request is made again as help is lent.
+    #[gpui_kit::test]
+    fn a_refusal_is_asked_again_once_help_is_lent(cx: &mut gpui_kit::TestAppContext) {
+        let page = page(cx);
+        answer(&page, withheld(), cx);
+        assert_eq!(asked(&page, cx), 0, "help is still held back");
+        lend(true, cx);
+        assert_eq!(asked(&page, cx), 1);
+        answer(&page, Ok(()), cx);
+        lend(false, cx);
+        lend(true, cx);
+        assert_eq!(asked(&page, cx), 1, "an answer is not asked again");
+    }
 }

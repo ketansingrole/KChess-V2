@@ -417,18 +417,4 @@ async fn pass_on(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn headers(white: &str, black: &str, control: &str, title: Option<&str>) -> Vec<u8> {
-        let mut text = format!(
-            "[Event \"Rated Blitz game\"]\n[WhiteElo \"{white}\"]\n[BlackElo \"{black}\"]\n\
-             [TimeControl \"{control}\"]\n"
-        );
-        if let Some(title) = title {
-            text.push_str(&format!("[BlackTitle \"{title}\"]\n"));
-        }
-        text.into_bytes()
-    }
-
-}
+mod tests {}

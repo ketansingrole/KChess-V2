@@ -13,15 +13,12 @@ use gpui_kit::component::WindowExt as _;
 use kchess_contracts::CoreError;
 use kchess_contracts::calls;
 use kchess_contracts::types::{
-    Account, AppData, ChapterInput, Library, LichessStudy, LichessStudyCopy, LichessStudyDownload,
-    ProfileArea, Reply, Study, StudyChapter, StudyCloud, StudyCommand, StudyCommandResult,
-    StudyExport,
+    Account, AppData, ChapterInput, Library, LichessStudy, LichessStudyDownload, ProfileArea,
+    Reply, Study, StudyChapter, StudyCloud, StudyCommand, StudyCommandResult, StudyExport,
 };
-use kchess_ui_board::analysis::Shown;
 use kchess_ui_board::testing::{Opened, PageWindow, RecordingBoard, Started};
-use kchess_ui_nav::page::PageView as _;
 
-use super::{Action, StudiesPage};
+use super::StudiesPage;
 
 const ALICE: &str = "alice";
 
@@ -77,15 +74,6 @@ fn lichess_study(id: &str, name: &str) -> LichessStudy {
         name: name.into(),
         updated_at: 0,
     }
-}
-
-/// What the analysis board shows: study `study_id` (empty for none), as `pgn`.
-fn showing(study_id: &str, pgn: &str) -> Option<Shown> {
-    Some(Shown {
-        study_id: study_id.into(),
-        pgn: pgn.into(),
-        event: String::new(),
-    })
 }
 
 /// The core's side of the test: the studies it keeps, the commands sent to it, the accounts it
@@ -289,6 +277,68 @@ struct Studies {
     core: Core,
 }
 
+impl Studies {
+    /// The studies listed, by name, in the order shown.
+    fn listed(&mut self) -> Vec<String> {
+        self.drawn(|window, _| {
+            use gpui_kit::test::TestQueryExt as _;
+            window
+                .elements()
+                .iter()
+                .filter_map(|element| element.label()?.strip_prefix("Actions for "))
+                .map(str::to_string)
+                .collect()
+        })
+    }
+
+    fn dialog_open(&mut self) -> bool {
+        self.in_window(|window, cx| window.has_active_dialog(cx))
+    }
+
+    fn notifications(&mut self) -> usize {
+        self.in_window(|window, cx| window.notifications(cx).len())
+    }
+
+    /// Let a dialog's opening or closing animation end.
+    fn after_animations(&mut self) {
+        self.wait(Duration::from_secs(1));
+    }
+
+    /// Choose `item` from the menu of the study named `study`.
+    fn choose_in_menu(&mut self, study: &str, item: &str) {
+        self.click_label(&format!("Actions for {study}"));
+        self.click_label(item);
+    }
+
+    /// Open the import dialog from the page and paste `pgn` into it, naming the study `name`
+    /// when given.
+    fn import(&mut self, pgn: &str, name: Option<&str>) {
+        let from = if self.shows("empty-import") {
+            "empty-import"
+        } else {
+            "import-pgn"
+        };
+        self.click(from);
+        self.after_animations();
+        if let Some(name) = name {
+            self.click_label("Study name");
+            self.type_text(name);
+        }
+        self.click_label("PGN");
+        self.type_text(pgn);
+    }
+
+    /// What the Lichess tab says, read as a screen reader would.
+    fn status(&mut self) -> Option<String> {
+        self.label("lichess-studies-status")
+    }
+
+    /// Show the Lichess tab by its pill.
+    fn show_lichess_tab(&mut self) {
+        self.click(("studies-tabs", 1usize));
+    }
+}
+
 impl std::ops::Deref for Studies {
     type Target = PageWindow<StudiesPage>;
 
@@ -351,73 +401,6 @@ fn open_with(
     };
     page.show();
     page
-}
-
-impl Studies {
-    /// The studies listed, by name, in the order shown.
-    fn listed(&mut self) -> Vec<String> {
-        self.drawn(|window, _| {
-            use gpui_kit::test::TestQueryExt as _;
-            window
-                .elements()
-                .iter()
-                .filter_map(|element| element.label()?.strip_prefix("Actions for "))
-                .map(str::to_string)
-                .collect()
-        })
-    }
-
-    fn dialog_open(&mut self) -> bool {
-        self.in_window(|window, cx| window.has_active_dialog(cx))
-    }
-
-    fn notifications(&mut self) -> usize {
-        self.in_window(|window, cx| window.notifications(cx).len())
-    }
-
-    /// Let a dialog's opening or closing animation end.
-    fn after_animations(&mut self) {
-        self.wait(Duration::from_secs(1));
-    }
-
-    /// Choose `item` from the menu of the study named `study`.
-    fn choose_in_menu(&mut self, study: &str, item: &str) {
-        self.click_label(&format!("Actions for {study}"));
-        self.click_label(item);
-    }
-
-    /// Open the import dialog from the page and paste `pgn` into it, naming the study `name`
-    /// when given.
-    fn import(&mut self, pgn: &str, name: Option<&str>) {
-        let from = if self.shows("empty-import") {
-            "empty-import"
-        } else {
-            "import-pgn"
-        };
-        self.click(from);
-        self.after_animations();
-        if let Some(name) = name {
-            self.click_label("Study name");
-            self.type_text(name);
-        }
-        self.click_label("PGN");
-        self.type_text(pgn);
-    }
-
-    /// What the Lichess tab says, read as a screen reader would.
-    fn status(&mut self) -> Option<String> {
-        self.label("lichess-studies-status")
-    }
-
-    /// Show the Lichess tab by its pill.
-    fn show_lichess_tab(&mut self) {
-        self.click(("studies-tabs", 1usize));
-    }
-
-    /// The scripted core, to hand to the window (`Script::changed_elsewhere`).
-    fn script(&self) -> kchess_ui_app::scripted::Script {
-        self.script.clone()
-    }
 }
 
 /// The study the commands sent last made, as the core keeps it.
@@ -640,23 +623,7 @@ fn download_latest_downloads_only_a_changed_study(cx: &mut gpui_kit::TestAppCont
 /* ── The rules the page reads ────────────────────────────────────────── */
 
 mod rules {
-    use super::super::{
-        Study, StudySummary, found_in, import_chapters, import_name, natural_cmp, on_lichess_tab,
-        remove_label, resolved_heights, rows_in_view, search_text, sort_studies,
-        uploadable_as_copy, view_span,
-    };
-    use kchess_contracts::types::StudyCloud;
-
-    fn study(name: &str, updated_at: u64) -> Study {
-        Study {
-            id: name.into(),
-            name: name.into(),
-            pgn: String::new(),
-            chapters: Vec::new(),
-            updated_at: updated_at.into(),
-            cloud: None,
-        }
-    }
+    use super::super::{import_chapters, import_name, rows_in_view};
 
     #[test]
     fn an_imported_study_is_named_by_its_players_else_its_event() {
@@ -673,8 +640,7 @@ mod rules {
         assert_eq!(import_name("not a game"), None);
     }
 
-    use gpui_kit::{Bounds, point, px, size};
-    use std::cmp::Ordering;
+    use gpui_kit::px;
 
     /// Only the rows reaching into view are made; the spaces left above and below keep the grid
     /// as tall as it is, row gaps included, so scrolling lands where it did.

@@ -910,8 +910,4 @@ const PROMOTION_GROUPS: [&str; 4] = [
 ];
 
 #[cfg(test)]
-mod description_tests {
-    use super::{BoardState, describe};
-    use shakmaty::Color;
-
-}
+mod description_tests {}

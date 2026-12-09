@@ -193,9 +193,4 @@ impl ChessBoard {
 }
 
 #[cfg(test)]
-mod drawing_tests {
-    use super::{Drawn, drawing_brush, toggle_shape};
-    use gpui_kit::Modifiers;
-    use shakmaty::Square;
-
-}
+mod drawing_tests {}

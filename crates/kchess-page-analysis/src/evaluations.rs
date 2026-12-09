@@ -74,42 +74,4 @@ impl Evaluations {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{AnalysisReason, AnalysisUpdate, Evaluations};
-    use kchess_contracts::types::EngineLine;
-
-    /// An update for `context` by `engine` at `depth` with `lines` lines, ended for `reason`.
-    fn update(
-        context: &str,
-        engine: &str,
-        depth: f64,
-        lines: usize,
-        reason: Option<AnalysisReason>,
-    ) -> AnalysisUpdate {
-        AnalysisUpdate {
-            id: 1,
-            fen: "fen".into(),
-            depth,
-            nps: None,
-            lines: (1..=lines)
-                .map(|rank| EngineLine {
-                    rank: rank as u32,
-                    depth,
-                    cp: Some(20.),
-                    mate: None,
-                    pv: vec!["e2e4".into()],
-                })
-                .collect(),
-            done: reason.is_some(),
-            context: context.into(),
-            client_id: None,
-            reason,
-            engine: engine.into(),
-            error: None,
-        }
-    }
-
-    const DONE: Option<AnalysisReason> = Some(AnalysisReason::Completed);
-    const CUT: Option<AnalysisReason> = Some(AnalysisReason::Interrupted);
-
-}
+mod tests {}

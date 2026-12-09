@@ -66,7 +66,4 @@ impl fmt::Display for Version {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Version;
-
-}
+mod tests {}

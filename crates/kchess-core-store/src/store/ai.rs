@@ -79,30 +79,4 @@ pub fn save_explanation(ctx: &StoreContext, key: Value, text: Value) -> Result<(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Stored explanations as this release writes them, and entries of other shapes.
-    fn stored() -> Vec<Value> {
-        vec![
-            json!({ "key": "e4 e5", "text": "The open game." }),
-            json!({ "key": "d4", "text": { "summary": "Queen's pawn" } }),
-            json!({ "key": 7, "text": "a number key" }),
-            json!({ "key": null, "text": "a null key" }),
-            json!({ "text": "no key" }),
-            json!({ "key": "no text" }),
-            json!({ "key": "d4", "text": "a second d4" }),
-            json!(["d4", "an array"]),
-            json!("d4"),
-            json!(null),
-        ]
-    }
-
-    /// The reader this replaced, which picked `key` and `text` from each entry.
-    fn explanation_by_value(list: &[Value], key: &str) -> Value {
-        list.iter()
-            .find(|entry| entry["key"] == key)
-            .map_or(Value::Null, |entry| entry["text"].clone())
-    }
-
-}
+mod tests {}

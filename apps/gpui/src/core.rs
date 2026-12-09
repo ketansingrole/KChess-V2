@@ -259,5 +259,4 @@ mod tests {
             Some("The KChess core service is missing".into())
         );
     }
-
 }

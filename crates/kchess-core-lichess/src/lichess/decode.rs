@@ -110,5 +110,4 @@ mod tests {
         assert_eq!(any(json!(7)), Some(Loose(Some(7))));
         assert_eq!(any(json!("7")), Some(Loose(None)));
     }
-
 }

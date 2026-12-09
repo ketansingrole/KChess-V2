@@ -127,130 +127,38 @@ fn a_local_game_is_played_through_stdin_and_kept_in_the_library() {
     assert!(lines(&status)[0].get("engine").is_some());
 }
 
-/// What `child` printed once it finished, which it must within `limit`: a command that never
-/// ends is stopped and fails its test there, rather than hang it.
-#[cfg(unix)]
-fn finished_within(child: std::process::Child, limit: std::time::Duration) -> Output {
-    let pid = child.id().to_string();
-    let (done, finished) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = done.send(child.wait_with_output());
-    });
-    match finished.recv_timeout(limit) {
-        Ok(output) => output.expect("kchess-cli finishes"),
-        Err(_) => {
-            let _ = Command::new("kill").args(["-KILL", &pid]).status();
-            panic!("kchess-cli did not finish within {limit:?}");
-        }
-    }
+/// 2026-11-11: `--data-dir` alone (no `KCHESS_USER_DATA_DIR`) gave the scratch profile the
+/// person's own downloaded engine in `~/.kchess/engines`, which installing or deleting it there
+/// then replaced. A scratch profile keeps its own, as the app's do.
+#[test]
+fn a_scratch_profile_keeps_its_own_engine() {
+    let home = tempfile::tempdir().expect("home");
+    let profile = tempfile::tempdir().expect("profile");
+    let output = kchess_cli()
+        .args(["--embedded", "--no-credentials", "--data-dir"])
+        .arg(profile.path())
+        .arg("status")
+        .env_remove("KCHESS_USER_DATA_DIR")
+        .env_remove("KCHESS_SERVICE_BINARY")
+        .env("HOME", home.path())
+        .env("USERPROFILE", home.path())
+        .output()
+        .expect("kchess-cli finishes");
+    assert!(output.status.success(), "{output:?}");
+    let status = &lines(&output)[0];
+    let managed = std::path::PathBuf::from(
+        status["engine"]["managed"]["path"]
+            .as_str()
+            .expect("the managed engine's path"),
+    );
+    assert!(
+        managed.starts_with(profile.path()),
+        "{} is outside {}",
+        managed.display(),
+        profile.path().display()
+    );
+    assert!(
+        !home.path().join(".kchess").exists(),
+        "the person's engines were touched"
+    );
 }
-
-/// The scripted engine (`kchess-fake-uci`, built first) as the copy `engine-quick`: its
-/// streaming `search` mode, with every timed search cut to a few milliseconds.
-#[cfg(unix)]
-fn scripted_engine() -> std::path::PathBuf {
-    scripted_engine_in("quick")
-}
-
-/// The scripted engine in `mode` (`search`, `quick`, `review`), chosen by its copy's name.
-#[cfg(unix)]
-fn scripted_engine_in(mode: &str) -> std::path::PathBuf {
-    let fake = kchess_testkit::build::workspace_binary("kchess-core", "kchess-fake-uci")
-        .expect("the scripted engine builds");
-    let target = fake.path().parent().expect("target folder").to_path_buf();
-    // A copy of this call's own, so tests running at once never share a half-written file.
-    // One folder per call: the tests of this binary run at once, in one process.
-    static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let call = CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let folder = target.join(format!("cli-engine-{mode}-{}-{call}", std::process::id()));
-    std::fs::create_dir_all(&folder).expect("engine folder");
-    let copy = folder.join(format!("engine-{mode}"));
-    fake.copy_to(&copy).expect("copy the scripted engine");
-    copy
-}
-
-/// A local stand-in for lichess.org: answers every request with what `reply` gives for its path
-/// (a content type and a body), and records the paths asked for.
-struct Lichess {
-    base: String,
-    paths: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
-}
-
-/// Appended to a reply's content type: its body is sent and the stream stays open, as a live
-/// game's does.
-const KEPT_OPEN: &str = "; kept-open";
-
-impl Lichess {
-    fn serve(reply: impl Fn(&str) -> (&'static str, String) + Send + 'static) -> Lichess {
-        use std::io::{BufRead, BufReader};
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
-        let base = format!("http://{}", listener.local_addr().expect("address"));
-        let paths = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let seen = std::sync::Arc::clone(&paths);
-        std::thread::spawn(move || {
-            // The streams answered `KEPT_OPEN`, held so they never end.
-            let mut kept = Vec::new();
-            for stream in listener.incoming() {
-                let Ok(mut stream) = stream else { return };
-                let mut reader = BufReader::new(stream.try_clone().expect("stream"));
-                let mut request = String::new();
-                if reader.read_line(&mut request).is_err() {
-                    continue;
-                }
-                let path = request.split_whitespace().nth(1).unwrap_or("/").to_string();
-                let mut header = String::new();
-                while reader.read_line(&mut header).is_ok_and(|read| read > 2) {
-                    header.clear();
-                }
-                seen.lock().expect("paths").push(path.clone());
-                let (kind, body) = reply(&path);
-                if let Some(kind) = kind.strip_suffix(KEPT_OPEN) {
-                    let _ = write!(
-                        stream,
-                        "HTTP/1.1 200 OK\r\ncontent-type: {kind}\r\n\
-                         transfer-encoding: chunked\r\n\r\n{:x}\r\n{body}\r\n",
-                        body.len()
-                    );
-                    kept.push(stream);
-                    continue;
-                }
-                let _ = write!(
-                    stream,
-                    "HTTP/1.1 200 OK\r\ncontent-type: {kind}\r\ncontent-length: {}\r\n\
-                     connection: close\r\n\r\n{body}",
-                    body.len()
-                );
-            }
-        });
-        Lichess { base, paths }
-    }
-
-    /// `kchess-cli <args>` over a scratch profile, reaching this stand-in for Lichess.
-    fn cli(&self, profile: &std::path::Path, args: &[&str], input: &str) -> Output {
-        let mut child = kchess_cli()
-            .args(["--embedded", "--no-credentials", "--data-dir"])
-            .arg(profile)
-            .args(args)
-            .env("KCHESS_USER_DATA_DIR", profile)
-            .env("KCHESS_STORE_DEBUG", "1")
-            .env("KCHESS_TEST_LICHESS_BASE", &self.base)
-            .env_remove("KCHESS_SERVICE_BINARY")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("kchess-cli starts");
-        child
-            .stdin
-            .take()
-            .expect("stdin")
-            .write_all(input.as_bytes())
-            .expect("input");
-        child.wait_with_output().expect("kchess-cli finishes")
-    }
-
-    fn paths(&self) -> Vec<String> {
-        self.paths.lock().expect("paths").clone()
-    }
-}
-

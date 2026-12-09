@@ -489,7 +489,4 @@ macro_rules! core_api {
 pub(crate) use core_api;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

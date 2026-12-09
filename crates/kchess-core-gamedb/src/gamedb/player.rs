@@ -295,21 +295,4 @@ impl GameDbService {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn request(months: Option<u32>, speeds: Option<Vec<Speed>>, rated: bool) -> PlayerGames {
-        PlayerGames {
-            site: GameSite::Lichess,
-            username: "Some_Player".to_string(),
-            months,
-            speeds,
-            rated,
-        }
-    }
-
-    /// 2026-11-25 (UTC).
-    const NOW: i64 = 1_795_564_800_000;
-
-}
+mod tests {}

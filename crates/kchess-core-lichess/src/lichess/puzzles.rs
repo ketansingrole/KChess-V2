@@ -432,24 +432,4 @@ pub async fn storm_dashboard(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The reader this replaced, which picked the puzzles and rating from the JSON.
-    fn by_value(batch: &Value) -> (Option<Vec<Value>>, Option<PuzzleGlicko>) {
-        let items = batch
-            .get("puzzles")
-            .and_then(Value::as_array)
-            .filter(|items| !items.is_empty())
-            .cloned();
-        let glicko = batch.get("glicko").and_then(read);
-        (items, glicko)
-    }
-
-    fn typed(batch: &Value) -> (Option<Vec<Value>>, Option<PuzzleGlicko>) {
-        let batch: Object<Batch> = serde_json::from_value(batch.clone()).unwrap();
-        let Batch { puzzles, glicko } = batch.0.unwrap_or_default();
-        (puzzles.0.filter(|items| !items.is_empty()), glicko.0)
-    }
-
-}
+mod tests {}

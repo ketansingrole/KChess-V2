@@ -28,8 +28,4 @@ pub fn error_detail(status: Option<f64>, error: Option<&Value>) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-}
+mod tests {}

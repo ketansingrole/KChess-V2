@@ -177,18 +177,6 @@ pub fn review_card(attempts: impl IntoIterator<Item = (Outcome, f64)>) -> Option
 mod tests {
     use super::*;
 
-    fn verdict(win: bool, revealed: bool, hinted: bool, found: u32, total: u32) -> Verdict {
-        let wrong = if win || revealed { 0 } else { 1 };
-        Verdict {
-            win,
-            revealed,
-            hinted,
-            found,
-            wrong,
-            total,
-        }
-    }
-
     #[test]
     fn scores_every_move_by_its_first_try() {
         // Wrong on the first move, right on the second, wrong on the third.

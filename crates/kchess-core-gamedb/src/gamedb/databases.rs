@@ -237,7 +237,6 @@ impl GameDbService {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
 
     use super::super::tests::{GAMES, imported, service, source};
     use super::*;

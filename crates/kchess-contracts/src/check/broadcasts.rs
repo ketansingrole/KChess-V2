@@ -216,12 +216,4 @@ impl Validate for BroadcastVisibility {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn checked<T: Validate + Serialize>(value: Value) -> Result<Value, Refusal> {
-        check::<T>(value).map(|value| serde_json::to_value(value).unwrap())
-    }
-
-}
+mod tests {}

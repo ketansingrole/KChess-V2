@@ -134,4 +134,3 @@ async fn an_events_games_make_a_new_database_or_join_one_already_here() {
     assert!(leftovers(profile.path()).is_empty());
     core.close().await;
 }
-

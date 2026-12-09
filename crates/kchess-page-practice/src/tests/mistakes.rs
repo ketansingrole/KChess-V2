@@ -4,7 +4,6 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::types::{Account, AppData, Drill, MistakeGame};
-use kchess_ui_board::testing::{Opened, RecordingBoard};
 use kchess_ui_nav::page::PageView as _;
 use serde_json::json;
 
@@ -125,4 +124,3 @@ fn a_due_position_is_solved_and_scheduled_again(cx: &mut gpui_kit::TestAppContex
     assert!(current.is_some(), "a position reviewed early");
     assert!(page.shows("mistake-hint"));
 }
-

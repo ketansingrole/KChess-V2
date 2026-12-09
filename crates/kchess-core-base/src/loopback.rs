@@ -25,10 +25,4 @@ pub async fn close_after_client(socket: &mut TcpStream) {
 }
 
 #[cfg(test)]
-mod tests {
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    use tokio::net::TcpListener;
-
-    use super::close_after_client;
-
-}
+mod tests {}

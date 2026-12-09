@@ -5,25 +5,18 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
 
-use gpui_kit::Focusable as _;
-use gpui_kit::test::TestWindowExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     Account, AppData, CachedProfile, ChesscomPlayer, Crosstable, FidePlayer, FideRatingHistory,
     FideRatingPoint, LeaderboardEntry, LichessRelation, LichessUser, MessageSent, PerfStats,
-    PerfType, PlayedTournament, PlayerNote, PresenceReport, RatingSeries, Reply, TopList,
-    TournamentSystem, UserPresence, ViewPreference,
+    PerfType, PlayedTournament, PresenceReport, RatingSeries, Reply, TopList, UserPresence,
 };
 use kchess_ui_app::scripted::Script;
 use kchess_ui_board::testing::{PageWindow, Started};
-use kchess_ui_nav::link::Link;
-use kchess_ui_nav::page::PageView as _;
 use serde_json::json;
 
-use super::{ALL_CATEGORIES, Action, PlayersPage, hours, played_perfs, title_choices, title_shown};
-use kchess_ui_board::game::is_username;
+use super::PlayersPage;
 
 /// The account signed in, connected to Lichess.
 const ACCOUNT: &str = "alice";
@@ -290,41 +283,9 @@ fn open(cx: &mut gpui_kit::TestAppContext) -> Players {
 }
 
 impl Players {
-    fn actions(&mut self) -> Vec<Action> {
-        let page = self.page.clone();
-        self.app.with_window(|_, cx| page.read(cx).actions(cx))
-    }
-
     /// Look `name` up on Lichess, as a profile link does.
     fn show(&mut self, name: &str) {
         self.on_page(|page, window, cx| page.show_player(name, window, cx));
-    }
-
-    /// Type `text` into the search field, as keys would, and let the search settle.
-    fn type_text(&mut self, text: &str) {
-        let input = self.read(|page| page.input.clone());
-        self.drawn(|window, cx| {
-            input.read(cx).focus_handle(cx).focus(window, cx);
-            window.input(text, cx);
-        });
-        self.wait(Duration::from_secs(1));
-    }
-
-    /// Empty the search field, as keys would.
-    fn clear_field(&mut self) {
-        let input = self.read(|page| page.input.clone());
-        self.drawn(|window, cx| {
-            input.read(cx).focus_handle(cx).focus(window, cx);
-        });
-        self.press("secondary-a");
-        self.press("backspace");
-        self.wait(Duration::from_secs(1));
-    }
-
-    fn typed(&mut self) -> String {
-        let input = self.read(|page| page.input.clone());
-        self.app
-            .with_window(|_, cx| input.read(cx).value().to_string())
     }
 }
 
@@ -354,4 +315,3 @@ fn block_asks_first_and_unblock_does_not(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(set[1][2].as_str(), Some("unblock"));
     assert!(players.read(|page| page.relation.is_some_and(|relation| !relation.blocking)));
 }
-

@@ -2,22 +2,9 @@
 //! progress, cancelling and failing, a disk short of room, and the destructive actions, each
 //! asking first.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-
 use kchess_contracts::calls;
-use kchess_contracts::types::{TablebasePhase, TablebaseProgress};
-use kchess_contracts::voice::{Phase, Progress};
-use kchess_ui_app::core::CoreEvent;
 
-use super::{Section, TABLEBASE_BYTES, open, open_with, tablebases, voice_model};
-
-const MB: u64 = 1024 * 1024;
-
-/// The tablebases' row as it reads now.
-fn tablebase_row(settings: &mut super::Settings) -> String {
-    settings.label("storage-tablebases").unwrap_or_default()
-}
+use super::{Section, open_with};
 
 /// Clear local scores asks first, then says they were cleared; a failure says why.
 #[gpui_kit::test]
@@ -55,4 +42,3 @@ fn clearing_local_scores_asks_first(cx: &mut gpui_kit::TestAppContext) {
         Some("The profile is read-only.")
     );
 }
-

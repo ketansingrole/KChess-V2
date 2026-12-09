@@ -26,10 +26,4 @@ pub use state::{
 };
 
 #[cfg(test)]
-mod tests {
-    use super::requests::game_body;
-    use super::state::OnlineOptions;
-    use kchess_contracts::types::ChallengeColor;
-    use kchess_domain::variant::Variant;
-
-}
+mod tests {}

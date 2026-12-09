@@ -250,5 +250,4 @@ mod tests {
         }
         assert_eq!(day_number("-000001-01-01"), None);
     }
-
 }

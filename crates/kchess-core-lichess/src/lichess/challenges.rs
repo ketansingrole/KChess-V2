@@ -334,7 +334,6 @@ mod tests {
     use super::*;
 
     use crate::test_host::TestHost;
-    use std::sync::atomic::{AtomicI64, Ordering};
 
     fn challenge(overrides: Value) -> Value {
         let mut challenge = json!({
@@ -410,5 +409,4 @@ mod tests {
         inbox.listing_ended("Alice");
         assert!(inbox.list().is_empty());
     }
-
 }

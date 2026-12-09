@@ -1,7 +1,6 @@
 //! The window and its sidebar.
 
 use super::Harness;
-use gpui_kit::test::TestQueryExt as _;
 
 /// Quitting during a real-time Lichess game asks first: its clock keeps running on Lichess.
 #[gpui_kit::test]
@@ -28,4 +27,3 @@ fn quitting_during_a_live_game_asks_first(cx: &mut gpui_kit::TestAppContext) {
     app.open("Home");
     app.find("home-play");
 }
-

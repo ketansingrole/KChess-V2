@@ -148,5 +148,4 @@ mod tests {
         );
         assert!(Picture::decode(&qoi).is_none());
     }
-
 }

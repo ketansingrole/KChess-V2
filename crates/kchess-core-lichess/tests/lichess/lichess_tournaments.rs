@@ -10,22 +10,12 @@ use crate::fixtures;
 use std::sync::Arc;
 use std::time::Duration;
 
-use fixtures::{
-    MemoryStore, MemoryTokens, Recording, Reply, capabilities_for, http_client, ndjson, serve,
-};
-use kchess_contracts::Variant;
-use kchess_contracts::types::NewSwiss;
-use kchess_contracts::types::{TournamentStatus, TournamentSystem};
+use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, capabilities_for, http_client, serve};
 use kchess_core_base::host::Host;
-use kchess_core_lichess::lichess::accounts::{Lichess, LichessStore, Reply as Outcome};
+use kchess_core_lichess::lichess::accounts::{Lichess, LichessStore};
 use kchess_core_lichess::lichess::client::{LichessClient, TokenSource};
 use kchess_core_lichess::lichess::policy::Policy;
-use kchess_core_lichess::lichess::tournaments::{
-    NewArena, arena_extras, arena_form, create_swiss, create_tournament, created_tournaments,
-    played_tournaments, schedule_swiss_round, swiss_trf, terminate_tournament, tournament,
-    tournament_games, tournament_results, tournament_teams, tournaments, update_swiss,
-    update_team_battle, update_tournament,
-};
+use kchess_core_lichess::lichess::tournaments::{arena_extras, tournaments};
 use kchess_domain::color::Color;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
@@ -167,53 +157,3 @@ async fn reads_an_arenas_top_game_games_in_progress_podium_and_totals() {
     let nothing = arena_extras(&json!({ "duels": [{ "id": 1 }] }));
     assert_eq!(nothing, Default::default());
 }
-
-/// `swiss()`: a Swiss event as Lichess sends it, in a team's list or on its own.
-fn swiss(id: &str, status: &str) -> Value {
-    json!({
-        "id": id,
-        "name": format!("Swiss {id}"),
-        "status": status,
-        "variant": "standard",
-        "rated": true,
-        "clock": { "limit": 900, "increment": 10 },
-        "round": 2,
-        "nbRounds": 7,
-        "nbPlayers": 30,
-        "startsAt": "2026-11-01T18:00:00Z",
-        "nextRound": { "in": 120 },
-        "verdicts": { "accepted": false, "list": [{ "condition": "Team member", "verdict": "ok" }] }
-    })
-}
-
-/// The fields of a form a request posted.
-fn form_of(seen: &fixtures::Request) -> Vec<(String, String)> {
-    reqwest::Url::parse(&format!("http://x/?{}", seen.body))
-        .unwrap()
-        .query_pairs()
-        .map(|(k, v)| (k.into_owned(), v.into_owned()))
-        .collect()
-}
-
-fn pairs(fields: &[(&str, &str)]) -> Vec<(String, String)> {
-    fields
-        .iter()
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .collect()
-}
-
-fn club_swiss() -> NewSwiss {
-    NewSwiss {
-        name: Some("Club Swiss".into()),
-        clock_limit: 600,
-        clock_increment: 5,
-        nb_rounds: 7,
-        starts_at: Some(1_793_556_000_000),
-        round_interval: Some(99_999_999),
-        variant: Variant::Standard,
-        rated: true,
-        password: None,
-        description: Some("Thursdays".into()),
-    }
-}
-

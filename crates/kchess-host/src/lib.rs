@@ -104,5 +104,4 @@ mod tests {
             assert!(!opens_in_browser(refused), "{refused}");
         }
     }
-
 }

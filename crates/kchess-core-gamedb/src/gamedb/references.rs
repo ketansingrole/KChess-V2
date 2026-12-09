@@ -266,7 +266,6 @@ fn tree_moves(tree: &kchess_domain::tree::TreeNode) -> u64 {
 mod tests {
     use super::super::tests::{GAMES, imported, service, source};
     use super::*;
-    use crate::test_host::TestHost;
 
     const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -294,5 +293,4 @@ mod tests {
         let two = games.opening_report(START.into()).await.unwrap();
         assert_eq!((two.white, two.draws, two.black), (2, 2, 2));
     }
-
 }

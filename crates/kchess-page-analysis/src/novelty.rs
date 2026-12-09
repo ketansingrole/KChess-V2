@@ -135,8 +135,4 @@ impl AnalysisPage {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::describe;
-    use kchess_contracts::types::{GameDbNovelty, NoveltyMove};
-
-}
+mod tests {}

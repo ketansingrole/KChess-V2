@@ -2,42 +2,11 @@
 //! trip back, sealed tokens, the model and effort sent, a reply outside the facts thrown away,
 //! the saved answer, a spent allowance, a live game, and disconnecting.
 
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-use crate::fixtures::{Recording, Reply, default_answers, http_client, serve};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use kchess_core::{Config, Core, TestSwitches};
-use serde_json::{Value, json};
-
-const FORK: &str = "r3k3/pp3ppp/8/1N6/8/8/PPP2PPP/4K3 w - - 0 1";
-
-fn stream(text: &str) -> Reply {
-    let delta = json!({ "type": "response.output_text.delta", "delta": text });
-    let body = format!("data: {delta}\n\ndata: {{\"type\":\"response.completed\"}}\n\n");
-    Reply::Text(200, "text/event-stream", body)
-}
-
-/// What the review page sends, so this fixture cannot drift from it: neither score here is a mate.
-fn request(played: &str) -> Value {
-    let review = json!({
-        "key": "k", "source": "local", "depth": 18, "complete": true, "updatedAt": 0,
-        "fen": FORK,
-        "moves": [played],
-        "evals": [
-            { "cp": 500, "mate": null, "pv": ["b5c7", "e8d7", "c7a8"] },
-            { "cp": 0, "pv": ["e8d7"] },
-        ],
-    });
-    let review = serde_json::from_value(review).expect("a stored review");
-    serde_json::to_value(
-        kchess_domain::coach::review_moment(&review, 0)
-            .unwrap()
-            .request,
-    )
-    .expect("the request as JSON")
-}
+use crate::fixtures::Recording;
+use kchess_core::{Config, Core};
+use serde_json::json;
 
 /// 2026-11-11: a connection document this release could not read was taken for no connection,
 /// and the next choice of model wrote a fresh one over it, losing the sign-in. It is refused and

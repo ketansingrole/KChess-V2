@@ -7,7 +7,7 @@
 
 use std::time::Duration;
 
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::TestWindowExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::types::{EngineManaged, EngineStatus, SessionDocument, SessionKind};
 use kchess_domain::games::Host;
@@ -15,19 +15,15 @@ use kchess_domain::games::computer::ComputerGame;
 use kchess_domain::variant::{Setup, Variant};
 use kchess_ui_app::scripted::Script;
 use kchess_ui_board::board::BoardEvent;
-use kchess_ui_board::live_game::Pause;
 use kchess_ui_board::testing::{PageWindow, Started};
 use kchess_ui_nav::link::Link;
 use shakmaty::Color;
 
-use super::{Action, ComputerPage, Engine};
+use super::ComputerPage;
 
 /// The game both sides play, in order: the scripted engine answers each position with its
 /// move here, whichever side it has.
 const PLAN: [&str; 6] = ["e2e4", "e7e5", "d2d4", "b8c6", "g1f3", "g8f6"];
-
-/// A Chess960 start whose king and rooks castle from unusual squares.
-const CHESS960: &str = "1rk4r/pppppppp/8/8/8/8/PPPPPPPP/1RK4R w HBhb - 0 1";
 
 fn engine_status(ready: bool) -> EngineStatus {
     EngineStatus {
@@ -92,6 +88,33 @@ fn script_core(script: &Script, saved: Option<SessionDocument>) {
 /// The page as its tests drive it (`PageWindow`).
 struct Computer(PageWindow<ComputerPage>);
 
+impl Computer {
+    /// A move made on the board, as the board reports it.
+    fn play(&mut self, uci: &str) {
+        let board = self.read(|page| page.board.clone());
+        let uci = uci.to_string();
+        self.app.cx().update(|cx| {
+            board.update(cx, |_, cx| cx.emit(BoardEvent::Move(uci)));
+        });
+        self.settle();
+    }
+
+    /// The moves the list shows, in SAN.
+    fn moves(&mut self) -> Vec<String> {
+        self.drawn(|window, _| {
+            (0usize..)
+                .map_while(|index| window.try_find(("move", index)))
+                .filter_map(|cell| cell.label().map(str::to_string))
+                .collect()
+        })
+    }
+
+    /// Let a save waiting for more changes go.
+    fn saved(&mut self) {
+        self.wait(kchess_ui_board::game::session::SAVE_DELAY + Duration::from_millis(1));
+    }
+}
+
 impl std::ops::Deref for Computer {
     type Target = PageWindow<ComputerPage>;
 
@@ -132,37 +155,6 @@ fn open_with(
     computer.settle();
     computer.drawn(|_, _| ());
     computer
-}
-
-impl Computer {
-    /// A move made on the board, as the board reports it.
-    fn play(&mut self, uci: &str) {
-        let board = self.read(|page| page.board.clone());
-        let uci = uci.to_string();
-        self.app.cx().update(|cx| {
-            board.update(cx, |_, cx| cx.emit(BoardEvent::Move(uci)));
-        });
-        self.settle();
-    }
-
-    /// The moves the list shows, in SAN.
-    fn moves(&mut self) -> Vec<String> {
-        self.drawn(|window, _| {
-            (0usize..)
-                .map_while(|index| window.try_find(("move", index)))
-                .filter_map(|cell| cell.label().map(str::to_string))
-                .collect()
-        })
-    }
-
-    fn act(&mut self, action: Action) {
-        self.on_page(|page, window, cx| page.act(action, window, cx));
-    }
-
-    /// Let a save waiting for more changes go.
-    fn saved(&mut self) {
-        self.wait(kchess_ui_board::game::session::SAVE_DELAY + Duration::from_millis(1));
-    }
 }
 
 /// A clicked move is played and Stockfish replies; Take back is offered from then on.
@@ -311,4 +303,3 @@ fn the_export_menu_copies_the_pgn_and_the_fen(cx: &mut gpui_kit::TestAppContext)
         Some("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2")
     );
 }
-

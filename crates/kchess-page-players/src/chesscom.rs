@@ -249,22 +249,4 @@ impl PlayersPage {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::played_speeds;
-    use kchess_contracts::types::{ChesscomPlayer, ChesscomRating, ChesscomSpeed};
-
-    fn rating(speed: ChesscomSpeed, games: i64) -> ChesscomRating {
-        ChesscomRating {
-            speed,
-            rating: 1500,
-            deviation: None,
-            rated_at: None,
-            best: None,
-            best_at: None,
-            win: games,
-            draw: 0,
-            loss: 0,
-        }
-    }
-
-}
+mod tests {}

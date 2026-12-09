@@ -10,7 +10,7 @@ use std::sync::Mutex;
 
 use kchess_contracts::CoreError;
 use kchess_contracts::calls::{self, CoreCall};
-use kchess_contracts::core_api::{self, Assist, METHODS, check_arguments, dispatch};
+use kchess_contracts::core_api::{self, METHODS, check_arguments, dispatch};
 use kchess_contracts::types::Assistance::{self, Allowed, LiveGame, Unverified};
 use kchess_contracts::types::ProfileArea;
 use serde_json::{Value, json};
@@ -149,43 +149,6 @@ fn the_dispatch_gates_assistance_before_and_after_and_reports_writes() {
         api.0.changed.lock().unwrap().as_slice(),
         [&[ProfileArea::PlayedGames][..]]
     );
-}
-
-/// What a call's run left: its answer as JSON (or its refusal), the methods that ran, the
-/// refusals reported and the profile areas reported changed.
-type Outcome = (
-    Result<Value, String>,
-    Vec<String>,
-    Vec<String>,
-    Vec<&'static [ProfileArea]>,
-);
-
-/// `call` run typed (`CoreCall::run`) and by name (`dispatch`), each on a fresh core whose
-/// assistance checks answer `blocked` in turn.
-fn typed_and_by_name<C: CoreCall + Clone>(call: C, blocked: &[Assistance]) -> [Outcome; 2]
-where
-    C::Answer: serde::Serialize,
-{
-    let outcome = |api: recorder::Api, answered: Result<Value, String>| {
-        (
-            answered,
-            api.calls(),
-            std::mem::take(&mut *api.0.refused.lock().unwrap()),
-            std::mem::take(&mut *api.0.changed.lock().unwrap()),
-        )
-    };
-    let typed = recorder::Api::default();
-    typed.0.blocked_after(blocked);
-    let answered = futures_lite_block_on(call.clone().run(&typed))
-        .map(|answer| serde_json::to_value(answer).expect("an answer as JSON"))
-        .map_err(|refused| refused.message);
-    let typed = outcome(typed, answered);
-    let by_name = recorder::Api::default();
-    by_name.0.blocked_after(blocked);
-    let args = call.args().expect("args");
-    let answered = futures_lite_block_on(dispatch(&by_name, C::METHOD, args))
-        .map_err(|refused| refused.message);
-    [typed, outcome(by_name, answered)]
 }
 
 /// Runs a future that never waits on anything outside itself.

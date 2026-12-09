@@ -267,14 +267,4 @@ pub fn write_baseline(_: &[String]) -> Result {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn lines_of(source: &str) -> Vec<(usize, usize, bool)> {
-        comments(source)
-            .iter()
-            .map(|comment| (comment.first, comment.last, comment.own_line))
-            .collect()
-    }
-
-}
+mod tests {}

@@ -1,25 +1,8 @@
 //! A live Lichess game, against the stand-in (`fake_lichess`): moves go out once and answers come
 //! back, the game's offers and endings show, and no help appears until it is over.
 
+use super::Harness;
 use super::fake_lichess::Handle;
-use super::{Harness, game_sounds, hear_sounds};
-
-/// Whether the app listens to `lichess`'s account on its own event stream: the lobby says that
-/// stream is open, and Lichess is sending one with this login. Not how many streams opened: a
-/// sign-in also starts the core's quiet watcher for the account, which on a slow machine opens
-/// before the lobby takes the account over, so two open and the second is the app's.
-fn listening(cx: &gpui_kit::App, lichess: &Handle) -> bool {
-    let session = lichess.lock();
-    session.listening > 0
-        && crate::online::handle(cx)
-            .read(cx)
-            .lobby
-            .as_ref()
-            .is_some_and(|lobby| {
-                lobby.account.eq_ignore_ascii_case(&session.username)
-                    && lobby.phase == kchess_contracts::types::OnlinePhase::Connected
-            })
-}
 
 /// Signed in by an earlier launch with a game under way, on its page.
 pub(super) fn in_a_game(cx: &mut gpui_kit::TestAppContext) -> (Harness, Handle) {
@@ -38,18 +21,6 @@ pub(super) fn past_the_opening(cx: &mut gpui_kit::TestAppContext) -> (Harness, H
     app.wait_for_moves(&["e4", "e5"]);
     lichess.lock().writes.clear();
     (app, lichess)
-}
-
-/// Whether a dialog is open over the page.
-fn asking(app: &mut Harness) -> bool {
-    use gpui_kit::component::WindowExt as _;
-    app.with_window(|window, cx| window.has_active_dialog(cx))
-}
-
-/// Open a page as the sidebar does, without waiting for a dialog to close first.
-fn show(app: &mut Harness, page: crate::pages::Page) {
-    app.with_window(|window, cx| crate::shell::open(page, window, cx));
-    app.settle();
 }
 
 fn writes(lichess: &Handle) -> Vec<String> {
@@ -121,32 +92,3 @@ fn quick_pick_offers_a_draw_and_resigns_after_asking(cx: &mut gpui_kit::TestAppC
         !crate::online::handle(cx).read(cx).flipped
     });
 }
-
-/// How many of the opponent's lines the chat's bar counts unread.
-fn unread(app: &mut Harness) -> usize {
-    app.with_window(|_, cx| {
-        crate::shell::view::<crate::pages::online::OnlinePage>(cx)
-            .expect("the page")
-            .read(cx)
-            .chat_unread_now(cx)
-    })
-}
-
-/// The chat's lines on the board, by their text.
-fn said(cx: &gpui_kit::App) -> Vec<Option<String>> {
-    crate::online::handle(cx)
-        .read(cx)
-        .model()
-        .chat
-        .iter()
-        .map(|line| line.text.clone())
-        .collect()
-}
-
-/// `user` says `text` in the players' room, on Lichess: its game stream brings it to the board.
-fn say(app: &mut Harness, lichess: &Handle, user: &str, text: &str) {
-    let heard = app.with_window(|_, cx| said(cx).len());
-    lichess.say(user, text);
-    app.wait_for("the line on the board", |_, cx| said(cx).len() > heard);
-}
-

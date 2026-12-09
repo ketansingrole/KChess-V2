@@ -182,8 +182,4 @@ impl PageView for AnalysisPage {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Action, StudyAction};
-    use kchess_ui_nav::page::PageAction as _;
-
-}
+mod tests {}

@@ -428,7 +428,4 @@ pub(super) fn connection_failure(online: &OnlineState) -> Failure {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{ping_points, ping_stats, signal_from_latency};
-
-}
+mod tests {}

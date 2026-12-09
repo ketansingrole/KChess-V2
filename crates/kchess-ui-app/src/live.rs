@@ -219,30 +219,4 @@ where
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Live;
-    use gpui_kit::{AppContext as _, TestAppContext};
-    use kchess_contracts::CoreError;
-    use kchess_contracts::calls;
-    use kchess_contracts::types::NotificationEntry;
-    use std::cell::{Cell, RefCell};
-    use std::rc::Rc;
-
-    fn entry(id: &str) -> NotificationEntry {
-        NotificationEntry {
-            id: id.into(),
-            at: 0.0,
-            title: id.into(),
-            body: String::new(),
-            link: Default::default(),
-            read: false,
-            key: None,
-        }
-    }
-
-    /// Steps the app until `ready` holds: the core answers on its own threads.
-    fn wait(cx: &mut TestAppContext, what: &str, ready: &dyn Fn(&mut TestAppContext) -> bool) {
-        crate::tests::wait_in_real_time(cx, what, ready);
-    }
-
-}
+mod tests {}

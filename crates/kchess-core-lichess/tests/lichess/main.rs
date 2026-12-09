@@ -12,7 +12,7 @@ use kchess_core_testkit::lichess_http as fixtures;
 
 /// Helpers shared by the Lichess tests.
 mod support {
-    pub use kchess_core_testkit::waits::{until, wait_until};
+    pub use kchess_core_testkit::waits::until;
 
     /// The wire recordings' check, on this crate's `tests/wire`.
     pub mod wire {

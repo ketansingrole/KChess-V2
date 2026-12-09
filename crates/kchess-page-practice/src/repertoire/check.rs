@@ -531,7 +531,7 @@ impl Render for RepertoireCheck {
 
 #[cfg(test)]
 mod tests {
-    use super::{Target, TreeNode, every_step, numbered_line, steps};
+    use super::{Target, TreeNode, numbered_line, steps};
     use crate::repertoire::study_roots;
     use kchess_contracts::types::StudyChapter;
     use shakmaty::Color;

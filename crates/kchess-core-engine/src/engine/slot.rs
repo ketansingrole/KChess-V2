@@ -197,27 +197,6 @@ mod tests {
         }
     }
 
-    async fn open(slot: &EngineSlot) {
-        slot.open(&located(slot).await, || false).unwrap();
-    }
-
-    fn alive_tasks() -> usize {
-        tokio::runtime::Handle::current()
-            .metrics()
-            .num_alive_tasks()
-    }
-
-    /// Waits up to 5 s for the runtime to have no more than `tasks` tasks alive.
-    async fn tasks_settle_to(tasks: usize) -> bool {
-        tokio::time::timeout(Duration::from_secs(5), async {
-            while alive_tasks() > tasks {
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
-        })
-        .await
-        .is_ok()
-    }
-
     fn engine_open(slot: &EngineSlot) -> bool {
         lock(&slot.state).engine.is_some()
     }
@@ -245,5 +224,4 @@ mod tests {
         slot.release();
         assert!(lock(&slot.state).idle.is_none(), "nothing to count down");
     }
-
 }

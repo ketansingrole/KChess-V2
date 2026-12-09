@@ -453,7 +453,7 @@ fn change_line(change: f64, now: f64, palette: &Palette) -> [AnyElement; 3] {
 
 #[cfg(test)]
 mod tests {
-    use super::{point_of, range_start};
+    use super::point_of;
 
     #[test]
     fn lichess_points_are_utc_days() {
@@ -469,5 +469,4 @@ mod tests {
         );
         assert!(point_of(&[2026, 12, 5, 1712]).is_none());
     }
-
 }

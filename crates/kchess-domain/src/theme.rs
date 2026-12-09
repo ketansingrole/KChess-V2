@@ -241,79 +241,8 @@ pub fn default_colors(dark: bool) -> Map<String, Value> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use serde_json::json;
 
     /// The reader the record replaced, picking each color from the `Value`: the oracle that
     /// the record reads every palette as it did.
-    mod by_value {
-        use super::super::*;
-
-        pub(super) fn colors(palette: &Value, dark: bool) -> Option<Map<String, Value>> {
-            let given = |name: &str| palette.get(name).and_then(Value::as_str);
-            let color = |text: &str| Rgb::parse(text).map(Rgb::hex);
-            let bg = Rgb::parse(given("bg")?)?;
-            let text = Rgb::parse(given("text")?)?;
-            // A given color is kept (written as `#rrggbb`); a missing one is mixed.
-            let or_mix = |name: &str, derived: Rgb| -> Option<String> {
-                match given(name) {
-                    Some(value) => color(value),
-                    None => Some(derived.hex()),
-                }
-            };
-            let or_default = |name: &str, light: &str, night: &str| -> Option<String> {
-                color(given(name).unwrap_or(if dark { night } else { light }))
-            };
-            let muted = or_mix("muted", bg.mix(95.0, text))?;
-            let elevated = or_mix("elevated", bg.mix(91.0, text))?;
-            let accented = or_mix("accented", bg.mix(84.0, text))?;
-            let border = or_mix("border", bg.mix(82.0, text))?;
-            // Secondary text stays legible whatever a palette gives: thin grey labels under these
-            // ratios read as blurred on a 1x display.
-            let text_muted_rgb = Rgb::parse(&or_mix("textMuted", text.mix(62.0, bg))?)?.at_least(
-                MUTED_CONTRAST,
-                text,
-                bg,
-            );
-            let text_muted = text_muted_rgb.hex();
-            let border_rgb = Rgb::parse(&border)?;
-            let success = or_default("success", "#246b37", "#62b57a")?;
-            let error = or_default("error", "#b4232c", "#e07979")?;
-            let values = [
-                bg.hex(),
-                muted,
-                elevated,
-                accented,
-                text.hex(),
-                border,
-                border_rgb.mix(55.0, bg).hex(),
-                border_rgb.mix(65.0, text).hex(),
-                text.hex(),
-                text.hex(),
-                text.hex(),
-                text.mix(80.0, text_muted_rgb).hex(),
-                text_muted,
-                text_muted_rgb
-                    .mix(60.0, bg)
-                    .at_least(DIMMED_CONTRAST, text, bg)
-                    .hex(),
-                bg.hex(),
-                color(given("primary")?)?,
-                success.clone(),
-                or_default("warning", "#b8862b", "#e0b25c")?,
-                error.clone(),
-                or_default("info", "#2f7fd0", "#6cb6ff")?,
-                success,
-                error,
-            ];
-            Some(
-                NAMES
-                    .iter()
-                    .zip(values)
-                    .map(|(name, value)| ((*name).to_string(), Value::String(value)))
-                    .collect(),
-            )
-        }
-    }
-
+    mod by_value {}
 }

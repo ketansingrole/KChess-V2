@@ -76,8 +76,4 @@ pub fn write(db: &Connection, key: &str, value: &Value) -> Result<Value> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-}
+mod tests {}

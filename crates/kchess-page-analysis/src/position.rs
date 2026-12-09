@@ -130,17 +130,4 @@ impl AnalysisPage {
 }
 
 #[cfg(test)]
-mod position_tests {
-    use super::{GameResult, Variant, game_over, now_square, position_of, result_of, threat_fen};
-    use crate::Tool;
-    use shakmaty::Square;
-
-    /// Why `fen` in `variant` ends the analysis, and its result.
-    fn ended(variant: Variant, fen: &str) -> (Option<&'static str>, Option<GameResult>) {
-        let position = position_of(variant, fen);
-        assert!(position.is_some(), "{variant:?} reads {fen}");
-        let over = game_over(position.as_ref());
-        (over, over.and(position.as_ref().map(result_of)))
-    }
-
-}
+mod position_tests {}

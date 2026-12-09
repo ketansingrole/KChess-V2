@@ -154,10 +154,9 @@ fn write_raw(db: &Connection, value: &serde_json::Value) {
 mod tests {
     use super::*;
     use crate::store::in_memory;
-    use kchess_contracts::types::NotificationLink;
+
     use serde_json::json;
 
-    const DAY: f64 = 24. * 60. * 60. * 1000.;
     const NOW: f64 = 1_800_000_000_000.;
 
     fn input(title: &str) -> NotificationInput {
@@ -165,10 +164,6 @@ mod tests {
             title: title.into(),
             ..NotificationInput::default()
         }
-    }
-
-    fn titles(entries: &[NotificationEntry]) -> Vec<&str> {
-        entries.iter().map(|e| e.title.as_str()).collect()
     }
 
     #[test]

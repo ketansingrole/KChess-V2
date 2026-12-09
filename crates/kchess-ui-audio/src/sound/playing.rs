@@ -323,5 +323,4 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-
 }

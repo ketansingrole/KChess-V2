@@ -90,31 +90,4 @@ fn squares(names: &[String]) -> Option<(shakmaty::Square, shakmaty::Square)> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use kchess_domain::variant::Variant;
-
-    const STANDARD_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-
-    fn line(fen: &str, solution: &[&str]) -> Puzzle {
-        Puzzle {
-            id: "line".into(),
-            fen: fen.into(),
-            last_move: None,
-            solution: solution.iter().map(|uci| uci.to_string()).collect(),
-            rating: 1000.,
-            themes: Vec::new(),
-            plays: None,
-            game_id: None,
-            variant: Variant::Standard,
-        }
-    }
-
-    fn puzzle() -> Puzzle {
-        line(
-            "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
-            &["h5f7"],
-        )
-    }
-
-}
+mod tests {}

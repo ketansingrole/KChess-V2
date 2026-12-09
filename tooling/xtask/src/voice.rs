@@ -170,31 +170,4 @@ fn stage_with(runtime: &Runtime<impl Fn(&str, &Path) -> Result>, profile: &str) 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A file as the stand-in archive holds it. On macOS staging thins the universal library to
-    /// Apple Silicon, so the archive holds `bytes` as the arm64 slice of a fat file.
-    fn archived(bytes: &[u8]) -> Vec<u8> {
-        if !cfg!(target_os = "macos") {
-            return bytes.to_vec();
-        }
-        const OFFSET: u32 = 1 << 14;
-        let mut fat = Vec::new();
-        for word in [
-            0xcafe_babe,
-            1,
-            0x0100_000c,
-            0,
-            OFFSET,
-            bytes.len() as u32,
-            14,
-        ] {
-            fat.extend_from_slice(&u32::to_be_bytes(word));
-        }
-        fat.resize(OFFSET as usize, 0);
-        fat.extend_from_slice(bytes);
-        fat
-    }
-
-}
+mod tests {}

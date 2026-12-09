@@ -22,5 +22,4 @@ pub fn paths() -> impl Iterator<Item = Cow<'static, str>> {
 }
 
 #[cfg(test)]
-mod tests {
-}
+mod tests {}

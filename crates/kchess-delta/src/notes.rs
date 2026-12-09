@@ -454,15 +454,4 @@ pub fn problems(text: &str) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const SAMPLE: &str = "# What's new\n\nIntro text.\n\n## Unreleased\n\n- **Next**: not yet.\n\n\
-        ## 2026.11.4 (2026-11-20)\n\n- **Guess the move**: a drill, see [Practice](https://x).\n  \
-        It carries on.\n- A plain `fix`.\n\n## 2026.11.3 (2026-11-04)\n\n- **Older**: before.\n";
-
-    const GROUPED: &str = "## Unreleased\n\nKChess becomes a database.\nEvery game, offline.\n\n\
-        A second paragraph.\n\n### Added\n\n- You can import a PGN file.\n  As large as you like.\n\
-        - **Titled**: still reads.\n\n### Fixed\n\n- Voice input no longer freezes.\n";
-
-}
+mod tests {}

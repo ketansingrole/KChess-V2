@@ -176,7 +176,7 @@ pub fn actions(
 
 #[cfg(test)]
 mod tests {
-    use super::{chess960, chess960_number, clock_at, number960};
+    use super::{chess960, chess960_number};
 
     #[test]
     fn a_chess960_start_has_its_number() {
@@ -187,5 +187,4 @@ mod tests {
         );
         assert_eq!(chess960_number("8/8/8/8/8/8/8/8 w - - 0 1"), None);
     }
-
 }

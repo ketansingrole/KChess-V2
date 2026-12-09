@@ -86,23 +86,6 @@ struct Finding {
     message: String,
 }
 
-/// Every finding in `text`, a file of the app's sources, with what its views draw through;
-/// tests and test modules are left out.
-#[cfg(test)]
-fn lint(text: &str) -> std::result::Result<Vec<Finding>, String> {
-    let file = syn::parse_file(text).map_err(|cause| cause.to_string())?;
-    let (mut found, _) = read(&file, text);
-    let lines: Vec<&str> = text.lines().collect();
-    found.extend(
-        drawn_through(&[("", &file)])
-            .into_iter()
-            .map(|(_, finding)| finding)
-            .filter(|finding| !allowed(&lines, finding.line, finding.lint)),
-    );
-    found.sort_by_key(|finding| finding.line);
-    Ok(found)
-}
-
 /// `file`'s own findings, and the labelled buttons `icon_per_label` compares across files.
 fn read(file: &syn::File, text: &str) -> (Vec<Finding>, Vec<Labelled>) {
     let mut lints = Lints::default();
@@ -377,18 +360,9 @@ pub fn reads(file: &str) -> bool {
 mod tests {
     use super::*;
 
-    pub(super) fn lints_of(text: &str) -> Vec<(&'static str, usize)> {
-        lint(text)
-            .expect("the snippet parses")
-            .into_iter()
-            .map(|finding| (finding.lint, finding.line))
-            .collect()
-    }
-
     /// The app keeps every rule: a finding fails here with its file and line.
     #[test]
     fn the_app_keeps_the_gpui_rules() {
         check(&crate::util::root()).unwrap_or_else(|found| panic!("{found}"));
     }
-
 }

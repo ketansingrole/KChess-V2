@@ -53,4 +53,3 @@ fn the_frontends_call_the_core_with_typed_calls() {
     let found = named_calls(&files);
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
-

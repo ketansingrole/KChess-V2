@@ -3,9 +3,8 @@
     reason = "a test waits for the programs it runs, on its own thread (allowed: some platforms run none)"
 )]
 use super::{
-    BRIDGE_FOLDER, INSTALLING, Install, InstallLock, Package, Release, Signer, Workspace, aside,
-    asset_name, detect, download_signed, downloads_in, incoming, last_install_error, latest, offer,
-    parse_version, rename_bridge_folder, replace_by, signed_alike, swap_file, tidy,
+    Install, Package, Release, Signer, Workspace, aside, asset_name, detect, downloads_in,
+    incoming, latest, offer, parse_version, replace_by, signed_alike, swap_file, tidy,
 };
 use sha2::{Digest, Sha256};
 use std::io::{Read as _, Write as _};
@@ -19,38 +18,6 @@ fn processes() -> std::sync::MutexGuard<'static, ()> {
     PROCESSES
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-/// Clean up the kept downloads until `kept` is gone once its holder has let it go: as with
-/// `wait_unlocked`, a process another test forks meanwhile holds a copy of its lock until its own
-/// exec closes it, so one cleanup straight after the drop can still find it held (Linux CI).
-fn wait_pruned(root: &Path, kept: &Path) {
-    let started = std::time::Instant::now();
-    loop {
-        super::prune_kept(root, |_| true);
-        if !kept.exists() {
-            return;
-        }
-        assert!(
-            started.elapsed() < std::time::Duration::from_secs(5),
-            "the kept download stays after its holder let it go"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-}
-
-/// Wait until the installation's lock is free once its holder has let it go. A process another
-/// test forks meanwhile (one that does not hold `PROCESSES`) holds a
-/// copy of the lock until its own exec closes it, so the lock is given a moment.
-fn wait_unlocked(root: &Path, installed: &Path) {
-    let started = std::time::Instant::now();
-    while InstallLock::take(root, installed).is_err() {
-        assert!(
-            started.elapsed() < std::time::Duration::from_secs(5),
-            "the installation stays locked after its holder let it go"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
 }
 
 fn scratch(name: &str) -> PathBuf {
@@ -399,95 +366,6 @@ fn feed_signed(
     )])
 }
 
-/// A server that accepts each connection, answers with `head` (nothing when empty), and then
-/// sends nothing more; its base URL.
-fn stall(head: &'static str) -> String {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let base = format!("http://{}", listener.local_addr().unwrap());
-    std::thread::spawn(move || {
-        let mut open = Vec::new();
-        for stream in listener.incoming() {
-            let Ok(mut stream) = stream else { continue };
-            let mut request = Vec::new();
-            let mut byte = [0u8; 1];
-            while !request.ends_with(b"\r\n\r\n") && stream.read(&mut byte).unwrap_or(0) == 1 {
-                request.push(byte[0]);
-            }
-            let _ = stream.write_all(head.as_bytes());
-            open.push(stream);
-        }
-    });
-    base
-}
-
-/// A server for `body` whose first `drops` answers stop part way through and hang up; with
-/// `ranges`, it sends what a `Range: bytes=N-` asks for. Its base URL, and the `Range` each
-/// request asked for.
-fn flaky(
-    body: Vec<u8>,
-    drops: usize,
-    ranges: bool,
-) -> (String, std::sync::Arc<std::sync::Mutex<Vec<Option<u64>>>>) {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let base = format!("http://{}", listener.local_addr().unwrap());
-    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let heard = std::sync::Arc::clone(&asked);
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(mut stream) = stream else { continue };
-            let mut request = Vec::new();
-            let mut byte = [0u8; 1];
-            while !request.ends_with(b"\r\n\r\n") && stream.read(&mut byte).unwrap_or(0) == 1 {
-                request.push(byte[0]);
-            }
-            let request = String::from_utf8_lossy(&request).to_ascii_lowercase();
-            let from = request.lines().find_map(|line| {
-                line.strip_prefix("range: bytes=")?
-                    .trim_end_matches('-')
-                    .trim()
-                    .parse::<u64>()
-                    .ok()
-            });
-            let count = {
-                let mut asked = heard.lock().unwrap();
-                asked.push(from);
-                asked.len()
-            };
-            let start = if ranges {
-                from.unwrap_or(0) as usize
-            } else {
-                0
-            };
-            let rest = &body[start..];
-            let head = if ranges && from.is_some() {
-                format!(
-                    "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {start}-{}/{}\r\n",
-                    body.len() - 1,
-                    body.len()
-                )
-            } else {
-                "HTTP/1.1 200 OK\r\n".to_string()
-            };
-            let _ = write!(
-                stream,
-                "{head}Content-Length: {}\r\nConnection: close\r\n\r\n",
-                rest.len()
-            );
-            if count <= drops {
-                // A third of what is left, then the connection goes.
-                let _ = stream.write_all(&rest[..rest.len() / 3]);
-                let _ = stream.flush();
-                let _ = stream.shutdown(std::net::Shutdown::Both);
-                continue;
-            }
-            let _ = stream.write_all(rest);
-            let _ = stream.set_read_timeout(Some(kchess_testkit::HANG_UP_WAIT));
-            let _ = std::io::copy(&mut stream, &mut std::io::sink());
-        }
-    });
-    (base, asked)
-}
-
 /// Only the version being downloaded is kept, never one another KChess is downloading.
 #[test]
 fn old_kept_downloads_are_removed() {
@@ -532,23 +410,6 @@ fn a_partial_answer_says_where_it_starts() {
 
 fn block_on<T: Send + 'static>(work: impl std::future::Future<Output = T> + Send + 'static) -> T {
     futures::executor::block_on(super::on_runtime(work)).unwrap()
-}
-
-/// A download over a feed whose checksums carry no signature, as these tests serve: what the
-/// download does is under test here, not the release key (`an_update_needs_checksums_signed_by_the_release_key`).
-async fn unsigned_download(
-    release: Release,
-    asset: super::Asset,
-    folder: PathBuf,
-    progress: futures::channel::mpsc::UnboundedSender<(u64, u64)>,
-) -> Result<PathBuf, String> {
-    download_signed(release, asset, folder, progress, None)
-        .await
-        .map(|downloaded| downloaded.path)
-}
-
-async fn check_and_download(feed: String, folder: PathBuf) -> Result<PathBuf, String> {
-    check_and_download_signed(feed, folder, None).await
 }
 
 async fn check_and_download_signed(
@@ -658,44 +519,6 @@ fn a_developer_id_update_must_be_signed_through_apple() {
     );
 }
 
-/// A server whose `n`th request is answered with `answers[n]` (the last one from then on):
-/// its base URL, and how many requests it heard.
-fn answers(
-    answers: Vec<(&'static str, Vec<u8>)>,
-) -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let base = format!("http://{}", listener.local_addr().unwrap());
-    let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let heard = std::sync::Arc::clone(&asked);
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(mut stream) = stream else { continue };
-            let mut request = Vec::new();
-            let mut byte = [0u8; 1];
-            while !request.ends_with(b"\r\n\r\n") && stream.read(&mut byte).unwrap_or(0) == 1 {
-                request.push(byte[0]);
-            }
-            let count = heard.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            let (status, body) = &answers[count.min(answers.len() - 1)];
-            let _ = write!(
-                stream,
-                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                body.len()
-            );
-            let _ = stream.write_all(body);
-            let _ = stream.set_read_timeout(Some(kchess_testkit::HANG_UP_WAIT));
-            let _ = std::io::copy(&mut stream, &mut std::io::sink());
-        }
-    });
-    (base, asked)
-}
-
-/// A name no other attempt in this test uses.
-fn rand_name() -> u64 {
-    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
-}
-
 /// Bytes that compress no more than a program's.
 fn noise(seed: u32, len: usize) -> Vec<u8> {
     let mut state = seed.max(1);
@@ -706,13 +529,6 @@ fn noise(seed: u32, len: usize) -> Vec<u8> {
             state ^= state << 5;
             state as u8
         })
-        .collect()
-}
-
-fn hex_digest(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
         .collect()
 }
 
@@ -883,16 +699,6 @@ fn a_patch_is_staged_as_its_package_installs() {
         Err("The update patch is from 2026.11.0 to 2026.11.1, not 2026.10.9 to 2026.11.1".into())
     );
     let _ = std::fs::remove_dir_all(&root);
-}
-
-/// A release offering `version` for this platform's package, as the feed answers it.
-fn release_json(version: &str) -> serde_json::Value {
-    let package = Package::for_platform().unwrap();
-    let name = asset_name(version, package).unwrap();
-    serde_json::json!({
-        "tag_name": format!("v{version}"),
-        "assets": [{ "name": name, "browser_download_url": "http://127.0.0.1:9/pkg", "size": 1 }],
-    })
 }
 
 mod tools;

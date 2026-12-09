@@ -399,18 +399,4 @@ fn rasterize_later(set: &str, pixels: u32, viewer: EntityId, cx: &mut App) {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::cell::Cell;
-    use std::rc::Rc;
-
-    use gpui_kit::{Entity, TestAppContext};
-
-    use super::*;
-
-    struct Board;
-
-    fn width(image: &RenderImage) -> i32 {
-        image.size(0).width.0
-    }
-
-}
+mod tests {}

@@ -49,7 +49,4 @@ pub(super) struct Labelled {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::*;
-
-}
+mod tests {}

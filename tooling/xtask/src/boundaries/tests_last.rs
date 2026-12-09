@@ -64,4 +64,3 @@ fn every_test_module_comes_after_the_code() {
     let found = code_after_tests(&files);
     assert!(found.is_empty(), "code after a test module: {found:?}");
 }
-

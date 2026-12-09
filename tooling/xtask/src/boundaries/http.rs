@@ -45,4 +45,3 @@ fn every_http_client_starts_in_kchess_host() {
     let found = unprovided_clients(&files);
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
-

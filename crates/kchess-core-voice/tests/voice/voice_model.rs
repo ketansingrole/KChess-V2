@@ -6,19 +6,15 @@
 use std::fs;
 use std::io::{Cursor, Write};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use kchess_core_base::loopback::close_after_client;
 use kchess_core_base::test_host::TestHost;
-use kchess_core_voice::voice::{
-    Archive, Listener, MAX_DOWNLOAD_BYTES, Phase, Progress, Status, VoiceModel, VoiceModelCache,
-};
+use kchess_core_voice::voice::{Archive, Status, VoiceModel, VoiceModelCache};
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::Notify;
 
 const NAME: &str = "test-model";
 
@@ -27,12 +23,6 @@ const NAME: &str = "test-model";
 enum Reply {
     /// A complete response with this status and body.
     Body(u16, Vec<u8>),
-    /// A 200 whose declared length is longer than the body that follows; the connection closes.
-    Interrupted(Vec<u8>),
-    /// A 200 that declares this many bytes and sends none.
-    Declared(u64),
-    /// Waits for the gate, then answers with the body.
-    Gate(Arc<Notify>, Vec<u8>),
 }
 
 struct Server {
@@ -80,24 +70,6 @@ async fn answer(socket: &mut TcpStream, reply: Reply) -> std::io::Result<()> {
         Reply::Body(status, body) => {
             socket
                 .write_all(head(status, body.len() as u64).as_bytes())
-                .await?;
-            socket.write_all(&body).await?;
-        }
-        Reply::Interrupted(body) => {
-            socket
-                .write_all(head(200, body.len() as u64 + 1_000).as_bytes())
-                .await?;
-            socket.write_all(&body).await?;
-            return socket.shutdown().await;
-        }
-        Reply::Declared(length) => {
-            // The client refuses on the declared length alone and hangs up.
-            socket.write_all(head(200, length).as_bytes()).await?;
-        }
-        Reply::Gate(gate, body) => {
-            gate.notified().await;
-            socket
-                .write_all(head(200, body.len() as u64).as_bytes())
                 .await?;
             socket.write_all(&body).await?;
         }
@@ -179,28 +151,6 @@ fn cache_in(directory: &Path, base: &str, zip: &[u8]) -> (VoiceModelCache, Arc<T
     (cache, logs)
 }
 
-fn listener_of(phases: &Arc<Mutex<Vec<Phase>>>) -> Listener {
-    let phases = Arc::clone(phases);
-    Arc::new(move |progress: &Progress| {
-        phases.lock().expect("phase lock").push(progress.phase);
-    })
-}
-
-fn entries(directory: &Path) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(directory)
-        .expect("read directory")
-        .map(|entry| {
-            entry
-                .expect("entry")
-                .file_name()
-                .to_string_lossy()
-                .into_owned()
-        })
-        .collect();
-    names.sort();
-    names
-}
-
 const MODEL_FILE: &[u8] = b"test model";
 
 fn model_zip() -> Vec<u8> {
@@ -248,34 +198,3 @@ async fn checks_installation_without_downloading_and_rejects_a_damaged_cache() {
     assert_eq!(cache.status().await, idle(false, 0));
     assert_eq!(server.requests(), 1);
 }
-
-/// An earlier release's cache: the model repacked as `model.tar.gz` (folder `NAME/`) with the
-/// marker naming the zip it came from and the archive's own size and SHA-256.
-fn write_legacy(directory: &Path, zip: &[u8], members: &[(&str, &[u8])]) {
-    let mut builder = tar::Builder::new(flate2::write::GzEncoder::new(
-        Vec::new(),
-        flate2::Compression::default(),
-    ));
-    for (name, data) in members {
-        let mut header = tar::Header::new_gnu();
-        header.set_size(data.len() as u64);
-        header.set_mode(0o644);
-        header.set_cksum();
-        builder
-            .append_data(&mut header, name, *data)
-            .expect("member");
-    }
-    let archive = builder.into_inner().expect("tar").finish().expect("gzip");
-    fs::write(directory.join("model.tar.gz"), &archive).expect("legacy");
-    let marker = serde_json::json!({
-        "source": sha256(zip),
-        "sha256": sha256(&archive),
-        "size": archive.len(),
-    });
-    fs::write(directory.join("model.tar.gz.json"), marker.to_string()).expect("legacy marker");
-}
-
-fn cache_at_unreachable(directory: &Path, zip: &[u8]) -> (VoiceModelCache, Arc<TestHost>) {
-    cache_in(directory, "http://127.0.0.1:9", zip)
-}
-

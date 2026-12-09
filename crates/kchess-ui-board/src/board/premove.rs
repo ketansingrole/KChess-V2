@@ -388,17 +388,4 @@ pub(super) fn targets(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{PremoveRules, targets};
-    use shakmaty::Square;
-
-    fn premoves(fen: &str, from: Square, last: Option<(Square, Square)>) -> Vec<Square> {
-        targets(
-            &super::super::board_of(fen),
-            from,
-            last,
-            PremoveRules::Standard,
-        )
-    }
-
-}
+mod tests {}

@@ -261,5 +261,4 @@ mod tests {
         }
         assert!(latest("not json").is_err());
     }
-
 }

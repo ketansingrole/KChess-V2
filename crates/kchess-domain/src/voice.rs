@@ -713,7 +713,6 @@ pub fn spoken_move(text: &str, pos: &VariantPosition) -> SpokenMove {
 
 #[cfg(test)]
 mod tests {
-    use super::{Grammar, grammar};
 
     /// "Pawn to e5" heard as "pawn two e five": no Black pawn leaves the second rank, so the
     /// "two" was the "to".
@@ -793,5 +792,4 @@ mod tests {
         }
         assert_eq!(ucis("e eight knight", PROMOTION), ["e7e8n"]);
     }
-
 }

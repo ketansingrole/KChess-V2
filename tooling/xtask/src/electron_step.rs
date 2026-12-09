@@ -380,5 +380,4 @@ mod tests {
         let changed = sums.replacen(step.files[0].sha256, &"0".repeat(64), 1);
         assert!(check_sums(&step, &key, changed.as_bytes(), &sign(&changed)).is_err());
     }
-
 }

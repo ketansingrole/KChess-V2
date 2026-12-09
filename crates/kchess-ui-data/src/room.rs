@@ -78,7 +78,4 @@ pub fn with_room(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{KEEP_FREE, room_left, short_of_room};
-
-}
+mod tests {}

@@ -209,8 +209,4 @@ fn adopt_state(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::adopt_state;
-    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-
-}
+mod tests {}

@@ -15,12 +15,6 @@ thread_local! {
     static MADE: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
 }
 
-/// How many times the palette made its groups, and classified pasted text, on this thread.
-#[cfg(test)]
-pub(crate) fn made() -> (usize, usize) {
-    MADE.get()
-}
-
 /// The text last read as pasted, and what it opens.
 pub(super) type Pasted = Option<(String, Vec<PageCommand>)>;
 

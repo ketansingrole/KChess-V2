@@ -104,7 +104,4 @@ impl<'ast> Visit<'ast> for AsksCore {
 }
 
 #[cfg(test)]
-mod tests {
-    use crate::gpui_lints::tests::lints_of;
-
-}
+mod tests {}

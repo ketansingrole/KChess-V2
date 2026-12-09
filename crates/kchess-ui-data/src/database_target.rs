@@ -215,23 +215,4 @@ impl Render for TargetDialog {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::targets;
-    use kchess_contracts::types::{DatabaseInfo, DatabaseSource};
-
-    fn info(id: &str, source: DatabaseSource) -> DatabaseInfo {
-        DatabaseInfo {
-            id: id.into(),
-            name: id.to_uppercase(),
-            source,
-            games: 1,
-            bytes: 1,
-            updated_at: 0,
-            index_depth: 0,
-            attribution: None,
-            player: None,
-            lichess_rating: None,
-        }
-    }
-
-}
+mod tests {}

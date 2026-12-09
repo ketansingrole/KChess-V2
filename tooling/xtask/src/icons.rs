@@ -404,7 +404,4 @@ pub fn write() -> Result {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{icon_of, listed, named, wanted};
-
-}
+mod tests {}

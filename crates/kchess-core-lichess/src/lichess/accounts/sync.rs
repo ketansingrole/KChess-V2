@@ -322,8 +322,4 @@ fn is_game_in_progress(raw: &Value) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-}
+mod tests {}

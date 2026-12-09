@@ -318,12 +318,4 @@ impl Render for LichessDialog {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{missing_months, month_label};
-    use kchess_contracts::types::{LichessArchive, LichessHeld};
-
-    fn months(months: &[&str]) -> Vec<String> {
-        months.iter().map(|month| month.to_string()).collect()
-    }
-
-}
+mod tests {}

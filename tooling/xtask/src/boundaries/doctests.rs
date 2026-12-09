@@ -37,4 +37,3 @@ fn no_doc_comment_holds_a_doctest() {
         "doctests that check does not run: {found:?}"
     );
 }
-

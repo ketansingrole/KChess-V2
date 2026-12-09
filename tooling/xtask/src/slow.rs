@@ -304,45 +304,4 @@ fn fn_name(line: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn strings(items: &[&str]) -> Vec<String> {
-        items.iter().map(|item| item.to_string()).collect()
-    }
-
-    // Indented as in a test module, as most tests are.
-    const SOURCE: &str = "\
-    fn helper() {
-        one();
-    }
-
-    #[test]
-    fn plain() {
-        two();
-    }
-
-    #[tokio::test(flavor = \"multi_thread\")]
-    // A comment between.
-    async fn awaited() {
-        three();
-    }
-
-    /// Documented.
-    #[gpui::test]
-    #[ignore = \"slow\"]
-    pub(crate) fn drawn(cx: &mut TestAppContext) {
-        four();
-    }
-
-    #[test_case(1)]
-    fn not_libtest() {}
-
-    #[test]
-    #[expect(
-        clippy::unwrap_used,
-    )]
-    pub(super) const fn scoped() {}
-";
-
-}
+mod tests {}

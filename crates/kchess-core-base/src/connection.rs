@@ -219,5 +219,4 @@ mod tests {
             Some(sealer)
         );
     }
-
 }

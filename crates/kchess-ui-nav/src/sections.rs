@@ -114,7 +114,4 @@ impl Section {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Section, SectionGroup};
-
-}
+mod tests {}

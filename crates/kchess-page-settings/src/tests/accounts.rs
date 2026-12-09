@@ -4,9 +4,7 @@
 use std::sync::{Arc, Mutex};
 
 use kchess_contracts::calls;
-use kchess_contracts::types::{
-    Account, ChesscomAccount, ConnectedLichess, LichessPreferences, Reply,
-};
+use kchess_contracts::types::{Account, ChesscomAccount, ConnectedLichess, Reply};
 
 use super::{Section, Settings, account, app_data, open_with};
 

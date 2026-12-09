@@ -46,7 +46,4 @@ pub(crate) fn js_slice_end(len: usize, end: f64) -> usize {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

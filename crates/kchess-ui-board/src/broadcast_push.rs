@@ -249,21 +249,4 @@ impl Render for PushDialog {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::open_rounds;
-    use kchess_contracts::types::MyBroadcastRound;
-
-    fn round(id: &str, writeable: bool, finished: bool) -> MyBroadcastRound {
-        MyBroadcastRound {
-            tour_id: "t".into(),
-            tour_name: "Open".into(),
-            round_id: id.into(),
-            round_name: format!("Round {id}"),
-            writeable,
-            ongoing: false,
-            finished,
-            starts_at: None,
-        }
-    }
-
-}
+mod tests {}

@@ -73,12 +73,6 @@ impl Releases {
         });
     }
 
-    fn digest(&self, digest: Option<String>) {
-        if let Some(latest) = self.latest.lock().unwrap().as_mut() {
-            latest.digest = digest;
-        }
-    }
-
     async fn serve(&self) -> Fixture {
         let releases = self.clone();
         fixtures::serve(move |request| {
@@ -194,4 +188,3 @@ async fn the_engine_games_are_the_standard_competitions_and_a_new_release_replac
     assert_eq!(page["total"], 3);
     core.close().await;
 }
-

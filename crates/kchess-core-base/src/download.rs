@@ -389,7 +389,7 @@ fn resume_terms(headers: &HeaderMap) -> Option<(u64, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use reqwest::header::RETRY_AFTER;
+
     use std::sync::{Arc, Mutex};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
@@ -401,8 +401,6 @@ mod tests {
         Drop,
         /// Answers as asked: the whole file, or the requested range.
         Whole,
-        /// Ignores `Range` and sends the whole file (the file changed).
-        Changed,
     }
 
     struct Fixture {
@@ -513,170 +511,4 @@ mod tests {
         assert!(requests[1].contains(&format!("range: bytes={}-", file().len() / 2)));
         assert!(requests[1].contains("if-range: \"v1\""));
     }
-
-    /// A server answering connections in turn by `answers` (the last repeats): a status line and
-    /// headers, `CLOSE` to hang up before answering, or `HANG` to never answer. It counts the
-    /// connections, and a test can wait for the count.
-    async fn answering(
-        answers: Vec<&'static str>,
-    ) -> (String, Arc<tokio::sync::watch::Sender<usize>>) {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/asset", listener.local_addr().unwrap());
-        let count = Arc::new(tokio::sync::watch::Sender::new(0));
-        let seen = Arc::clone(&count);
-        tokio::spawn(async move {
-            for turn in 0.. {
-                let Ok((mut socket, _)) = listener.accept().await else {
-                    return;
-                };
-                seen.send_modify(|count| *count += 1);
-                let answer = answers[turn.min(answers.len() - 1)];
-                tokio::spawn(async move {
-                    let mut head = Vec::new();
-                    let mut byte = [0u8; 1];
-                    while !head.ends_with(b"\r\n\r\n")
-                        && matches!(socket.read(&mut byte).await, Ok(1))
-                    {
-                        head.push(byte[0]);
-                    }
-                    match answer {
-                        CLOSE => {}
-                        HANG => std::future::pending::<()>().await,
-                        head => {
-                            let reply = format!(
-                                "HTTP/1.1 {head}\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
-                            );
-                            let _ = socket.write_all(reply.as_bytes()).await;
-                            crate::loopback::close_after_client(&mut socket).await;
-                        }
-                    }
-                });
-            }
-        });
-        (url, count)
-    }
-
-    const CLOSE: &str = "close";
-    const HANG: &str = "hang";
-
-    /// Sends to `url` through `send_retrying`; the final status (or `None` for an error), and how
-    /// many requests it counted.
-    async fn send(
-        client: &crate::net::Http,
-        url: &str,
-        deadline: Option<Instant>,
-    ) -> (Option<u16>, u64) {
-        let mut attempts = 0;
-        let outcome = send_retrying(|| client.get(url), deadline, &mut attempts).await;
-        (
-            outcome.ok().map(|response| response.status().as_u16()),
-            attempts,
-        )
-    }
-
-    fn client() -> crate::net::Http {
-        crate::net::Http::direct(kchess_host::http::client().no_proxy().build().unwrap())
-    }
-
-    fn later() -> Option<Instant> {
-        Some(Instant::now() + Duration::from_secs(30))
-    }
-
-    /// Sums the requests and bytes reported as network use.
-    #[derive(Default)]
-    struct Metered(Mutex<(u64, u64)>);
-
-    impl Meter for Metered {
-        fn count(&self, account: &str, kind: UsageKind, requests: u64, bytes: u64) {
-            assert_eq!((account, kind), ("", UsageKind::Database));
-            let mut total = self.0.lock().unwrap();
-            total.0 += requests;
-            total.1 += bytes;
-        }
-    }
-
-    const WORDING: Wording = Wording {
-        network: |_| "network".into(),
-        status: |status| format!("status {status}"),
-        too_large: "too large",
-    };
-
-    const UNLIMITED: Limits = Limits {
-        max_bytes: u64::MAX,
-        deadline: None,
-    };
-
-    async fn fetch(
-        url: &str,
-        limits: Limits,
-        cancel: &CancellationToken,
-        host: &Metered,
-    ) -> Result<Vec<u8>> {
-        let client = client();
-        let usage = Usage {
-            meter: host,
-            kind: UsageKind::Database,
-        };
-        open(&client, || client.get(url), limits, cancel, usage, &WORDING)
-            .await?
-            .bytes()
-            .await
-    }
-
-    /// A server sending `answer` (a whole HTTP response) on every connection, keeping the heads
-    /// of the requests it received.
-    async fn serving(answer: Vec<u8>) -> (String, Arc<Mutex<Vec<String>>>) {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/asset", listener.local_addr().unwrap());
-        let heads = Arc::new(Mutex::new(Vec::new()));
-        let seen = Arc::clone(&heads);
-        tokio::spawn(async move {
-            while let Ok((mut socket, _)) = listener.accept().await {
-                let mut head = Vec::new();
-                let mut byte = [0u8; 1];
-                while !head.ends_with(b"\r\n\r\n") && matches!(socket.read(&mut byte).await, Ok(1))
-                {
-                    head.push(byte[0]);
-                }
-                seen.lock()
-                    .unwrap()
-                    .push(String::from_utf8_lossy(&head).to_lowercase());
-                let _ = socket.write_all(&answer).await;
-                let _ = socket.shutdown().await;
-            }
-        });
-        (url, heads)
-    }
-
-    /// Reads `body` to its end through `Body::next`, failing when it does not end.
-    async fn read_to_end(body: &mut Body<'_>) -> Result<Vec<u8>> {
-        let mut bytes = Vec::new();
-        for _ in 0..10_000 {
-            match body.next().await? {
-                Some(chunk) => bytes.extend_from_slice(&chunk),
-                None => return Ok(bytes),
-            }
-        }
-        panic!("the body never ended")
-    }
-
-    /// Opens `url` with `max_bytes` as the limit, counting into `host`.
-    async fn open_limited<'a>(
-        client: &crate::net::Http,
-        url: &str,
-        max_bytes: u64,
-        cancel: &'a CancellationToken,
-        host: &'a Metered,
-    ) -> Result<Body<'a>> {
-        let limits = Limits {
-            max_bytes,
-            deadline: None,
-        };
-        let usage = Usage {
-            meter: host,
-            kind: UsageKind::Database,
-        };
-        open(client, || client.get(url), limits, cancel, usage, &WORDING).await
-    }
-
 }

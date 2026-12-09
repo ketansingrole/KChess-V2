@@ -985,37 +985,4 @@ impl Render for Lesson {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Lesson, LessonAction, PlaysOut as _, goal, outcome, unreadable};
-    use kchess_contracts::calls;
-    use kchess_contracts::types::{RunKind, RunSaved, RunSummary};
-    use kchess_domain::training::lessons::{self, Goal, Reason, Status, Task};
-    use serde_json::json;
-
-    /// A move that mates at once from `fen`, if there is one.
-    fn mate_in_one(fen: &str) -> Option<String> {
-        use shakmaty::fen::Fen;
-        use shakmaty::uci::UciMove;
-        use shakmaty::{CastlingMode, Chess, Position as _};
-        let position: Chess = fen
-            .parse::<Fen>()
-            .ok()?
-            .into_position(CastlingMode::Standard)
-            .ok()?;
-        position.legal_moves().into_iter().find_map(|m| {
-            let mut after = position.clone();
-            after.play_unchecked(m);
-            after
-                .is_checkmate()
-                .then(|| UciMove::from_move(m, CastlingMode::Standard).to_string())
-        })
-    }
-
-    fn summary() -> RunSummary {
-        serde_json::from_value(json!({
-            "kind": RunKind::Lesson, "best": {}, "recent": [], "total": 0,
-        }))
-        .expect("a summary")
-    }
-
-}
+mod tests {}

@@ -179,7 +179,4 @@ pub fn step_window(direction: i8, window: &mut Window, cx: &mut App) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Setting, auto_percent, step};
-
-}
+mod tests {}

@@ -208,5 +208,4 @@ mod tests {
         assert_eq!(table[2].tiebreak_quarters, 7);
         assert_eq!(table[3].half_points, 1);
     }
-
 }

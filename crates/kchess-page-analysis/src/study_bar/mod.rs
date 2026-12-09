@@ -306,39 +306,4 @@ fn neighbours(study: &Study, chapter: &str) -> (Option<String>, Option<String>) 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{MAX_CHAPTERS, StudyAction, neighbours, study_actions};
-    use kchess_contracts::types::{Study, StudyChapter, StudyCloud};
-
-    use StudyAction::*;
-
-    /// A study of `chapters` chapters, "c1" first.
-    fn study(chapters: usize) -> Study {
-        Study {
-            id: "s".into(),
-            name: "Study".into(),
-            pgn: String::new(),
-            chapters: (1..=chapters)
-                .map(|n| StudyChapter {
-                    id: format!("c{n}"),
-                    name: format!("Chapter {n}"),
-                    pgn: String::new(),
-                })
-                .collect(),
-            updated_at: 0.into(),
-            cloud: None,
-        }
-    }
-
-    fn cloud(structure_changed: bool) -> StudyCloud {
-        StudyCloud {
-            account: "alice".into(),
-            id: "abcd1234".into(),
-            downloaded_pgn: String::new(),
-            structure_changed,
-            downloaded_at: None,
-            lichess_modified: None,
-        }
-    }
-
-}
+mod tests {}

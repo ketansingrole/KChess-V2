@@ -110,8 +110,4 @@ pub(crate) fn summary(merged: &GameDbMerged, study: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::summary;
-    use kchess_contracts::types::GameDbMerged;
-
-}
+mod tests {}

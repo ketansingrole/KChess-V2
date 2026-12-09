@@ -401,7 +401,4 @@ impl Render for SwissForm {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{AUTOMATIC, BY_HAND, clock_label, wait_label};
-
-}
+mod tests {}

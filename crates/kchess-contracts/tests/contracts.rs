@@ -5,36 +5,10 @@
     reason = "tests write their fixtures as JSON"
 )]
 
-use kchess_contracts::defaults::default_settings;
 use kchess_contracts::types::*;
-use kchess_domain::variant::{VARIANTS, Variant};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
-
-/// Every wire value reads as a variant and writes back as itself, the variants are as many as the
-/// values, and a value outside the list is refused.
-fn wire_values_round_trip<T: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug>(
-    name: &str,
-    values: &[&str],
-) {
-    let mut seen = Vec::new();
-    for value in values {
-        let parsed: T = serde_json::from_value(json!(value))
-            .unwrap_or_else(|cause| panic!("{name}: {value} does not read: {cause}"));
-        assert_eq!(
-            serde_json::to_value(&parsed).ok(),
-            Some(json!(value)),
-            "{name}"
-        );
-        assert!(!seen.contains(&parsed), "{name}: {value} repeats a variant");
-        seen.push(parsed);
-    }
-    assert!(
-        serde_json::from_value::<T>(json!("not-a-wire-value")).is_err(),
-        "{name} accepts an unknown value"
-    );
-}
 
 /// A game, tournament and challenge as the wire carried them before their speed and perf were
 /// typed read back and write out unchanged: a key KChess knows as its value, a newer one Lichess
@@ -91,4 +65,3 @@ fn speeds_and_perfs_read_and_write_as_before() {
     }));
     assert_eq!(challenge.speed, Speed::Correspondence);
 }
-

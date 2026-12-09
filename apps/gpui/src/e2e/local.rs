@@ -28,8 +28,6 @@ pub(super) fn type_moves(app: &mut Harness, moves: &[&str]) {
     }
 }
 
-const SCHOLARS_MATE: [&str; 7] = ["e4", "e5", "Qh5", "Nc6", "Bc4", "Nf6", "Qxf7#"];
-
 #[gpui_kit::test]
 fn a_game_in_progress_is_kept_when_the_app_restarts(cx: &mut gpui_kit::TestAppContext) {
     let mut app = board(cx);
@@ -40,12 +38,40 @@ fn a_game_in_progress_is_kept_when_the_app_restarts(cx: &mut gpui_kit::TestAppCo
     assert_eq!(app.side_to_move(), "Black");
 }
 
-/// Wait for the save dialog and answer it with `name` in `folder`; the path chosen.
-fn save_as(app: &mut Harness, folder: &std::path::Path, name: &str) -> std::path::PathBuf {
-    app.wait_for_save_dialog();
-    let path = folder.join(name);
-    let chosen = path.clone();
-    app.cx.simulate_new_path_selection(move |_| Some(chosen));
-    path
-}
+/// 2026-11-24: an idle Over the board saved its game again when the app quit, over the moves the
+/// command line had played on since. The quit now saves only a page changed since it was read,
+/// and the core refuses a save over a session continued elsewhere.
+#[gpui_kit::test]
+fn quitting_an_idle_board_keeps_a_game_continued_elsewhere(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_contracts::calls;
+    use kchess_contracts::check::{SessionBase, SessionObject};
+    use kchess_contracts::types::{SessionDocument, SessionKind};
+    let mut app = board(cx);
+    // `kchess-cli local`: reads the game, plays on, and saves over what it read.
+    let read = app.request(calls::Session {
+        kind: SessionKind::Local,
+    });
+    let mut game = kchess_domain::games::local::LocalGame::resume(None, 0.).expect("a new game");
+    game.play("e2e4", 1.);
+    game.play("e7e5", 2.);
+    let continued = SessionDocument::Local(game.session(3.));
+    app.request(calls::SaveSession {
+        kind: SessionKind::Local,
+        session: SessionObject::of(&continued),
+        based_on: Some(SessionBase::of(read.as_ref())),
+    });
 
+    // The window saves nothing over it: quitting asks nothing ("Some changes could not be
+    // saved" when it tried).
+    let saved = std::rc::Rc::new(std::cell::Cell::new(false));
+    app.cx.update({
+        let saved = saved.clone();
+        |cx| crate::quit::prepare_quit(cx, "Quit anyway", move |_| saved.set(true), |_| {})
+    });
+    app.wait_for("the quit's saves to succeed", |_, _| saved.get());
+    assert!(!app.cx.has_pending_prompt());
+
+    let mut app = app.restart();
+    app.open("Over the board");
+    app.wait_for_moves(&["e4", "e5"]);
+}

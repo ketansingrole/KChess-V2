@@ -657,24 +657,6 @@ mod tests {
         assert!(!brief.input.contains("Nc7"), "{}", brief.input);
     }
 
-    fn facts_of(refutation: Option<LineFacts>) -> MoveFacts {
-        MoveFacts {
-            san: "a3".into(),
-            refutation,
-            better: None,
-            mated_in: None,
-            missed_mate: None,
-        }
-    }
-
-    fn line_of(san: &[&str], material: i32) -> LineFacts {
-        LineFacts {
-            san: san.iter().map(ToString::to_string).collect(),
-            material,
-            tactics: Vec::new(),
-        }
-    }
-
     #[test]
     fn a_forced_mate_in_the_facts_allows_the_word_mate() {
         // Black is mated in 2 after Kd8, and nothing in the lines is a mate.
@@ -716,5 +698,4 @@ mod tests {
         .unwrap();
         assert!(!brief.allowed.mate);
     }
-
 }

@@ -7,7 +7,6 @@ use crate::fixtures::{
 };
 use kchess_contracts::types::{Judgment, ReviewEval, ReviewSource};
 use kchess_core_lichess::lichess::reviews::{fetch_lichess_reviews, review_from_lichess};
-use kchess_domain::review::analyse;
 use serde_json::{Value, json};
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";

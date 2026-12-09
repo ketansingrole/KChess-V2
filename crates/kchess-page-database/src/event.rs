@@ -388,20 +388,4 @@ impl Render for EventTable {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{CROSSTABLE, crosstable, mark, points, quarters, summary, width};
-    use gpui_kit::px;
-    use kchess_contracts::types::{GameDbEventPlayer, GameDbEventReport, GameDbEventResult};
-
-    fn event(first: Option<&str>, last: Option<&str>, site: Option<&str>) -> GameDbEventReport {
-        GameDbEventReport {
-            name: "Hastings".into(),
-            site: site.map(str::to_string),
-            first_date: first.map(str::to_string),
-            last_date: last.map(str::to_string),
-            games: 45,
-            players: vec![GameDbEventPlayer::default(); 10],
-        }
-    }
-
-}
+mod tests {}

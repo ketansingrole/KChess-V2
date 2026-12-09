@@ -731,33 +731,4 @@ pub(crate) async fn read_body(
 }
 
 #[cfg(test)]
-mod body_tests {
-    use super::*;
-    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
-
-    /// A one-shot local server answering `answer`; its URL.
-    async fn serve(answer: Vec<u8>) -> String {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = listener.local_addr().unwrap();
-        crate::tasks::spawn(async move {
-            let (mut socket, _) = listener.accept().await.unwrap();
-            let mut head = [0u8; 1024];
-            let _ = socket.read(&mut head).await;
-            let _ = socket.write_all(&answer).await;
-        });
-        format!("http://{address}/")
-    }
-
-    async fn body(answer: &str, max: usize) -> Result<String> {
-        let url = serve(answer.as_bytes().to_vec()).await;
-        let response = kchess_host::http::client()
-            .build()
-            .unwrap()
-            .get(url)
-            .send()
-            .await
-            .unwrap();
-        read_body(response, &CancellationToken::new(), (max, LARGE_BODY), None).await
-    }
-
-}
+mod body_tests {}

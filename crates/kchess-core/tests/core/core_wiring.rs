@@ -5,18 +5,12 @@
 
 use crate::support;
 
-use std::net::TcpListener;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
 use kchess_core::{Config, Core};
 use kchess_core_base::test_host::TestHost;
-use kchess_core_engine::engine::scheduler::default_budget;
 use serde_json::{Value, json};
-
-const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-const WAIT: Duration = Duration::from_secs(20);
 
 fn profile() -> tempfile::TempDir {
     tempfile::tempdir().expect("temporary profile")
@@ -24,14 +18,6 @@ fn profile() -> tempfile::TempDir {
 
 fn core(host: &Arc<TestHost>, dir: &Path) -> Core {
     Core::open(Config::new(dir.to_path_buf()), host.clone()).expect("the profile opens")
-}
-
-/// `script` as the configured engine, with no live game blocking it.
-async fn with_engine(core: &Core, script: &str) {
-    support::save_engine_path(core, script);
-    core.call("resumeOnline", vec![])
-        .await
-        .expect("no game to resume");
 }
 
 /// A frontend reads events as their contract types: each recorded payload of an event's shape
@@ -105,4 +91,3 @@ async fn the_embedding_frontend_and_each_window_move_the_alert_owner() {
     );
     core.close().await;
 }
-

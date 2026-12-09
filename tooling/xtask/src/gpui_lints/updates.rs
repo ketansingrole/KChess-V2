@@ -46,7 +46,4 @@ impl<'ast> Visit<'ast> for SameUpdate<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use crate::gpui_lints::tests::lints_of;
-
-}
+mod tests {}

@@ -20,5 +20,4 @@ mod tests {
         });
         assert!(found.is_empty(), "std's clock: {found:#?}");
     }
-
 }

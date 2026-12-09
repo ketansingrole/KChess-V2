@@ -6,8 +6,7 @@ use crate::fixtures;
 use std::sync::Arc;
 
 use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, lichess_service, serve};
-use kchess_contracts::error::ErrorKind;
-use kchess_contracts::types::{FidePlayer, FideRatingPoint};
+use kchess_contracts::types::FidePlayer;
 use serde_json::json;
 
 /// A service with a connected account, whose login FIDE reads must never carry.
@@ -89,4 +88,3 @@ async fn a_fide_search_asks_by_name_and_reads_each_player() {
         ]
     );
 }
-

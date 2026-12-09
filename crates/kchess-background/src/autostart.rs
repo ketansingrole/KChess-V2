@@ -209,5 +209,4 @@ mod tests {
         remove(&scratch.path().join("missing"), "com.kchess.app").unwrap();
         assert_eq!(std::fs::read_to_string(other).unwrap(), "kept");
     }
-
 }

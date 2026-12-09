@@ -68,11 +68,4 @@ pub(crate) fn register_pages() {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Page;
-
-    fn registered() {
-        super::register_pages();
-    }
-
-}
+mod tests {}

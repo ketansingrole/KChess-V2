@@ -50,4 +50,3 @@ fn a_chesscom_player_is_synced_listed_counted_and_removed(cx: &mut gpui_kit::Tes
     app.with_window(|window, cx| crate::shell::open(Page::History, window, cx));
     app.find("history-chesscom");
 }
-

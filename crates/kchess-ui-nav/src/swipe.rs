@@ -215,18 +215,4 @@ impl<T: Copy + PartialEq> History<T> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{History, Outcome, Swipe, THRESHOLD};
-    use gpui_kit::TouchPhase;
-
-    fn swipe(steps: &[(f32, f32)], can_go: bool) -> Vec<Outcome> {
-        let mut swipe = Swipe::default();
-        let mut out = vec![swipe.event(TouchPhase::Started, 0., 0., |_| can_go)];
-        for &(dx, dy) in steps {
-            out.push(swipe.event(TouchPhase::Moved, dx, dy, |_| can_go));
-        }
-        out.push(swipe.event(TouchPhase::Ended, 0., 0., |_| can_go));
-        out
-    }
-
-}
+mod tests {}

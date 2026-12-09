@@ -275,31 +275,4 @@ impl EngineHandoff for EngineOwners {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::engine::scheduler::{Priority, Scheduler};
-    use std::sync::atomic::AtomicUsize;
-
-    /// A battery that reads `on`, and counts its readings.
-    fn battery(on: bool) -> (Arc<AtomicUsize>, Arc<Battery>) {
-        let reads = Arc::new(AtomicUsize::new(0));
-        let counted = Arc::clone(&reads);
-        let battery = Battery::reading(Arc::new(move || {
-            counted.fetch_add(1, Ordering::SeqCst);
-            on
-        }));
-        (reads, battery)
-    }
-
-    /// Waits until the battery has been read.
-    async fn read(reads: &AtomicUsize) {
-        tokio::time::timeout(Duration::from_secs(5), async {
-            while reads.load(Ordering::SeqCst) == 0 {
-                tokio::time::sleep(Duration::from_millis(1)).await;
-            }
-        })
-        .await
-        .expect("the battery was read");
-    }
-
-}
+mod tests {}

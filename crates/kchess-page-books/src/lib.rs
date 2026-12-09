@@ -56,8 +56,6 @@ mod study;
 /// Books of diagrams written as PDFs, for the tests here and the app's.
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;
-#[cfg(test)]
-mod tests;
 
 /// The toolbar's height, and the room the board leaves around itself in its panel.
 const TOOLBAR: Pixels = px(48.);

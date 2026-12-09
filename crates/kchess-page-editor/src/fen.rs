@@ -59,7 +59,4 @@ pub(crate) fn standard_castling_pieces(key: &str) -> (Option<usize>, Option<usiz
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{castling_pieces, standard_castling_pieces};
-
-}
+mod tests {}

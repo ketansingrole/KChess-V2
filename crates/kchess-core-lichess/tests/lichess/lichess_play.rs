@@ -6,11 +6,9 @@ use crate::fixtures;
 use std::sync::Arc;
 use std::time::Duration;
 
-use fixtures::{
-    MemoryStore, MemoryTokens, Recording, Reply, capabilities_for, http_client, ndjson, serve,
-};
+use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, capabilities_for, http_client, serve};
 use kchess_contracts::Variant;
-use kchess_contracts::types::{ChallengeColor, GameLinks, OnlineBot, OnlineOptions};
+use kchess_contracts::types::{ChallengeColor, GameLinks, OnlineOptions};
 use kchess_core_lichess::lichess::accounts::{Lichess, Reply as Outcome};
 use kchess_core_lichess::lichess::client::LichessClient;
 use kchess_core_lichess::lichess::policy::Policy;
@@ -113,4 +111,3 @@ async fn a_game_link_is_made_and_withdrawn_as_the_account() {
     let gone = lichess.cancel_game_link("Alice", "Gone0000").await.unwrap();
     assert_eq!(gone, Outcome::Done(false));
 }
-

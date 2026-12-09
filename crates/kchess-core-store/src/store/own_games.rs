@@ -262,7 +262,4 @@ fn played_pgn(game: &PlayedGame) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

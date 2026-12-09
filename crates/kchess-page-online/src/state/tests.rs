@@ -1,96 +1,16 @@
-use super::{correspondence_started, describe_control};
-use kchess_contracts::calls;
-use kchess_ui_app::scripted::Script;
-use kchess_ui_board::testing::Started;
-
-/// A board page's app with the live game of its own, over a scripted core: every answer is in
-/// before the test reads the state, so nothing it checks depends on when a core thread ran.
-fn started(cx: &mut gpui_kit::TestAppContext) -> (Started, Script) {
-    let (mut app, script) = Started::scripted_bare(cx);
-    app.with_window(|_, cx| super::init(cx));
-    app.cx().run_until_parked();
-    (app, script)
-}
-
-/// The core sends `event`, as its connection delivers one.
-fn emit(app: &mut Started, event: kchess_contracts::events::CoreEvent) {
-    app.with_window(|_, cx| {
-        let events = cx.global::<kchess_ui_app::core::AppCore>().events.clone();
-        events.update(cx, |_, cx| {
-            cx.emit(kchess_ui_app::core::ClientEvent::Event(event))
-        });
-    });
-    app.cx().run_until_parked();
-}
-
-/// The core's report of the game lane with no game, in `session`.
-fn idle(session: u64) -> kchess_domain::online_game::connection::OnlineConnection {
-    serde_json::from_value(serde_json::json!({
-        "session": session, "account": "me", "gameId": "", "lane": "game", "phase": "idle",
-    }))
-    .expect("a connection report")
-}
-use kchess_contracts::types::ChallengeTimeControl;
-use serde_json::Number;
-
-fn clock(limit: u64, increment: u64) -> ChallengeTimeControl {
-    ChallengeTimeControl::Clock {
-        limit: Number::from(limit),
-        increment: Number::from(increment),
-    }
-}
-
-/// The board's online state once the core reported its startup check over and lends help.
-fn settled(app: &mut Started) -> gpui_kit::Entity<super::OnlineState> {
-    emit(
-        app,
-        kchess_contracts::events::CoreEvent::OnlineState(idle(1)),
-    );
-    let online = app.with_window(|_, cx| super::handle(cx));
-    assert!(
-        app.with_window(|_, cx| online.read(cx).assistance_allowed()),
-        "the startup check has ended"
-    );
-    online
-}
-
-/// A connection report in `phase`, for the state to hold.
-fn connection(lane: &str, phase: &str) -> kchess_domain::online_game::connection::OnlineConnection {
-    serde_json::from_value(serde_json::json!({
-        "session": 1, "account": "me", "gameId": "", "lane": lane, "phase": phase,
-    }))
-    .expect("a connection report")
-}
-
-fn ongoing(id: &str, speed: &str, my_turn: bool) -> kchess_contracts::types::OngoingGame {
-    serde_json::from_value(serde_json::json!({
-        "gameId": id,
-        "account": "alice",
-        "opponent": { "name": "bob" },
-        "fen": "8/8/8/8/8/8/8/8 w - - 0 1",
-        "isMyTurn": my_turn,
-        "variant": "standard",
-        "speed": speed,
-        "rated": false,
-    }))
-    .expect("an ongoing game")
-}
-
 /// The live game's handlers over a scripted core: what each asks Lichess, what each answer and
 /// event does to the game, and the answers that come late or fail.
 mod scripted {
     use std::cell::RefCell;
-    use std::sync::{Arc, Mutex};
 
     use gpui_kit::Entity;
     use gpui_kit::component::WindowExt as _;
     use kchess_contracts::calls;
+    use kchess_contracts::events::CoreEvent;
     use kchess_contracts::types::{
-        Account, AppData, Assistance, ChallengeInfo, DeclineReason, JoinedTournament, Lane,
-        LobbyState, OngoingGame, OnlineAction, OnlineConnection, OnlinePhase, PresenceReport,
-        Resumed, StartResult, UsageReport, UserPresence,
+        Account, AppData, OnlineAction, OnlineConnection, PresenceReport, Resumed, StartResult,
+        UsageReport, UserPresence,
     };
-    use kchess_contracts::{ErrorKind, events::CoreEvent};
     use kchess_domain::online_game::model::Offer;
     use kchess_domain::online_game::server::ServerEvent;
     use kchess_ui_app::core::{AppCore, ClientEvent};
@@ -226,15 +146,6 @@ mod scripted {
         app.with_window(|window, cx| window.notifications(cx).len())
     }
 
-    /// The only argument of each call to `C`.
-    fn sent<C: kchess_contracts::calls::CoreCall>(script: &Script) -> Vec<Value> {
-        script
-            .calls::<C>()
-            .into_iter()
-            .map(|args| args.into_iter().next().unwrap_or(Value::Null))
-            .collect()
-    }
-
     /// A real-time 5+3 game against Bob starts, alice White, and its stream sends it whole with
     /// `moves` played.
     fn start_game(app: &mut Started, moves: &str) {
@@ -257,25 +168,6 @@ mod scripted {
         );
     }
 
-    /// The game's stream says it is over: `winner` mated.
-    fn mate(app: &mut Started, moves: &str, winner: &str) {
-        stream(
-            app,
-            json!({ "type": "gameState", "id": GAME, "moves": moves, "wtime": 200_000,
-                "btime": 200_000, "status": "mate", "winner": winner }),
-        );
-    }
-
-    fn connection(session: u64, phase: &str, kind: Option<&str>) -> OnlineConnection {
-        let mut report = json!({
-            "session": session, "account": ME, "gameId": GAME, "lane": "game", "phase": phase,
-        });
-        if let Some(kind) = kind {
-            report["kind"] = json!(kind);
-        }
-        serde_json::from_value(report).expect("a connection report")
-    }
-
     /// The core's report of the game lane with no game, in `session`.
     fn idle(session: u64) -> OnlineConnection {
         serde_json::from_value(json!({
@@ -284,70 +176,9 @@ mod scripted {
         .expect("a connection report")
     }
 
-    fn challenge(id: &str, direction: &str, control: Value) -> ChallengeInfo {
-        serde_json::from_value(json!({
-            "id": id, "account": ME, "direction": direction,
-            "opponent": { "name": "Bob", "rating": 1650 },
-            "variant": "standard", "variantName": "Standard", "rated": true, "speed": "blitz",
-            "timeControl": control, "color": "white", "playable": true, "receivedAt": 0,
-        }))
-        .expect("a challenge")
-    }
-
-    fn live(id: &str, direction: &str) -> ChallengeInfo {
-        challenge(
-            id,
-            direction,
-            json!({ "type": "clock", "limit": 300, "increment": 3 }),
-        )
-    }
-
-    fn by_post(id: &str) -> ChallengeInfo {
-        challenge(id, "in", json!({ "type": "correspondence", "days": 3 }))
-    }
-
-    fn ongoing(id: &str, speed: &str, my_turn: bool) -> OngoingGame {
-        serde_json::from_value(json!({
-            "gameId": id, "account": ME, "opponent": { "name": "Bob" },
-            "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
-            "isMyTurn": my_turn, "variant": "standard", "speed": speed, "rated": false,
-        }))
-        .expect("an ongoing game")
-    }
-
     thread_local! {
         /// What the app's alerts were asked to show, in order (`alerting`).
         static ALERTED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
-    }
-
-    /// The app's alerts, recording what each was asked to show.
-    fn alerting(app: &mut Started) {
-        ALERTED.with(|alerted| alerted.borrow_mut().clear());
-        app.with_window(|_, cx| {
-            cx.set_global(crate::host::Alerts {
-                desktop: |_, title, _, _| {
-                    ALERTED.with(|alerted| alerted.borrow_mut().push(format!("desktop: {title}")))
-                },
-                your_move: |game, _| {
-                    ALERTED.with(|alerted| {
-                        alerted
-                            .borrow_mut()
-                            .push(format!("your move: {}", game.game_id))
-                    })
-                },
-                challenge: |id, title, _, _| {
-                    ALERTED.with(|alerted| {
-                        alerted
-                            .borrow_mut()
-                            .push(format!("challenge {id}: {title}"))
-                    })
-                },
-            })
-        });
-    }
-
-    fn alerted() -> Vec<String> {
-        ALERTED.with(|alerted| alerted.borrow().clone())
     }
 
     /// A move goes to Lichess once. When its answer is lost Lichess may have taken it: it is
@@ -440,13 +271,4 @@ mod scripted {
         });
         assert_eq!((phase, takeback), (Phase::Playing, Offer::None));
     }
-
-    fn joined(account: &str, until: f64) -> JoinedTournament {
-        serde_json::from_value(json!({
-            "system": "arena", "id": "Arena001", "account": account, "name": "Hourly Blitz",
-            "until": until,
-        }))
-        .expect("a tournament joined")
-    }
-
 }

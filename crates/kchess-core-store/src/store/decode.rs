@@ -31,14 +31,4 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Listed<T> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[derive(Debug, Default, Deserialize, PartialEq)]
-    #[serde(default)]
-    struct Shape {
-        list: Option<Listed<Value>>,
-    }
-
-}
+mod tests {}

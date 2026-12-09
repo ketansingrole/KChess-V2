@@ -845,9 +845,4 @@ fn unpack(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    use crate::test_host::TestHost;
-
-}
+mod tests {}

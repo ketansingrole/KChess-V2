@@ -528,17 +528,4 @@ impl Render for RatingSpeeds {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Speed, rows, speeds};
-    use kchess_contracts::types::RatingSeries;
-
-    fn speed(key: &str, points: &[(f64, f64)]) -> Speed {
-        Speed {
-            key: key.into(),
-            name: key.into(),
-            slot: 1,
-            points: points.to_vec(),
-        }
-    }
-
-}
+mod tests {}

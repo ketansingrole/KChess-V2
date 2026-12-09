@@ -202,5 +202,4 @@ mod tests {
             HostReply::Error("The command line cannot answer focus.".into())
         );
     }
-
 }

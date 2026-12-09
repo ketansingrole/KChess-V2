@@ -404,5 +404,4 @@ mod tests {
         assert!(GameRef::read(&json!({ "speed": "correspondence" })).correspondence());
         assert_eq!(GameRef::read(&json!("a")), GameRef::default());
     }
-
 }

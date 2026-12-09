@@ -107,13 +107,4 @@ pub(super) fn promotion_key(highlighted: usize, key: &str) -> Option<PromotionKe
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn walk(from: Square, orientation: Color, keys: &[&str]) -> Square {
-        keys.iter().fold(from, |square, key| {
-            step(square, orientation, key).expect("an arrow")
-        })
-    }
-
-}
+mod tests {}

@@ -345,8 +345,4 @@ pub enum BoardEvent {
 }
 
 #[cfg(test)]
-mod preview_tests {
-    use super::BoardState;
-    use shakmaty::{Color, Square};
-
-}
+mod preview_tests {}

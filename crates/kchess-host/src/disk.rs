@@ -43,7 +43,4 @@ pub fn folder_bytes(path: &Path) -> u64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::folder_bytes;
-
-}
+mod tests {}

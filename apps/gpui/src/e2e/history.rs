@@ -1,7 +1,5 @@
 //! Game history: finished games listed, opened and kept.
 
-use gpui_kit::test::TestWindowExt as _;
-
 use super::Harness;
 
 const SCHOLARS_MATE: [&str; 7] = ["e4", "e5", "Qh5", "Nc6", "Bc4", "Nf6", "Qxf7#"];
@@ -40,4 +38,3 @@ fn finished_games_are_kept_when_the_app_restarts(cx: &mut gpui_kit::TestAppConte
     app.click(("history-row", 0usize));
     app.wait_for_moves(&SCHOLARS_MATE);
 }
-

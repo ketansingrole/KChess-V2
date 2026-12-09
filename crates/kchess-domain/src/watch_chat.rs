@@ -116,7 +116,4 @@ impl<T> WatchChat<T> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

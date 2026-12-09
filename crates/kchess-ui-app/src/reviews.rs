@@ -213,28 +213,4 @@ pub fn judgment_counts(side: &ReviewSide) -> Vec<(&'static str, String)> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{CACHE_SIZE, ReviewCache, judgment_counts};
-
-    use kchess_contracts::types::{ReviewSide, ReviewSource, StoredReview};
-
-    fn review(key: &str, complete: bool) -> StoredReview {
-        StoredReview {
-            key: key.into(),
-            fen: String::new(),
-            moves: Vec::new(),
-            source: ReviewSource::Local,
-            engine: None,
-            evals: Vec::new(),
-            depth: 0,
-            complete,
-            updated_at: 0,
-            game_id: None,
-            judgments: None,
-            accuracy: None,
-            variant: None,
-            rest: kchess_domain::records::review::Unread::default(),
-        }
-    }
-
-}
+mod tests {}

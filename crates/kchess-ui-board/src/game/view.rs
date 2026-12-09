@@ -128,8 +128,8 @@ impl Wheel {
 
 #[cfg(test)]
 mod tests {
-    use super::{Way, Wheel, board_position_at, navigate, position_at, sans};
-    use gpui_kit::{point, px};
+    use super::{board_position_at, position_at, sans};
+
     use kchess_domain::games::Board;
     use kchess_domain::variant::{Setup, Variant};
 
@@ -164,5 +164,4 @@ mod tests {
             }
         }
     }
-
 }

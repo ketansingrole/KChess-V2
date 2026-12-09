@@ -104,7 +104,6 @@ pub(crate) fn review_get(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn a_review_of_moves_that_do_not_replay_is_refused() {
@@ -118,5 +117,4 @@ mod tests {
         );
         assert_eq!(review_get(&asked), Ok(()));
     }
-
 }

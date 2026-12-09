@@ -165,7 +165,4 @@ pub fn format_clock(millis: f64) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

@@ -608,7 +608,4 @@ mod tests {
 }
 
 #[cfg(test)]
-mod game_tests {
-    use super::{Game, Setup};
-
-}
+mod game_tests {}

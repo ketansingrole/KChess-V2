@@ -400,13 +400,4 @@ fn pill<Choose: Fn(usize, &mut Window, &mut App) + 'static>(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::PillRows;
-    use gpui_kit::{Pixels, px};
-
-    fn counts(widths: &[f32], room: f32) -> Vec<usize> {
-        let widths: Vec<Pixels> = widths.iter().map(|&width| px(width)).collect();
-        PillRows::fitting(&widths, px(room)).counts
-    }
-
-}
+mod tests {}

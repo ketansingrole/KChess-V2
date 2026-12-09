@@ -278,7 +278,4 @@ pub fn time_control(minutes: f64, increment: f64) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{format_percent, time_ago, time_control};
-
-}
+mod tests {}

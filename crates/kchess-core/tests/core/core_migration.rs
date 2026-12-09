@@ -119,6 +119,52 @@ async fn an_earlier_databases_logins_are_sealed_and_removed_from_it() {
     core.close().await;
 }
 
+/// 2026-11-15: the first call ran the import itself, so a call cancelled while the keychain was
+/// asked (its window closed) stopped the import after Carol was committed as connected and
+/// before her login was: she stayed connected without one, and the import never ran again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_import_whose_first_call_is_cancelled_still_seals_the_logins() {
+    let earlier = tempfile::tempdir().unwrap();
+    let legacy = earlier_database(&earlier);
+    let dir = tempfile::tempdir().unwrap();
+    let host = Arc::new(Sealer::default());
+    let (release, held) = tokio::sync::oneshot::channel();
+    *host.hold.lock().unwrap() = Some(held);
+    let config = Config {
+        legacy_database_path: Some(legacy),
+        ..Config::new(dir.path().to_path_buf())
+    };
+    let core = Arc::new(Core::open(config, Arc::clone(&host) as Arc<dyn Host>).unwrap());
+    host.core.set(Arc::downgrade(&core)).unwrap();
+
+    let first = tokio::spawn({
+        let core = Arc::clone(&core);
+        async move { core.call("loadData", vec![]).await }
+    });
+    crate::support::wait_until(
+        std::time::Duration::from_secs(10),
+        "the keychain to be asked",
+        || {
+            host.asked
+                .load(std::sync::atomic::Ordering::SeqCst)
+                .then_some(())
+        },
+    )
+    .await;
+    first.abort();
+    let _ = first.await;
+    release.send(()).unwrap();
+
+    let data = core.call("loadData", vec![]).await.expect("loadData");
+    assert_eq!(data["accounts"][0]["connected"], json!(true));
+    let sealed = core
+        .database_for_tests()
+        .read(|c| games::token_ciphertext(c.db, "Carol"))
+        .expect("the token");
+    assert_eq!(sealed.as_deref(), Some("sealed:lip_carol"));
+    core.close().await;
+}
+
 /// One start of the core over `dir`, importing from `legacy`, with the keychain refusing `refuse`
 /// seals: Carol's account and stored login after its first call.
 async fn start(
@@ -247,4 +293,3 @@ async fn a_login_refused_at_every_start_is_given_up() {
     let (carol, sealed) = start(dir.path(), &legacy, 0).await;
     assert_eq!((carol["connected"].clone(), sealed), (json!(false), None));
 }
-

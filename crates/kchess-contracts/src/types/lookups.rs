@@ -260,7 +260,4 @@ pub struct PopularityMonth {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

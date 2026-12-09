@@ -119,4 +119,3 @@ async fn a_bulk_pairing_carries_every_players_login_and_its_games_come_back() {
     let logs = profile.host.logs.lock().unwrap().join("\n");
     assert!(!logs.contains("lip_bob"), "{logs}");
 }
-

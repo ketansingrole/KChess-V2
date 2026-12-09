@@ -1139,26 +1139,4 @@ impl Render for RoundDialog {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    use gpui_kit::AppContext as _;
-    use kchess_contracts::calls;
-    use kchess_contracts::types::{Account, AppData, BroadcastPage, MyBroadcastRound, Reply};
-
-    use crate::WatchPage;
-
-    fn round(tour: String) -> MyBroadcastRound {
-        MyBroadcastRound {
-            tour_id: tour.clone(),
-            tour_name: tour,
-            round_id: "round".into(),
-            round_name: "Round 1".into(),
-            writeable: true,
-            ongoing: false,
-            finished: false,
-            starts_at: None,
-        }
-    }
-
-}
+mod tests {}

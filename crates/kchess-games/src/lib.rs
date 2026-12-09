@@ -38,7 +38,4 @@ pub fn draw_color(choice: &str) -> Result<Color, String> {
 pub use kchess_host::now_ms;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

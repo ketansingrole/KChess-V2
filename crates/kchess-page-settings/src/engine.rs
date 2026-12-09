@@ -576,29 +576,4 @@ impl SettingsPage {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{engine_name, review_text};
-    use kchess_contracts::types::{EngineManaged, EngineStatus, ReviewAuto};
-    use serde_json::json;
-
-    fn queue(status: serde_json::Value) -> kchess_contracts::types::ReviewStatus {
-        serde_json::from_value(status).expect("a review status")
-    }
-
-    fn status(path: &str, bundled: bool) -> EngineStatus {
-        EngineStatus {
-            identity: None,
-            ready: true,
-            path: path.into(),
-            bundled,
-            managed: EngineManaged {
-                installed: true,
-                path: "/managed/stockfish".into(),
-                version: Some("17.1".into()),
-                bytes: 0,
-            },
-            can_download: true,
-        }
-    }
-
-}
+mod tests {}

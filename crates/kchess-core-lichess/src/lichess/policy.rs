@@ -807,5 +807,4 @@ mod tests {
         assert_eq!(Arc::strong_count(&policy), 1, "nothing else keeps it");
         assert!(!lock(&policy.lanes).bulk_active, "the lane is free");
     }
-
 }

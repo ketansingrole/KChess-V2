@@ -191,35 +191,4 @@ async fn run(watching: Watching, wake: Arc<Notify>, asked: Arc<AtomicU64>, serve
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use kchess_contracts::types::UserPresence;
-
-    fn report(rows: &[(&str, Option<&str>)]) -> PresenceReport {
-        PresenceReport {
-            users: rows
-                .iter()
-                .map(|(name, game)| {
-                    (
-                        name.to_string(),
-                        UserPresence {
-                            online: true,
-                            playing: game.is_some(),
-                            signal: None,
-                            playing_id: game.map(str::to_string),
-                        },
-                    )
-                })
-                .collect(),
-            latency_ms: 0,
-        }
-    }
-
-    fn told(started: &[FollowedGameStarted]) -> Vec<(&str, &str)> {
-        started
-            .iter()
-            .map(|game| (game.username.as_str(), game.game_id.as_str()))
-            .collect()
-    }
-
-}
+mod tests {}

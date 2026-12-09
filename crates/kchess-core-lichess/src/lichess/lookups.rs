@@ -1103,7 +1103,4 @@ async fn wait_for(mut receiver: Pending) -> Option<CoreResult<PositionLookup>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

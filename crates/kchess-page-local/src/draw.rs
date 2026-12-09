@@ -533,14 +533,4 @@ fn turn_detail(paused: bool, check: bool) -> Option<&'static str> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{clock_label, faces_active, result_title, turn_detail};
-    use kchess_domain::games::Clock;
-    use kchess_domain::games::local::LocalClock;
-    use shakmaty::Color;
-
-    fn even(minutes: f64, increment: f64) -> LocalClock {
-        LocalClock::even(Clock { minutes, increment })
-    }
-
-}
+mod tests {}

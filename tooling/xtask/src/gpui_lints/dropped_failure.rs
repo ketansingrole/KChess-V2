@@ -243,7 +243,4 @@ impl<'ast> Visit<'ast> for Answers {
 }
 
 #[cfg(test)]
-mod tests {
-    use crate::gpui_lints::tests::lints_of;
-
-}
+mod tests {}

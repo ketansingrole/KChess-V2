@@ -1225,36 +1225,4 @@ fn player_name(index: usize, name: &str, shown: String, palette: &Palette) -> An
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{
-        info_line, moves_placeholder, past_result, past_score, placeholder, points, result_line,
-    };
-    use kchess_contracts::types::{TvPastGame, WatchFrame, WatchPhase};
-    use serde_json::json;
-    use shakmaty::Color;
-
-    /// A frame with what `fields` says over a game's bare frame.
-    fn frame(fields: serde_json::Value) -> WatchFrame {
-        let mut frame = json!({
-            "session": 1, "source": "game", "gameId": "g", "white": { "name": "A" },
-            "black": { "name": "B" }, "orientation": "white", "fen": "8/8/8/8/8/8/8/8 w - - 0 1",
-            "variant": "standard", "finished": false,
-        });
-        for (key, value) in fields.as_object().expect("fields") {
-            frame[key] = value.clone();
-        }
-        serde_json::from_value(frame).expect("a frame")
-    }
-
-    fn past(fields: serde_json::Value) -> TvPastGame {
-        let mut game = json!({
-            "gameId": "g", "white": { "name": "A" }, "black": { "name": "B" },
-            "fen": "8/8/8/8/8/8/8/8 w - - 0 1", "orientation": "white",
-        });
-        for (key, value) in fields.as_object().expect("fields") {
-            game[key] = value.clone();
-        }
-        serde_json::from_value(game).expect("a past game")
-    }
-
-}
+mod tests {}

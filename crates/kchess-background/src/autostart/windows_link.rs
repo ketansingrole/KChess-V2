@@ -77,5 +77,4 @@ fn save(path: &Path, entry: &Entry) -> windows::core::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-}
+mod tests {}

@@ -436,7 +436,4 @@ impl Render for PlayerDialog {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{GameSite, NameGroup, Speed, speed_label, speeds, starting_with, toggle};
-
-}
+mod tests {}

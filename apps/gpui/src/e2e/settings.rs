@@ -5,7 +5,6 @@
 
 use super::Harness;
 use crate::prefs::ViewPreference;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use serde_json::json;
 
 #[gpui_kit::test]
@@ -61,14 +60,6 @@ fn an_earlier_releases_window_and_interface_size_move_into_the_core(
     app.wait_for_app("the earlier release's files to be removed", |_| {
         !profile.join("window-state.json").exists() && !profile.join("interface-zoom.json").exists()
     });
-}
-
-/// The row ⌘K lit on the Settings page, if any.
-fn revealed(app: &mut Harness) -> Option<&'static str> {
-    app.cx.update(|cx| {
-        crate::shell::view::<crate::pages::settings::SettingsPage>(cx)
-            .and_then(|page| page.read(cx).revealed())
-    })
 }
 
 /// What the Electron app left in the profile is listed with its size, and Clean up, once
@@ -128,4 +119,3 @@ fn storage_cleans_up_what_earlier_versions_left(cx: &mut gpui_kit::TestAppContex
     assert!(!profile.join("IndexedDB").exists() && !profile.join("Cookies").exists());
     assert!(profile.join("databases/kept.txt").exists());
 }
-

@@ -10,10 +10,9 @@ use std::time::Duration;
 use fixtures::{Recording, Reply, http_client, serve};
 use kchess_contracts::ErrorKind;
 use kchess_contracts::types::UsageKind;
-use kchess_core_lichess::lichess::client::{Auth, Lane, LichessClient, LichessError, urlencoded};
+use kchess_core_lichess::lichess::client::{Auth, LichessClient};
 use kchess_core_lichess::lichess::policy::Policy;
 use serde_json::Value;
-use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 fn client_for(base: &str, host: Arc<Recording>) -> LichessClient {
@@ -33,17 +32,6 @@ fn client_with_timeout(base: &str, host: Arc<Recording>, timeout: Duration) -> L
 
 fn nobody(client: &LichessClient) -> Auth {
     client.anonymous(UsageKind::Other)
-}
-
-async fn failure_for(status: u16, body: &str) -> kchess_contracts::CoreError {
-    let body = body.to_string();
-    let fixture = serve(move |_| Reply::Json(status, body.clone())).await;
-    let client = client_for(&fixture.base, Arc::new(Recording::default()));
-    client
-        .get("/api/board/game/stream/abc", &nobody(&client))
-        .read_json::<Value>()
-        .await
-        .unwrap_err()
 }
 
 #[tokio::test]
@@ -90,4 +78,3 @@ async fn the_token_is_sent_as_a_bearer_header_and_never_logged() {
             .is_none()
     );
 }
-

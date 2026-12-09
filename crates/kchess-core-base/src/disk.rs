@@ -55,5 +55,4 @@ mod os {
 }
 
 #[cfg(test)]
-mod tests {
-}
+mod tests {}

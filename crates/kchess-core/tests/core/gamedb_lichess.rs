@@ -5,7 +5,6 @@
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use kchess_core::{Config, Core, TestSwitches};
 use serde_json::{Value, json};
@@ -81,16 +80,6 @@ impl Archive {
             "sha256sums.txt".into(),
             format!("{}\n", sums.join("\n")).into_bytes(),
         );
-    }
-
-    /// Streams `month`'s body through the sender this answers, never ending it.
-    fn stream(&self, month: &str) -> mpsc::UnboundedSender<String> {
-        let (send, receive) = mpsc::unbounded_channel();
-        self.streams
-            .lock()
-            .unwrap()
-            .insert(file_name(month), receive);
-        send
     }
 
     async fn serve(&self) -> Fixture {
@@ -239,4 +228,3 @@ async fn a_month_keeps_only_its_strong_games_and_the_next_call_brings_another_mo
     assert_eq!(page["total"], 4);
     core.close().await;
 }
-

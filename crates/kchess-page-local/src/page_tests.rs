@@ -13,24 +13,17 @@ use gpui_kit::Pixels;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use kchess_contracts::calls;
-use kchess_contracts::types::{ClockLayout, Library, LocalMode, SessionDocument, SessionKind};
-use kchess_domain::games::Clock;
-use kchess_domain::games::local::{LocalClock, LocalGame};
-use kchess_domain::games::otb_clock::Side;
-use kchess_domain::variant::{Setup, Variant};
+use kchess_contracts::types::{Library, SessionDocument, SessionKind};
+use kchess_domain::games::local::LocalGame;
 use kchess_ui_board::analysis::{Analysis, AnalysisBoard, Open, Saving, Shown};
 use kchess_ui_board::testing::{PageWindow, Started};
-use kchess_ui_nav::link::Link;
-use kchess_ui_nav::page::PageView as _;
-use shakmaty::Color;
 
-use super::{Action, LocalPage};
+use super::LocalPage;
 
 const MOVE_BOX: &str = "Enter a chess move in SAN or UCI";
 const FEN_FIELD: &str = "Start from a FEN (optional)";
 /// King and pawn against king, White to move: Kd2 is legal here and not from the usual start.
 const ENDGAME: &str = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1";
-const SCHOLARS_MATE: [&str; 7] = ["e4", "e5", "Qh5", "Nc6", "Bc4", "Nf6", "Qxf7#"];
 
 /// What the analysis board was asked to open: each game's moves, from the move shown.
 #[derive(Clone, Default)]
@@ -64,59 +57,6 @@ impl AnalysisBoard for Board {
 struct Local {
     driver: PageWindow<LocalPage>,
     board: Board,
-}
-
-impl std::ops::Deref for Local {
-    type Target = PageWindow<LocalPage>;
-
-    fn deref(&self) -> &Self::Target {
-        &self.driver
-    }
-}
-
-impl std::ops::DerefMut for Local {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.driver
-    }
-}
-
-fn size() -> gpui_kit::Size<Pixels> {
-    gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(1000.))
-}
-
-/// The page shown in a window of `size`, over a scripted core holding no saved game whose saves
-/// succeed; `script` says what else the core answers before the page is made.
-fn open_sized(
-    cx: &mut gpui_kit::TestAppContext,
-    size: gpui_kit::Size<Pixels>,
-    script: impl FnOnce(&kchess_ui_app::scripted::Script),
-) -> Local {
-    let (mut app, core) = Started::scripted(cx);
-    core.answer::<calls::Session>(None)
-        .answer::<calls::SetViewPreference>(())
-        .answer::<calls::SaveSession>(())
-        .answer::<calls::SaveArchivedGame>(())
-        .answer::<calls::RemoveArchivedGame>(())
-        .answer::<calls::PlayedGames>(Vec::new());
-    script(&core);
-    let board = Board::default();
-    let analysis = board.clone();
-    app.with_window(|_, cx| {
-        kchess_ui_app::played::init(&Library::default(), cx);
-        cx.set_global(Analysis(Rc::new(analysis)));
-    });
-    app.cx().run_until_parked();
-    let mut driver = PageWindow::open(app, core, size, LocalPage::new);
-    driver.show();
-    driver.settle();
-    Local { driver, board }
-}
-
-/// `open_sized` in the usual window, once the saved game (none) is read.
-fn open(cx: &mut gpui_kit::TestAppContext) -> Local {
-    let mut page = open_sized(cx, size(), |_| {});
-    assert!(page.read(LocalPage::resumed), "the saved game was read");
-    page
 }
 
 impl Local {
@@ -171,17 +111,6 @@ impl Local {
         assert_eq!(shown[shown.len() - typed.len()..], typed[..]);
     }
 
-    /// A player's clock beside the board, as read out.
-    fn game_clock(&mut self, color: Color) -> String {
-        let face = usize::from(color == Color::Black);
-        self.label(("local-clock", face)).unwrap_or_default()
-    }
-
-    /// The chess clock's face of Player `index`, as read out.
-    fn clock_face(&mut self, index: usize) -> String {
-        self.label(("clock-face", index)).unwrap_or_default()
-    }
-
     /// Let a dialog's entrance or exit end.
     fn after_animations(&mut self) {
         self.wait(Duration::from_secs(1));
@@ -211,20 +140,6 @@ impl Local {
         self.after_animations();
     }
 
-    /// Start the game `setup` with `clock` from the page, as the form does.
-    fn start(&mut self, setup: Setup, clock: Option<LocalClock>) {
-        self.on_page(|page, window, cx| page.replace_game(setup, clock, window, cx));
-    }
-
-    /// As if `by` more passed on the page's own clock, which reads the time of day; then a tick
-    /// of GPUI's clock, which runs the page's timers.
-    fn later_by(&mut self, by: Duration) {
-        self.update(|page, _, _| {
-            page.started = page.started.checked_sub(by).expect("a start this long ago");
-        });
-        self.wait(crate::timer::TICK * 2);
-    }
-
     /// The saves the core was asked for of `kind`'s session.
     fn session_saves(&self, kind: SessionKind) -> usize {
         self.script
@@ -233,14 +148,59 @@ impl Local {
             .filter(|args| args.first().and_then(|arg| arg.as_str()) == Some(kind.as_str()))
             .count()
     }
+}
 
-    fn mode(&mut self) -> LocalMode {
-        self.read_with(|page, cx| page.mode(cx))
+impl std::ops::Deref for Local {
+    type Target = PageWindow<LocalPage>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.driver
     }
 }
 
-fn even(minutes: f64, increment: f64) -> Option<LocalClock> {
-    Some(LocalClock::even(Clock { minutes, increment }))
+impl std::ops::DerefMut for Local {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.driver
+    }
+}
+
+fn size() -> gpui_kit::Size<Pixels> {
+    gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(1000.))
+}
+
+/// The page shown in a window of `size`, over a scripted core holding no saved game whose saves
+/// succeed; `script` says what else the core answers before the page is made.
+fn open_sized(
+    cx: &mut gpui_kit::TestAppContext,
+    size: gpui_kit::Size<Pixels>,
+    script: impl FnOnce(&kchess_ui_app::scripted::Script),
+) -> Local {
+    let (mut app, core) = Started::scripted(cx);
+    core.answer::<calls::Session>(None)
+        .answer::<calls::SetViewPreference>(())
+        .answer::<calls::SaveSession>(())
+        .answer::<calls::SaveArchivedGame>(())
+        .answer::<calls::RemoveArchivedGame>(())
+        .answer::<calls::PlayedGames>(Vec::new());
+    script(&core);
+    let board = Board::default();
+    let analysis = board.clone();
+    app.with_window(|_, cx| {
+        kchess_ui_app::played::init(&Library::default(), cx);
+        cx.set_global(Analysis(Rc::new(analysis)));
+    });
+    app.cx().run_until_parked();
+    let mut driver = PageWindow::open(app, core, size, LocalPage::new);
+    driver.show();
+    driver.settle();
+    Local { driver, board }
+}
+
+/// `open_sized` in the usual window, once the saved game (none) is read.
+fn open(cx: &mut gpui_kit::TestAppContext) -> Local {
+    let mut page = open_sized(cx, size(), |_| {});
+    assert!(page.read(LocalPage::resumed), "the saved game was read");
+    page
 }
 
 /// The players take turns at one board, by the pointer, by dragging and by typing; the board
@@ -412,51 +372,6 @@ fn a_saved_game_that_could_not_be_read_is_kept(cx: &mut gpui_kit::TestAppContext
         page.session_saves(SessionKind::Local) > 0,
         "the new game is saved"
     );
-}
-
-impl Local {
-    /// The clips played from now on, as a test hears them.
-    fn hear_sounds(&mut self) {
-        self.app
-            .cx()
-            .update(|cx| cx.set_global(crate::sound::Played::default()));
-    }
-
-    /// The clips played since `hear_sounds`.
-    fn sounds(&mut self) -> Vec<crate::sound::Sound> {
-        self.app
-            .cx()
-            .update(|cx| cx.global::<crate::sound::Played>().0.clone())
-    }
-}
-
-/// The Opera Game: 33 moves, more than the move list has room for.
-const OPERA: &str = "e2e4 e7e5 g1f3 d7d6 d2d4 c8g4 d4e5 g4f3 d1f3 d6e5 f1c4 g8f6 f3b3 d8e7 b1c3 c7c6 \
-                     c1g5 b7b5 c3b5 c6b5 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 \
-                     d7b8 d1d8";
-
-impl Local {
-    /// Whether the move list shows the move at `index` whole, inside its visible bounds.
-    fn move_in_view(&mut self, index: usize) -> bool {
-        self.drawn(|window, _| {
-            let (Some(list), Some(cell)) = (
-                window.try_find("local-moves"),
-                window.try_find(("move", index)),
-            ) else {
-                return false;
-            };
-            let (list, cell) = (list.bounds(), cell.bounds());
-            list.top() <= cell.top() && cell.bottom() <= list.bottom()
-        })
-    }
-
-    /// Play `uci` as the players would, and let the list follow it.
-    fn play(&mut self, uci: &str) {
-        self.update(|page, _, cx| page.play(uci, cx));
-        self.settle();
-        // Scrolling into view takes the frame after the one that laid the move out.
-        self.drawn(|_, _| ());
-    }
 }
 
 /// A saved game holding a move the rules refuse goes on from the last legal move. The moves from

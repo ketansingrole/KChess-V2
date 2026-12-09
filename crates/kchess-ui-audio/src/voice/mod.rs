@@ -794,20 +794,9 @@ pub(crate) fn amend(entry: Entry, update: VoiceUpdate, cx: &App) {
 
 #[cfg(test)]
 mod tests {
-    use super::{ErrorKind, handle, heard_of, model, progress_of};
-    use kchess_contracts::CoreError;
-    use serde_json::json;
+    use super::{heard_of, model};
 
-    /// Voice as the app starts it, over a core of the test's own.
-    fn started(cx: &mut gpui_kit::TestAppContext) -> kchess_ui_app::tests::TestCore {
-        cx.update(|cx| {
-            gpui_kit::init(cx);
-            let core = kchess_ui_app::tests::start_core(cx);
-            kchess_ui_app::settings::init_for_tests(cx);
-            super::init(cx);
-            core
-        })
-    }
+    use serde_json::json;
 
     fn utterance(value: serde_json::Value) -> model::Utterance {
         serde_json::from_value(value).expect("an utterance")
@@ -835,5 +824,4 @@ mod tests {
         assert!(noise.text.is_empty() && noise.unclear);
         assert!(heard_of(&utterance(json!({ "text": " ", "words": [] }))).is_none());
     }
-
 }

@@ -557,8 +557,4 @@ fn stop_engine(cx: &mut App) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Rating, from_square, glyph_after};
-    use shakmaty::Square;
-
-}
+mod tests {}

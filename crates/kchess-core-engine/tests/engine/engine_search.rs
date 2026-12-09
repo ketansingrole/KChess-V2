@@ -4,14 +4,12 @@
 
 use crate::support;
 
-use std::future::Future;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
-use kchess_core_engine::engine::search::{RandomSource, SUPERSEDED, Search};
+use kchess_core_engine::engine::search::Search;
 use serde_json::json;
-use support::{context, fake_path, host, log_path, received, scheduler, wait_until};
+use support::{context, fake_path, host, log_path, received, scheduler};
 
 fn search_with(mode: &str, battery: bool, log: &Path) -> (Search, Arc<support::Recording>) {
     let host = host();
@@ -100,13 +98,3 @@ async fn trusted_engine_paths_are_forgotten_on_reset() {
     search.reset_engine();
     assert!(!search.is_trusted_engine_path(path));
 }
-
-/// `human_move` with the scripted `human` engine, whose five lines are two good moves, a fair
-/// one, a pawn's mistake and one that lets the opponent mate, and a random source fixed at `roll`.
-fn human_search(roll: f64, log: &Path) -> Search {
-    let host = host();
-    let ctx = context(&host, scheduler(4, false), "human", log);
-    let random: RandomSource = Arc::new(move || roll);
-    Search::with_random(ctx, random)
-}
-

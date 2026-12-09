@@ -154,39 +154,6 @@ fn unwrap_free_roots(metadata: &serde_json::Value) -> Vec<String> {
     roots
 }
 
-/// The attribute every crate's root but the hack's holds (`long_function_roots`): a
-/// function over `too-many-lines-threshold` (`clippy.toml`) lines of code fails the clippy runs,
-/// outside tests.
-#[cfg(test)]
-const WARN_LONG: &str = "#![cfg_attr(not(test), warn(clippy::too_many_lines))]";
-
-/// The roots held to `WARN_LONG`: each member's library and each program of the app, the shipped
-/// programs and xtask, the headless core's and the app's UI crates, pages and libraries alike, and
-/// the stand-in Lichess. Only the hack, which holds no code, leaves the lint off.
-#[cfg(test)]
-fn long_function_roots(metadata: &serde_json::Value) -> Vec<String> {
-    let repo = Path::new(metadata["workspace_root"].as_str().unwrap_or_default());
-    let mut roots = Vec::new();
-    for package in metadata["packages"].as_array().into_iter().flatten() {
-        let name = package["name"].as_str().unwrap_or_default();
-        let role = members::role(name);
-        if role == members::Role::Hack {
-            continue;
-        }
-        let program =
-            matches!(role, members::Role::Program | members::Role::App) || name == "xtask";
-        for target in package["targets"].as_array().into_iter().flatten() {
-            let kind = target["kind"][0].as_str().unwrap_or_default();
-            if kind == "lib" || (kind == "bin" && program) {
-                let path = Path::new(target["src_path"].as_str().unwrap_or_default());
-                let relative = path.strip_prefix(repo).unwrap_or(path);
-                roots.push(relative.to_string_lossy().replace('\\', "/"));
-            }
-        }
-    }
-    roots
-}
-
 /// Whether cargo-nextest is installed (CI installs it). It runs every test in its own process and
 /// every test binary at once, where `cargo test` runs one binary at a time (2026-11-06: the core's
 /// tests in 7 s against 19 s); `.config/nextest.toml` holds its profiles.
@@ -1509,46 +1476,4 @@ mod tests {
         assert_eq!(floored, ui);
         assert!(WORKSPACE.crate_floors.is_empty());
     }
-
-    /// A scratch repository with xtask's packaging sources: `package/` names a module by path,
-    /// in a list, the package itself and a type that is no module.
-    fn scratch_repository() -> tempfile::TempDir {
-        let dir = tempfile::tempdir().unwrap();
-        let src = dir.path().join("tooling/xtask/src");
-        std::fs::create_dir_all(src.join("package")).unwrap();
-        let write = |path: &str, text: &str| std::fs::write(src.join(path), text).unwrap();
-        write(
-            "package/mod.rs",
-            "use crate::package::mac;\nuse crate::{util::run, Result};\nfn f() { crate::helper::go() }\n",
-        );
-        write("deltas.rs", "use crate::sums;\n");
-        write("util.rs", "use crate::Result;\n");
-        write("helper.rs", "use crate::util;\n");
-        write("sums.rs", "\n");
-        write("unrelated.rs", "\n");
-        dir
-    }
-
-    fn git_in(dir: &Path, args: &[&str]) -> String {
-        crate::util::git(dir, args, &[0]).unwrap()
-    }
-
-    fn commit(dir: &Path, message: &str) {
-        git_in(dir, &["add", "-A"]);
-        git_in(
-            dir,
-            &[
-                "-c",
-                "user.name=t",
-                "-c",
-                "user.email=t@t",
-                "-c",
-                "commit.gpgsign=false",
-                "commit",
-                "-qm",
-                message,
-            ],
-        );
-    }
-
 }

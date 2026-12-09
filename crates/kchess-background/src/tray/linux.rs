@@ -155,6 +155,4 @@ impl Drop for Tray {
 }
 
 #[cfg(test)]
-mod tests {
-
-}
+mod tests {}

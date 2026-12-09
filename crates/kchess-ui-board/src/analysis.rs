@@ -283,20 +283,4 @@ pub fn save_study(window: &mut Window, cx: &mut App) -> Option<Saving> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::testing::{Opened, RecordingBoard};
-
-    struct Blank;
-
-    impl gpui_kit::Render for Blank {
-        fn render(
-            &mut self,
-            _: &mut Window,
-            _: &mut gpui_kit::Context<Self>,
-        ) -> impl gpui_kit::IntoElement {
-            gpui_kit::div()
-        }
-    }
-
-}
+mod tests {}

@@ -11,7 +11,4 @@ pub fn client() -> reqwest::ClientBuilder {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-}
+mod tests {}

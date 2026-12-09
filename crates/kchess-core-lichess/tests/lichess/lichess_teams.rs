@@ -8,24 +8,15 @@ use crate::fixtures;
 use std::sync::Arc;
 use std::time::Duration;
 
-use fixtures::{
-    MemoryStore, MemoryTokens, Recording, Reply, capabilities_for, form_fields, http_client,
-    ndjson, serve,
-};
+use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, capabilities_for, http_client, serve};
 use kchess_contracts::types::UsageKind;
 use kchess_core_base::host::Host;
-use kchess_core_lichess::lichess::accounts::{Lichess, LichessStore, Reply as Outcome};
+use kchess_core_lichess::lichess::accounts::{Lichess, LichessStore};
 use kchess_core_lichess::lichess::client::{LichessClient, TokenSource};
 use kchess_core_lichess::lichess::policy::Policy;
-use kchess_core_lichess::lichess::teams::{
-    answer_team_request, join_team, kick_team_member, leave_team, message_team, search_teams, team,
-    team_members, team_requests, team_tournaments, team_updates, teams_of,
-};
+use kchess_core_lichess::lichess::teams::teams_of;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
-
-/// A write as Lichess saw it: method, path and form fields.
-type Sent = (String, String, Vec<(String, String)>);
 
 fn lichess(base: &str, host: &Arc<Recording>, tokens: Arc<MemoryTokens>) -> Lichess {
     let policy = Policy::with_timeout(
@@ -64,19 +55,6 @@ fn club() -> Value {
     })
 }
 
-fn paginator(results: Value, page: u32, pages: u32, total: u64) -> String {
-    json!({
-        "currentPage": page,
-        "maxPerPage": 15,
-        "currentPageResults": results,
-        "previousPage": null,
-        "nextPage": null,
-        "nbResults": total,
-        "nbPages": pages,
-    })
-    .to_string()
-}
-
 /// A player's teams are read with their own login, each with its leaders; an entry that is not a
 /// team is left out.
 #[tokio::test]
@@ -102,17 +80,3 @@ async fn reads_a_players_teams_with_their_login() {
     let asked = &fixture.to("/api/team/of/Alice")[0];
     assert_eq!(asked.header("Authorization"), Some("Bearer Alice-token"));
 }
-
-fn update(id: &str, team: &str, text: &str) -> Value {
-    json!({
-        "msg": {
-            "id": id,
-            "team": { "id": team, "name": "The Club" },
-            "text": text,
-            "sender": { "name": "Founder", "id": "founder" },
-            "date": 1_793_024_034_576i64,
-        },
-        "seen": false,
-    })
-}
-

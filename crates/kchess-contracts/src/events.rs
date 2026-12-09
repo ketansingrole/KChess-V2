@@ -171,10 +171,8 @@ impl CoreEvent {
 
 #[cfg(test)]
 mod tests {
-    use super::{CoreEvent, ServerEvent};
+    use super::CoreEvent;
     use crate::types::*;
-    use kchess_domain::color::Color;
-    use serde_json::json;
 
     fn analysis(done: bool) -> CoreEvent {
         CoreEvent::Analysis(AnalysisUpdate {
@@ -200,28 +198,6 @@ mod tests {
             total: None,
             message: None,
         })
-    }
-
-    /// `event` crosses as `expected`, and reading those bytes back gives the event again.
-    fn crosses_as(event: CoreEvent, expected: &str) {
-        let name = event.name();
-        let payload = event.clone().into_payload().unwrap();
-        assert_eq!(serde_json::to_string(&payload).unwrap(), sorted(expected));
-        assert_eq!(CoreEvent::from_wire(name, payload), Some(event));
-    }
-
-    /// The JSON text with its keys in the order a `Value` keeps them.
-    fn sorted(text: &str) -> String {
-        let value: serde_json::Value = serde_json::from_str(text).unwrap();
-        serde_json::to_string(&value).unwrap()
-    }
-
-    fn player(name: &str, title: Option<&str>, rating: Option<f64>) -> WatchPlayer {
-        WatchPlayer {
-            name: name.into(),
-            title: title.map(Into::into),
-            rating,
-        }
     }
 
     #[test]
