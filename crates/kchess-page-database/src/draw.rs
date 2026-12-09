@@ -12,7 +12,7 @@ use crate::theme::Palette;
 use crate::widgets::{self, Choice, Pill};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::select::{Select, SelectState};
 use gpui_kit::component::{Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -127,6 +127,7 @@ impl DatabasePage {
                 let chosen = game.clone();
                 let label = game_db_list::label(game);
                 let menu = self.games_menu(Chosen::Game(game.id), 1, Some(game.clone()), cx);
+                let context = menu.clone();
                 let actions = Button::new(("database-game-actions", index))
                     .ghost()
                     .small()
@@ -137,14 +138,18 @@ impl DatabasePage {
                     .dropdown_menu_with_anchor(Anchor::TopRight, move |popup, _, _| {
                         menu.build(popup)
                     });
-                game_db_list::row(
-                    ("database-game", index),
-                    game,
-                    narrow,
-                    Some(actions.into_any_element()),
-                    cx.listener(move |this, _, window, cx| this.open_game(&chosen, window, cx)),
-                    palette,
-                )
+                div()
+                    .id(("database-game-menu", index))
+                    .child(game_db_list::row(
+                        ("database-game", index),
+                        game,
+                        narrow,
+                        Some(actions.into_any_element()),
+                        cx.listener(move |this, _, window, cx| this.open_game(&chosen, window, cx)),
+                        palette,
+                    ))
+                    .context_menu(move |popup, _, _| context.build(popup))
+                    .into_any_element()
             })
             .collect();
         v_flex()

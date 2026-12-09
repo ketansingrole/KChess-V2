@@ -599,6 +599,10 @@ impl ChessBoard {
         }
     }
 
+    fn dragging(&self) -> bool {
+        self.drag.as_ref().is_some_and(|drag| drag.moved)
+    }
+
     /// The dragged piece, under the pointer and over everything else.
     fn render_held(&self, set: &str, origin: Point<Pixels>, side: Pixels) -> Option<AnyElement> {
         self.drag
@@ -613,7 +617,7 @@ impl ChessBoard {
                         .left(drag.position.x - origin.x - side / 2.)
                         .top(drag.position.y - origin.y - side / 2.)
                         .size(side)
-                        .cursor(CursorStyle::PointingHand),
+                        .cursor(CursorStyle::ClosedHand),
                 )
                 .with_priority(1)
             })
@@ -873,8 +877,9 @@ impl Render for ChessBoard {
             .cursor(match self.state.edit {
                 Some(EditTool::Place(_) | EditTool::Trash) => CursorStyle::Crosshair,
                 Some(EditTool::Pointer) => CursorStyle::PointingHand,
+                None if self.dragging() => CursorStyle::ClosedHand,
                 // A board the player can move on, or premove on, takes the pointing hand, as
-                // Chessground's `manipulable` board does, during a drag too.
+                // Chessground's `manipulable` board does.
                 None if self.interactive() => CursorStyle::PointingHand,
                 None => CursorStyle::Arrow,
             })
