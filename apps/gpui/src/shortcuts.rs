@@ -69,6 +69,7 @@ pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>
                     "Take back, against the computer or over the board",
                     keys(&Undo),
                 ),
+                ("Switch sides against the computer", "S".to_string()),
                 ("Zen mode", keys(&ToggleZen)),
                 ("Game sounds off / on", keys(&ToggleSound)),
                 (
@@ -109,7 +110,23 @@ pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>
             "Chess clock",
             rows(crate::pages::local::CLOCK_KEYS).collect(),
         ),
+        editor_keys(),
     ]
+}
+
+fn editor_keys() -> (&'static str, Vec<(&'static str, String)>) {
+    (
+        "Board editor",
+        vec![
+            (
+                "White's king, queen, rook, bishop, knight or pawn",
+                "K Q R B N P".to_string(),
+            ),
+            ("Black's", "⇧K … ⇧P".to_string()),
+            ("Eraser", "X".to_string()),
+            ("Pointer", "Esc".to_string()),
+        ],
+    )
 }
 
 /// Open the list over the window.

@@ -274,7 +274,7 @@ impl SettingsPage {
             this.update(cx, |this, cx| {
                 this.exporting = false;
                 this.diagnostics_note = match saved {
-                    Some(Ok(())) => Some("Diagnostics exported".into()),
+                    Some(Ok(_)) => Some("Diagnostics exported".into()),
                     Some(Err(cause)) => {
                         crate::log::write(
                             kchess_contracts::Level::Warn,

@@ -471,6 +471,7 @@ impl Render for EditorPage {
         div()
             .size_full()
             .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::tool_key))
             .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))
             .on_action(cx.listener(|this, _: &Redo, _, cx| this.redo(cx)))
             .takes_keys(&self.focus)

@@ -154,6 +154,12 @@ impl AnalysisPage {
         self.changed(cx);
     }
 
+    pub(super) fn promote_one_level(&mut self, cx: &mut Context<Self>) {
+        let path = self.path.clone();
+        self.root.promote_one_level(&path);
+        self.changed(cx);
+    }
+
     pub(super) fn promote(&mut self, cx: &mut Context<Self>) {
         let path = self.path.clone();
         self.root.promote(&path);

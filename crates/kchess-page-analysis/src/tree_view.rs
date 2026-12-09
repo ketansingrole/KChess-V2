@@ -53,6 +53,7 @@ pub(super) fn move_menu(
     };
     let (promote_at, delete_at, line_at, fen) =
         (at.clone(), at.clone(), at.clone(), state.fen.clone());
+    let up_at = at.clone();
     menu.item(
         PopupMenuItem::new(if state.commented {
             "Edit comment"
@@ -73,6 +74,15 @@ pub(super) fn move_menu(
             .on_click(act(Box::new(move |page, _, cx| {
                 page.path = promote_at.clone();
                 page.promote(cx)
+            }))),
+    )
+    .item(
+        PopupMenuItem::new("Promote variation")
+            .icon(icon("chevron-up"))
+            .disabled(state.mainline)
+            .on_click(act(Box::new(move |page, _, cx| {
+                page.path = up_at.clone();
+                page.promote_one_level(cx)
             }))),
     )
     .item(

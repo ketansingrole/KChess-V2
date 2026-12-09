@@ -639,7 +639,9 @@ fn an_open_game_is_saved_as_pgn(cx: &mut gpui_kit::TestAppContext) {
     let saved = std::fs::read_to_string(folder.path().join("won.pgn")).expect("the file");
     assert!(saved.contains("[Black \"Stockfish 5\"]"), "{saved}");
     assert!(saved.contains("[TimeControl \"300+3\"]"), "{saved}");
-    assert_eq!(page.message().as_deref(), Some("Saved the PGN"));
+    assert_eq!(page.message(), None, "a notice says so");
+    page.after_animations();
+    assert!(page.shows("show-in-folder"));
 
     let nowhere = folder.path().join("missing").join("won.pgn");
     page.click("export-open");
@@ -681,14 +683,14 @@ fn the_games_listed_are_saved_as_one_pgn(cx: &mut gpui_kit::TestAppContext) {
         2
     );
     assert!(!saved.contains("Top"), "the clock session is left out");
-    assert_eq!(page.message().as_deref(), Some("Saved 2 games"));
+    assert_eq!(page.message(), None, "a notice says so");
 
     // Only the clock session left: nothing to export, and Export says so. It once stayed
     // enabled and did nothing.
     page.remove_played(&["ann", "cy"]);
     assert_eq!(page.listed(), ["Top vs Bottom"]);
     assert!(!page.enabled("history-export-all"));
-    page.on_page(|page, _, cx| page.export_shown(cx));
+    page.on_page(|page, window, cx| page.export_shown(window, cx));
     assert!(
         !page.app.cx().did_prompt_for_new_path(),
         "nothing to save, nowhere asked"
@@ -757,7 +759,7 @@ fn a_clock_session_copies_its_summary(cx: &mut gpui_kit::TestAppContext) {
         copied,
         "Top / Bottom\nAbandoned\nBottom: 3 moves\nTime control: 300+3"
     );
-    assert_eq!(page.message().as_deref(), Some("Clock summary copied"));
+    assert_eq!(page.message(), None, "a notice says so, not the page");
 }
 
 /// A game's menu deletes it at once, and the notice's Undo puts it back where it was; each is

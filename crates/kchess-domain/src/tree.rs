@@ -709,6 +709,23 @@ impl TreeNode {
         plan.parent_path
     }
 
+    pub fn promote_one_level(&mut self, path: &str) {
+        let moves = moves_of(path);
+        let Some((depth, from)) = analysis_tree::promote_plan(&self.indices_along(path))
+            .last()
+            .copied()
+        else {
+            return;
+        };
+        let from = from as usize;
+        let holder = self.node_at_mut(&path_of(&moves[..depth.min(moves.len())]));
+        if from < holder.children.len() {
+            let child = holder.children.remove(from);
+            holder.children.insert(0, child);
+            continues_line(&mut holder.children);
+        }
+    }
+
     /// Make the line through `path` the main line at every branch on the way.
     pub fn promote(&mut self, path: &str) {
         let moves = moves_of(path);
@@ -890,6 +907,22 @@ mod tests {
         assert_eq!(nf3.len(), 1);
         assert_eq!(nf3[0].children.len(), 1);
         assert_eq!(nf3[0].children[0].children[0].uci, "f1b5");
+    }
+
+    #[test]
+    fn a_variation_is_promoted_one_level_at_a_time() {
+        let mut tree = TreeNode::from_pgn("1. e4 e5 (1... c5 2. Nf3 (2. Nc3) d6) *").unwrap();
+        let first = |node: &TreeNode| node.children[0].uci.clone();
+        tree.promote_one_level("e2e4 c7c5 b1c3");
+        let e4 = &tree.children[0];
+        assert_eq!(first(e4), "e7e5", "only the deepest branch moved");
+        assert_eq!(first(&e4.children[1]), "b1c3");
+        tree.promote_one_level("e2e4 c7c5 b1c3");
+        assert_eq!(first(&tree.children[0]), "c7c5");
+        assert_eq!(first(&tree.children[0].children[0]), "b1c3");
+        let before = tree.clone();
+        tree.promote_one_level("e2e4 c7c5 b1c3");
+        assert_eq!(tree, before, "the main line stays as it is");
     }
 
     /// A promoted variation's opening note stays on its move when the chapter is saved and read

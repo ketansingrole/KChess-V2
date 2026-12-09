@@ -302,6 +302,12 @@ fn edit_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState
             .on_click(page_action(page, |page, _, cx| page.promote(cx))),
     )
     .item(
+        PopupMenuItem::new("Promote variation")
+            .icon(icon("chevron-up"))
+            .disabled(!state.on_variation)
+            .on_click(page_action(page, |page, _, cx| page.promote_one_level(cx))),
+    )
+    .item(
         PopupMenuItem::new("Delete from here")
             .icon(icon("scissors"))
             .disabled(state.at_start)
