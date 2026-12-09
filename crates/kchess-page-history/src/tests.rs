@@ -447,6 +447,23 @@ fn board_games_filter_by_colour_and_clock_sessions_do_not_open(cx: &mut gpui_kit
     assert_eq!(page.listed().len(), 5);
 }
 
+/// The tab and filter chosen are kept for the next time the page opens; another tab forgets the
+/// filter, which belonged to the one before.
+#[gpui_kit::test]
+fn the_tab_and_filter_are_kept(cx: &mut gpui_kit::TestAppContext) {
+    let mut games = board_games();
+    games.extend(computer_games());
+    let mut page = open(cx, games, Vec::new(), Vec::new());
+    page.click_label("Over the board");
+    page.click(("history-filter", 1usize));
+    let kept = |page: &mut History| {
+        page.read_with(|_, cx| (Source::kept(cx), Filter::kept(Source::Board, cx)))
+    };
+    assert_eq!(kept(&mut page), (Some(Source::Board), Some(Filter::White)));
+    page.click_label("Computer");
+    assert_eq!(kept(&mut page), (Some(Source::Computer), None));
+}
+
 /// The search finds games by opponent or by opening; one that finds nothing offers every game
 /// back, which clears the search and the filter.
 #[gpui_kit::test]

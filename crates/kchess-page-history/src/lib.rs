@@ -74,6 +74,24 @@ enum Source {
     Imported,
 }
 
+impl Source {
+    const ALL: [Source; 5] = [
+        Source::Computer,
+        Source::Board,
+        Source::Lichess,
+        Source::Bookmarks,
+        Source::Imported,
+    ];
+
+    /// The tab chosen last, as `history_source` keeps it by name.
+    fn kept(cx: &App) -> Option<Source> {
+        let name = kchess_ui_app::prefs::get(cx).history_source.clone()?;
+        Source::ALL
+            .into_iter()
+            .find(|source| format!("{source:?}") == name)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Filter {
     All,
@@ -86,6 +104,16 @@ enum Filter {
 }
 
 impl Filter {
+    /// The filter chosen last on `source`'s tab, when that tab offers it.
+    fn kept(source: Source, cx: &App) -> Option<Filter> {
+        let name = kchess_ui_app::prefs::get(cx).history_filter.clone()?;
+        filters(source)
+            .into_iter()
+            .map(|(filter, _)| filter)
+            .find(|filter| format!("{filter:?}") == name)
+    }
+
+
     /// Whether a game of `outcome` is listed under the filter.
     fn shows(self, outcome: &str) -> bool {
         self == Filter::All || filter_of(outcome) == Some(self)
@@ -354,7 +382,7 @@ impl HistoryPage {
                 cx.notify();
             },
         ));
-        let page = HistoryPage {
+        let mut page = HistoryPage {
             source: Source::Computer,
             filter: Filter::All,
             page: 0,
@@ -374,6 +402,17 @@ impl HistoryPage {
             _subscriptions: subscriptions,
         };
         page.sync_account_choices(window, cx);
+        // The tab and filter left last time; a Lichess tab only while an account is connected.
+        let connected = !crate::accounts::handle(cx).read(cx).connected().is_empty();
+        if let Some(source) = Source::kept(cx).filter(|source| {
+            *source != Source::Computer
+                && (connected || !matches!(source, Source::Bookmarks | Source::Imported))
+        }) {
+            page.choose_source(source, cx);
+        }
+        if let Some(filter) = Filter::kept(page.source, cx) {
+            page.filter = filter;
+        }
         page
     }
 
@@ -547,6 +586,11 @@ impl HistoryPage {
     fn choose_source(&mut self, source: Source, cx: &mut Context<Self>) {
         self.source = source;
         self.filter = Filter::All;
+        kchess_ui_app::prefs::set(
+            cx,
+            kchess_ui_app::prefs::ViewPreference::HistorySource(Some(format!("{source:?}"))),
+        );
+        kchess_ui_app::prefs::set(cx, kchess_ui_app::prefs::ViewPreference::HistoryFilter(None));
         self.page = 0;
         self.open = None;
         self.redo = None;
@@ -572,6 +616,10 @@ impl HistoryPage {
 
     fn choose_filter(&mut self, filter: Filter, cx: &mut Context<Self>) {
         self.filter = filter;
+        kchess_ui_app::prefs::set(
+            cx,
+            kchess_ui_app::prefs::ViewPreference::HistoryFilter(Some(format!("{filter:?}"))),
+        );
         self.page = 0;
         cx.notify();
     }

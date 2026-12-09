@@ -174,6 +174,9 @@ view_preferences! {
     /// The opening an opening page asked for puzzles of.
     puzzle_opening PuzzleOpening: PuzzleOpening = "kchess:puzzle-opening";
     puzzle_history_filter PuzzleHistoryFilter: String = "kchess:puzzle-history-filter";
+    /// Your games' tab (`Computer`, `Lichess`…) and its filter (`Win`…), by name.
+    history_source HistorySource: String = "kchess:history-source";
+    history_filter HistoryFilter: String = "kchess:history-filter";
     puzzle_history_unsolved PuzzleHistoryUnsolved: bool = "kchess:puzzle-history-unsolved";
     puzzle_dashboard_days PuzzleDashboardDays: u32 = "kchess:puzzle-dashboard-days";
 

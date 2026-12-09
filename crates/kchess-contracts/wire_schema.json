@@ -19387,6 +19387,44 @@
           "properties": {
             "key": {
               "type": "string",
+              "const": "kchess:history-source"
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "key",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "const": "kchess:history-filter"
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "key",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
               "const": "kchess:puzzle-history-unsolved"
             },
             "value": {
@@ -20344,6 +20382,18 @@
           ]
         },
         "kchess:puzzle-history-filter": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kchess:history-source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kchess:history-filter": {
           "type": [
             "string",
             "null"
@@ -23374,6 +23424,18 @@
             ]
           },
           "kchess:puzzle-history-filter": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kchess:history-source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kchess:history-filter": {
             "type": [
               "string",
               "null"
