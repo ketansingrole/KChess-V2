@@ -86,12 +86,14 @@ fn a_missed_notification_waits_under_the_bell(cx: &mut gpui_kit::TestAppContext)
     app.find("notifications-unread");
     app.click("notifications-button");
     app.click("notifications-clear");
-    // It asks first: they cannot be brought back.
+    // It asks first, as they cannot be brought back; the question closes the panel.
     app.click("ok");
-    app.find("notifications-empty");
-    assert!(!app.shows("notifications-clear"));
     wait_for_entries(&mut app, 0);
     app.wait_gone("notifications-unread");
+    app.wait_gone("notifications-panel");
+    app.click("notifications-button");
+    app.find("notifications-empty");
+    assert!(!app.shows("notifications-clear"));
 }
 
 /// An alert shown inside the window in front is kept as seen: the bell lights only for what

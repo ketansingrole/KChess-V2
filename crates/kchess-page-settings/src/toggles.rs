@@ -209,7 +209,7 @@ pub static TOGGLES: [Toggle; 35] = [
             label: Some("Sound"),
             icon: "volume-2",
             keywords: "mute audio",
-            page_key: Some(|cx| kchess_ui::keys::keys(&kchess_ui_board::ToggleSound, cx)),
+            page_key: None,
         }),
     },
     Toggle {

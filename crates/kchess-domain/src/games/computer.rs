@@ -1129,7 +1129,10 @@ mod tests {
         game.takeback(&host(1.));
         game.takeback(&host(2.));
         assert_eq!(game.moves(), [] as [&str; 0]);
-        assert_eq!(game.redo(&host(3.)), [Effect::ComputerTurn]);
+        assert_eq!(
+            game.redo(&host(3.)),
+            [Effect::StopEngine, Effect::ComputerTurn]
+        );
         assert_eq!(game.moves(), ["e2e4", "e7e5"]);
         game.redo(&host(4.));
         assert_eq!(game.moves(), ["e2e4", "e7e5", "g1f3", "b8c6"]);
