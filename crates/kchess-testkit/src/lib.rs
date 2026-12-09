@@ -11,6 +11,7 @@ use kchess_hack as _;
 pub mod build;
 pub mod memory;
 pub mod random;
+pub mod rules_corpus;
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};

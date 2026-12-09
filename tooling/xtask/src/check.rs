@@ -1611,7 +1611,7 @@ checksum = "aa"
                 Selection::Packages(all(&["kchess-gpui"])),
             ),
             (
-                &["crates/kchess-domain/tests/fixtures/rules-corpus.jsonl.gz"],
+                &["crates/kchess-testkit/fixtures/rules-corpus.jsonl.gz"],
                 Selection::Packages(domain),
             ),
             (

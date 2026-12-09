@@ -144,7 +144,8 @@ typed functions the core, the games, the app and the CLI call directly. `tests/r
 pins their answers through its own name-to-function table (`tests/corpus/`). The pure readers
 of what Lichess and Chess.com send, each called by one service crate, are `crates/kchess-readers`:
 not rules, and not in their services' crates, so that `fuzz/` runs them and their recorded corpus
-cases are checked (`kchess-readers/tests/rules_corpus.rs`) without the core's network stack. What
+cases are checked (`kchess-readers/tests/rules_corpus.rs`) without the core's network stack. Both
+tests read the corpus and digest answers through one reader, `kchess_testkit::rules_corpus`. What
 a service shows or sends (the sign-in page) is that service's.
 
 The app holds positions as FEN strings answered by the rules, keeps view preferences in the core
