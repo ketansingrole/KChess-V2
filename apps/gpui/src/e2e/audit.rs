@@ -143,7 +143,7 @@ fn a_voice_error_is_read_in_full_under_the_board(cx: &mut gpui_kit::TestAppConte
     app.wait_for("the voice error", |window, _| {
         line = window.elements().into_iter().find(|element| {
             element.role() == Some(Role::Status)
-                && element.label().is_some_and(|label| label.contains("voice"))
+                && element.label().is_some_and(|label| label.to_lowercase().contains("voice"))
         });
         window.try_find_by_label("Try again").is_some() && line.is_some()
     });

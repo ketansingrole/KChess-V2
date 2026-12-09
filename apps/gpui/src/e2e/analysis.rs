@@ -1317,7 +1317,7 @@ fn a_dropped_pgn_file_opens_on_the_analysis_board(cx: &mut gpui_kit::TestAppCont
     assert!(!app.shows("import-run"));
     // The board now holds unsaved moves: another file asks before replacing them.
     let _file = drop_file(&mut app, "other.PGN", "1. d4 d5 *");
-    app.click("ok");
+    app.click("replace-analysis-discard");
     app.settle();
     app.find("tree-d2d4 d7d5");
     assert!(!app.shows("tree-e2e4"));

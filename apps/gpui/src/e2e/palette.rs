@@ -308,7 +308,7 @@ fn a_pasted_position_or_game_link_opens_from_quick_pick(cx: &mut gpui_kit::TestA
     app.press("enter");
     wait_until_closed(&mut app);
     // The board held unsaved moves, so it asks first.
-    app.click("ok");
+    app.click("replace-analysis-discard");
     app.find("tree-e2e4 e7e5 g1f3 b8c6 f1b5 a7a6");
     assert_eq!(app.find("tree-e2e4 e7e5").selected(), Some(true));
 
@@ -326,7 +326,7 @@ fn a_pasted_position_or_game_link_opens_from_quick_pick(cx: &mut gpui_kit::TestA
     wait_for_first(&mut app, "Analyse these moves");
     app.press("enter");
     wait_until_closed(&mut app);
-    app.click("ok");
+    app.click("replace-analysis-discard");
     assert_eq!(app.find("tree-d2d4 d7d5 c2c4").selected(), Some(true));
 }
 
@@ -814,7 +814,7 @@ fn a_watched_game_is_analysed_from_its_button_and_quick_pick(cx: &mut gpui_kit::
     app.press("enter");
     wait_until_closed(&mut app);
     // The first game is still on the analysis board, unsaved.
-    app.click("ok");
+    app.click("replace-analysis-discard");
     app.wait_for_page(Page::Analysis);
     app.find("tree-e2e4 c7c5");
 }

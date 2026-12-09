@@ -355,13 +355,13 @@ fn opening_a_study_asks_before_replacing_an_unsaved_analysis(cx: &mut gpui_kit::
     app.open("Studies");
     app.click_label("Actions for Untitled study");
     app.click_label("Open");
-    app.click("cancel");
+    app.click("replace-analysis-cancel");
     app.settle();
     assert!(app.shows("new-study"), "still on the Studies page");
 
     app.click_label("Actions for Untitled study");
     app.click_label("Open");
-    app.click("ok");
+    app.click("replace-analysis-discard");
     wait_for_value(&mut app, "Study name", "Untitled study");
     assert!(
         !app.shows("tree-e2e4"),

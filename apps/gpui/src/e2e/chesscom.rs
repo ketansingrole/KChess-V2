@@ -241,7 +241,7 @@ fn a_pasted_chesscom_link_opens_the_synced_game(cx: &mut gpui_kit::TestAppContex
         "https://www.chess.com/analysis/game/live/1001?tab=review",
     );
     // The board holds the other game, so it asks first.
-    app.click("ok");
+    app.click("replace-analysis-discard");
     app.find("tree-e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6");
     assert_eq!(analysis_orientation(&mut app), Some(shakmaty::Color::White));
     super::analysis::import(&mut app, "https://www.chess.com/game/daily/1001");
