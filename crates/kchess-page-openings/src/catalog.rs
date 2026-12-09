@@ -1,9 +1,5 @@
-//! The openings the page lists: each one's name, code, moves and position, their groups, and
-//! a search through them.
-
 use super::*;
 
-/// An opening as a card shows it: its name and code, its position and its moves.
 #[derive(Clone)]
 pub(super) struct Entry {
     pub(super) name: String,
@@ -13,7 +9,6 @@ pub(super) struct Entry {
     pub(super) san: String,
 }
 
-/// The moves as far as they are legal, each with its SAN and the position after it.
 pub(super) fn line_of(moves: &[String]) -> Vec<(String, String, String)> {
     let Some(replay) = kchess_domain::replay::replay_setup(
         kchess_domain::variant::Variant::Standard,
@@ -31,7 +26,6 @@ pub(super) fn line_of(moves: &[String]) -> Vec<(String, String, String)> {
         .collect()
 }
 
-/// The name and code of the line.
 pub(super) fn opening_at(moves: &[String]) -> Option<(String, String)> {
     let named = kchess_domain::training::openings::opening_at(
         "standard",
@@ -68,9 +62,7 @@ pub(super) fn entry(moves: &[String], name: Option<&str>) -> Option<Entry> {
     })
 }
 
-/// Search ignores case, accents and the kind of apostrophe.
 pub(super) fn fold(text: &str) -> String {
-    // Lower case first, so a capital with an accent (É) loses its accent too.
     text.chars()
         .flat_map(char::to_lowercase)
         .map(|letter| match letter {
@@ -88,8 +80,6 @@ pub(super) fn fold(text: &str) -> String {
         .collect()
 }
 
-/// One character as `fold` reads it, for lighting what the search found: one that folds to
-/// several characters stays as it is.
 pub(super) fn fold_char(letter: char) -> char {
     let folded = fold(letter.encode_utf8(&mut [0; 4]));
     let mut chars = folded.chars();
@@ -114,7 +104,6 @@ pub(super) fn group_of(node: &OpeningNode) -> &'static str {
         .map_or("other", |(key, _, _)| key)
 }
 
-/// The named openings, shortest line first, with their folded search text.
 pub(super) fn named(tree: &[OpeningNode]) -> Vec<(String, String, Vec<String>, String)> {
     fn walk(nodes: &[OpeningNode], out: &mut Vec<(String, String, Vec<String>, String)>) {
         for node in nodes {
@@ -136,15 +125,12 @@ pub(super) fn named(tree: &[OpeningNode]) -> Vec<(String, String, Vec<String>, S
     out
 }
 
-/// The openings the browser lists, the same for every page: the rules' tree, its named lines
-/// and the popular ones (`catalog`).
 pub(super) struct Catalog {
     pub(super) tree: &'static [OpeningNode],
     pub(super) named: Vec<(String, String, Vec<String>, String)>,
     pub(super) popular: Vec<Entry>,
 }
 
-/// The catalog, made the first time a page asks for it and shared by every page after.
 pub(super) fn catalog() -> Arc<Catalog> {
     static CATALOG: OnceLock<Arc<Catalog>> = OnceLock::new();
     CATALOG

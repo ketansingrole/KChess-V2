@@ -1,6 +1,3 @@
-//! The part of the Vosk C API (`vosk_api.h`) the helper uses, loaded from the shared library at
-//! run time. Models and recognizers borrow the loaded library, so neither outlives it.
-// The one module that calls C; every unsafe block carries its SAFETY comment.
 #![allow(unsafe_code)]
 
 use std::ffi::{CStr, CString, c_char, c_float, c_int, c_short, c_void};
@@ -17,15 +14,11 @@ type AcceptWaveformS = unsafe extern "C" fn(*mut c_void, *const c_short, c_int) 
 type ResultText = unsafe extern "C" fn(*mut c_void) -> *const c_char;
 type SetLogLevel = unsafe extern "C" fn(c_int);
 
-/// The loaded library and the functions taken from it.
 pub(crate) struct Vosk {
     functions: Functions,
-    // Last: the function pointers stay valid only while the library is loaded. `None` for the
-    // tests' fakes, which live in this executable.
     _library: Option<Library>,
 }
 
-/// The functions the helper calls.
 struct Functions {
     model_new: ModelNew,
     model_free: Free,
@@ -38,10 +31,7 @@ struct Functions {
     recognizer_free: Free,
 }
 
-/// Where the functions come from: the loaded library, or fakes in the tests.
 trait Symbols {
-    /// Copies the function `name`, typed as `T`.
-    ///
     /// # Safety
     /// `T` must be the function's real signature from `vosk_api.h`.
     unsafe fn symbol<T: Copy>(&self, name: &[u8]) -> Result<T, String>;
@@ -58,9 +48,6 @@ impl Symbols for Library {
 }
 
 impl Functions {
-    /// Takes the functions from `symbols` and silences Kaldi's logging. The caller keeps the
-    /// library that holds them loaded for as long as the answer lives.
-    ///
     /// # Safety
     /// `symbols` must serve each name with the signature `vosk_api.h` declares for it.
     unsafe fn bind(symbols: &impl Symbols) -> Result<Functions, String> {
@@ -86,7 +73,6 @@ impl Functions {
 }
 
 impl Vosk {
-    /// Loads libvosk from `path` and silences Kaldi's logging (stdout belongs to the protocol).
     pub(crate) fn load(path: &Path) -> Result<Vosk, String> {
         // SAFETY: loading runs the library's initializers; libvosk is the pinned upstream build
         // shipped beside this executable, with no initializers beyond its C++ runtime's.
@@ -130,7 +116,6 @@ impl Drop for Model<'_> {
 }
 
 impl Model<'_> {
-    /// A recognizer limited to `grammar` (a JSON array of phrases), reporting each word.
     pub(crate) fn recognizer(
         &self,
         sample_rate: f32,
@@ -169,8 +154,6 @@ impl Drop for Recognizer<'_> {
     }
 }
 
-/// Copies a result string the recognizer owns (valid until its next call).
-///
 /// # Safety
 /// `text` must be null or a NUL-terminated string that stays valid during this call.
 unsafe fn owned(text: *const c_char) -> String {
@@ -184,7 +167,6 @@ unsafe fn owned(text: *const c_char) -> String {
 }
 
 impl Recognizer<'_> {
-    /// Feeds samples; `Ok(true)` when an utterance ended and `result` holds it.
     pub(crate) fn accept(&mut self, samples: &[i16]) -> Result<bool, String> {
         let length = c_int::try_from(samples.len()).map_err(|_| "Audio chunk too large.")?;
         // SAFETY: `samples` is valid for `length` shorts; the recognizer is live.
@@ -242,7 +224,6 @@ mod tests {
         static NO_MODEL: Cell<bool> = const { Cell::new(false) };
     }
 
-    /// Stands in for the opaque model and recognizer handles.
     static HANDLE: u8 = 0;
 
     fn handle() -> *mut c_void {
@@ -272,8 +253,6 @@ mod tests {
     extern "C" fn recognizer_set_words(_recognizer: *mut c_void, words: c_int) {
         WORDS.set(Some(words));
     }
-    /// Answers the first sample, as Vosk answers 0 (still listening), 1 (an utterance ended)
-    /// or -1 (failed).
     extern "C" fn accept_waveform_s(
         _recognizer: *mut c_void,
         samples: *const c_short,
@@ -298,7 +277,6 @@ mod tests {
         FREED.with_borrow_mut(|freed| freed.push("recognizer"));
     }
 
-    /// The fakes above by their libvosk names; `missing` is left out.
     struct Fakes {
         missing: &'static [u8],
     }

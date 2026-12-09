@@ -1,10 +1,3 @@
-//! Following: the players followed in KChess — their ratings, whether they are online or
-//! playing, how the connected accounts have fared against them, and their synced games — with
-//! follow, import from Lichess, sync, clear and remove, and a timeline of what they did lately.
-//! A player's name opens Players, Watch and Challenge open Watch and Play on Lichess, and Games
-//! opens Game history, each through the shell (`kchess_ui_nav::link`), never naming the page.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
@@ -16,7 +9,6 @@
     )
 )]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
 use kchess_contracts::calls;
@@ -59,21 +51,15 @@ use import::ImportDialog;
 #[cfg(test)]
 mod tests;
 
-/// Presence is asked for this many players at a time, and again this often.
 const PRESENCE_CHUNK: usize = 50;
-/// The most players `profiles` takes at once.
 const PROFILES_CHUNK: usize = 1000;
 const PRESENCE_EVERY: Duration = Duration::from_secs(20);
-/// A saved profile this recent is not asked for again, except by the page's own round of everyone.
 const PROFILE_FRESH_MS: f64 = 3_600_000.;
-/// How often the page asks for every profile afresh, which tells whose games are new.
 const PROFILES_EVERY: Duration = Duration::from_secs(300);
 
-/// Timeline lines shown at first, and how many more each "Show more" adds.
 const TIMELINE_FIRST: usize = 12;
 const TIMELINE_MORE: usize = 20;
 
-/// The header's actions, as its buttons offer them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
     Follow,
@@ -81,16 +67,13 @@ pub enum Action {
     Sync,
 }
 
-/// Download every followed player's new games.
 fn sync_all(window: &mut Window, cx: &mut App) {
     accounts::handle(cx).update(cx, |accounts, cx| accounts.sync(None, window, cx));
 }
 
 #[cfg(any(test, feature = "test-support"))]
 thread_local! {
-    /// `FriendsPage::profile_reads`.
     static PROFILE_READS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
-    /// The reads started so far, which numbers them.
     static READS_STARTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
@@ -101,39 +84,21 @@ fn note(line: String) {
 
 pub struct FriendsPage {
     input: Entity<InputState>,
-    /// Lichess players whose names start with what is typed, listed under the field.
     names: player_search::NameMatches,
-    /// Profiles by lowercase name, and presence (`UserPresence`).
     profiles: HashMap<String, LichessUser>,
-    /// When every profile was last asked for.
     profiles_asked: Option<std::time::Instant>,
     status: HashMap<String, UserPresence>,
-    /// The presence polls: the core answers them on its own threads, in any order, so only the
-    /// latest poll's answers are shown. An earlier one's could come after it, and a player who
-    /// had come online showed offline again.
     presence_polls: Epoch,
-    /// The list's order, by presence as it was when the page opened (or when presence first
-    /// came): later presence shows in place. Resorted on every poll, a friend starting a game
-    /// swapped rows with the one under the pointer, Challenge and all. None until presence is
-    /// known.
     order: Option<Vec<String>>,
     loading: bool,
-    /// The profiles being read: a later read replaces it, so the spinner stops when the latest
-    /// one ends. Two overlapping, the first to end stopped it while the second still read.
     profiles_work: Option<Task<()>>,
-    /// The read under way asks for every profile, which the one replacing it asks for too.
     profiles_everyone: bool,
-    /// `gameLibraryOverview().versus`: the connected accounts' record against each player.
     versus: BTreeMap<String, GameRecord>,
-    /// The reads of `versus`, in any order as `presence_polls`: only the latest one's is shown.
     versus_reads: Epoch,
-    /// How many players were followed at the last look.
     followed: usize,
     importer: Option<Entity<ImportDialog>>,
-    /// What the players on the list did lately (`TimelineEntry`s), once read.
     timeline: Option<Vec<TimelineEntry>>,
     timeline_loading: Loading,
-    /// How many of its lines the timeline shows.
     timeline_shown: usize,
     focus: FocusHandle,
     _poll: Task<()>,
@@ -150,7 +115,6 @@ fn key(name: &str) -> String {
     name.to_lowercase()
 }
 
-/// Who can be watched (0) or challenged (1) right now, before everyone else (2).
 fn rank(name: &str, status: &HashMap<String, UserPresence>) -> u8 {
     match status.get(&key(name)) {
         Some(presence) if presence.playing => 0,
@@ -159,7 +123,6 @@ fn rank(name: &str, status: &HashMap<String, UserPresence>) -> u8 {
     }
 }
 
-/// "5 min ago", for last seen and last synced.
 fn ago(millis: f64) -> String {
     widgets::time_ago(millis, kchess_games::now_ms() as f64)
 }
@@ -176,15 +139,12 @@ impl FriendsPage {
                 window,
                 cx,
                 |this, field, window, cx| match field {
-                    // The row chosen in the list under the field, or else the name typed, is
-                    // followed.
                     NameField::Entered(Some(name)) => this.pick(name, window, cx),
                     NameField::Entered(None) => {}
                     NameField::Changed => this.search_names(cx),
                 },
             ),
             cx.observe(&accounts, |this, accounts, cx| {
-                // Someone new (followed or imported): their profile and presence.
                 let count = accounts.read(cx).tracked().len();
                 if count != this.followed {
                     this.followed = count;
@@ -196,7 +156,6 @@ impl FriendsPage {
                 cx.notify();
             }),
         ];
-        // Cheap (one small request for everyone), and stops with the page.
         let poll = timer::every(PRESENCE_EVERY, cx, |this, cx| {
             this.refresh_status(cx);
             true
@@ -225,26 +184,21 @@ impl FriendsPage {
         }
     }
 
-    /// Read the followed players' profiles again, as opening the page does.
     #[cfg(any(test, feature = "test-support"))]
     pub fn reload_profiles(&mut self, cx: &mut Context<Self>) {
         self.load_profiles("the test", cx);
     }
 
-    /// What every Following page on this thread did with profiles, in order: why each read
-    /// started, each request it sent and its end, by page.
     #[cfg(any(test, feature = "test-support"))]
     pub fn profile_reads() -> Vec<String> {
         PROFILE_READS.with_borrow(Clone::clone)
     }
 
-    /// The spinner beside the list shows.
     #[cfg(any(test, feature = "test-support"))]
     pub fn loading_profiles(&self) -> bool {
         self.loading
     }
 
-    /// Whether the list shows `name` online.
     #[cfg(any(test, feature = "test-support"))]
     pub fn online(&self, name: &str) -> bool {
         self.status
@@ -252,13 +206,11 @@ impl FriendsPage {
             .is_some_and(|presence| presence.online)
     }
 
-    /// Why the import dialog open could not say who the accounts follow, as it shows it.
     #[cfg(any(test, feature = "test-support"))]
     pub fn import_error(&self, cx: &App) -> Option<String> {
         self.importer.as_ref()?.read(cx).error()
     }
 
-    /// The accounts the import dialog open names as unable to read who they follow.
     #[cfg(any(test, feature = "test-support"))]
     pub fn import_problems(&self, cx: &App) -> Vec<String> {
         self.importer
@@ -267,7 +219,6 @@ impl FriendsPage {
             .unwrap_or_default()
     }
 
-    /// The record against `name` the list shows ("1W 0L 0D").
     #[cfg(any(test, feature = "test-support"))]
     pub fn record(&self, name: &str) -> Option<String> {
         let versus = self.versus.get(&key(name))?;
@@ -278,9 +229,7 @@ impl FriendsPage {
         accounts::handle(cx).read(cx).tracked()
     }
 
-    /// The page was shown: usage, profiles and presence afresh.
     pub(crate) fn shown(&mut self, cx: &mut Context<Self>) {
-        // Opening the page sorts it again, by the presence known now.
         self.order = None;
         if !self.status.is_empty() {
             self.sort(cx);
@@ -292,7 +241,6 @@ impl FriendsPage {
         self.load_timeline(cx);
     }
 
-    /// What the players on the list did lately, from their Lichess activity.
     fn load_timeline(&mut self, cx: &mut Context<Self>) {
         if Self::friends(cx).is_empty() || !network::online(cx) {
             self.timeline_loading.stop();
@@ -325,9 +273,6 @@ impl FriendsPage {
         });
     }
 
-    /// Saved profiles at once, the rest in one request per thousand players; every
-    /// few minutes the rest is everyone, so a play time that grew shows as new games. `cause`
-    /// says why, for the tests.
     fn load_profiles(
         &mut self,
         #[cfg_attr(not(any(test, feature = "test-support")), expect(unused_variables))]
@@ -423,14 +368,12 @@ impl FriendsPage {
         }));
     }
 
-    /// Who is online or playing, fifty names a request.
     fn refresh_status(&mut self, cx: &mut Context<Self>) {
         let names: Vec<String> = Self::friends(cx)
             .into_iter()
             .map(|friend| friend.username)
             .collect();
         let core = cx.global::<AppCore>().clone();
-        // Every chunk of one poll is the same turn.
         let turn = self.presence_polls.start();
         for chunk in names.chunks(PRESENCE_CHUNK) {
             let presence = core.request(calls::Presence {
@@ -444,7 +387,6 @@ impl FriendsPage {
         }
     }
 
-    /// Who is online and playing, as Lichess says: the list is sorted by it the first time.
     pub(crate) fn presence_arrived(
         &mut self,
         users: impl IntoIterator<Item = (String, UserPresence)>,
@@ -458,22 +400,18 @@ impl FriendsPage {
         }
     }
 
-    /// Set the list's order: who can be watched or challenged now first.
     fn sort(&mut self, cx: &App) {
         let mut friends = Self::friends(cx);
         friends.sort_by_key(|friend| rank(&friend.username, &self.status));
         self.order = Some(friends.iter().map(|friend| key(&friend.username)).collect());
     }
 
-    /// Lichess players whose names start with what is typed, once typing settles.
     fn search_names(&mut self, cx: &mut Context<Self>) {
         let typed = self.input.read(cx).value().to_string();
         self.names
             .search(&typed, None, |page: &mut Self| &mut page.names, cx);
     }
 
-    /// Follow a player picked from the list under the field, their name in it until they are
-    /// added.
     fn pick(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
         self.names.clear();
         self.input
@@ -482,10 +420,8 @@ impl FriendsPage {
         cx.notify();
     }
 
-    /// Follow the player typed and download their games.
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let name = self.input.read(cx).value().trim().to_string();
-        // One change to the accounts at a time: the field spins until the last one is done.
         if name.is_empty() || accounts::handle(cx).read(cx).busy {
             return;
         }
@@ -548,7 +484,6 @@ impl FriendsPage {
         );
     }
 
-    /// Run an action as its button does, if it is still allowed.
     pub(crate) fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         if !self.actions(cx).contains(&action) {
             return;
@@ -571,7 +506,6 @@ impl FriendsPage {
         });
     }
 
-    /// One followed player's row.
     fn row(
         &self,
         friend: &Account,
@@ -596,7 +530,6 @@ impl FriendsPage {
             .map(|versus| format!("{}W {}L {}D", versus.win, versus.loss, versus.draw));
         let playing = presence.as_ref().is_some_and(|presence| presence.playing);
         let synced = friend.last_synced_at.map(|at| at as f64);
-        // Lichess has games the last sync did not download.
         let new_badge = profile.has_games_since(friend.synced_play_time).then(|| {
             div()
                 .id(("friend-new-games", index))
@@ -607,7 +540,6 @@ impl FriendsPage {
                 })
                 .child(widgets::badge("New", Look::Primary, palette))
         });
-        // Centred under their headings, a rating as its dash for none.
         let cell = |width: f32| div().w(px(width)).text_center();
         h_flex()
             .id(("friend", index))
@@ -648,7 +580,6 @@ impl FriendsPage {
             .into_any_element()
     }
 
-    /// A followed player's name, title and presence.
     fn render_identity(&self, name: &str, index: usize, palette: &Palette) -> Div {
         let profile = self.profiles.get(&key(name)).cloned().unwrap_or_default();
         let presence = self.status.get(&key(name)).cloned();
@@ -713,7 +644,6 @@ impl FriendsPage {
     }
 }
 
-/// How many of a player's games are kept and when they were synced, or that they never were.
 fn synced_column(
     games: f64,
     stored: f64,
@@ -740,7 +670,6 @@ fn synced_column(
                 ))
         })
         .when(games <= 0., |column| match synced {
-            // Synced, with nothing to keep: when, as for a player with games.
             Some(at) => column
                 .child(
                     h_flex()
@@ -753,7 +682,6 @@ fn synced_column(
         })
 }
 
-/// What to do with a followed player: watch, alerts, challenge, their games and more.
 fn friend_actions(
     friend: &Account,
     index: usize,
@@ -768,7 +696,6 @@ fn friend_actions(
         .w(px(218.))
         .justify_end()
         .gap(px(4.))
-        // Lichess finds the game they are playing.
         .when(playing, |row| {
             row.child(
                 Button::new(("friend-watch", index))
@@ -832,7 +759,6 @@ fn friend_actions(
         )
 }
 
-/// A followed player's more menu: sync, clear their data, or remove them.
 fn more_menu(menu: PopupMenu, name: &str, (games, stored): (f64, f64), syncing: bool) -> PopupMenu {
     let (sync_name, clear_name, remove_name) =
         (name.to_string(), name.to_string(), name.to_string());
@@ -865,7 +791,6 @@ fn more_menu(menu: PopupMenu, name: &str, (games, stored): (f64, f64), syncing: 
 }
 
 impl FriendsPage {
-    /// Importing followed players, and syncing them all.
     fn header_actions(
         &self,
         friends: &[Account],
@@ -918,7 +843,6 @@ impl FriendsPage {
         actions
     }
 
-    /// The followed players' counts, then their table.
     fn render_list(
         &self,
         friends: &[Account],
@@ -996,19 +920,16 @@ impl FriendsPage {
 impl Render for FriendsPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        // The field to follow a player by, and the Lichess players its name starts.
         let busy = accounts::handle(cx).read(cx).busy;
         let typed_name = self.input.read(cx).value().to_string();
         let search = player_search::name_search(
             player_search::NameSearch {
                 id: "friends-match",
-                // As Players' search: the players a name starts, picked to follow.
                 field: widgets::search_input(&self.input, "Lichess username to follow")
                     .when(busy, |field| field.suffix(widgets::spinner(px(14.))))
                     .into_any_element(),
                 typed: &typed_name,
                 typed_hint: Some("Follow"),
-                // The players followed are listed on the page already.
                 known: vec![player_search::NameGroup::new(
                     "Recent",
                     "friends-recent",
@@ -1025,7 +946,6 @@ impl Render for FriendsPage {
         let handle = cx.global::<AccountsHandle>().0.clone();
         let accounts = handle.read(cx);
         let mut friends = accounts.tracked();
-        // In the order set (`order`); someone followed since, after, by presence.
         friends.sort_by_key(|friend| {
             let name = key(&friend.username);
             let at = self
@@ -1037,7 +957,6 @@ impl Render for FriendsPage {
                 rank(&friend.username, &self.status),
             )
         });
-        // As Players' search: the field centred; the page's actions above the players, at the right.
         let actions = self.header_actions(&friends, accounts, cx);
         let header = v_flex()
             .gap(px(12.))
@@ -1168,7 +1087,6 @@ impl PageView for FriendsPage {
         FriendsPage::new(window, cx)
     }
 
-    /// Each visit, not only the first: the list is sorted again and its presence asked afresh.
     fn shown(this: &Entity<Self>, again: bool, _window: &mut Window, cx: &mut App) {
         if !again {
             this.update(cx, |friends, cx| friends.shown(cx));

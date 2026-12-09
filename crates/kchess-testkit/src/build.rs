@@ -1,34 +1,9 @@
-//! A binary of another workspace package, built for the tests that run it: the scripted engine
-//! (`kchess-core`'s `kchess-fake-uci`) for the app's end-to-end tests and the command line's, the
-//! core service for the command line's.
-//!
-//! Built once per test run, under a lock every test process of the target folder shares. A fresh
-//! `cargo build` is not free of effects: on macOS Cargo copies each binary out of `deps` rather
-//! than linking it (rust-lang/cargo#10060), and it deletes the old copy first, on every build.
-//! The end-to-end tests built in each of their processes, a thousand times a run, and one test's
-//! copy of the engine then and again found it gone mid-build ("copy the scripted engine:
-//! NotFound", the Stress workflow on macOS, 2026-11-12 and 2026-11-18).
-//!
-//! After a workspace test build the build compiles nothing, as the workspace hack gives `-p` and
-//! `--workspace` one feature set. When a crate only the app uses counted as headless, the hack
-//! took in its AppKit crates, and the build compiled the core and the service again while every
-//! command-line test waited, past their deadline on CI's macOS runner (2026-11-29). `cargo
-//! xtask`'s hack check refuses such a crate.
-//!
-//! The profile folder is the one holding Cargo's lock, which every build takes there. Cargo 1.100
-//! moved test programs from `target/<profile>/deps` to `target/<profile>/build/<package>/<hash>/out`
-//! (2026-11-20), and the tests that went two folders up from their own program built the engine
-//! into `target/debug/build/kchess-cli` and looked for it where it never was. `CACHEDIR.TAG` marks
-//! only a target folder Cargo made itself: a copied one has none.
-
 use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
-/// `name`, a binary of the workspace's `package`, as this test run built it. The lock it holds
-/// keeps every other test process from building until it is dropped: copy it before then.
 pub fn workspace_binary(package: &str, name: &str) -> io::Result<Built> {
     let profile = profile_dir()?;
     let mut command = build_command(Path::new(env!("CARGO")), &profile, package, name);
@@ -46,7 +21,6 @@ pub fn workspace_binary(package: &str, name: &str) -> io::Result<Built> {
     })
 }
 
-/// A binary as this run built it, and the build lock, held until it is dropped.
 pub struct Built {
     path: PathBuf,
     _lock: File,
@@ -57,9 +31,6 @@ impl Built {
         &self.path
     }
 
-    /// Copy the binary to `dest`, unless it is a copy already: whole, under another name first,
-    /// so a test starting at the same time never runs half a copy, and only when it differs, as
-    /// Windows refuses to replace a program that is running.
     pub fn copy_to(&self, dest: &Path) -> io::Result<()> {
         let same = std::fs::read(&self.path)
             .ok()
@@ -76,8 +47,6 @@ impl Built {
     }
 }
 
-/// `name` in `profile`, once `build` has made it, unless this run (`run`) did already and it is
-/// still there. Holds the profile's build lock, taken first.
 fn built(
     profile: &Path,
     name: &str,
@@ -100,13 +69,10 @@ fn built(
     Ok(Built { path, _lock: lock })
 }
 
-/// The test run this process belongs to: nextest's for its run, whose tests each have a process,
-/// else this process alone (`cargo test` runs a package's tests in one).
 fn run_key() -> String {
     static KEY: OnceLock<String> = OnceLock::new();
     KEY.get_or_init(|| {
         kchess_host::env::var("NEXTEST_RUN_ID").unwrap_or_else(|| {
-            // With the time, so a later process given the same ID builds again.
             let started = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap_or_default()
@@ -117,11 +83,8 @@ fn run_key() -> String {
     .clone()
 }
 
-/// The lock files Cargo keeps in a profile folder (`target/debug`): `.cargo-lock` in every
-/// version, the other two since 1.100.
 pub const LOCKS: [&str; 3] = [".cargo-lock", ".cargo-build-lock", ".cargo-artifact-lock"];
 
-/// The folder of the profile the running test was built in, `target/<profile>`.
 fn profile_dir() -> io::Result<PathBuf> {
     let exe = std::env::current_exe()?;
     let locked = |folder: &Path| LOCKS.iter().any(|lock| folder.join(lock).is_file());
@@ -129,8 +92,6 @@ fn profile_dir() -> io::Result<PathBuf> {
         .ok_or_else(|| io::Error::other(format!("{} is in no Cargo profile", exe.display())))
 }
 
-/// The profile folder holding `exe`: the nearest folder above it that `is_profile` accepts, with a
-/// target folder above it in turn.
 fn profile_of(exe: &Path, is_profile: impl Fn(&Path) -> bool) -> Option<PathBuf> {
     exe.ancestors()
         .skip(1)
@@ -139,20 +100,14 @@ fn profile_of(exe: &Path, is_profile: impl Fn(&Path) -> bool) -> Option<PathBuf>
         .map(Path::to_path_buf)
 }
 
-/// `cargo build` of `package`'s `name` into the target folder `profile` is in, in its profile.
 fn build_command(cargo: &Path, profile: &Path, package: &str, name: &str) -> Command {
     let mut build = Command::new(cargo);
     build.args(["build", "-q", "--locked", "-p", package, "--bin", name]);
-    // Without the variables Cargo set for the test's own package: build scripts that watch one
-    // (ring's) would rebuild for it, and the next outer build rebuild them back (2026-11-10:
-    // about 7 s for every test that built).
     for (key, _) in std::env::vars_os() {
         if key.to_str().is_some_and(is_package_variable) {
             build.env_remove(key);
         }
     }
-    // Into the target folder the test runs from, which `cargo llvm-cov` moves with a flag that a
-    // nested build does not inherit.
     build
         .arg("--target-dir")
         .arg(profile.parent().unwrap_or(profile));
@@ -162,9 +117,6 @@ fn build_command(cargo: &Path, profile: &Path, package: &str, name: &str) -> Com
     build
 }
 
-/// A variable Cargo sets for the package it builds, runs or tests (`CARGO_MANIFEST_DIR`,
-/// `OUT_DIR`, `CARGO_PKG_*`…), not for every build: a build started from inside one leaves them
-/// out, or build scripts that watch one (ring's) rebuild for it and back.
 pub fn is_package_variable(key: &str) -> bool {
     key.starts_with("CARGO_PKG_")
         || key.starts_with("CARGO_BIN_EXE_")
@@ -188,7 +140,6 @@ mod tests {
 
     use super::*;
 
-    /// A build that writes `content` as the binary and counts itself.
     fn making<'a>(
         profile: &'a Path,
         content: &'a str,
@@ -224,7 +175,6 @@ mod tests {
         assert_eq!(builds.get(), 1, "the run built it already");
         assert_eq!(std::fs::read_to_string(again.path()).unwrap(), "1");
         drop(again);
-        // The next run builds it again: a change since is never missed.
         let next = built(
             profile.path(),
             "tool",
@@ -260,7 +210,6 @@ mod tests {
         assert!(again.path().exists());
     }
 
-    /// Every other process waits while one builds and copies: none sees a binary half made.
     #[test]
     fn the_lock_is_held_until_the_binary_is_dropped() {
         let profile = tempfile::tempdir().unwrap();
@@ -302,7 +251,6 @@ mod tests {
             .collect();
         assert!(leftovers.is_empty(), "{leftovers:?}");
 
-        // The same: left alone, as a running copy must be on Windows.
         let old = SystemTime::now() - Duration::from_secs(3600);
         File::options()
             .write(true)
@@ -314,7 +262,6 @@ mod tests {
         let modified = std::fs::metadata(&dest).unwrap().modified().unwrap();
         assert_eq!(modified, old);
 
-        // Different: replaced.
         std::fs::write(&dest, "stale").unwrap();
         binary.copy_to(&dest).unwrap();
         assert_eq!(std::fs::read_to_string(&dest).unwrap(), "1");
@@ -338,8 +285,6 @@ mod tests {
         assert!(profile.join(".cargo-lock").is_file());
     }
 
-    /// Cargo 1.100's layout and the one before it give the same profile, in a target folder with
-    /// no `CACHEDIR.TAG` too (a copied target folder).
     #[test]
     fn the_profile_is_the_nearest_locked_folder_above_the_test() {
         let locked = |folder: &Path| {
@@ -355,16 +300,13 @@ mod tests {
             profile_of(old, locked),
             Some(PathBuf::from("/w/target/release"))
         );
-        // The nearest: `cargo llvm-cov`'s target folder inside the usual one.
         let cov = Path::new("/w/target/debug/cov/debug/build/x/1/out/x-1");
         assert_eq!(
             profile_of(cov, |folder| folder.ends_with("debug")),
             Some(PathBuf::from("/w/target/debug/cov/debug"))
         );
         assert_eq!(profile_of(new, |_| false), None);
-        // Only a folder above the test: a program is never its own profile folder.
         assert_eq!(profile_of(Path::new("/w/target/debug"), locked), None);
-        // A profile folder needs a target folder above it.
         assert_eq!(
             profile_of(Path::new("/x"), |folder| folder == Path::new("/")),
             None
@@ -392,7 +334,6 @@ mod tests {
         assert_eq!(args("release"), release);
     }
 
-    /// The test's own package's variables are left out; Cargo's others reach the build.
     #[test]
     fn the_build_leaves_out_the_tests_package() {
         let build = build_command(Path::new("cargo"), Path::new("/t/debug"), "pkg", "tool");
@@ -401,7 +342,6 @@ mod tests {
             .filter(|(_, value)| value.is_none())
             .map(|(key, _)| key)
             .collect();
-        // Cargo sets this for every test it runs.
         assert!(
             removed.contains(&OsStr::new("CARGO_MANIFEST_DIR")),
             "{removed:?}"

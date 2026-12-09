@@ -1,15 +1,10 @@
-//! Drawing the page: its filters, the headline, the breakdowns in columns, and what it shows
-//! with no games.
-
 use super::*;
 use crate::figures::{balance, best_and_weakest, columns, record, result_parts};
 use crate::sections::{
     endgame_parts, openings_card, result_rows, section, structure_parts, tactic_parts, time_use,
 };
 
-/// A headline figure: its name, value and a line under it.
 pub(crate) fn figure(label: &str, value: String, sub: Option<String>, palette: &Palette) -> Div {
-    // The figures share their card's width rather than bunching at its left.
     widgets::stat_tile(
         label.to_string(),
         value,
@@ -59,8 +54,6 @@ fn headline(report: &InsightsReport, palette: &Palette) -> Div {
             .map_or("–".into(), |average| format!("{average:.1}%"));
         (average, sub)
     });
-    // In a card as every page's content is: drawn bare on the page, the figures and the
-    // breakdowns under them looked like another app's.
     widgets::card(palette).child(
         h_flex()
             .flex_wrap()
@@ -93,7 +86,6 @@ fn headline(report: &InsightsReport, palette: &Palette) -> Div {
     )
 }
 
-/// No saved online games: ways to get some.
 fn no_games(palette: &Palette) -> AnyElement {
     widgets::card(palette)
         .child(
@@ -130,7 +122,6 @@ fn no_games(palette: &Palette) -> AnyElement {
         .into_any_element()
 }
 
-/// No finished games match the filters: where to sync more.
 fn no_match(palette: &Palette) -> AnyElement {
     widgets::card(palette)
         .child(
@@ -159,9 +150,6 @@ impl Render for InsightsPage {
         let filters = self.render_filters(offered);
         let report = self.report.clone();
         let total = report.as_ref().map_or(0., |report| report.total as f64);
-        // The filters keep the top line, over the headline: beside it, they went under it once
-        // it loaded wide, and back up when a filter matched nothing, under the pointer that chose
-        // it. Filters wait for games to filter.
         let header = v_flex()
             .gap(px(16.))
             .when(offered > 0, |header| header.child(filters))
@@ -198,7 +186,6 @@ impl Render for InsightsPage {
             )
             .into_any_element()
         } else if report.is_some() && total <= 0. && self.player_database().is_some() {
-            // A downloaded player's games come from the Database page, not History.
             widgets::card(&palette)
                 .child(widgets::empty_state(
                     icon("chart-pie"),
@@ -210,7 +197,6 @@ impl Render for InsightsPage {
         } else if report.is_some() && total <= 0. {
             no_match(&palette)
         } else if let Some(report) = self.report.clone() {
-            // A structure's games open in Your games, or in the downloaded player's database.
             let own = match self.player_database() {
                 Some(database) => Some(database.to_string()),
                 None => cx
@@ -246,14 +232,12 @@ impl Render for InsightsPage {
                     .pt(PAGE_TOP)
                     .pb(PAGE_BOTTOM)
                     .child(header)
-                    // Measured for the breakdowns' column count (`columns: 3 300px`).
                     .child(div().relative().child(self.area.probe(cx)).child(body)),
             )
     }
 }
 
 impl InsightsPage {
-    /// The account, speed, period, rated and variant filters.
     fn render_filters(&self, offered: usize) -> Div {
         h_flex()
             .gap(px(8.))
@@ -280,7 +264,6 @@ impl InsightsPage {
                     .w(px(170.))
                     .child(Select::new(&self.rated).accessibility_label("Rated or casual")),
             )
-            // Only for an account with variant games.
             .when(self.variant_keys.len() > 1, |row| {
                 row.child(
                     div()
@@ -290,7 +273,6 @@ impl InsightsPage {
             })
     }
 
-    /// The report's breakdowns; `own` is Your games, where a pawn structure's games open.
     fn breakdowns(
         &self,
         report: &InsightsReport,
@@ -299,10 +281,8 @@ impl InsightsPage {
         width: Pixels,
         palette: &Palette,
     ) -> Div {
-        // A downloaded player's report is theirs, not yours.
         let theirs = self.player_database().is_some();
         let parts = result_parts(report);
-        // Without clocked games there is nothing to break down by clock.
         let parts: Vec<(&'static str, Vec<AnyElement>)> = parts
             .into_iter()
             .filter(|(title, rows)| *title != "By clock" || !rows.is_empty())
@@ -323,7 +303,6 @@ impl InsightsPage {
             .collect();
         let openings = &report.by_opening;
         let best = best_and_weakest(openings);
-        // Each section's height for balancing: its title and a row per entry.
         let heights: Vec<f32> = parts
             .iter()
             .map(|(_, rows)| 70. + rows.len() as f32 * 34. + 16.)

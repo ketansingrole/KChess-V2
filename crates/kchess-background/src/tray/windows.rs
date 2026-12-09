@@ -1,9 +1,3 @@
-//! The notification area icon: `Shell_NotifyIconW` on a hidden window of the app's main thread,
-//! whose messages GPUI's own loop delivers. A left click opens KChess; a right click shows the
-//! menu at the pointer (`TrackPopupMenu`). When Explorer restarts it broadcasts `TaskbarCreated`,
-//! and the icon is added again.
-
-// Win32's window, notification icon and menu calls are unsafe, each with its SAFETY comment.
 #![allow(
     unsafe_code,
     reason = "Win32's notification icon and popup menu calls are unsafe; this module owns the tray icon"
@@ -30,17 +24,13 @@ use windows::core::{HSTRING, PCWSTR, w};
 
 use super::{Event, Events, Icon, Item};
 
-/// The message the icon sends its window.
 const CALLBACK: u32 = WM_APP + 0x4b43;
-/// The icon's id on its window.
 const ICON_ID: u32 = 1;
 
-/// The shown icon's window, menu and callback, for the window procedure to reach.
 struct State {
     window: HWND,
     menu: Vec<Item>,
     events: Events,
-    /// `TaskbarCreated`: Explorer started again, without the icon.
     taskbar_created: u32,
     data: NOTIFYICONDATAW,
 }
@@ -53,8 +43,6 @@ pub(super) struct Tray {
     window: HWND,
 }
 
-/// The app's own icon from the executable's resources (`build.rs` puts it at id 1), at the
-/// tray's size; the system's application icon in a program without it (a test).
 fn app_icon() -> HICON {
     // SAFETY: reads this process's own module and resources.
     unsafe {
@@ -77,7 +65,6 @@ fn app_icon() -> HICON {
     }
 }
 
-/// `text` as the tooltip's fixed buffer, cut to fit with its terminating zero.
 fn tip(text: &str) -> [u16; 128] {
     let mut buffer = [0u16; 128];
     for (slot, unit) in buffer.iter_mut().zip(text.encode_utf16().take(127)) {
@@ -105,10 +92,7 @@ impl Tray {
                 lpszClassName: w!("KChessTray"),
                 ..WNDCLASSW::default()
             };
-            // Registered once per process; a second registration fails harmlessly.
             RegisterClassW(&class);
-            // A hidden top-level window rather than a message-only one: only top-level windows
-            // receive Explorer's `TaskbarCreated` broadcast.
             CreateWindowExW(
                 WINDOW_EX_STYLE(WS_EX_TOOLWINDOW.0),
                 w!("KChessTray"),
@@ -176,7 +160,6 @@ impl Drop for Tray {
     }
 }
 
-/// A popup menu of `items`; ids are the items' own.
 fn build(items: &[Item]) -> windows::core::Result<HMENU> {
     // SAFETY: a new menu, filled with strings that outlive each call.
     unsafe {
@@ -214,12 +197,10 @@ fn build(items: &[Item]) -> windows::core::Result<HMENU> {
     }
 }
 
-/// A label as a Win32 menu shows it: `&` marks the access key, so a written one is doubled.
 fn menu_text(label: &str) -> String {
     label.replace('&', "&&")
 }
 
-/// Show the menu at the pointer and report what was picked.
 fn show_menu(window: HWND, items: &[Item], events: &Events) {
     let Ok(menu) = build(items) else {
         return;
@@ -228,7 +209,6 @@ fn show_menu(window: HWND, items: &[Item], events: &Events) {
     // SAFETY: this thread's window and menu; the menu is destroyed (with its submenus) after.
     let picked = unsafe {
         GetCursorPos(&mut point).ok();
-        // The menu closes when the person clicks elsewhere only while its window is in front.
         let _ = SetForegroundWindow(window);
         let picked = TrackPopupMenu(
             menu,
@@ -239,7 +219,6 @@ fn show_menu(window: HWND, items: &[Item], events: &Events) {
             window,
             None,
         );
-        // As the documentation asks, so a second right click opens the menu again.
         PostMessageW(Some(window), WM_NULL, WPARAM(0), LPARAM(0)).ok();
         DestroyMenu(menu).ok();
         picked.0
@@ -270,7 +249,6 @@ extern "system" fn procedure(
         }
         (message == state.taskbar_created).then(|| Act::Readd(Box::new(state.data)))
     });
-    // Acted on with the state released: an event may change the menu.
     match act {
         Some(Act::Open(events)) => {
             events(Event::Open);
@@ -284,7 +262,6 @@ extern "system" fn procedure(
             // SAFETY: the icon's own data, on its window.
             unsafe {
                 if !Shell_NotifyIconW(NIM_MODIFY, &*data).as_bool() {
-                    // Not added again only when the notification area refuses it once more.
                     let _added = Shell_NotifyIconW(NIM_ADD, &*data);
                 }
             }

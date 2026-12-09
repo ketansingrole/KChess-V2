@@ -1,13 +1,3 @@
-//! Chess.com game sync over its public API (`api.chess.com/pub`), which needs no login: a
-//! player's monthly archives are read and their games kept as synced games
-//! (`store.chesscom.*`, `kchess_readers::chesscom::game_row`).
-//!
-//! Chess.com asks API clients to send requests one at a time, so every request waits its turn
-//! here. A rate-limited request (429) waits as long as the answer asks (capped) and is tried again;
-//! only reads are sent, so a retry can never repeat a change. A month that has ended and was read
-//! in full is not asked for again, and an unchanged month is answered `304 Not Modified`, so a
-//! sync reads one small list and usually one month.
-
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -28,40 +18,27 @@ use kchess_core_store::store::games::MAX_GAMES;
 use kchess_core_store::store::{Database, StoreContext};
 use kchess_readers::chesscom::{archive_month, game_row};
 
-/// Chess.com's public API.
 const BASE_URL: &str = kchess_core_base::sources::CHESSCOM.url;
 
-/// The longest a rate-limited request waits before it is tried again.
 const MAX_RETRY_WAIT: Duration = Duration::from_secs(60);
-/// How often a rate-limited request is tried again before the sync gives up.
 const RETRIES: usize = 2;
-/// A whole request, headers and body.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
-/// The largest answer read: a month of a very busy player is a few megabytes.
 const MAX_BODY: usize = 64 * 1024 * 1024;
 
-/// The Chess.com sync of one core.
 pub struct Chesscom {
     http: Http,
     base: String,
     database: Arc<Database>,
     host: Arc<dyn Host>,
     lifetime: CancellationToken,
-    /// One request at a time, as Chess.com asks.
     turn: tokio::sync::Mutex<()>,
-    /// The sync running per player (lowercase name), which a second request joins.
     syncs: SingleFlight<Result<usize>>,
-    /// Bumped when a player is removed, so an add or sync that started before stops and writes
-    /// nothing after.
     epochs: Mutex<HashMap<String, u64>>,
-    /// Signals each removal, so a request in flight for a removed player stops waiting at once.
     removals: watch::Sender<()>,
 }
 
-/// Whether the add or sync that asks still owns its player: no removal and no close since.
 type Current<'a> = &'a (dyn Fn() -> bool + Sync);
 
-/// An answer: its status, validators, how long a 429 asks to wait, and body.
 struct Answer {
     status: StatusCode,
     etag: Option<String>,
@@ -70,8 +47,6 @@ struct Answer {
     body: Vec<u8>,
 }
 
-/// One month of a player's archive as the store keeps it: its validators for the next request,
-/// whether the month is over, and the games read from it.
 struct MonthArchive<'a> {
     month: &'a str,
     etag: Option<&'a str>,
@@ -92,8 +67,6 @@ fn no_such_player(name: &str) -> CoreError {
     CoreError::new(format!("No Chess.com player is called {name}."))
 }
 
-/// `name` as Chess.com spells it: the profile's `url` ends with the name in its own case, while
-/// its `username` is lowercase.
 fn spelled(profile: &Value, name: &str) -> String {
     profile
         .get("url")
@@ -103,8 +76,6 @@ fn spelled(profile: &Value, name: &str) -> String {
         .map_or_else(|| name.to_string(), str::to_string)
 }
 
-/// The player a profile and its stats describe; a speed without a current rating is left out.
-/// Chess.com's times are in seconds.
 fn player_of(name: &str, profile: &Value, stats: &Value) -> ChesscomPlayer {
     let text = |key: &str| {
         profile
@@ -159,7 +130,6 @@ fn player_of(name: &str, profile: &Value, stats: &Value) -> ChesscomPlayer {
     }
 }
 
-/// The current month (UTC) as an archive names it, `2024/03`.
 fn this_month() -> String {
     let days = kchess_core_base::time::now_ms().div_euclid(86_400_000);
     let (year, month, _) = kchess_domain::calendar::civil_from_days(days).unwrap_or((1970, 1, 1));
@@ -167,7 +137,6 @@ fn this_month() -> String {
 }
 
 impl Chesscom {
-    /// The sync over the core's database; `origin` replaces Chess.com (only the tests set it).
     pub fn new(
         database: Arc<Database>,
         host: Arc<dyn Host>,
@@ -196,7 +165,6 @@ impl Chesscom {
         })
     }
 
-    /// Cancels the requests in flight; called when the core closes.
     pub fn abort(&self) {
         self.lifetime.cancel();
     }
@@ -208,12 +176,10 @@ impl Chesscom {
             .unwrap_or(0)
     }
 
-    /// Whether `name` has not been removed since `epoch` and the core is open.
     fn current(&self, name: &str, epoch: u64) -> bool {
         self.epoch(name) == epoch && !self.lifetime.is_cancelled()
     }
 
-    /// Ends once `current` no longer holds: the player was removed or the core closed.
     async fn overtaken(&self, current: Current<'_>) {
         let mut removals = self.removals.subscribe();
         tokio::select! {
@@ -228,8 +194,6 @@ impl Chesscom {
         }
     }
 
-    /// A GET, in its turn, tried again after a rate limit; it stops as soon as `current` does
-    /// not hold, so a removal or a close reaches the request in flight.
     async fn get(
         &self,
         path: &str,
@@ -275,7 +239,6 @@ impl Chesscom {
         Err(unreachable())
     }
 
-    /// Sends a request and reads its answer, bounded.
     async fn read(request: Builder) -> Result<Answer> {
         let mut response = request.send().await.map_err(|_| unreachable())?;
         let status = response.status();
@@ -309,7 +272,6 @@ impl Chesscom {
             .map_err(|_| CoreError::new("Chess.com sent an answer KChess cannot read."))
     }
 
-    /// Whether Chess.com knows the player: their name as Chess.com spells it.
     async fn player(&self, name: &str, current: Current<'_>) -> Result<String> {
         let answer = self
             .get(
@@ -325,8 +287,6 @@ impl Chesscom {
         }
     }
 
-    /// A player's public profile and their stats, read in turn with the sync's requests. Nothing
-    /// is stored.
     pub async fn profile(&self, name: &str) -> Result<ChesscomPlayer> {
         let current = || !self.lifetime.is_cancelled();
         let player = name.to_lowercase();
@@ -344,14 +304,10 @@ impl Chesscom {
         Ok(player_of(name, &profile, &stats))
     }
 
-    /// Adds a player Chess.com knows, then syncs their games. A removal
-    /// of the player before it ends wins: the player is not added back, and the add fails.
     pub async fn add(&self, name: &str) -> Result<Vec<ChesscomAccount>> {
         let epoch = self.epoch(name);
         let current = || self.current(name, epoch);
         let spelled = self.player(name, &current).await?;
-        // `current` is read once the database admits the call, so a removal is either before
-        // it (no add) or after it (the removal deletes the player).
         let added = spelled.clone();
         self.database
             .write_admitted(|| {
@@ -361,8 +317,6 @@ impl Chesscom {
                 Ok(move |ctx: &StoreContext| store::add_account(ctx.db, &added))
             })
             .await?;
-        // The player stays added when their games cannot be read yet: Sync tries again. The
-        // player synced is the one just added, never a re-read list a removal has changed since.
         self.sync_logged(&spelled, epoch).await?;
         self.accounts().await
     }
@@ -373,7 +327,6 @@ impl Chesscom {
             .await
     }
 
-    /// Stops an add or sync in flight, then deletes the player.
     pub async fn remove(&self, name: &str) -> Result<Vec<ChesscomAccount>> {
         let key = name.to_lowercase();
         *lock(&self.epochs).entry(key.clone()).or_insert(0) += 1;
@@ -385,10 +338,7 @@ impl Chesscom {
             .await
     }
 
-    /// One player's games, or every player's in turn. Every player still
-    /// syncs when one fails; the first failure is reported afterwards.
     pub async fn sync(&self, name: Option<&str>) -> Result<Vec<ChesscomAccount>> {
-        // Taken before the players are read: a removal after this stops that player's sync.
         let epochs = lock(&self.epochs).clone();
         let names: Vec<String> = self
             .accounts()
@@ -410,7 +360,6 @@ impl Chesscom {
         }
     }
 
-    /// One player's sync as of `epoch`, its failure logged.
     async fn sync_logged(&self, name: &str, epoch: u64) -> Result<usize> {
         let result = self.sync_one(name, epoch).await;
         if let Err(cause) = &result {
@@ -423,8 +372,6 @@ impl Chesscom {
         result
     }
 
-    /// One player's sync as of `epoch`; a second request for the same player joins the running
-    /// one.
     async fn sync_one(&self, name: &str, epoch: u64) -> Result<usize> {
         let run = async {
             let result = self.run(name, epoch).await;
@@ -460,8 +407,6 @@ impl Chesscom {
             .collect();
         let now = this_month();
         let mut fetched = 0usize;
-        // Newest first: the games kept are the newest, so once there are enough the older
-        // months are marked read without being downloaded.
         for month in months.iter().rev() {
             let previous = known.get(month);
             let complete_before = previous
@@ -502,7 +447,6 @@ impl Chesscom {
         Ok(fetched)
     }
 
-    /// The months of `name`'s archives Chess.com lists, oldest first, each once.
     async fn listed_months(&self, name: &str, current: Current<'_>) -> Result<Vec<String>> {
         let player = name.to_lowercase();
         let list = self
@@ -517,8 +461,6 @@ impl Chesscom {
             StatusCode::NOT_FOUND | StatusCode::GONE => return Err(no_such_player(name)),
             _ => return Err(unreachable()),
         }
-        // An answer without its list is not an empty one: it once marked the account synced
-        // with nothing read.
         let index = Self::json(&list)?;
         let listed = index
             .get("archives")
@@ -534,8 +476,6 @@ impl Chesscom {
         Ok(months)
     }
 
-    /// Reads one month of `name`'s archive, unless it is unchanged since `previous` (its stored
-    /// row) read it, and saves it, `ended` or not. Answers how many games it brought.
     async fn read_month(
         &self,
         name: &str,
@@ -571,8 +511,6 @@ impl Chesscom {
                 }
             }
             StatusCode::OK => {
-                // A month without its list of games is not read as an empty one: a past
-                // month saved so was marked imported and never asked for again.
                 let body = Self::json(&answer)?;
                 let listed = body.get("games").and_then(Value::as_array).ok_or_else(|| {
                     CoreError::new("Chess.com sent an answer KChess cannot read.")
@@ -597,9 +535,6 @@ impl Chesscom {
         Ok(0)
     }
 
-    /// Every game of `name`'s monthly archives, from the month `from` (`YYYY/MM`) on when given,
-    /// oldest first, each given to `on_game` as Chess.com sent it; nothing is stored. The
-    /// requests wait their turn with the sync's. `cancel` stops it at once.
     pub async fn player_games(
         &self,
         name: &str,
@@ -623,7 +558,6 @@ impl Chesscom {
                     .await?;
                 match answer.status {
                     StatusCode::OK => {}
-                    // A month listed but gone has no games to give.
                     StatusCode::NOT_FOUND | StatusCode::GONE => continue,
                     _ => return Err(unreachable()),
                 }
@@ -640,7 +574,6 @@ impl Chesscom {
         tokio::select! {
             () = cancel.cancelled() => Err(stopped()),
             result = read => match result {
-                // A request turned away because the download stopped says so.
                 Err(_) if cancel.is_cancelled() => Err(stopped()),
                 other => other,
             },

@@ -1,18 +1,9 @@
-//! Openings: the browser with a search, the
-//! openings opened lately, popular ones and every family by first move; and one opening
-//! on a board to explore, with its moves, its Wikibooks description and
-//! the ways to train it. The names and the tree are the shared rules'.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
-// The app's services, the design system, the board and the explorer, under the names this
-// page's modules use.
 use kchess_ui::{chart, quick_pick, theme};
 use kchess_ui_app::{core, log, prefs};
 use kchess_ui_board::{board, game, notation, widgets};
@@ -55,16 +46,12 @@ use crate::widgets::Pressable as _;
 use crate::widgets::{KeyboardFocus as _, Pill};
 
 const RECENT_LIMIT: usize = 6;
-/// Search results shown at once.
 const LIMIT: usize = 60;
 const SEARCH_DELAY: Duration = Duration::from_millis(120);
-/// The popular cards' columns.
-/// The browser's widest, centred on a wider page.
 const BROWSER_MAX: Pixels = px(1100.);
 const CARD_MIN: Pixels = px(150.);
 const CARD_GAP: Pixels = px(16.);
 
-/// Every family under the first move of its shortest named line.
 const GROUPS: [(&str, &str, &[&str]); 4] = [
     ("e4", "1.e4", &["e2e4"]),
     ("d4", "1.d4", &["d2d4"]),
@@ -72,14 +59,12 @@ const GROUPS: [(&str, &str, &[&str]); 4] = [
     ("other", "Other", &[]),
 ];
 
-// An opening chosen to drill or opened lately, as Practice keeps it too (`kchess_contracts`).
 pub(crate) use kchess_contracts::types::OpeningChoice;
 
 mod catalog;
 mod draw;
 use catalog::*;
 
-/// An open line's actions, as its buttons offer them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
     Train,
@@ -95,10 +80,8 @@ pub struct OpeningsPage {
     query: String,
     search_task: Option<Task<()>>,
     expanded: HashSet<String>,
-    /// Pictures of openings, by position and whether they sit in a card (or a Recent row).
     previews: crate::board::Previews<(String, bool)>,
     area: Measured,
-    /// The opening shown, when one is: its moves from the starting position.
     line: Option<Vec<String>>,
     board: Entity<ChessBoard>,
     layout: PlayLayout,
@@ -107,12 +90,10 @@ pub struct OpeningsPage {
     description: Option<OpeningDescription>,
     full_description: bool,
     description_task: Option<Task<()>>,
-    /// Month by month, how often the line's last move was chosen; shown once there is a year of it.
     popularity: Entity<LineChart>,
     popularity_months: usize,
     popularity_san: String,
     popularity_task: Option<Task<()>>,
-    /// Popular continuations as a grid of boards (`PositionExplorer grid`).
     explorer: Entity<PositionExplorer>,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -176,7 +157,6 @@ impl OpeningsPage {
                 }
             }),
             typed,
-            // Openings that leave Recent, here or in another app, take their pictures along.
             cx.observe_global::<crate::prefs::Preferences>(|this, cx| this.prune_previews(cx)),
         ];
         OpeningsPage {
@@ -205,7 +185,6 @@ impl OpeningsPage {
         }
     }
 
-    /// Show `description` and `months` of popularity as though they had come from the web.
     #[cfg(any(test, feature = "test-support"))]
     pub fn arrive(
         &mut self,
@@ -218,9 +197,6 @@ impl OpeningsPage {
         cx.notify();
     }
 
-    /// A small board picturing a position, made once per position and place: flush in a card's
-    /// picture (`in_card`), or in a Recent row, its corners 7px in from the row's (padding and
-    /// border).
     fn preview(&mut self, fen: &str, in_card: bool, cx: &mut Context<Self>) -> Entity<ChessBoard> {
         let corners = if in_card {
             widgets::card_picture_corners()
@@ -241,7 +217,6 @@ impl OpeningsPage {
             .unwrap_or_default()
     }
 
-    /// The landing page lists the named openings shown here most recently.
     fn remember(name: &str, moves: &[String], cx: &mut App) {
         let mut list = Self::recent(cx);
         list.retain(|choice| choice.name != name);
@@ -256,7 +231,6 @@ impl OpeningsPage {
         crate::prefs::set(cx, ViewPreference::RecentOpenings(Some(list)));
     }
 
-    /// Show an opening (its line), or the browser (`None`).
     #[doc(hidden)]
     pub fn show_line(
         &mut self,
@@ -274,16 +248,13 @@ impl OpeningsPage {
             cx.notify();
             return;
         };
-        // Leaving the browser for a line: back in it, every opening shows again.
         if self.line.is_none() {
             self.query.clear();
             self.search_task = None;
             self.search
                 .update(cx, |search, cx| search.set_value("", window, cx));
-            // The line's page takes the keys from the search field: Escape goes back.
             window.focus(&self.focus, cx);
         }
-        // The moves as far as they are legal.
         let steps = line_of(&moves);
         let line: Vec<String> = steps.iter().map(|(uci, _, _)| uci.clone()).collect();
         if let Some((name, _)) = opening_at(&line) {
@@ -339,7 +310,6 @@ impl OpeningsPage {
         self.redraw(cx);
     }
 
-    /// Each month's share of games, once there is a year of them.
     fn show_popularity(&mut self, months: &[PopularityMonth], san: &str, cx: &mut Context<Self>) {
         let points: Vec<ChartPoint> = months
             .iter()
@@ -404,7 +374,6 @@ impl OpeningsPage {
         }
     }
 
-    /// Run an action as its button does, if it is still allowed.
     pub(crate) fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         if !self.actions(cx).contains(&action) {
             return;
@@ -437,7 +406,6 @@ impl OpeningsPage {
         self.redraw(cx);
     }
 
-    /// Practice → Repertoire on an opening.
     fn train(choice: OpeningChoice, window: &mut Window, cx: &mut App) {
         kchess_ui_nav::link::follow(Link::TrainOpening(choice), window, cx);
     }
@@ -450,7 +418,6 @@ impl Render for OpeningsPage {
             return div()
                 .size_full()
                 .track_focus(&self.focus)
-                // Escape goes back to all openings.
                 .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                     if !crate::board::page_has_keys(&this.focus, window, cx)
                         || event.keystroke.modifiers.modified()
@@ -534,7 +501,6 @@ impl PageView for OpeningsPage {
         OpeningsPage::new(window, cx)
     }
 
-    /// The sidebar's Openings is the browser, not the line shown last.
     fn shown(this: &Entity<Self>, _again: bool, window: &mut Window, cx: &mut App) {
         this.update(cx, |openings, cx| openings.show_line(None, window, cx));
     }
@@ -573,7 +539,6 @@ mod catalog_tests {
 
     use super::{OpeningNode, catalog, entry, fold, fold_char, group_of, opening_tree};
 
-    /// A result lights what its search found, accents and case aside.
     #[test]
     fn results_light_what_the_search_found() {
         assert_eq!(fold_char('É'), 'e');
@@ -586,8 +551,6 @@ mod catalog_tests {
         );
     }
 
-    /// Each Openings page made the catalog again as it opened, from a JSON copy of the rules'
-    /// tree.
     #[test]
     fn every_page_shares_one_catalog() {
         let first = catalog();
@@ -601,8 +564,6 @@ mod catalog_tests {
         assert!(!first.popular.is_empty());
     }
 
-    /// The board editor's openings (`kchess_domain`'s popular positions) are the popular cards
-    /// this page lists, by name and position.
     #[test]
     fn the_popular_cards_are_the_editors_openings() {
         let cards: Vec<(String, String)> = catalog()
