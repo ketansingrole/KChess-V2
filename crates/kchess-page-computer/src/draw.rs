@@ -2,6 +2,7 @@
 //! panel beside it.
 
 use super::*;
+use kchess_ui::theme::font;
 
 impl ComputerPage {
     fn switch_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -160,7 +161,7 @@ impl ComputerPage {
             .children(self.out_of_their_games().map(|out| {
                 div()
                     .flex_none()
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(palette.text_muted)
                     .font_weight(FontWeight::NORMAL)
                     .child(if out {
@@ -214,7 +215,7 @@ impl ComputerPage {
         h_flex()
             .flex_wrap()
             .gap(px(8.))
-            .text_size(px(12.))
+            .text_size(font::SMALL)
             .text_color(palette.text_muted)
             .children(setup_label.map(|label| div().font_weight(FontWeight::MEDIUM).child(label)))
             .children(clock_label)
@@ -427,7 +428,7 @@ impl Render for ComputerPage {
             .child(self.render_banner(cx))
             .children(self.errors(cx).into_iter().map(|error| {
                 div()
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(palette.error)
                     .child(error)
             }))

@@ -4,6 +4,7 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::check::{OptionalAccount, PgnText};
+use kchess_ui::theme::font;
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -378,7 +379,7 @@ fn cancelling(row: Div, id: &'static str, progress: String, cancel: WeakEntity<E
         div()
             .w(px(112.))
             .flex_none()
-            .text_size(px(12.))
+            .text_size(font::SMALL)
             .child(progress),
     )
     .child(

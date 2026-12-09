@@ -18,6 +18,7 @@ use gpui_kit::*;
 use kchess_contracts::types::BroadcastGame;
 use kchess_domain::training::clock::format_clock;
 use kchess_ui::icon;
+use kchess_ui::theme::font;
 use kchess_ui_board::analysis::Opening;
 use kchess_ui_nav::play_layout::{LAYOUT_GAP, PANEL_MAX, PANEL_MIN, side_padding};
 use shakmaty::Color;
@@ -46,7 +47,7 @@ impl WatchPage {
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .text_size(px(14.))
+                        .text_size(font::LARGE)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.highlighted)
                         .child(tour.name.clone()),
@@ -69,7 +70,7 @@ impl WatchPage {
                                 this.engine_changed(cx);
                             }),
                         )
-                        .text_size(px(13.)),
+                        .text_size(font::BODY),
                     )
                 })
                 .child(
@@ -108,11 +109,10 @@ impl WatchPage {
         // The grid's estimates, while they are wanted and allowed.
         let estimate = grid_evaluations.then(|| self.broadcasts.grid_evaluation(game));
         let name = |side: Color| {
-            div().text_size(px(12.)).truncate().child(label(player_of(
-                &game.white,
-                &game.black,
-                side,
-            )))
+            div()
+                .text_size(font::SMALL)
+                .truncate()
+                .child(label(player_of(&game.white, &game.black, side)))
         };
         v_flex()
             .id(("broadcast-cell", index))
@@ -157,7 +157,7 @@ impl WatchPage {
             .child(
                 h_flex()
                     .justify_between()
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(palette.text_muted)
                     .child(if ongoing {
                         "Live".to_string()

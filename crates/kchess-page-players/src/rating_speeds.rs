@@ -3,6 +3,7 @@
 //! range. Lichess's history comes first; speeds it has no points for are filled from games. A
 //! FIDE card draws its standard, rapid and blitz ratings the same way (`RatingSpeeds::fide`).
 
+use kchess_ui::theme::font;
 use std::collections::HashSet;
 
 use gpui_kit::component::{h_flex, v_flex};
@@ -360,7 +361,7 @@ impl RatingSpeeds {
             .border_1()
             .border_color(palette.border)
             .bg(palette.bg)
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .cursor_pointer()
             .when(hidden, |chip| chip.opacity(0.5))
             .pressable_card(palette)
@@ -396,7 +397,7 @@ impl RatingSpeeds {
             }))
             .children(progress.map(|change| {
                 div()
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(if change > 0 {
                         palette.success
                     } else {
@@ -475,7 +476,7 @@ impl Render for RatingSpeeds {
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child(child)
         };

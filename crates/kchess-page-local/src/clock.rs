@@ -1,6 +1,7 @@
 //! The Over the board page's chess clock: its two faces, presses, pauses and their history.
 
 use super::*;
+use kchess_ui::theme::font;
 
 impl LocalPage {
     pub(super) fn clock_snapshot(&self) -> Snapshot {
@@ -190,27 +191,26 @@ impl LocalPage {
             ];
             self.turned_face(index, lines, foreground, rotation, window, cx)
         });
-        let content =
-            v_flex()
-                .items_center()
-                .gap(px(12.))
-                .child(
-                    div()
-                        .text_size(px(14.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .opacity(0.75)
-                        .child(format!("Player {index}")),
-                )
-                .child(crate::widgets::timer(time.clone(), digits))
-                .child(div().text_size(px(14.)).opacity(0.75).child(
-                    crate::widgets::format_counted(moves as f64, "move", "moves"),
-                ))
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(state),
-                );
+        let content = v_flex()
+            .items_center()
+            .gap(px(12.))
+            .child(
+                div()
+                    .text_size(font::LARGE)
+                    .font_weight(FontWeight::MEDIUM)
+                    .opacity(0.75)
+                    .child(format!("Player {index}")),
+            )
+            .child(crate::widgets::timer(time.clone(), digits))
+            .child(div().text_size(font::LARGE).opacity(0.75).child(
+                crate::widgets::format_counted(moves as f64, "move", "moves"),
+            ))
+            .child(
+                div()
+                    .text_size(font::SMALL)
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(state),
+            );
         div()
             .id(("clock-face", index))
             .test_support()
@@ -300,7 +300,7 @@ impl LocalPage {
         let number = |input: &Entity<InputState>, name: &'static str, unit: &'static str| {
             h_flex()
                 .gap(px(6.))
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child(
                     div()

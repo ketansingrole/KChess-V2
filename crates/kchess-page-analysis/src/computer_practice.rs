@@ -4,6 +4,7 @@
 //! it asks for (`bestLine`), adds both sides' moves to the tree as a line from the position
 //! practice started in, and shows the rating on the board and in the card above the moves.
 
+use kchess_ui::theme::font;
 use std::time::Instant;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -401,7 +402,7 @@ impl AnalysisPage {
             h_flex()
                 .flex_wrap()
                 .gap(px(4.))
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .child(
                     div()
                         .id("practice-rating")
@@ -433,7 +434,7 @@ impl AnalysisPage {
         let head = h_flex()
             .gap(px(8.))
             .min_h(px(24.))
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .child(
                 div()
                     .font_weight(FontWeight::MEDIUM)
@@ -465,7 +466,7 @@ impl AnalysisPage {
             .id("practice-status")
             .test_support()
             .aria_label(status.clone())
-            .text_size(px(14.))
+            .text_size(font::LARGE)
             .font_weight(FontWeight::MEDIUM)
             .text_color(color)
             .child(status);

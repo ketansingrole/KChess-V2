@@ -3,6 +3,7 @@
 //! it back in ten minutes), and the games they come from.
 
 use kchess_contracts::calls;
+use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 use std::time::Duration;
 
@@ -506,14 +507,14 @@ impl Mistakes {
             )
             .children(self.loading.error().cloned().map(|error| {
                 div()
-                    .text_size(px(14.))
+                    .text_size(font::LARGE)
                     .text_color(palette.error)
                     .child(error)
             }))
             .when(self.done, |panel| {
                 panel.child(
                     div()
-                        .text_size(px(14.))
+                        .text_size(font::LARGE)
                         .child("Position completed. Your next revisit has been scheduled."),
                 )
             })
@@ -674,7 +675,7 @@ impl Mistakes {
                     .child(
                         div()
                             .truncate()
-                            .text_size(px(14.))
+                            .text_size(font::LARGE)
                             .font_weight(FontWeight::MEDIUM)
                             .child(title(game)),
                     )
@@ -686,7 +687,7 @@ impl Mistakes {
                     .justify_end()
                     .gap_x(px(8.))
                     .gap_y(px(2.))
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .font_weight(FontWeight::MEDIUM)
                     .children(judgment_counts(&items).into_iter().map(|(judgment, text)| {
                         div()
@@ -795,7 +796,7 @@ impl Mistakes {
             )
             .children(self.loading.error().cloned().map(|error| {
                 div()
-                    .text_size(px(14.))
+                    .text_size(font::LARGE)
                     .text_color(palette.error)
                     .child(error)
             }))

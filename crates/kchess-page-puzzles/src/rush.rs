@@ -4,6 +4,7 @@
 
 use crate::loading::{Epoch, Turn};
 use kchess_contracts::calls;
+use kchess_ui::theme::font;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -506,7 +507,7 @@ impl PuzzleRush {
             .py(px(8.))
             .rounded(radii::BOX)
             .border_1()
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .cursor_pointer()
             .when(chosen, |choice| {
                 choice
@@ -550,7 +551,7 @@ impl PuzzleRush {
                 ))
                 .child(
                     h_flex()
-                        .text_size(px(11.))
+                        .text_size(font::CAPTION)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.text_muted)
                         .child(div().flex_1().child("WHEN"))
@@ -566,7 +567,7 @@ impl PuzzleRush {
                     let standard = RushVariant::from_key(variant) == Some(RushVariant::Standard);
                     h_flex()
                         .py(px(4.))
-                        .text_size(px(13.))
+                        .text_size(font::BODY)
                         .border_t_1()
                         .border_color(palette.border)
                         .child(div().flex_1().child(when))
@@ -617,7 +618,7 @@ impl PuzzleRush {
                     .items_baseline()
                     .child(
                         div()
-                            .text_size(px(28.))
+                            .text_size(font::DISPLAY)
                             .font_weight(FontWeight::MEDIUM)
                             .child(state.score.to_string()),
                     )
@@ -630,7 +631,7 @@ impl PuzzleRush {
                 .child(
                     h_flex()
                         .justify_between()
-                        .text_size(px(12.))
+                        .text_size(font::SMALL)
                         .text_color(palette.text_muted)
                         .child("Combo")
                         .child(
@@ -807,7 +808,7 @@ impl PuzzleRush {
             .child(choices)
             .child(
                 div()
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .line_height(relative(1.55))
                     .text_color(palette.toned)
                     .child(
@@ -818,7 +819,7 @@ impl PuzzleRush {
             )
             .children(self.error.clone().map(|error| {
                 div()
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error)
             }))
@@ -998,7 +999,7 @@ fn result_figure(label: &str, value: String, palette: &Palette) -> Div {
         .child(widgets::caption(label.to_string(), palette))
         .child(
             div()
-                .text_size(px(18.))
+                .text_size(font::HEADING)
                 .font_weight(FontWeight::MEDIUM)
                 .child(value),
         )

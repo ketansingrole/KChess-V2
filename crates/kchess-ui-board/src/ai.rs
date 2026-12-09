@@ -12,6 +12,7 @@ use kchess_contracts::check::AiModelName;
 use kchess_contracts::types::{
     AiConnection, AiEffort, AiExplanation, AiModelList, AiProblem, AiRequest,
 };
+use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 use shakmaty::Color;
 
@@ -397,7 +398,7 @@ pub fn explain_block(
             .p(px(10.))
             .rounded(radii::BOX)
             .bg(palette.accented)
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .child(content)
     };
     Some(match phase {
@@ -408,7 +409,7 @@ pub fn explain_block(
                 h_flex()
                     .gap(px(8.))
                     .justify_between()
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(muted)
                     .child("Using ChatGPT plan")
                     .child(manage_usage("ai-manage-usage")),

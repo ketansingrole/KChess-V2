@@ -15,6 +15,7 @@ use kchess_contracts::types::{
     GamePageQuery, GameResultFilter, Keyed, LichessGame, ReviewSide, ReviewSummary,
 };
 use kchess_domain::variant::Setup;
+use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 use serde_json::Number;
 use shakmaty::Color;
@@ -493,7 +494,7 @@ impl HistoryPage {
                     .child(
                         h_flex()
                             .gap(px(4.))
-                            .text_size(px(14.))
+                            .text_size(font::LARGE)
                             .child(div().font_weight(FontWeight::MEDIUM).child(account))
                             .child("vs")
                             .child(div().font_weight(FontWeight::MEDIUM).child(opponent))
@@ -504,7 +505,7 @@ impl HistoryPage {
                     )
                     .children(review_line.filter(|line| !line.is_empty()).map(|line| {
                         div()
-                            .text_size(px(13.))
+                            .text_size(font::BODY)
                             .text_color(palette.text_muted)
                             .child(line)
                     }))
@@ -698,7 +699,7 @@ impl HistoryPage {
                 .px(px(14.))
                 .pb(px(8.))
                 .gap(px(12.))
-                .text_size(px(11.))
+                .text_size(font::CAPTION)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.text_muted)
                 .child(div().w(px(64.)).child("RESULT"))

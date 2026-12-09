@@ -3,6 +3,7 @@
 //! the area under it; several as lines in their own colours, each with
 //! gaps where it has no value.
 
+use crate::theme::font;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
@@ -180,7 +181,7 @@ impl LineChart {
     fn label(text: String, palette: &Palette) -> Div {
         div()
             .absolute()
-            .text_size(px(11.))
+            .text_size(font::CAPTION)
             .text_color(palette.text_muted)
             .child(text)
     }
@@ -240,7 +241,7 @@ impl LineChart {
             .border_1()
             .border_color(palette.border)
             .bg(palette.elevated)
-            .text_size(px(12.));
+            .text_size(font::SMALL);
         if single {
             let value = self.series[0].values[index].unwrap_or_default();
             return tip

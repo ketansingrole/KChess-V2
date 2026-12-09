@@ -2,6 +2,7 @@
 //! writes them, and figures of one width.
 
 use super::*;
+use crate::theme::font;
 
 /// A notification with one action (Undo, Open) that closes it when used.
 pub fn action_notification(
@@ -141,7 +142,7 @@ fn badge_box(look: Look, palette: &Palette) -> Div {
         .rounded(radii::BOX)
         .bg(bg)
         .text_color(fg)
-        .text_size(px(12.))
+        .text_size(font::SMALL)
         .line_height(px(16.))
         .font_weight(FontWeight::MEDIUM)
         .when_some(ring, |badge, ring| badge.border_1().border_color(ring))
@@ -178,7 +179,7 @@ pub fn result_row(
     v_flex()
         .gap(px(4.))
         .py(px(4.))
-        .text_size(px(13.))
+        .text_size(font::BODY)
         .child(
             h_flex()
                 .gap(px(12.))

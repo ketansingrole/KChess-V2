@@ -14,6 +14,7 @@ use kchess_contracts::check::{Days, Username};
 use kchess_contracts::types::{
     LichessUser, PuzzleDashboard, RatingSeries, Reply, StormDashboard, StormHighs,
 };
+use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 
 use super::{Theme, ViewPreference, theme_name};
@@ -402,7 +403,7 @@ pub(crate) fn storm_card(storm: &StormDashboard, profile: &LichessUser, palette:
         .child(widgets::heading("Your results on Lichess", palette))
         .child(
             div()
-                .text_size(px(12.))
+                .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .child("Storm high scores"),
         )
@@ -424,11 +425,11 @@ fn storm_days(days: &[kchess_contracts::types::StormDay], palette: &Palette) -> 
     } else {
         let cell = |text: String, width: f32| div().w(px(width)).child(text);
         v_flex()
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .child(
                 h_flex()
                     .pb(px(6.))
-                    .text_size(px(11.))
+                    .text_size(font::CAPTION)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.text_muted)
                     .child(cell("DAY".into(), 110.))
@@ -719,7 +720,7 @@ impl PuzzleStats {
             .into_any_element()
         } else if let Some(error) = self.loading.error() {
             div()
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .text_color(palette.error)
                 .child(error.clone())
                 .into_any_element()
@@ -737,11 +738,11 @@ impl PuzzleStats {
         } else {
             let cell = |width: f32| div().w(px(width)).text_right();
             v_flex()
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .child(
                     h_flex()
                         .pb(px(6.))
-                        .text_size(px(11.))
+                        .text_size(font::CAPTION)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.text_muted)
                         .child(div().flex_1().child("THEME"))
