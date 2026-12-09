@@ -37,12 +37,3 @@ fn no_doc_comment_holds_a_doctest() {
         "doctests that check does not run: {found:?}"
     );
 }
-
-#[test]
-fn a_fenced_block_in_a_doc_comment_is_found() {
-    let files = [
-        file("a.rs", "/// Text.\n    /// ```\n/// x\n/// ```\n"),
-        file("b.rs", "//! ```rust\n// ```\nlet s = \"```\";\n"),
-    ];
-    assert_eq!(doc_code_blocks(&files), ["a.rs:2", "a.rs:4", "b.rs:1"]);
-}

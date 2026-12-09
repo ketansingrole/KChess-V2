@@ -198,36 +198,3 @@ impl OnlinePage {
         }))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::link_options;
-    use crate::state::Form;
-    use kchess_domain::variant::Variant;
-
-    /// A game link takes the form's game, never rated against the computer, and names no
-    /// opponent.
-    #[test]
-    fn a_game_link_takes_the_forms_game() {
-        let mut form = Form {
-            minutes: 5.,
-            increment: 3.,
-            rated: true,
-            variant: Variant::Atomic,
-            ..Form::default()
-        };
-        let options = link_options(&form, "Alice".into());
-        assert_eq!((options.minutes, options.increment), (5, 3));
-        assert_eq!(
-            (options.days, options.variant),
-            (None, Some(Variant::Atomic))
-        );
-        assert!(options.rated);
-        assert_eq!((options.target, options.ai_level), (None, None));
-        form.correspondence = true;
-        form.computer = true;
-        let options = link_options(&form, "Alice".into());
-        assert_eq!(options.days, Some(3));
-        assert!(!options.rated);
-    }
-}

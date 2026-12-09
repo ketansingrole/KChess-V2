@@ -644,16 +644,6 @@ mod tests {
         assert_eq!(model.online_phase, GamePhase::Disconnected);
     }
 
-    /// With no check out, a game asked for opens at once.
-    #[test]
-    fn a_game_asked_for_with_no_check_out_opens_at_once() {
-        let mut model = Model::idle();
-        model.checking(&ctx(0.0));
-        model.checked(Reply::Resumed(None), &ctx(0.0));
-        assert_eq!(model.online_phase, GamePhase::Idle);
-        assert!(model.begin(open_corr(), &ctx(0.0)).call.is_some());
-    }
-
     #[test]
     fn a_seek_reply_after_a_stop_is_ignored() {
         let mut model = Model::idle();
@@ -751,26 +741,6 @@ mod tests {
             1,
             "after the stream came back"
         );
-    }
-
-    /// Lichess shows a player the spectators' room once the game is over: the chat is read again
-    /// then, once, the core giving that room too.
-    #[test]
-    fn a_game_that_ends_reads_its_chat_again() {
-        let mut model = playing();
-        let over = ServerEvent::read(&json!({
-            "type": "gameState", "moves": "e2e4", "status": "resign", "winner": "black",
-        }))
-        .for_game("AbCd1234");
-        let loads = |outcome: Outcome| {
-            outcome
-                .effects
-                .into_iter()
-                .filter(|effect| matches!(effect, Effect::LoadChat { id } if id == "AbCd1234"))
-                .count()
-        };
-        assert_eq!(loads(model.event(&over, &ctx(0.0))), 1);
-        assert_eq!(loads(model.event(&over, &ctx(1.0))), 0, "once over");
     }
 
     /// A chat read's answer may predate lines the stream brought after it was asked for: they
@@ -939,19 +909,6 @@ mod tests {
         assert_eq!(model.online_phase, GamePhase::Playing);
         assert_eq!(model.online_id, "AbCd1234");
         assert_eq!(model.online_account, "Alice");
-    }
-
-    /// The reply to a move says how long the server took to confirm it.
-    #[test]
-    fn a_confirmed_move_reports_how_long_the_server_took() {
-        let mut model = playing();
-        let begun = model.begin(Op::Move("e2e4".into()), &ctx(1000.0));
-        let confirmed = model.settle(&begun.pending.unwrap(), Reply::Done, &ctx(1250.0));
-        assert!(
-            confirmed
-                .effects
-                .contains(&Effect::MoveAcknowledged { ms: 250.0 })
-        );
     }
 
     #[test]

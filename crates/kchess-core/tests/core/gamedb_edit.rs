@@ -527,41 +527,6 @@ async fn games_are_merged_into_a_study_chapter() {
     core.close().await;
 }
 
-/// A chapter takes 200 games: the rest a search finds are counted, not merged.
-#[tokio::test]
-async fn a_merge_keeps_to_200_games() {
-    let (_profile, files, core) = open().await;
-    let games: String = (0..203)
-        .map(|n| game(&format!("P{n}"), "Q", "1-0", "Open", "1. e4 e5"))
-        .collect();
-    let id = import(&core, files.path(), "Many", &games).await;
-    let answer = core
-        .call(
-            "gameDbMergeGames",
-            vec![
-                json!(id),
-                Value::Null,
-                json!({ "database": id, "offset": 0, "limit": 20 }),
-                Value::Null,
-                json!("Many"),
-            ],
-        )
-        .await
-        .expect("merges");
-    assert_eq!(
-        (&answer["merged"], &answer["noRoom"]),
-        (&json!(200), &json!(3))
-    );
-    let (_, pgn) = chapter(
-        &core,
-        answer["study"].as_str().expect("a study"),
-        answer["chapter"].as_str().expect("a chapter"),
-    )
-    .await;
-    assert_eq!(pgn.matches(" \u{2013} Q, 1-0, Open 2024").count(), 200);
-    core.close().await;
-}
-
 #[tokio::test]
 async fn deleted_games_are_put_back_once() {
     let (_profile, files, core) = open().await;

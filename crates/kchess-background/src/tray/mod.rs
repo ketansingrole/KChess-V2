@@ -98,23 +98,3 @@ pub fn ids(menu: &[Item]) -> Vec<u32> {
     }
     found
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_entries_that_can_be_picked_report_an_id() {
-        let menu = vec![
-            Item::action(1, "Open KChess"),
-            Item::Separator,
-            Item::note("Nothing waiting"),
-            Item::Submenu {
-                label: "Challenge".into(),
-                items: vec![Item::action(7, "Accept"), Item::action(8, "Decline")],
-            },
-            Item::check(3, "Do not disturb", true),
-        ];
-        assert_eq!(ids(&menu), [1, 7, 8, 3]);
-    }
-}

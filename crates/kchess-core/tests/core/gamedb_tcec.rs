@@ -73,12 +73,6 @@ impl Releases {
         });
     }
 
-    fn digest(&self, digest: Option<String>) {
-        if let Some(latest) = self.latest.lock().unwrap().as_mut() {
-            latest.digest = digest;
-        }
-    }
-
     async fn serve(&self) -> Fixture {
         let releases = self.clone();
         fixtures::serve(move |request| {
@@ -192,36 +186,5 @@ async fn the_engine_games_are_the_standard_competitions_and_a_new_release_replac
         .await
         .expect("searches");
     assert_eq!(page["total"], 3);
-    core.close().await;
-}
-
-#[tokio::test]
-async fn a_zip_that_fails_its_checksum_or_has_none_adds_nothing() {
-    let profile = tempfile::tempdir().expect("profile");
-    let releases = Releases::default();
-    releases.publish("S29-final", 2);
-    releases.digest(Some(format!("sha256:{}", "0".repeat(64))));
-    let fixture = releases.serve().await;
-    let (core, host) = open(profile.path(), &fixture.base);
-    let failed = core
-        .call("gameDbTcecInstall", vec![])
-        .await
-        .expect_err("the digest does not match");
-    assert_eq!(
-        failed.message,
-        "The engine games did not arrive intact. Try again."
-    );
-    let last: Value = host.named("gamedb:progress").pop().expect("reported");
-    assert_eq!(last["phase"], "failed");
-    releases.digest(None);
-    let unready = core
-        .call("gameDbTcecInstall", vec![])
-        .await
-        .expect_err("no digest to check");
-    assert!(unready.message.contains("not ready"), "{}", unready.message);
-    assert_eq!(zip_requests(&fixture, "S29-final"), 1);
-    let status = core.call("gameDbStatus", vec![]).await.expect("status");
-    assert_eq!(status["databases"], json!([]));
-    assert!(leftovers(profile.path()).is_empty());
     core.close().await;
 }

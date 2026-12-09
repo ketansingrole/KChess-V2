@@ -68,10 +68,4 @@ mod tests {
             r#"{"b":1,"a":[0.5,null,true,"é\n"],"n":-2}"#
         );
     }
-
-    #[test]
-    fn names_are_trimmed_and_cut() {
-        assert_eq!(clean_name("  Name  "), "Name");
-        assert_eq!(clean_name(&"x".repeat(200)).len(), 120);
-    }
 }

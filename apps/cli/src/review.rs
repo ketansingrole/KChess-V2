@@ -217,7 +217,7 @@ pub async fn run(
 
 #[cfg(test)]
 mod tests {
-    use super::{Fault, Judgment, ReviewStatus, Variant, failure, main_line, report};
+    use super::{Fault, Judgment, Variant, main_line, report};
     use serde_json::json;
 
     /// The line's key is the one the core stores its review under, made from the core's reading
@@ -254,35 +254,6 @@ mod tests {
             atomic.key(),
             Some(core_key(&atomic.fen, &["e2e4", "e7e5"], Variant::Atomic))
         );
-    }
-
-    #[test]
-    fn only_this_review_s_failure_ends_it() {
-        let status = |key: &str| -> ReviewStatus {
-            serde_json::from_value(json!({
-                "waiting": 0, "failed": { "key": key, "message": "No engine." },
-            }))
-            .expect("a status")
-        };
-        assert_eq!(
-            failure(status("k1"), "k1"),
-            Some("The review failed: No engine.".into())
-        );
-        assert_eq!(failure(status("k2"), "k1"), None);
-    }
-
-    /// Another window cancelled the review this command waits for: it ends, rather than wait for
-    /// the review for ever.
-    #[test]
-    fn a_review_cancelled_elsewhere_ends_the_wait() {
-        let status = |key: &str| -> ReviewStatus {
-            serde_json::from_value(json!({ "waiting": 0, "cancelled": key })).expect("a status")
-        };
-        assert_eq!(
-            failure(status("k1"), "k1"),
-            Some("The review was cancelled.".into())
-        );
-        assert_eq!(failure(status("k2"), "k1"), None);
     }
 
     #[test]

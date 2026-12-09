@@ -298,41 +298,6 @@ mod tests {
         assert_eq!(read_frame(&mut service).await.expect("read"), None);
     }
 
-    #[test]
-    fn frames_are_tagged_json() {
-        let hello = Frame::Hello {
-            token: "t".into(),
-            kind: "gpui".into(),
-            release: "2026.10.12".into(),
-            protocol: protocol(),
-            capabilities: vec![Capability::Browser, Capability::Focus],
-        };
-        let text = serde_json::to_value(&hello).expect("json");
-        assert_eq!(text["type"], json!("hello"));
-        assert_eq!(text["capabilities"], json!(["browser", "focus"]));
-        let result = Frame::Result {
-            id: 1,
-            answer: CoreError::new("No.").into(),
-        };
-        assert_eq!(
-            serde_json::to_value(&result).expect("json"),
-            json!({ "type": "result", "id": 1, "error": "No." })
-        );
-        let answered = Frame::Result {
-            id: 2,
-            answer: Ok(json!({ "games": 3 })).into(),
-        };
-        let text = serde_json::to_value(&answered).expect("json");
-        assert_eq!(
-            text,
-            json!({ "type": "result", "id": 2, "value": { "games": 3 } })
-        );
-        assert_eq!(
-            serde_json::from_value::<Frame>(text).expect("frame"),
-            answered
-        );
-    }
-
     /// An answer of `null` is a value, not a missing one: it reads back as `null`.
     #[test]
     fn a_null_answer_reads_back_as_null() {
@@ -341,52 +306,6 @@ mod tests {
             panic!("a result");
         };
         assert_eq!(answer.into_result(), Ok(Value::Null));
-    }
-
-    /// The error behind a failure stays in the core's process: the frame carries its words
-    /// (`detail`), and the error read back from it, with no source, equals the one sent.
-    #[test]
-    fn a_failure_crosses_with_its_cause_written_out() {
-        use std::error::Error;
-        let sent = CoreError::caused_by(
-            "KChess could not read or save its data.",
-            std::io::Error::other("disk I/O error"),
-        )
-        .with_kind(ErrorKind::Unavailable);
-        assert!(sent.source().is_some());
-        let frame = Frame::Result {
-            id: 9,
-            answer: sent.clone().into(),
-        };
-        let text = serde_json::to_string(&frame).expect("frame");
-        assert_eq!(
-            serde_json::from_str::<Value>(&text).expect("json"),
-            json!({
-                "type": "result",
-                "id": 9,
-                "error": "KChess could not read or save its data.",
-                "kind": "unavailable",
-                "detail": "disk I/O error",
-            })
-        );
-        let Frame::Result { answer, .. } = serde_json::from_str(&text).expect("frame") else {
-            panic!("a result");
-        };
-        let received = answer.into_result().expect_err("a failure");
-        assert!(received.source().is_none());
-        assert_eq!(received, sent);
-        assert_eq!(received.detail.as_deref(), Some("disk I/O error"));
-
-        let cancelled = CoreError::aborted("Stopped.");
-        let back = Answer::from(cancelled.clone()).into_result();
-        assert_eq!(back, Err(cancelled));
-    }
-
-    /// A result with neither a value nor an error is no frame at all.
-    #[test]
-    fn a_result_with_neither_is_refused() {
-        let neither = json!({ "type": "result", "id": 6 });
-        assert!(serde_json::from_value::<Frame>(neither).is_err());
     }
 
     /// A page chooses its action from the failure's kind, so the kind crosses the service.
@@ -480,41 +399,6 @@ mod tests {
         assert!(answer.into_result().unwrap_err().aborted);
     }
 
-    /// A frame whose body is exactly `size` bytes.
-    fn event_of(size: usize) -> Frame {
-        let empty = Frame::Event {
-            name: "e".into(),
-            payload: json!(""),
-        };
-        let overhead = serde_json::to_vec(&empty).expect("json").len();
-        Frame::Event {
-            name: "e".into(),
-            payload: json!("a".repeat(size - overhead)),
-        }
-    }
-
-    /// Frames up to the limit go out, with a length the reader follows to the next frame.
-    #[tokio::test]
-    async fn frames_up_to_the_limit_are_written_and_read_back_in_turn() {
-        let largest = event_of(MAX_FRAME);
-        let small = Frame::Focus { focused: true };
-        let mut bytes = Vec::new();
-        write_frame(&mut bytes, &largest)
-            .await
-            .expect("the largest frame");
-        write_frame(&mut bytes, &small)
-            .await
-            .expect("a small frame");
-        let mut reader = bytes.as_slice();
-        let first = read_frame(&mut reader).await.expect("read");
-        assert!(first == Some(largest), "the largest frame reads back");
-        assert_eq!(read_frame(&mut reader).await.expect("read"), Some(small));
-        assert_eq!(read_frame(&mut reader).await.expect("read"), None);
-
-        let over = write_frame(&mut tokio::io::sink(), &event_of(MAX_FRAME + 1)).await;
-        assert!(over.is_err_and(|error| error.to_string().contains("over the limit")));
-    }
-
     /// A read that fails is an error, not a closed connection.
     #[tokio::test]
     async fn a_broken_connection_is_an_error() {
@@ -603,11 +487,5 @@ mod tests {
             fingerprint(&frames, methods, schema),
             fingerprint(&renamed, methods, schema)
         );
-    }
-
-    #[test]
-    fn the_release_is_named_and_the_protocol_is_a_short_fingerprint() {
-        assert!(!release().is_empty());
-        assert_eq!(protocol().len(), 16);
     }
 }

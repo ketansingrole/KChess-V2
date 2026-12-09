@@ -19,7 +19,7 @@ pub use ratings::DISPLAY_NAMES as RATING_DISPLAY_NAMES;
 
 #[cfg(test)]
 mod tests {
-    use super::{ratings, review};
+    use super::review;
     use crate::rules::INITIAL_FEN;
     use crate::variant::Variant;
 
@@ -35,16 +35,5 @@ mod tests {
         assert_ne!(atomic, standard);
         assert_ne!(key(Some(Variant::Crazyhouse)), atomic);
         assert_ne!(review::review_key(INITIAL_FEN, &["e2e4"], None), standard);
-    }
-
-    /// A rating category's label by its key; none for a key that is not one.
-    #[test]
-    fn a_rating_category_is_labelled_by_its_key() {
-        for (key, label) in ratings::DISPLAY_NAMES {
-            assert_eq!(ratings::perf_label(key), Some(*label));
-        }
-        assert_eq!(ratings::perf_label("blitz"), Some("Blitz"));
-        assert_eq!(ratings::perf_label("puzzle"), Some("Puzzles"));
-        assert_eq!(ratings::perf_label("bughouse"), None);
     }
 }

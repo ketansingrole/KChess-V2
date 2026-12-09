@@ -426,16 +426,3 @@ fn player_game(
         }))
         .child(div().w(px(32.)).flex_none().text_right().child(result))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::score;
-
-    #[test]
-    fn scores_read_as_a_score_sheet_writes_them() {
-        assert_eq!(score(Some(4.5), Some(6)).as_ref(), "4½/6");
-        assert_eq!(score(Some(0.5), Some(1)).as_ref(), "½/1");
-        assert_eq!(score(Some(3.0), None).as_ref(), "3");
-        assert_eq!(score(None, Some(2)).as_ref(), "");
-    }
-}

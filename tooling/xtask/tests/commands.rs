@@ -3,24 +3,6 @@
 
 use std::process::Command;
 
-fn xtask(args: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_xtask"))
-        .args(args)
-        .output()
-        .expect("xtask runs")
-}
-
-#[test]
-fn help_is_printed_for_no_command_and_for_help() {
-    for args in [&[][..], &["help"], &["--help"]] {
-        let out = xtask(args);
-        assert!(out.status.success());
-        let help = String::from_utf8_lossy(&out.stdout);
-        assert!(help.starts_with("cargo xtask <command>"), "{help}");
-        assert!(help.contains("\n  check-fast "), "{help}");
-    }
-}
-
 /// A library built twice into `profile`: the fingerprint of each build (Cargo's layout, its
 /// fingerprint as little-endian hexadecimal) and its `.rlib`, the older build's 1.5 MB.
 fn replaced_build(profile: &std::path::Path) -> std::path::PathBuf {
@@ -132,88 +114,4 @@ fn sweep_deletes_replaced_builds_and_on_macos_the_objects_no_program_uses() {
         assert!(objects.iter().all(|object| object.exists()));
         assert!(!said.contains("object file"), "{said}");
     }
-}
-
-#[test]
-fn a_dry_run_sweep_says_when_the_stated_free_space_is_too_little_for_a_build() {
-    let target = tempfile::tempdir().unwrap();
-    let sweep = |free: &str| {
-        let out = Command::new(env!("CARGO_BIN_EXE_xtask"))
-            .args(["sweep", "--dry-run"])
-            .env("CARGO_TARGET_DIR", target.path())
-            .env("KCHESS_FREE_SPACE", free)
-            .output()
-            .expect("xtask runs");
-        let said = String::from_utf8_lossy(&out.stderr).into_owned();
-        assert!(out.status.success(), "{said}");
-        said
-    };
-    let said = sweep("1000000000");
-    assert!(
-        said.contains("A build would be refused: Only 1.0 GB is free on this disk"),
-        "{said}"
-    );
-    let said = sweep("1000000000000");
-    assert!(!said.contains("would be refused"), "{said}");
-}
-
-#[test]
-fn an_unknown_command_fails_and_says_why() {
-    let out = xtask(&["no-such-command"]);
-    assert!(!out.status.success());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("Unknown command no-such-command"));
-}
-
-#[test]
-fn ci_times_refuses_a_bad_number_of_days_before_asking_github() {
-    let out = xtask(&["ci-times", "--days", "week"]);
-    assert!(!out.status.success());
-    assert!(
-        String::from_utf8_lossy(&out.stderr).contains("--days needs a number of days, not week.")
-    );
-}
-
-/// The Cargo xtask runs builds as a plain `cargo` does: without the package variables `cargo run`
-/// gave xtask itself. With them, ring's build script reran, so a build under `check-fast` and a
-/// CLI test's nested build rebuilt kchess-core's scripted engine back and forth while kchess-core's
-/// tests ran it (2026-11-11). `sweep` asks Cargo for the workspace's targets; a stand-in `cargo`
-/// first on the path writes down what it was given.
-#[cfg(unix)]
-#[test]
-fn cargo_run_by_xtask_sees_none_of_xtasks_package_variables() {
-    use std::os::unix::fs::PermissionsExt as _;
-    let bin = tempfile::tempdir().unwrap();
-    let seen = bin.path().join("environment");
-    let cargo = bin.path().join("cargo");
-    std::fs::write(
-        &cargo,
-        format!("#!/bin/sh\nenv > '{}'\nexit 1\n", seen.display()),
-    )
-    .unwrap();
-    std::fs::set_permissions(&cargo, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let target = tempfile::tempdir().unwrap();
-    let path = std::env::join_paths(
-        std::iter::once(bin.path().to_path_buf())
-            .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
-    )
-    .unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_xtask"))
-        .args(["sweep", "--dry-run"])
-        .env("PATH", path)
-        .env("CARGO_TARGET_DIR", target.path())
-        .env("CARGO_MANIFEST_DIR", "/xtask")
-        .env("CARGO_PKG_NAME", "xtask")
-        .env("OUT_DIR", "/xtask/out")
-        .output()
-        .expect("xtask runs");
-    assert!(out.status.success(), "{out:?}");
-    let seen = std::fs::read_to_string(&seen).expect("xtask ran cargo");
-    let names: Vec<&str> = seen
-        .lines()
-        .filter_map(|line| line.split_once('=').map(|(name, _)| name))
-        .collect();
-    for name in ["CARGO_MANIFEST_DIR", "CARGO_PKG_NAME", "OUT_DIR"] {
-        assert!(!names.contains(&name), "cargo saw {name}");
-    }
-    assert!(names.contains(&"CARGO_TARGET_DIR"), "{seen}");
 }

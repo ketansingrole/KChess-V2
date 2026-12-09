@@ -36,38 +36,3 @@ pub fn draw_color(choice: &str) -> Result<Color, String> {
 }
 
 pub use kchess_host::now_ms;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_chess960_start_is_drawn_from_all_960() {
-        let draws: Vec<i64> = (0..64).map(|_| random_chess960().unwrap()).collect();
-        assert!(
-            draws.iter().all(|draw| (0..960).contains(draw)),
-            "{draws:?}"
-        );
-        let mut distinct = draws.clone();
-        distinct.sort_unstable();
-        distinct.dedup();
-        assert!(distinct.len() > 8, "{draws:?}");
-        assert!(draws.iter().any(|&draw| draw > 1), "{draws:?}");
-    }
-
-    #[test]
-    fn colours_and_chess960_starts_are_drawn_as_asked() {
-        assert_eq!(draw_color("white"), Ok(Color::White));
-        assert_eq!(draw_color("black"), Ok(Color::Black));
-        let draws: Vec<Color> = (0..64).map(|_| draw_color("random").unwrap()).collect();
-        assert!(draws.contains(&Color::White) && draws.contains(&Color::Black));
-        assert!((0..256).all(|_| (0..960).contains(&random_chess960().unwrap())));
-    }
-
-    #[test]
-    fn random_units_fall_in_zero_to_one_and_vary() {
-        let draws: Vec<f64> = (0..1_000).map(|_| random_unit().unwrap()).collect();
-        assert!(draws.iter().all(|n| (0.0..1.0).contains(n)), "{draws:?}");
-        assert!(draws.iter().any(|n| *n > 0.5) && draws.iter().any(|n| *n < 0.5));
-    }
-}

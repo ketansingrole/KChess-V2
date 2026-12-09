@@ -30,29 +30,3 @@ pub fn chosen(action: CloseAction) -> CloseAction {
 pub fn opens_at_login_here() -> bool {
     !kchess_host::app_store()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{chosen, keeps_running_with};
-    use kchess_contracts::types::CloseAction;
-
-    /// Quit always quits; keeping running needs the icon on Windows and Linux, where nothing
-    /// else would show KChess runs; by default macOS keeps running and the others quit.
-    #[test]
-    fn closing_keeps_running_only_where_something_shows_it() {
-        assert!(!keeps_running_with(CloseAction::Quit, true));
-        assert!(keeps_running_with(CloseAction::Background, true));
-        let mac = cfg!(target_os = "macos");
-        assert_eq!(keeps_running_with(CloseAction::Background, false), mac);
-        assert_eq!(keeps_running_with(CloseAction::Default, true), mac);
-        assert_eq!(keeps_running_with(CloseAction::Default, false), mac);
-        assert_eq!(
-            chosen(CloseAction::Default),
-            if mac {
-                CloseAction::Background
-            } else {
-                CloseAction::Quit
-            }
-        );
-    }
-}

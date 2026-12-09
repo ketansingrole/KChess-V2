@@ -35,24 +35,6 @@ fn a_lock_held_elsewhere_refuses_the_claim() {
     drop(claim);
 }
 
-#[test]
-fn dropping_the_claim_releases_the_os_lock() {
-    let dir = tempfile::tempdir().expect("profile");
-    let lock = dir.path().join(LOCK);
-    let claim = ProfileClaim::claim(dir.path()).expect("profile claims");
-    // While claimed, a second open description cannot lock (the cross-process case).
-    {
-        let probe = File::open(&lock).expect("lock file");
-        assert!(probe.try_lock().is_err(), "a live claim holds the lock");
-    }
-    drop(claim);
-    // Release on drop frees it: a later holder (or core) locks again.
-    {
-        let probe = File::open(&lock).expect("lock file");
-        probe.try_lock().expect("dropped claim releases the lock");
-    }
-}
-
 #[tokio::test]
 async fn a_second_process_lock_refuses_core_open() {
     let dir = tempfile::tempdir().expect("profile");

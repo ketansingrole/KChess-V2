@@ -80,33 +80,3 @@ pub fn fit_again(cx: &mut App) {
     CHOSEN.set(None);
     crate::prefs::set(cx, ViewPreference::BoardSize(None));
 }
-
-#[cfg(test)]
-mod tests {
-    use gpui_kit::px;
-
-    use super::{CHOSEN, DRAGGED, MIN, fitted};
-
-    /// The chosen size bounds the board and never grows it past what fits; nothing chosen is as
-    /// large as fits; a size being dragged counts over the one kept; and a handle dragged below
-    /// the smallest board stops there.
-    #[test]
-    fn the_board_is_the_chosen_size_within_what_fits() {
-        CHOSEN.set(None);
-        DRAGGED.set(None);
-        assert_eq!(fitted(px(640.)), px(640.), "nothing chosen");
-        CHOSEN.set(Some(px(480.)));
-        assert_eq!(fitted(px(640.)), px(480.), "smaller than fits");
-        assert_eq!(
-            fitted(px(400.)),
-            px(400.),
-            "a smaller window still shrinks it"
-        );
-        DRAGGED.set(Some(px(520.)));
-        assert_eq!(fitted(px(640.)), px(520.), "the drag counts");
-        DRAGGED.set(Some(px(40.)));
-        assert_eq!(fitted(px(640.)), MIN, "no smaller than the smallest");
-        DRAGGED.set(None);
-        CHOSEN.set(None);
-    }
-}

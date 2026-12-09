@@ -41,8 +41,6 @@ kchess-ui-app = { workspace = true, features = ["test-support"] }
 kchess-ui-board = { workspace = true, features = ["test-support"] }
 # A book's preference as the core keeps it (`tests`).
 serde_json.workspace = true
-# The folder the tests' books are written to.
-tempfile = "3"
 
 [lints]
 workspace = true

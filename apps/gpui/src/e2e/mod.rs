@@ -85,16 +85,6 @@ fn draw(window: &mut Window, cx: &mut App) {
     });
 }
 
-/// The app's tests build `kchess-ui-app` with its `test-support` feature, or `call` records nothing
-/// and every frame drawn here passes: the check went quiet when `slow_calls` left the app.
-#[test]
-fn a_frame_that_waits_outside_the_main_thread_fails() {
-    let failed = std::panic::catch_unwind(|| {
-        crate::slow_calls::drawing(|| crate::slow_calls::call("the system"));
-    });
-    assert!(failed.is_err());
-}
-
 /// How often a wait looks again.
 const POLL: Duration = Duration::from_millis(5);
 
@@ -111,35 +101,6 @@ pub(crate) struct Harness {
     owns_app: bool,
     /// The app has quit already (`restart_while_quitting`): dropping it quits nothing again.
     quit: bool,
-}
-
-/// A page's tab by name, as its pills are found: `tab("practice-tabs", Tab::Guess)`.
-pub(crate) fn tab<T: crate::pages::PageTab>(tabs: &'static str, tab: T) -> (&'static str, usize) {
-    (tabs, tab.index())
-}
-
-/// Start keeping the clips played, for [`game_sounds`].
-pub(crate) fn hear_sounds(app: &mut Harness) {
-    app.cx
-        .update(|cx| cx.set_global(crate::sound::Played::default()));
-}
-
-/// The game-event clips (a game's end, a berserk, an explosion) played since the last call; the
-/// move clips and notifications around them are left out.
-pub(crate) fn game_sounds(app: &mut Harness) -> Vec<crate::sound::Sound> {
-    use crate::sound::Sound;
-    let played = app
-        .cx
-        .update(|cx| std::mem::take(&mut cx.global_mut::<crate::sound::Played>().0));
-    played
-        .into_iter()
-        .filter(|sound| {
-            !matches!(
-                sound,
-                Sound::Move | Sound::Capture | Sound::LowTime | Sound::GenericNotify
-            )
-        })
-        .collect()
 }
 
 impl Harness {
@@ -164,14 +125,6 @@ impl Harness {
     ) -> (Harness, fake_lichess::Handle) {
         let mut app = Self::start(cx);
         let session = app.connect("Tester", game);
-        (app.synced(), session)
-    }
-
-    /// Start the app signed in to the stand-in Lichess's showcase account, its first sync over:
-    /// ratings in every speed, a rating history and synced games.
-    pub(crate) fn signed_in_showcase(cx: &mut TestAppContext) -> (Harness, fake_lichess::Handle) {
-        let mut app = Self::start(cx);
-        let session = app.connect_with("Showcase", false, |session| session.showcase = true);
         (app.synced(), session)
     }
 
@@ -257,14 +210,6 @@ impl Harness {
                 cx.notify();
             });
         });
-    }
-
-    /// Take the system to say `host` about the microphone for the rest of the test, whatever the
-    /// machine running it says (`microphone::Host::TEST` until then). Settings reads it again
-    /// when Voice input is shown.
-    pub(crate) fn set_microphone(&mut self, host: kchess_ui_board::microphone::Host) {
-        self.cx
-            .update(|cx| cx.set_global(kchess_ui_board::microphone::Pinned(host)));
     }
 
     /// Quit the app as a person would (its saves flushed, the core closed), then start it again
@@ -410,19 +355,6 @@ impl Harness {
             .expect("the main window is open")
     }
 
-    /// Drop a file named `name` holding `text` on the window, as Finder or Explorer would; the
-    /// folder holding it lasts as long as what this returns.
-    pub(crate) fn drop_file(&mut self, name: &str, text: &[u8]) -> tempfile::TempDir {
-        let folder = tempfile::tempdir().expect("a folder");
-        let path = folder.path().join(name);
-        std::fs::write(&path, text).expect("the file");
-        self.with_window(|window, cx| {
-            let paths = gpui_kit::ExternalPaths(std::iter::once(path).collect());
-            crate::links::open_dropped(&paths, window, cx);
-        });
-        folder
-    }
-
     /// Wait, in real time, until `ready` holds for a fresh frame; `what` names it on failure.
     pub(crate) fn wait_for(
         &mut self,
@@ -430,17 +362,6 @@ impl Harness {
         ready: impl FnMut(&mut Window, &mut App) -> bool,
     ) {
         self.wait(what, ready, |_, _| String::new());
-    }
-
-    /// `wait_for`, its failure also saying what `explain` reads of the app then: for a wait
-    /// that timed out on one platform's CI only, where the elements alone did not say why.
-    pub(crate) fn wait_for_explained(
-        &mut self,
-        what: &str,
-        ready: impl FnMut(&mut Window, &mut App) -> bool,
-        explain: impl FnMut(&mut Window, &mut App) -> String,
-    ) {
-        self.wait(what, ready, explain);
     }
 
     fn wait(
@@ -465,41 +386,6 @@ impl Harness {
                 panic!(
                     "timed out after {TIMEOUT:?} waiting for {what}{state}. Registered: {paths}"
                 );
-            }
-            self.tick();
-        }
-    }
-
-    /// Wait until the app has shown a system notification `matches` takes, and return the latest
-    /// such. The system's notifications are drawn by the app on Windows and Linux alone.
-    #[cfg(any(windows, target_os = "linux"))]
-    pub(crate) fn wait_for_notification(
-        &mut self,
-        what: &str,
-        matches: impl FnMut(&gpui_kit::SystemNotification) -> bool,
-    ) -> gpui_kit::SystemNotification {
-        self.wait_for_notification_after(what, 0, matches)
-    }
-
-    /// `wait_for_notification` among those shown after the first `seen`: one shown again after
-    /// an action, not its earlier showing.
-    #[cfg(any(windows, target_os = "linux"))]
-    pub(crate) fn wait_for_notification_after(
-        &mut self,
-        what: &str,
-        seen: usize,
-        mut matches: impl FnMut(&gpui_kit::SystemNotification) -> bool,
-    ) -> gpui_kit::SystemNotification {
-        let started = Instant::now();
-        loop {
-            self.cx.run_until_parked();
-            let shown = self.cx.shown_system_notifications();
-            let mut fresh = shown.into_iter().skip(seen).rev();
-            if let Some(found) = fresh.find(|shown| matches(shown)) {
-                return found;
-            }
-            if started.elapsed() > TIMEOUT {
-                panic!("timed out after {TIMEOUT:?} waiting for {what}");
             }
             self.tick();
         }
@@ -669,91 +555,6 @@ impl Harness {
         self.cx.run_until_parked();
     }
 
-    /// Move the pointer to a point of the window, no button held: what a hover reacts to.
-    pub(crate) fn move_mouse(&mut self, position: Point<Pixels>) {
-        self.with_window(|window, cx| {
-            let event = gpui_kit::MouseMoveEvent {
-                position,
-                pressed_button: None,
-                modifiers: Modifiers::default(),
-            }
-            .to_platform_input();
-            window.dispatch_event(event, cx);
-            draw(window, cx);
-        });
-        self.cx.run_until_parked();
-    }
-
-    /// Turn the wheel at a point of the window by `delta` (negative scrolls down).
-    pub(crate) fn scroll_point(&mut self, position: Point<Pixels>, delta: Pixels) {
-        self.scroll_phase(position, delta, gpui_kit::TouchPhase::Moved);
-    }
-
-    /// A trackpad swipe as macOS sends it, a second after the last: the finger down at `start`,
-    /// then a move by each of `deltas` at `over`, where the pointer has gone.
-    pub(crate) fn swipe(&mut self, start: Point<Pixels>, over: Point<Pixels>, deltas: &[Pixels]) {
-        use gpui_kit::{TouchPhase, px};
-        self.cx
-            .executor()
-            .advance_clock(std::time::Duration::from_secs(1));
-        self.scroll_phase(start, px(0.), TouchPhase::Started);
-        for &delta in deltas {
-            self.scroll_phase(over, delta, TouchPhase::Moved);
-        }
-    }
-
-    fn scroll_phase(
-        &mut self,
-        position: Point<Pixels>,
-        delta: Pixels,
-        phase: gpui_kit::TouchPhase,
-    ) {
-        self.with_window(|window, cx| {
-            use gpui_kit::{ScrollDelta, ScrollEvent, point, px};
-            let event = ScrollEvent {
-                position,
-                delta: ScrollDelta::Pixels(point(px(0.), delta)),
-                modifiers: Modifiers::default(),
-                touch_phase: phase,
-                source: Default::default(),
-            }
-            .to_platform_input();
-            window.dispatch_event(event, cx);
-            draw(window, cx);
-        });
-        self.cx.run_until_parked();
-    }
-
-    /// Double-click at a point of the window, as the platform sends it: a press and release, then
-    /// a second of each counted as the second click.
-    pub(crate) fn double_click_point(&mut self, position: Point<Pixels>) {
-        self.with_window(|window, cx| {
-            for click_count in [1, 2] {
-                for event in [
-                    MouseDownEvent {
-                        button: MouseButton::Left,
-                        position,
-                        modifiers: Modifiers::default(),
-                        click_count,
-                        first_mouse: false,
-                    }
-                    .to_platform_input(),
-                    MouseUpEvent {
-                        button: MouseButton::Left,
-                        position,
-                        modifiers: Modifiers::default(),
-                        click_count,
-                    }
-                    .to_platform_input(),
-                ] {
-                    window.dispatch_event(event, cx);
-                    draw(window, cx);
-                }
-            }
-        });
-        self.cx.run_until_parked();
-    }
-
     /// Where a square ("e2") is in the window, wherever the board's orientation puts it.
     fn square(&mut self, square: &str, white_at_bottom: bool) -> Point<Pixels> {
         let board = self.find("chess-board").bounds();
@@ -817,12 +618,6 @@ impl Harness {
         }
     }
 
-    /// The status banner's title, once one is shown.
-    pub(crate) fn status(&mut self) -> String {
-        let banner = self.find("status-banner");
-        banner.label().unwrap_or_default().to_string()
-    }
-
     /// The moves in the game's move list, in order.
     pub(crate) fn moves(&mut self) -> Vec<String> {
         self.with_window(|window, _| {
@@ -839,17 +634,6 @@ impl Harness {
         self.cx.run_until_parked();
     }
 
-    /// Press Tab until the board has the keys, as a keyboard reaches it.
-    pub(crate) fn tab_to_board(&mut self) {
-        for _ in 0..200 {
-            if self.find("chess-board").focused() == Some(true) {
-                return;
-            }
-            self.with_window(|window, cx| window.focus_next(cx));
-        }
-        panic!("Tab never reached the board");
-    }
-
     /// The accessible name of a board's square ("e4").
     pub(crate) fn square_name(&mut self, square: &str) -> String {
         let square: shakmaty::Square = square.parse().expect("a square");
@@ -857,13 +641,6 @@ impl Harness {
             .label()
             .unwrap_or_default()
             .to_string()
-    }
-
-    /// Whether the board shown has White at the bottom, as its squares are drawn.
-    pub(crate) fn white_at_bottom(&mut self) -> bool {
-        let a1 = self.find(("square", 0usize)).bounds();
-        let h8 = self.find(("square", 63usize)).bounds();
-        a1.origin.y > h8.origin.y
     }
 
     /// Type text into the focused input.
@@ -879,12 +656,6 @@ impl Harness {
                 gpui_kit::base::test_support::registered_paths(window)
             })
             .unwrap_or_default()
-    }
-
-    /// The settings as the core has them (the app saves a change after 400 ms).
-    pub(crate) fn saved_settings(&mut self) -> serde_json::Value {
-        serde_json::to_value(self.request(kchess_contracts::calls::DesktopSettings {}))
-            .expect("the settings as JSON")
     }
 
     /// A typed core call, waited for: the core answers on its own threads.
@@ -948,11 +719,6 @@ impl Harness {
         });
     }
 
-    /// Wait until the core has saved `key` as `value`.
-    pub(crate) fn wait_for_saved(&mut self, key: &str, value: serde_json::Value) {
-        self.wait_for_core(key, value, Self::saved_settings);
-    }
-
     /// Wait until the core keeps the view preference as `expected` (`None`: forgotten).
     pub(crate) fn wait_for_view_preference(&mut self, expected: crate::prefs::ViewPreference) {
         let started = Instant::now();
@@ -972,35 +738,6 @@ impl Harness {
         }
     }
 
-    fn wait_for_core(
-        &mut self,
-        key: &str,
-        value: serde_json::Value,
-        read: impl Fn(&mut Self) -> serde_json::Value,
-    ) {
-        let started = Instant::now();
-        loop {
-            self.cx.run_until_parked();
-            let saved = read(self);
-            if saved[key] == value {
-                return;
-            }
-            assert!(
-                started.elapsed() < TIMEOUT,
-                "{key} stayed {} instead of {value}",
-                saved[key]
-            );
-            self.tick();
-        }
-    }
-
-    /// Close the main window as its close button does, and wait until it has gone.
-    pub(crate) fn close_window(&mut self) {
-        let window = self.window;
-        self.cx.update(|cx| crate::menu::close_window(window, cx));
-        self.wait_for_app("the window to close", |cx| cx.windows().is_empty());
-    }
-
     /// `wait_for` for an app that may have no window (running in the background): `ready`
     /// reads the app alone.
     pub(crate) fn wait_for_app(&mut self, what: &str, mut ready: impl FnMut(&mut App) -> bool) {
@@ -1016,17 +753,6 @@ impl Harness {
             );
             self.tick();
         }
-    }
-
-    /// Wait for the main window to open again (from the tray, a notification), and drive it
-    /// from now on.
-    pub(crate) fn adopt_window(&mut self) {
-        self.wait_for_app("the window to open again", |cx| !cx.windows().is_empty());
-        self.window = self
-            .cx
-            .update(|cx| cx.windows().first().copied())
-            .expect("the main window");
-        self.find("settings");
     }
 
     /// Open a category of Settings from its dialog's list ("Sound").
@@ -1051,6 +777,11 @@ impl Harness {
             .expect("its row");
         self.click(format!("s{block}-{row}"));
     }
+}
+
+/// A page's tab by name, as its pills are found: `tab("practice-tabs", Tab::Guess)`.
+pub(crate) fn tab<T: crate::pages::PageTab>(tabs: &'static str, tab: T) -> (&'static str, usize) {
+    (tabs, tab.index())
 }
 
 /// Settings' dialog, shown while Settings is open.

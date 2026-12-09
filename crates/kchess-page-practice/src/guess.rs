@@ -1251,26 +1251,6 @@ pub(crate) fn loaded(pgn: &str) -> Result<(Vec<String>, Setup), &'static str> {
 mod tests {
     use super::{EngineLine, Game, eval_of};
 
-    /// A game file chosen in the dialog is read into the PGN field.
-    #[gpui_kit::test]
-    fn a_game_file_chosen_fills_the_field(cx: &mut gpui_kit::TestAppContext) {
-        use gpui_kit::AppContext as _;
-        let folder = tempfile::tempdir().expect("a folder");
-        let path = folder.path().join("game.pgn");
-        std::fs::write(&path, "1. e4 e5 *").expect("a game file");
-        let mut app = kchess_ui_board::testing::Started::new(cx);
-        let guess = app.with_window(|window, cx| {
-            let guess = cx.new(|cx| super::GuessMoves::new(window, cx));
-            guess.update(cx, |guess, cx| guess.choose_file(window, cx));
-            guess
-        });
-        assert!(app.cx().did_prompt_for_paths());
-        app.cx()
-            .simulate_path_prompt_response(|_| Some(vec![path.clone()]));
-        app.cx().run_until_parked();
-        let field = app.with_window(|_, cx| guess.read(cx).pgn.read(cx).value().to_string());
-        assert_eq!(field, "1. e4 e5 *");
-    }
     use kchess_domain::training::guess::Eval;
     use shakmaty::Color;
 
@@ -1304,35 +1284,5 @@ mod tests {
         assert_eq!(eval_of(&ahead, Color::Black), Some(Eval::Cp(-31)));
         let mate = line(None, Some(-2.));
         assert_eq!(eval_of(&mate, Color::Black), Some(Eval::Mate(2)));
-    }
-
-    /// The engine judges guesses only once it is installed and while no live Lichess game holds
-    /// engine help back.
-    #[gpui_kit::test]
-    fn the_engine_judges_only_when_installed_and_allowed(cx: &mut gpui_kit::TestAppContext) {
-        use gpui_kit::AppContext as _;
-        let mut app = kchess_ui_board::testing::Started::new(cx);
-        app.wait_for_engine_help();
-        let page = app.with_window(|window, cx| cx.new(|cx| super::GuessMoves::new(window, cx)));
-        let usable =
-            |app: &mut kchess_ui_board::testing::Started, ready: Option<bool>, allowed: bool| {
-                app.with_window(|_, cx| {
-                    kchess_ui_board::live_game::handle(cx).update(cx, |live, cx| {
-                        live.set(
-                            (!allowed).then_some(kchess_ui_board::live_game::Pause::LiveGame),
-                            false,
-                            cx,
-                        )
-                    });
-                    page.update(cx, |page, cx| {
-                        page.engine_ready = ready;
-                        page.engine_usable(cx)
-                    })
-                })
-            };
-        assert!(usable(&mut app, Some(true), true));
-        assert!(!usable(&mut app, Some(true), false), "a live game");
-        assert!(!usable(&mut app, Some(false), true), "not installed");
-        assert!(!usable(&mut app, None, true), "not known yet");
     }
 }

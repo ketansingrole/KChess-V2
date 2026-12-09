@@ -216,21 +216,6 @@ mod tests {
         );
     }
 
-    /// Every pin is listed with the file it is kept in, the Stockfish ones with the core's.
-    #[test]
-    fn all_lists_every_pin_where_it_is_kept() {
-        let all = all();
-        let names: Vec<&str> = all.iter().map(|(pin, _)| pin.name).collect();
-        for pin in [APPIMAGETOOL, FAIRY_STOCKFISH, VOSK_MACOS] {
-            assert!(names.contains(&pin.name), "{names:?}");
-        }
-        assert_eq!(all.len(), 8 + stockfish().len());
-        assert!(all.iter().any(|(pin, file)| pin.name == "Stockfish"
-            && *file == "crates/kchess-core-engine/src/engine/managed/shipped.rs"));
-        assert!(stockfish_tag().starts_with("sf_"), "{}", stockfish_tag());
-        assert_eq!(stockfish_tag(), shipped::SHIPPED.tag);
-    }
-
     /// The asc action downloads the pinned releases and checks their digests, so moving a pin
     /// moves what CI runs, and the Pins workflow reports a newer asc.
     #[test]

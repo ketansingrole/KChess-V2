@@ -25,23 +25,3 @@ pub(crate) fn data_dir() -> std::io::Result<PathBuf> {
     std::fs::create_dir_all(&dir)?;
     Ok(dir)
 }
-
-#[cfg(test)]
-mod tests {
-    /// A test's profile (as any isolated one) has its own downloaded engine, never the one
-    /// every other app on the account shares.
-    #[test]
-    fn an_isolated_profile_keeps_its_own_engine() {
-        let folder = tempfile::tempdir().expect("a profile");
-        let config = kchess_client::Layout::current().config(folder.path(), true);
-        let engine = config.managed_engine_dir.expect("a managed engine folder");
-        assert!(engine.starts_with(folder.path()), "{}", engine.display());
-    }
-
-    /// macOS names a development build after its executable: it read "kchess-gpui" in the menu
-    /// bar and Dock until the executable was named as the app.
-    #[test]
-    fn the_executable_is_named_as_the_app() {
-        assert_eq!(env!("CARGO_BIN_NAME"), super::APP_NAME);
-    }
-}

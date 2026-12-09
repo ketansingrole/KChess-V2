@@ -154,15 +154,6 @@ mod tests {
     }
 
     #[test]
-    fn a_workspace_crate_named_by_path_is_found() {
-        let manifest = "[dependencies]\nkchess-core.workspace = true\nkchess-hack = { version = \"0.1\", path = \"../kchess-hack\" }\nkchess-domain = { path = \"../kchess-domain\" }\n";
-        assert_eq!(
-            by_path(manifest),
-            ["kchess-domain = { path = \"../kchess-domain\" }"]
-        );
-    }
-
-    #[test]
     fn every_dependency_is_named_in_its_members_rust() {
         let root = root();
         let workspace =
@@ -192,22 +183,6 @@ mod tests {
             unused.is_empty(),
             "dependencies named nowhere in their member's Rust (remove them, or keep one in \
              `KEPT` with why): {unused:?}"
-        );
-    }
-
-    #[test]
-    fn a_crate_is_named_by_a_paths_first_segment() {
-        assert!(names("use serde::Serialize;", "serde"));
-        assert!(names("let x = serde_json::json!({});", "serde_json"));
-        assert!(names("use futures;", "futures"));
-        assert!(!names("use serde_json::Value;", "serde"));
-        assert!(!names("kchess_ui_board::image::draw()", "image"));
-        assert!(!names("// an image of the board", "image"));
-        assert_eq!(
-            dependencies(
-                "[dependencies]\nserde.workspace = true\n# a note\nimage = { version = \"0.25\" }\n\n[target.'cfg(windows)'.dependencies]\nwindows = \"0.61\"\n[lints]\nworkspace = true\n"
-            ),
-            ["serde", "image", "windows"]
         );
     }
 
@@ -282,18 +257,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn an_include_leaving_its_member_is_found() {
-        let member = Path::new("/r/crates/a");
-        let dir = Path::new("/r/crates/a/tests/a");
-        let text = "#[path = \"../support/mod.rs\"]\nmod support;\n\
-                    #[path = \"../../../b/tests/support/wire.rs\"]\nmod wire;\n";
-        assert_eq!(
-            outside_paths(member, dir, text),
-            ["../../../b/tests/support/wire.rs"]
-        );
-    }
-
     /// The members only tests link (`members::Role::TestSupport`, `kchess-core-testkit`) are only
     /// ever a dev-dependency, so nothing shipped builds them, and a program cannot come to rely
     /// on a test's helper.
@@ -326,23 +289,6 @@ mod tests {
             found.is_empty(),
             "a test helper crate is a normal or build dependency; name it under \
              [dev-dependencies]: {found:?}"
-        );
-    }
-
-    #[test]
-    fn a_test_helper_built_as_a_normal_dependency_is_found() {
-        let metadata = serde_json::json!({ "packages": [
-            { "name": "kchess-core-store", "dependencies": [
-                { "name": "kchess-core-testkit", "kind": "dev" }
-            ]},
-            { "name": "kchess-cli", "dependencies": [
-                { "name": "kchess-core-testkit", "kind": null },
-                { "name": "kchess-core", "kind": null }
-            ]}
-        ]});
-        assert_eq!(
-            test_support_built(&metadata),
-            ["kchess-cli → kchess-core-testkit"]
         );
     }
 

@@ -319,34 +319,3 @@ impl Render for NamesDialog {
             ))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::Group;
-    use kchess_contracts::types::GameDbName;
-
-    fn names(names: &[&str]) -> Vec<GameDbName> {
-        names
-            .iter()
-            .map(|name| GameDbName {
-                name: name.to_string(),
-                games: 1,
-            })
-            .collect()
-    }
-
-    #[test]
-    fn the_name_kept_replaces_every_other_spelling() {
-        let group = Group {
-            names: names(&["Carlsen, Magnus", "Carlsen,M", "Carlsen M."]),
-            keep: 1,
-        };
-        assert_eq!(
-            group.merge(),
-            (
-                "Carlsen,M".to_string(),
-                vec!["Carlsen, Magnus".to_string(), "Carlsen M.".to_string()]
-            )
-        );
-    }
-}

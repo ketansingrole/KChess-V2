@@ -205,12 +205,6 @@ fn workspace(cx: &App) -> Option<Entity<Workspace>> {
     cx.try_global::<Navigator>()?.0.upgrade()
 }
 
-/// The window's title as the workspace last set it.
-#[cfg(test)]
-pub(crate) fn window_title_shown(cx: &App) -> Option<String> {
-    Some(workspace(cx)?.read(cx).title.clone())
-}
-
 pub(crate) fn sidebar_open(cx: &App) -> bool {
     workspace(cx).is_none_or(|workspace| workspace.read(cx).shown())
 }

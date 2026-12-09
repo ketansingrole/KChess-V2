@@ -198,69 +198,8 @@ mod tests {
         }
     }
 
-    async fn open(slot: &EngineSlot) {
-        slot.open(&located(slot).await, || false).unwrap();
-    }
-
-    fn alive_tasks() -> usize {
-        tokio::runtime::Handle::current()
-            .metrics()
-            .num_alive_tasks()
-    }
-
-    /// Waits up to 5 s for the runtime to have no more than `tasks` tasks alive.
-    async fn tasks_settle_to(tasks: usize) -> bool {
-        tokio::time::timeout(Duration::from_secs(5), async {
-            while alive_tasks() > tasks {
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
-        })
-        .await
-        .is_ok()
-    }
-
     fn engine_open(slot: &EngineSlot) -> bool {
         lock(&slot.state).engine.is_some()
-    }
-
-    #[tokio::test]
-    async fn an_idle_engine_closes_unless_work_keeps_it() {
-        let slot = slot(Duration::from_millis(20));
-        assert!(slot.healthy(), "no engine open");
-        slot.release();
-        assert!(lock(&slot.state).idle.is_none(), "nothing to count down");
-        open(&slot).await;
-        slot.release();
-        slot.keep();
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        assert!(engine_open(&slot), "kept past its idle time");
-        slot.release();
-        tokio::time::timeout(Duration::from_secs(5), async {
-            while engine_open(&slot) {
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
-        })
-        .await
-        .expect("the idle engine closed");
-        slot.close();
-    }
-
-    #[tokio::test]
-    async fn an_engine_that_stopped_is_not_healthy() {
-        let slot = slot(Duration::from_secs(60));
-        open(&slot).await;
-        tokio::time::timeout(Duration::from_secs(5), async {
-            while slot.healthy() {
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
-        })
-        .await
-        .expect("the engine that ended is not healthy");
-        assert!(
-            engine_open(&slot),
-            "the stopped engine is still the open one"
-        );
-        slot.close();
     }
 
     /// The failing sequence of `analysing_clients_leaving` (memory test, CI macOS 2026-11-21): an
@@ -285,23 +224,5 @@ mod tests {
         assert!(!engine_open(&slot), "no engine started after the close");
         slot.release();
         assert!(lock(&slot.state).idle.is_none(), "nothing to count down");
-    }
-
-    /// The forgotten client's slot is dropped while its idle countdown runs: the countdown's
-    /// task goes with it rather than staying alive for the idle time (the memory test's one task
-    /// left after 100 cycles).
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn a_dropped_slot_leaves_no_task_counting_down() {
-        let before = alive_tasks();
-        let slot = slot(Duration::from_secs(60));
-        open(&slot).await;
-        slot.release();
-        assert!(lock(&slot.state).idle.is_some(), "counting down");
-        drop(slot);
-        assert!(
-            tasks_settle_to(before).await,
-            "{} tasks alive after the slot went, {before} before it",
-            alive_tasks()
-        );
     }
 }

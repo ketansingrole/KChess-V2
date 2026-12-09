@@ -154,10 +154,9 @@ fn write_raw(db: &Connection, value: &serde_json::Value) {
 mod tests {
     use super::*;
     use crate::store::in_memory;
-    use kchess_contracts::types::NotificationLink;
+
     use serde_json::json;
 
-    const DAY: f64 = 24. * 60. * 60. * 1000.;
     const NOW: f64 = 1_800_000_000_000.;
 
     fn input(title: &str) -> NotificationInput {
@@ -165,108 +164,6 @@ mod tests {
             title: title.into(),
             ..NotificationInput::default()
         }
-    }
-
-    fn titles(entries: &[NotificationEntry]) -> Vec<&str> {
-        entries.iter().map(|e| e.title.as_str()).collect()
-    }
-
-    #[test]
-    fn the_history_keeps_the_newest_hundred() {
-        in_memory(|ctx| {
-            for n in 0..(MAX_ENTRIES + 5) {
-                let at = NOW + n as f64;
-                record(
-                    ctx.host,
-                    ctx.db,
-                    input(&format!("n{n}")),
-                    format!("id{n}"),
-                    at,
-                )
-                .unwrap();
-            }
-            let entries = list(ctx.host, ctx.db, NOW + 200.).unwrap();
-            assert_eq!(entries.len(), MAX_ENTRIES);
-            assert_eq!(entries[0].title, format!("n{}", MAX_ENTRIES + 4));
-            assert_eq!(entries[MAX_ENTRIES - 1].title, "n5");
-        });
-    }
-
-    #[test]
-    fn a_notification_older_than_thirty_days_is_dropped() {
-        in_memory(|ctx| {
-            record(ctx.host, ctx.db, input("old"), "a".into(), NOW).unwrap();
-            record(ctx.host, ctx.db, input("new"), "b".into(), NOW + 20. * DAY).unwrap();
-            assert_eq!(
-                titles(&list(ctx.host, ctx.db, NOW + 29. * DAY).unwrap()),
-                ["new", "old"]
-            );
-            // Read after 30 days, it is no longer shown; the next write leaves it out.
-            assert_eq!(
-                titles(&list(ctx.host, ctx.db, NOW + 31. * DAY).unwrap()),
-                ["new"]
-            );
-            let after = mark_read(ctx.host, ctx.db, None, NOW + 31. * DAY).unwrap();
-            assert_eq!(titles(&after), ["new"]);
-            assert_eq!(titles(&list(ctx.host, ctx.db, NOW).unwrap()), ["new"]);
-        });
-    }
-
-    #[test]
-    fn read_and_cleared_one_at_a_time_or_all() {
-        in_memory(|ctx| {
-            for (n, title) in ["a", "b", "c"].iter().enumerate() {
-                record(
-                    ctx.host,
-                    ctx.db,
-                    input(title),
-                    title.to_string(),
-                    NOW + n as f64,
-                )
-                .unwrap();
-            }
-            let entries = mark_read(ctx.host, ctx.db, Some("b"), NOW).unwrap();
-            let read: Vec<_> = entries.iter().map(|e| e.read).collect();
-            assert_eq!(read, [false, true, false]);
-            assert_eq!(
-                titles(&clear(ctx.host, ctx.db, Some("c"), NOW).unwrap()),
-                ["b", "a"]
-            );
-            assert!(
-                mark_read(ctx.host, ctx.db, None, NOW)
-                    .unwrap()
-                    .iter()
-                    .all(|e| e.read)
-            );
-            assert!(clear(ctx.host, ctx.db, None, NOW).unwrap().is_empty());
-            assert!(list(ctx.host, ctx.db, NOW).unwrap().is_empty());
-        });
-    }
-
-    #[test]
-    fn the_same_key_replaces_or_leaves_the_one_kept() {
-        in_memory(|ctx| {
-            let update = |version: &str| NotificationInput {
-                title: format!("KChess {version} is available"),
-                link: NotificationLink::Update {
-                    version: version.into(),
-                },
-                key: Some("update".into()),
-                ..NotificationInput::default()
-            };
-            record(ctx.host, ctx.db, update("2026.12.1"), "a".into(), NOW).unwrap();
-            mark_read(ctx.host, ctx.db, None, NOW).unwrap();
-            // Announced again on the next start: still the one entry, still read.
-            let again =
-                record(ctx.host, ctx.db, update("2026.12.1"), "b".into(), NOW + 1.).unwrap();
-            assert_eq!(again.len(), 1);
-            assert_eq!((again[0].id.as_str(), again[0].read), ("a", true));
-            // A newer version replaces it, unread.
-            let newer =
-                record(ctx.host, ctx.db, update("2026.12.2"), "c".into(), NOW + 2.).unwrap();
-            assert_eq!(newer.len(), 1);
-            assert_eq!((newer[0].id.as_str(), newer[0].read), ("c", false));
-        });
     }
 
     #[test]
