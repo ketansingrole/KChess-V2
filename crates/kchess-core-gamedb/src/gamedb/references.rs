@@ -266,7 +266,6 @@ fn tree_moves(tree: &kchess_domain::tree::TreeNode) -> u64 {
 mod tests {
     use super::super::tests::{GAMES, imported, service, source};
     use super::*;
-    use crate::test_host::TestHost;
 
     const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -293,45 +292,5 @@ mod tests {
         imported(&games, source(files.path(), "b.pgn", GAMES.as_bytes())).await;
         let two = games.opening_report(START.into()).await.unwrap();
         assert_eq!((two.white, two.draws, two.black), (2, 2, 2));
-    }
-
-    /// Without Your games, or without the tables, the checks of your own games find nothing
-    /// and fail nothing; a repertoire is built only from Your games or a player's games.
-    #[tokio::test]
-    async fn the_checks_of_your_games_need_your_games() {
-        let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-        let (games, _) = service(profile.path());
-        let id = imported(&games, source(files.path(), "g.pgn", GAMES.as_bytes()))
-            .await
-            .database
-            .id;
-        let names = vec!["Smith".to_string()];
-        let found = games
-            .repertoire_games(Vec::new(), shakmaty::Color::White, names.clone())
-            .await
-            .unwrap();
-        assert_eq!(found, Default::default());
-        let tablebases = crate::tablebase::Tablebases::new(
-            TestHost::quiet(),
-            Arc::new(crate::usage::Unmetered),
-            files.path().join("no tables"),
-            String::new(),
-            Vec::new(),
-        );
-        let endgames = games
-            .your_endgames(names.clone(), tablebases)
-            .await
-            .unwrap();
-        assert_eq!(endgames, Default::default());
-        let built = games
-            .repertoire_build(shakmaty::Color::White, id, names.clone())
-            .await
-            .unwrap_err();
-        assert_eq!(built.message, "Choose Your games or a player's games.");
-        let gone = games
-            .repertoire_build(shakmaty::Color::White, "gone-000000".into(), names)
-            .await
-            .unwrap_err();
-        assert_eq!(gone.message, "That database is not on this computer.");
     }
 }

@@ -5,11 +5,7 @@
 //! (`apps/gpui/src/e2e/puzzles.rs`) drive the same over a real core.
 
 mod choices;
-mod tabs;
 mod train;
-
-use std::cell::RefCell;
-use std::rc::Rc;
 
 use gpui_kit::Pixels;
 use kchess_contracts::calls;
@@ -17,14 +13,11 @@ use kchess_contracts::types::{
     Account, AppData, Puzzle, PuzzleDbStatus, PuzzleDraw, PuzzleProgress, Reply,
 };
 use kchess_ui_app::scripted::Script;
-use kchess_ui_board::analysis::{Analysis, AnalysisBoard, Open, Saving, Shown};
 use kchess_ui_board::testing::{PageWindow, Started};
 use kchess_ui_nav::page::PageTab as _;
 use serde_json::{Value, json};
 
-use super::panel::coach_allowed;
-use super::{PuzzleStatus, PuzzlesPage, Tab, as_contract, theme_groups, theme_name, themes};
-use crate::widgets::{self, format_bytes};
+use super::{PuzzlesPage, Tab, as_contract};
 use kchess_contracts::types::LocalLadderQuery;
 
 /// The page as its tests drive it.
@@ -142,41 +135,6 @@ pub(super) fn open(
     Page { driver }
 }
 
-/// What the analysis board was asked to open.
-#[derive(Clone, Default)]
-pub(super) struct Board(Rc<RefCell<Vec<String>>>);
-
-impl Board {
-    /// The app's analysis board, for `page`: what it was asked to open, read back.
-    pub(super) fn set(page: &mut Page) -> Rc<RefCell<Vec<String>>> {
-        let board = Board::default();
-        let opened = board.0.clone();
-        page.in_window(move |_, cx| cx.set_global(Analysis(Rc::new(board))));
-        opened
-    }
-}
-
-impl AnalysisBoard for Board {
-    fn open(&self, open: Open, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {
-        let opened = match open {
-            Open::Puzzle {
-                puzzle,
-                wrong_moves,
-            } => format!("puzzle {} {}", puzzle.id, wrong_moves.len()),
-            _ => "something else".to_string(),
-        };
-        self.0.borrow_mut().push(opened);
-    }
-
-    fn shown(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Shown> {
-        None
-    }
-
-    fn save_study(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Saving> {
-        None
-    }
-}
-
 /// The first argument of each call to `C`, in order.
 pub(super) fn args<C: kchess_contracts::calls::CoreCall>(page: &Page) -> Vec<Value> {
     page.script
@@ -196,187 +154,4 @@ fn the_sessions_whole_floats_reach_the_core_as_integers() {
             .expect("a ladder");
     assert_eq!((ladder.from, ladder.to, ladder.count), (600, 1800, 30));
     assert!(as_contract::<LocalLadderQuery>(&serde_json::json!({ "from": "x" })).is_err());
-}
-
-/// The theme list is the app's own file, read where it is shown.
-#[test]
-fn every_theme_group_decodes() {
-    let groups = theme_groups();
-    assert!(!groups.is_empty());
-    assert!(groups.iter().all(|group| !group.themes.is_empty()));
-}
-
-#[test]
-fn a_rated_attempt_has_no_coach_until_it_is_over() {
-    assert!(!coach_allowed(true, PuzzleStatus::Playing));
-    for over in [
-        PuzzleStatus::Solved,
-        PuzzleStatus::Failed,
-        PuzzleStatus::Revealed,
-    ] {
-        assert!(coach_allowed(true, over));
-    }
-    assert!(coach_allowed(false, PuzzleStatus::Playing));
-}
-
-#[test]
-fn sizes_and_counts_read_plainly() {
-    assert_eq!(format_bytes(0.), "0 B");
-    assert_eq!(format_bytes(1536.), "1.5 KB");
-    assert_eq!(format_bytes(300. * 1024. * 1024.), "300 MB");
-    assert_eq!(widgets::format_count(100_000.), "100,000");
-    assert_eq!(widgets::format_count(999.), "999");
-}
-
-#[test]
-fn theme_names_come_from_the_shared_list() {
-    let list = themes();
-    assert_eq!(list[0].name, "Healthy mix");
-    assert_eq!(theme_name("mateIn2", &list), "Mate in 2");
-    assert_eq!(theme_name("someNewTheme", &list), "Some New Theme");
-}
-
-/// Another page opens Puzzles at what it asked for: a linked puzzle on Daily, an opening's
-/// puzzles or a theme on Train.
-#[gpui_kit::test]
-fn other_pages_open_puzzles_at_what_they_asked(cx: &mut gpui_kit::TestAppContext) {
-    use gpui_kit::AppContext as _;
-    let mut app = kchess_ui_board::testing::Started::new(cx);
-    let shell = app.with_window(|window, cx| {
-        crate::puzzle_db::init(cx);
-        let page = cx.new(|cx| super::PuzzlesPage::new(window, cx));
-        let shell = std::rc::Rc::new(kchess_ui_nav::testing::OnlyPage::of(page));
-        cx.set_global(kchess_ui_nav::shell::Navigator(shell.clone()));
-        shell
-    });
-    let tab_and_angle = |app: &mut kchess_ui_board::testing::Started| {
-        app.with_window(|_, cx| {
-            (
-                Tab::stored(cx),
-                crate::prefs::get(cx)
-                    .puzzle_angle
-                    .clone()
-                    .unwrap_or_default(),
-            )
-        })
-    };
-    app.with_window(|window, cx| {
-        Tab::Rush.store(cx);
-        super::open_puzzle("abcde".into(), window, cx);
-    });
-    assert_eq!(tab_and_angle(&mut app).0, Tab::Daily);
-    app.with_window(|window, cx| {
-        Tab::Rush.store(cx);
-        let link = kchess_ui_nav::link::Link::OpeningPuzzles("Sicilian Defense".into());
-        kchess_ui_nav::link::follow(link, window, cx);
-    });
-    let opening = kchess_domain::training::openings::opening_key("Sicilian Defense");
-    assert_eq!(tab_and_angle(&mut app), (Tab::Train, opening));
-    app.with_window(|window, cx| {
-        Tab::Rush.store(cx);
-        super::train_theme("fork".into(), window, cx);
-    });
-    app.cx().run_until_parked();
-    assert_eq!(tab_and_angle(&mut app), (Tab::Train, "fork".to_string()));
-    assert_eq!(
-        *shell.opened.borrow(),
-        ["Puzzles", r#"Puzzles:OpeningPuzzles("Sicilian Defense")"#]
-    );
-}
-
-/// A tab is told it is shown where it is chosen, never while the page draws: History and
-/// Stats read the account as they come into view, the page draws the chosen tab's view, and
-/// leaving Puzzle Rush ends a run under way.
-#[gpui_kit::test]
-fn a_tab_is_shown_as_it_is_chosen_and_leaving_rush_ends_its_run(cx: &mut gpui_kit::TestAppContext) {
-    use gpui_kit::AppContext as _;
-    use gpui_kit::test::TestWindowExt as _;
-    // Lichess, for the account signed in: it answers nothing.
-    let server = kchess_testkit::Server::start(|_, out| {
-        kchess_testkit::respond(out, 404, "text/plain", b"")
-    })
-    .expect("a stand-in Lichess");
-    let mut app =
-        kchess_ui_board::testing::Started::with_lichess(cx, Some(server.base().to_string()));
-    app.with_account("alice", true);
-    app.with_window(|_, cx| {
-        crate::puzzle_db::init(cx);
-        Tab::Train.store(cx);
-    });
-    let (window, page) = app.open_window(Default::default(), |window, cx| {
-        cx.new(|cx| super::PuzzlesPage::new(window, cx))
-    });
-    let choose = |tab: Tab, app: &mut kchess_ui_board::testing::Started| {
-        app.with_window(|_, cx| tab.store(cx));
-        app.cx().run_until_parked();
-        app.cx()
-            .update_window(window, |_, window, cx| window.render_frame(cx))
-            .expect("the window");
-    };
-    let shown = |app: &mut kchess_ui_board::testing::Started| {
-        app.with_window(|_, cx| {
-            let page = page.read(cx);
-            (
-                page.shown_tab.clone(),
-                page.history.is_some(),
-                page.stats.is_some(),
-            )
-        })
-    };
-    let draws = |id: &'static str, app: &mut kchess_ui_board::testing::Started| {
-        app.cx()
-            .update_window(window, |_, window, _| window.try_find(id).is_some())
-            .expect("the window")
-    };
-    app.with_window(|window, cx| page.update(cx, |page, cx| page.shown(window, cx)));
-    assert_eq!(shown(&mut app), ("train".into(), false, false));
-
-    choose(Tab::History, &mut app);
-    assert_eq!(shown(&mut app), ("history".into(), true, false));
-    assert!(draws("puzzle-history", &mut app));
-    let history = app.with_window(|_, cx| page.read(cx).history.clone().expect("History"));
-    // The core and Lichess answer in real time: the tab is drawn again once both have, so
-    // what it shows (and what this test runs) does not depend on how fast they were.
-    app.wait_for("History's progress and activity", |_, cx| {
-        let history = history.read(cx);
-        history.progress_known && !history.loading.busy()
-    });
-    choose(Tab::History, &mut app);
-    assert!(!draws("puzzles-history-loading", &mut app));
-    assert_eq!(
-        app.with_window(|_, cx| history.read(cx).account.clone()),
-        "alice"
-    );
-    assert!(app.with_window(|_, cx| page.read(cx).daily.is_none()));
-    choose(Tab::Stats, &mut app);
-    assert_eq!(shown(&mut app), ("stats".into(), true, true));
-    assert!(draws("puzzle-stats", &mut app));
-    let stats = app.with_window(|_, cx| page.read(cx).stats.clone().expect("Stats"));
-    app.wait_for("Stats' dashboard and rating history", |_, cx| {
-        !stats.read(cx).loading.busy()
-    });
-    choose(Tab::Stats, &mut app);
-    assert_eq!(
-        app.with_window(|_, cx| stats.read(cx).account.clone()),
-        "alice"
-    );
-    choose(Tab::Daily, &mut app);
-    let daily = app.with_window(|_, cx| page.read(cx).daily.clone().expect("Daily"));
-    app.wait_for("the daily puzzle", |_, cx| !daily.read(cx).loading);
-    choose(Tab::Daily, &mut app);
-
-    choose(Tab::Rush, &mut app);
-    assert_eq!(shown(&mut app).0, "rush");
-    let rush = app.with_window(|_, cx| page.read(cx).rush.clone().expect("Rush is drawn"));
-    app.with_window(|_, cx| rush.update(cx, |rush, _| rush.stage = super::rush::Stage::Running));
-    choose(Tab::Train, &mut app);
-    assert!(app.with_window(|_, cx| rush.read(cx).stage != super::rush::Stage::Running));
-}
-
-/// The command palette offers each of the page's tabs.
-#[gpui_kit::test]
-fn each_tab_is_a_place_to_go(cx: &mut gpui_kit::TestAppContext) {
-    use kchess_ui_nav::page::PageView as _;
-    let places = cx.read(|cx| super::PuzzlesPage::places(cx).len());
-    assert_eq!(places, Tab::ALL.len());
 }

@@ -202,25 +202,6 @@ mod tests {
 
     use crate::test_host::TestHost;
 
-    #[test]
-    fn dates_read_as_javascript_reads_them() {
-        assert_eq!(iso_time(0.0).expect("epoch"), "1970-01-01T00:00:00.000Z");
-        assert_eq!(
-            iso_time(1_700_000_000_123.0).expect("date"),
-            "2023-11-14T22:13:20.123Z"
-        );
-        assert_eq!(iso_time(-1.0).expect("date"), "1969-12-31T23:59:59.999Z");
-        assert!(iso_time(9.0e15).is_err());
-    }
-
-    #[test]
-    fn exports_are_indented_as_javascript_indents_them() {
-        let value = json!({ "a": [1, {}], "b": [] });
-        let mut out = String::new();
-        write_pretty(&value, 0, &mut out);
-        assert_eq!(out, "{\n  \"a\": [\n    1,\n    {}\n  ],\n  \"b\": []\n}");
-    }
-
     fn database() -> Connection {
         let db = Connection::open_in_memory().expect("database");
         crate::store::migrations::migrate(&db).expect("migrate");

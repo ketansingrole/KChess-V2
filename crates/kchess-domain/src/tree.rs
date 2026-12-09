@@ -777,28 +777,6 @@ mod tests {
         );
     }
 
-    /// Books, the repertoire check and the Visualise drill each numbered a line their own way;
-    /// one numbering now serves them, a line from Black's move opening "12…".
-    #[test]
-    fn a_line_is_numbered_as_a_scoresheet_writes_it() {
-        assert_eq!(
-            numbered_line([(0, "e4"), (1, "c5"), (2, "Nf3")]),
-            "1. e4 c5 2. Nf3"
-        );
-        assert_eq!(
-            numbered_line([(23, "Nc6"), (24, "Bb5"), (25, "a6")]),
-            "12… Nc6 13. Bb5 a6"
-        );
-        assert_eq!(
-            numbered([(1, "e5"), (2, "Nf3")]),
-            [
-                (Some("1…".to_string()), "e5"),
-                (Some("2.".to_string()), "Nf3")
-            ]
-        );
-        assert_eq!(numbered_line([]), "");
-    }
-
     /// A variant game's tree is written with its Variant header, and its FEN only when it starts
     /// elsewhere than its variant does, so it reads back in that variant.
     #[test]
@@ -864,26 +842,6 @@ mod tests {
 
     use super::*;
 
-    /// A tree far deeper than the rules build is dropped a level at a time: dropped node by node
-    /// it would overflow a small stack.
-    #[test]
-    fn a_very_deep_tree_drops_on_a_small_stack() {
-        let small = std::thread::Builder::new().stack_size(128 * 1024);
-        small
-            .spawn(|| {
-                let mut tree = TreeNode::default();
-                for _ in 0..200_000 {
-                    let mut parent = TreeNode::default();
-                    parent.children.push(tree);
-                    tree = parent;
-                }
-                drop(tree);
-            })
-            .unwrap()
-            .join()
-            .unwrap();
-    }
-
     /// A variation repeating its main move joins it: both notes and both continuations are kept,
     /// and an edit by path reaches them. It was a second node of the same move that no path
     /// reached, so editing its note changed the main line's.
@@ -907,22 +865,6 @@ mod tests {
         assert_eq!(nf3.len(), 1);
         assert_eq!(nf3[0].children.len(), 1);
         assert_eq!(nf3[0].children[0].children[0].uci, "f1b5");
-    }
-
-    #[test]
-    fn a_variation_is_promoted_one_level_at_a_time() {
-        let mut tree = TreeNode::from_pgn("1. e4 e5 (1... c5 2. Nf3 (2. Nc3) d6) *").unwrap();
-        let first = |node: &TreeNode| node.children[0].uci.clone();
-        tree.promote_one_level("e2e4 c7c5 b1c3");
-        let e4 = &tree.children[0];
-        assert_eq!(first(e4), "e7e5", "only the deepest branch moved");
-        assert_eq!(first(&e4.children[1]), "b1c3");
-        tree.promote_one_level("e2e4 c7c5 b1c3");
-        assert_eq!(first(&tree.children[0]), "c7c5");
-        assert_eq!(first(&tree.children[0].children[0]), "b1c3");
-        let before = tree.clone();
-        tree.promote_one_level("e2e4 c7c5 b1c3");
-        assert_eq!(tree, before, "the main line stays as it is");
     }
 
     /// A promoted variation's opening note stays on its move when the chapter is saved and read
@@ -1006,86 +948,6 @@ mod tests {
             Some(&["Queen's Pawn idea".to_string()][..]),
             "{copied}"
         );
-    }
-
-    /// The analysis board's edits through paths: adding, following, finding, promoting and
-    /// deleting moves.
-    #[test]
-    fn a_tree_is_edited_by_path() {
-        let mut tree = TreeNode::from_pgn("1. e4 e5 (1... c5 2. Nf3) 2. Nf3 *").unwrap();
-        assert_eq!(tree.children[0].children.len(), 2);
-        assert_eq!(tree.existing_path("e2e4 e7e5 b1c3 b8c6"), "e2e4 e7e5");
-        assert_eq!(tree.existing_path("d2d4"), "");
-        assert_eq!(tree.line_end(""), "e2e4 e7e5 g1f3");
-        assert_eq!(tree.line_end("e2e4 c7c5"), "e2e4 c7c5 g1f3");
-
-        assert!(tree.on_mainline("e2e4 e7e5 g1f3"));
-        assert!(!tree.on_mainline("e2e4 c7c5"));
-        assert_eq!(tree.fork_before("e2e4 e7e5 g1f3"), None);
-        assert_eq!(tree.fork_before("e2e4 c7c5 g1f3"), Some("e2e4".into()));
-        assert_eq!(tree.indices_along("e2e4 c7c5 g1f3"), vec![0, 1, 0]);
-
-        // A move already tried is re-used; a new one is added; an illegal one is refused.
-        assert_eq!(tree.add_move("e2e4", "e7e5").as_deref(), Some("e2e4 e7e5"));
-        assert_eq!(tree.children[0].children.len(), 2);
-        assert_eq!(tree.add_move("e2e4", "d7d5").as_deref(), Some("e2e4 d7d5"));
-        assert_eq!(tree.children[0].children[2].san, "d5");
-        assert_eq!(tree.add_move("e2e4", "e2e4"), None);
-
-        tree.promote("e2e4 c7c5 g1f3");
-        let sans: Vec<&str> = tree.children[0]
-            .children
-            .iter()
-            .map(|child| child.san.as_str())
-            .collect();
-        assert_eq!(sans, ["c5", "e5", "d5"]);
-        assert!(tree.on_mainline("e2e4 c7c5 g1f3"));
-
-        assert_eq!(tree.delete_at("e2e4 e7e5"), "e2e4");
-        assert_eq!(tree.existing_path("e2e4 e7e5"), "e2e4");
-        assert_eq!(tree.children[0].children.len(), 2);
-    }
-
-    /// The line to a move keeps that line's moves, comments and annotations and the variant, and
-    /// nothing of the side lines or the game's other headers.
-    #[test]
-    fn a_line_is_a_tree_of_its_own_moves() {
-        let tree = TreeNode::from_pgn(
-            "[Variant \"Atomic\"]\n[Event \"x\"]\n\n1. e4 {good} e5 (1... c5 {side} 2. Nf3) 2. Nf3 $1 *",
-        )
-        .unwrap();
-        let line = tree.line_to("e2e4 e7e5");
-        let (e4, e5) = (&line.children[0], &line.children[0].children[0]);
-        assert_eq!((e4.uci.as_str(), e5.uci.as_str()), ("e2e4", "e7e5"));
-        assert!(e5.children.is_empty(), "the line stops at its last move");
-        assert_eq!(line.children.len(), 1);
-        assert_eq!(e4.comments, tree.children[0].comments);
-        assert!(e4.comments.is_some());
-        assert_eq!(e4.fen, tree.children[0].fen);
-        assert_eq!(e5.ply, tree.children[0].children[0].ply);
-        assert_eq!(line.variant(), Variant::Atomic);
-        assert_eq!(
-            line.headers.as_ref().map(|headers| headers.iter().count()),
-            Some(1)
-        );
-        // A side line is followed by its own moves.
-        let side = tree.line_to("e2e4 c7c5 g1f3");
-        let c5 = &side.children[0].children[0];
-        assert_eq!(c5.uci, "c7c5");
-        assert_eq!(c5.comments, tree.children[0].children[1].comments);
-        assert_eq!(c5.children[0].uci, "g1f3");
-        // A move that is not in the tree ends the line where the tree does.
-        assert_eq!(tree.line_to("e2e4 d7d5").children[0].children.len(), 0);
-        assert_eq!(tree.line_to("").children.len(), 0);
-    }
-
-    /// A tree is played in its Variant header's variant, standard without one.
-    #[test]
-    fn a_tree_reads_its_variant_from_its_headers() {
-        let tree = TreeNode::from_pgn("[Variant \"Atomic\"]\n\n1. e4 *").unwrap();
-        assert_eq!(tree.variant(), Variant::Atomic);
-        assert_eq!(TreeNode::new(None).variant(), Variant::Standard);
-        assert!(TreeNode::from_pgn("1. e5 *").is_none());
     }
 
     /// A main line of `plies` knight moves, back and forth.

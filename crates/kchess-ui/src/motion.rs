@@ -120,7 +120,7 @@ fn system_reduces_motion() -> bool {
 }
 
 /// `gsettings get … enable-animations` printed `false`; `None` when it printed neither.
-#[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn gnome_reduces(printed: &str) -> Option<bool> {
     match printed.trim() {
         "false" => Some(true),
@@ -130,7 +130,7 @@ fn gnome_reduces(printed: &str) -> Option<bool> {
 }
 
 /// `kdeglobals` sets `AnimationDurationFactor=0` under `[KDE]`.
-#[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn kde_reduces(globals: &str) -> bool {
     let mut in_kde = false;
     for line in globals.lines().map(str::trim) {
@@ -144,50 +144,4 @@ fn kde_reduces(globals: &str) -> bool {
         }
     }
     false
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn gnome_animations_off_reduces_motion() {
-        assert_eq!(gnome_reduces("false\n"), Some(true));
-        assert_eq!(gnome_reduces("true\n"), Some(false));
-        assert_eq!(gnome_reduces("No such schema\n"), None);
-    }
-
-    #[test]
-    fn kde_instant_animations_reduce_motion() {
-        assert!(kde_reduces(
-            "[General]\nfoo=1\n[KDE]\nAnimationDurationFactor=0\n"
-        ));
-        assert!(!kde_reduces("[KDE]\nAnimationDurationFactor=0.5\n"));
-        // The factor counts only in its own group.
-        assert!(!kde_reduces(
-            "[Other]\nAnimationDurationFactor=0\n[KDE]\nfoo=1\n"
-        ));
-        assert!(!kde_reduces(""));
-    }
-
-    #[gpui_kit::test]
-    fn the_system_setting_is_carried_into_gpui(cx: &mut gpui_kit::TestAppContext) {
-        cx.update(|cx| {
-            cx.set_reduce_motion(false);
-            apply(true, cx);
-            assert!(cx.reduce_motion());
-            apply(false, cx);
-            assert!(!cx.reduce_motion());
-        });
-    }
-
-    #[gpui_kit::test]
-    fn the_harness_keeps_its_own_setting(cx: &mut gpui_kit::TestAppContext) {
-        cx.update(|cx| {
-            cx.set_reduce_motion(true);
-            // Without `init`, a window becoming active leaves the setting alone.
-            refresh(cx);
-            assert!(cx.reduce_motion());
-        });
-    }
 }

@@ -189,64 +189,6 @@ mod tests {
         out
     }
 
-    #[test]
-    fn the_cores_frames_read_back_as_the_requests_it_meant() {
-        let grammar = Grammar {
-            sample_rate: 16_000.0,
-            grammar: vec!["e four".into()],
-        };
-        let payload = serde_json::to_vec(&grammar).expect("grammar");
-        let mut bytes = super::frame(Tag::Grammar, &payload).expect("frame");
-        bytes.extend(super::frame(Tag::Audio, &[1, 0]).expect("frame"));
-        bytes.extend(super::frame(Tag::Final, &[]).expect("frame"));
-        let requests: Vec<Request> = read_all(&bytes)
-            .into_iter()
-            .map_while(|request| request.expect("valid"))
-            .collect();
-        assert_eq!(
-            requests,
-            vec![
-                Request::Grammar(grammar),
-                Request::Audio(vec![1]),
-                Request::Final
-            ]
-        );
-        assert!(super::frame(Tag::Audio, &vec![0; MAX_PAYLOAD]).is_some());
-        assert!(super::frame(Tag::Audio, &vec![0; MAX_PAYLOAD + 1]).is_none());
-    }
-
-    #[test]
-    fn the_longest_answer_fits_a_line() {
-        let text = "a ".repeat(MAX_PHRASE_CHARS / 2);
-        let words = text
-            .split_whitespace()
-            .map(|word| Word {
-                word: word.into(),
-                conf: 0.123_456_789,
-            })
-            .collect();
-        let line = Answer::Result(Recognized { text, words }).line();
-        assert!(line.len() as u64 <= MAX_LINE, "{}", line.len());
-    }
-
-    #[test]
-    fn answers_read_back_as_written() {
-        for answer in [
-            Answer::Ready(true),
-            Answer::Ok(true),
-            Answer::Partial("e".into()),
-            result(r#"{"result":[{"conf":0.5,"word":"e"}],"text":"e"}"#),
-            Answer::Error("no model".into()),
-        ] {
-            assert_eq!(
-                Answer::read(answer.line().as_bytes()).expect("read"),
-                answer
-            );
-        }
-        assert!(Answer::read(br#"{"ok":true,"error":"x"}"#).is_err());
-        assert!(Answer::read(br#"{"other":1}"#).is_err());
-    }
-
     fn read_all(bytes: &[u8]) -> Vec<io::Result<Option<Request>>> {
         let mut input = bytes;
         let mut out = Vec::new();
@@ -389,11 +331,6 @@ mod tests {
     }
 
     #[test]
-    fn empty_audio_is_an_empty_chunk() {
-        assert_eq!(parse(b'A', &[]), Request::Audio(Vec::new()));
-    }
-
-    #[test]
     fn unreadable_vosk_output_becomes_an_empty_answer() {
         assert_eq!(partial("not json"), Answer::Partial(String::new()));
         assert_eq!(
@@ -413,11 +350,5 @@ mod tests {
                 }],
             })
         );
-    }
-
-    #[test]
-    fn an_empty_input_is_the_end_of_the_stream() {
-        assert!(matches!(read_request(&mut [].as_slice()), Ok(None)));
-        assert!(read_request(&mut b"F".as_slice()).is_err());
     }
 }

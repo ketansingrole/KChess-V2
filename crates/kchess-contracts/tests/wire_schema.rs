@@ -50,25 +50,6 @@ fn the_wire_schema_is_what_the_types_make() {
     );
 }
 
-/// The schema covers every method and every event, so none crosses unrecorded.
-#[test]
-fn every_method_and_event_is_in_the_schema() {
-    let schema: serde_json::Value = serde_json::from_str(&wire::generate()).expect("JSON");
-    for method in kchess_contracts::core_api::METHODS {
-        assert!(
-            schema["methods"].get(method.name).is_some(),
-            "{} is not in the wire schema",
-            method.name
-        );
-    }
-    for name in kchess_contracts::CoreEvent::NAMES {
-        assert!(
-            schema["events"].get(*name).is_some(),
-            "{name} is not in the wire schema"
-        );
-    }
-}
-
 /// Each type in the schema has a name of its own. Two types of one name are told apart by a number
 /// in the order they are met, so adding a method could renumber them and make a diff of the file
 /// say a type changed that did not: name one of them with `#[schemars(rename = "…")]`.

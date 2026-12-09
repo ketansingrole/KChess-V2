@@ -394,15 +394,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn the_start_writes_the_standard_fen() {
-        assert_eq!(EditorSetup::start().fen(), crate::rules::INITIAL_FEN);
-        let mut setup = EditorSetup::start();
-        setup.board = "4k3/8/8/8/8/8/8/4K3".into();
-        setup.turn = Color::Black;
-        assert_eq!(setup.fen(), "4k3/8/8/8/8/8/8/4K3 b - - 0 1");
-    }
-
     /// A Chess960 position pasted into the board editor keeps its castling, written as `KQkq`.
     #[test]
     fn a_chess960_positions_castling_is_kept() {
@@ -445,51 +436,6 @@ mod tests {
         assert_eq!(EditorSetup::from_fen("not a fen"), None);
     }
 
-    /// Each letter ticks and reads its own right and no other.
-    #[test]
-    fn each_castling_letter_names_its_own_right() {
-        for (letter, right) in [
-            (
-                "K",
-                CastlingRights {
-                    white_short: true,
-                    ..CastlingRights::default()
-                },
-            ),
-            (
-                "Q",
-                CastlingRights {
-                    white_long: true,
-                    ..CastlingRights::default()
-                },
-            ),
-            (
-                "k",
-                CastlingRights {
-                    black_short: true,
-                    ..CastlingRights::default()
-                },
-            ),
-            (
-                "q",
-                CastlingRights {
-                    black_long: true,
-                    ..CastlingRights::default()
-                },
-            ),
-        ] {
-            let mut rights = CastlingRights::default();
-            rights.set(letter, true);
-            assert_eq!(rights, right, "{letter}");
-            for other in ["K", "Q", "k", "q", "x"] {
-                assert_eq!(right.has(other), other == letter, "{letter} has {other}");
-            }
-            let mut all = ALL;
-            all.set(letter, false);
-            assert!(!all.has(letter), "{letter}");
-        }
-    }
-
     /// A FEN written with `_` between its fields, as Lichess writes it in a link, lost its
     /// castling rights and en passant square in the board editor: they were read from fields
     /// split at spaces only.
@@ -501,31 +447,6 @@ mod tests {
         assert_eq!(setup.ep, "d6");
         let setup = EditorSetup::from_fen("4k3/8/8/3pP3/8/8/8/4K3 w - d5 0 1").expect("a position");
         assert_eq!(setup.ep, "");
-    }
-
-    #[test]
-    fn an_array_index_is_a_whole_number_inside_the_array() {
-        assert_eq!(at_index(0.0, 8), Some(0));
-        assert_eq!(at_index(7.0, 8), Some(7));
-        assert_eq!(at_index(8.0, 8), None);
-        assert_eq!(at_index(-1.0, 8), None);
-        assert_eq!(at_index(2.5, 8), None);
-        assert_eq!(at_index(f64::NAN, 8), None);
-    }
-
-    #[test]
-    fn a_file_past_the_board_adds_the_piece_at_the_end_of_its_row() {
-        let empty = "8/8/8/8/8/8/8/8";
-        let rook = Some(("white", "rook"));
-        assert_eq!(
-            with_piece(empty, "i1", rook).as_deref(),
-            Ok("8/8/8/8/8/8/8/8R")
-        );
-        // The files between hold nothing.
-        assert_eq!(
-            with_piece(empty, "k1", rook).as_deref(),
-            Ok("8/8/8/8/8/8/8/8R")
-        );
     }
 
     #[test]

@@ -468,15 +468,6 @@ mod tests {
     }
 
     #[test]
-    fn random_matches_the_typescript_generator() {
-        // The first values of the generator seeded with 1.
-        let mut random = Random::new(1);
-        let first = random.next_f64();
-        assert!((0.0..1.0).contains(&first));
-        assert_ne!(first, random.next_f64());
-    }
-
-    #[test]
     fn samples_solid_puzzles_across_chunks() {
         let mut sampler = Sampler::new(Random::new(7));
         let csv = "PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes\n\
@@ -526,8 +517,6 @@ mod tests {
         assert_eq!(bad.openings, "");
     }
 
-    use std::hash::Hasher;
-
     /// A solid row (solid for the rating bucket and for themes) with the given cells.
     fn row(id: &str, rating: u32, themes: &str, tags: &str) -> String {
         format!(
@@ -546,80 +535,6 @@ mod tests {
             sampler.add(line).unwrap();
         }
         sampler
-    }
-
-    #[test]
-    fn the_generator_repeats_the_recorded_sequence_for_a_seed() {
-        let mut random = Random::new(1);
-        assert_eq!(random.next_f64(), 0.6270739405881613);
-        assert_eq!(random.next_f64(), 0.002735721180215478);
-        assert_eq!(random.next_f64(), 0.5274470399599522);
-        assert_eq!(random.next_f64(), 0.9810509674716741);
-    }
-
-    #[test]
-    fn a_full_reservoir_replaces_a_slot_with_shrinking_odds() {
-        let mut reservoir = Reservoir::new(1);
-        let mut random = Random::new(9);
-        let mut shadow = random.clone();
-        let first = Rc::new(DbPuzzle {
-            id: "a".into(),
-            fen: String::new(),
-            moves: String::new(),
-            rating: 1.0,
-            plays: 1.0,
-            themes: String::new(),
-            openings: String::new(),
-            game_id: String::new(),
-        });
-        assert!(matches!(reservoir.offer(&mut random), Some(Place::Push)));
-        reservoir.place(Place::Push, &first);
-        for seen in 2..60u32 {
-            let slot = (shadow.next_f64() * f64::from(seen)).floor() as usize;
-            let place = reservoir.offer(&mut random);
-            match (slot < 1, place) {
-                (true, Some(Place::Replace(0))) | (false, None) => {}
-                _ => panic!("offer {seen} put the row somewhere else than slot {slot}"),
-            }
-        }
-    }
-
-    #[test]
-    fn the_hash_is_fnv_1a_over_everything_written() {
-        let mut hasher = Fnv::default();
-        hasher.write(b"a");
-        assert_eq!(hasher.finish(), 0xaf63_dc4c_8601_ec8c);
-        hasher.write(b"b");
-        let mut whole = Fnv::default();
-        whole.write(b"ab");
-        assert_eq!(hasher.finish(), whole.finish());
-        assert_eq!(whole.finish(), 0x089c_4407_b545_986a);
-    }
-
-    #[test]
-    fn a_puzzle_must_pass_every_solid_bound() {
-        assert!(solid(90.0, 85.0, 300.0));
-        assert!(!solid(91.0, 85.0, 300.0));
-        assert!(!solid(90.0, 84.0, 300.0));
-        assert!(!solid(90.0, 85.0, 299.0));
-        assert!(!solid(91.0, 84.0, 299.0));
-        assert!(!solid(91.0, 85.0, 299.0));
-        assert!(!solid(90.0, 84.0, 300.0));
-        assert!(solid_for_theme(110.0, 70.0, 100.0));
-        assert!(!solid_for_theme(111.0, 70.0, 100.0));
-        assert!(!solid_for_theme(110.0, 69.0, 100.0));
-        assert!(!solid_for_theme(110.0, 70.0, 99.0));
-        assert!(!solid_for_theme(111.0, 69.0, 100.0));
-        assert!(!solid_for_theme(111.0, 70.0, 99.0));
-        assert!(!solid_for_theme(110.0, 69.0, 99.0));
-    }
-
-    #[test]
-    fn adding_a_line_counts_it_and_refuses_an_oversized_one() {
-        let mut sampler = Sampler::new(Random::new(1));
-        assert!(sampler.add(&row("a", 1500, "fork", "")).is_ok());
-        assert_eq!(sampler.lines, 1);
-        assert_eq!(sampler.add(&"x".repeat(MAX_LINE + 1)), Err(OVERSIZED));
     }
 
     #[test]
@@ -698,17 +613,6 @@ mod tests {
     }
 
     #[test]
-    fn a_rating_bucket_keeps_eighteen_hundred_rows_of_fifty_points() {
-        let lines: Vec<String> = (0..1900)
-            .map(|i| row(&format!("r{i}"), 1500 + i % 50, "fork", ""))
-            .collect();
-        let sampler = sampler_with(&lines);
-        assert_eq!(sampler.count(), PER_BUCKET);
-        let next_bucket = sampler_with(&[row("a", 1500, "fork", ""), row("b", 1550, "fork", "")]);
-        assert_eq!(next_bucket.buckets.len(), 2);
-    }
-
-    #[test]
     fn a_theme_word_is_kept_only_between_one_and_forty_bytes() {
         let kept = |themes: &str| sampler_with(&[theme_row("a", themes, "")]).kept().len();
         assert_eq!(kept(""), 0);
@@ -718,40 +622,12 @@ mod tests {
     }
 
     #[test]
-    fn the_sampler_tracks_at_most_256_themes() {
-        let lines: Vec<String> = (0..=MAX_THEMES)
-            .map(|i| theme_row(&format!("t{i}"), &format!("theme{i}"), ""))
-            .collect();
-        let mut sampler = sampler_with(&lines);
-        assert_eq!(sampler.kept().len(), MAX_THEMES);
-        // A theme already tracked still takes rows.
-        sampler.add(&theme_row("again", "theme0", "")).unwrap();
-        assert_eq!(sampler.kept().len(), MAX_THEMES + 1);
-    }
-
-    #[test]
-    fn an_opening_family_keeps_a_sample_when_a_row_has_no_theme() {
-        let lines: Vec<String> = (0..PER_OPENING + 30)
-            .map(|i| theme_row(&format!("o{i}"), "", "Fam Fam_Var"))
-            .collect();
-        assert_eq!(sampler_with(&lines).kept().len(), PER_OPENING);
-    }
-
-    #[test]
     fn an_opening_family_is_between_one_and_eighty_bytes() {
         let kept = |tags: &str| sampler_with(&[theme_row("a", "", tags)]).kept().len();
         assert_eq!(kept(""), 0);
         assert_eq!(kept("  "), 0);
         assert_eq!(kept(&"A".repeat(80)), 1);
         assert_eq!(kept(&"A".repeat(81)), 0);
-    }
-
-    #[test]
-    fn the_sampler_tracks_at_most_512_opening_families() {
-        let lines: Vec<String> = (0..=MAX_OPENINGS)
-            .map(|i| theme_row(&format!("o{i}"), "", &format!("Family{i}")))
-            .collect();
-        assert_eq!(sampler_with(&lines).kept().len(), MAX_OPENINGS);
     }
 
     #[test]

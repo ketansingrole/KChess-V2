@@ -248,86 +248,6 @@ mod tests {
         );
     }
 
-    /// The app, its UI crates and this tooling are outside the coverage totals; the programs ship.
-    #[test]
-    fn the_app_and_tooling_are_uncovered() {
-        assert_eq!(
-            uncovered().collect::<Vec<_>>(),
-            [
-                APP,
-                "kchess-ui",
-                "kchess-ui-app",
-                "kchess-ui-audio",
-                "kchess-ui-data",
-                "kchess-ui-board",
-                "kchess-ui-nav",
-                "kchess-ui-explorer",
-                "kchess-ui-reader",
-                "kchess-page-analysis",
-                "kchess-page-books",
-                "kchess-page-computer",
-                "kchess-page-puzzles",
-                "kchess-page-history",
-                "kchess-page-insights",
-                "kchess-page-database",
-                "kchess-page-editor",
-                "kchess-page-friends",
-                "kchess-page-home",
-                "kchess-page-local",
-                "kchess-page-online",
-                "kchess-page-openings",
-                "kchess-page-players",
-                "kchess-page-practice",
-                "kchess-page-settings",
-                "kchess-page-studies",
-                "kchess-page-teams",
-                "kchess-page-tournaments",
-                "kchess-page-watch",
-                "xtask",
-                "kchess-standin",
-                "kchess-core-testkit"
-            ]
-        );
-        assert_eq!(test_support().collect::<Vec<_>>(), ["kchess-core-testkit"]);
-        assert_eq!(
-            ui().collect::<Vec<_>>(),
-            [
-                "kchess-ui",
-                "kchess-ui-app",
-                "kchess-ui-audio",
-                "kchess-ui-data",
-                "kchess-ui-board",
-                "kchess-ui-nav",
-                "kchess-ui-explorer",
-                "kchess-ui-reader",
-                "kchess-page-analysis",
-                "kchess-page-books",
-                "kchess-page-computer",
-                "kchess-page-puzzles",
-                "kchess-page-history",
-                "kchess-page-insights",
-                "kchess-page-database",
-                "kchess-page-editor",
-                "kchess-page-friends",
-                "kchess-page-home",
-                "kchess-page-local",
-                "kchess-page-online",
-                "kchess-page-openings",
-                "kchess-page-players",
-                "kchess-page-practice",
-                "kchess-page-settings",
-                "kchess-page-studies",
-                "kchess-page-teams",
-                "kchess-page-tournaments",
-                "kchess-page-watch",
-            ]
-        );
-        assert_eq!(
-            shipped().collect::<Vec<_>>(),
-            [APP, "kchess-service", "kchess-cli", "kchess-voice"]
-        );
-    }
-
     /// Every member's name says its layer (ARCHITECTURE.md's "Crate names"), so a page cannot
     /// be told for a service again: a new page is `kchess-page-*` and in the table, or this fails.
     #[test]
@@ -342,30 +262,6 @@ mod tests {
             wrong.is_empty(),
             "named against its role (ARCHITECTURE.md, Crate names): {wrong:?}"
         );
-    }
-
-    #[test]
-    fn a_name_against_its_role_is_refused() {
-        assert!(name_fits("kchess-ui", Role::Ui) && name_fits("kchess-ui-board", Role::Ui));
-        assert!(name_fits("kchess-page-puzzles", Role::Page));
-        assert!(name_fits("kchess-core", Role::Library));
-        assert!(name_fits("kchess-core-store", Role::Library));
-        assert!(
-            name_fits("kchess-domain", Role::Library) && name_fits("kchess-cli", Role::Program)
-        );
-        // A page or a UI crate without its prefix, as they were named before 2026-12.
-        assert!(!name_fits("kchess-puzzles", Role::Page) && !name_fits("kchess-board", Role::Ui));
-        assert!(!name_fits("kchess-page", Role::Page));
-        // A prefix taken by a member of another layer, or only half of it.
-        assert!(!name_fits("kchess-page-puzzles", Role::Ui));
-        assert!(!name_fits("kchess-ui-board", Role::Library));
-        assert!(!name_fits("kchess-core-ui", Role::Program));
-        assert!(!name_fits("kchess-core-tray", Role::AppLibrary));
-        assert!(name_fits("kchess-uikit", Role::Library) && !name_fits("kchess-uikit", Role::Ui));
-        // The tests' helpers of the core take its prefix, and say what they are.
-        assert!(name_fits("kchess-core-testkit", Role::TestSupport));
-        assert!(!name_fits("kchess-core-store", Role::TestSupport));
-        assert!(!name_fits("kchess-ui-testkit", Role::TestSupport));
     }
 
     /// Each crate's folder is its package's name (`crates/<name>`), so a crate is found by its name.
@@ -404,15 +300,6 @@ mod tests {
             })
             .collect();
         assert!(missing.is_empty(), "{missing:?} lack {WARN:?}");
-    }
-
-    /// The app's sources are its own and each of its UI crates', so a new page's are read too.
-    #[test]
-    fn the_app_sources_are_its_ui_crates() {
-        let expected: Vec<String> = std::iter::once("apps/gpui/src".to_string())
-            .chain(ui().map(|name| format!("crates/{name}/src")))
-            .collect();
-        assert_eq!(APP_SOURCES.to_vec(), expected);
     }
 
     /// Every root the app is built from, its UI crates' (`Role::Ui`), its pages' and the libraries

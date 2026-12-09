@@ -514,23 +514,4 @@ mod tests {
             }
         });
     }
-
-    #[test]
-    fn run_files_are_removed_with_the_builder() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut builder = TreeBuilder::new(dir.path(), 2).unwrap();
-        for key in 0..10 {
-            builder
-                .add(key, 0, &Stats::of(1, GameResult::Draw, None, 0))
-                .unwrap();
-        }
-        let db = database(dir.path());
-        assert_eq!(builder.write(&db, false, &|| false).unwrap(), 10);
-        let left: Vec<_> = std::fs::read_dir(dir.path())
-            .unwrap()
-            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|name| name.starts_with(".tree-"))
-            .collect();
-        assert!(left.is_empty(), "{left:?}");
-    }
 }

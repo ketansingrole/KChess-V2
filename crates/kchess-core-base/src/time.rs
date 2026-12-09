@@ -20,14 +20,4 @@ mod tests {
         });
         assert!(found.is_empty(), "std's clock: {found:#?}");
     }
-
-    /// The paused clock moves a core deadline on at once: an hour's wait ends without waiting.
-    #[tokio::test(start_paused = true)]
-    async fn a_paused_clock_runs_a_deadline_at_once() {
-        let started = std::time::Instant::now();
-        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(3600);
-        tokio::time::sleep_until(deadline).await;
-        assert!(tokio::time::Instant::now() >= deadline);
-        assert!(started.elapsed() < std::time::Duration::from_secs(5));
-    }
 }

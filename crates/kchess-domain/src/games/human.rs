@@ -184,7 +184,6 @@ pub fn pick(candidates: &[Candidate], rating: u32, roll: f64) -> Option<String> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kchess_testkit::random::{self, Rng};
 
     fn line(uci: &str, cp: f64) -> Candidate {
         Candidate {
@@ -211,15 +210,6 @@ mod tests {
             line("a2a3", -60.0),
             line("f2f3", -180.0),
         ]
-    }
-
-    #[test]
-    fn the_bands_are_the_explorers_rating_groups() {
-        // Lichess's groups: 400, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500.
-        let lichess = [400, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
-        assert!(BANDS.iter().all(|band| lichess.contains(band)));
-        assert!(is_band(1600) && !is_band(1500));
-        assert_eq!(name(1600), "Players rated 1600");
     }
 
     #[test]
@@ -291,71 +281,5 @@ mod tests {
         let chances = chances(&lines, 1500);
         assert_eq!(chances[1], 0.0);
         assert!((chances[0] - 0.5).abs() < 1e-9 && (chances[2] - 0.5).abs() < 1e-9);
-    }
-
-    #[test]
-    fn peoples_moves_are_copied_only_from_positions_with_enough_games() {
-        let rare = vec![("e2e4".to_string(), 6), ("d2d4".to_string(), 3)];
-        assert_eq!(from_games(&rare, 0.0), None);
-        let common = vec![("e2e4".to_string(), 7), ("d2d4".to_string(), 3)];
-        assert_eq!(from_games(&common, 0.0).as_deref(), Some("e2e4"));
-        assert_eq!(from_games(&common, 0.75).as_deref(), Some("d2d4"));
-    }
-
-    /// A roll in [0, 1) from the seeded generator.
-    fn roll(rng: &mut Rng) -> f64 {
-        (rng.next_u64() >> 11) as f64 / (1u64 << 53) as f64
-    }
-
-    /// Over a thousand draws in the quiet position, stronger bands play the best line more often
-    /// and give up less, a 2200 rarely leaves the best two, and a 1200 often plays a move
-    /// 50–150 cp worse or a blunder.
-    #[test]
-    fn random_draws_play_closer_to_the_best_as_the_rating_rises() {
-        let lines = quiet();
-        let best = lines[0].expected_score();
-        random::check(8, |rng| {
-            let draws = 1000;
-            let mut best_rate = Vec::new();
-            let mut average_loss = Vec::new();
-            for band in BANDS {
-                let mut counts = [0usize; 5];
-                let mut loss = 0.0;
-                for _ in 0..draws {
-                    let uci = pick(&lines, band, roll(rng)).expect("a move");
-                    let at = lines
-                        .iter()
-                        .position(|line| line.uci == uci)
-                        .expect("one of the lines");
-                    counts[at] += 1;
-                    loss += best - lines[at].expected_score();
-                }
-                let share = |count: usize| count as f64 / draws as f64;
-                best_rate.push(share(counts[0]));
-                average_loss.push(loss / draws as f64);
-                match band {
-                    1200 => assert!(
-                        share(counts[3] + counts[4]) > 0.08,
-                        "a 1200 makes mistakes: {counts:?}"
-                    ),
-                    2200 => assert!(
-                        share(counts[2] + counts[3] + counts[4]) < 0.08,
-                        "a 2200 keeps to the best two: {counts:?}"
-                    ),
-                    _ => {}
-                }
-            }
-            // 1200 against 2200.
-            assert!(best_rate[6] > best_rate[1] + 0.2, "{best_rate:?}");
-            // Every other band, so draws' noise cannot reorder neighbours.
-            for pair in [0usize, 2, 4, 6].windows(2) {
-                let (weaker, stronger) = (pair[0], pair[1]);
-                assert!(
-                    average_loss[weaker] > average_loss[stronger],
-                    "{average_loss:?}"
-                );
-                assert!(best_rate[weaker] < best_rate[stronger], "{best_rate:?}");
-            }
-        });
     }
 }

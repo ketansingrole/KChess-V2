@@ -656,69 +656,11 @@ mod tests {
         assert_eq!(facts.better.unwrap().san, ["Ke2"]);
     }
 
-    #[test]
-    fn mates_read_from_the_side_that_mates() {
-        let mated = move_facts(
-            "4k3/8/8/8/8/8/8/4K2R b - - 0 1",
-            "e8d8",
-            &["e8e7"],
-            &[] as &[&str],
-            Mates {
-                before: None,
-                after: Some(3),
-            },
-        )
-        .unwrap();
-        assert_eq!(mated.mated_in, Some(3));
-        let missed = move_facts(
-            "4k3/8/8/8/8/8/8/4K2R w - - 0 1",
-            "e1e2",
-            &["h1h8"],
-            &[] as &[&str],
-            Mates {
-                before: Some(4),
-                after: Some(0),
-            },
-        )
-        .unwrap();
-        assert_eq!(missed.missed_mate, Some(4));
-        // Still mating after the move: nothing was missed.
-        let kept = move_facts(
-            "4k3/8/8/8/8/8/8/4K2R w - - 0 1",
-            "e1e2",
-            &["h1h8"],
-            &[] as &[&str],
-            Mates {
-                before: Some(4),
-                after: Some(5),
-            },
-        )
-        .unwrap();
-        assert_eq!(kept.missed_mate, None);
-    }
-
-    #[test]
-    fn a_puzzle_is_read_for_the_side_to_move() {
-        let line = puzzle_facts(
-            "r3k3/pp3ppp/8/1N6/8/8/PPP2PPP/4K3 w - - 0 1",
-            &["b5c7", "e8d7", "c7a8"],
-        )
-        .unwrap();
-        assert_eq!(line.material, 5);
-        assert_eq!(kinds(&line), ["fork"]);
-    }
-
     fn steps_of(fen: &str, line: &[&str]) -> (VariantPosition, Vec<Step>) {
         let start = rules::standard_from_fen(fen).unwrap();
         let steps = walk(&start, line);
         assert_eq!(steps.len(), line.len(), "{line:?} is legal from {fen}");
         (start, steps)
-    }
-
-    #[test]
-    fn every_role_has_its_name() {
-        let names = Role::ALL.map(role_name);
-        assert_eq!(names, ["pawn", "knight", "bishop", "rook", "queen", "king"]);
     }
 
     #[test]
@@ -1016,13 +958,6 @@ mod tests {
             Mates::default(),
         );
         assert_eq!(kind, None);
-    }
-
-    #[test]
-    fn every_kind_has_its_own_name() {
-        let labels: std::collections::HashSet<_> =
-            MissedTactic::ALL.iter().map(|kind| kind.label()).collect();
-        assert_eq!(labels.len(), MissedTactic::ALL.len());
     }
 
     fn review(

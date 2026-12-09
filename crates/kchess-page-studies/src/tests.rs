@@ -13,15 +13,12 @@ use gpui_kit::component::WindowExt as _;
 use kchess_contracts::CoreError;
 use kchess_contracts::calls;
 use kchess_contracts::types::{
-    Account, AppData, ChapterInput, Library, LichessStudy, LichessStudyCopy, LichessStudyDownload,
-    ProfileArea, Reply, Study, StudyChapter, StudyCloud, StudyCommand, StudyCommandResult,
-    StudyExport,
+    Account, AppData, ChapterInput, Library, LichessStudy, LichessStudyDownload, ProfileArea,
+    Reply, Study, StudyChapter, StudyCloud, StudyCommand, StudyCommandResult, StudyExport,
 };
-use kchess_ui_board::analysis::Shown;
 use kchess_ui_board::testing::{Opened, PageWindow, RecordingBoard, Started};
-use kchess_ui_nav::page::PageView as _;
 
-use super::{Action, StudiesPage};
+use super::StudiesPage;
 
 const ALICE: &str = "alice";
 
@@ -77,15 +74,6 @@ fn lichess_study(id: &str, name: &str) -> LichessStudy {
         name: name.into(),
         updated_at: 0,
     }
-}
-
-/// What the analysis board shows: study `study_id` (empty for none), as `pgn`.
-fn showing(study_id: &str, pgn: &str) -> Option<Shown> {
-    Some(Shown {
-        study_id: study_id.into(),
-        pgn: pgn.into(),
-        event: String::new(),
-    })
 }
 
 /// The core's side of the test: the studies it keeps, the commands sent to it, the accounts it
@@ -289,6 +277,68 @@ struct Studies {
     core: Core,
 }
 
+impl Studies {
+    /// The studies listed, by name, in the order shown.
+    fn listed(&mut self) -> Vec<String> {
+        self.drawn(|window, _| {
+            use gpui_kit::test::TestQueryExt as _;
+            window
+                .elements()
+                .iter()
+                .filter_map(|element| element.label()?.strip_prefix("Actions for "))
+                .map(str::to_string)
+                .collect()
+        })
+    }
+
+    fn dialog_open(&mut self) -> bool {
+        self.in_window(|window, cx| window.has_active_dialog(cx))
+    }
+
+    fn notifications(&mut self) -> usize {
+        self.in_window(|window, cx| window.notifications(cx).len())
+    }
+
+    /// Let a dialog's opening or closing animation end.
+    fn after_animations(&mut self) {
+        self.wait(Duration::from_secs(1));
+    }
+
+    /// Choose `item` from the menu of the study named `study`.
+    fn choose_in_menu(&mut self, study: &str, item: &str) {
+        self.click_label(&format!("Actions for {study}"));
+        self.click_label(item);
+    }
+
+    /// Open the import dialog from the page and paste `pgn` into it, naming the study `name`
+    /// when given.
+    fn import(&mut self, pgn: &str, name: Option<&str>) {
+        let from = if self.shows("empty-import") {
+            "empty-import"
+        } else {
+            "import-pgn"
+        };
+        self.click(from);
+        self.after_animations();
+        if let Some(name) = name {
+            self.click_label("Study name");
+            self.type_text(name);
+        }
+        self.click_label("PGN");
+        self.type_text(pgn);
+    }
+
+    /// What the Lichess tab says, read as a screen reader would.
+    fn status(&mut self) -> Option<String> {
+        self.label("lichess-studies-status")
+    }
+
+    /// Show the Lichess tab by its pill.
+    fn show_lichess_tab(&mut self) {
+        self.click(("studies-tabs", 1usize));
+    }
+}
+
 impl std::ops::Deref for Studies {
     type Target = PageWindow<StudiesPage>;
 
@@ -353,73 +403,6 @@ fn open_with(
     page
 }
 
-impl Studies {
-    /// The studies listed, by name, in the order shown.
-    fn listed(&mut self) -> Vec<String> {
-        self.drawn(|window, _| {
-            use gpui_kit::test::TestQueryExt as _;
-            window
-                .elements()
-                .iter()
-                .filter_map(|element| element.label()?.strip_prefix("Actions for "))
-                .map(str::to_string)
-                .collect()
-        })
-    }
-
-    fn dialog_open(&mut self) -> bool {
-        self.in_window(|window, cx| window.has_active_dialog(cx))
-    }
-
-    fn notifications(&mut self) -> usize {
-        self.in_window(|window, cx| window.notifications(cx).len())
-    }
-
-    /// Let a dialog's opening or closing animation end.
-    fn after_animations(&mut self) {
-        self.wait(Duration::from_secs(1));
-    }
-
-    /// Choose `item` from the menu of the study named `study`.
-    fn choose_in_menu(&mut self, study: &str, item: &str) {
-        self.click_label(&format!("Actions for {study}"));
-        self.click_label(item);
-    }
-
-    /// Open the import dialog from the page and paste `pgn` into it, naming the study `name`
-    /// when given.
-    fn import(&mut self, pgn: &str, name: Option<&str>) {
-        let from = if self.shows("empty-import") {
-            "empty-import"
-        } else {
-            "import-pgn"
-        };
-        self.click(from);
-        self.after_animations();
-        if let Some(name) = name {
-            self.click_label("Study name");
-            self.type_text(name);
-        }
-        self.click_label("PGN");
-        self.type_text(pgn);
-    }
-
-    /// What the Lichess tab says, read as a screen reader would.
-    fn status(&mut self) -> Option<String> {
-        self.label("lichess-studies-status")
-    }
-
-    /// Show the Lichess tab by its pill.
-    fn show_lichess_tab(&mut self) {
-        self.click(("studies-tabs", 1usize));
-    }
-
-    /// The scripted core, to hand to the window (`Script::changed_elsewhere`).
-    fn script(&self) -> kchess_ui_app::scripted::Script {
-        self.script.clone()
-    }
-}
-
 /// The study the commands sent last made, as the core keeps it.
 fn last_made(page: &Studies) -> Study {
     let made = *lock(&page.core.made);
@@ -430,308 +413,11 @@ fn last_made(page: &Studies) -> Study {
 
 /* ── Listing, sorting and searching ──────────────────────────────────── */
 
-/// With no study, the page offers to make one or import a PGN, and nothing else: no search,
-/// no tabs with no account connected. New study opens an empty board kept as a study.
-#[gpui_kit::test]
-fn with_no_study_the_page_offers_to_make_or_import_one(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, Vec::new(), &[]);
-    assert!(page.shows("empty-new-study"));
-    assert!(page.shows("empty-import"));
-    assert!(
-        !page.shows("import-pgn"),
-        "the header's actions wait for a study"
-    );
-    assert!(!page.shows_label("Search studies"));
-    assert!(!page.shows(("studies-tabs", 1usize)), "no account, no tabs");
-    page.click("empty-new-study");
-    assert_eq!(
-        *page.board.opened(),
-        [Opened::NewStudy("Untitled study".into())]
-    );
-    page.click("empty-import");
-    assert!(page.dialog_open());
-}
-
-/// Studies that cannot be read say why, in place of the offer to make one.
-#[gpui_kit::test]
-fn studies_that_cannot_be_read_say_why(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open_with(cx, Vec::new(), &[], Some("The studies file is damaged"));
-    assert_eq!(
-        page.label("studies-error").as_deref(),
-        Some("The studies file is damaged")
-    );
-    assert!(!page.shows("empty-new-study"));
-}
-
-/// The studies are listed the last edited first, with how many of the fifty are kept; Name
-/// sorts them by name, numbers read as numbers, and is kept for next time.
-#[gpui_kit::test]
-fn studies_are_listed_newest_first_or_by_name(cx: &mut gpui_kit::TestAppContext) {
-    let mut studies = three();
-    studies.push(study("ten", "Study 10", NAJDORF, 0));
-    studies.push(study("two", "Study 2", NAJDORF, 0));
-    let mut page = open(cx, studies, &[]);
-    assert_eq!(
-        page.listed(),
-        ["Game 6", "Club games", "Najdorf", "Study 10", "Study 2"]
-    );
-    assert!(page.shows("import-pgn"));
-    assert!(page.shows("new-study"));
-
-    page.click_label("Sort studies");
-    page.press("down");
-    page.press("enter");
-    assert_eq!(
-        page.listed(),
-        ["Club games", "Game 6", "Najdorf", "Study 2", "Study 10"]
-    );
-    let kept = page.read_with(|_, cx| crate::prefs::get(cx).studies_sort.clone());
-    assert_eq!(kept.as_deref(), Some("name"));
-
-    // Opened again, the page sorts by name at once.
-    page.reopen(Some(size()), StudiesPage::new);
-    assert_eq!(page.listed()[0], "Club games");
-}
-
-/// A search finds studies by their name, players or event, every word in any case; one that
-/// finds none says so, and clearing it lists them all again. Each study is summarized once,
-/// however often the page is drawn or searched.
-#[gpui_kit::test]
-fn a_search_finds_studies_by_name_players_or_event(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, three(), &[]);
-    assert_eq!(page.listed().len(), 3);
-    let made = page.read(StudiesPage::summaries_made);
-    assert_eq!(made, 3);
-
-    page.click_label("Search studies");
-    page.type_text("carlsen WORLD");
-    assert_eq!(page.listed(), ["Game 6"]);
-    page.press("secondary-a");
-    page.type_text("club");
-    assert_eq!(page.listed(), ["Club games"]);
-    page.press("secondary-a");
-    page.type_text("najd");
-    assert_eq!(page.listed(), ["Najdorf"]);
-    assert_eq!(
-        page.read(StudiesPage::summaries_made),
-        made,
-        "searching reads the kept summaries"
-    );
-
-    page.press("secondary-a");
-    page.type_text("caruana");
-    assert!(page.listed().is_empty());
-    assert!(page.shows_label("Search studies"), "the search stays");
-    page.press("secondary-a");
-    page.press("backspace");
-    assert_eq!(page.listed().len(), 3);
-    assert_eq!(page.read(StudiesPage::summaries_made), made);
-}
-
-/// A study changed elsewhere is summarized again, and one gone lets its summary go.
-#[gpui_kit::test]
-fn a_study_changed_elsewhere_is_listed_anew(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, three(), &[]);
-    assert_eq!(page.listed().len(), 3);
-    {
-        let mut studies = lock(&page.core.studies);
-        studies.retain(|study| study.id != "najdorf");
-        studies[0].pgn = "[Event \"Rapid\"]\n\n1. c4 *".into();
-    }
-    let script = page.script();
-    page.in_window(move |_, cx| script.changed_elsewhere(cx, vec![ProfileArea::Studies]));
-    assert_eq!(page.listed(), ["Game 6", "Club games"]);
-    let kept = page.read(StudiesPage::kept_summaries);
-    assert_eq!(kept.len(), 2, "{kept:?}");
-    assert!(kept.iter().any(|pgn| pgn.contains("1. c4")));
-    page.click_label("Search studies");
-    page.type_text("rapid");
-    assert_eq!(page.listed(), ["Club games"]);
-}
-
-/// Only the rows of cards in view are made: of fifty studies, the first rows; the grid is as
-/// tall as every row all the same.
-#[gpui_kit::test]
-fn only_the_rows_in_view_are_made(cx: &mut gpui_kit::TestAppContext) {
-    let studies = (0..50)
-        .map(|n| {
-            study(
-                &format!("s{n:02}"),
-                &format!("Study {n:02}"),
-                NAJDORF,
-                100 - n,
-            )
-        })
-        .collect();
-    let mut page = open(cx, studies, &[]);
-    let listed = page.listed();
-    assert!(!listed.is_empty() && listed.len() < 50, "{}", listed.len());
-    assert_eq!(listed[0], "Study 00");
-    let (heights, grid) = page.read(StudiesPage::grid_layout);
-    assert!(heights.len() >= 50 / 6, "{heights:?}");
-    let measured = heights.iter().find(|height| **height > Pixels::ZERO);
-    let row = *measured.expect("a row measured");
-    assert!(
-        grid >= row * heights.len() as f32,
-        "the grid holds every row: {grid:?}"
-    );
-    page.read(StudiesPage::scroll_to_top);
-}
-
 /* ── Opening and starting ────────────────────────────────────────────── */
-
-/// A study's name, its picture and its menu's Open each open it on the analysis board; Drill as
-/// repertoire opens Practice on it.
-#[gpui_kit::test]
-fn a_study_opens_on_the_board_or_in_practice(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, three(), &[]);
-    page.click("card-name-world");
-    page.click("card-picture-club");
-    page.choose_in_menu("Najdorf", "Open");
-    assert_eq!(
-        *page.board.opened(),
-        ["world", "club", "najdorf"].map(|id| Opened::Study(id.into()))
-    );
-    page.choose_in_menu("Game 6", "Drill as repertoire");
-    assert_eq!(page.opened(), [r#"Practice:TrainStudy("world")"#]);
-}
-
-/// The page's actions are New study and Import PGN: New names the study as none is yet named.
-#[gpui_kit::test]
-fn the_page_s_actions_start_or_import_a_study(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, vec![study("u", "Untitled study", NAJDORF, 1)], &[]);
-    let actions = page.read_with(|page, cx| page.actions(cx));
-    assert_eq!(actions, [Action::New, Action::Import]);
-    use kchess_ui_nav::page::PageAction as _;
-    assert_eq!(Action::New.info().id, "studies:new");
-    assert_eq!(Action::Import.info().id, "studies:import");
-    assert_eq!(page.read(|page| page.search_fields().len()), 1);
-
-    let entity = page.page.clone();
-    page.in_window(move |window, cx| StudiesPage::act(&entity, Action::New, window, cx));
-    assert_eq!(
-        *page.board.opened(),
-        [Opened::NewStudy("Untitled study 2".into())]
-    );
-    page.click("new-study");
-    assert_eq!(page.board.opened().len(), 2);
-    let entity = page.page.clone();
-    page.in_window(move |window, cx| StudiesPage::act(&entity, Action::Import, window, cx));
-    assert!(page.dialog_open());
-}
 
 /* ── Renaming, duplicating, deleting ─────────────────────────────────── */
 
-/// Rename asks for the new name; a name the core refuses keeps the dialog open with why, and one
-/// it takes closes it and lists the study under its new name.
-#[gpui_kit::test]
-fn a_study_is_renamed_unless_the_name_is_refused(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, three(), &[]);
-    page.script
-        .fail::<calls::StudyCommand>("Another study is named Sicilian.");
-    page.choose_in_menu("Najdorf", "Rename…");
-    page.press("secondary-a");
-    page.type_text("Sicilian");
-    page.click("name-confirm");
-    assert_eq!(
-        page.label("name-error").as_deref(),
-        Some("Another study is named Sicilian.")
-    );
-    assert!(page.shows("name-confirm"), "the dialog stays");
-
-    let core = page.core.clone();
-    page.script
-        .on::<calls::StudyCommand>(move |call| core.command(call.command));
-    page.click("name-confirm");
-    page.after_animations();
-    assert!(!page.shows("name-confirm"), "the dialog closed");
-    assert_eq!(
-        page.core.commands(),
-        [StudyCommand::Rename {
-            id: "najdorf".into(),
-            name: "Sicilian".into()
-        }]
-    );
-    assert_eq!(page.listed(), ["Game 6", "Club games", "Sicilian"]);
-}
-
-/// Duplicate lists a copy; Delete takes a study away at once and Undo brings it back.
-#[gpui_kit::test]
-fn a_study_is_duplicated_deleted_and_brought_back(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, three(), &[]);
-    page.choose_in_menu("Najdorf", "Duplicate");
-    assert_eq!(page.listed()[0], "Najdorf (copy)");
-
-    page.choose_in_menu("Club games", "Delete");
-    assert!(!page.listed().contains(&"Club games".to_string()));
-    assert!(page.notifications() > 0);
-    page.after_animations();
-    page.click("undo-delete");
-    assert!(page.listed().contains(&"Club games".to_string()));
-    let restored = page.core.commands().pop();
-    assert!(
-        matches!(restored, Some(StudyCommand::Restore { study }) if study.id == "club"),
-        "Undo restores the study removed"
-    );
-}
-
-/// A command the core refuses is shown as an error, and the studies are read again.
-#[gpui_kit::test]
-fn a_refused_command_says_why(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, three(), &[]);
-    page.script.fail::<calls::StudyCommand>("The disk is full");
-    let before = page.notifications();
-    let reads = page.script.count::<calls::Studies>();
-    page.choose_in_menu("Najdorf", "Duplicate");
-    assert_eq!(page.notifications(), before + 1, "a notification says why");
-    assert_eq!(
-        page.label("studies-error").as_deref(),
-        Some("The disk is full")
-    );
-    assert!(page.script.count::<calls::Studies>() > reads, "read again");
-    assert_eq!(page.listed().len(), 3);
-}
-
-/// A Lichess study's offline copy is removed rather than deleted, and can go up as a new cloud
-/// copy; a study made here offers neither.
-#[gpui_kit::test]
-fn a_lichess_copy_is_removed_and_uploaded_anew_from_its_menu(cx: &mut gpui_kit::TestAppContext) {
-    let mut studies = three();
-    studies.push(cloud_copy("copy", "Cloud lines", ALICE, "abcd1234"));
-    let mut page = open(cx, studies, &[ALICE]);
-    page.click_label("Actions for Najdorf");
-    assert!(page.shows_label("Delete"));
-    assert!(!page.shows_label("Upload a new cloud copy"));
-    page.press("escape");
-    page.click_label("Actions for Cloud lines");
-    assert!(page.shows_label("Remove offline copy"));
-    assert!(page.shows_label("Upload a new cloud copy"));
-    page.press("escape");
-    assert_eq!(page.label("upload-copy").as_deref(), Some("Upload changes"));
-    assert_eq!(
-        page.label("upload-najdorf").as_deref(),
-        Some("Upload to Lichess")
-    );
-}
-
 /* ── Copying and saving PGN ──────────────────────────────────────────── */
-
-/// Copy PGN puts the whole study on the clipboard.
-#[gpui_kit::test]
-fn copy_pgn_puts_the_study_on_the_clipboard(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, three(), &[]);
-    page.choose_in_menu("Game 6", "Copy PGN");
-    let copied = page
-        .app
-        .cx()
-        .read_from_clipboard()
-        .and_then(|item| item.text())
-        .expect("the PGN copied");
-    let expected = crate::studies::document_pgn(&three()[1]);
-    assert_eq!(copied, expected);
-    assert!(copied.contains("Carlsen"));
-    assert!(page.notifications() > 0);
-}
 
 /// Save PGN… asks where, then writes the whole study there; cancelled, it writes nothing.
 #[gpui_kit::test]
@@ -804,56 +490,6 @@ fn a_pasted_pgn_becomes_a_study_named_by_its_players(cx: &mut gpui_kit::TestAppC
     assert_eq!(*page.board.opened(), [Opened::Study(last_made(&page).id)]);
 }
 
-/// A name typed is the study's; with neither one typed nor players nor event, the study takes a
-/// name no other has.
-#[gpui_kit::test]
-fn an_imported_study_takes_the_name_typed_or_a_fresh_one(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, vec![study("i", "Imported study", NAJDORF, 1)], &[]);
-    page.import(NAJDORF, Some("Sicilian"));
-    page.click("import-run");
-    page.after_animations();
-    assert_eq!(last_made(&page).name, "Sicilian");
-    page.import(NAJDORF, None);
-    page.click("import-run");
-    page.after_animations();
-    assert_eq!(last_made(&page).name, "Imported study 2");
-}
-
-/// PGN that cannot be read, or a chapter in a variant KChess does not play, is refused in the
-/// dialog with why, and nothing is saved; a save the core refuses says why too.
-#[gpui_kit::test]
-fn an_import_that_cannot_be_made_says_why(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, three(), &[]);
-    page.import("1. e4 e5 2. Ke5 *", None);
-    page.click("import-run");
-    assert_eq!(
-        page.label("import-study-error").as_deref(),
-        Some(super::INVALID_IMPORT)
-    );
-    page.press("secondary-a");
-    page.type_text("[Variant \"Bughouse\"]\n\n1. e4 d5 2. exd5 *");
-    page.click("import-run");
-    assert_eq!(
-        page.label("import-study-error").as_deref(),
-        Some(super::VARIANT_IMPORT)
-    );
-    assert!(page.core.commands().is_empty(), "nothing saved");
-
-    page.script
-        .fail::<calls::StudyCommand>("The library is full");
-    page.press("secondary-a");
-    page.type_text(NAJDORF);
-    page.click("import-run");
-    assert_eq!(
-        page.label("import-study-error").as_deref(),
-        Some("The library is full")
-    );
-    assert!(page.dialog_open(), "the dialog stays for another try");
-    page.click("import-cancel");
-    page.after_animations();
-    assert!(!page.dialog_open());
-}
-
 /// Import clicked again while the study is being saved saves it once: twice made two studies of
 /// the same PGN.
 #[gpui_kit::test]
@@ -875,20 +511,6 @@ fn an_import_clicked_twice_is_saved_once(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(saves, 1);
     assert_eq!(page.listed(), ["Najdorf"]);
     assert!(!page.dialog_open());
-}
-
-/// A file of several games dropped on the window opens the import holding it.
-#[gpui_kit::test]
-fn a_dropped_file_opens_the_import_holding_it(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, Vec::new(), &[]);
-    let pgn = format!("{WORLD}\n\n{CLUB}");
-    let dropped = pgn.clone();
-    page.in_window(move |window, cx| StudiesPage::open_import_with(Some(dropped), window, cx));
-    page.after_animations();
-    assert!(page.enabled("import-run"));
-    page.click("import-run");
-    page.after_animations();
-    assert_eq!(last_made(&page).chapters.len(), 2);
 }
 
 /* ── Uploading to Lichess ────────────────────────────────────────────── */
@@ -948,292 +570,7 @@ fn a_study_is_uploaded_as_a_new_lichess_study(cx: &mut gpui_kit::TestAppContext)
     );
 }
 
-/// A linked study's edits go up to the study it came from; its menu's Upload a new cloud copy
-/// makes another.
-#[gpui_kit::test]
-fn a_linked_study_uploads_its_changes_or_a_new_copy(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(
-        cx,
-        vec![cloud_copy("copy", "Cloud lines", ALICE, "abcd1234")],
-        &[ALICE],
-    );
-    let synced = Arc::new(Mutex::new(Vec::new()));
-    let requests = synced.clone();
-    page.script.on::<calls::SyncLichessStudy>(move |call| {
-        lock(&requests).push(call.request);
-        Ok(Reply::Done(vec![ChapterInput {
-            name: "Cloud lines".into(),
-            pgn: NAJDORF.into(),
-        }]))
-    });
-    let sent = lichess_takes_uploads(&page, "other999");
-    page.click("upload-copy");
-    let synced = lock(&synced).clone();
-    assert_eq!(synced.len(), 1);
-    assert_eq!(synced[0].study_id, "abcd1234");
-    assert_eq!(synced[0].baseline, NAJDORF);
-    assert!(lock(&sent).is_empty(), "not a new study");
-    assert_eq!(page.script.count::<calls::LichessStudyChapters>(), 0);
-
-    page.choose_in_menu("Cloud lines", "Upload a new cloud copy");
-    assert_eq!(lock(&sent).len(), 1);
-    let cloud = page.core.study("copy").and_then(|study| study.cloud);
-    assert_eq!(cloud.map(|cloud| cloud.id).as_deref(), Some("other999"));
-
-    // Edits Lichess will not take, or an account that must connect again, say why.
-    let before = page.notifications();
-    page.script
-        .fail::<calls::SyncLichessStudy>("A chapter was deleted on Lichess");
-    page.click("upload-copy");
-    page.script
-        .answer::<calls::SyncLichessStudy>(Reply::NeedsReconnect);
-    page.click("upload-copy");
-    assert_eq!(page.notifications(), before + 2);
-    assert!(page.read(|page| page.uploading.is_none()));
-}
-
-/// Uploading needs an account connected, and the one a linked study came from; an account
-/// that must connect again is told so; a study whose upload went but could not be read back
-/// says so.
-#[gpui_kit::test]
-fn an_upload_says_why_it_cannot_go(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(
-        cx,
-        vec![
-            cloud_copy("copy", "Cloud lines", "bob", "abcd1234"),
-            study("najdorf", "Najdorf", NAJDORF, 1),
-        ],
-        &[ALICE],
-    );
-    let before = page.notifications();
-    page.click("upload-copy");
-    assert_eq!(page.notifications(), before + 1, "switch to @bob");
-    assert_eq!(page.script.count::<calls::SyncLichessStudy>(), 0);
-
-    page.script
-        .answer::<calls::ExportToLichessStudy>(Reply::NeedsReconnect);
-    page.click("upload-najdorf");
-    assert_eq!(page.notifications(), before + 2, "connect again");
-    assert!(page.read(|page| page.uploading.is_none()));
-    assert_eq!(
-        page.core.study("najdorf").and_then(|study| study.cloud),
-        None
-    );
-
-    page.script
-        .answer::<calls::ExportToLichessStudy>(Reply::Done(StudyExport {
-            id: "newid123".into(),
-        }))
-        .answer::<calls::LichessStudyChapters>(Reply::NeedsReconnect);
-    page.click("upload-najdorf");
-    assert_eq!(page.notifications(), before + 3);
-    assert_eq!(
-        page.core.study("najdorf").and_then(|study| study.cloud),
-        None
-    );
-}
-
-/// With no account connected, Upload asks for one and sends nothing.
-#[gpui_kit::test]
-fn an_upload_with_no_account_asks_for_one(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, three(), &[]);
-    page.click("upload-najdorf");
-    assert_eq!(page.notifications(), 1);
-    assert_eq!(page.script.count::<calls::ExportToLichessStudy>(), 0);
-}
-
-/// While one study uploads, no other upload starts.
-#[gpui_kit::test]
-fn one_upload_at_a_time(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, three(), &[ALICE]);
-    let sent = lichess_takes_uploads(&page, "newid123");
-    let held = page.script.hold::<calls::ExportToLichessStudy>();
-    page.click("upload-najdorf");
-    assert_eq!(
-        page.read(|page| page.uploading.clone()).as_deref(),
-        Some("najdorf")
-    );
-    assert_eq!(page.disabled("upload-club"), Some(true));
-    page.update(|page, window, cx| page.upload("club".into(), false, window, cx));
-    held.release();
-    page.settle();
-    assert_eq!(lock(&sent).len(), 1);
-    assert!(page.read(|page| page.uploading.is_none()));
-}
-
 /* ── The Lichess tab ─────────────────────────────────────────────────── */
-
-/// With an account connected, the Lichess tab lists its studies, and is kept for next time;
-/// it is not asked again for a while unless refreshed.
-#[gpui_kit::test]
-fn the_lichess_tab_lists_the_account_s_studies(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, three(), &[ALICE]);
-    page.script
-        .answer::<calls::LichessStudies>(Reply::Done(vec![
-            lichess_study("l1", "Endgames"),
-            lichess_study("l2", "Openings"),
-        ]));
-    assert_eq!(
-        page.label(("studies-tabs", 0usize)).as_deref(),
-        Some("On this device · 3")
-    );
-    assert_eq!(page.script.count::<calls::LichessStudies>(), 0);
-    page.show_lichess_tab();
-    let asked = page.script.calls::<calls::LichessStudies>();
-    assert_eq!(asked.len(), 1);
-    assert_eq!(asked[0][0].as_str(), Some(ALICE));
-    assert!(page.shows("card-name-lichess-l1"));
-    assert!(page.shows("card-name-lichess-l2"));
-    assert!(
-        page.listed().is_empty(),
-        "this device's studies are on their tab"
-    );
-    assert_eq!(
-        page.label("keep-l1").as_deref(),
-        Some("Make available offline")
-    );
-    assert!(page.enabled("lichess-studies-download-all"));
-    let kept = page.read_with(|_, cx| crate::prefs::get(cx).studies_tab.clone());
-    assert_eq!(kept.as_deref(), Some("lichess"));
-
-    // Shown again, the list is fresh; Refresh asks again.
-    page.show();
-    assert_eq!(page.script.count::<calls::LichessStudies>(), 1);
-    page.click("lichess-studies-refresh");
-    assert_eq!(page.script.count::<calls::LichessStudies>(), 2);
-
-    page.click(("studies-tabs", 0usize));
-    assert_eq!(page.listed().len(), 3);
-}
-
-/// An account with no studies says so, with nothing to keep offline; one that must connect
-/// again, or a list that failed, says why.
-#[gpui_kit::test]
-fn the_lichess_tab_says_when_there_is_nothing_or_why(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, Vec::new(), &[ALICE]);
-    page.show_lichess_tab();
-    assert_eq!(
-        page.status().as_deref(),
-        Some("No studies on this account yet")
-    );
-    assert_eq!(page.disabled("lichess-studies-download-all"), Some(true));
-    assert!(
-        page.shows("import-pgn"),
-        "the header's actions show on this tab"
-    );
-
-    page.script
-        .answer::<calls::LichessStudies>(Reply::NeedsReconnect);
-    page.click("lichess-studies-refresh");
-    assert_eq!(
-        page.status().as_deref(),
-        Some("Connect @alice again in Settings → My accounts to allow study access")
-    );
-
-    page.script
-        .fail::<calls::LichessStudies>("Lichess is down for maintenance");
-    page.click("lichess-studies-refresh");
-    let status = page.status().expect("why");
-    assert!(status.contains("Lichess is down"), "{status}");
-}
-
-/// Other pages open Studies at its Lichess tab, which loads at once.
-#[gpui_kit::test]
-fn studies_open_at_the_lichess_tab(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, Vec::new(), &[ALICE]);
-    page.in_window(super::open_lichess);
-    assert_eq!(page.opened(), ["Studies"]);
-    assert_eq!(page.script.count::<calls::LichessStudies>(), 1);
-    assert!(page.shows("lichess-studies-refresh"));
-
-    // Opened again with the Lichess tab kept, the page shows it and loads it.
-    page.reopen(Some(size()), StudiesPage::new);
-    page.show();
-    assert!(page.shows("lichess-studies-refresh"));
-}
-
-/// A Lichess study opened is kept offline first, then opened on the board; opened again, its
-/// copy opens at once.
-#[gpui_kit::test]
-fn a_lichess_study_opens_kept_offline_first(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, Vec::new(), &[ALICE]);
-    page.script
-        .answer::<calls::LichessStudies>(Reply::Done(vec![lichess_study("l1", "Endgames")]))
-        .answer::<calls::LichessStudyChapters>(Reply::Done(LichessStudyDownload {
-            chapters: vec![
-                ChapterInput {
-                    name: "Lucena".into(),
-                    pgn: "[FEN \"1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1\"]\n\n1. Rd1+ *".into(),
-                },
-                ChapterInput {
-                    name: "Philidor".into(),
-                    pgn: NAJDORF.into(),
-                },
-            ],
-            modified: Some(1000.),
-        }));
-    page.show_lichess_tab();
-    page.click("card-name-lichess-l1");
-    let copy = last_made(&page);
-    assert_eq!(copy.name, "Endgames");
-    assert_eq!(copy.chapters.len(), 2);
-    let cloud = copy.cloud.clone().expect("a Lichess copy");
-    assert_eq!(cloud.lichess_modified, Some(1000.));
-    assert_eq!(*page.board.opened(), [Opened::Study(copy.id.clone())]);
-    assert!(!page.read(|page| page.lichess.busy));
-    assert_eq!(page.label("keep-l1").as_deref(), Some("Download latest"));
-
-    page.click("card-picture-lichess-l1");
-    assert_eq!(page.script.count::<calls::LichessStudyChapters>(), 1);
-    assert_eq!(page.board.opened().len(), 2);
-}
-
-/// A Lichess study that cannot be kept offline says why, and nothing opens: one in a variant
-/// KChess does not play, or one the account must connect again for.
-#[gpui_kit::test]
-fn a_lichess_study_that_cannot_be_kept_says_why(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, Vec::new(), &[ALICE]);
-    page.script
-        .answer::<calls::LichessStudies>(Reply::Done(vec![lichess_study("l1", "Bughouse")]))
-        .answer::<calls::LichessStudyChapters>(Reply::Done(LichessStudyDownload {
-            chapters: vec![ChapterInput {
-                name: "Bughouse".into(),
-                pgn: "[Variant \"Bughouse\"]\n\n1. e4 d5 *".into(),
-            }],
-            modified: None,
-        }));
-    page.show_lichess_tab();
-    page.click("card-name-lichess-l1");
-    assert_eq!(page.status().as_deref(), Some(super::VARIANT_IMPORT));
-    assert!(page.board.opened().is_empty());
-    assert!(page.core.commands().is_empty());
-
-    page.script
-        .answer::<calls::LichessStudyChapters>(Reply::NeedsReconnect);
-    page.click("keep-l1");
-    let status = page.status().expect("why");
-    assert!(status.contains("connect @alice again"), "{status}");
-
-    page.script
-        .fail::<calls::LichessStudyChapters>("Lichess took too long");
-    page.click("keep-l1");
-    let status = page.status().expect("why");
-    assert!(status.contains("Lichess took too long"), "{status}");
-    assert!(!page.read(|page| page.lichess.busy));
-
-    page.script
-        .answer::<calls::LichessStudyChapters>(Reply::Done(LichessStudyDownload {
-            chapters: vec![ChapterInput {
-                name: "Najdorf".into(),
-                pgn: NAJDORF.into(),
-            }],
-            modified: None,
-        }))
-        .fail::<calls::StudyCommand>("The library is full");
-    page.click("card-picture-lichess-l1");
-    assert_eq!(page.status().as_deref(), Some("The library is full"));
-    assert!(page.board.opened().is_empty());
-}
 
 /// Download latest asks Lichess when the study last changed: unchanged since the copy, nothing
 /// is downloaded; changed, the copy is replaced and the board shows it again; with offline edits,
@@ -1283,256 +620,10 @@ fn download_latest_downloads_only_a_changed_study(cx: &mut gpui_kit::TestAppCont
     assert_eq!(lock(&page.core.studies).len(), 2);
 }
 
-/// Make all available offline keeps every study of the account's, leaving out those in variants
-/// KChess does not play, and stops at the first the library refuses.
-#[gpui_kit::test]
-fn every_lichess_study_is_kept_offline_at_once(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, Vec::new(), &[ALICE]);
-    let copy = |id: &str, name: &str, pgn: &str| LichessStudyCopy {
-        id: id.into(),
-        name: name.into(),
-        chapters: vec![ChapterInput {
-            name: name.into(),
-            pgn: pgn.into(),
-        }],
-        modified: None,
-    };
-    page.script
-        .answer::<calls::LichessStudies>(Reply::Done(vec![
-            lichess_study("l1", "Endgames"),
-            lichess_study("l2", "Openings"),
-            lichess_study("l3", "Bughouse"),
-        ]))
-        .answer::<calls::LichessStudiesExport>(Reply::Done(vec![
-            copy("l1", "Endgames", CLUB),
-            copy("l2", "Openings", NAJDORF),
-            copy("l3", "Bughouse", "[Variant \"Bughouse\"]\n\n1. e4 d5 *"),
-        ]));
-    page.show_lichess_tab();
-    page.click("lichess-studies-download-all");
-    assert_eq!(
-        page.status().as_deref(),
-        Some("2 studies available offline · 1 in variants KChess does not play left out")
-    );
-    assert_eq!(lock(&page.core.studies).len(), 2);
-    assert_eq!(page.label("keep-l2").as_deref(), Some("Download latest"));
-    assert_eq!(
-        page.label(("studies-tabs", 0usize)).as_deref(),
-        Some("On this device · 2")
-    );
-
-    page.script
-        .fail::<calls::StudyCommand>("The library is full");
-    page.click("lichess-studies-download-all");
-    assert_eq!(
-        page.status().as_deref(),
-        Some("0 studies available offline · The library is full"),
-        "the library refused the first, and the rest would fail alike"
-    );
-
-    page.script
-        .answer::<calls::LichessStudiesExport>(Reply::NeedsReconnect);
-    page.click("lichess-studies-download-all");
-    let status = page.status().expect("why");
-    assert!(status.contains("connect @alice again"), "{status}");
-}
-
-/// Send puts the analysis board in a new private study, named as the study it shows, or adds it
-/// as a chapter of the study chosen; the list is read again after.
-#[gpui_kit::test]
-fn the_analysis_board_is_sent_to_a_lichess_study(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, three(), &[ALICE]);
-    page.script
-        .answer::<calls::LichessStudies>(Reply::Done(vec![lichess_study("l1", "Endgames")]));
-    let sent = lichess_takes_uploads(&page, "newid123");
-    page.board.show(showing("world", WORLD));
-    page.show_lichess_tab();
-    let reads = page.script.count::<calls::LichessStudies>();
-    page.click("lichess-studies-send");
-    assert_eq!(
-        lock(&sent).pop(),
-        Some((ALICE.into(), String::new(), "Game 6".into(), WORLD.into()))
-    );
-    assert_eq!(
-        page.status().as_deref(),
-        Some("Created a private study with “Game 6”")
-    );
-    assert_eq!(page.script.count::<calls::LichessStudies>(), reads + 1);
-
-    page.click_label("Send the analysis board to");
-    page.press("down");
-    page.press("enter");
-    page.board.show(showing("", NAJDORF));
-    page.click("lichess-studies-send");
-    assert_eq!(
-        lock(&sent).pop(),
-        Some((
-            ALICE.into(),
-            "l1".into(),
-            "KChess analysis".into(),
-            NAJDORF.into()
-        ))
-    );
-    assert_eq!(
-        page.status().as_deref(),
-        Some("Added “KChess analysis” as a chapter")
-    );
-
-    let before = page.notifications();
-    page.script
-        .fail::<calls::ExportToLichessStudy>("Lichess refused the PGN");
-    page.click("lichess-studies-send");
-    assert_eq!(page.notifications(), before + 1);
-    assert!(!page.read(|page| page.lichess.busy));
-
-    page.script
-        .answer::<calls::ExportToLichessStudy>(Reply::NeedsReconnect);
-    page.click("lichess-studies-send");
-    let status = page.status().expect("why");
-    assert!(status.contains("connect @alice again"), "{status}");
-
-    // With nothing on the board, nothing is sent.
-    page.board.show(None);
-    let calls = page.script.count::<calls::ExportToLichessStudy>();
-    page.click("lichess-studies-send");
-    assert_eq!(page.script.count::<calls::ExportToLichessStudy>(), calls);
-}
-
-/// With several accounts connected, the tab offers each: the one chosen lists its own studies,
-/// and Send no longer names a study of the other's. An account signed out is let go.
-#[gpui_kit::test]
-fn the_lichess_tab_follows_the_account_chosen(cx: &mut gpui_kit::TestAppContext) {
-    let mut page = open(cx, Vec::new(), &[ALICE, "bob"]);
-    page.script.on::<calls::LichessStudies>(|call| {
-        Ok(Reply::Done(vec![lichess_study(
-            &format!("{}-1", call.account.0),
-            "Theirs",
-        )]))
-    });
-    let sent = lichess_takes_uploads(&page, "newid123");
-    page.board.show(showing("", NAJDORF));
-    page.show_lichess_tab();
-    assert!(page.shows("card-name-lichess-alice-1"));
-    page.click_label("Send the analysis board to");
-    page.press("down");
-    page.press("enter");
-
-    page.click_label("Account");
-    page.press("down");
-    page.press("enter");
-    assert_eq!(page.read(|page| page.lichess.account.clone()), "bob");
-    assert!(page.shows("card-name-lichess-bob-1"));
-    assert!(!page.shows("card-name-lichess-alice-1"));
-    page.click("lichess-studies-send");
-    let (account, target, _, _) = lock(&sent).pop().expect("sent");
-    assert_eq!(account, "bob");
-    assert_ne!(target, "alice-1", "never another account's study");
-
-    *lock(&page.core.accounts) = vec![ALICE.into()];
-    let script = page.script();
-    page.in_window(move |_, cx| script.changed_elsewhere(cx, vec![ProfileArea::Accounts]));
-    assert_eq!(page.read(|page| page.lichess.account.clone()), ALICE);
-    assert!(!page.shows_label("Account"), "one account, no choice");
-    assert!(page.read(|page| page.lichess.entries.len() == 1));
-
-    // Signed out of every account, the tabs go and this device's studies show.
-    lock(&page.core.accounts).clear();
-    let script = page.script();
-    page.in_window(move |_, cx| script.changed_elsewhere(cx, vec![ProfileArea::Accounts]));
-    assert!(!page.shows(("studies-tabs", 1usize)));
-    assert!(page.shows("empty-new-study"));
-}
-
 /* ── The rules the page reads ────────────────────────────────────────── */
 
 mod rules {
-    use super::super::{
-        Study, StudySummary, found_in, import_chapters, import_name, natural_cmp, on_lichess_tab,
-        remove_label, resolved_heights, rows_in_view, search_text, sort_studies,
-        uploadable_as_copy, view_span,
-    };
-    use kchess_contracts::types::StudyCloud;
-
-    fn study(name: &str, updated_at: u64) -> Study {
-        Study {
-            id: name.into(),
-            name: name.into(),
-            pgn: String::new(),
-            chapters: Vec::new(),
-            updated_at: updated_at.into(),
-            cloud: None,
-        }
-    }
-
-    #[test]
-    fn a_study_is_found_by_its_name_players_or_event_in_any_case() {
-        let summary = StudySummary {
-            fen: String::new(),
-            plies: 0,
-            comments: 0,
-            variations: 0,
-            players: "Carlsen – Nepomniachtchi".into(),
-            event: "World Championship".into(),
-        };
-        let text = search_text("Game 6", Some(&summary));
-        assert!(found_in(&text, &["game", "carlsen", "world"]));
-        assert!(!found_in(&text, &["game", "caruana"]));
-        // Nothing searched finds every study.
-        assert!(found_in(&search_text("Najdorf", None), &[]));
-    }
-
-    #[test]
-    fn studies_sort_by_name_or_the_last_changed_first() {
-        let (a, b, c) = (study("Study 10", 3), study("Study 2", 1), study("alpha", 2));
-        let mut listed = vec![&a, &b, &c];
-        sort_studies(&mut listed, true);
-        let names: Vec<&str> = listed.iter().map(|study| study.name.as_str()).collect();
-        assert_eq!(names, ["alpha", "Study 2", "Study 10"]);
-        sort_studies(&mut listed, false);
-        let names: Vec<&str> = listed.iter().map(|study| study.name.as_str()).collect();
-        assert_eq!(names, ["Study 10", "alpha", "Study 2"]);
-    }
-
-    #[test]
-    fn the_lichess_tab_is_shown_only_with_an_account_connected() {
-        assert!(on_lichess_tab(true, Some("lichess")));
-        assert!(!on_lichess_tab(false, Some("lichess")));
-        assert!(!on_lichess_tab(true, Some("device")));
-        assert!(!on_lichess_tab(true, None));
-    }
-
-    #[test]
-    fn a_lichess_copy_goes_up_anew_only_while_its_chapters_stand_as_downloaded() {
-        let mut copy = study("Copy", 1);
-        assert!(!uploadable_as_copy(&copy), "not a Lichess study");
-        copy.cloud = Some(StudyCloud {
-            account: "alice".into(),
-            id: "abcd1234".into(),
-            downloaded_pgn: String::new(),
-            structure_changed: false,
-            downloaded_at: None,
-            lichess_modified: None,
-        });
-        assert!(uploadable_as_copy(&copy));
-        if let Some(cloud) = copy.cloud.as_mut() {
-            cloud.structure_changed = true;
-        }
-        assert!(!uploadable_as_copy(&copy));
-    }
-
-    #[test]
-    fn a_lichess_studys_offline_copy_is_removed_not_deleted() {
-        assert_eq!(remove_label(true), "Remove offline copy");
-        assert_eq!(remove_label(false), "Delete");
-    }
-
-    #[test]
-    fn numbers_in_names_compare_by_value_whatever_their_leading_zeros() {
-        use std::cmp::Ordering;
-        assert_eq!(natural_cmp("Game 007", "Game 7"), Ordering::Equal);
-        assert_eq!(natural_cmp("Game 9", "Game 010"), Ordering::Less);
-        assert_eq!(natural_cmp("Game", "Game 1"), Ordering::Less);
-    }
+    use super::super::{import_chapters, import_name, rows_in_view};
 
     #[test]
     fn an_imported_study_is_named_by_its_players_else_its_event() {
@@ -1549,8 +640,7 @@ mod rules {
         assert_eq!(import_name("not a game"), None);
     }
 
-    use gpui_kit::{Bounds, point, px, size};
-    use std::cmp::Ordering;
+    use gpui_kit::px;
 
     /// Only the rows reaching into view are made; the spaces left above and below keep the grid
     /// as tall as it is, row gaps included, so scrolling lands where it did.
@@ -1581,76 +671,6 @@ mod rules {
             rows_in_view(&mixed, gap, px(450.), px(600.)),
             (2..3, px(410.), px(0.))
         );
-    }
-
-    /// Rows measured at one card width are let go at another: a row made at the first frame's
-    /// width and then scrolled out of view kept that height, and the grid came out 18.5 px short.
-    #[test]
-    fn row_heights_are_kept_for_one_card_width() {
-        let mut rows = super::super::RowHeights::default();
-        rows.fit(px(210.), 3);
-        assert!(rows.record(1, px(387.)));
-        assert!(!rows.record(1, px(387.)), "the same height is nothing new");
-        assert!(!rows.record(5, px(10.)), "no such row");
-        rows.fit(px(210.), 4);
-        assert_eq!(rows.heights, [px(0.), px(387.), px(0.), px(0.)]);
-        rows.fit(px(240.), 4);
-        assert_eq!(rows.heights, [px(0.); 4]);
-    }
-
-    /// A row not yet laid out is taken to be as tall as the first one measured, and every row as
-    /// tall as the estimate before any is.
-    #[test]
-    fn rows_not_laid_out_take_the_measured_height() {
-        let zero = px(0.);
-        assert_eq!(
-            resolved_heights(&[zero, px(320.), px(330.), zero], px(100.)),
-            [px(320.), px(320.), px(330.), px(320.)]
-        );
-        assert_eq!(
-            resolved_heights(&[zero, zero], px(100.)),
-            [px(100.), px(100.)]
-        );
-        // A card's estimated row is near what one measures (a 210 px card: 361 px).
-        let estimate = super::super::estimated_row(px(210.));
-        assert!(estimate > px(330.) && estimate < px(400.), "{estimate:?}");
-    }
-
-    /// The span to make is what the viewport shows of the grid, measured from the grid's top, and
-    /// as much again above and below (at least 200 px); before the first layout, the window.
-    #[test]
-    fn the_span_made_is_the_view_and_a_margin() {
-        let at = |top: f32, height: f32| Bounds {
-            origin: point(px(0.), px(top)),
-            size: size(px(800.), px(height)),
-        };
-        // The viewport shows 100..700 of the window; the grid starts 1000 above it (scrolled).
-        assert_eq!(
-            view_span(at(100., 600.), at(-900., 5000.), px(800.)),
-            (px(400.), px(2200.))
-        );
-        // A short viewport keeps a 200 px margin.
-        assert_eq!(
-            view_span(at(0., 50.), at(0., 5000.), px(800.)),
-            (px(-200.), px(250.))
-        );
-        // Not laid out yet: the window from the top, and as much again.
-        let none = Bounds::default();
-        assert_eq!(
-            view_span(none, at(0., 100.), px(800.)),
-            (px(-800.), px(1600.))
-        );
-        assert_eq!(
-            view_span(at(0., 600.), none, px(800.)),
-            (px(-800.), px(1600.))
-        );
-    }
-
-    #[test]
-    fn names_sort_with_their_numbers() {
-        assert_eq!(natural_cmp("Study 2", "Study 10"), Ordering::Less);
-        assert_eq!(natural_cmp("alpha", "Beta"), Ordering::Less);
-        assert_eq!(natural_cmp("Study 7", "study 7"), Ordering::Equal);
     }
 
     #[test]

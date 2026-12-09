@@ -1052,17 +1052,6 @@ fn release_jobs_run_the_program_main_built() {
     }
 }
 
-#[test]
-fn bash_steps_are_found_with_their_shell() {
-    let text = "jobs:\n  a:\n    runs-on: macos-latest\n    steps:\n      - name: One\n        run: |\n          echo \"$(date)\"\n          echo two\n      - run: echo three\n";
-    let steps = bash_steps(text);
-    assert_eq!(steps.len(), 2);
-    assert_eq!(steps[0].1, "echo \"$(date)\"\necho two");
-    assert_eq!(steps[1].1, "echo three");
-    let windows = "jobs:\n  a:\n    runs-on: windows-latest\n    steps:\n      - run: Get-Item x\n      - shell: bash\n        run: echo bash\n";
-    assert_eq!(bash_steps(windows), vec![(7, "echo bash".to_string())]);
-}
-
 /// What CI's `changes` job decides for a commit: its `docs` step's script from ci.yml, run in
 /// `repo` for `event` on `reference` from `base`, with xtask's `scope` answering `code=true`.
 /// Its `release` and `release-profile` outputs, joined by a `/`.

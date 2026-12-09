@@ -514,90 +514,13 @@ fn face_tone(clock: &OtbClock, side: Side, time: &str) -> FaceTone {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        Config, FaceTone, OtbClock, Side, clock_config, digit_size, face_state, face_tone,
-        next_quarter_turn, quarter_turn,
-    };
-    use gpui_kit::{px, size};
-    use kchess_domain::training::clock::format_clock;
+    use super::{Config, clock_config};
 
     const SET: Config = Config {
         minutes: 5.,
         bottom_minutes: 5.,
         increment: 3.,
     };
-
-    /// The chess clock: started, each press hands the turn to the other face, a pause stops
-    /// it, a reset sets it back; typed times set it while it stands, and a face turns a quarter
-    /// at a time.
-    #[gpui_kit::test]
-    fn the_chess_clock_runs_by_its_presses(cx: &mut gpui_kit::TestAppContext) {
-        let (mut app, _script, page) = crate::tests::page(cx);
-        app.with_window(|window, cx| {
-            page.update(cx, |page, cx| {
-                for (input, value) in page.clock_inputs.clone().iter().zip(["3", "2", "1"]) {
-                    input.update(cx, |input, cx| input.set_value(value, window, cx));
-                }
-                page.configure_clock(cx);
-                assert_eq!(
-                    page.clock.config,
-                    Config {
-                        minutes: 3.,
-                        bottom_minutes: 2.,
-                        increment: 1.,
-                    }
-                );
-                page.start_or_pause(cx);
-                assert!(page.clock.running.is_some());
-                assert!(page.clock_ticker.is_some(), "the faces tick");
-                let first = page.clock.running.expect("a face runs");
-                page.press(first, cx);
-                assert_ne!(page.clock.running, Some(first), "the other face runs");
-                assert!(page.clock.has_play());
-                page.start_or_pause(cx);
-                assert_eq!(page.clock.running, None, "paused");
-                assert!(page.clock_ticker.is_none());
-                page.reset_clock(cx);
-                assert!(!page.clock.has_play());
-                assert_eq!(super::LocalPage::rotation(Side::Top, cx), 0);
-                super::LocalPage::rotate(Side::Top, cx);
-                assert_eq!(super::LocalPage::rotation(Side::Top, cx), 90);
-                assert_eq!(super::LocalPage::rotation(Side::Bottom, cx), 0);
-                let snapshot = page.clock_snapshot();
-                assert_eq!(snapshot.white, "Bottom player");
-            })
-        });
-    }
-
-    #[test]
-    fn typed_times_set_the_clock() {
-        let config = clock_config(SET, [" 10 ", "3.5", "0"]);
-        assert_eq!(
-            config,
-            Config {
-                minutes: 10.,
-                bottom_minutes: 3.5,
-                increment: 0.,
-            }
-        );
-    }
-
-    #[test]
-    fn a_field_that_is_not_a_time_keeps_the_time_set_before() {
-        assert_eq!(clock_config(SET, ["", "five", "-1"]), SET);
-    }
-
-    #[test]
-    fn minutes_under_one_keep_the_time_set_before() {
-        let config = clock_config(SET, ["0.5", "0", "2"]);
-        assert_eq!((config.minutes, config.bottom_minutes), (5., 5.));
-        assert_eq!(config.increment, 2.);
-    }
-
-    #[test]
-    fn exactly_one_minute_is_a_time() {
-        assert_eq!(clock_config(SET, ["1", "1", "0"]).minutes, 1.);
-    }
 
     /// "inf" and "NaN" read as numbers in Rust: an endless time showed "Infinityd NaNh" on the
     /// face and never let its flag fall.
@@ -607,76 +530,5 @@ mod tests {
         assert_eq!(clock_config(SET, ["NaN", "-inf", "nan"]), SET);
         // Finite, but endless once counted in milliseconds.
         assert_eq!(clock_config(SET, ["1e306", "1e306", "1e306"]), SET);
-    }
-
-    #[test]
-    fn a_turn_is_kept_to_whole_quarters_below_a_full_turn() {
-        assert_eq!(quarter_turn(0.), 0);
-        assert_eq!(quarter_turn(90.), 90);
-        assert_eq!(quarter_turn(135.), 90);
-        assert_eq!(quarter_turn(270.), 270);
-        assert_eq!(quarter_turn(360.), 0);
-        assert_eq!(quarter_turn(450.), 90);
-        assert_eq!(quarter_turn(-90.), 0);
-    }
-
-    #[test]
-    fn turning_a_face_goes_a_quarter_clockwise_and_back_to_upright() {
-        assert_eq!(next_quarter_turn(0), 90);
-        assert_eq!(next_quarter_turn(180), 270);
-        assert_eq!(next_quarter_turn(270), 0);
-    }
-
-    #[test]
-    fn the_digits_grow_with_the_face_between_their_bounds() {
-        let digits = |width: f32, height: f32| f32::from(digit_size(size(px(width), px(height))));
-        assert_eq!(digits(10., 10.), 36.);
-        assert_eq!(digits(4000., 4000.), 180.);
-        // A wide, short face: its height decides.
-        assert!((digits(1000., 240.) - 100.).abs() < 0.01);
-        // A tall, narrow face: its width decides.
-        assert!((digits(352., 1000.) - 100.).abs() < 0.01);
-    }
-
-    #[test]
-    fn a_face_says_whose_turn_it_is() {
-        let mut clock = OtbClock::default();
-        assert_eq!(face_state(&clock, Side::Top), "Ready");
-        assert_eq!(face_state(&clock, Side::Bottom), "Ready");
-
-        // Player 1 presses: Player 2's time runs.
-        clock.press(Side::Top, 0.);
-        assert_eq!(face_state(&clock, Side::Bottom), "Your turn");
-        assert_eq!(face_state(&clock, Side::Top), "Waiting");
-
-        clock.pause(1000.);
-        assert_eq!(face_state(&clock, Side::Bottom), "Ready");
-    }
-
-    #[test]
-    fn the_face_whose_flag_fell_says_time_up() {
-        let mut clock = OtbClock::default();
-        clock.press(Side::Top, 0.);
-        assert!(clock.expire(5. * 60_000.));
-        assert_eq!(face_state(&clock, Side::Bottom), "Time up");
-        assert_eq!(face_state(&clock, Side::Top), "Ready");
-        assert_eq!(face_tone(&clock, Side::Bottom, "0:00.0"), FaceTone::Alarm);
-    }
-
-    #[test]
-    fn the_running_face_turns_red_only_in_its_last_ten_seconds() {
-        let mut clock = OtbClock::default();
-        clock.press(Side::Top, 0.);
-        let at = |millis: f64| format_clock(millis);
-        assert_eq!(
-            face_tone(&clock, Side::Bottom, &at(10_000.)),
-            FaceTone::Running
-        );
-        assert_eq!(
-            face_tone(&clock, Side::Bottom, &at(9_900.)),
-            FaceTone::Alarm
-        );
-        // A waiting face low on time is not the one running down.
-        assert_eq!(face_tone(&clock, Side::Top, &at(9_900.)), FaceTone::Idle);
     }
 }

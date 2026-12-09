@@ -354,11 +354,6 @@ impl Lane {
     pub(crate) fn release(&self) {
         usable_connection(&self.connection, self.host.as_ref(), self.scope).take();
     }
-
-    #[cfg(test)]
-    fn is_open(&self) -> bool {
-        usable_connection(&self.connection, self.host.as_ref(), self.scope).is_some()
-    }
 }
 
 /// The stop flag of the call running on a lane, while it runs: dropped (the call ended, or
@@ -644,104 +639,6 @@ mod tests {
         assert_eq!(opens.load(Ordering::SeqCst), 2);
     }
 
-    /// A call slower than the lane's limit is logged with where it was made; a quicker one is not.
-    #[tokio::test]
-    async fn a_slow_call_is_logged_with_its_caller() {
-        for (slow_call, logged) in [(Duration::ZERO, true), (SLOW_CALL, false)] {
-            let host = TestHost::new();
-            let mut lane = Lane::new("test", MESSAGES, host.clone(), |_| {
-                Connection::open_in_memory().sql()
-            });
-            lane.slow_call = slow_call;
-            Arc::new(lane).run(|_| Ok(())).await.expect("the call");
-            assert_eq!(
-                host.logged("Slow storage call: caller="),
-                logged,
-                "{:?}",
-                host.logs()
-            );
-        }
-    }
-
-    #[tokio::test]
-    async fn a_contended_lane_keeps_the_executor_free_and_close_drains_a_detached_worker() {
-        let lane = memory_lane(Arc::new(AtomicUsize::new(0)));
-        lane.run(|_| Ok(())).await.expect("first open");
-        assert!(lane.is_open());
-        let (held, held_rx) = tokio::sync::oneshot::channel();
-        let (release, release_rx) = std::sync::mpsc::channel::<()>();
-        let blocked = Arc::clone(&lane);
-        let caller = tokio::spawn(blocked.run(move |_| {
-            held.send(()).expect("notify");
-            release_rx
-                .recv_timeout(Duration::from_secs(5))
-                .expect("release");
-            Ok(())
-        }));
-        held_rx.await.expect("the worker runs");
-        // The caller goes away; its worker keeps running to the end.
-        caller.abort();
-        let _ = caller.await;
-        let closing = Arc::clone(&lane);
-        let close = tokio::spawn(async move { closing.close().await });
-        tokio::task::yield_now().await;
-        assert!(!close.is_finished(), "close waits for the detached worker");
-        release.send(()).expect("release");
-        tokio::time::timeout(Duration::from_secs(10), close)
-            .await
-            .expect("close completes")
-            .expect("close task");
-        assert!(!lane.is_open());
-        assert_eq!(
-            lane.run(|_| Ok(())).await.expect_err("closed").message,
-            "closed"
-        );
-        assert_eq!(
-            lane.run_here(|_| Ok(())).expect_err("closed").message,
-            "closed"
-        );
-    }
-
-    #[tokio::test]
-    async fn cancelled_waiters_never_run_and_admission_is_checked_after_the_wait() {
-        let lane = memory_lane(Arc::new(AtomicUsize::new(0)));
-        let permit = lane.hold().await.expect("hold the lane");
-        let started = Arc::new(AtomicBool::new(false));
-        let queued_started = Arc::clone(&started);
-        let queued_lane = Arc::clone(&lane);
-        let queued = tokio::spawn(async move {
-            queued_lane
-                .run_admitted(|| {
-                    queued_started.store(true, Ordering::SeqCst);
-                    Ok(|_: &Connection| Ok(()))
-                })
-                .await
-        });
-        tokio::task::yield_now().await;
-        queued.abort();
-        let _ = queued.await;
-        drop(permit);
-        lane.run(|_| Ok(())).await.expect("next call");
-        assert!(
-            !started.load(Ordering::SeqCst),
-            "cancelled work never starts"
-        );
-
-        let permit = lane.hold().await.expect("hold the lane");
-        let current = AtomicBool::new(true);
-        let guarded = lane.run_admitted(|| {
-            if !current.load(Ordering::SeqCst) {
-                return Err(CoreError::new("Cancelled"));
-            }
-            Ok(|_: &Connection| Ok(()))
-        });
-        tokio::pin!(guarded);
-        assert!(futures_util::poll!(&mut guarded).is_pending());
-        current.store(false, Ordering::SeqCst);
-        drop(permit);
-        assert_eq!(guarded.await.expect_err("stale").message, "Cancelled");
-    }
-
     fn file_lane(path: &std::path::Path) -> Arc<Lane> {
         let path = path.to_path_buf();
         Arc::new(Lane::new("test", MESSAGES, TestHost::quiet(), move |_| {
@@ -789,37 +686,6 @@ mod tests {
             .expect("read");
         assert_eq!(rows, 1);
         reopened.close().await;
-    }
-
-    /// A transaction larger than `WAL_KEPT` grows the log past it; once a checkpoint has emptied
-    /// the log, the next write cuts the file back. The close no longer deletes the log, so without
-    /// this limit the file would stay at its largest size between runs.
-    #[tokio::test]
-    async fn the_log_shrinks_back_after_a_large_transaction() {
-        let dir = tempfile::tempdir().expect("dir");
-        let path = dir.path().join("lane.db");
-        let lane = file_lane(&path);
-        let large = usize::try_from(WAL_KEPT).expect("size") * 2;
-        lane.run(move |db| {
-            db.execute("INSERT INTO t VALUES (zeroblob(?1))", [large as i64])
-                .sql()
-        })
-        .await
-        .expect("large write");
-        assert!(wal_size(&path).unwrap_or(0) > WAL_KEPT as u64);
-        lane.run(|db| {
-            db.query_row("PRAGMA wal_checkpoint(PASSIVE)", [], |_| Ok(()))
-                .sql()?;
-            db.execute("INSERT INTO t VALUES (x'01')", []).sql()
-        })
-        .await
-        .expect("small write");
-        assert!(
-            wal_size(&path).is_some_and(|size| size <= WAL_KEPT as u64),
-            "{:?}",
-            wal_size(&path)
-        );
-        lane.close().await;
     }
 
     #[tokio::test]

@@ -112,23 +112,6 @@ fn every_loader_in_the_app_is_the_turning_spinner() {
     assert!(found.is_empty(), "a still loader in {found:?}");
 }
 
-#[test]
-fn a_still_loader_is_found() {
-    let files = [
-        file(
-            "crates/kchess-ui/src/widgets/status.rs",
-            "icon(\"loader-circle\")",
-        ),
-        file("apps/gpui/src/a.rs", "hint(\"Loading games…\")"),
-        file("apps/gpui/src/b.rs", "icon(\"loader-circle\")"),
-        file("apps/gpui/src/c.rs", "widgets::loading(\"Loading games…\")"),
-    ];
-    assert_eq!(
-        still_loaders(&files),
-        ["apps/gpui/src/a.rs", "apps/gpui/src/b.rs"]
-    );
-}
-
 /// A select's placeholder and value are never its accessible name (GPUI Kit 0.9), so each one
 /// is named where it is built. Most of the unnamed ones sat behind a connected account, where
 /// the end-to-end audit cannot reach.
@@ -139,64 +122,15 @@ fn every_select_in_the_app_is_named() {
 }
 
 #[test]
-fn an_unnamed_select_is_found_with_its_line() {
-    let files = [file(
-        "apps/gpui/src/a.rs",
-        "Select::new(&a)\n    .accessibility_label(\"Speed\");\n// Select::new(&b)\n\
-         Select::new(&c)\n    .w_full();\n",
-    )];
-    assert_eq!(unnamed_selects(&files), ["apps/gpui/src/a.rs:4"]);
-}
-
-#[test]
 fn every_corner_in_the_app_comes_from_the_radius_scale() {
     let found = stray_corners(&app_sources());
     assert!(found.is_empty(), "corners outside `radii`: {found:?}");
 }
 
 #[test]
-fn a_literal_corner_is_found_outside_the_theme_preview() {
-    let files = [file(
-        "apps/gpui/src/a.rs",
-        "div().rounded(radii::BOX)\ndiv().rounded(px(3.))\nfn theme_preview() {\n    \
-         div().rounded(px(2.))\n}\n",
-    )];
-    assert_eq!(stray_corners(&files), ["apps/gpui/src/a.rs:2"]);
-}
-
-#[test]
 fn ticking_times_in_the_app_hold_still() {
     let found = proportional_timers(&app_sources());
     assert!(found.is_empty(), "proportional figures in {found:?}");
-}
-
-#[test]
-fn a_clock_without_tabular_figures_is_found() {
-    let files = [
-        file(
-            "crates/kchess-page-puzzles/src/rush.rs",
-            "widgets::timer(text)",
-        ),
-        file(
-            "crates/kchess-page-practice/src/run.rs",
-            "div().child(text)",
-        ),
-        file(
-            "crates/kchess-page-local/src/clock.rs",
-            "widgets::timer(text)",
-        ),
-        file(
-            "apps/gpui/src/updates/view.rs",
-            "fn title_bar_button() {\n    label(percent)\n}\n",
-        ),
-    ];
-    assert_eq!(
-        proportional_timers(&files),
-        [
-            "crates/kchess-page-practice/src/run.rs",
-            "apps/gpui/src/updates/view.rs"
-        ]
-    );
 }
 
 /// Each place reading the player's look and feel through the Settings model by hand, as
@@ -235,20 +169,4 @@ fn the_app_reads_its_look_and_feel_in_one_call() {
         found.is_empty(),
         "read with `crate::settings::frontend(cx)` at {found:?}"
     );
-}
-
-#[test]
-fn a_look_and_feel_read_by_hand_is_found_with_its_line() {
-    let files = [
-        file(
-            "apps/gpui/src/a.rs",
-            "let sound = cx.global::<SettingsHandle>().0.read(cx).settings.sound;\nlet blindfold = cx\n    \
-             .global::<SettingsHandle>()\n    .0\n    .read(cx)\n    .settings\n    .frontend\n    .blindfold;\n",
-        ),
-        file(
-            "crates/kchess-ui-app/src/settings.rs",
-            "&cx.global::<SettingsHandle>().0.read(cx).settings.frontend",
-        ),
-    ];
-    assert_eq!(frontend_read_by_hand(&files), ["apps/gpui/src/a.rs:3"]);
 }

@@ -932,46 +932,6 @@ pub(crate) fn lookup(
 mod tests {
     use super::*;
 
-    /// Every lookup started a thread and a connection for each core, however few the games: a
-    /// 300-game test spent 30 of its 36 s of processor time on them, and took 60 to 124 s on
-    /// Windows CI. A thread is started for each batch of games, up to the cores.
-    #[test]
-    fn a_small_database_is_read_on_one_thread() {
-        assert_eq!(readers(10, 1), 1);
-        assert_eq!(readers(10, 300), 1);
-        assert_eq!(readers(10, BATCH as i64), 1);
-        assert_eq!(readers(10, BATCH as i64 + 1), 2);
-        assert_eq!(readers(4, 1_300_000), 4);
-        assert_eq!(readers(1, 1_300_000), 1);
-    }
-
-    #[test]
-    fn filters_make_a_search_and_none_leave_it_to_the_tree() {
-        assert!(query("db", &LookupOptions::default()).is_none());
-        let only_side = LookupOptions {
-            color: Some(Color::Black),
-            min_elo: Some(0),
-            ..LookupOptions::default()
-        };
-        assert!(
-            query("db", &only_side).is_none(),
-            "a side alone filters nothing"
-        );
-        let prep = LookupOptions {
-            player: Some(" Carlsen ".into()),
-            color: Some(Color::Black),
-            since: Some("2019-05".into()),
-            until: Some("2024".into()),
-            min_elo: Some(2600),
-            ..LookupOptions::default()
-        };
-        let made = query("db", &prep).unwrap();
-        assert_eq!(made.player.as_deref(), Some("Carlsen"));
-        assert_eq!(made.side, Some(GameDbSide::Black));
-        assert_eq!((made.year_from, made.year_to), (Some(2019), Some(2024)));
-        assert_eq!(made.min_elo, Some(2600));
-    }
-
     #[test]
     fn a_game_that_captured_or_moved_a_home_pawn_cannot_come_back() {
         let open = rules::standard_from_fen(

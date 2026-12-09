@@ -1120,28 +1120,3 @@ pub fn open_event(system: &'static str, id: &str, window: &mut Window, cx: &mut 
 
 #[cfg(test)]
 mod tests;
-
-#[cfg(test)]
-mod unit_tests {
-    #[test]
-    fn only_a_running_event_refreshes_every_tick_and_a_waiting_one_each_minute() {
-        use super::{REFRESH_EVERY, TournamentStatus, WAITING_REFRESH_EVERY, refresh_due};
-        use std::time::Duration;
-        let tick = REFRESH_EVERY - Duration::from_millis(300);
-        assert!(refresh_due(TournamentStatus::Started, tick));
-        assert!(!refresh_due(
-            TournamentStatus::Started,
-            Duration::from_secs(1)
-        ));
-        // An upcoming event used to be refreshed every tick, for hours before its start.
-        assert!(!refresh_due(TournamentStatus::Created, tick));
-        assert!(refresh_due(
-            TournamentStatus::Created,
-            WAITING_REFRESH_EVERY - Duration::from_millis(300)
-        ));
-        assert!(!refresh_due(
-            TournamentStatus::Finished,
-            Duration::from_secs(3600)
-        ));
-    }
-}

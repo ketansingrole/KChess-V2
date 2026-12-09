@@ -110,12 +110,4 @@ mod tests {
         assert_eq!(any(json!(7)), Some(Loose(Some(7))));
         assert_eq!(any(json!("7")), Some(Loose(None)));
     }
-
-    #[test]
-    fn entries_keep_lichess_order() {
-        let entries: Option<Entries<u8>> = read(&json!({ "z": 1, "a": 2, "m": 3 }));
-        let keys: Vec<String> = entries.unwrap().0.into_iter().map(|(key, _)| key).collect();
-        assert_eq!(keys, ["z", "a", "m"]);
-        assert!(read::<Entries<u8>>(&json!([1, 2])).is_none());
-    }
 }

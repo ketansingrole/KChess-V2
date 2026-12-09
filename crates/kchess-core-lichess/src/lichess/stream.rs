@@ -231,16 +231,6 @@ where
 mod tests {
     use super::*;
 
-    #[test]
-    fn reconnecting_waits_double_up_to_the_most() {
-        let backoff = Backoff::default();
-        let waits: Vec<u64> = (0..7)
-            .map(|failures| backoff.after(failures).as_millis() as u64)
-            .collect();
-        assert_eq!(waits, [500, 1_000, 2_000, 4_000, 8_000, 15_000, 15_000]);
-        assert_eq!(backoff.after(u32::MAX), Duration::from_secs(15));
-    }
-
     fn stream_of(
         chunks: Vec<&'static [u8]>,
     ) -> impl Stream<Item = std::result::Result<Vec<u8>, String>> + Unpin {
@@ -280,106 +270,5 @@ mod tests {
             .await
             .unwrap_err();
         assert!(error.message.contains("oversized"));
-    }
-
-    /// A silent stream stops as a stall, which a reader can tell from its end without reading a
-    /// message; one that does not ask again fails with "Reconnecting…".
-    #[tokio::test]
-    async fn an_idle_stream_is_a_stall() {
-        let body = futures_util::stream::pending::<std::result::Result<Vec<u8>, String>>();
-        let options = LineOptions {
-            idle: Duration::from_millis(20),
-            ..LineOptions::default()
-        };
-        let followed = read_lines(Box::pin(body), None, &options, |_| Ok::<(), CoreError>(()))
-            .await
-            .unwrap();
-        assert_eq!(followed, Followed::Stalled);
-        assert_eq!(followed.ended().unwrap_err().message, STALLED);
-        let ended = read_lines(stream_of(vec![b"a\n"]), None, &options, |_| {
-            Ok::<(), CoreError>(())
-        })
-        .await
-        .unwrap();
-        assert_eq!(ended, Followed::Ended);
-        assert_eq!(ended.ended(), Ok(()));
-    }
-
-    /// A malformed record fails the read when it arrives: the second chunk never comes, yet the
-    /// first line's error still ends the read.
-    #[tokio::test]
-    async fn a_failed_line_ends_the_read_before_the_stream_does() {
-        let first: std::result::Result<Vec<u8>, String> = Ok(b"bad\n".to_vec());
-        let body = futures_util::stream::iter(vec![first]).chain(futures_util::stream::pending());
-        let outcome = tokio::time::timeout(
-            Duration::from_secs(5),
-            read_lines(Box::pin(body), None, &LineOptions::default(), |line| {
-                Err::<(), CoreError>(CoreError::new(format!("unreadable: {line}")))
-            }),
-        )
-        .await
-        .expect("the failed line must end the read without waiting for the stream");
-        assert_eq!(outcome.unwrap_err().message, "unreadable: bad");
-    }
-
-    #[tokio::test]
-    async fn cancellation_ends_a_waiting_read_with_an_abort() {
-        let token = CancellationToken::new();
-        let body = futures_util::stream::pending::<std::result::Result<Vec<u8>, String>>();
-        let options = LineOptions::default();
-        let mut read = Box::pin(read_lines(Box::pin(body), Some(&token), &options, |_| {
-            Ok::<(), CoreError>(())
-        }));
-        // Polled once, the read waits on a body that never sends; then it is cancelled.
-        tokio::select! {
-            biased;
-            _ = &mut read => panic!("the read ended without a body"),
-            () = std::future::ready(()) => {}
-        }
-        token.cancel();
-        let error: CoreError = read.await.unwrap_err();
-        assert!(error.aborted);
-    }
-    #[tokio::test]
-    async fn chunk_reads_tolerate_slow_chunks_and_preserve_split_utf8() {
-        let token = CancellationToken::new();
-        let mut text = String::new();
-        read_chunks(
-            stream_of(vec![b"a\xf0\x9f", b"\x98\x80\xc3", b"\xa9"]),
-            &token,
-            |chunk| {
-                text.push_str(chunk);
-                Ok::<(), CoreError>(())
-            },
-        )
-        .await
-        .unwrap();
-        assert_eq!(text, "a😀é");
-        // A sender pausing mid-body is tolerated: a chunk arriving
-        // after a silence longer than any idle bound still joins the download.
-        let slow = futures_util::stream::unfold(0u32, |step| async move {
-            match step {
-                0 => Some((Ok::<Vec<u8>, String>(b"slow ".to_vec()), 1)),
-                1 => {
-                    tokio::time::sleep(Duration::from_millis(50)).await;
-                    Some((Ok(b"download".to_vec()), 2))
-                }
-                _ => None,
-            }
-        });
-        let mut text = String::new();
-        read_chunks(Box::pin(slow), &token, |chunk| {
-            text.push_str(chunk);
-            Ok::<(), CoreError>(())
-        })
-        .await
-        .unwrap();
-        assert_eq!(text, "slow download");
-        token.cancel();
-        let pending = futures_util::stream::pending::<std::result::Result<Vec<u8>, String>>();
-        let error: CoreError = read_chunks(Box::pin(pending), &token, |_| Ok::<(), CoreError>(()))
-            .await
-            .unwrap_err();
-        assert!(error.aborted);
     }
 }

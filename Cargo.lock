@@ -4857,7 +4857,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.1",
- "tar",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -4911,7 +4910,6 @@ dependencies = [
 name = "kchess-gpui"
 version = "2026.11.11"
 dependencies = [
- "bzip2",
  "dirs 7.0.0",
  "embed-resource",
  "futures",
@@ -4923,7 +4921,6 @@ dependencies = [
  "kchess-background",
  "kchess-client",
  "kchess-contracts",
- "kchess-core",
  "kchess-core-lichess",
  "kchess-delta",
  "kchess-domain",
@@ -4972,7 +4969,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "windows 0.62.2",
- "zip",
 ]
 
 [[package]]
@@ -5073,7 +5069,6 @@ dependencies = [
  "reqwest",
  "rustls",
  "serde",
- "serde_json",
  "tempfile",
  "url",
 ]
@@ -5115,7 +5110,6 @@ dependencies = [
  "kchess-ui-reader",
  "serde_json",
  "shakmaty",
- "tempfile",
 ]
 
 [[package]]
@@ -5201,7 +5195,6 @@ dependencies = [
  "kchess-ui-nav",
  "serde_json",
  "shakmaty",
- "tempfile",
 ]
 
 [[package]]
@@ -5218,7 +5211,6 @@ dependencies = [
  "kchess-ui-board",
  "kchess-ui-data",
  "kchess-ui-nav",
- "serde_json",
  "shakmaty",
 ]
 
@@ -5288,7 +5280,6 @@ dependencies = [
  "kchess-ui-board",
  "kchess-ui-explorer",
  "kchess-ui-nav",
- "serde_json",
  "shakmaty",
 ]
 
@@ -5326,7 +5317,6 @@ dependencies = [
  "kchess-ui-nav",
  "serde_json",
  "shakmaty",
- "tempfile",
 ]
 
 [[package]]
@@ -5339,7 +5329,6 @@ dependencies = [
  "kchess-domain",
  "kchess-hack",
  "kchess-host",
- "kchess-testkit",
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
@@ -5436,7 +5425,6 @@ dependencies = [
  "kchess-games",
  "kchess-hack",
  "kchess-host",
- "kchess-testkit",
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
@@ -5466,7 +5454,6 @@ dependencies = [
  "image",
  "kchess-hack",
  "kchess-host",
- "kchess-testkit",
  "resvg 0.50.0",
  "shakmaty",
 ]
@@ -5480,7 +5467,6 @@ dependencies = [
  "kchess-core",
  "kchess-hack",
  "kchess-host",
- "kchess-testkit",
  "serde",
  "serde_json",
  "tempfile",
@@ -5511,7 +5497,6 @@ dependencies = [
  "kchess-host",
  "serde_json",
  "sha2 0.11.1",
- "tempfile",
 ]
 
 [[package]]
@@ -5612,10 +5597,8 @@ dependencies = [
  "kchess-contracts",
  "kchess-domain",
  "kchess-hack",
- "kchess-testkit",
  "kchess-ui",
  "kchess-ui-app",
- "serde_json",
 ]
 
 [[package]]

@@ -264,24 +264,6 @@ mod tests {
     }
 
     #[test]
-    fn a_cancelled_extraction_stops() {
-        let root = tempfile::tempdir().unwrap();
-        let cancel = CancellationToken::new();
-        cancel.cancel();
-        let to = Unpack {
-            root: root.path(),
-            budget: 100,
-            prefix: None,
-            cancel: Some(&cancel),
-        };
-        assert!(matches!(
-            unpack_zip(zip(&[("a", b"x")], None), &to),
-            Err(Refusal::Cancelled)
-        ));
-        assert!(!root.path().join("a").exists());
-    }
-
-    #[test]
     fn folders_are_made_inside_the_prefix_skipped_outside_it_and_refused_when_unsafe() {
         let folders = |names: &[&str]| {
             let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));

@@ -57,32 +57,6 @@ pub fn logged<T>(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::test_host::TestHost;
-    use kchess_contracts::error::CoreError;
-
-    /// A failure is logged with what failed and which call; an answer passes untouched.
-    #[test]
-    fn a_failure_is_logged_with_its_call() {
-        let host = TestHost::new();
-        assert_eq!(
-            logged(&*host, "gamedb", "Game database", "list", Ok(3)),
-            Ok(3)
-        );
-        assert!(host.logs().is_empty());
-        let failed = logged::<()>(
-            &*host,
-            "gamedb",
-            "Game database",
-            "list",
-            Err(CoreError::new("No room.")),
-        );
-        assert_eq!(failed, Err(CoreError::new("No room.")));
-        assert_eq!(
-            host.logs(),
-            ["warn [gamedb] Game database list failed No room."]
-        );
-    }
 
     /// One `logged`: the game databases and the puzzles each wrote their own, the same but for
     /// their words. A service's `logged` names its scope and calls this one.

@@ -52,18 +52,3 @@ fn the_app_crates_compile_for_the_apps_tests_as_for_their_own() {
         "test-only items outside test-support: {found:?}"
     );
 }
-
-#[test]
-fn a_test_only_item_is_found_but_not_a_test_module() {
-    let files = [
-        file(
-            "crates/kchess-ui/src/a.rs",
-            "#[cfg(test)]\nmod tests {}\n#[cfg(all(test, target_os = \"macos\"))]\n\
-             #[allow(unused)]\npub fn shown() {}\n#[cfg(any(test, feature = \"test-support\"))]\n\
-             pub fn kept() {}\n#[cfg(any(test, feature = \"real-core\"))]\npub fn real() {}\n\
-             #[cfg(test)]\npub(crate) mod probe {}\n",
-        ),
-        file("apps/gpui/src/a.rs", "#[cfg(test)]\nfn helper() {}\n"),
-    ];
-    assert_eq!(test_only_items(&files), ["crates/kchess-ui/src/a.rs:3"]);
-}

@@ -41,9 +41,8 @@ kchess-core-voice = { workspace = true, features = ["test-support"] }
 kchess-core-base = { workspace = true, features = ["test-support"] }
 # The model's digest as the tests' fixture publishes it (`tests/voice/voice_model.rs`).
 sha2 = { version = "0.11", default-features = false }
-# The model zip the tests serve, and an earlier release's `model.tar.gz`.
+# The model zip the tests serve.
 zip = { version = "9", default-features = false, features = ["deflate"] }
-tar = { version = "0.4", default-features = false }
 # The wire recordings' check (`wire`).
 kchess-core-testkit.workspace = true
 

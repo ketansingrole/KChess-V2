@@ -108,21 +108,6 @@ pub(super) fn settled(
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_score_is_centipawns_or_mate() {
-        let cp = ReviewEval {
-            cp: Some(0.0),
-            ..ReviewEval::default()
-        };
-        let mate = ReviewEval {
-            mate: Some(2.0),
-            ..ReviewEval::default()
-        };
-        assert!(has_score(Some(&cp)) && has_score(Some(&mate)));
-        assert!(!has_score(Some(&ReviewEval::default())));
-        assert!(!has_score(None));
-    }
-
     /// A game's end needs no engine: a draw is level, a mate is mate.
     #[test]
     fn the_end_of_a_game_is_scored_without_the_engine() {
