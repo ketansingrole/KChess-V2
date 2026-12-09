@@ -23,7 +23,6 @@ use crate::voice::moves::{
 use crate::widgets;
 use kchess_domain::voice::PuzzleCommand;
 
-/// The wrong-move frame's width: as wide as `border_3`, hugging the board from outside.
 const WRONG_MOVE_FRAME: Pixels = px(3.);
 
 /// Before the opponent replies, and the solution's pace when it plays itself.

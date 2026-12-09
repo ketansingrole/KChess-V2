@@ -45,14 +45,6 @@
 //! - `icon_per_label`: one label, one icon, across the app: Follow player was a plus on one page
 //!   and a person-plus on another, Reconnect a link on four and a sign-in arrow on two. A label
 //!   that names a different action on one page says so on the line before (`allow`).
-//! - `literal_text_size`: `text_size(px(13.))` picks a size by hand, and 433 of them had drifted
-//!   to 14 sizes, two of them for one kind of line in one file. Text is drawn at a step of
-//!   `kchess_ui::type_scale`, named for its role; a size worked out from something drawn
-//!   (`px(cell * 0.4)`) is not a literal and is left alone.
-//! - `literal_spacing`: `.p(px(14.))`, `.gap(px(10.))`, `.ml(px(-8.))` pick a space by hand: 1,217
-//!   of them had drifted to 20 values, 16% off the 4 px grid. Space is a step of
-//!   `kchess_ui::space`; a space that lines one thing up with another is a named constant worked
-//!   out from it.
 //!
 //! `render` is read with every method of its type it calls on `self`, in any file of its crate,
 //! and the methods those call (`drawn_through`): a helper `render` draws through is held to its
@@ -335,14 +327,11 @@ impl<'ast> Visit<'ast> for Lints {
     }
 }
 
-/// The methods that space an element: its padding, its margin and the gaps between its children.
 const SPACING: &[&str] = &[
     "p", "px", "py", "pt", "pb", "pl", "pr", "m", "mx", "my", "mt", "mb", "ml", "mr", "gap",
     "gap_x", "gap_y",
 ];
 
-/// Whether `expr` is `px(<number>)`, `px(-<number>)` or `-px(<number>)`: a size chosen by hand
-/// rather than worked out.
 fn is_literal_px(expr: &syn::Expr) -> bool {
     let is_number = |expr: &syn::Expr| match expr {
         syn::Expr::Lit(_) => true,

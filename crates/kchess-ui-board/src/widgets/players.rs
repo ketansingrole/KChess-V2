@@ -4,8 +4,6 @@ use super::*;
 use kchess_ui::space;
 use kchess_ui::type_scale;
 
-/// How far each captured piece of a kind slides under the one before it, so a row of pawns
-/// reads as one group.
 const CAPTURED_OVERLAP: Pixels = px(5.);
 
 /// What the move box's row under a board takes in the board's column: the gap and its line.

@@ -85,3 +85,4 @@ the old one's status `Superseded by NNNN`.
 | [0072](0072-kchess-voice-helper-process.md) | Vosk runs in its own helper process, loading libvosk at run time |
 | [0073](0073-kchess-voice-library-outlives-functions.md) | libvosk stays loaded for as long as the functions taken from it |
 | [0074](0074-kchess-voice-pipe-protocol.md) | The voice helper answers framed requests on stdin with one JSON line each on stdout |
+| [0075](0075-kchess-ui-type-and-spacing-scales.md) | Text takes a step of one type scale and space a step of one spacing scale |

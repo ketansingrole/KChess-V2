@@ -1128,7 +1128,6 @@ pub(crate) fn view_all(id: impl Into<ElementId>) -> gpui_kit::component::button:
     widgets::trailing_icon(widgets::text_button(id), "View all", "arrow-right")
 }
 
-/// The now card's main button: Continue the unfinished game against the computer, or start one.
 fn play_button(unfinished: bool) -> Button {
     let (id, glyph, label) = if unfinished {
         ("home-continue", "play", "Continue")

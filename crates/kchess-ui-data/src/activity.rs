@@ -14,7 +14,6 @@ use crate::player_search::player_link;
 use crate::theme::Palette;
 use crate::widgets;
 
-/// How far a narrow line moves in to start under its player's name, past the picture.
 const PAST_PICTURE: Pixels = px(22.);
 
 /// One line (`ActivityItem`) and, on a timeline, the player it is about.
