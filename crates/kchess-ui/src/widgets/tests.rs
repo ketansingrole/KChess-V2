@@ -248,3 +248,20 @@ mod motion {
         assert_near(banner_top(entering, cx), rest, "first frame");
     }
 }
+
+#[test]
+fn a_dialogs_buttons_follow_the_platforms_order() {
+    let order = super::platform_order(["Cancel", "Save"]);
+    if cfg!(target_os = "windows") {
+        assert_eq!(order, ["Save", "Cancel"]);
+    } else {
+        assert_eq!(order, ["Cancel", "Save"]);
+    }
+}
+
+#[test]
+fn return_cancels_a_danger_alert() {
+    use gpui_kit::component::button::ButtonVariant;
+    assert!(!super::return_confirms(ButtonVariant::Danger));
+    assert!(super::return_confirms(ButtonVariant::Primary));
+}

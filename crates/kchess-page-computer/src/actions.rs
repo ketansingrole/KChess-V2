@@ -241,34 +241,33 @@ impl ComputerPage {
             ),
         };
         let page = cx.entity().downgrade();
-        crate::widgets::open_alert_dialog(window, cx, move |dialog: AlertDialog, _, _| {
-            let page = page.clone();
-            dialog
-                .title(title.clone())
-                .description(description.clone())
-                .ok_text(label.clone())
-                .cancel_text("Cancel")
-                .show_cancel(true)
-                .on_ok({
-                    let page = page.clone();
-                    move |_, window, cx| {
-                        page.update(cx, |page, cx| {
-                            page.asked = None;
-                            page.answer(question, window, cx)
-                        })
-                        .ok();
-                        true
-                    }
+        let cancelled = page.clone();
+        crate::widgets::ask(
+            window,
+            cx,
+            crate::widgets::Question {
+                title,
+                description,
+                ok: label,
+                variant: gpui_kit::component::button::ButtonVariant::Primary,
+                cancel: "Cancel".into(),
+            },
+            move |window, cx| {
+                page.update(cx, |page, cx| {
+                    page.asked = None;
+                    page.answer(question, window, cx)
                 })
-                .on_cancel(move |_, _, cx| {
-                    page.update(cx, |page, cx| {
+                .ok();
+            },
+            move |_, cx| {
+                cancelled
+                    .update(cx, |page, cx| {
                         page.asked = None;
                         cx.notify();
                     })
                     .ok();
-                    true
-                })
-        });
+            },
+        );
         self.asked = Some(question);
         self.sync_voice(cx);
     }
