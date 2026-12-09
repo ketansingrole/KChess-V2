@@ -372,7 +372,7 @@ pub(super) fn option(
         // option's less that, so the two stay concentric.
         .pt(OPTION_INSET - px(1.))
         .px(OPTION_INSET - px(1.))
-        .pb(space::XS)
+        .pb(space::XS + px(1.))
         .rounded(radii::BOX)
         .bg(palette.bg)
         .text_size(type_scale::CAPTION)
