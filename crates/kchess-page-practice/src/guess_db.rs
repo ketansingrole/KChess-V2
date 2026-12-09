@@ -27,7 +27,6 @@ const LISTED: u32 = 20;
 /// The list's height: six rows, the rest scrolled to.
 const LIST_HEIGHT: Pixels = px(216.);
 
-
 pub(crate) struct DatabaseFinder {
     select: Entity<SelectState<Vec<Choice>>>,
     /// The databases in the picker, as (id, name).

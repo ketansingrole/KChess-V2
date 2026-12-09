@@ -161,10 +161,12 @@ pub fn auto_for(window: &Window, cx: &App) -> u16 {
 }
 
 pub fn largest_for(window: &Window, cx: &App) -> u16 {
-    window.display(cx).map_or(PERCENTS[PERCENTS.len() - 1], |display| {
-        let area = display.visible_bounds().size;
-        largest_fitting(area.width.as_f32(), area.height.as_f32())
-    })
+    window
+        .display(cx)
+        .map_or(PERCENTS[PERCENTS.len() - 1], |display| {
+            let area = display.visible_bounds().size;
+            largest_fitting(area.width.as_f32(), area.height.as_f32())
+        })
 }
 
 /// The percent in effect in `window`.
@@ -198,7 +200,10 @@ fn hold_smallest_window(percent: u16, window: &mut Window) {
     let smallest = size(px(width), px(height));
     window.set_min_size(Some(smallest));
     let viewport = window.viewport_size();
-    let content = size(viewport.width * window.zoom(), viewport.height * window.zoom());
+    let content = size(
+        viewport.width * window.zoom(),
+        viewport.height * window.zoom(),
+    );
     if content.width < smallest.width || content.height < smallest.height {
         window.resize(size(
             content.width.max(smallest.width),
@@ -274,7 +279,12 @@ mod tests {
 
     #[test]
     fn auto_never_asks_for_more_than_fits() {
-        for (width, height) in [(1280., 760.), (3840., 2120.), (5120., 2850.), (7680., 4280.)] {
+        for (width, height) in [
+            (1280., 760.),
+            (3840., 2120.),
+            (5120., 2850.),
+            (7680., 4280.),
+        ] {
             assert!(auto_percent(width, height) <= super::largest_fitting(width, height));
         }
     }

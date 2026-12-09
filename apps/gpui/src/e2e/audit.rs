@@ -163,7 +163,10 @@ fn every_page_lays_out_its_controls_at_the_largest_interface_sizes(
             )
         });
         assert!(largest < chosen, "the test display holds {largest}%");
-        assert_eq!(shown, largest, "{chosen}% is held to what the display holds");
+        assert_eq!(
+            shown, largest,
+            "{chosen}% is held to what the display holds"
+        );
         let (width, height) = smallest_window(largest);
         assert_eq!(min, Some(size(px(width), px(height))));
         assert!(

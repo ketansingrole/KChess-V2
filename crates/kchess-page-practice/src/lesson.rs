@@ -930,7 +930,8 @@ impl Lesson {
 impl Render for Lesson {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        let narrow = !kchess_ui_nav::size_class::SizeClass::of(self.play.layout.width(window)).is_expanded_or_larger();
+        let narrow = !kchess_ui_nav::size_class::SizeClass::of(self.play.layout.width(window))
+            .is_expanded_or_larger();
         // The board's column: the board and the move box's row, the chapters beside it when wide.
         let beside = if narrow {
             px(0.)
