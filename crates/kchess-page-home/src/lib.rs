@@ -1129,9 +1129,9 @@ impl PageView for HomePage {
     }
 }
 
-/// A list card's "View all", its arrow trailing the label.
+/// A list card's "Show all", its arrow trailing the label.
 pub(crate) fn view_all(id: impl Into<ElementId>) -> gpui_kit::component::button::Button {
-    widgets::trailing_icon(widgets::text_button(id), "View all", "arrow-right")
+    widgets::trailing_icon(widgets::text_button(id), "Show all", "arrow-right")
 }
 
 #[cfg(test)]

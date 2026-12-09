@@ -41,7 +41,7 @@ fn the_daily_puzzle_is_played_on_its_board(cx: &mut gpui_kit::TestAppContext) {
         deal(core, vec![mate_in_one("Puz01")]);
     });
     assert!(page.shows("daily-panel"));
-    assert!(page.shows_label("Find the best move for white"));
+    assert!(page.shows_label("Find the best move for White"));
     let actions = page.read_with(|page, cx| page.actions(cx));
     assert_eq!(
         actions,

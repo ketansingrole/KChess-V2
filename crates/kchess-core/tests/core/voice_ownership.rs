@@ -35,7 +35,7 @@ fn open(dir: &tempfile::TempDir) -> Core {
 const SILENCE: &str = "AAA=";
 
 // Audit 60a61e8 #3: A's disconnect cleanup ran after B's start and dropped B's helper, so B's
-// next audio failed with "Voice input isn’t listening."
+// next audio failed with "Voice input isn't listening."
 #[tokio::test(flavor = "current_thread")]
 async fn a_disconnect_keeps_the_session_another_client_started_since() {
     let dir = tempfile::tempdir().expect("data folder");
@@ -94,7 +94,7 @@ async fn a_disconnect_still_stops_its_own_session() {
         .call_as(b, "voiceAccept", vec![json!(SILENCE)])
         .await
         .expect_err("A's session is stopped");
-    assert_eq!(refused.message, "Voice input isn’t listening.");
+    assert_eq!(refused.message, "Voice input isn't listening.");
     core.close().await;
 }
 
@@ -151,7 +151,7 @@ async fn the_owners_stop_ends_its_session() {
         .call_as(a, "voiceAccept", vec![json!(SILENCE)])
         .await
         .expect_err("the session is stopped");
-    assert_eq!(refused.message, "Voice input isn’t listening.");
+    assert_eq!(refused.message, "Voice input isn't listening.");
     core.close().await;
 }
 

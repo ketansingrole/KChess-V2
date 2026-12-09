@@ -252,7 +252,8 @@ struct GameRecord {
 const STANDARD_START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 /// What a viewer is told when a feed's task panicked (the panic hook logged it).
-const FEED_PANICKED: &str = "The feed stopped after an internal error. Retry to reconnect.";
+const FEED_PANICKED: &str =
+    "The feed stopped after an internal error. Choose Try again to reconnect.";
 
 /* ── Spectator ── */
 
@@ -392,7 +393,7 @@ impl Spectator {
                     session,
                     &token,
                     WatchPhase::Ended,
-                    Some("The feed ended. Retry to reconnect."),
+                    Some("The feed ended. Choose Try again to reconnect."),
                 ),
                 Some(Err(cause)) => {
                     let kind = cause

@@ -29,7 +29,7 @@ fn ask_remove(username: String, connected: bool, window: &mut Window, cx: &mut A
         (
             "Stop tracking this account?",
             "Stop tracking",
-            format!("@{username} and its synced games will be removed from this device"),
+            format!("@{username} and its synced games will be removed from this device."),
         )
     };
     let handle = cx.global::<AccountsHandle>().0.downgrade();
@@ -487,7 +487,7 @@ impl SettingsPage {
 fn ask_remove_chesscom(username: String, window: &mut Window, cx: &mut App) {
     let handle = cx.global::<AccountsHandle>().0.downgrade();
     let description =
-        format!("@{username} and their synced games will be removed from this device");
+        format!("@{username} and their synced games will be removed from this device.");
     crate::widgets::confirm_danger(
         window,
         cx,

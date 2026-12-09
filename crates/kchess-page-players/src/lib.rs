@@ -675,7 +675,7 @@ impl PlayersPage {
             window,
             cx,
             format!("Block {name}?"),
-            format!("@{account} stops seeing their messages, challenges and chat on Lichess"),
+            format!("@{account} stops seeing their messages, challenges and chat on Lichess."),
             "Block",
             apply,
         );
@@ -886,7 +886,7 @@ impl PlayersPage {
                 page.update(cx, |page, cx| page.load_activity(cx)).ok();
             });
             (
-                SharedString::from("Lichess isn’t sending this player’s rating history right now"),
+                SharedString::from("Lichess isn't sending this player's rating history right now"),
                 retry,
             )
         })

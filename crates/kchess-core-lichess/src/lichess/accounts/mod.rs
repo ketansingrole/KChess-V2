@@ -1189,7 +1189,7 @@ pub(crate) fn no_such_user(username: &str, error: CoreError) -> CoreError {
 /// The error of an account whose stored login cannot be used: it must be connected again.
 pub(crate) fn login_unavailable(account: &str) -> CoreError {
     CoreError::new(format!(
-        "@{account}'s Lichess login is unavailable. Reconnect it in Settings."
+        "@{account}'s Lichess login is unavailable. Reconnect it in Settings › Accounts."
     ))
     .with_kind(ErrorKind::Login)
 }

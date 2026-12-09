@@ -68,7 +68,7 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
         .unwrap_err();
     assert_eq!(
         off.message,
-        "Turn on cloud evaluation in Settings → Analysis first."
+        "Cloud evaluation is off. Turn it on in Settings › Cloud evaluation first."
     );
     let mut settings = core.call("settings", vec![]).await.unwrap();
     settings["cloudEval"] = json!(true);

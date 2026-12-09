@@ -46,9 +46,9 @@ impl CaptureError {
     pub fn message(&self) -> String {
         match self {
             CaptureError::Missing => "No microphone was found. Connect one and try again.".into(),
-            CaptureError::Denied => "KChess isn’t allowed to use the microphone. Allow it in your system privacy settings, then try again.".into(),
+            CaptureError::Denied => "KChess isn't allowed to use the microphone. Allow it in your system privacy settings, then try again.".into(),
             CaptureError::Busy(detail) => format!(
-                "The microphone couldn’t start. Another app may be using it, or the system hasn’t granted access yet. ({detail})"
+                "The microphone could not start. Another app may be using it, or the system hasn't granted access yet. ({detail})"
             ),
         }
     }
@@ -404,7 +404,7 @@ impl Heard {
         };
         match self {
             Heard::Nothing => {
-                format!("No sound from {device}. Check that it’s plugged in and not muted.")
+                format!("No sound from {device}. Check that it's plugged in and not muted.")
             }
             Heard::Quiet => format!(
                 "{device} sounds quiet. Speak up, or raise its input level in your system sound settings."

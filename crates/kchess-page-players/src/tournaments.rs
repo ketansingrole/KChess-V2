@@ -172,7 +172,7 @@ impl PlayersPage {
             )),
             Some(Err(())) => card.child(widgets::retry_line(
                 "players-events-retry",
-                "Lichess isn’t sending this player’s tournaments right now",
+                "Lichess isn't sending this player's tournaments right now",
                 palette.text_muted,
                 cx.listener(|this, _, _, cx| this.load_events(cx)),
             )),

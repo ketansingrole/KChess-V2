@@ -198,7 +198,7 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
                             window,
                             cx,
                             "Clear all notifications?",
-                            "They cannot be brought back",
+                            "They cannot be brought back.",
                             "Clear all",
                             |_, cx| clear(None, cx),
                         )

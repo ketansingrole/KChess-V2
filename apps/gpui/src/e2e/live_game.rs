@@ -225,7 +225,7 @@ fn a_game_that_starts_comes_to_its_board_and_says_so(cx: &mut gpui_kit::TestAppC
     assert!(
         told.contains(&(
             "Game started".into(),
-            "You are playing Opponent as white.".into()
+            "You are playing Opponent as White.".into()
         )),
         "{told:?}"
     );

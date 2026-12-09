@@ -68,7 +68,7 @@ pub(crate) fn ask_restart(window: &mut Window, cx: &mut App) {
         cx,
         variant,
         format!("Restart and install KChess {version}?"),
-        cost.unwrap_or("KChess closes and reopens"),
+        cost.unwrap_or("KChess closes and reopens."),
         ("Restart and install", "Cancel"),
         move |_, cx| {
             // Unsaved work reaches the profile first, as on any quit (`Updates::install`).
@@ -133,7 +133,7 @@ pub(crate) fn title_bar_button(cx: &App) -> Option<impl IntoElement + use<>> {
             format!("KChess {version} is ready. Restart now, or it installs when you quit."),
         ),
         Phase::Error => (
-            "Retry update".into(),
+            "Try the update again".into(),
             updates
                 .error
                 .clone()
@@ -331,14 +331,14 @@ fn primary_button(updates: &Updates, target: bool, handle: &Entity<Updates>) -> 
             Button::new("update-retry")
                 .primary()
                 .icon(icon("rotate-ccw"))
-                .label("Retry install")
+                .label("Try installing again")
                 .on_click(|_, window, cx| ask_restart(window, cx)),
         ),
         Phase::Error if target => Some(
             Button::new("update-retry")
                 .primary()
                 .icon(icon("rotate-ccw"))
-                .label("Retry download")
+                .label("Try downloading again")
                 .on_click(act(handle, |updates, cx| updates.download(cx))),
         ),
         Phase::Disabled => Some({

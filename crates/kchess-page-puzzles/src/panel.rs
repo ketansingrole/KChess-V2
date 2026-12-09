@@ -131,7 +131,7 @@ pub(crate) fn status_panel(
         // Hint, Solution, Flip and Next share the row; once the puzzle is over,
         // Hint and Solution give way to the analysis board, its wrong tries as side lines.
         .child(widgets::panel_actions(
-            false,
+            !finished && next.is_some(),
             (if finished {
                 finished_actions(&puzzle, shown.wrong_moves())
             } else {
@@ -174,9 +174,9 @@ pub(crate) fn status_panel(
 fn status_look(shown: &PuzzleBoard, player: Color) -> (Tone, Icon, String) {
     let (outcome, feedback, waiting) = (shown.outcome(), shown.feedback(), shown.waiting());
     let color = if player == Color::White {
-        "white"
+        "White"
     } else {
-        "black"
+        "Black"
     };
     match shown.status() {
         PuzzleStatus::Revealed => (
@@ -204,7 +204,7 @@ fn status_look(shown: &PuzzleBoard, player: Color) -> (Tone, Icon, String) {
         _ if feedback == Feedback::Wrong => (
             Tone::Loss,
             icon("x"),
-            "That’s not the move — try again".to_string(),
+            "That's not the move — try again".to_string(),
         ),
         _ if waiting => (Tone::Plain, icon("hourglass"), "Good move…".to_string()),
         _ => (

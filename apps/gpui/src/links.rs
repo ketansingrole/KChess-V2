@@ -76,7 +76,7 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
         Pasted::Profile(name) => vec![command(
             ActionInfo::new(
                 format!("pasted:player:{name}"),
-                format!("Open {name}’s profile"),
+                format!("Open {name}'s profile"),
                 "user-search",
                 "",
             ),
@@ -106,7 +106,7 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
         Pasted::Racer(id) => vec![command(
             ActionInfo::new(
                 format!("pasted:racer:{id}"),
-                "See this puzzle race’s results",
+                "See this puzzle race's results",
                 "zap",
                 "",
             ),

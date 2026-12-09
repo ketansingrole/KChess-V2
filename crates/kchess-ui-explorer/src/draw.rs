@@ -844,7 +844,7 @@ impl Render for PositionExplorer {
         let head = self.render_head(&prefs, kinds, cx, &palette);
         let status = if self.busy {
             Some(if prefs.kind == PositionLookupKind::Player {
-                "Indexing the player’s games — this can take a while the first time…"
+                "Indexing the player's games — this can take a while the first time…"
             } else {
                 "Loading position lookup…"
             })

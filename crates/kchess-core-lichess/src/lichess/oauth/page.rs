@@ -58,7 +58,7 @@ pub fn connection_page(authorized: bool, look: &Value, service: &str) -> String 
         "KChess is finishing the connection and has been brought back to the front.".to_string()
     } else {
         format!(
-            "Your {service} account was not connected. Return to KChess to try again when you’re ready."
+            "Your {service} account was not connected. Return to KChess to try again when you're ready."
         )
     };
     let hint = if authorized {

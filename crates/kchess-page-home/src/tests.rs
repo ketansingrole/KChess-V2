@@ -279,7 +279,7 @@ fn shown_again_home_reads_again(cx: &mut gpui_kit::TestAppContext) {
 
 /// The last game is on the board, seen from your side, with who it was against and how it went:
 /// the board and Review open it in Game history; the recent games list the newest without the
-/// chess clock's, each opening its game, and View all opens Game history.
+/// chess clock's, each opening its game, and Show all opens Game history.
 #[gpui_kit::test]
 fn the_last_game_and_the_recent_ones_open_in_history(cx: &mut gpui_kit::TestAppContext) {
     let games = vec![
@@ -687,7 +687,7 @@ fn a_profile_answered_shows_though_its_history_failed(cx: &mut gpui_kit::TestApp
     );
 }
 
-/// The account's synced games are listed, each opening in Game history, and View all opens its
+/// The account's synced games are listed, each opening in Game history, and Show all opens its
 /// Lichess games there; Sync games downloads the account's new games, and the list is read again
 /// once the sync ends.
 #[gpui_kit::test]
@@ -829,7 +829,7 @@ fn a_failed_read_of_the_games_shows_why(cx: &mut gpui_kit::TestAppContext) {
 }
 
 /// A Chess.com player's card, with no Lichess account: built from the synced games, its sync is
-/// Chess.com's and View all opens the player's games; Lichess is never asked.
+/// Chess.com's and Show all opens the player's games; Lichess is never asked.
 #[gpui_kit::test]
 fn a_chesscom_players_activity(cx: &mut gpui_kit::TestAppContext) {
     let mut home = open(cx, Vec::new(), |script| {

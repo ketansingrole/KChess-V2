@@ -204,9 +204,9 @@ impl Render for DailyPuzzle {
                 Some(error) => widgets::empty_state(
                     icon("triangle-alert"),
                     if self.linked.is_some() {
-                        "Couldn’t get the puzzle"
+                        "Could not get the puzzle"
                     } else {
-                        "Couldn’t get the daily puzzle"
+                        "Could not get the daily puzzle"
                     },
                     Some(error.clone().into()),
                     &palette,
@@ -236,7 +236,7 @@ impl Render for DailyPuzzle {
                     .child(if self.linked.is_some() {
                         "Fetching the puzzle…"
                     } else {
-                        "Fetching today’s puzzle…"
+                        "Fetching today's puzzle…"
                     })
                     .into_any_element(),
             };
@@ -268,7 +268,7 @@ impl Render for DailyPuzzle {
                         .ghost()
                         .small()
                         .icon(icon("calendar-days"))
-                        .label("Today’s puzzle")
+                        .label("Today's puzzle")
                         .on_click(cx.listener(|this, _, _, cx| this.today(cx))),
                 )
             })

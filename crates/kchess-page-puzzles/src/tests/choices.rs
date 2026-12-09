@@ -279,7 +279,7 @@ fn a_black_puzzle_is_played_from_blacks_side(cx: &mut gpui_kit::TestAppContext) 
             )],
         );
     });
-    assert!(page.shows_label("Find the best move for black"));
+    assert!(page.shows_label("Find the best move for Black"));
     let board = page.read(PuzzlesPage::board);
     assert_eq!(
         page.read_with(|_, cx| board.read(cx).orientation()),

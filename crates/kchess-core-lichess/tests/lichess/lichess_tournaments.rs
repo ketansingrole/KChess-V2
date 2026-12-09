@@ -295,7 +295,8 @@ async fn looks_up_the_accounts_teams_signed_in_and_explains_a_refusal_briefly() 
     assert_eq!(
         list.problems,
         vec![
-            "Couldn’t load the teams of @Alice. Connect the account again to allow it.".to_string()
+            "Could not load the teams of @Alice. Connect the account again to allow it."
+                .to_string()
         ]
     );
     assert!(!list.problems.join(" ").contains("authorization header"));
@@ -322,7 +323,7 @@ async fn a_rate_limited_team_lookup_says_lichess_asked_to_slow_down() {
     let list = tournaments(&lichess, "Alice").await.unwrap();
     assert_eq!(
         list.problems,
-        vec!["Couldn’t load the teams of @Alice. Lichess asked to slow down.".to_string()]
+        vec!["Could not load the teams of @Alice. Lichess asked to slow down.".to_string()]
     );
 }
 
@@ -407,7 +408,7 @@ async fn a_team_refusal_that_is_not_about_the_login_does_not_ask_to_reconnect() 
     crate::support::wire::assert_wire("tournaments.team-failed", &list);
     assert_eq!(
         list.problems,
-        vec!["Couldn’t load the teams of @Alice.".to_string()]
+        vec!["Could not load the teams of @Alice.".to_string()]
     );
 }
 
@@ -541,7 +542,7 @@ async fn lists_the_upcoming_swiss_events_of_each_team_and_names_a_team_that_fail
         Some("10")
     );
     assert_eq!(list.problems.len(), 1);
-    assert!(list.problems[0].starts_with("Couldn’t load Swiss events of Broken"));
+    assert!(list.problems[0].starts_with("Could not load Swiss events of Broken"));
     assert!(
         host.logged()
             .contains("Could not load Swiss events: broken")

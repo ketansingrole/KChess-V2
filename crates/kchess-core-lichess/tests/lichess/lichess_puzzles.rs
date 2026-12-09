@@ -158,7 +158,7 @@ async fn a_refused_login_asks_the_user_to_connect_again() {
 #[tokio::test]
 async fn a_theme_with_no_puzzles_left_is_an_empty_draw_not_a_failure() {
     // A narrow opening theme at Harder: Lichess answers an empty batch once the account has
-    // played the puzzles near its rating. KChess showed that as "Couldn't get a puzzle".
+    // played the puzzles near its rating. KChess showed that as "Could not get a puzzle".
     let fixture = serve(|_| {
         Reply::Json(
             200,

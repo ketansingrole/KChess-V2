@@ -699,7 +699,7 @@ impl PuzzleRush {
         let combo_on = config.is_some_and(|config| config.combo);
         let best = self.saved.as_ref().is_some_and(|saved| saved.is_best);
         let over = match state.over {
-            Some(RushEnd::Time) => "Time’s up".to_string(),
+            Some(RushEnd::Time) => "Time's up".to_string(),
             Some(RushEnd::Strikes) if config.and_then(|config| config.strikes) == Some(1.) => {
                 "Streak over".into()
             }

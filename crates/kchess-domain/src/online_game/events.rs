@@ -235,7 +235,11 @@ impl Run<'_> {
             let body = format!(
                 "You are playing {} as {}.",
                 self.m.online_opponent,
-                color::name(self.m.online_color)
+                if color::name(self.m.online_color) == "white" {
+                    "White"
+                } else {
+                    "Black"
+                }
             );
             self.notify(NotificationKind::GameEvents, "Game started", body);
         }

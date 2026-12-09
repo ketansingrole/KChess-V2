@@ -365,7 +365,7 @@ async fn a_players_games_stream_that_fails_says_why_and_ends() {
     assert_eq!(ended.session, session);
     assert_eq!(
         ended.error.as_deref(),
-        Some("Lichess isn’t working right now. Try again shortly.")
+        Some("Lichess isn't working right now. Try again shortly.")
     );
 }
 

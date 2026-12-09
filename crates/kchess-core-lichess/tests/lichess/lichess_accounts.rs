@@ -113,7 +113,7 @@ async fn a_failed_export_does_not_move_the_cursor() {
     let error = lichess.sync_games(Some("Alice")).await.unwrap_err();
     assert_eq!(
         error.message,
-        "Lichess isn’t working right now. Try again shortly."
+        "Lichess isn't working right now. Try again shortly."
     );
     assert_eq!(error.kind, Some(kchess_contracts::ErrorKind::Unavailable));
     assert!(store.cursors.lock().unwrap().is_empty());

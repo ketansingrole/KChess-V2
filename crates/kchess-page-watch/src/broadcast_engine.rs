@@ -472,7 +472,7 @@ impl WatchPage {
                     .checked(on && allowed)
                     .disabled(!allowed)
                     .accessibility_label("Broadcast engine analysis")
-                    .tooltip("Toggle engine (L)")
+                    .tooltip("Turn the engine on or off (L)")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.toggle_broadcast_engine(cx);
                     })),
@@ -547,7 +547,7 @@ impl WatchPage {
                         .outline()
                         .small()
                         .icon(icon("refresh-cw"))
-                        .label("Retry engine")
+                        .label("Try the engine again")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.broadcasts.engine.engine.retry(engine_of, cx);
                             cx.notify();

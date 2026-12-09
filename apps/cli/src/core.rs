@@ -236,12 +236,13 @@ mod tests {
     /// The fix is chosen by the error's kind, never by its words: a reworded message keeps it.
     #[test]
     fn a_login_or_engine_failure_names_the_command_line_fix() {
-        let login =
-            CoreError::new("@ann's Lichess login is unavailable. Reconnect it in Settings.")
-                .with_kind(ErrorKind::Login);
+        let login = CoreError::new(
+            "@ann's Lichess login is unavailable. Reconnect it in Settings › Accounts.",
+        )
+        .with_kind(ErrorKind::Login);
         assert_eq!(
             told(&login),
-            "@ann's Lichess login is unavailable. Reconnect it in Settings. From the command line: `kchess-cli login`."
+            "@ann's Lichess login is unavailable. Reconnect it in Settings › Accounts. From the command line: `kchess-cli login`."
         );
         let engine = CoreError::new("No engine.").with_kind(ErrorKind::NoEngine);
         assert_eq!(

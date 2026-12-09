@@ -154,7 +154,7 @@ impl Render for StartupScreen {
                 div()
                     .text_size(px(18.))
                     .font_weight(FontWeight::MEDIUM)
-                    .child("KChess couldn't start"),
+                    .child("KChess could not start"),
             )
             .child(
                 div()

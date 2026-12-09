@@ -76,7 +76,7 @@ fn a_puzzle_comes_and_the_right_move_solves_it(cx: &mut gpui_kit::TestAppContext
     let mut page = practice(cx);
     assert_eq!(page.on_board().as_deref(), Some("Puz01"));
     assert!(page.shows("chess-board"));
-    assert!(page.shows_label("Find the best move for white"));
+    assert!(page.shows_label("Find the best move for White"));
     assert_eq!(
         args::<calls::PuzzleNext>(&page)[0],
         json!({ "account": "", "angle": "mix", "difficulty": "normal" })
@@ -111,7 +111,7 @@ fn a_wrong_move_is_taken_back_and_the_puzzle_goes_on(cx: &mut gpui_kit::TestAppC
         deal(core, vec![two_movers("Puz01"), mate_in_one("Puz02")]);
     });
     page.play("d2d4");
-    assert!(page.shows_label("That’s not the move — try again"));
+    assert!(page.shows_label("That's not the move — try again"));
     page.play("e2e4");
     assert!(page.shows_label("Good move…"));
     page.wait(REPLY);

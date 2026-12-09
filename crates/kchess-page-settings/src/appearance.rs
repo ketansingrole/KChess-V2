@@ -285,7 +285,7 @@ fn own_themes(dir: &str, problems: &[String], palette: &Palette) -> Div {
                         .icon(icon("folder-open"))
                         .label("Open themes folder")
                         .tooltip(SharedString::from(format!(
-                            "Copy _template.json there, edit its colors, then reload. {dir}"
+                            "Copy _template.json there, edit its colours, then reload. {dir}"
                         )))
                         .on_click(move |_, _, cx| cx.open_with_system(Path::new(&dir))),
                 )

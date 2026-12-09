@@ -964,7 +964,7 @@ async fn the_explorer_is_asked_with_the_accounts_login_and_the_tablebase_never_i
         .unwrap_err();
     assert_eq!(
         error.message,
-        "Connect a Lichess account in Settings to use the opening explorer."
+        "Connect a Lichess account in Settings › Accounts to use the opening explorer."
     );
     assert!(
         fixture.requests().is_empty(),
@@ -1297,7 +1297,7 @@ async fn a_failed_lookup_says_what_went_wrong_for_its_database() {
             Kind::Tablebase,
             ENDGAME,
             None,
-            "Lichess no longer accepts this account’s login. Reconnect it.",
+            "Lichess no longer accepts this account's login. Reconnect it.",
             ErrorKind::Login,
         ),
         (
@@ -1378,7 +1378,8 @@ async fn a_tablebase_move_keeps_its_category_and_distance() {
     );
 }
 
-const CONNECT: &str = "Connect a Lichess account in Settings to use the opening explorer.";
+const CONNECT: &str =
+    "Connect a Lichess account in Settings › Accounts to use the opening explorer.";
 
 /// An ordinary lookup's body must arrive within the deadline, but the player database streams
 /// ever more complete results for longer: only its whole answer is bounded (by a minute).

@@ -159,7 +159,7 @@ async fn online_methods_check_their_arguments_and_reach_lichess() {
             .await
             .unwrap_err()
             .message,
-        "@Alice's Lichess login is unavailable. Reconnect it in Settings."
+        "@Alice's Lichess login is unavailable. Reconnect it in Settings › Accounts."
     );
     // A fresh profile's reviews have nothing waiting.
     crate::support::wire::assert_wire(
