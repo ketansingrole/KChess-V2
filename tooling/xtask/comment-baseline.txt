@@ -154,7 +154,7 @@ crates/kchess-core-base/src/capabilities.rs 39
 crates/kchess-core-base/src/connection.rs 33
 crates/kchess-core-base/src/decode.rs 3
 crates/kchess-core-base/src/disk.rs 8
-crates/kchess-core-base/src/download.rs 80
+crates/kchess-core-base/src/download.rs 78
 crates/kchess-core-base/src/external_engine.rs 21
 crates/kchess-core-base/src/host.rs 16
 crates/kchess-core-base/src/ids.rs 3
@@ -362,7 +362,7 @@ crates/kchess-core-testkit/src/store.rs 45
 crates/kchess-core-testkit/src/waits.rs 7
 crates/kchess-core-testkit/src/wire.rs 26
 crates/kchess-core-voice/src/lib.rs 6
-crates/kchess-core-voice/src/voice/mod.rs 97
+crates/kchess-core-voice/src/voice/mod.rs 94
 crates/kchess-core-voice/src/voice/recognizer.rs 30
 crates/kchess-core-voice/tests/support/fake_voice.rs 17
 crates/kchess-core-voice/tests/voice/main.rs 4
@@ -630,7 +630,7 @@ crates/kchess-page-books/src/study.rs 25
 crates/kchess-page-books/src/testing.rs 9
 crates/kchess-page-books/src/tests.rs 63
 crates/kchess-page-computer/src/actions.rs 14
-crates/kchess-page-computer/src/draw.rs 22
+crates/kchess-page-computer/src/draw.rs 21
 crates/kchess-page-computer/src/lib.rs 34
 crates/kchess-page-computer/src/options.rs 40
 crates/kchess-page-computer/src/page.rs 14

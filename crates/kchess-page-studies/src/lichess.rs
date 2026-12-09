@@ -229,8 +229,11 @@ impl StudiesPage {
             .spawn(cx, async move |cx| {
                 let download = match chapters.await {
                     Ok(Reply::NeedsReconnect) => {
-                        cx.update(|window, cx| ask_study_permission(&account, window, cx))
-                            .ok();
+                        cx.update(|window, cx| {
+                            fail(String::new(), window, cx);
+                            ask_study_permission(&account, window, cx)
+                        })
+                        .ok();
                         return;
                     }
                     Ok(Reply::Done(download)) => download,
@@ -674,6 +677,8 @@ impl StudiesPage {
             self.lichess.message.clone()
         } else if let Some(error) = error {
             error.to_string()
+        } else if needs_reconnect {
+            String::new()
         } else if items.as_ref().is_some_and(Vec::is_empty) {
             "No studies on this account yet".into()
         } else {

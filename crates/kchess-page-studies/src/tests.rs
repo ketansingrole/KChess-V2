@@ -1212,8 +1212,12 @@ fn a_lichess_study_that_cannot_be_kept_says_why(cx: &mut gpui_kit::TestAppContex
     page.script
         .answer::<calls::LichessStudyChapters>(Reply::NeedsReconnect);
     page.click("keep-l1");
-    let status = page.status().expect("why");
-    assert!(status.contains("connect @alice again"), "{status}");
+    assert!(
+        page.dialog_open(),
+        "a refused login asks to connect @alice again"
+    );
+    page.in_window(|window, cx| window.close_dialog(cx));
+    page.after_animations();
 
     page.script
         .fail::<calls::LichessStudyChapters>("Lichess took too long");
@@ -1334,8 +1338,12 @@ fn every_lichess_study_is_kept_offline_at_once(cx: &mut gpui_kit::TestAppContext
     page.script
         .answer::<calls::LichessStudiesExport>(Reply::NeedsReconnect);
     page.click("lichess-studies-download-all");
-    let status = page.status().expect("why");
-    assert!(status.contains("connect @alice again"), "{status}");
+    assert!(
+        page.dialog_open(),
+        "a refused login asks to connect @alice again"
+    );
+    page.in_window(|window, cx| window.close_dialog(cx));
+    page.after_animations();
 }
 
 /// Send puts the analysis board in a new private study, named as the study it shows, or adds it
@@ -1389,8 +1397,12 @@ fn the_analysis_board_is_sent_to_a_lichess_study(cx: &mut gpui_kit::TestAppConte
     page.script
         .answer::<calls::ExportToLichessStudy>(Reply::NeedsReconnect);
     page.click("lichess-studies-send");
-    let status = page.status().expect("why");
-    assert!(status.contains("connect @alice again"), "{status}");
+    assert!(
+        page.dialog_open(),
+        "a refused login asks to connect @alice again"
+    );
+    page.in_window(|window, cx| window.close_dialog(cx));
+    page.after_animations();
 
     // With nothing on the board, nothing is sent.
     page.board.show(None);
