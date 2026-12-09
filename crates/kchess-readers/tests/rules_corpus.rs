@@ -1,9 +1,3 @@
-//! The Lichess readers answer as the TypeScript suites recorded them: the domain's rules corpus
-//! (`kchess-domain/tests/fixtures/rules-corpus.jsonl.gz`) holds their cases, which its own test
-//! lists as `MOVED` here since the readers left the domain. This reads the same file and checks
-//! each case against the digest recorded in it, as the domain's test does (`canonical`, `digest`):
-//! the corpus is not copied or rewritten.
-
 #![allow(
     clippy::disallowed_types,
     reason = "the corpus holds its arguments and answers as JSON"
@@ -16,15 +10,12 @@ use kchess_readers::lichess::{error_detail, events};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-/// The corpus's methods these readers answer, and how many cases it recorded of each.
 const METHODS: [(&str, usize); 2] = [("validateOnlineEvent", 203), ("lichessError", 200)];
 
-/// Argument `i`; JSON null stands for an argument that was not given.
 fn arg(args: &[Value], i: usize) -> Option<&Value> {
     args.get(i).filter(|v| !v.is_null())
 }
 
-/// One recorded call, as the domain's corpus dispatcher answered it before the readers moved.
 fn dispatch(method: &str, args: &[Value]) -> Result<Value, String> {
     match method {
         "validateOnlineEvent" => match arg(args, 0) {
@@ -43,14 +34,12 @@ fn dispatch(method: &str, args: &[Value]) -> Result<Value, String> {
     }
 }
 
-/// Answer one call, its arguments a JSON array, as JSON text.
 fn call(method: &str, args: &str) -> Result<String, String> {
     let args: Vec<Value> = serde_json::from_str(args).map_err(|e| format!("serialization: {e}"))?;
     let answer = dispatch(method, &args)?;
     serde_json::to_string(&answer).map_err(|e| format!("serialization: {e}"))
 }
 
-/// An answer with sorted keys and fractions to 9 significant digits, as the corpus digests it.
 fn canonical(value: &Value) -> Value {
     match value {
         Value::Number(n) if !n.is_i64() && !n.is_u64() => {
@@ -75,7 +64,6 @@ fn canonical(value: &Value) -> Value {
     }
 }
 
-/// The first 16 hex digits of the SHA-256 of an answer's canonical JSON, or `e:` and the error.
 fn digest(answer: &Result<String, String>) -> String {
     match answer {
         Ok(text) => {

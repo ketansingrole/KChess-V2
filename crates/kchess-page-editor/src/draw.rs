@@ -1,6 +1,3 @@
-//! What the editor draws: the board between its spare rows, the voice bar, and the panel of the
-//! position's settings with what to do with it.
-
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
@@ -21,7 +18,6 @@ use shakmaty::{Color, Piece};
 use crate::{Action, CASTLING, EditorPage, ROLES, SPARE_ROWS, VOICE_BAR};
 
 impl EditorPage {
-    /// A spare piece: chosen by a press, or dragged onto the board.
     fn render_spare_piece(
         &self,
         piece: Piece,
@@ -61,12 +57,10 @@ impl EditorPage {
             .tooltip(move |window, cx| {
                 gpui_kit::component::tooltip::Tooltip::new(label.clone()).build(window, cx)
             })
-            // Pressing a spare piece chooses it, and dragging it puts a new one on the board.
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, _, cx| this.choose_tool(EditTool::Place(piece), cx)),
             )
-            // Enter or Space on the focused piece chooses it too.
             .on_click(
                 cx.listener(move |this, _, _, cx| this.choose_tool(EditTool::Place(piece), cx)),
             )
@@ -76,8 +70,6 @@ impl EditorPage {
                 })
             })
             .child(
-                // A stable light square keeps both piece colors legible in every theme.
-                // 86% of the cell, the piece contained in it.
                 h_flex()
                     .w(across * 0.86)
                     .h(cell * 0.86)
@@ -89,7 +81,6 @@ impl EditorPage {
             .into_any_element()
     }
 
-    /// A spare row: the move tool, the six pieces of one side, and the bin.
     fn render_spares(
         &self,
         color: Color,
@@ -98,8 +89,6 @@ impl EditorPage {
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> impl IntoElement {
-        // Eight cells across the row (4px padding and gaps, a 1px border), square up to
-        // 56px tall.
         let across = (width - px(10.) - px(4.) * 7.) / 8.;
         let cell = across.min(SPARE_ROWS);
         let tool_button = |id: &'static str,
@@ -161,7 +150,6 @@ impl EditorPage {
             ))
     }
 
-    /// The board between the spare rows of its two sides, and the voice bar.
     fn render_board_column(
         &self,
         board_size: Pixels,
@@ -181,11 +169,7 @@ impl EditorPage {
             .child(self.render_spares(top, set, board_size, cx, palette))
             .child(board::resizable(&self.board))
             .child(self.render_spares(bottom, set, board_size, cx, palette))
-            // Voice sits at the end of its row.
             .child(
-                // At the row's start, as the trainers place it: the line that appears once
-                // voice is on grows away from the button, where at the end it pushed the button
-                // across the row.
                 h_flex().child(
                     self.voice.bar(
                         cx.entity().downgrade(),
@@ -205,7 +189,6 @@ impl EditorPage {
             )
     }
 
-    /// The side to move.
     fn render_turn(&self, palette: &Palette, cx: &Context<Self>) -> Div {
         let turn = self.setup.turn;
         v_flex()
@@ -239,7 +222,6 @@ impl EditorPage {
             ))
     }
 
-    /// The castling rights, each allowed only where the king and rook stand for it.
     fn render_castling(&self, palette: &Palette, cx: &Context<Self>) -> Div {
         let available = kchess_domain::editor::castling_available(&self.setup.board);
         let castling = CASTLING.map(|(key, text)| {
@@ -282,7 +264,6 @@ impl EditorPage {
             )
     }
 
-    /// The position as FEN, to edit or copy, and what is wrong with what was typed.
     fn render_fen_box(&self, palette: &Palette, cx: &Context<Self>) -> Div {
         v_flex()
             .gap(px(8.))
@@ -292,8 +273,6 @@ impl EditorPage {
                     .gap(px(8.))
                     .child(
                         div().flex_1().min_w_0().child(
-                            // 12px monospace, set on the input, whose size
-                            // would otherwise make it 14px.
                             Input::new(&self.fen_input)
                                 .small()
                                 .text_size(px(12.))
@@ -319,7 +298,6 @@ impl EditorPage {
             }))
     }
 
-    /// What to do with the position: analyse it, or play it.
     fn render_panel_actions(&self, blocked: bool, palette: &Palette, cx: &Context<Self>) -> Div {
         v_flex()
             .flex_none()
@@ -365,7 +343,6 @@ impl EditorPage {
             )
     }
 
-    /// Setting the board to a known position, and flipping it.
     fn render_board_tools(&self, cx: &Context<Self>) -> Div {
         h_flex()
             .flex_wrap()
@@ -389,9 +366,6 @@ impl EditorPage {
     }
 }
 
-/// A spare piece's or tool's cell, lit while it is the one chosen. Every cell has the border, clear
-/// but on the chosen one: the chosen one's alone made it 4 px wider and slid the row under the
-/// pointer that chose it.
 fn chosen<E: StatefulInteractiveElement + Styled>(cell: E, selected: bool, palette: &Palette) -> E {
     let cell = cell.border_2().border_color(transparent_black());
     if selected {
@@ -402,7 +376,6 @@ fn chosen<E: StatefulInteractiveElement + Styled>(cell: E, selected: bool, palet
     }
 }
 
-/// A settings field's label.
 fn field_label(text: &'static str, palette: &Palette) -> Div {
     div()
         .text_size(px(12.))
@@ -420,15 +393,12 @@ impl Render for EditorPage {
             .layout
             .board_size_in(px(0.), SPARE_ROWS + VOICE_BAR, window);
         let board_column = self.render_board_column(board_size, &set, &palette, cx);
-        // The position's settings scroll; what to do with it stays in view below them.
         let settings = v_flex()
             .id("editor-settings")
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
             .gap(px(16.))
-            // Only what stops the analysis: a legal position needs no word, and the side to
-            // move is the choice below.
             .children(problem.clone().map(|problem| {
                 widgets::StatusBanner::new(
                     Tone::Alert,
@@ -437,7 +407,6 @@ impl Render for EditorPage {
                 )
                 .detail(problem.into())
             }))
-            // A position read from a picture: the squares it was unsure of are ringed.
             .when(!self.marked.is_empty(), |panel| {
                 panel.child(
                     div()
@@ -448,7 +417,6 @@ impl Render for EditorPage {
                         .child(SharedString::new_static("Check the marked squares")),
                 )
             })
-            // Read from the wrong side, a picture's pieces are all on the opposite squares.
             .when(self.from_picture, |panel| {
                 panel.child(
                     widgets::text_button("editor-turn-around")
@@ -503,7 +471,6 @@ impl Render for EditorPage {
         div()
             .size_full()
             .track_focus(&self.focus)
-            // The FEN box takes these for its own text first.
             .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))
             .on_action(cx.listener(|this, _: &Redo, _, cx| this.redo(cx)))
             .takes_keys(&self.focus)

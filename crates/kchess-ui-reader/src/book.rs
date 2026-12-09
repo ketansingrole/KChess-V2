@@ -1,8 +1,3 @@
-//! A chess book as the Books page reads it: a PDF opened from a file (`kchess_books`), each page
-//! drawn to be shown with the diagrams on it found (`picture::find_boards`), and one read into
-//! its position from the page drawn again sharper (`picture::read_board_image`). Everything here
-//! is slow and runs off the main thread.
-
 use std::path::Path;
 use std::sync::Arc;
 
@@ -12,19 +7,11 @@ pub use kchess_books::{Book, Refusal};
 
 use crate::picture::{Area, Recognised, find_boards, read_board_image};
 
-/// The largest book file opened.
 const MAX_BOOK_FILE: u64 = 512 * 1024 * 1024;
-/// How many pixels a page is drawn for each of its points to be shown: sharp on a Retina screen
-/// with the book's side half the window, and a quarter of the memory of a page drawn to be read.
 const SHOWN_PER_POINT: f32 = 2.5;
-/// How many a page is drawn to read a diagram on it: a printed diagram's squares come out some
-/// fifty pixels wide, which the reader reads well, where at half that it misreads pieces.
 const READ_PER_POINT: f32 = 4.;
-/// A diagram is read with this much of its size around it: its coordinates, which say which way
-/// up it is.
 const AROUND_DIAGRAM: f32 = 0.12;
 
-/// The book in the file at `path`, or why there is none.
 pub fn open(path: &Path) -> Result<Book, String> {
     let size = std::fs::metadata(path)
         .map_err(|error| format!("That file could not be read: {error}"))?
@@ -37,20 +24,15 @@ pub fn open(path: &Path) -> Result<Book, String> {
     Book::open(bytes).map_err(|refusal| refusal.to_string())
 }
 
-/// A page drawn to be shown, with where each diagram is on it.
 #[derive(Clone)]
 pub struct DrawnPage {
     pub index: usize,
-    /// As GPUI draws it. Whoever drops it releases its texture (`App::drop_image`).
     pub image: Arc<gpui_kit::RenderImage>,
     pub width: u32,
     pub height: u32,
-    /// The diagrams, in reading order, in `image`'s pixels.
     pub diagrams: Vec<Area>,
 }
 
-/// Page `index` of `book` drawn to be shown, with its diagrams found; `None` when it cannot be
-/// drawn.
 pub fn draw_page(book: &Book, index: usize) -> Option<DrawnPage> {
     let (width, _) = book.page_size(index)?;
     let page = book.render(index, (width * SHOWN_PER_POINT).round() as u32)?;
@@ -66,7 +48,6 @@ pub fn draw_page(book: &Book, index: usize) -> Option<DrawnPage> {
     })
 }
 
-/// A page drawn, as GPUI draws it: straight-alpha BGRA, where the page is opaque RGBA.
 fn shown(mut page: image::RgbaImage) -> Arc<gpui_kit::RenderImage> {
     for pixel in page.as_chunks_mut::<4>().0 {
         gpui_kit::swap_rgba_pa_to_bgra(pixel);
@@ -74,17 +55,12 @@ fn shown(mut page: image::RgbaImage) -> Arc<gpui_kit::RenderImage> {
     Arc::new(gpui_kit::RenderImage::new(vec![Frame::new(page)]))
 }
 
-/// What the file of a book opened before holds now, for the list of books.
 pub enum Cover {
-    /// Its first page, `width` pixels wide. Whoever drops it releases its texture.
     Drawn(Arc<gpui_kit::RenderImage>),
-    /// There is no file there any more.
     Missing,
-    /// The file is there but is no book KChess can read.
     Unreadable,
 }
 
-/// The cover of the book in the file at `path`, drawn `width` pixels wide.
 pub fn cover(path: &Path, width: u32) -> Cover {
     if std::fs::metadata(path).is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound) {
         return Cover::Missing;
@@ -95,8 +71,6 @@ pub fn cover(path: &Path, width: u32) -> Cover {
         .map_or(Cover::Unreadable, |page| Cover::Drawn(shown(page)))
 }
 
-/// The position of the diagram at `area` of the drawn `page` (in its pixels), read from the page
-/// drawn again sharp enough to read it.
 pub fn read_diagram(
     book: &Book,
     page: &DrawnPage,

@@ -6,13 +6,11 @@ use serde_json::json;
 
 use super::*;
 
-/// Sends `request` to `server` and reads the whole response.
 fn send(server: &Server, request: &str) -> String {
     let mut socket = TcpStream::connect(server.base().trim_start_matches("http://")).unwrap();
     socket.write_all(request.as_bytes()).unwrap();
     let mut response = String::new();
     let mut reader = BufReader::new(socket);
-    // Up to the end of a sized body, or of a chunked one; the server waits for us to hang up.
     let mut length = None;
     loop {
         let mut line = String::new();
@@ -59,7 +57,6 @@ fn a_request_is_read_with_its_headers_query_and_body() {
     assert_eq!(request.header("authorization"), Some("Bearer lip_x"));
     assert_eq!(request.content_length(), 7);
     assert_eq!(request.body, "code=42");
-    // A client that hangs up before the blank line sent no request.
     assert_eq!(
         Request::read(&mut BufReader::new(&b"GET / HTTP/1.1\r\n"[..])),
         None
@@ -141,11 +138,6 @@ fn a_stream_sends_its_lines_then_keep_alives_until_it_closes() {
     );
 }
 
-/// A client that hangs up with lines still unread resets the connection: Windows always reads
-/// that as an error, not as the end of the stream. The stream ended only at its next keep-alive
-/// (5 s for the stand-in Lichess), and meanwhile took the event a test queued next, sent it to
-/// nobody, and the app's newer stream never had it (`a_challenge_is_answered_from_the_menu`,
-/// Windows Stress, 2026-12-03).
 #[test]
 fn a_stream_the_client_reset_ends_without_taking_a_line() {
     use std::sync::Mutex;
@@ -167,7 +159,6 @@ fn a_stream_the_client_reset_ends_without_taking_a_line() {
     .unwrap();
     let mut client = TcpStream::connect(server.base().trim_start_matches("http://")).unwrap();
     client.write_all(b"GET /stream HTTP/1.1\r\n\r\n").unwrap();
-    // The first line has arrived; closing with it unread resets the connection.
     client.peek(&mut [0u8; 1]).unwrap();
     drop(client);
     QUEUED.lock().unwrap().push(json!({ "challenge": 1 }));
@@ -181,7 +172,6 @@ fn a_stream_the_client_reset_ends_without_taking_a_line() {
     );
 }
 
-/// `answered` returns only once the client has hung up, so a response is never cut short.
 #[test]
 fn an_answer_waits_for_the_client_to_hang_up() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

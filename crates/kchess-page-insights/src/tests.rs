@@ -1,5 +1,3 @@
-//! The page over a scripted core, and the figures it works out from a report.
-
 use crate::figures::{balance, best_and_weakest, blunder_rate, by_clock, by_time, seconds};
 use crate::{InsightsPage, Link};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
@@ -15,9 +13,6 @@ use kchess_ui_board::testing::Started;
 use kchess_ui_nav::testing::OnlyPage;
 use std::rc::Rc;
 
-/// The page in a window of its own, tall enough to show every breakdown, in a shell holding
-/// only it, over a scripted core whose one account, alice, has `report` as her games' report,
-/// and whose own games are the database `own`.
 fn open(
     cx: &mut gpui_kit::TestAppContext,
     report: InsightsReport,
@@ -105,8 +100,6 @@ fn click(app: &mut Started, window: gpui_kit::AnyWindowHandle, id: impl Into<gpu
     app.cx().run_until_parked();
 }
 
-/// A report with a game of every kind the breakdowns open: a tactic missed, an endgame win
-/// let go and a pawn structure.
 fn report() -> InsightsReport {
     let one = games(1, 0, 0);
     InsightsReport {
@@ -143,9 +136,6 @@ fn report() -> InsightsReport {
     }
 }
 
-/// Each breakdown that opens something follows a link to the page that shows it, without
-/// naming that page's crate: a tactic to Your mistakes, an endgame let go to Your endgames, a
-/// pawn structure to its games in Your games.
 #[gpui_kit::test]
 fn the_breakdowns_open_their_positions_and_games_on_other_pages(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, script, window, page, shell) = open(cx, report());
@@ -159,7 +149,6 @@ fn the_breakdowns_open_their_positions_and_games_on_other_pages(cx: &mut gpui_ki
         )
     });
     assert_eq!(shown, (true, true, true));
-    // Time use shows once games have clocks.
     let time_use = |app: &mut Started| {
         drawn(app, window, |window, _| {
             window
@@ -230,7 +219,6 @@ fn the_breakdowns_open_their_positions_and_games_on_other_pages(cx: &mut gpui_ki
     );
 }
 
-/// No game matches the filters: History, where more are synced, is a link away.
 #[gpui_kit::test]
 fn no_match_leads_to_history(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, _script, window, _page, shell) = open(cx, InsightsReport::default());
@@ -238,8 +226,6 @@ fn no_match_leads_to_history(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(*shell.opened.borrow(), ["History:LichessGames"]);
 }
 
-/// The Variant choice shows only once the report names a variant played, and choosing one
-/// filters the report to that variant's games alone.
 #[gpui_kit::test]
 fn a_variant_is_offered_once_played_and_filters_when_chosen(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, _script, window, page, _shell) = open(cx, report());
@@ -271,7 +257,6 @@ fn a_variant_is_offered_once_played_and_filters_when_chosen(cx: &mut gpui_kit::T
     );
 }
 
-/// A report that fails shows why, with a way to ask again.
 #[gpui_kit::test]
 fn a_failed_report_shows_why_and_asks_again(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, script, window, page, _shell) = open(cx, report());
@@ -288,8 +273,6 @@ fn a_failed_report_shows_why_and_asks_again(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(script.calls::<calls::Insights>().len(), 3);
 }
 
-/// Signing out while an account's report loaded kept the request current: the report then
-/// landed under no account, and the page kept loading until it did.
 #[gpui_kit::test]
 fn a_report_for_an_account_that_is_gone_does_not_land(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, _script) = Started::scripted(cx);
@@ -318,8 +301,6 @@ fn games(win: i64, draw: i64, loss: i64) -> GameRecord {
     }
 }
 
-/// The columns put colour, speed and opponent rating first; length and day next;
-/// time of day and endings last.
 #[test]
 fn sections_balance_into_columns_as_css_does() {
     let rows = [2., 6., 5., 4., 7., 6., 9.];

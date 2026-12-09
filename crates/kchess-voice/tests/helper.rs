@@ -1,5 +1,3 @@
-//! The helper as the core starts it, up to loading libvosk (which these tests do not ship).
-
 #![allow(
     clippy::disallowed_types,
     reason = "tests write their fixtures as JSON"
@@ -31,7 +29,6 @@ fn without_a_model_it_answers_its_usage_and_fails() {
     assert_eq!(helper(&["model", "another"]).0, Some(1));
 }
 
-/// A library that cannot be loaded is reported on stdout, named as it was given.
 #[test]
 fn a_missing_library_is_reported_and_fails() {
     let (code, stdout) = helper(&["model", "--library", "/nonexistent/libvosk.so"]);

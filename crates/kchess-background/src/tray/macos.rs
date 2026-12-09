@@ -1,8 +1,3 @@
-//! The menu bar item: an `NSStatusItem` whose button shows a template image (the menu bar tints
-//! it for light, dark and highlighted), and whose `NSMenu` opens on a click. Each entry's action
-//! is one method of a small target object, which reports the entry's tag.
-
-// AppKit's status item, menu and target are reached through Objective-C calls.
 #![allow(
     unsafe_code,
     reason = "AppKit's menu item targets and actions are unsafe to set; this module owns the menu bar item"
@@ -22,7 +17,6 @@ use objc2_foundation::{NSData, NSSize, NSString};
 
 use super::{Event, Events, Icon, Item};
 
-/// What the target reports to.
 pub(super) struct TargetIvars {
     events: Events,
 }
@@ -39,7 +33,6 @@ define_class!(
     unsafe impl NSObjectProtocol for Target {}
 
     impl Target {
-        /// An entry was picked: its tag is the entry's id.
         // SAFETY: the selector takes the sending menu item and returns nothing.
         #[unsafe(method(chose:))]
         fn chose(&self, sender: &NSMenuItem) {
@@ -78,8 +71,6 @@ impl Tray {
             .ok_or("The menu bar item has no button.")?;
         let image = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(icon.template_png))
             .ok_or("The menu bar icon could not be read.")?;
-        // The menu bar's own size for an icon; a template follows its light, dark and
-        // highlighted looks.
         image.setSize(NSSize::new(18.0, 18.0));
         image.setTemplate(true);
         button.setImage(Some(&image));
@@ -100,7 +91,6 @@ impl Tray {
 
     fn menu(&self, items: &[Item]) -> Retained<NSMenu> {
         let menu = NSMenu::new(self.main);
-        // Entries are enabled as the items say, not by AppKit's validation of their target.
         menu.setAutoenablesItems(false);
         for item in items {
             menu.addItem(&self.entry(item));
@@ -135,7 +125,6 @@ impl Tray {
         }
     }
 
-    /// An entry titled `label`, reporting to the target when `picks`.
     fn titled(&self, label: &str, picks: bool) -> Retained<NSMenuItem> {
         let action = picks.then_some(sel!(chose:));
         // SAFETY: the selector is the target's `chose:`, which takes the menu item.

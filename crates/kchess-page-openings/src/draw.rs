@@ -1,6 +1,3 @@
-//! The page's parts: an opening's card, the tree of moves, the browser of groups and the detail
-//! of the line shown.
-
 use super::*;
 
 impl OpeningsPage {
@@ -54,7 +51,6 @@ impl OpeningsPage {
         .into_any_element()
     }
 
-    /// One entry, with its variations below it once opened.
     pub(super) fn render_node(
         &self,
         node: &OpeningNode,
@@ -149,9 +145,6 @@ impl OpeningsPage {
             .into_any_element()
     }
 
-    /// Let go of the pictures the browser no longer shows: openings that left Recent, and a
-    /// search's results once it is cleared; the popular ones are always shown. Called when Recent
-    /// or the search changes, so drawing only reads which to show.
     pub(super) fn prune_previews(&mut self, cx: &App) {
         if fold(&self.query).split_whitespace().next().is_some() {
             return;
@@ -233,7 +226,6 @@ impl OpeningsPage {
         body.into_any_element()
     }
 
-    /// The openings whose names hold every word searched for, as far as `LIMIT`.
     fn render_results(&self, words: &[&str], palette: &Palette, cx: &Context<Self>) -> Div {
         let catalog = self.catalog.clone();
         let matches: Vec<_> = catalog
@@ -295,7 +287,6 @@ impl OpeningsPage {
             })
     }
 
-    /// An opening seen lately, with its picture, to open again.
     fn recent_item(
         &mut self,
         recent: &Entry,
@@ -342,7 +333,6 @@ impl OpeningsPage {
             .into_any_element()
     }
 
-    /// Every opening of the group chosen, as a tree.
     fn render_all_openings(
         &self,
         catalog: &Catalog,
@@ -447,9 +437,6 @@ impl OpeningsPage {
                     .min_h_0()
                     .gap(px(14.))
                     .overflow_y_scroll()
-                    // The explorer comes first: the description and the popularity come from
-                    // the web after each move, and above it they pushed the next move you were
-                    // about to click down as they came (and up again at the next move).
                     .child(self.explorer.clone())
                     .when(self.popularity_months > 0, |more| {
                         more.child(self.render_popularity(palette))
@@ -467,7 +454,6 @@ impl OpeningsPage {
             .into_any_element()
     }
 
-    /// The line's moves, each going back to the position after it.
     fn render_moves(
         &self,
         line: &[String],
@@ -513,7 +499,6 @@ impl OpeningsPage {
             }))
     }
 
-    /// The Wikibooks page's opening paragraph, or all of it, with its credit.
     fn render_description(&self, palette: &Palette, cx: &Context<Self>) -> Option<Div> {
         let page = self.description.clone()?;
         let blocks = page.blocks;
@@ -591,7 +576,6 @@ impl OpeningsPage {
         )
     }
 
-    /// The move's popularity by month, with what it measures.
     fn render_popularity(&self, palette: &Palette) -> Div {
         v_flex()
             .pt(px(14.))
@@ -623,7 +607,6 @@ impl OpeningsPage {
     }
 }
 
-/// Back to every opening, and flipping the board.
 fn detail_head(cx: &Context<OpeningsPage>) -> Div {
     h_flex()
         .gap(px(8.))
@@ -647,7 +630,6 @@ fn detail_head(cx: &Context<OpeningsPage>) -> Div {
         )
 }
 
-/// Training the line, analysing it, or its opening's puzzles.
 fn detail_actions(
     title: &str,
     line: &[String],
@@ -696,7 +678,6 @@ fn detail_actions(
         }))
 }
 
-/// A heading over one of the browser's sections.
 fn section_title(title: &'static str, palette: &Palette) -> Div {
     div()
         .mb(px(8.))

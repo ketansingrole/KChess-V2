@@ -1,0 +1,49 @@
+# 0065. Tests build a workspace binary once per test run, under a lock in Cargo's profile folder
+
+Status: Accepted. Recorded from code comments, 2026-12-09.
+
+## Context
+Tests run other workspace binaries: the scripted engine (`kchess-core`'s `kchess-fake-uci`) for
+the app's and the command line's end-to-end tests, and the core service for the command line's.
+A fresh `cargo build` is not free of effects: on macOS Cargo copies each binary out of `deps`
+rather than linking it (rust-lang/cargo#10060) and deletes the old copy first, on every build.
+When the end-to-end tests built in each of their processes, a thousand times a run, one test's
+copy of the engine found it gone mid-build ("copy the scripted engine: NotFound", Stress
+workflow on macOS, 2026-11-12 and 2026-11-18).
+
+Cargo 1.100 moved test programs from `target/<profile>/deps` to
+`target/<profile>/build/<package>/<hash>/out` (2026-11-20); tests that went two folders up from
+their own program built the engine into `target/debug/build/kchess-cli` and looked for it where
+it never was. `CACHEDIR.TAG` marks only a target folder Cargo made itself; a copied one has none.
+Cargo keeps `.cargo-lock` in a profile folder in every version, and `.cargo-build-lock` and
+`.cargo-artifact-lock` since 1.100.
+
+A nested build that inherits the variables Cargo sets for the test's own package
+(`CARGO_MANIFEST_DIR`, `OUT_DIR`, `CARGO_PKG_*`...) makes build scripts that watch one (ring's)
+rebuild for it, and the next outer build rebuild them back (2026-11-10: about 7 s for every test
+that built). `cargo llvm-cov` moves the target folder with a flag a nested build does not inherit.
+
+## Decision
+`workspace_binary` builds once per run, under `.kchess-test-builds.lock` in the profile folder,
+which every test process of the target folder shares; a stamp file records the run. The run is
+nextest's `NEXTEST_RUN_ID` (nextest gives each test a process), else this process alone (`cargo
+test` runs a package's tests in one), keyed with the time so a later process given the same ID
+builds again. The profile folder is the nearest folder above the test program holding one of
+Cargo's lock files (`LOCKS`), not one found by `CACHEDIR.TAG` or a fixed number of folders up.
+The build removes the package variables (`is_package_variable`) and passes `--target-dir` for the
+folder the test runs from. The returned `Built` holds the lock until dropped, and `copy_to`
+copies whole under another name first, so a test starting at the same time never runs half a
+copy, and only when the copy differs, as Windows refuses to replace a program that is running.
+
+## Consequences
+Callers copy the binary before dropping `Built`. A change to how the profile folder is found must
+hold for both Cargo layouts and a copied target folder.
+
+## Where
+- `crates/kchess-testkit/src/build.rs`: module docs
+- `crates/kchess-testkit/src/build.rs`: `workspace_binary`
+- `crates/kchess-testkit/src/build.rs`: `Built::copy_to`
+- `crates/kchess-testkit/src/build.rs`: `run_key`
+- `crates/kchess-testkit/src/build.rs`: `LOCKS`
+- `crates/kchess-testkit/src/build.rs`: `build_command`
+- `crates/kchess-testkit/src/build.rs`: `is_package_variable`

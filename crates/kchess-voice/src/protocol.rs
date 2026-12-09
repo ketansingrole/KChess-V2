@@ -1,29 +1,9 @@
-//! The pipe protocol between the core and the helper: the helper reads requests with
-//! [`read_request`] and writes [`Answer`] lines; the core writes [`frame`]s and reads the lines
-//! back with [`Answer::read`].
-//!
-//! Requests arrive on stdin as frames: one tag byte, a little-endian `u32` payload length, then
-//! the payload. Every request is answered with exactly one line of compact JSON on stdout.
-//!
-//! | tag | payload                                        | answer                         |
-//! |-----|------------------------------------------------|--------------------------------|
-//! | `G` | `{"sampleRate":16000,"grammar":["e four",…]}`  | `{"ok":true}`                  |
-//! | `A` | 16-bit little-endian mono PCM                  | `{"partial":…}` or `{"result":…}` |
-//! | `F` | empty                                          | `{"result":…}`                 |
-//!
-//! At start the helper answers `{"ready":true}` once the model has loaded, or `{"error":…}` and
-//! exits. A request that fails, including a complete frame that is too large or malformed, is
-//! answered with `{"error":…}` and the helper keeps running; only a truncated frame ends it.
-
 use std::io::{self, Read};
 
 use serde::{Deserialize, Serialize};
 
-/// The largest payload accepted: far above a 100 ms chunk, far below anything harmful.
 pub const MAX_PAYLOAD: usize = 1 << 20;
-/// The longest answer line the core reads.
 pub const MAX_LINE: u64 = 1 << 20;
-/// The most phrases one grammar may hold, and the longest phrase.
 pub(crate) const MAX_PHRASES: usize = 4096;
 pub(crate) const MAX_PHRASE_CHARS: usize = 200;
 
@@ -35,7 +15,6 @@ pub enum Tag {
     Final = b'F',
 }
 
-/// `payload` framed as a `tag` request, or `None` when it is larger than the helper reads.
 pub fn frame(tag: Tag, payload: &[u8]) -> Option<Vec<u8>> {
     if payload.len() > MAX_PAYLOAD {
         return None;
@@ -53,7 +32,6 @@ pub enum Request {
     Grammar(Grammar),
     Audio(Vec<i16>),
     Final,
-    /// A complete frame that was refused; the stream is still aligned on the next frame.
     Invalid(&'static str),
 }
 
@@ -64,8 +42,6 @@ pub struct Grammar {
     pub grammar: Vec<String>,
 }
 
-/// The next request, or `None` when stdin closed between frames. An error means the stream broke
-/// mid-frame.
 pub fn read_request(input: &mut impl Read) -> io::Result<Option<Request>> {
     let mut tag = [0u8; 1];
     if input.read(&mut tag)? == 0 {
@@ -75,7 +51,6 @@ pub fn read_request(input: &mut impl Read) -> io::Result<Option<Request>> {
     input.read_exact(&mut length)?;
     let length = u32::from_le_bytes(length) as usize;
     if length > MAX_PAYLOAD {
-        // Skip the payload unread so the next frame is still found.
         let skipped = io::copy(&mut input.take(length as u64), &mut io::sink())?;
         if skipped < length as u64 {
             return Err(io::ErrorKind::UnexpectedEof.into());
@@ -123,21 +98,18 @@ fn parse(tag: u8, payload: &[u8]) -> Request {
     }
 }
 
-/// One recognized word with Vosk's confidence, from 0 to 1.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Word {
     pub word: String,
     pub conf: f64,
 }
 
-/// A finished utterance.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Recognized {
     pub text: String,
     pub words: Vec<Word>,
 }
 
-/// An answer line.
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Answer {
@@ -150,7 +122,6 @@ pub enum Answer {
 
 impl Answer {
     pub fn line(&self) -> String {
-        // Serializing these plain values cannot fail.
         let mut text = serde_json::to_string(self).unwrap_or_else(|_| "{}".into());
         text.push('\n');
         text
@@ -161,7 +132,6 @@ impl Answer {
     }
 }
 
-/// Vosk's answers, as far as KChess reads them: anything missing reads as empty.
 #[derive(Deserialize, Default)]
 struct Vosk {
     #[serde(default)]
@@ -181,18 +151,15 @@ struct VoskWord {
 }
 
 impl Vosk {
-    /// Vosk's JSON; an answer that is not one reads as empty.
     fn read(vosk: &str) -> Vosk {
         serde_json::from_str(vosk).unwrap_or_default()
     }
 }
 
-/// Vosk's partial result (`{"partial" : "e two"}`) as an answer.
 pub fn partial(vosk: &str) -> Answer {
     Answer::Partial(Vosk::read(vosk).partial)
 }
 
-/// Vosk's result (`{"result" : [{"conf":…,"word":…},…], "text" : …}`) as an answer.
 pub fn result(vosk: &str) -> Answer {
     let vosk = Vosk::read(vosk);
     let words = vosk
@@ -248,8 +215,6 @@ mod tests {
         assert!(super::frame(Tag::Audio, &vec![0; MAX_PAYLOAD + 1]).is_none());
     }
 
-    /// The answer for the longest phrase a grammar may hold, one word per letter, fits in the
-    /// line the core reads.
     #[test]
     fn the_longest_answer_fits_a_line() {
         let text = "a ".repeat(MAX_PHRASE_CHARS / 2);
@@ -353,7 +318,6 @@ mod tests {
                 Some(Request::Final)
             );
         }
-        // The largest payload is read; a frame cut short ends the stream.
         let largest = frame(b'A', &vec![0; MAX_PAYLOAD]);
         assert!(matches!(
             read_request(&mut largest.as_slice()),
@@ -420,7 +384,6 @@ mod tests {
             Request::Invalid("invalid grammar")
         );
 
-        // A phrase is measured in characters, not bytes.
         let longest = vec!["é".repeat(MAX_PHRASE_CHARS)];
         assert!(matches!(grammar("16000", &longest), Request::Grammar(_)));
     }
@@ -440,7 +403,6 @@ mod tests {
                 words: Vec::new(),
             })
         );
-        // A word without its text is dropped; one without a confidence counts as 0.
         assert_eq!(
             result(r#"{"result":[{"conf":0.5},{"word":"e"}],"text":"e"}"#),
             Answer::Result(Recognized {
@@ -456,7 +418,6 @@ mod tests {
     #[test]
     fn an_empty_input_is_the_end_of_the_stream() {
         assert!(matches!(read_request(&mut [].as_slice()), Ok(None)));
-        // A tag with no length after it is a frame cut short.
         assert!(read_request(&mut b"F".as_slice()).is_err());
     }
 }
