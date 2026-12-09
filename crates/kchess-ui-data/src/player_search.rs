@@ -10,6 +10,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{FideQuery, Username};
 use kchess_contracts::types::{FidePlayer, GameSite, PlayerSuggestion};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use kchess_ui_app::log::ResultExt as _;
@@ -604,7 +605,7 @@ fn name_list<V: 'static>(
             let heading = label.map(|label| {
                 h_flex()
                     .h(px(24.))
-                    .px(px(8.))
+                    .px(space::S)
                     .justify_between()
                     .text_size(font::CAPTION)
                     .font_weight(FontWeight::MEDIUM)
@@ -622,7 +623,7 @@ fn name_list<V: 'static>(
                 })
                 .collect();
             v_flex()
-                .py(px(2.))
+                .py(space::XXS)
                 .when(number > 0, |section| {
                     section.border_t_1().border_color(palette.border)
                 })
@@ -641,11 +642,11 @@ fn name_list<V: 'static>(
             .top(relative(1.))
             .left_0()
             .right_0()
-            .mt(px(4.))
+            .mt(space::XS)
             .max_h(px(336.))
             .overflow_y_scroll()
             .occlude()
-            .p(px(4.))
+            .p(space::XS)
             .rounded(radii::BOX)
             .border_1()
             .border_color(palette.border_accented)
@@ -697,8 +698,8 @@ fn name_row<V: 'static>(
         })
         .aria_selected(selected)
         .h(px(32.))
-        .px(px(8.))
-        .gap(px(8.))
+        .px(space::S)
+        .gap(space::S)
         .rounded(radii::BOX)
         .text_size(font::BODY)
         .cursor_pointer()
@@ -737,7 +738,7 @@ fn name_row<V: 'static>(
             h_flex()
                 .flex_1()
                 .min_w_0()
-                .gap(px(4.))
+                .gap(space::XS)
                 .children(row.title.map(|title| {
                     div()
                         .flex_none()
@@ -786,7 +787,7 @@ pub fn centred_search(search: impl IntoElement, before: Option<AnyElement>) -> D
     use gpui_kit::component::h_flex;
     h_flex()
         .w_full()
-        .gap(px(12.))
+        .gap(space::M)
         .child(div().flex_1().min_w_0().children(before))
         // A name is at most 30 characters: the field stops at 480px.
         .child(

@@ -2,6 +2,7 @@
 //! circles and badges, the editor's tools, and the board's events.
 
 use super::*;
+use kchess_ui::space;
 
 /// The checkmated king's "#" badge, Lichess's red.
 const MATE_BADGE: u32 = 0xdf5353;
@@ -326,7 +327,7 @@ pub fn preview_tip(
         let board = cx
             .new(|_| ChessBoard::new(BoardState::preview(&fen, variant, orientation, Some(&uci))));
         gpui_kit::component::tooltip::Tooltip::element(move |_, _| {
-            div().w(PREVIEW_TIP).py(px(6.)).child(board.clone())
+            div().w(PREVIEW_TIP).py(space::S_NUDGE).child(board.clone())
         })
         .build(window, cx)
     }

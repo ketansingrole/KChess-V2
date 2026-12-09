@@ -7,6 +7,7 @@ use kchess_contracts::calls;
 use kchess_contracts::types::{
     AnalysisRequest, AnalysisUpdate, BroadcastGame, EngineLine, GameResult,
 };
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -466,7 +467,7 @@ impl WatchPage {
     ) -> Div {
         let error = self.broadcasts.engine.engine.error.is_some();
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 Switch::new("broadcast-engine")
                     .large()
@@ -539,7 +540,7 @@ impl WatchPage {
         v_flex()
             .id("broadcast-engine")
             .flex_none()
-            .gap(px(8.))
+            .gap(space::S)
             .aria_label("Broadcast engine analysis")
             .child(head)
             .when(error && active, |panel| {
@@ -618,8 +619,8 @@ fn engine_settings(
         .content(move |_, _, cx| {
             v_flex()
                 .w(px(240.))
-                .gap(px(12.))
-                .p(px(4.))
+                .gap(space::M)
+                .p(space::XS)
                 .child(
                     h_flex()
                         .justify_between()

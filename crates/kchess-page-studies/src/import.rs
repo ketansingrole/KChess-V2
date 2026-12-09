@@ -1,6 +1,7 @@
 //! `Import a study`: its dialog, and the chapters and name read from the PGN pasted in it.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// Why an import was refused.
@@ -186,7 +187,7 @@ impl Render for ImportStudy {
         let palette = *cx.global::<Palette>();
         let empty = self.text.read(cx).value().trim().is_empty();
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(
                 div()
                     .text_size(font::LARGE)

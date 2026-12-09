@@ -8,6 +8,7 @@ use kchess_contracts::types::{Crosstable, Named, TvPastGame, WatchFrame, WatchPh
 use kchess_domain::perf::Speed;
 use kchess_domain::training::clock::format_clock;
 use kchess_domain::variant::{Setup, Variant};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 use std::collections::BTreeMap;
@@ -483,7 +484,7 @@ impl Live {
                 let line = |side: Color, slot: usize| {
                     h_flex()
                         .justify_between()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .text_size(font::SMALL)
                         .child(
                             kchess_ui_data::player_search::player_link(
@@ -531,9 +532,9 @@ impl Live {
             .collect();
         Some(
             v_flex()
-                .gap(px(12.))
+                .gap(space::M)
                 .child(widgets::heading("Previously on this channel", palette))
-                .child(h_flex().flex_wrap().gap(px(14.)).children(cells))
+                .child(h_flex().flex_wrap().gap(space::M).children(cells))
                 .into_any_element(),
         )
     }
@@ -585,7 +586,7 @@ impl WatchPage {
             None
         };
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .min_h(px(28.))
             .child(
                 banner_icon
@@ -642,7 +643,7 @@ impl WatchPage {
                 )
                 .id("watch-moves-error")
                 .test_support()
-                .px(px(8.))
+                .px(space::S)
                 .into_any_element()
             })
     }
@@ -805,7 +806,7 @@ impl WatchPage {
             let name = player.name.clone();
             let shown = label(player);
             let identity = h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(widgets::avatar(
                     icon("user"),
                     if color == Color::White {
@@ -1022,7 +1023,7 @@ fn behind_hint(behind: u32, palette: &Palette) -> Option<AnyElement> {
         widgets::hint(text, palette)
             .id("watch-moves-behind")
             .test_support()
-            .px(px(8.))
+            .px(space::S)
             .into_any_element(),
     )
 }
@@ -1097,13 +1098,13 @@ fn h2h_row(
             points(row.all_time),
         ))
         .h(px(28.))
-        .gap(px(6.))
+        .gap(space::S_NUDGE)
         .child(
             h_flex()
                 .flex_1()
                 .min_w_0()
-                .gap(px(4.))
-                .px(px(10.))
+                .gap(space::XS)
+                .px(space::M_NUDGE)
                 .children(row.title.clone().map(|title| {
                     div()
                         .flex_none()
@@ -1136,7 +1137,7 @@ fn h2h_row(
             div()
                 .id(("watch-h2h-all", index))
                 .w(px(48.))
-                .pr(px(10.))
+                .pr(space::M_NUDGE)
                 .text_right()
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(lead(row.all_time, other.all_time))
@@ -1198,7 +1199,7 @@ fn live_actions(frame: &WatchFrame, palette: &Palette, cx: &Context<WatchPage>) 
                 .into(),
         ],
     )
-    .pt(px(14.))
+    .pt(space::M)
     .border_t_1()
     .border_color(palette.border)
 }

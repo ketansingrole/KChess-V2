@@ -10,6 +10,7 @@ use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{IndexPath, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::space;
 use shakmaty::Color;
 
 use crate::board::{BoardState, ChessBoard};
@@ -375,7 +376,7 @@ impl GameOptions {
     /// The clock and the side you play.
     fn render_clock_side(&self, palette: &Palette) -> AnyElement {
         h_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(
                 widgets::field(
                     "Clock",
@@ -570,7 +571,7 @@ impl Render for GameOptions {
             .variant_text(cx)
             .map(|variant| variant.hint().to_string());
         v_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .child(self.render_start(selected, &palette, cx))
             .when(self.start == Start::Chess960, |form| {
                 form.child(new_game::chess960_field(

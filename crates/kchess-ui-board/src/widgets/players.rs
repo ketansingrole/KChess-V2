@@ -1,9 +1,12 @@
 //! The player line above and below a board: names, avatars, clocks and material.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
+
+const CAPTURED_OVERLAP: Pixels = px(5.);
 
 /// What the move box's row under a board takes in the board's column: the gap and its line.
 pub const MOVE_BOX_ROW: Pixels = px(8. + 36.);
@@ -79,8 +82,8 @@ pub fn clock(text: SharedString, active: bool, palette: &Palette) -> Div {
     let low = low_time(&text);
     div()
         .min_w(px(72.))
-        .px(px(8.))
-        .py(px(4.))
+        .px(space::S)
+        .py(space::XS)
         .rounded(radii::BOX)
         // Centred in its 72px: a short time ("5:00") right-aligned left a gap on its left. Its
         // tabular digits keep it still as it counts down.
@@ -110,11 +113,11 @@ pub fn player_line(
     h_flex()
         .h(PLAYER_LINE)
         .flex_none()
-        .gap(px(12.))
+        .gap(space::M)
         .justify_between()
         .text_size(font::LARGE)
         .font_weight(FontWeight::MEDIUM)
-        .child(h_flex().min_w_0().gap(px(8.)).child(identity))
+        .child(h_flex().min_w_0().gap(space::S).child(identity))
         .child(div().flex_1().min_w_0().children(middle))
         .children(aside)
 }
@@ -138,7 +141,7 @@ pub fn material(fen: &str, white: bool, set: &str, palette: &Palette) -> Option<
     Some(
         h_flex()
             .flex_none()
-            .gap(px(4.))
+            .gap(space::XS)
             .text_size(font::SMALL)
             .font_weight(FontWeight::MEDIUM)
             .text_color(palette.toned)
@@ -149,7 +152,7 @@ pub fn material(fen: &str, white: bool, set: &str, palette: &Palette) -> Option<
                         .path(path.clone())
                         .size(px(16.))
                         .text_color(palette.toned)
-                        .when(n > 0, |piece| piece.ml(px(-5.)))
+                        .when(n > 0, |piece| piece.ml(-CAPTURED_OVERLAP))
                 }))
             }))
             .when(lead > 0., |row| row.child(format!("+{lead}")))

@@ -1,6 +1,7 @@
 //! Choice and study cards.
 
 use super::*;
+use crate::space;
 use crate::theme::font;
 use crate::theme::icon_size;
 
@@ -154,12 +155,12 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
         .child(
             v_flex()
                 .flex_1()
-                .p(px(12.))
-                .gap(px(8.))
+                .p(space::M)
+                .gap(space::S)
                 .child(
                     h_flex()
                         .items_start()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .child(
                             div()
                                 .id(SharedString::from(format!("card-name-{}", card.id)))
@@ -182,8 +183,8 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
                         )
                         .children(card.menu),
                 )
-                .child(v_flex().gap(px(8.)).children(details))
-                .child(div().mt_auto().pt(px(4.)).child(card.action)),
+                .child(v_flex().gap(space::S).children(details))
+                .child(div().mt_auto().pt(space::XS).child(card.action)),
         )
         .into_any_element()
 }
@@ -208,7 +209,7 @@ pub fn add_card(
         .min_h(px(160.))
         .items_center()
         .justify_center()
-        .gap(px(8.))
+        .gap(space::S)
         .rounded(radii::BOX)
         .border_1()
         .border_dashed()

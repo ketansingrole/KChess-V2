@@ -1,6 +1,7 @@
 //! Opening dialogs and alert dialogs the way every page does, and their row of buttons.
 
 use super::*;
+use crate::space;
 use crate::theme::font;
 
 /// How a dialog appears: at once when a key opened it (a shortcut, Enter on a focused button, a
@@ -117,7 +118,7 @@ pub fn dialog_footer(
     h_flex()
         .w_full()
         .items_center()
-        .gap(px(8.))
+        .gap(space::S)
         .children(leading)
         .child(div().flex_1().min_w_0().children(error.map(|(id, error)| {
             div()

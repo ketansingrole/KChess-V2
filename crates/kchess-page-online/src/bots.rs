@@ -6,6 +6,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::OnlineBot;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use kchess_ui_app::loading::Loading;
@@ -63,7 +64,7 @@ impl OnlinePage {
         let bots = &self.bots;
         let shown = if bots.all { bots.list.len() } else { SHOWN };
         let mut card = widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::heading("Bots", palette));
         if let Some(error) = bots.loading.error().cloned() {
             return card.child(widgets::retry_line(
@@ -85,8 +86,8 @@ impl OnlinePage {
             let name = bot.username.clone();
             card = card.child(
                 h_flex()
-                    .gap(px(8.))
-                    .py(px(6.))
+                    .gap(space::S)
+                    .py(space::S_NUDGE)
                     .border_t_1()
                     .border_color(palette.border)
                     .text_size(font::BODY)
@@ -95,13 +96,16 @@ impl OnlinePage {
                         v_flex()
                             .flex_1()
                             .min_w_0()
-                            .child(h_flex().gap(px(4.)).font_weight(FontWeight::MEDIUM).child(
-                                player_link(
-                                    ("online-bot", index),
-                                    bot.username.clone(),
-                                    palette.primary,
-                                ),
-                            ))
+                            .child(
+                                h_flex()
+                                    .gap(space::XS)
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(player_link(
+                                        ("online-bot", index),
+                                        bot.username.clone(),
+                                        palette.primary,
+                                    )),
+                            )
                             .child(widgets::caption(ratings(bot), palette)),
                     )
                     .child(

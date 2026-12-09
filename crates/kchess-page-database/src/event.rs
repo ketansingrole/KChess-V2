@@ -10,6 +10,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, GameDbGameId};
 use kchess_contracts::types::{GameDbEventPlayer, GameDbEventReport, GameDbEventResult};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use crate::DatabasePage;
@@ -198,9 +199,9 @@ impl EventTable {
             .aria_label(label)
             .w(PLACE + NAME)
             .flex_none()
-            .gap(px(4.))
-            .px(px(4.))
-            .py(px(4.))
+            .gap(space::XS)
+            .px(space::XS)
+            .py(space::XS)
             .rounded(radii::BOX)
             .cursor_pointer()
             .pressable(palette)
@@ -229,7 +230,7 @@ impl EventTable {
         let number = |text: SharedString| div().w(NUMBER).flex_none().text_right().child(text);
         let header = h_flex()
             .gap(GAP)
-            .px(px(4.))
+            .px(space::XS)
             .text_color(muted)
             .child(div().w(PLACE + NAME).flex_none().child("Player"))
             .child(number(SharedString::new_static("Rating")))
@@ -283,7 +284,7 @@ impl EventTable {
                 .child(number(optional(player.performance)).text_color(muted))
         });
         v_flex()
-            .gap(px(2.))
+            .gap(space::XXS)
             .text_size(font::SMALL)
             .child(header)
             .children(rows)
@@ -339,7 +340,7 @@ impl EventTable {
                     .role(Role::Button)
                     .keyboard_focus(palette.primary)
                     .aria_label(label)
-                    .px(px(3.))
+                    .px(space::XXS)
                     .rounded(radii::BOX)
                     .cursor_pointer()
                     .pressable(palette)
@@ -363,11 +364,11 @@ impl Render for EventTable {
                     .into_any_element(),
                 None => widgets::loading("Reading the event…", &palette).into_any_element(),
             };
-            return v_flex().gap(px(12.)).child(body);
+            return v_flex().gap(space::M).child(body);
         };
         let summary = summary(&report);
         v_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .child(
                 div()
                     .id("event-summary")
@@ -382,7 +383,7 @@ impl Render for EventTable {
                     v_flex().id("event-tables").max_h(px(560.)),
                     &self.list_scroll,
                 )
-                .gap(px(16.))
+                .gap(space::L)
                 .child(self.table(&report, cx, &palette)),
             )
     }

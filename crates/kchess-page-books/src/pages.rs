@@ -1,6 +1,7 @@
 //! The book open: opened, its pages drawn as they scroll near and let go as they leave, its
 //! diagrams outlined on them, and its toolbar and pager.
 
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::path::PathBuf;
 
@@ -327,8 +328,8 @@ impl BooksPage {
         h_flex()
             .h(TOOLBAR)
             .flex_none()
-            .px(px(12.))
-            .gap(px(8.))
+            .px(space::M)
+            .gap(space::S)
             .border_b_1()
             .border_color(palette.border)
             // Back to the shelf, which opens another book from its last card.
@@ -366,8 +367,8 @@ impl BooksPage {
                     .id("books-pager")
                     .test_support()
                     .occlude()
-                    .gap(px(4.))
-                    .p(px(4.))
+                    .gap(space::XS)
+                    .p(space::XS)
                     .rounded(radii::BOX)
                     .border_1()
                     .border_color(palette.border)
@@ -388,7 +389,7 @@ impl BooksPage {
                     )
                     .child(
                         div()
-                            .px(px(4.))
+                            .px(space::XS)
                             .text_size(font::BODY)
                             .text_color(palette.text_muted)
                             .child(format!("Page {} of {count}", self.page + 1)),

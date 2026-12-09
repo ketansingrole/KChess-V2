@@ -6,6 +6,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use super::SettingsPage;
@@ -149,10 +150,10 @@ impl SettingsPage {
         };
         let launcher = access != Access::Granted && self.mic.from_terminal;
         v_flex()
-            .gap(px(4.))
+            .gap(space::XS)
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         div()
                             .text_size(font::LARGE)
@@ -177,7 +178,7 @@ impl SettingsPage {
         // Wraps: "Allow microphone" beside "Privacy settings" ran past a 640 px window's side.
         h_flex()
             .flex_wrap()
-            .gap(px(8.))
+            .gap(space::S)
             .when(access == Access::NotDetermined, |row| {
                 row.child(
                     Button::new("voice-allow")
@@ -227,7 +228,7 @@ impl SettingsPage {
             div()
                 .w(px(192.))
                 .h(px(6.))
-                .mt(px(6.))
+                .mt(space::S_NUDGE)
                 .rounded_full()
                 .bg(palette.accented)
                 .overflow_hidden()
@@ -252,7 +253,7 @@ impl SettingsPage {
             .row_with(
                 "Test your microphone",
                 v_flex()
-                    .gap(px(4.))
+                    .gap(space::XS)
                     .child(
                         div()
                             .text_size(font::LARGE)
@@ -290,7 +291,7 @@ impl SettingsPage {
             .switch("voice-history", settings, true, palette)
             .card(palette)
             .when_some(self.voice_history.clone(), |column, history| {
-                v_flex().gap(px(16.)).child(column).child(history)
+                v_flex().gap(space::L).child(column).child(history)
             })
     }
 }

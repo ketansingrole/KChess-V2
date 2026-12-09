@@ -1,6 +1,7 @@
 //! Rows of a settings section: a label, its hint and its control.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// A switch with its label beside it: the switch is a 24 px target (WCAG 2.5.8) named by the
@@ -14,7 +15,7 @@ pub fn labelled_switch(
 ) -> Div {
     let (switch, label) = switch_parts(id, label, checked, disabled, on_change);
     h_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .items_center()
         .child(switch)
         .child(label)
@@ -32,7 +33,7 @@ pub fn switch_row(
     let (switch, label) = switch_parts(id, label, checked, disabled, on_change);
     h_flex()
         .w_full()
-        .gap(px(12.))
+        .gap(space::M)
         .items_center()
         .justify_between()
         .child(label.flex_1())
@@ -88,7 +89,7 @@ pub fn view_toggles(cx: &App) -> impl IntoElement {
                 .accessibility_label(label)
         };
     h_flex()
-        .gap(px(2.))
+        .gap(space::XXS)
         .child(
             toggle(
                 "blindfold",
@@ -115,7 +116,7 @@ pub fn setting_info(
 ) -> Div {
     let title = title.into();
     v_flex()
-        .gap(px(4.))
+        .gap(space::XS)
         .min_w_0()
         .child(
             div()
@@ -144,7 +145,7 @@ pub fn setting_row(info: Div, control: impl IntoElement) -> Div {
     h_flex()
         .w_full()
         .justify_between()
-        .gap(px(24.))
+        .gap(space::XXL)
         .child(info.flex_1())
         .child(h_flex().flex_none().justify_end().child(control))
 }
@@ -154,7 +155,7 @@ pub fn resettable_row(info: Div, control: impl IntoElement, reset: Option<AnyEle
     setting_row(
         info,
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(control)
             .child(setting_reset(reset)),
     )
@@ -198,7 +199,7 @@ pub fn setting_field(control: impl IntoElement) -> Div {
 /// Setting rows one under another, with dividers between them.
 pub fn setting_list(rows: impl IntoIterator<Item = Div>, palette: &Palette) -> Div {
     v_flex().children(rows.into_iter().enumerate().map(|(index, row)| {
-        row.py(px(12.)).when(index > 0, |row| {
+        row.py(space::M).when(index > 0, |row| {
             row.border_t_1().border_color(palette.border)
         })
     }))
@@ -212,7 +213,7 @@ pub fn field(
     palette: &Palette,
 ) -> Div {
     v_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .child(
             div()
                 .text_size(font::LARGE)

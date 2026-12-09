@@ -3,6 +3,7 @@
 //! words, and the phrases that stood for another move.
 
 use kchess_contracts::calls;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use std::collections::HashMap;
@@ -339,11 +340,11 @@ impl VoiceHistory {
     fn history_header(&self, empty: bool, palette: &Palette, cx: &Context<Self>) -> Div {
         h_flex()
             .justify_between()
-            .gap(px(12.))
+            .gap(space::M)
             .child(widgets::heading("Voice history", palette))
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         Button::new("voice-history-refresh")
                             .ghost()
@@ -380,8 +381,8 @@ fn stat_tile(value: String, label: &'static str, palette: &Palette) -> Div {
     v_flex()
         .flex_1()
         .min_w(px(110.))
-        .px(px(12.))
-        .py(px(8.))
+        .px(space::M)
+        .py(space::S)
         .rounded(radii::BOX)
         .bg(palette.elevated)
         .child(
@@ -398,7 +399,7 @@ fn stat_tiles(entries: &[Entry], palette: &Palette) -> Div {
     let stats = stats(entries);
     h_flex()
         .flex_wrap()
-        .gap(px(8.))
+        .gap(space::S)
         .child(stat_tile(stats.phrases.to_string(), "phrases", palette))
         .child(stat_tile(format!("{}%", stats.rate), "understood", palette))
         .child(stat_tile(
@@ -420,17 +421,17 @@ fn weak_words_column(entries: &[Entry], palette: &Palette) -> Div {
     v_flex()
         .flex_1()
         .min_w(px(260.))
-        .gap(px(8.))
+        .gap(space::S)
         .child(subtitle("Least certain words", palette))
         .when(weak.is_empty(), |column| {
             column.child(widgets::caption("No word stands out yet", palette))
         })
         .children(weak.into_iter().map(|(word, count, conf)| {
             v_flex()
-                .gap(px(2.))
+                .gap(space::XXS)
                 .child(
                     h_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .text_size(font::BODY)
                         .child(
                             div()
@@ -471,14 +472,14 @@ fn heard_meant_column(entries: &[Entry], palette: &Palette) -> Div {
     v_flex()
         .flex_1()
         .min_w(px(260.))
-        .gap(px(8.))
+        .gap(space::S)
         .child(subtitle("Heard → meant", palette))
         .when(pairs.is_empty(), |column| {
             column.child(widgets::caption("No corrections yet", palette))
         })
         .children(pairs.into_iter().map(|(heard, meant, count)| {
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .text_size(font::BODY)
                 .child(
                     div()
@@ -511,8 +512,8 @@ fn column(width: f32) -> Div {
 fn history_row(cells: [AnyElement; 5], palette: &Palette) -> Div {
     let [at, heard, parsed, meant, result] = cells;
     h_flex()
-        .gap(px(12.))
-        .py(px(6.))
+        .gap(space::M)
+        .py(space::S_NUDGE)
         .border_b_1()
         .border_color(palette.border)
         .text_size(font::BODY)
@@ -545,7 +546,7 @@ fn entry_row(entry: &Entry, palette: &Palette) -> Div {
         [
             widgets::caption(when(entry.at), palette).into_any_element(),
             h_flex()
-                .gap(px(4.))
+                .gap(space::XS)
                 .flex_wrap()
                 .when(entry.retry_of.is_some(), |cell| {
                     cell.child(
@@ -585,7 +586,7 @@ impl Render for VoiceHistory {
         let palette = *cx.global::<Palette>();
         let empty = self.entries.is_empty();
         let header = self.history_header(empty, &palette, cx);
-        let mut card = widgets::card(&palette).gap(px(16.)).child(header);
+        let mut card = widgets::card(&palette).gap(space::L).child(header);
         if let Some(error) = self.loading.error() {
             return card.child(
                 div()
@@ -616,7 +617,7 @@ impl Render for VoiceHistory {
                 h_flex()
                     .flex_wrap()
                     .items_start()
-                    .gap(px(28.))
+                    .gap(space::XXXL)
                     .child(words)
                     .child(heard_meant),
             )

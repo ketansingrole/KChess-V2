@@ -1,6 +1,7 @@
 //! Writing to a player: the message dialog.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// The message dialog: a private message from the active account.
@@ -73,7 +74,7 @@ impl Render for MessageDialog {
         let palette = *cx.global::<Palette>();
         let empty = self.text.read(cx).value().trim().is_empty();
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(widgets::hint(
                 format!("Sent from @{} as a Lichess private message", self.account),
                 &palette,
@@ -95,7 +96,7 @@ impl Render for MessageDialog {
             .child(
                 h_flex()
                     .justify_end()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         Button::new("message-cancel")
                             .ghost()

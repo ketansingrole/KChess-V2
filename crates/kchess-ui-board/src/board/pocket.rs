@@ -6,6 +6,7 @@ use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use shakmaty::{Color, Piece, Role};
 
@@ -106,7 +107,7 @@ pub fn pocket(board: &Entity<ChessBoard>, color: Color, cx: &App) -> Option<AnyE
                         .absolute()
                         .right(px(-3.))
                         .bottom(px(-3.))
-                        .px(px(3.))
+                        .px(space::XXS)
                         .rounded(radii::BOX)
                         .bg(palette.text)
                         .text_color(palette.bg)
@@ -121,7 +122,7 @@ pub fn pocket(board: &Entity<ChessBoard>, color: Color, cx: &App) -> Option<AnyE
         h_flex()
             .id(SharedString::from(format!("pocket-{color:?}")))
             .flex_none()
-            .gap(px(2.))
+            .gap(space::XXS)
             .children(slots)
             .into_any_element(),
     )

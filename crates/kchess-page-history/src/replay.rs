@@ -8,6 +8,7 @@ use gpui_kit::component::h_flex;
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use kchess_domain::variant::Setup;
+use kchess_ui::space;
 use shakmaty::{Color, Position as _};
 
 use crate::widgets::{self, Side};
@@ -181,7 +182,7 @@ impl Render for GameReplay {
             |color: Color| {
                 widgets::player_line(
                     h_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .child(widgets::avatar(
                             icon("user"),
                             if color == Color::White {

@@ -257,6 +257,16 @@ impl<'ast> Visit<'ast> for Lints {
 
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
         self.button(call, false);
+        if SPACING.contains(&call.method.to_string().as_str())
+            && call.args.first().is_some_and(is_literal_px)
+        {
+            self.report(
+                call.method.span(),
+                "literal_spacing",
+                "a space written by hand: use the step of `kchess_ui::space` named for it, or a \
+                 constant worked out from what it lines up with",
+            );
+        }
         if is_update(call)
             && let Some(syn::Expr::Closure(closure)) = call.args.iter().nth(1)
         {
@@ -345,6 +355,34 @@ impl<'ast> Visit<'ast> for Lints {
     }
 }
 
+const SPACING: &[&str] = &[
+    "p", "px", "py", "pt", "pb", "pl", "pr", "m", "mx", "my", "mt", "mb", "ml", "mr", "gap",
+    "gap_x", "gap_y",
+];
+
+fn is_literal_px(expr: &syn::Expr) -> bool {
+    let is_number = |expr: &syn::Expr| match expr {
+        syn::Expr::Lit(_) => true,
+        syn::Expr::Unary(negative) => matches!(*negative.expr, syn::Expr::Lit(_)),
+        _ => false,
+    };
+    if let syn::Expr::Unary(negative) = expr {
+        return is_literal_px(&negative.expr);
+    }
+    let syn::Expr::Call(call) = expr else {
+        return false;
+    };
+    let syn::Expr::Path(function) = &*call.func else {
+        return false;
+    };
+    function
+        .path
+        .segments
+        .last()
+        .is_some_and(|last| last.ident == "px")
+        && call.args.first().is_some_and(is_number)
+}
+
 /// Whether the line before `line` of `lines` allows `lint` there.
 fn allowed(lines: &[&str], line: usize, lint: &str) -> bool {
     let marker = format!("gpui-lints: allow({lint})");
@@ -419,6 +457,29 @@ mod tests {
             .into_iter()
             .map(|finding| (finding.lint, finding.line))
             .collect()
+    }
+
+    #[test]
+    fn a_space_written_by_hand_is_refused_and_one_worked_out_is_not() {
+        let text = r#"
+fn row(picture: Pixels) -> Div {
+    div()
+        .p(px(14.))
+        .gap(kchess_ui::space::S)
+        .ml(px(-8.))
+        .mr(-px(3.))
+        .pl(picture + kchess_ui::space::S)
+        .w(px(120.))
+}
+"#;
+        assert_eq!(
+            lints_of(text),
+            [
+                ("literal_spacing", 4),
+                ("literal_spacing", 6),
+                ("literal_spacing", 7)
+            ]
+        );
     }
 
     #[test]

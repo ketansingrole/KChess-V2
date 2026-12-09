@@ -2,6 +2,7 @@
 
 use super::*;
 use kchess_contracts::types::FEATURED_CHANNEL;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -14,7 +15,7 @@ impl WatchPage {
         };
         let header = h_flex()
             .justify_between()
-            .px(px(8.))
+            .px(space::S)
             .child(widgets::heading("Channels", palette))
             .child(
                 Button::new("watch-channels-refresh")
@@ -39,7 +40,7 @@ impl WatchPage {
             .child(header)
             .children(failed.map(|error| {
                 div()
-                    .px(px(8.))
+                    .px(space::S)
                     .text_size(font::SMALL)
                     .text_color(palette.error)
                     .child(error)
@@ -47,7 +48,7 @@ impl WatchPage {
             .child(
                 v_flex()
                     .id("watch-channel-list")
-                    .gap(px(2.))
+                    .gap(space::XXS)
                     .overflow_y_scroll()
                     .children(
                         featured
@@ -90,7 +91,7 @@ impl WatchPage {
         let header = h_flex()
             .justify_between()
             .items_start()
-            .px(px(8.))
+            .px(space::S)
             .child(
                 v_flex()
                     .flex_1()
@@ -121,7 +122,7 @@ impl WatchPage {
             .child(header)
             .children(self.presence_error.clone().map(|error| {
                 div()
-                    .px(px(8.))
+                    .px(space::S)
                     .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(format!("Could not refresh followed players: {error}"))
@@ -130,7 +131,7 @@ impl WatchPage {
                 div()
                     .id("watch-following-error")
                     .test_support()
-                    .px(px(8.))
+                    .px(space::S)
                     .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error)
@@ -146,7 +147,7 @@ impl WatchPage {
                         div()
                             .id("watch-friends-none")
                             .test_support()
-                            .px(px(8.))
+                            .px(space::S)
                             .child(widgets::hint(
                                 "No followed player is playing right now",
                                 palette,
@@ -161,9 +162,9 @@ impl WatchPage {
 /// The list beside the watched board (channels, followed players).
 pub(super) fn list_card(palette: &Palette) -> Div {
     widgets::card(palette)
-        .px(px(12.))
-        .py(px(16.))
-        .gap(px(8.))
+        .px(space::M)
+        .py(space::L)
+        .gap(space::S)
         .w(px(240.))
         .flex_none()
 }
@@ -192,8 +193,8 @@ fn channel_row(
         .keyboard_focus(palette.primary)
         .aria_label(channel.label.clone())
         .aria_selected(chosen)
-        .gap(px(12.))
-        .p(px(8.))
+        .gap(space::M)
+        .p(space::S)
         .rounded(radii::BOX)
         .when(chosen, |row| {
             row.bg(crate::theme::tint(palette.primary, 14.))
