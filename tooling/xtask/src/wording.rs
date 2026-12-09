@@ -269,3 +269,202 @@ fn boilerplate_is_found_in_text_but_not_in_comments_or_tests() {
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].starts_with("apps/gpui/src/a.rs:2: "));
 }
+
+const PLAYER_TEXT_BEYOND_THE_APP: [&str; 10] = [
+    "crates/kchess-contracts/src",
+    "crates/kchess-domain/src",
+    "crates/kchess-core/src",
+    "crates/kchess-core-base/src",
+    "crates/kchess-core-chesscom/src",
+    "crates/kchess-core-engine/src",
+    "crates/kchess-core-gamedb/src",
+    "crates/kchess-core-lichess/src",
+    "crates/kchess-core-store/src",
+    "crates/kchess-core-voice/src",
+];
+
+const AMERICAN_SPELLINGS: [(&str, &str); 14] = [
+    ("color", "colour"),
+    ("colors", "colours"),
+    ("analyze", "analyse"),
+    ("analyzed", "analysed"),
+    ("analyzes", "analyses"),
+    ("analyzing", "analysing"),
+    ("recognize", "recognise"),
+    ("recognized", "recognised"),
+    ("favorite", "favourite"),
+    ("behavior", "behaviour"),
+    ("center", "centre"),
+    ("canceled", "cancelled"),
+    ("organize", "organise"),
+    ("organized", "organised"),
+];
+
+fn settings_section_labels(sections_rs: &str) -> Vec<String> {
+    sections_rs
+        .lines()
+        .filter_map(|line| {
+            let (_, after) = line.trim().split_once("=> (\"")?;
+            line.trim()
+                .starts_with("Section::")
+                .then(|| after.split('"').next().unwrap_or_default().to_string())
+        })
+        .collect()
+}
+
+fn reads_as_prose(literal: &str) -> bool {
+    let mut chars = literal.chars();
+    matches!(
+        (chars.next(), chars.next()),
+        (Some(first), Some(second)) if first.is_uppercase() && second.is_lowercase()
+    ) && literal.contains(' ')
+}
+
+fn without_placeholders(literal: &str) -> String {
+    let mut depth = 0usize;
+    literal
+        .chars()
+        .filter(|c| match c {
+            '{' => {
+                depth += 1;
+                false
+            }
+            '}' => {
+                depth = depth.saturating_sub(1);
+                false
+            }
+            _ => depth == 0,
+        })
+        .collect()
+}
+
+fn inconsistent_wording(files: &[(String, String)], sections: &[String]) -> Vec<String> {
+    let mut found = Vec::new();
+    for (path, text) in files {
+        if crate::boundaries::is_test_file(path) {
+            continue;
+        }
+        for (index, line) in crate::boundaries::shipped(text).lines().enumerate() {
+            let at = format!("{path}:{}", index + 1);
+            for literal in literals(line) {
+                if literal.contains('\u{2019}') {
+                    found.push(format!(
+                        "{at}: a curly apostrophe: KChess writes the straight one (')"
+                    ));
+                }
+                if literal.contains("ouldn't") {
+                    found.push(format!(
+                        "{at}: \"Couldn't\": KChess writes \"Could not\", as its other messages do"
+                    ));
+                }
+                if literal.contains("Settings \u{2192}") || literal.contains("Settings >") {
+                    found.push(format!(
+                        "{at}: a path in Settings is written with \u{203a}: \"Settings \u{203a} Accounts\""
+                    ));
+                }
+                for (_, path_rest) in literal
+                    .match_indices("Settings \u{203a} ")
+                    .map(|(start, _)| (start, &literal[start + "Settings \u{203a} ".len()..]))
+                {
+                    if !path_rest.starts_with('{')
+                        && !sections
+                            .iter()
+                            .any(|label| path_rest.starts_with(label.as_str()))
+                    {
+                        found.push(format!(
+                            "{at}: \"Settings \u{203a} {path_rest}\" names no section of Settings; \
+                             use one of {sections:?}"
+                        ));
+                    }
+                }
+                if literal.contains("Avg.") {
+                    found.push(format!("{at}: \"Avg.\": spell out \"Average\""));
+                }
+                if reads_as_prose(literal) && !line.contains("#[doc") {
+                    for word in without_placeholders(literal)
+                        .split(|c: char| !c.is_ascii_alphabetic())
+                        .map(str::to_ascii_lowercase)
+                    {
+                        if let Some((american, british)) = AMERICAN_SPELLINGS
+                            .iter()
+                            .find(|(american, _)| *american == word)
+                        {
+                            found.push(format!(
+                                "{at}: \"{american}\": KChess spells it the British way, \"{british}\""
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    found
+}
+
+fn sections_rs() -> String {
+    std::fs::read_to_string(root().join("crates/kchess-ui-nav/src/sections.rs"))
+        .expect("Settings' sections")
+}
+
+#[test]
+fn the_app_writes_one_way() {
+    let mut files = Vec::new();
+    for dir in APP_SOURCES.iter().chain(&PLAYER_TEXT_BEYOND_THE_APP) {
+        sources_under(&root(), dir, &mut files).expect("the sources");
+    }
+    let found = inconsistent_wording(&files, &settings_section_labels(&sections_rs()));
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+#[test]
+fn settings_sections_are_read_from_their_labels() {
+    let labels = settings_section_labels(&sections_rs());
+    assert!(labels.contains(&"Chess engine".to_string()), "{labels:?}");
+    assert!(labels.contains(&"Accounts".to_string()), "{labels:?}");
+}
+
+#[test]
+fn inconsistent_wording_is_found_in_text_but_not_in_tests() {
+    let sections = vec!["Accounts".to_string(), "Chess engine".to_string()];
+    let file = |text: &str| {
+        (
+            "crates/kchess-page-a/src/a.rs".to_string(),
+            text.to_string(),
+        )
+    };
+    let lines = [
+        "let a = \"Voice input isn\u{2019}t ready.\";",
+        "let a = \"Couldn't reach Lichess.\";",
+        "let a = \"Reconnect in Settings \u{2192} Accounts.\";",
+        "let a = \"Reconnect in Settings \u{203a} My accounts.\";",
+        "let a = \"Avg. accuracy\";",
+        "let a = \"Edit its colors here.\";",
+    ];
+    for line in lines {
+        assert_eq!(
+            inconsistent_wording(&[file(line)], &sections).len(),
+            1,
+            "{line}"
+        );
+    }
+    let fine = [
+        "let a = \"Reconnect in Settings \u{203a} Accounts.\";",
+        "let a = \"Could not reach Lichess.\";",
+        "let a = json!({ \"color\": color });",
+        "let a = \"SELECT color FROM games\";",
+        "let a = \"Edit its colours here.\";",
+        "let a = format!(\"Find the move for {color}\");",
+    ];
+    for line in fine {
+        assert_eq!(
+            inconsistent_wording(&[file(line)], &sections),
+            Vec::<String>::new(),
+            "{line}"
+        );
+    }
+    let test = (
+        "crates/kchess-page-a/src/tests/a.rs".to_string(),
+        lines[1].to_string(),
+    );
+    assert!(inconsistent_wording(&[test], &sections).is_empty());
+}
