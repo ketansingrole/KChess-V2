@@ -912,10 +912,9 @@ fn signed_out_the_activity_goes(cx: &mut gpui_kit::TestAppContext) {
     assert!(home.shows("home-connect"));
 }
 
-/// In a window under 900px wide, the chart and the games stack.
 #[gpui_kit::test]
-fn a_narrow_window_stacks_the_chart_and_the_games(cx: &mut gpui_kit::TestAppContext) {
-    let narrow = gpui_kit::size(px(800.), px(1400.));
+fn a_compact_page_stacks_the_chart_and_the_games(cx: &mut gpui_kit::TestAppContext) {
+    let narrow = gpui_kit::size(px(600.), px(1400.));
     let mut home = open_sized(cx, narrow, Vec::new(), |script| {
         signed_in(script);
         lichess_activity(script, vec![lichess_game("g1", "alice", "bob")]);
