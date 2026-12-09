@@ -532,6 +532,7 @@ impl SettingsPage {
                     .small()
                     .icon(icon("trash-2"))
                     .accessibility_label("Delete Stockfish")
+                    .tooltip("Delete Stockfish")
                     .disabled(busy)
                     .on_click(
                         cx.listener(|this, _, window, cx| this.ask_delete_engine(window, cx)),

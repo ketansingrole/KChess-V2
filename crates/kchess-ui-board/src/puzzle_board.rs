@@ -273,8 +273,8 @@ impl PuzzleBoard {
         self.on_board.is_some() && self.status().is_over()
     }
 
-    /// Once the puzzle is over, step through its moves as on any board: `left`, `right`, `home` or
-    /// `end`. Whether the key was taken.
+    /// Once the puzzle is over, step through its moves as on any board: `left`, `right`, `up` or
+    /// `home`, `down` or `end`. Whether the key was taken.
     pub fn step(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
         if !self.over() || self.seen.len() < 2 {
             return false;
@@ -284,8 +284,8 @@ impl PuzzleBoard {
         let next = match key {
             "left" => current.saturating_sub(1),
             "right" => (current + 1).min(last),
-            "home" => 0,
-            "end" => last,
+            "up" | "home" => 0,
+            "down" | "end" => last,
             _ => return false,
         };
         self.viewing = (next < last).then_some(next);

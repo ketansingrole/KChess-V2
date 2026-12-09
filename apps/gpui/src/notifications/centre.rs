@@ -193,7 +193,17 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
             header.child(
                 crate::widgets::text_button("notifications-clear")
                     .label("Clear all")
-                    .on_click(|_, _, cx| clear(None, cx)),
+                    // Every notification goes for good, so it asks first.
+                    .on_click(|_, window, cx| {
+                        crate::widgets::confirm_danger(
+                            window,
+                            cx,
+                            "Clear all notifications?",
+                            "They cannot be brought back",
+                            "Clear all",
+                            |_, cx| clear(None, cx),
+                        )
+                    }),
             )
         });
     let mut list = v_flex()

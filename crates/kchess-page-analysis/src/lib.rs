@@ -74,6 +74,7 @@ pub enum AnalysisKey {
     Comment,
     Explorer,
     Delete,
+    NextError,
 }
 
 /// The analysis board's own keys, which the shortcuts list shows.
@@ -113,6 +114,12 @@ pub const KEYS: &[PageKey<AnalysisKey>] = &[
         keys: &["delete", "backspace"],
         shown: "Delete",
         does: "Delete from the move shown",
+    },
+    PageKey {
+        action: AnalysisKey::NextError,
+        keys: &["n"],
+        shown: "N",
+        does: "Next inaccuracy, mistake or blunder in the review (⇧N: previous)",
     },
 ];
 

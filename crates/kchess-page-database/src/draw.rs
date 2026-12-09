@@ -132,6 +132,7 @@ impl DatabasePage {
                     .small()
                     .icon(icon("ellipsis"))
                     .accessibility_label(format!("Actions for {label}"))
+                    .tooltip("Actions")
                     // Aligned to the button's end, so it stays in the window.
                     .dropdown_menu_with_anchor(Anchor::TopRight, move |popup, _, _| {
                         menu.build(popup)
@@ -351,9 +352,9 @@ impl DatabasePage {
                         Button::new("database-empty-clear")
                             .outline()
                             .label("Clear filters")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.clear_filters(window, cx)
-                            })),
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.clear_filters(window, cx)),
+                            ),
                     )
                 })
                 .into_any_element()
@@ -425,6 +426,7 @@ impl DatabasePage {
                         .small()
                         .icon(icon("x"))
                         .accessibility_label("Any position")
+                        .tooltip("Any position")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.position = None;
                             this.reload(cx);

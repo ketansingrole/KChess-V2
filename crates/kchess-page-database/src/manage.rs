@@ -203,6 +203,7 @@ fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl 
             .small()
             .icon(icon("pencil"))
             .accessibility_label(format!("Rename {}", info.name))
+            .tooltip("Rename")
             .on_click(move |_, window, cx| ask_rename(info.clone(), window, cx))
     });
     let delete = (!busy).then(|| {
@@ -212,6 +213,7 @@ fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl 
             .small()
             .icon(icon("trash-2"))
             .accessibility_label(format!("Delete {}", info.name))
+            .tooltip("Delete")
             .on_click(move |_, window, cx| ask_delete(info.clone(), window, cx))
     });
     h_flex()

@@ -1,5 +1,5 @@
 //! The app's menus and their shortcuts: on macOS
-//! the KChess menu (Services, Hide, Quit), then File, Edit, View and Window.
+//! the KChess menu (Services, Hide, Quit), then File, Edit, View, Go, Window and Help.
 
 use gpui_kit::component::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
 use gpui_kit::*;
@@ -31,7 +31,16 @@ mod actions {
             ShowWhatsNew,
             ToggleSidebar,
             ShowNotifications,
-            Find
+            Find,
+            GoToPage1,
+            GoToPage2,
+            GoToPage3,
+            GoToPage4,
+            GoToPage5,
+            GoToPage6,
+            GoToPage7,
+            GoToPage8,
+            GoToPage9
         ]
     );
 }
@@ -54,6 +63,29 @@ fn on_window(cx: &mut App, change: impl FnOnce(&mut Window, &mut App) + 'static)
             window.update(cx, |_, window, cx| change(window, cx)).ok();
         }
     });
+}
+
+/// The sidebar's first nine pages, in its order, as ⌘1…⌘9 (Ctrl elsewhere) reach them.
+pub(crate) fn numbered_pages() -> impl Iterator<Item = (crate::pages::Page, Box<dyn Action>)> {
+    let actions: [Box<dyn Action>; 9] = [
+        Box::new(GoToPage1),
+        Box::new(GoToPage2),
+        Box::new(GoToPage3),
+        Box::new(GoToPage4),
+        Box::new(GoToPage5),
+        Box::new(GoToPage6),
+        Box::new(GoToPage7),
+        Box::new(GoToPage8),
+        Box::new(GoToPage9),
+    ];
+    crate::pages::Page::in_sidebar().zip(actions)
+}
+
+/// Open the sidebar's `index`th page (from 0), after the key's dispatch.
+fn go_to_page(index: usize, cx: &mut App) {
+    if let Some((page, _)) = numbered_pages().nth(index) {
+        on_window(cx, move |window, cx| crate::shell::open(page, window, cx));
+    }
 }
 
 /// Interface size one step either way, or back to Auto; changed after the key's dispatch.
@@ -194,6 +226,18 @@ fn bind_keys(cx: &mut App) {
         bind("secondary-c", Copy, cx),
     ];
     cx.bind_keys(bindings);
+    // A page by its place in the sidebar, as a browser's tabs.
+    for (number, (_, action)) in (1..).zip(numbered_pages()) {
+        cx.bind_keys([KeyBinding::load(
+            &format!("secondary-{number}"),
+            action,
+            None,
+            false,
+            None,
+            cx,
+        )
+        .unwrap_or_else(|error| panic!("page {number}: {error:?}"))]);
+    }
     // Back and forward through the pages, as a browser takes them: ⌘[ and ⌘] on macOS, Alt
     // with an arrow elsewhere.
     cx.bind_keys(if cfg!(target_os = "macos") {
@@ -238,6 +282,15 @@ fn handle_actions(cx: &mut App) {
     cx.on_action(|_: &ShowNotifications, cx| {
         on_window(cx, crate::notifications::centre::toggle_panel)
     });
+    cx.on_action(|_: &GoToPage1, cx| go_to_page(0, cx));
+    cx.on_action(|_: &GoToPage2, cx| go_to_page(1, cx));
+    cx.on_action(|_: &GoToPage3, cx| go_to_page(2, cx));
+    cx.on_action(|_: &GoToPage4, cx| go_to_page(3, cx));
+    cx.on_action(|_: &GoToPage5, cx| go_to_page(4, cx));
+    cx.on_action(|_: &GoToPage6, cx| go_to_page(5, cx));
+    cx.on_action(|_: &GoToPage7, cx| go_to_page(6, cx));
+    cx.on_action(|_: &GoToPage8, cx| go_to_page(7, cx));
+    cx.on_action(|_: &GoToPage9, cx| go_to_page(8, cx));
     cx.on_action(|_: &GoBack, cx| go(-1, cx));
     cx.on_action(|_: &GoForward, cx| go(1, cx));
     cx.on_action(|_: &ZoomIn, cx| zoom(1, cx));
@@ -331,9 +384,6 @@ fn set_menus(cx: &mut App) {
             MenuItem::action("Toggle Sidebar", ToggleSidebar),
             MenuItem::action("Notifications", ShowNotifications),
             MenuItem::separator(),
-            MenuItem::action("Back", GoBack),
-            MenuItem::action("Forward", GoForward),
-            MenuItem::separator(),
             MenuItem::action("Actual Size", ActualSize),
             MenuItem::action("Zoom In", ZoomIn),
             MenuItem::action("Zoom Out", ZoomOut),
@@ -343,12 +393,29 @@ fn set_menus(cx: &mut App) {
             MenuItem::action("Flip Board", FlipBoard),
             MenuItem::action("Zen Mode", ToggleZen),
             MenuItem::action("Game Sounds", ToggleSound),
-            MenuItem::separator(),
-            MenuItem::action("Keyboard Shortcuts", ShowShortcuts),
         ]),
+        Menu::new("Go").items(
+            [
+                MenuItem::action("Back", GoBack),
+                MenuItem::action("Forward", GoForward),
+                MenuItem::separator(),
+            ]
+            .into_iter()
+            .chain(numbered_pages().map(|(page, action)| MenuItem::Action {
+                name: page.info().label.into(),
+                action,
+                os_action: None,
+                checked: false,
+                disabled: false,
+            })),
+        ),
         Menu::new("Window").items([
             MenuItem::action("Minimize", Minimize),
             MenuItem::action("Zoom", Zoom),
+        ]),
+        Menu::new("Help").items([
+            MenuItem::action("Keyboard Shortcuts", ShowShortcuts),
+            MenuItem::action("What's New", ShowWhatsNew),
         ]),
     ]);
 }

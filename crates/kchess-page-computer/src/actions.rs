@@ -133,6 +133,8 @@ impl ComputerPage {
         match action {
             Action::TakeBack if self.can_takeback() => self.takeback(cx),
             Action::TakeBack => {}
+            Action::Redo if self.game.can_redo() => self.redo(cx),
+            Action::Redo => {}
             Action::Resign if self.in_progress() => self.ask(Question::Resign, window, cx),
             Action::Resign => {}
             Action::NewGame => self.ask(Question::NewGame, window, cx),
@@ -157,6 +159,13 @@ impl ComputerPage {
     pub(crate) fn takeback(&mut self, cx: &mut Context<Self>) {
         let host = self.host();
         let effects = self.game.takeback(&host);
+        self.perform(Ok(effects), cx);
+        self.changed(cx);
+    }
+
+    fn redo(&mut self, cx: &mut Context<Self>) {
+        let host = self.host();
+        let effects = self.game.redo(&host);
         self.perform(Ok(effects), cx);
         self.changed(cx);
     }
@@ -288,6 +297,9 @@ impl kchess_ui_nav::page::PageAction for Action {
         use kchess_ui_nav::page::{ActionInfo, ActionRole};
         match self {
             Action::TakeBack => ActionInfo::new("computer:takeback", "Take back", "undo-2", "undo"),
+            Action::Redo => {
+                ActionInfo::new("computer:redo", "Redo moves", "redo-2", "again forward")
+            }
             Action::Resign => ActionInfo::new("computer:resign", "Resign", "flag", "give up"),
             Action::NewGame => {
                 ActionInfo::new("computer:new-game", "New game", "rotate-ccw", "restart")

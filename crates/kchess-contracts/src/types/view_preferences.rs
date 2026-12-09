@@ -118,6 +118,8 @@ view_preferences! {
     /// The release whose notes were last shown.
     whats_new_seen WhatsNewSeen: String = "kchess:whats-new-seen";
     window_state WindowState: WindowState = "kchess:window-state";
+    /// The page last open, by name (`Analysis`): the next start opens on it.
+    last_page LastPage: String = "kchess:last-page";
     online_account OnlineAccount: String = "kchess:online-account";
 
     // The opening explorer.
