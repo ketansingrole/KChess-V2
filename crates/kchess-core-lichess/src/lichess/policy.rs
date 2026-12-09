@@ -228,6 +228,7 @@ pub struct Policy {
     lookups: bool,
     now: Clock,
     accounting: Mutex<Accounting>,
+    wanted_scopes: super::oauth::scopes::WantedScopes,
 }
 
 /// A clock in milliseconds.
@@ -345,7 +346,12 @@ impl Policy {
             lookups,
             now,
             accounting: Mutex::new(Accounting::default()),
+            wanted_scopes: Default::default(),
         })
+    }
+
+    pub(crate) fn wanted_scopes(&self) -> &super::oauth::scopes::WantedScopes {
+        &self.wanted_scopes
     }
 
     pub(crate) fn timeout(&self) -> Duration {

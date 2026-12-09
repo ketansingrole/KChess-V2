@@ -1082,7 +1082,7 @@ fn environment() {
     static SET: OnceLock<()> = OnceLock::new();
     SET.get_or_init(|| {
         let engine = engine();
-        fake_lichess::grant_every_scope(&kchess_core_lichess::lichess::oauth::OAUTH_SCOPES);
+        fake_lichess::grant_every_scope(&kchess_core_lichess::lichess::oauth::every_scope());
         let lichess =
             kchess_host::env::var("KCHESS_E2E_LICHESS").unwrap_or_else(fake_lichess::base);
         set("KCHESS_CORE_MODE", "embedded");
