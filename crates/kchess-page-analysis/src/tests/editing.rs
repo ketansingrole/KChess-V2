@@ -176,3 +176,19 @@ fn the_copies_reach_the_clipboard(cx: &mut gpui_kit::TestAppContext) {
     let line = clipboard(&mut board);
     assert!(line.contains("Nc6") && !line.contains("c5"), "{line}");
 }
+
+#[gpui_kit::test]
+fn the_number_keys_mark_the_move_shown(cx: &mut gpui_kit::TestAppContext) {
+    let mut board = open(cx);
+    board.load(GAME);
+    board.on_page(|page, window, cx| window.focus(&page.focus, cx));
+    board.press("4");
+    board.press("right");
+    let at = board.read(|page| page.path.clone());
+    board.press("4");
+    assert_eq!(board.read(|page| page.glyph_of(&at)), Some(4));
+    board.press("1");
+    assert_eq!(board.read(|page| page.glyph_of(&at)), Some(1), "replaced");
+    board.press("1");
+    assert_eq!(board.read(|page| page.glyph_of(&at)), None, "unmarked");
+}

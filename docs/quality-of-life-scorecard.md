@@ -14,7 +14,7 @@ Home, History, Database, `kchess-ui`, `kchess-ui-nav`).
 | --- | --- | --- | --- |
 | Board interaction | 8.5 | 8.5 | 9.5 |
 | Moves and navigation | 8 | 9 | 9.5 |
-| Keyboard coverage | 7 | 8.5 | 9.5 |
+| Keyboard coverage | 7 | 9 | 9.5 |
 | Undo and recovery | 8 | 9 | 9.5 |
 | Remembering where you were | 7 | 9.5 | 9.5 |
 | Discoverability | 7.5 | 9.5 | 9.5 |
@@ -59,13 +59,12 @@ Largest gain first in each row.
 - Done: right-click a move in Computer, Over the board, Online or a replayed game to copy the
   position after it or analyse from there; Puzzles step with ↑ ↓ too.
 
-### Keyboard coverage (8.5)
+### Keyboard coverage (9)
 
 - Computer and Over the board: no key to switch sides; the editor has no keys for its tools.
-- Analysis: no keys for move glyphs.
 - Done: M turns game sounds off and on; Flip Board, Zen Mode and Game Sounds are in the View
   menu; ⌘1…⌘9 open the sidebar's pages; H, S and A on Puzzles; N and ⇧N step through the
-  review's inaccuracies, mistakes and blunders.
+  review's inaccuracies, mistakes and blunders; 1 … 6 mark the move shown ! ? !! ?? !? ?!.
 
 ### Undo and recovery (9)
 
