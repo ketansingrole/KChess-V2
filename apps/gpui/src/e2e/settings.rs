@@ -127,7 +127,7 @@ fn an_earlier_releases_window_and_interface_size_move_into_the_core(
 ) {
     use crate::interface_zoom::{Setting, setting};
     let mut app = Harness::start_with(cx, |profile| {
-        let state = json!({ "x": 0, "y": 0, "width": 1100, "height": 700 });
+        let state = json!({ "x": 0, "y": 0, "width": 1100, "height": 800 });
         std::fs::write(profile.join("window-state.json"), state.to_string())
             .expect("the window state");
         std::fs::write(profile.join("interface-zoom.json"), r#"{"zoom":125}"#)
@@ -135,14 +135,14 @@ fn an_earlier_releases_window_and_interface_size_move_into_the_core(
     });
     assert_eq!(app.cx.update(|cx| setting(cx)), Setting::Percent(125));
     let size = app.with_window(|window, _| window.bounds().size);
-    assert_eq!((size.width.as_f32(), size.height.as_f32()), (1100., 700.));
+    assert_eq!((size.width.as_f32(), size.height.as_f32()), (1100., 800.));
     app.wait_for_view_preference(ViewPreference::InterfaceZoom(Some(125)));
     app.wait_for_view_preference(ViewPreference::WindowState(Some(
         crate::window_state::WindowState {
             x: 0.,
             y: 0.,
             width: 1100.,
-            height: 700.,
+            height: 800.,
             maximized: false,
             full_screen: false,
         },
