@@ -188,6 +188,29 @@ pub enum Action {
     Rush(RushAction),
 }
 
+/// The puzzle board's own keys, which the shortcuts list shows; each runs its button, while it
+/// is there.
+pub const KEYS: &[kchess_ui_nav::page::PageKey<Action>] = &[
+    kchess_ui_nav::page::PageKey {
+        action: Action::Hint,
+        keys: &["h"],
+        shown: "H",
+        does: "Hint",
+    },
+    kchess_ui_nav::page::PageKey {
+        action: Action::Solution,
+        keys: &["s"],
+        shown: "S",
+        does: "Solution",
+    },
+    kchess_ui_nav::page::PageKey {
+        action: Action::Analyse,
+        keys: &["a"],
+        shown: "A",
+        does: "Analyse a finished puzzle",
+    },
+];
+
 pub struct PuzzlesPage {
     session: PuzzleSession,
     /// The puzzle key the board shows (`:key="puzzleKey"`): a new key starts the board afresh.
@@ -757,6 +780,17 @@ impl PuzzlesPage {
             return;
         }
         if !crate::board::page_has_keys(&self.focus, window, cx) {
+            return;
+        }
+        // Hint, Solution and Analyse, as their buttons, while they are there.
+        if let Some(action) = kchess_ui_nav::page::page_key(KEYS, &event.keystroke.key)
+            && self.actions(cx).contains(&action)
+        {
+            match action {
+                Action::Analyse => self.analyse(window, cx),
+                action => self.act(action, cx),
+            }
+            cx.stop_propagation();
             return;
         }
         // A finished puzzle's moves step back and forth, as a game's do.

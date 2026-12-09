@@ -62,7 +62,7 @@ pub use actions::*;
     reason = "GPUI builds an action from its JSON in a keymap (Action::build)"
 )]
 mod actions {
-    gpui_kit::actions!(kchess, [ToggleZen, FlipBoard]);
+    gpui_kit::actions!(kchess, [ToggleZen, FlipBoard, ToggleSound]);
 }
 
 /// "Flip board", with the key that turns the board.

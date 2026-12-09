@@ -267,6 +267,9 @@ pub struct ComputerGame {
     state: State,
     runtime: Runtime,
     board: Board,
+    /// The line a takeback left, which Redo plays back along while the game still follows it;
+    /// a new game forgets it.
+    taken_back: Vec<String>,
 }
 
 impl ComputerGame {
@@ -277,6 +280,7 @@ impl ComputerGame {
             state,
             runtime,
             board,
+            taken_back: Vec::new(),
         })
     }
 
@@ -292,6 +296,7 @@ impl ComputerGame {
             state,
             runtime: Runtime::start(host),
             board,
+            taken_back: Vec::new(),
         })
     }
 
@@ -675,6 +680,7 @@ impl ComputerGame {
         self.state.setup = setup;
         self.state.clock = clock;
         self.set_board(board);
+        self.taken_back.clear();
         self.state.ply = 0;
         self.state.resigned = false;
         self.state.flagged = None;
@@ -700,6 +706,9 @@ impl ComputerGame {
         self.cancel(&mut fx);
         self.state.resigned = false;
         self.state.flagged = None;
+        if !self.taken_back.starts_with(&self.state.moves) {
+            self.taken_back = self.state.moves.clone();
+        }
         // The last position before the latest move with the player to move, else the start.
         let kept = (1..self.state.moves.len())
             .rev()
@@ -709,6 +718,41 @@ impl ComputerGame {
         if let Ok(board) = Board::new(self.state.setup.clone(), moves) {
             self.set_board(board);
         }
+        self.state.ply = self.state.moves.len();
+        self.runtime.turn_started = host.now;
+        fx.push(Effect::ComputerTurn);
+        fx
+    }
+
+    /// Whether moves taken back can be played again: the game still follows the line they
+    /// were taken back from.
+    pub fn can_redo(&self) -> bool {
+        !self.runtime.disposed
+            && !self.over()
+            && self.taken_back.len() > self.state.moves.len()
+            && self.taken_back.starts_with(&self.state.moves)
+    }
+
+    /// Play the moves of the latest takeback again, up to the player's next turn; the clocks
+    /// stay as the takeback left them. The computer is asked again if it is its turn.
+    pub fn redo(&mut self, host: &Host) -> Vec<Effect> {
+        let mut fx = Vec::new();
+        if !self.can_redo() {
+            return fx;
+        }
+        let from = self.state.moves.len();
+        let Ok(line) = Board::new(self.state.setup.clone(), self.taken_back.clone()) else {
+            self.taken_back.clear();
+            return fx;
+        };
+        let to = (from + 1..self.taken_back.len())
+            .find(|&ply| line.turn_after(ply) == self.state.color)
+            .unwrap_or(self.taken_back.len());
+        let Ok(board) = Board::new(self.state.setup.clone(), self.taken_back[..to].to_vec()) else {
+            return fx;
+        };
+        self.cancel(&mut fx);
+        self.set_board(board);
         self.state.ply = self.state.moves.len();
         self.runtime.turn_started = host.now;
         fx.push(Effect::ComputerTurn);
@@ -1074,6 +1118,30 @@ mod tests {
             assert_eq!(game.moves(), kept, "{moves:?} as {color:?}");
             assert_eq!(game.ply(), kept.len());
         }
+    }
+
+    /// Redo plays a takeback's moves again, to the player's next turn each time, while the
+    /// game follows the line taken back; a new move leaves it.
+    #[test]
+    fn a_takeback_is_redone_along_its_line() {
+        let mut game = game_of(&["e2e4", "e7e5", "g1f3", "b8c6"], Color::White);
+        assert!(!game.can_redo());
+        game.takeback(&host(1.));
+        game.takeback(&host(2.));
+        assert_eq!(game.moves(), [] as [&str; 0]);
+        assert_eq!(
+            game.redo(&host(3.)),
+            [Effect::StopEngine, Effect::ComputerTurn]
+        );
+        assert_eq!(game.moves(), ["e2e4", "e7e5"]);
+        game.redo(&host(4.));
+        assert_eq!(game.moves(), ["e2e4", "e7e5", "g1f3", "b8c6"]);
+        assert!(!game.can_redo());
+        game.takeback(&host(5.));
+        assert!(game.can_redo());
+        game.play("d2d4", &host(6.));
+        assert!(!game.can_redo());
+        assert_eq!(game.redo(&host(7.)), []);
     }
 
     /// What the views read: the move shown, the level, the clock and whether it runs.

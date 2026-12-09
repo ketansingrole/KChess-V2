@@ -550,6 +550,7 @@ fn a_finished_game_offers_a_rematch(cx: &mut gpui_kit::TestAppContext) {
             LiveAction::Analyse,
             LiveAction::NewGame,
             LiveAction::Flip,
+            LiveAction::CopyPgn,
         ]
     );
     let mut offer = challenge("Rema0001", "in");

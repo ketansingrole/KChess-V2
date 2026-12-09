@@ -108,7 +108,7 @@ impl Render for Bell {
                     .small()
                     .icon(icon("bell"))
                     .accessibility_label(bell_label(unread))
-                    .tooltip("Notifications"),
+                    .tooltip_with_action("Notifications", &crate::menu::ShowNotifications, None),
             )
             .content(move |_, _, cx| panel(bell.clone(), cx));
         crate::shell::over_title_bar(div().relative().child(popover).when(unread > 0, |bell| {
@@ -193,7 +193,17 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
             header.child(
                 crate::widgets::text_button("notifications-clear")
                     .label("Clear all")
-                    .on_click(|_, _, cx| clear(None, cx)),
+                    // Every notification goes for good, so it asks first.
+                    .on_click(|_, window, cx| {
+                        crate::widgets::confirm_danger(
+                            window,
+                            cx,
+                            "Clear all notifications?",
+                            "They cannot be brought back",
+                            "Clear all",
+                            |_, cx| clear(None, cx),
+                        )
+                    }),
             )
         });
     let mut list = v_flex()

@@ -18688,6 +18688,25 @@
           "properties": {
             "key": {
               "type": "string",
+              "const": "kchess:last-page"
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "key",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
               "const": "kchess:online-account"
             },
             "value": {
@@ -20071,6 +20090,12 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "kchess:last-page": {
+          "type": [
+            "string",
+            "null"
           ]
         },
         "kchess:online-account": {
@@ -23095,6 +23120,12 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "kchess:last-page": {
+            "type": [
+              "string",
+              "null"
             ]
           },
           "kchess:online-account": {

@@ -15,6 +15,7 @@ use crate::assets::icon;
 use crate::pages::settings::Section;
 use crate::pages::{ActionRole, NavGroup, Page, PageCommand, Pages};
 use crate::part::Part;
+use crate::prefs::ViewPreference;
 use crate::settings::{SettingsChanged, SettingsEdited, SettingsHandle};
 use crate::theme::Palette;
 
@@ -413,6 +414,13 @@ fn window_title(page: Page) -> String {
     }
 }
 
+/// The page the person last had open, which a start opens on; Home when none was kept or it was
+/// Settings (an earlier release could not keep it).
+fn left_on(cx: &App) -> Option<Page> {
+    let name = crate::prefs::get(cx).last_page.as_deref()?;
+    Page::named(name).filter(|page| !matches!(page, Page::Dashboard | Page::Settings))
+}
+
 /// The pages made ahead, a moment after the window shows: making them is most of their first
 /// opening (reading their sessions, the board game's history places), and nothing they do
 /// before being shown reaches the engine or the network. Every other page's first opening is
@@ -563,7 +571,7 @@ impl Workspace {
             _subscriptions: subscriptions,
         };
         workspace.fit_window(window, cx);
-        if let Some(page) = Page::remembered() {
+        if let Some(page) = Page::remembered().or_else(|| left_on(cx)) {
             workspace.choose(page, window, cx);
         }
         // Once the window shows: the notes of an update just installed.
@@ -613,6 +621,10 @@ impl Workspace {
 
     fn choose(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         page.remember();
+        // Settings is a detour, not where the person was: the next start opens on the page under it.
+        if page != Page::Settings {
+            crate::prefs::keep(cx, ViewPreference::LastPage(Some(format!("{page:?}"))));
+        }
         let current = self.pages.current();
         if !self.navigating {
             self.history.visit(current, page);
