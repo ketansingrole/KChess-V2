@@ -75,6 +75,7 @@ pub enum AnalysisKey {
     Explorer,
     Delete,
     NextError,
+    Glyph,
 }
 
 /// The analysis board's own keys, which the shortcuts list shows.
@@ -120,6 +121,12 @@ pub const KEYS: &[PageKey<AnalysisKey>] = &[
         keys: &["n"],
         shown: "N",
         does: "Next inaccuracy, mistake or blunder in the review (⇧N: previous)",
+    },
+    PageKey {
+        action: AnalysisKey::Glyph,
+        keys: &["1", "2", "3", "4", "5", "6"],
+        shown: "1 … 6",
+        does: "Mark the move shown ! ? !! ?? !? ?! (again: unmark)",
     },
 ];
 

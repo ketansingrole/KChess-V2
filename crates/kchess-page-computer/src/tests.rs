@@ -289,6 +289,25 @@ fn resigning_asks_first_then_ends_the_game(cx: &mut gpui_kit::TestAppContext) {
     assert!(!computer.read(ComputerPage::takes_moves));
 }
 
+#[gpui_kit::test]
+fn s_switches_sides_once_asked(cx: &mut gpui_kit::TestAppContext) {
+    let mut computer = open(cx);
+    computer.play("e2e4");
+    computer.on_page(|page, window, cx| window.focus(&page.focus, cx));
+    computer.press("s");
+    computer.click("cancel");
+    assert_eq!(
+        computer.read(|page| page.user_color()),
+        shakmaty::Color::White
+    );
+    computer.press("s");
+    computer.click("ok");
+    assert_eq!(
+        computer.read(|page| page.user_color()),
+        shakmaty::Color::Black
+    );
+}
+
 /// New game asks while a game is in progress, then clears the board.
 #[gpui_kit::test]
 fn new_game_asks_first_then_clears_the_board(cx: &mut gpui_kit::TestAppContext) {

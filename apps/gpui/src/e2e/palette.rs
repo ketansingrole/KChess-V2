@@ -173,6 +173,17 @@ fn a_setting_is_changed_from_the_palette_and_saved(cx: &mut gpui_kit::TestAppCon
 }
 
 #[gpui_kit::test]
+fn a_piece_set_is_chosen_from_the_palette(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.press("secondary-k");
+    app.type_text("#pieces merida");
+    wait_for_first(&mut app, "Pieces: Merida");
+    app.click(("palette-item", 0usize));
+    wait_until_closed(&mut app);
+    app.wait_for_saved("pieceSet", json!("merida"));
+}
+
+#[gpui_kit::test]
 fn the_commands_used_last_are_offered_first_and_kept(cx: &mut gpui_kit::TestAppContext) {
     let mut app = Harness::start(cx);
     app.press("secondary-k");

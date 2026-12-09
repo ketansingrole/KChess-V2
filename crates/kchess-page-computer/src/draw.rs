@@ -4,6 +4,16 @@
 use super::*;
 
 impl ComputerPage {
+    fn switch_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let keys = event.keystroke.key.as_str() == "s"
+            && !event.keystroke.modifiers.modified()
+            && crate::board::page_has_keys(&self.focus, window, cx);
+        if keys && self.actions(cx).contains(&Action::SwitchSides) {
+            self.act(Action::SwitchSides, window, cx);
+            cx.stop_propagation();
+        }
+    }
+
     /// The opening the moves on the board reached, as `(eco, name)`.
     fn opening(&self) -> Option<(SharedString, SharedString)> {
         let opening = crate::game::opening_at(self.game.setup(), &self.moves(), self.ply())?;
@@ -470,9 +480,8 @@ impl Render for ComputerPage {
             .on_action(
                 cx.listener(|this, _: &Undo, window, cx| this.act(Action::TakeBack, window, cx)),
             )
-            .on_action(
-                cx.listener(|this, _: &Redo, window, cx| this.act(Action::Redo, window, cx)),
-            );
+            .on_action(cx.listener(|this, _: &Redo, window, cx| this.act(Action::Redo, window, cx)))
+            .on_key_down(cx.listener(Self::switch_key));
         surface::keys(page, &self.focus, cx)
     }
 }

@@ -176,3 +176,43 @@ fn the_copies_reach_the_clipboard(cx: &mut gpui_kit::TestAppContext) {
     let line = clipboard(&mut board);
     assert!(line.contains("Nc6") && !line.contains("c5"), "{line}");
 }
+
+#[gpui_kit::test]
+fn the_number_keys_mark_the_move_shown(cx: &mut gpui_kit::TestAppContext) {
+    let mut board = open(cx);
+    board.load(GAME);
+    board.on_page(|page, window, cx| window.focus(&page.focus, cx));
+    board.press("4");
+    board.press("right");
+    let at = board.read(|page| page.path.clone());
+    board.press("4");
+    assert_eq!(board.read(|page| page.glyph_of(&at)), Some(4));
+    board.press("1");
+    assert_eq!(board.read(|page| page.glyph_of(&at)), Some(1), "replaced");
+    board.press("1");
+    assert_eq!(board.read(|page| page.glyph_of(&at)), None, "unmarked");
+}
+
+#[gpui_kit::test]
+fn promote_variation_moves_a_line_up_one_level(cx: &mut gpui_kit::TestAppContext) {
+    let mut board = open(cx);
+    board.load("1. e4 e5 (1... c5 2. Nf3 (2. Nc3) d6) *");
+    board.on_page(|page, _, cx| {
+        page.path = path(&["e2e4", "c7c5", "b1c3"]);
+        cx.notify();
+    });
+    board.more("Promote variation");
+    assert!(
+        board
+            .pgn()
+            .contains("1. e4 e5 ( 1... c5 2. Nc3 ( 2. Nf3 d6 ) )"),
+        "{}",
+        board.pgn()
+    );
+    board.more("Promote variation");
+    assert!(
+        board.pgn().contains("1. e4 c5 ( 1... e5 ) 2. Nc3"),
+        "{}",
+        board.pgn()
+    );
+}

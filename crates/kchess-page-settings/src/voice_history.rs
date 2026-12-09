@@ -280,7 +280,10 @@ impl VoiceHistory {
                 }
             };
             cx.update(|window, cx| match outcome {
-                Some(Ok(())) => window.push_notification("Saved the voice history", cx),
+                Some(Ok(path)) => window.push_notification(
+                    crate::export::saved_notice("Saved the voice history", path),
+                    cx,
+                ),
                 Some(Err(cause)) => window
                     .push_notification(Notification::error(cause).title("The export failed"), cx),
                 None => {}

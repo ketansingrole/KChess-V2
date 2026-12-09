@@ -109,9 +109,9 @@ impl HistoryPage {
                         Button::new("export-open")
                             .outline()
                             .label("Export PGN")
-                            .on_click(
-                                cx.listener(move |this, _, _, cx| this.export(&exported, cx)),
-                            ),
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.export(&exported, window, cx)
+                            })),
                     )
                     .child({
                         let opened = game.clone();
@@ -210,7 +210,9 @@ impl HistoryPage {
                             .label("Export")
                             .tooltip("Save the games listed as one PGN file")
                             .disabled(nothing_to_export)
-                            .on_click(cx.listener(|this, _, _, cx| this.export_shown(cx))),
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.export_shown(window, cx)),
+                            ),
                     ),
             )
             .child(list)
@@ -444,10 +446,10 @@ fn row_actions(
                     } else {
                         icon("download")
                     })
-                    .on_click(move |_, _, cx| {
+                    .on_click(move |_, window, cx| {
                         if let Some(game) = played_game(&exported, cx) {
                             export_page
-                                .update(cx, |page, cx| page.export(&game, cx))
+                                .update(cx, |page, cx| page.export(&game, window, cx))
                                 .ok();
                         }
                     }),

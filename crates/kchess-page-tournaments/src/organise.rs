@@ -171,7 +171,10 @@ impl TournamentsPage {
             this.update_in(cx, |this, window, cx| {
                 this.saving_trf = false;
                 match saved {
-                    Some(Ok(())) => window.push_notification("Saved the TRF", cx),
+                    Some(Ok(path)) => window.push_notification(
+                        kchess_ui_board::export::saved_notice("Saved the TRF", path),
+                        cx,
+                    ),
                     Some(Err(cause)) => window.push_notification(
                         Notification::error(cause).title("Could not save the TRF"),
                         cx,

@@ -439,7 +439,7 @@ impl StudiesPage {
         window
             .spawn(cx, async move |cx| {
                 let note = match saved.await {
-                    Some(Ok(())) => Notification::new().title("PGN saved"),
+                    Some(Ok(path)) => crate::export::saved_notice("PGN saved", path),
                     Some(Err(cause)) => {
                         Notification::error(format!("Couldn't save the PGN: {cause}"))
                     }

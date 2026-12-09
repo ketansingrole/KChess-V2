@@ -464,3 +464,32 @@ fn a_picture_read_from_the_wrong_side_is_turned_around(cx: &mut gpui_kit::TestAp
     editor.wait_for_fen(START_FEN);
     assert!(!editor.visible("editor-turn-around"));
 }
+
+#[gpui_kit::test]
+fn the_letters_pick_a_piece_x_the_eraser_and_escape_the_pointer(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui_board::board::EditTool;
+    use shakmaty::{Color, Piece, Role};
+    let mut editor = open(cx);
+    editor.on_page(|page, window, cx| window.focus(&page.focus, cx));
+    let tool = |editor: &mut Editor| editor.read(|page| page.tool);
+    editor.press("q");
+    assert_eq!(
+        tool(&mut editor),
+        EditTool::Place(Piece {
+            color: Color::White,
+            role: Role::Queen
+        })
+    );
+    editor.press("shift-n");
+    assert_eq!(
+        tool(&mut editor),
+        EditTool::Place(Piece {
+            color: Color::Black,
+            role: Role::Knight
+        })
+    );
+    editor.press("x");
+    assert_eq!(tool(&mut editor), EditTool::Trash);
+    editor.press("escape");
+    assert_eq!(tool(&mut editor), EditTool::Pointer);
+}
