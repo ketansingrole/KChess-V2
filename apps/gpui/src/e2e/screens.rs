@@ -1303,13 +1303,11 @@ fn renderer() -> gpui_kit::Result<Option<Box<dyn gpui_kit::PlatformHeadlessRende
     Ok(Some(Box::new(gpui_wgpu::WgpuHeadlessRenderer::new()?)))
 }
 
-/// The app's DirectX renderer drawing offscreen on Windows, WARP where there is no GPU: GPUI has
-/// no headless renderer for Windows, so vendor/gpui-pre-windows adds it.
+/// The app's Direct3D 11 renderer drawing offscreen on Windows, WARP where there is no GPU: GPUI
+/// has no headless renderer for Windows, so vendor/gpui-pre-d3d11 adds it.
 #[cfg(windows)]
 fn renderer() -> gpui_kit::Result<Option<Box<dyn gpui_kit::PlatformHeadlessRenderer>>> {
-    Ok(Some(
-        Box::new(gpui_windows::DirectXHeadlessRenderer::new()?),
-    ))
+    Ok(Some(gpui_windows::headless_renderer()?))
 }
 
 fn start(profile: &Path, width: f32, height: f32) -> (HeadlessAppContext, AnyWindowHandle) {

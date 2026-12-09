@@ -154,3 +154,23 @@ pub fn wait_in_real_time(
         "timed out after {REAL_TIME_LIMIT:?} waiting for {what}"
     );
 }
+
+/// Open a window holding the view `build` makes, as the app opens one, and return it once open:
+/// GPUI opens windows on a later turn of the loop, which this runs.
+pub fn open_window<V: gpui_kit::Render>(
+    cx: &mut gpui_kit::TestAppContext,
+    options: gpui_kit::WindowOptions,
+    build: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> gpui_kit::Entity<V> + 'static,
+) -> (gpui_kit::AnyWindowHandle, gpui_kit::Entity<V>) {
+    let opening = cx.update(|cx| gpui_kit::open_window(options, cx, build));
+    cx.run_until_parked();
+    let mut opening = std::pin::pin!(opening);
+    let polled = std::future::Future::poll(
+        opening.as_mut(),
+        &mut std::task::Context::from_waker(std::task::Waker::noop()),
+    );
+    match polled {
+        std::task::Poll::Ready(opened) => opened.expect("a window"),
+        std::task::Poll::Pending => panic!("the window did not open"),
+    }
+}

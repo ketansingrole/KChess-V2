@@ -61,11 +61,8 @@ impl Started {
     }
 
     fn open(cx: &mut TestAppContext, core: Option<TestCore>) -> Started {
-        let window = cx.update(|cx| {
-            gpui_kit::open_window(Default::default(), cx, |_, cx| cx.new(|_| Blank))
-                .expect("a window")
-                .0
-        });
+        let window =
+            kchess_ui_app::tests::open_window(cx, Default::default(), |_, cx| cx.new(|_| Blank)).0;
         Started {
             cx: cx.clone(),
             window,

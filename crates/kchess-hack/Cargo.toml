@@ -54,7 +54,7 @@ getrandom = { version = "0.4", default-features = false, features = ["std", "sys
 hashbrown = { version = "0.17", default-features = false, features = ["default-hasher"] }
 icu_locale_core = { version = "2", default-features = false, features = ["alloc", "zerovec"] }
 icu_provider = { version = "2", default-features = false, features = ["alloc", "baked"] }
-indexmap = { version = "2", features = ["serde"] }
+indexmap = { version = "2" }
 litemap = { version = "0.8", default-features = false, features = ["alloc"] }
 log = { version = "0.4", default-features = false, features = ["serde", "std"] }
 lzma-rust2 = { version = "0.25", default-features = false, features = ["encoder", "optimization", "std", "xz"] }
@@ -97,7 +97,7 @@ fastrand = { version = "2" }
 foldhash = { version = "0.2" }
 getrandom = { version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 hashbrown = { version = "0.17", default-features = false, features = ["default-hasher"] }
-indexmap = { version = "2", features = ["serde"] }
+indexmap = { version = "2" }
 log = { version = "0.4", default-features = false, features = ["serde", "std"] }
 memchr = { version = "2" }
 num-traits = { version = "0.2", features = ["i128", "libm"] }

@@ -353,19 +353,30 @@ fn act(choice: Choice, cx: &mut App) {
 
 /// Bring KChess forward, opening its window when it runs without one, on `page` when given.
 pub(crate) fn show_window(page: Option<Page>, cx: &mut App) {
-    if cx.windows().is_empty() && cx.has_global::<crate::startup::Started>() {
-        crate::open_main_window(cx);
-    }
+    in_window(cx, move |window, cx| {
+        if let Some(page) = page {
+            crate::shell::open(page, window, cx);
+        }
+    });
+}
+
+/// KChess comes forward and runs `work` in its window, once open when it had none (in the
+/// background, in the tray or menu bar): GPUI opens a window on a later turn of the loop.
+pub(crate) fn in_window(cx: &mut App, work: impl FnOnce(&mut Window, &mut App) + 'static) {
     cx.activate(true);
-    if let Some(window) = cx.windows().into_iter().next() {
-        window
+    let run = |handle: AnyWindowHandle, cx: &mut App| {
+        // A window closing meanwhile leaves nothing to run it in.
+        handle
             .update(cx, |_, window, cx| {
                 window.activate_window();
-                if let Some(page) = page {
-                    crate::shell::open(page, window, cx);
-                }
+                work(window, cx);
             })
             .ok();
+    };
+    if let Some(window) = cx.windows().into_iter().next() {
+        run(window, cx);
+    } else if cx.has_global::<crate::startup::Started>() {
+        crate::open_main_window_then(cx, run);
     }
 }
 
