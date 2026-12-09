@@ -1,12 +1,3 @@
-//! A game from a Chess.com player's monthly archive
-//! (`api.chess.com/pub/player/{name}/games/{yyyy}/{mm}`) as the row a Lichess game becomes, with
-//! Lichess's words for its speed, variant and how it ended, so History, the review queue, insights
-//! and mistake drills read both alike.
-//!
-//! Only the Chess.com sync (`kchess-core-chesscom`) calls it. It does no I/O and is made of the
-//! domain's rules (PGN, openings, speeds, the calendar), so `fuzz/` runs it without the core's
-//! network stack and store.
-
 use serde_json::{Value, json};
 
 use kchess_domain::chesscom::{account_of, game_id};
@@ -16,9 +7,6 @@ use kchess_domain::review::san_to_uci;
 use kchess_domain::rules;
 use kchess_domain::training::openings::opening_at;
 
-/// Lichess's speed for a Chess.com game, by its time control (`kchess_domain::time_control::speed_of`:
-/// `1/86400`, a day a move, is correspondence). Chess.com's own class has the last word on a
-/// daily game, and names the speed of a control KChess cannot read; failing both, classical.
 fn speed(time_control: &str, time_class: &str) -> &'static str {
     if time_class == "daily" {
         return Speed::Correspondence.as_str();
@@ -29,8 +17,6 @@ fn speed(time_control: &str, time_class: &str) -> &'static str {
         .as_str()
 }
 
-/// Lichess's variant key for Chess.com's rules; standard chess is `standard`. None for rules KChess
-/// cannot replay (bughouse, odds and the rest), whose games are not kept.
 fn variant(rules: &str) -> Option<&'static str> {
     Some(match rules {
         "chess" => "standard",
@@ -42,7 +28,6 @@ fn variant(rules: &str) -> Option<&'static str> {
     })
 }
 
-/// Lichess's status for how a game ended, from the loser's result (or either side's, in a draw).
 fn status(loser_result: &str) -> &'static str {
     match loser_result {
         "checkmated" => "mate",
@@ -55,13 +40,10 @@ fn status(loser_result: &str) -> &'static str {
     }
 }
 
-/// The game's start, from its PGN's `UTCDate` and `UTCTime`, in milliseconds.
 fn started_at(game: &Game) -> Option<i64> {
     let date = game.header("UTCDate")?;
     let mut day = date.split('.').map(|part| part.parse::<i64>().ok());
     let (year, month, day) = (day.next()??, day.next()??, day.next()??);
-    // Bounded years (±9999): an archive's `[UTCDate "300000000.01.01"]` overflowed the
-    // arithmetic below, a panic in release builds that failed the month's sync every time.
     let days = kchess_domain::calendar::days_from_civil(year, month, day)?;
     let mut time = game
         .header("UTCTime")
@@ -79,7 +61,6 @@ fn started_at(game: &Game) -> Option<i64> {
     Some(((days * 24 + hours) * 60 + minutes) * 60_000 + seconds * 1000)
 }
 
-/// The opening a standard game reaches, named from the bundled list as Lichess names it.
 fn opening(start: &str, sans: &[String]) -> Option<String> {
     let fen = rules::parse_fen(start).map(|setup| rules::make_setup_fen(&setup))?;
     let uci = san_to_uci(&fen, sans);
@@ -90,8 +71,6 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or_default()
 }
 
-/// One game of `username`'s archive as a synced game row (the `games` table's columns), or None
-/// when it cannot be kept: rules KChess cannot replay, a game without its player, or no PGN.
 pub fn game_row(username: &str, game: &Value) -> Option<Value> {
     let id = game_id(text(game, "url"))?;
     let variant = variant(text(game, "rules"))?;
@@ -152,7 +131,6 @@ pub fn game_row(username: &str, game: &Value) -> Option<Value> {
     }))
 }
 
-/// A month of the archive list (`.../games/2024/03`), as `2024/03`.
 pub fn archive_month(url: &str) -> Option<String> {
     let mut parts = url.trim_end_matches('/').rsplit('/');
     let month = parts.next()?;
@@ -220,7 +198,6 @@ mod tests {
             "{}",
             row["opening"]
         );
-        // An empty `[FEN ""]` is the usual start: the game keeps its opening.
         let empty = PGN.replace("[TimeControl", "[FEN \"\"]\n[TimeControl");
         let row = game_row("alice", &game("chess", "win", "resigned", &empty)).unwrap();
         assert!(
@@ -232,8 +209,6 @@ mod tests {
         );
     }
 
-    /// Each of these headers overflowed the date arithmetic: a panic in a release build (overflow
-    /// checks are on), so one such game failed its whole month's sync on every try.
     #[test]
     fn an_impossible_date_or_time_falls_back_instead_of_overflowing() {
         let end_time = 1_709_634_000_i64;
@@ -321,10 +296,8 @@ mod tests {
         assert_eq!(speed("1500", "rapid"), "classical");
         assert_eq!(speed("1800+30", "rapid"), "classical");
         assert_eq!(speed("1/86400", "daily"), "correspondence");
-        // Either sign of a daily game is enough.
         assert_eq!(speed("1/86400", ""), "correspondence");
         assert_eq!(speed("600", "daily"), "correspondence");
-        // Each bound starts the next speed, as on Lichess.
         assert_eq!(speed("29", "bullet"), "ultraBullet");
         assert_eq!(speed("30", "bullet"), "bullet");
         assert_eq!(speed("179", "bullet"), "bullet");
@@ -334,7 +307,6 @@ mod tests {
         assert_eq!(speed("1499", "rapid"), "rapid");
     }
 
-    /// A control KChess cannot read was zero seconds, so every such game was UltraBullet.
     #[test]
     fn an_unreadable_control_takes_chess_com_s_class() {
         assert_eq!(speed("", "blitz"), "blitz");

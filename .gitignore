@@ -47,6 +47,8 @@ latest*.yml
 .claude/*
 # The project's shared Claude Code settings (its permission rules); settings.local.json stays local.
 !.claude/settings.json
+# The project's shared skills (/delete-comment).
+!.claude/skills/
 .codex/
 .commandcode/
 .copilot/

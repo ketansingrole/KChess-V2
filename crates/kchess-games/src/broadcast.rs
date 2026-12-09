@@ -1,9 +1,5 @@
-//! A Lichess broadcast as every frontend opens it.
-
 use kchess_contracts::types::{BroadcastRoundRef, BroadcastTourDetail};
 
-/// The round a broadcast tournament (`broadcastTour`'s answer) opens at: the one Lichess names
-/// (`defaultRoundId`), else the one being played, else the last.
 pub fn opening_round(tour: &BroadcastTourDetail) -> Option<&BroadcastRoundRef> {
     let rounds = &tour.rounds;
     rounds

@@ -1,10 +1,6 @@
-//! The Friends page's import: the players the connected accounts follow on Lichess, to add.
-
 use super::*;
 
-/// The players the connected accounts follow on Lichess, to add.
 pub(crate) struct ImportDialog {
-    /// The scroll of the list inside it, kept to the list (`widgets::nested_scroll`).
     list_scroll: widgets::NestedScroll,
     report: Option<FollowingReport>,
     loading: Loading,
@@ -35,7 +31,6 @@ impl ImportDialog {
         dialog
     }
 
-    /// Ask Lichess afresh each time.
     fn load(&mut self, cx: &mut Context<Self>) {
         let following = cx.global::<AppCore>().lookup(calls::Following {});
         self.loading.load(
@@ -52,13 +47,11 @@ impl ImportDialog {
         cx.notify();
     }
 
-    /// Why Lichess could not say who the accounts follow, as the dialog shows it.
     #[cfg(any(test, feature = "test-support"))]
     pub(super) fn error(&self) -> Option<String> {
         self.loading.error().map(ToString::to_string)
     }
 
-    /// The accounts that could not read who they follow, as the dialog names them.
     #[cfg(any(test, feature = "test-support"))]
     pub(super) fn problems(&self) -> Vec<String> {
         self.report
@@ -82,7 +75,6 @@ impl ImportDialog {
 }
 
 impl ImportDialog {
-    /// The followed players to pick from, with the counts of those left out.
     fn render_report(
         &self,
         users: &[FollowedUser],
@@ -174,7 +166,6 @@ impl ImportDialog {
             .into_any_element()
     }
 
-    /// A followed player to tick, with their title, ratings and who follows them.
     fn render_candidate(
         &self,
         index: usize,
@@ -231,7 +222,6 @@ impl ImportDialog {
             })
     }
 
-    /// Showing or hiding the players removed before.
     fn render_removed_toggle(
         &self,
         removed: usize,

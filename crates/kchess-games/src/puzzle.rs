@@ -1,13 +1,6 @@
-//! One puzzle on the board as every frontend plays it (`kchess_domain::training::puzzle`): the
-//! position, the solution move to find next, and
-//! whether it is solved. The app's Puzzles page and the CLI's `puzzle` both play puzzles through
-//! it, so a move counts the same in each (any checkmate solves, as on Lichess).
-
 use kchess_contracts::types::Puzzle;
 use kchess_domain::training::puzzle::{self, PuzzleState, PuzzleStatus};
 
-/// One puzzle on the board: the position, the next solution move to find, and whether it is
-/// still being played.
 pub struct OnBoard {
     pub puzzle: Puzzle,
     pub state: PuzzleState,
@@ -23,7 +16,6 @@ impl OnBoard {
         &self.state.fen
     }
 
-    /// The variant it is played in: a drill from a variant game keeps the game's.
     pub fn variant(&self) -> kchess_domain::variant::Variant {
         self.state.variant
     }
@@ -32,7 +24,6 @@ impl OnBoard {
         self.state.status
     }
 
-    /// Whether the solution is still being looked for.
     pub fn playing(&self) -> bool {
         self.status() == PuzzleStatus::Playing
     }
@@ -41,7 +32,6 @@ impl OnBoard {
         self.status() == PuzzleStatus::Solved
     }
 
-    /// The index in the solution of the move the player must make next.
     pub fn index(&self) -> usize {
         self.state.index.max(0.) as usize
     }
@@ -50,17 +40,14 @@ impl OnBoard {
         kchess_domain::rules::fen_turn(&self.puzzle.fen)
     }
 
-    /// The last move's squares.
     pub fn last_move(&self) -> Option<(shakmaty::Square, shakmaty::Square)> {
         squares(self.state.last_move.as_deref()?)
     }
 
-    /// The SAN of the last move played.
     pub fn last_san(&self) -> String {
         self.state.sans.last().cloned().unwrap_or_default()
     }
 
-    /// The player's move: whether it was the solution's, and the opponent's reply to play next.
     pub fn player_move(&mut self, uci: &str) -> (bool, Option<String>) {
         let played = puzzle::player_move(&self.puzzle.solution, self.state.clone(), uci);
         if played.correct {
@@ -73,7 +60,6 @@ impl OnBoard {
         self.state = puzzle::opponent_reply(self.state.clone(), uci);
     }
 
-    /// The next solution move's squares (the hint, and the solution's arrow).
     pub fn next_squares(&self) -> Option<(shakmaty::Square, shakmaty::Square)> {
         squares(&puzzle::next_solution_squares(
             &self.puzzle.solution,
@@ -81,14 +67,10 @@ impl OnBoard {
         )?)
     }
 
-    /// The solution's move at `index`.
     pub(crate) fn solution(&self, index: usize) -> Option<String> {
         self.puzzle.solution.get(index).cloned()
     }
 
-    /// Play the solution's next move for the player, as Solution shows it: the opponent's reply
-    /// to play next, if any; none when nothing was played (the puzzle is over, or its solution
-    /// has no further move the rules accept).
     pub fn reveal_next(&mut self) -> Option<Option<String>> {
         if !self.playing() {
             return None;
@@ -98,7 +80,6 @@ impl OnBoard {
         correct.then_some(reply)
     }
 
-    /// Player moves in the solution.
     pub fn player_moves(&self) -> usize {
         self.puzzle.solution.len().div_ceil(2)
     }
@@ -130,7 +111,6 @@ mod tests {
     }
 
     fn puzzle() -> Puzzle {
-        // White mates with Qxf7# after Black's Nf6? (the opponent's move sets the puzzle).
         line(
             "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
             &["h5f7"],
@@ -154,8 +134,6 @@ mod tests {
         assert_eq!(board.last_san(), "Qxf7#");
     }
 
-    /// The rules write the solution index as a float (`2.0`): read as an integer it was 0, and
-    /// Solution stopped after the opponent's first reply.
     #[test]
     fn the_solution_is_revealed_a_move_at_a_time() {
         let mut board = OnBoard::start(line(STANDARD_FEN, &["e2e4", "e7e5", "g1f3"]));
@@ -189,7 +167,6 @@ mod tests {
         assert_eq!(board.solution(0).as_deref(), Some("h5f7"));
         assert_eq!(board.solution(1), None);
         assert_eq!(board.player_moves(), 1);
-        // A move that is no move at all leaves the puzzle as it was.
         assert_eq!(board.player_move("h5h9"), (false, None));
         assert_eq!(board.status(), PuzzleStatus::Playing);
         assert!(board.player_move("h5f7").0);

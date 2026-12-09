@@ -1,9 +1,3 @@
-//! `kchess-voice <model folder> [--library <libvosk>]`: offline speech recognition for the KChess
-//! core, which starts this helper and talks to it over its pipes (`kchess_voice::protocol`). Running Vosk in
-//! its own process keeps a crash in the native recognizer or a bad model file away from the core.
-//! libvosk is loaded from beside this executable unless `--library` names it.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![cfg_attr(
@@ -81,7 +75,6 @@ fn serve(args: &Args, out: &mut impl Write) -> io::Result<ExitCode> {
         let request = match protocol::read_request(&mut input) {
             Ok(Some(request)) => request,
             Ok(None) => return Ok(ExitCode::SUCCESS),
-            // A broken frame leaves the stream unaligned: report it and stop.
             Err(cause) => {
                 send(out, &Answer::Error(cause.to_string()))?;
                 return Ok(ExitCode::FAILURE);
@@ -89,7 +82,6 @@ fn serve(args: &Args, out: &mut impl Write) -> io::Result<ExitCode> {
         };
         let answer = match request {
             Request::Grammar(grammar) => {
-                // The old recognizer goes first: one per process is enough.
                 recognizer = None;
                 let phrases = serde_json::to_string(&grammar.grammar).unwrap_or_default();
                 match model.recognizer(grammar.sample_rate, &phrases) {
@@ -124,6 +116,5 @@ fn main() -> ExitCode {
         Ok(args) => serve(&args, &mut out),
         Err(message) => send(&mut out, &Answer::Error(message)).map(|()| ExitCode::FAILURE),
     };
-    // A closed stdout means the core is gone; there is nobody left to tell.
     outcome.unwrap_or(ExitCode::FAILURE)
 }

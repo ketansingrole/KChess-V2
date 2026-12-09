@@ -1,8 +1,3 @@
-//! What every KChess frontend does around the domain's typed sessions (`kchess_domain::games`):
-//! the randomness and the clock the rules leave to the host, the Game history writes, a puzzle on
-//! the board and broadcast rounds. The GPUI app and the CLI share them.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![warn(unreachable_pub)]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
@@ -14,7 +9,6 @@
     )
 )]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
 pub mod broadcast;
@@ -23,19 +17,16 @@ pub mod puzzle;
 
 use shakmaty::Color;
 
-/// A random number in [0, 1); an error when the system has no randomness to give.
 pub fn random_unit() -> Result<f64, String> {
     let mut bytes = [0u8; 8];
     getrandom::fill(&mut bytes).map_err(|error| format!("No random numbers: {error}"))?;
     Ok((u64::from_le_bytes(bytes) >> 11) as f64 / (1u64 << 53) as f64)
 }
 
-/// A Chess960 start drawn at random: its number, 0 to 959.
 pub fn random_chess960() -> Result<i64, String> {
     Ok(((random_unit()? * 960.) as i64).min(959))
 }
 
-/// The side asked for: `white`, `black`, or either at random for `random`.
 pub fn draw_color(choice: &str) -> Result<Color, String> {
     Ok(match choice {
         "random" if random_unit()? < 0.5 => Color::White,
@@ -44,14 +35,12 @@ pub fn draw_color(choice: &str) -> Result<Color, String> {
     })
 }
 
-/// The wall clock, in whole milliseconds since the epoch (`kchess_host::now_ms`).
 pub use kchess_host::now_ms;
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// A Chess960 start is any of the 960, drawn afresh each time.
     #[test]
     fn a_chess960_start_is_drawn_from_all_960() {
         let draws: Vec<i64> = (0..64).map(|_| random_chess960().unwrap()).collect();

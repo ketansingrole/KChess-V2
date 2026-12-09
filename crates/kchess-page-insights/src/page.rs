@@ -1,5 +1,3 @@
-//! The page's state: the accounts and filters offered, and loading the report they ask for.
-
 use super::*;
 
 const SPEEDS: [(&str, &str); 6] = [
@@ -21,8 +19,6 @@ const RATED: [(&str, &str); 3] = [
     ("rated", "Rated only"),
     ("casual", "Casual only"),
 ];
-/// How the account choice names a downloaded player: before their database's id, which no
-/// account name can start with.
 const PLAYER: &str = "db:";
 
 fn choices(items: &[(&str, &str)]) -> Vec<Choice> {
@@ -71,8 +67,6 @@ impl InsightsPage {
         ));
         subscriptions.push(
             cx.observe_in(&accounts, window, |this, accounts, window, cx| {
-                // A sync's end brings the games a report read before it lacked: the page opened
-                // while a new account's first sync ran showed no games until a filter changed.
                 let syncing = accounts.read(cx).syncing();
                 let ended = std::mem::replace(&mut this.syncing, syncing) && !syncing;
                 this.sync_accounts(window, cx);
@@ -81,7 +75,6 @@ impl InsightsPage {
                 }
             }),
         );
-        // A player's games downloaded, or their database deleted, changes what can be chosen.
         let databases = cx.global::<GameDbHandle>().0.clone();
         subscriptions.push(cx.observe_in(&databases, window, |this, _, window, cx| {
             this.sync_accounts(window, cx)
@@ -106,9 +99,6 @@ impl InsightsPage {
         page
     }
 
-    /// What a report can be of: the accounts with synced games, Lichess players, then Chess.com
-    /// ones (`name@chess.com`), then the players whose games were downloaded (`db:` and their
-    /// database's id), each with its label.
     fn sources(cx: &App) -> Vec<(String, String)> {
         let accounts = accounts::handle(cx).read(cx);
         let players = cx
@@ -131,16 +121,12 @@ impl InsightsPage {
             .collect()
     }
 
-    /// The player's database the report is of, when it is of a downloaded player's games.
     pub(crate) fn player_database(&self) -> Option<&str> {
         self.account.strip_prefix(PLAYER)
     }
 
-    /// The accounts and players offered; the active account first time, or the first.
     fn sync_accounts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let sources = Self::sources(cx);
-        // The databases change with every import's progress: the choice only when they add or
-        // remove a player.
         if sources == self.offered {
             return;
         }
@@ -174,13 +160,11 @@ impl InsightsPage {
             .map_or("all".into(), |value| value.to_string())
     }
 
-    /// `InsightsQuery`: unset filters are left out.
     #[doc(hidden)]
     pub fn query(&self, cx: &App) -> InsightsQuery {
         self.filters(cx).of(&self.account)
     }
 
-    /// The filters chosen; unset ones are left out.
     fn filters(&self, cx: &App) -> InsightsFilters {
         let speed = Self::chosen(&self.speed, cx);
         InsightsFilters {
@@ -200,10 +184,8 @@ impl InsightsPage {
     }
 
     pub(crate) fn load(&mut self, cx: &mut Context<Self>) {
-        // A variant chosen from elsewhere joins the select now; the report's, once it comes.
         kchess_ui::with_window(cx, Self::sync_variants);
         if self.account.is_empty() {
-            // A report still on its way for the previous account must not land once there is none.
             self.loading.stop();
             self.report = None;
             cx.notify();
@@ -238,8 +220,6 @@ impl InsightsPage {
         cx.notify();
     }
 
-    /// Standard, the variants the report names and the one chosen, refilled into the select when
-    /// they changed: when a report comes or another is asked for.
     fn sync_variants(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let chosen = Self::chosen(&self.variant, cx);
         let mut keys = vec!["standard".to_string()];
@@ -268,44 +248,36 @@ impl InsightsPage {
         self.variant_keys = keys;
     }
 
-    /// A report has come in and none is loading.
     #[cfg(any(test, feature = "test-support"))]
     pub fn loaded(&self) -> bool {
         self.report.is_some() && !self.loading.busy()
     }
 
-    /// A report is in and nothing will replace it on its own: none is loading, and no sync is
-    /// running whose end reads it again. A test changes the report shown only then.
     #[cfg(any(test, feature = "test-support"))]
     pub fn settled(&self) -> bool {
         self.loaded() && !self.syncing
     }
 
-    /// How many reports the page has asked for.
     #[cfg(any(test, feature = "test-support"))]
     pub fn requests(&self) -> kchess_ui_app::loading::Turn {
         self.loading.current()
     }
 
-    /// Why the last report failed, if it did.
     #[cfg(any(test, feature = "test-support"))]
     pub fn error(&self) -> Option<&str> {
         self.loading.error().map(|error| error.as_ref())
     }
 
-    /// How many games the last report counted.
     #[cfg(any(test, feature = "test-support"))]
     pub fn report_total(&self) -> Option<f64> {
         self.report.as_ref().map(|report| report.total as f64)
     }
 
-    /// The last report.
     #[cfg(any(test, feature = "test-support"))]
     pub fn report(&self) -> Option<&InsightsReport> {
         self.report.as_ref()
     }
 
-    /// As if the last report had named `variants` as played.
     #[cfg(any(test, feature = "test-support"))]
     pub fn show_report_variants(&mut self, variants: &[&str], cx: &mut Context<Self>) {
         assert!(
@@ -322,7 +294,6 @@ impl InsightsPage {
         cx.notify();
     }
 
-    /// As if the last report had had `time` as its time use.
     #[cfg(any(test, feature = "test-support"))]
     pub fn show_time_use(&mut self, time: TimeUseReport, cx: &mut Context<Self>) {
         assert!(
@@ -335,7 +306,6 @@ impl InsightsPage {
         cx.notify();
     }
 
-    /// Choose a variant as the select does.
     #[cfg(any(test, feature = "test-support"))]
     pub fn choose_variant(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
         let key = SharedString::from(key.to_string());
@@ -343,7 +313,6 @@ impl InsightsPage {
             .update(cx, |select, cx| select.set_selected_value(&key, window, cx));
     }
 
-    /// The page was shown: games may have been synced since.
     pub(crate) fn shown(&mut self, cx: &mut Context<Self>) {
         if self.report.is_some() {
             self.load(cx);
