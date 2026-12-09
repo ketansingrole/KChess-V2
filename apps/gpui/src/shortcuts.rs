@@ -33,6 +33,10 @@ pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>
                 ("Settings", keys(&OpenSettings)),
                 ("Back", keys(&GoBack)),
                 ("Forward", keys(&GoForward)),
+                (
+                    "The sidebar's first nine pages",
+                    format!("{} … {}", keys(&GoToPage1), keys(&GoToPage9)),
+                ),
                 ("Show / hide the sidebar", keys(&ToggleSidebar)),
                 ("Notifications", keys(&ShowNotifications)),
                 ("Back to the list", "Esc".to_string()),
@@ -66,11 +70,12 @@ pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>
                     keys(&Undo),
                 ),
                 ("Zen mode", keys(&ToggleZen)),
+                ("Game sounds off / on", keys(&ToggleSound)),
                 (
                     "Undo an edit, on the analysis board or in the editor",
                     keys(&Undo),
                 ),
-                ("Redo", keys(&Redo)),
+                ("Redo, or play moves taken back again", keys(&Redo)),
             ],
         ),
         (
@@ -88,15 +93,17 @@ pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>
         ),
         (
             "Puzzles",
-            vec![
-                ("Next puzzle, once one is over", "Enter".to_string()),
-                (
-                    "Storm, Streak or Rush again, once a run is over",
-                    "Enter".to_string(),
-                ),
-                ("Next due mistake, once one is solved", "Enter".to_string()),
-                ("Next lesson step, once one is done", "Enter".to_string()),
-            ],
+            rows(crate::pages::puzzles::KEYS)
+                .chain([
+                    ("Next puzzle, once one is over", "Enter".to_string()),
+                    (
+                        "Storm, Streak or Rush again, once a run is over",
+                        "Enter".to_string(),
+                    ),
+                    ("Next due mistake, once one is solved", "Enter".to_string()),
+                    ("Next lesson step, once one is done", "Enter".to_string()),
+                ])
+                .collect(),
         ),
         (
             "Chess clock",

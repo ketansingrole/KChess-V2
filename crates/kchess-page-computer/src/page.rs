@@ -273,6 +273,9 @@ impl PageView for ComputerPage {
         if self.can_takeback() {
             actions.push(Action::TakeBack);
         }
+        if self.game.can_redo() {
+            actions.push(Action::Redo);
+        }
         if self.in_progress() {
             actions.push(Action::Resign);
         }

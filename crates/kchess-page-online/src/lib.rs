@@ -803,6 +803,15 @@ impl kchess_ui_nav::page::PageAction for game::LiveAction {
             LiveAction::NewGame => ("new-game", "New game", "plus", "another seek"),
             LiveAction::CancelSeek => ("cancel-seek", "Cancel seek", "x", "stop waiting"),
             LiveAction::Flip => return ActionInfo::flip("online:flip"),
+            LiveAction::CopyPgn => {
+                return ActionInfo::new(
+                    "online:copy-pgn",
+                    "Copy PGN",
+                    "copy",
+                    "game moves clipboard",
+                )
+                .role(ActionRole::Copy);
+            }
         };
         let info = ActionInfo::new(format!("online:{id}"), label, glyph, keywords);
         match self {

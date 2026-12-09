@@ -273,8 +273,6 @@ impl PuzzleBoard {
         self.on_board.is_some() && self.status().is_over()
     }
 
-    /// Once the puzzle is over, step through its moves as on any board: `left`, `right`, `home` or
-    /// `end`. Whether the key was taken.
     pub fn step(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
         if !self.over() || self.seen.len() < 2 {
             return false;
@@ -284,13 +282,21 @@ impl PuzzleBoard {
         let next = match key {
             "left" => current.saturating_sub(1),
             "right" => (current + 1).min(last),
-            "home" => 0,
-            "end" => last,
+            "up" | "home" => 0,
+            "down" | "end" => last,
             _ => return false,
         };
         self.viewing = (next < last).then_some(next);
         self.redraw(cx);
         true
+    }
+
+    pub fn shown_fen(&self) -> Option<String> {
+        let on_board = self.on_board.as_ref()?;
+        Some(match self.viewing.filter(|_| self.over()) {
+            Some(index) => self.seen.get(index)?.0.clone(),
+            None => on_board.fen().to_string(),
+        })
     }
 
     /// The position shown while stepping back, counted from the puzzle's start.

@@ -59,7 +59,7 @@ pub const CLOCK_KEYS: &[PageKey<ClockKey>] = &[
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputEvent, InputState, Undo};
+use gpui_kit::component::input::{Input, InputEvent, InputState, Redo, Undo};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{
     Disableable as _, IndexPath, Sizable as _, WindowExt as _, h_flex, v_flex,
@@ -99,6 +99,7 @@ use kchess_domain::variant::{Setup, Variant};
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
     TakeBack,
+    Redo,
     Pause,
     Resume,
     Draw,
@@ -692,6 +693,13 @@ impl LocalPage {
         self.changed(cx);
     }
 
+    fn redo(&mut self, cx: &mut Context<Self>) {
+        if self.game.redo(self.now()) {
+            self.shown = None;
+            self.changed(cx);
+        }
+    }
+
     fn resign(&mut self, color: Color, cx: &mut Context<Self>) {
         self.game.resign(color);
         self.changed(cx);
@@ -858,6 +866,7 @@ impl LocalPage {
         }
         match action {
             Action::TakeBack => self.takeback(cx),
+            Action::Redo => self.redo(cx),
             Action::Pause | Action::Resume => self.toggle_pause(cx),
             Action::Draw => self.agree_draw(cx),
             Action::Resign => self.ask_resign(window, cx),
@@ -901,6 +910,9 @@ fn board_actions(game: &LocalGame) -> Vec<Action> {
     if played && !timed_out(game) {
         actions.push(Action::TakeBack);
     }
+    if game.can_redo() {
+        actions.push(Action::Redo);
+    }
     if played && !over && game.timed() {
         actions.push(if game.paused() {
             Action::Resume
@@ -934,6 +946,7 @@ impl kchess_ui_nav::page::PageAction for Action {
         use kchess_ui_nav::page::{ActionInfo, ActionRole};
         match self {
             Action::TakeBack => ActionInfo::new("local:takeback", "Take back", "undo-2", "undo"),
+            Action::Redo => ActionInfo::new("local:redo", "Redo move", "redo-2", "again forward"),
             Action::Pause => ActionInfo::new("local:pause", "Pause", "pause", "clock stop"),
             Action::Resume => ActionInfo::new("local:resume", "Resume", "play", "clock continue"),
             Action::Draw => ActionInfo::new("local:draw", "Draw", "handshake", "agree"),
@@ -1175,6 +1188,16 @@ mod tests {
                 Action::Analyse,
             ]
         );
+    }
+
+    #[test]
+    fn a_move_taken_back_can_be_redone() {
+        let mut game = new_game();
+        game.play("e2e4", 0.);
+        game.takeback(1.);
+        assert!(board_actions(&game).contains(&Action::Redo));
+        game.redo(2.);
+        assert!(!board_actions(&game).contains(&Action::Redo));
     }
 
     #[test]

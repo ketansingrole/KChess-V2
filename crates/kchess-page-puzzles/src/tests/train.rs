@@ -217,7 +217,13 @@ fn the_actions_follow_the_puzzle(cx: &mut gpui_kit::TestAppContext) {
     let actions = |page: &mut Page| page.read_with(|page, cx| page.actions(cx));
     assert_eq!(
         actions(&mut page),
-        [Action::Hint, Action::Solution, Action::Flip, Action::Next]
+        [
+            Action::Hint,
+            Action::Solution,
+            Action::Flip,
+            Action::CopyFen,
+            Action::Next
+        ]
     );
     let board = page.read(PuzzlesPage::board);
     let orientation = |page: &mut Page| page.read_with(|_, cx| board.read(cx).orientation());
@@ -231,7 +237,7 @@ fn the_actions_follow_the_puzzle(cx: &mut gpui_kit::TestAppContext) {
     page.wait(SOLUTION);
     assert_eq!(
         actions(&mut page),
-        [Action::Flip, Action::Analyse, Action::Next]
+        [Action::Flip, Action::CopyFen, Action::Analyse, Action::Next]
     );
     // An action no longer offered does nothing: the hint stays as it was.
     page.on_page(|page, _, cx| page.act(Action::Hint, cx));

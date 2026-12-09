@@ -42,7 +42,7 @@ use std::time::Instant;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::AlertDialog;
-use gpui_kit::component::input::Undo;
+use gpui_kit::component::input::{Redo, Undo};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{
     Disableable as _, IndexPath, Sizable as _, WindowExt as _, h_flex, v_flex,
@@ -101,6 +101,7 @@ type Deferred = Box<dyn FnOnce(&mut ComputerPage, &mut Window, &mut Context<Comp
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
     TakeBack,
+    Redo,
     Resign,
     NewGame,
     SwitchSides,

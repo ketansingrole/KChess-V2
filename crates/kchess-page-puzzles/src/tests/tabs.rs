@@ -43,7 +43,15 @@ fn the_daily_puzzle_is_played_on_its_board(cx: &mut gpui_kit::TestAppContext) {
     assert!(page.shows("daily-panel"));
     assert!(page.shows_label("Find the best move for white"));
     let actions = page.read_with(|page, cx| page.actions(cx));
-    assert_eq!(actions, [Action::Hint, Action::Solution, Action::Flip]);
+    assert_eq!(
+        actions,
+        [
+            Action::Hint,
+            Action::Solution,
+            Action::Flip,
+            Action::CopyFen
+        ]
+    );
     page.on_page(|page, _, cx| page.act(Action::Hint, cx));
     page.play("h5f7");
     assert!(page.shows_label("Puzzle solved"));

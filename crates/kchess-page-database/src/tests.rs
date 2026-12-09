@@ -1389,3 +1389,32 @@ fn only_the_game_guessed_last_opens(cx: &mut gpui_kit::TestAppContext) {
         [r#"Practice:GuessMoves { pgn: "game 2", side: Some(White) }"#]
     );
 }
+
+#[gpui_kit::test]
+fn the_filters_are_kept(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open(cx, vec![tata()]);
+    page.update(|page, window, cx| {
+        page.player_input
+            .update(cx, |input, cx| input.set_value("Carlsen", window, cx));
+        page.load(cx);
+    });
+    choose(&mut page, "Player's side", 1);
+    choose(&mut page, "Rating", 2);
+    let asked = page.searched();
+    assert_eq!(
+        (asked.player.as_deref(), asked.side, asked.min_elo),
+        (Some("Carlsen"), Some(GameDbSide::White), Some(2200))
+    );
+    let kept = page.read_with(|_, cx| super::stored(cx)).filters;
+    assert_eq!(kept.get("player").map(String::as_str), Some("Carlsen"));
+    assert_eq!(kept.get("speed"), None, "a filter left unset is not kept");
+
+    page.driver.reopen(Some(size()), DatabasePage::new);
+    page.show();
+    let asked = page.searched();
+    assert_eq!(
+        (asked.player.as_deref(), asked.side, asked.min_elo),
+        (Some("Carlsen"), Some(GameDbSide::White), Some(2200))
+    );
+    assert_eq!(page.typed(|page| page.player_input.clone()), "Carlsen");
+}

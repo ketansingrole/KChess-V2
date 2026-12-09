@@ -88,6 +88,7 @@ pub struct LocalGame {
     state: State,
     runtime: Runtime,
     board: Board,
+    undone: Vec<String>,
 }
 
 impl LocalGame {
@@ -98,6 +99,7 @@ impl LocalGame {
             state,
             runtime,
             board,
+            undone: Vec::new(),
         })
     }
 
@@ -238,6 +240,11 @@ impl LocalGame {
         self.runtime.turn_started = at;
         self.state.paused = false;
         self.set_board(board);
+        if self.undone.last().map(String::as_str) == self.state.moves.last().map(String::as_str) {
+            self.undone.pop();
+        } else {
+            self.undone.clear();
+        }
         (Some(san), false)
     }
 
@@ -255,12 +262,39 @@ impl LocalGame {
             return;
         }
         let mut moves = self.state.moves.clone();
-        moves.pop();
+        let taken = moves.pop();
         if let Ok(board) = Board::new(self.state.setup.clone(), moves) {
             self.set_board(board);
+            self.undone.extend(taken);
         }
         self.state.result = None;
         self.runtime.turn_started = now;
+    }
+
+    pub fn can_redo(&self) -> bool {
+        !self.undone.is_empty() && !self.over()
+    }
+
+    pub fn redo(&mut self, now: f64) -> bool {
+        if !self.can_redo() {
+            return false;
+        }
+        let Some(next) = self.undone.pop() else {
+            return false;
+        };
+        let mut moves = self.state.moves.clone();
+        moves.push(next);
+        match Board::new(self.state.setup.clone(), moves) {
+            Ok(board) => {
+                self.set_board(board);
+                self.runtime.turn_started = now;
+                true
+            }
+            Err(_) => {
+                self.undone.clear();
+                false
+            }
+        }
     }
 
     /// A new game from `setup` with `clock`; an illegal setup or clock is refused.
@@ -278,6 +312,7 @@ impl LocalGame {
         self.state.setup = setup;
         self.state.clock = clock;
         self.set_board(board);
+        self.undone.clear();
         self.state.result = None;
         self.state.paused = true;
         self.state.times = clock.map(|clock| Times {
@@ -405,6 +440,31 @@ mod tests {
         game.takeback(200_001.);
         assert!(game.over());
         assert_eq!(game.moves(), ["e2e4", "e7e5"]);
+    }
+
+    #[test]
+    fn a_takeback_is_redone_until_another_move_is_played() {
+        let mut game = LocalGame::resume(None, 0.).unwrap();
+        for uci in ["e2e4", "e7e5", "g1f3"] {
+            game.play(uci, 1.);
+        }
+        assert!(!game.can_redo());
+        game.takeback(2.);
+        game.takeback(3.);
+        assert_eq!(game.moves(), ["e2e4"]);
+        assert!(game.redo(4.));
+        assert_eq!(game.moves(), ["e2e4", "e7e5"]);
+        game.takeback(5.);
+        game.play("e7e5", 6.);
+        assert!(game.redo(7.));
+        assert_eq!(game.moves(), ["e2e4", "e7e5", "g1f3"]);
+        assert!(!game.redo(8.));
+        game.takeback(9.);
+        game.play("b1c3", 10.);
+        assert!(!game.can_redo());
+        game.takeback(11.);
+        game.start(Setup::standard(), None, 12.).unwrap();
+        assert!(!game.can_redo());
     }
 
     #[test]

@@ -255,6 +255,7 @@ impl DatabasePage {
             guessing: None,
             _subscriptions: Vec::new(),
         };
+        page.restore_filters(&kept.filters, window, cx);
         page._subscriptions = page.subscribe(window, cx);
         page.sync_databases(window, cx);
         page

@@ -35,7 +35,9 @@ use gpui_kit::component::searchable_list::{
     SearchableGroup, SearchableListDelegate as _, SearchableVec,
 };
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Disableable as _, Icon, IndexPath, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{
+    Disableable as _, Icon, IndexPath, Sizable as _, WindowExt as _, h_flex, v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
@@ -181,12 +183,34 @@ pub enum Action {
     Hint,
     Solution,
     Flip,
+    CopyFen,
     /// A finished puzzle on the analysis board.
     Analyse,
     Next,
     /// A Storm, Streak or Rush run's own buttons.
     Rush(RushAction),
 }
+
+pub const KEYS: &[kchess_ui_nav::page::PageKey<Action>] = &[
+    kchess_ui_nav::page::PageKey {
+        action: Action::Hint,
+        keys: &["h"],
+        shown: "H",
+        does: "Hint",
+    },
+    kchess_ui_nav::page::PageKey {
+        action: Action::Solution,
+        keys: &["s"],
+        shown: "S",
+        does: "Solution",
+    },
+    kchess_ui_nav::page::PageKey {
+        action: Action::Analyse,
+        keys: &["a"],
+        shown: "A",
+        does: "Analyse a finished puzzle",
+    },
+];
 
 pub struct PuzzlesPage {
     session: PuzzleSession,
@@ -697,12 +721,23 @@ impl PuzzlesPage {
             Action::Solution => board.update(cx, |board, cx| board.show_solution(cx)),
             Action::Flip => board.update(cx, |board, cx| board.flip(cx)),
             Action::Next => self.next(cx),
-            Action::Analyse | Action::Rush(_) => {}
+            Action::Analyse | Action::CopyFen | Action::Rush(_) => {}
         }
     }
 
     /// The finished puzzle on the analysis board, as its button opens it; after this update,
     /// since opening another page leaves this one.
+    fn copy_fen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(fen) = self
+            .shown_board(cx)
+            .and_then(|(board, _)| board.read(cx).shown_fen())
+        else {
+            return;
+        };
+        cx.write_to_clipboard(ClipboardItem::new_string(fen));
+        window.push_notification("FEN copied", cx);
+    }
+
     pub(crate) fn analyse(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.actions(cx).contains(&Action::Analyse) {
             return;
@@ -757,6 +792,16 @@ impl PuzzlesPage {
             return;
         }
         if !crate::board::page_has_keys(&self.focus, window, cx) {
+            return;
+        }
+        if let Some(action) = kchess_ui_nav::page::page_key(KEYS, &event.keystroke.key)
+            && self.actions(cx).contains(&action)
+        {
+            match action {
+                Action::Analyse => self.analyse(window, cx),
+                action => self.act(action, cx),
+            }
+            cx.stop_propagation();
             return;
         }
         // A finished puzzle's moves step back and forth, as a game's do.
@@ -819,6 +864,15 @@ impl kchess_ui_nav::page::PageAction for Action {
             Action::Hint => ("hint", "Hint", "lightbulb", "clue help"),
             Action::Solution => ("solution", "Solution", "eye", "show answer give up"),
             Action::Flip => return ActionInfo::flip("puzzle:flip"),
+            Action::CopyFen => {
+                return ActionInfo::new(
+                    "puzzle:copy-fen",
+                    "Copy FEN",
+                    "copy",
+                    "position clipboard",
+                )
+                .role(kchess_ui_nav::page::ActionRole::Copy);
+            }
             Action::Analyse => (
                 "analyse",
                 "Analysis board",
@@ -889,7 +943,7 @@ impl PageView for PuzzlesPage {
         if board.read(cx).playing() {
             actions.extend([Action::Hint, Action::Solution]);
         }
-        actions.push(Action::Flip);
+        actions.extend([Action::Flip, Action::CopyFen]);
         if board.read(cx).status().is_over() {
             actions.push(Action::Analyse);
         }
@@ -902,6 +956,7 @@ impl PageView for PuzzlesPage {
     fn act(this: &Entity<Self>, action: Action, window: &mut Window, cx: &mut App) {
         this.update(cx, |page, cx| match action {
             Action::Analyse => page.analyse(window, cx),
+            Action::CopyFen => page.copy_fen(window, cx),
             action => page.act(action, cx),
         });
     }

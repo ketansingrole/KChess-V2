@@ -64,7 +64,7 @@ const fn quick(id: &'static str, icon: &'static str, keywords: &'static str) -> 
     })
 }
 
-pub static TOGGLES: [Toggle; 35] = [
+pub static TOGGLES: [Toggle; 36] = [
     Toggle {
         id: "legal-moves",
         title: "Show possible moves",
@@ -100,6 +100,15 @@ pub static TOGGLES: [Toggle; 35] = [
         on: |s| s.frontend.premove_queue,
         set: |s, on| s.frontend.premove_queue = on,
         quick: None,
+    },
+    Toggle {
+        id: "reduce-motion",
+        title: "Reduce motion",
+        hint: Some("Pieces and panels appear at rest; off, KChess follows the system's setting"),
+        section: Section::Appearance,
+        on: |s| s.frontend.reduce_motion,
+        set: |s, on| s.frontend.reduce_motion = on,
+        quick: quick("reduceMotion", "turtle", "animation accessibility still"),
     },
     Toggle {
         id: "confirm-move",

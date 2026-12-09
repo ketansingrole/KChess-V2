@@ -133,6 +133,7 @@ setting_keys! {
     UpdateShowNotes = "updateShowNotes" => frontend.update_show_notes,
     HighlightMoves = "highlightMoves" => frontend.highlight_moves,
     PremoveQueue = "premoveQueue" => frontend.premove_queue,
+    ReduceMotion = "reduceMotion" => frontend.reduce_motion,
 }
 
 /// Each setting `after` holds differently from `before`, in stored order.

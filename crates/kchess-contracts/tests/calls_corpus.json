@@ -966,7 +966,8 @@
       "showTrayIcon": true,
       "updateShowNotes": true,
       "highlightMoves": true,
-      "premoveQueue": false
+      "premoveQueue": false,
+      "reduceMotion": false
     }
   },
   {
@@ -3827,7 +3828,8 @@
         "showTrayIcon": true,
         "updateShowNotes": true,
         "highlightMoves": true,
-        "premoveQueue": false
+        "premoveQueue": false,
+        "reduceMotion": false
       }
     ],
     "answer": {
@@ -3888,7 +3890,8 @@
       "showTrayIcon": true,
       "updateShowNotes": true,
       "highlightMoves": true,
-      "premoveQueue": false
+      "premoveQueue": false,
+      "reduceMotion": false
     }
   },
   {

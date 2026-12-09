@@ -127,6 +127,29 @@ impl Steps for GameReplay {
     }
 }
 
+impl GameReplay {
+    fn moves_list(
+        &self,
+        select: impl Fn(usize, &mut Window, &mut App) + Clone + 'static,
+        palette: &Palette,
+        cx: &App,
+    ) -> widgets::MovesList {
+        widgets::moves_list(
+            "replay-moves",
+            widgets::MoveSheet {
+                sans: &self.sans,
+                shown: self.ply,
+                first: view::first_move(&self.setup),
+            },
+            "No moves to review".into(),
+            select,
+            notation::figurine(cx),
+            palette,
+        )
+        .game(&self.setup, &self.moves, self.orientation)
+    }
+}
+
 impl Render for GameReplay {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
@@ -207,17 +230,10 @@ impl Render for GameReplay {
                     .then(|| widgets::format_counted(count as f64, "move", "moves")),
                 &palette,
             ))
-            .child(div().flex_1().min_h(px(120.)).child(widgets::moves_list(
-                "replay-moves",
-                widgets::MoveSheet {
-                    sans: &self.sans,
-                    shown: self.ply,
-                    first: view::first_move(&self.setup),
-                },
-                "No moves to review".into(),
+            .child(div().flex_1().min_h(px(120.)).child(self.moves_list(
                 select.clone(),
-                notation::figurine(cx),
                 &palette,
+                cx,
             )))
             .child(widgets::move_controls(
                 self.ply,
