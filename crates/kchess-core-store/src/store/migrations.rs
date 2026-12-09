@@ -335,6 +335,7 @@ pub(crate) const MIGRATIONS: &[&str] = &[
   WHERE id IN (SELECT id FROM split_studies);
   DROP TABLE split_studies;"#,
     r#"ALTER TABLE settings ADD COLUMN reduceMotion INTEGER NOT NULL DEFAULT 0;"#,
+    r#"ALTER TABLE settings ADD COLUMN confirmEveryMove INTEGER NOT NULL DEFAULT 0;"#,
 ];
 
 /// Apply every migration newer than the database's `user_version`, each in its own transaction.
@@ -407,6 +408,7 @@ mod tests {
         0xf3d84c59377dec90,
         0xb3ffe71262824499,
         0x1a8ec6584822a2ef,
+        0x6d5e4f15577060d1,
     ];
 
     #[test]

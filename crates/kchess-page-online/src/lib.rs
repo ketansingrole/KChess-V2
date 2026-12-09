@@ -365,11 +365,12 @@ impl OnlinePage {
     /// A move made on the board: sent, or in a correspondence game held for Confirm when
     /// `confirmCorrespondence` is on, since a sent move there cannot be taken back.
     fn board_move(&mut self, uci: String, cx: &mut Context<Self>) {
-        let confirm = crate::settings::frontend(cx).confirm_correspondence;
+        let settings = crate::settings::frontend(cx);
+        let (confirm, every) = (settings.confirm_correspondence, settings.confirm_every_move);
         let online = crate::state::handle(cx);
         let held = {
             let online = online.read(cx);
-            (confirm && online.correspondence()).then(|| Pending {
+            (every || confirm && online.correspondence()).then(|| Pending {
                 game: online.id().to_string(),
                 after: online.moves().len(),
                 uci: uci.clone(),

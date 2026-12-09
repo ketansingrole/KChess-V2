@@ -200,7 +200,7 @@ fn other_rows(section: Section) -> &'static [&'static str] {
         Section::Engine => &["Status", "Game review", "Review my games automatically"],
         Section::Ai => &["ChatGPT"],
         Section::Online => &["Check correspondence games"],
-        Section::Storage => &["Local scores", "Diagnostics"],
+        Section::Storage => &["Local scores", "Settings backup", "Diagnostics"],
         Section::Gestures | Section::Analysis | Section::Accounts | Section::Updates => &[],
     }
 }
@@ -321,8 +321,7 @@ pub struct SettingsPage {
     leftovers_error: Option<SharedString>,
     /// Storage: what clearing the scores and exporting diagnostics said.
     runs_note: Option<SharedString>,
-    diagnostics_note: Option<SharedString>,
-    exporting: bool,
+    exports: data::Exports,
     voice_history: Option<Entity<voice_history::VoiceHistory>>,
     /// The offline speech model, and whether this page is downloading it.
     voice_model: Option<kchess_contracts::voice::Status>,
@@ -661,8 +660,7 @@ impl SettingsPage {
             leftovers_busy: false,
             leftovers_error: None,
             runs_note: None,
-            diagnostics_note: None,
-            exporting: false,
+            exports: data::Exports::default(),
             voice_history: None,
             voice_model: None,
             voice_model_error: None,
