@@ -1,6 +1,7 @@
 //! The engine's evaluation as the analysis board and the broadcast board show it: the bar beside
 //! the board and the lines under the score.
 
+use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 use std::rc::Rc;
 
@@ -56,7 +57,7 @@ pub fn eval_bar(
     canvas(
         |_, _, _| {},
         move |bounds, (), window, _| {
-            let dark = rgb(0x403d39);
+            let dark = rgb(chess::EVAL_BLACK);
             window.paint_quad(fill(bounds, dark).corner_radii(radii::SMALL));
             if !known {
                 // Light stripes over the dark bar.
@@ -81,7 +82,7 @@ pub fn eval_bar(
                     stripe.line_to(at(width, offset + 4. - width));
                     stripe.close();
                     if let Ok(path) = stripe.build() {
-                        window.paint_path(path, rgb(0x68645e));
+                        window.paint_path(path, rgb(chess::EVAL_TICK));
                     }
                     offset += step;
                 }
@@ -111,12 +112,12 @@ pub fn eval_bar(
                     },
                 )
             };
-            window.paint_quad(fill(white_part, rgb(0xf2f0ea)).corner_radii(ends));
+            window.paint_quad(fill(white_part, rgb(chess::EVAL_WHITE)).corner_radii(ends));
             let middle = Bounds::new(
                 point(bounds.origin.x, bounds.center().y - px(1.)),
                 size(bounds.size.width, px(2.)),
             );
-            window.paint_quad(fill(middle, rgba(0xd64f008c)));
+            window.paint_quad(fill(middle, rgba(chess::EVAL_MIDDLE)));
         },
     )
     .w(EVAL_BAR)

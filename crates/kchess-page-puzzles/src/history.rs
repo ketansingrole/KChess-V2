@@ -16,6 +16,7 @@ use kchess_contracts::types::{
     PuzzleWrongMove, Reply,
 };
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_app::log::ResultExt as _;
 
 use super::{Theme, ViewPreference, theme_name};
@@ -581,7 +582,7 @@ impl PuzzleHistory {
                 };
                 gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
             })
-            .child(glyph.size(px(14.)))
+            .child(glyph.size(icon_size::SMALL))
             .when(compact, |mode| mode.aria_label(label))
             .when(!compact, |mode| mode.w(px(120.)).child(label));
         let actions = row_actions(index, &row, cx);

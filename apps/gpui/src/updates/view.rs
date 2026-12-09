@@ -4,6 +4,7 @@
 //! the updater, which only the app has (`crate::updates`).
 
 use crate::theme::font;
+use crate::theme::icon_size;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -275,7 +276,7 @@ pub(crate) fn card(about: Div, settings: &Settings, palette: &Palette, cx: &App)
                 .gap(px(8.))
                 .text_size(font::BODY)
                 .text_color(palette.error)
-                .child(icon("circle-alert").size(px(14.)))
+                .child(icon("circle-alert").size(icon_size::SMALL))
                 .child(error)
         }))
         .child(about)
@@ -366,7 +367,7 @@ fn release_notes(updates: &Updates, palette: &Palette) -> Stateful<Div> {
     let page = updates.release_page();
     crate::pages::settings::updates::link("update-notes", "Release notes", palette)
         .on_click(move |_, _, cx| cx.open_url(&page))
-        .child(icon("arrow-up-right").size(px(12.)))
+        .child(icon("arrow-up-right").size(icon_size::TINY))
 }
 
 /// KChess's icon and version, its update's state, and the buttons for its next step.
@@ -445,7 +446,7 @@ fn target_block(updates: &Updates, version: String, palette: &Palette) -> Div {
                     Look::NeutralSoft,
                     palette,
                 ))
-                .child(icon("arrow-right").size(px(14.)))
+                .child(icon("arrow-right").size(icon_size::SMALL))
                 .child(widgets::badge(version, Look::Primary, palette)),
         )
         .child(

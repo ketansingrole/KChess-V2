@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::theme::font;
+use crate::theme::icon_size;
 
 /// A notification with one action (Undo, Open) that closes it when used.
 pub fn action_notification(
@@ -116,7 +117,7 @@ pub fn icon_badge(
     palette: &Palette,
 ) -> Div {
     badge_box(look, palette)
-        .child(glyph.size(px(13.)))
+        .child(glyph.size(icon_size::SMALL))
         .child(label.into())
 }
 

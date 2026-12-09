@@ -19,6 +19,7 @@
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 use kchess_ui::{dates, theme};
 use kchess_ui_app::live::Live;
@@ -731,7 +732,7 @@ fn tile(
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(glyph.size(px(16.)).text_color(palette.toned)),
+                .child(glyph.size(icon_size::MEDIUM).text_color(palette.toned)),
         )
         .child(
             div()
@@ -1087,7 +1088,11 @@ fn connect_card(cx: &App, palette: &Palette) -> Div {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(icon("chart-line").size(px(18.)).text_color(palette.toned)),
+                    .child(
+                        icon("chart-line")
+                            .size(icon_size::NAV)
+                            .text_color(palette.toned),
+                    ),
             )
             .child(
                 v_flex()

@@ -2,6 +2,7 @@
 
 use super::*;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 impl PuzzlesPage {
     /// No puzzles left at this difficulty: the ways to find more.
@@ -206,7 +207,11 @@ impl PuzzlesPage {
                 )))
                 .gap(px(8.))
                 .text_size(font::BODY)
-                .child(icon("rotate-ccw").size(px(14.)).text_color(palette.primary))
+                .child(
+                    icon("rotate-ccw")
+                        .size(icon_size::SMALL)
+                        .text_color(palette.primary),
+                )
                 .child(
                     div()
                         .flex_1()
@@ -292,7 +297,7 @@ impl PuzzlesPage {
                         h_flex()
                             .gap(px(2.))
                             .text_color(palette.warning)
-                            .child(icon("flame").size(px(14.)))
+                            .child(icon("flame").size(icon_size::SMALL))
                             .child(
                                 div()
                                     .font_weight(FontWeight::MEDIUM)
@@ -546,12 +551,8 @@ fn mode_pills(
         "puzzle-mode",
         MODES
             .iter()
-            .map(|(key, label)| Pill {
-                icon: Some(match key {
-                    PuzzleTrainMode::Practice => icon("dumbbell"),
-                    PuzzleTrainMode::Offline => icon("hard-drive"),
-                    PuzzleTrainMode::Rated => icon("cloud-upload"),
-                }),
+            .map(|(_, label)| Pill {
+                icon: None,
                 label: (*label).into(),
                 badge: None,
                 disabled: false,
@@ -624,7 +625,7 @@ fn attempt_button(
         .border_color(tint(fg, 40.))
         .tooltip(label.clone())
         .accessibility_label(label)
-        .child(glyph.size(px(14.)))
+        .child(glyph.size(icon_size::SMALL))
         .dropdown_menu(move |menu, _, _| {
             let (puzzle, wrong, page) = (puzzle.clone(), wrong.clone(), page.clone());
             let studied = puzzle.clone();

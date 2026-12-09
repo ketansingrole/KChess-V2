@@ -11,6 +11,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::{EngineStatus, ReviewAuto, ReviewPause, ReviewStatus, Settings};
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 use super::{SettingsPage, choice, info};
 use crate::core::AppCore;
@@ -526,10 +527,10 @@ impl SettingsPage {
         ];
         let status_badge = if ready {
             widgets::badge("Ready", Look::Success, palette)
-                .child(icon("circle-check").size(px(14.)))
+                .child(icon("circle-check").size(icon_size::SMALL))
         } else {
             widgets::badge("Not found", Look::Warning, palette)
-                .child(icon("triangle-alert").size(px(14.)))
+                .child(icon("triangle-alert").size(icon_size::SMALL))
         };
         let mut rows = self.rows().row(
             "Status",

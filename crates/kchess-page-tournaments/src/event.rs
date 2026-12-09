@@ -10,6 +10,7 @@ use kchess_contracts::types::{
 };
 use kchess_domain::training::clock::format_clock;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_nav::link::{Link, follow};
 use serde_json::Number;
 use shakmaty::Color;
@@ -255,7 +256,7 @@ impl TournamentsPage {
                     .rounded(radii::BOX)
                     .bg(palette.accented)
                     .text_size(font::BODY)
-                    .child(icon("eye").size(px(16.)))
+                    .child(icon("eye").size(icon_size::MEDIUM))
                     .child(problem)
             }))
             .children(
@@ -641,7 +642,7 @@ fn duels(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
                     )
                     .child(
                         icon("tv")
-                            .size(px(16.))
+                            .size(icon_size::MEDIUM)
                             .flex_none()
                             .text_color(palette.text_muted),
                     )
@@ -763,11 +764,15 @@ fn podium_place(
         .p(px(12.))
         .rounded(radii::BOX)
         .bg(palette.accented)
-        .child(icon("trophy").size(px(20.)).text_color(rgb(match index {
-            0 => 0xd4a017,
-            1 => 0x9e9e9e,
-            _ => 0xb0703c,
-        })))
+        .child(
+            icon("trophy")
+                .size(icon_size::LARGE)
+                .text_color(rgb(match index {
+                    0 => 0xd4a017,
+                    1 => 0x9e9e9e,
+                    _ => 0xb0703c,
+                })),
+        )
         .child(
             player_link(("podium", index), entry.name.clone(), palette.primary)
                 .font_weight(FontWeight::MEDIUM),

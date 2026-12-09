@@ -1,5 +1,6 @@
 use super::*;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 impl OpeningsPage {
     pub(super) fn render_card(
@@ -601,7 +602,7 @@ impl OpeningsPage {
                                 )
                                 .build(window, cx)
                             })
-                            .child(icon("info").size(px(13.))),
+                            .child(icon("info").size(icon_size::SMALL)),
                     ),
             )
             .child(self.popularity.clone())

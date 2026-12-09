@@ -5,6 +5,7 @@ use super::position::{game_over, result_of};
 use super::*;
 use crate::prefs::ViewPreference;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_nav::link::{Link, follow};
 
 impl AnalysisPage {
@@ -55,7 +56,7 @@ impl AnalysisPage {
                         );
                         window.refresh();
                     })
-                    .child(glyph.size(px(16.)))
+                    .child(glyph.size(icon_size::MEDIUM))
                     .child(label)
             }))
     }
