@@ -120,7 +120,7 @@ fn every_page_lays_out_its_controls_either_side_of_each_size_class(
     let (widest, tallest) = SIZES[SIZES.len() - 1];
     app.cx
         .simulate_window_resize(app.window, size(px(widest), px(tallest)));
-    app.with_window(|window, cx| crate::shell::open(Page::Home, window, cx));
+    app.with_window(|window, cx| crate::shell::open(Page::Dashboard, window, cx));
     app.settle();
     let page = app.with_window(|window, _| {
         kchess_ui_nav::play_layout::page_area(window).expect("the page area")

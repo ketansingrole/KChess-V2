@@ -7,6 +7,7 @@ use gpui_kit::component::sidebar::{SidebarItem as _, SidebarMenu};
 use gpui_kit::component::{ActiveTheme as _, Collapsible as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_ui::space;
+use gpui_kit::prelude::FluentBuilder as _;
 use kchess_ui_nav::size_class::SizeClass;
 
 use super::{NavBlock, TOPBAR_HEIGHT, Workspace, nav_item, page_style};
