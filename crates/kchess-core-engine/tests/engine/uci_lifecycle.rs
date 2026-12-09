@@ -14,7 +14,6 @@ const HANDSHAKE: Duration = DEFAULT_DEADLINE;
 
 /// 2026-11-15: an engine that closed its output but kept running left an infinite search
 /// waiting forever, holding the engine from every review. The search fails, and the process goes.
-#[cfg(unix)]
 #[tokio::test]
 async fn fails_a_search_whose_engine_closes_its_output_and_keeps_running() {
     let host = support::host();
