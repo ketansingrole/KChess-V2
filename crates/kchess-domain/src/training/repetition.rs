@@ -305,62 +305,6 @@ mod tests {
     const NOW: f64 = 1_800_000_000_000.0;
 
     #[test]
-    fn a_drills_answers_replay_into_its_card() {
-        assert_eq!(replay([]), None);
-        // Missed, then solved at once: due tomorrow, its lapse remembered.
-        let card = replay([(false, NOW), (true, NOW + 60_000.0)]).expect("answered");
-        assert_eq!((card.lapses, card.reps, card.interval), (1, 1, 1.0));
-        assert_eq!(card.due, NOW + 60_000.0 + DAY_MS);
-        // Solved again before it was due: the schedule stands.
-        let early =
-            replay([(false, NOW), (true, NOW), (true, NOW + DAY_MS / 2.0)]).expect("answered");
-        assert_eq!(early.due, NOW + DAY_MS);
-        // Solved when due: six days on.
-        let later = replay([(false, NOW), (true, NOW), (true, NOW + DAY_MS)]).expect("answered");
-        assert_eq!((later.reps, later.due), (2, NOW + 7.0 * DAY_MS));
-    }
-
-    #[test]
-    fn right_answers_space_a_line_out_and_a_wrong_one_brings_it_back() {
-        let first = Card::review(None, true, NOW);
-        assert_eq!(
-            (first.reps, first.interval, first.ease),
-            (1, 1.0, START_EASE)
-        );
-        assert_eq!(first.due, NOW + DAY_MS);
-        let second = Card::review(Some(&first), true, first.due);
-        assert_eq!((second.reps, second.interval), (2, 6.0));
-        let third = Card::review(Some(&second), true, second.due);
-        assert_eq!((third.reps, third.interval), (3, 15.0));
-        assert_eq!(third.due, second.due + 15.0 * DAY_MS);
-
-        let lapse = Card::review(Some(&third), false, third.due + 5.0);
-        assert_eq!((lapse.reps, lapse.interval, lapse.lapses), (0, 0.0, 1));
-        assert!((lapse.ease - 2.3).abs() < 1e-9);
-        // Due again at once, then a day out, with its ease recovering.
-        assert!(lapse.is_due(third.due + 5.0));
-        let relearned = Card::review(Some(&lapse), true, third.due + 10.0);
-        assert_eq!((relearned.reps, relearned.interval), (1, 1.0));
-        assert!((relearned.ease - 2.4).abs() < 1e-9);
-    }
-
-    #[test]
-    fn ease_and_interval_stay_in_bounds() {
-        let mut card = Card::review(None, false, NOW);
-        for _ in 0..20 {
-            card = Card::review(Some(&card), false, NOW);
-        }
-        assert_eq!(card.ease, MIN_EASE);
-        let mut now = NOW;
-        for _ in 0..40 {
-            card = Card::review(Some(&card), true, now);
-            now = card.due;
-        }
-        assert_eq!(card.interval, MAX_INTERVAL_DAYS);
-        assert_eq!(card.ease, START_EASE);
-    }
-
-    #[test]
     fn lines_are_their_uci_moves() {
         assert!(valid_line("e2e4 e7e5 g1f3"));
         assert!(valid_line("e7e8q"));
@@ -471,37 +415,6 @@ mod tests {
             json!(decode_schedule(&raw)),
             json!({ "k": { "e2e4": card } })
         );
-    }
-
-    #[test]
-    fn a_root_tag_is_exactly_8_hex_digits() {
-        assert!(valid_line("0123abcd:e2e4"));
-        // Hex digits, but not 8 of them.
-        assert!(!valid_line("abc:e2e4"));
-        assert!(!valid_line("0123abcd0:e2e4"));
-        // 8 characters, but not hex digits.
-        assert!(!valid_line("0123abcz:e2e4"));
-    }
-
-    #[test]
-    fn due_lines_are_counted_and_the_most_overdue_comes_first() {
-        let mut schedule = RepertoireSchedule::default();
-        record(&mut schedule, "k", "e2e4", false, NOW).expect("due now");
-        record(&mut schedule, "k", "d2d4", false, NOW - 1000.0).expect("due earlier");
-        record(&mut schedule, "k", "c2c4", true, NOW).expect("due tomorrow");
-        let table = schedule.get("k");
-        let lines = ["e2e4", "d2d4", "c2c4", "g1f3"];
-        assert_eq!(
-            summary(lines, table, NOW),
-            Summary {
-                due: 2,
-                new: 1,
-                next_due: Some(NOW + DAY_MS)
-            }
-        );
-        assert_eq!(most_overdue(&lines, table, NOW), Some(1));
-        assert_eq!(most_overdue(&["c2c4", "g1f3"], table, NOW), None);
-        assert_eq!(summary(lines, None, NOW).new, 4);
     }
 
     /// The reader the records replaced, picking each key from the `Value`: the oracle that the

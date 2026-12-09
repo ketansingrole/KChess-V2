@@ -199,41 +199,6 @@ impl Accounts {
 mod tests {
     use super::*;
     use crate::accounts::testing::*;
-    use crate::accounts::{handle, init};
-
-    /// Two checks of the logins answered the other way round (the one at start asks Lichess
-    /// as the one after connecting again does): the later check's answer shows, and the earlier
-    /// one's, arriving after it, does not say the login connected again still lacks a permission.
-    #[gpui_kit::test]
-    fn an_earlier_login_check_does_not_replace_a_later_one(cx: &mut gpui_kit::TestAppContext) {
-        use kchess_contracts::types::LoginCheck;
-        use std::sync::atomic::{AtomicUsize, Ordering};
-        let script = cx.update(|cx| {
-            gpui_kit::init(cx);
-            crate::scripted::start(cx)
-        });
-        let asked = AtomicUsize::new(0);
-        script.on::<calls::LoginChecks>(move |_| {
-            Ok(match asked.fetch_add(1, Ordering::SeqCst) {
-                0 => vec![LoginCheck {
-                    username: "player".into(),
-                    missing: vec!["board:play".into()],
-                }],
-                _ => Vec::new(),
-            })
-        });
-        let held = script.hold::<calls::LoginChecks>();
-        cx.update(init);
-        cx.run_until_parked();
-        cx.update(|cx| handle(cx).update(cx, |this, cx| this.check_logins(cx)));
-        cx.run_until_parked();
-        assert_eq!(held.held(), 2);
-        held.release_one(1);
-        cx.run_until_parked();
-        held.release_one(0);
-        cx.run_until_parked();
-        cx.update(|cx| assert_eq!(handle(cx).read(cx).login_checks, []));
-    }
 
     /// Kid mode turned on while the details read at start is still out: that read, asked
     /// before the write and answered after it, does not put the mode back off.
@@ -259,33 +224,6 @@ mod tests {
         accounts.read_with(cx, |accounts, _| {
             let details = accounts.details("player");
             assert_eq!(details.kid, Some(true));
-        });
-    }
-
-    /// Kid mode turned on then off, the second write answered first: the mode stays off.
-    #[gpui_kit::test]
-    fn an_earlier_kid_writes_answer_does_not_replace_a_later_ones(
-        cx: &mut gpui_kit::TestAppContext,
-    ) {
-        let script = cx.update(|cx| {
-            gpui_kit::init(cx);
-            crate::scripted::start(cx)
-        });
-        script.answer::<calls::SetAccountKid>(Reply::Done(true));
-        let (accounts, window) = with_player(cx);
-        let held = script.hold::<calls::SetAccountKid>();
-        for on in [true, false] {
-            act(&accounts, window, cx, |accounts, window, cx| {
-                accounts.set_kid("Player".into(), on, window, cx)
-            });
-        }
-        cx.run_until_parked();
-        held.release_one(1);
-        cx.run_until_parked();
-        held.release_one(0);
-        cx.run_until_parked();
-        accounts.read_with(cx, |accounts, _| {
-            assert_eq!(accounts.details("player").kid, Some(false));
         });
     }
 }

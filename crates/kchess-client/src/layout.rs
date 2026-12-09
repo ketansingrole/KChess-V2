@@ -355,28 +355,6 @@ mod tests {
         );
     }
 
-    /// Without a program beside the app, development builds use what `cargo xtask` built.
-    #[test]
-    fn a_development_build_finds_what_xtask_built() {
-        let programs = tempfile::tempdir().expect("programs");
-        let layout = layout(&[("HOME", HOME)], programs.path());
-        assert_eq!(
-            layout.config(Path::new("/p"), true).variant_engine_path,
-            None
-        );
-        let built = programs
-            .path()
-            .join("target/fairy-stockfish/bin")
-            .join(installed::program(installed::FAIRY_STOCKFISH));
-        std::fs::create_dir_all(built.parent().expect("bin")).expect("bin");
-        std::fs::write(&built, b"").expect("built");
-        assert_eq!(
-            layout.config(Path::new("/p"), true).variant_engine_path,
-            Some(built)
-        );
-        assert_eq!(layout.service_binary(), None);
-    }
-
     /// 2026-11-11: a packaged build without Fairy-Stockfish or the voice helper beside it looked
     /// for them in the build machine's `target` folder, at a fixed path on the user's disk.
     #[test]

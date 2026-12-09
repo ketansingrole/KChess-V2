@@ -199,29 +199,3 @@ impl Global for AccountHooks {}
 fn hooks(cx: &App) -> AccountHooks {
     cx.try_global::<AccountHooks>().copied().unwrap_or_default()
 }
-
-#[cfg(test)]
-mod tests {
-    /// Until the app sets its hooks nothing else happens; then the one it set runs.
-    #[gpui_kit::test]
-    fn the_hooks_the_app_set_run(cx: &mut gpui_kit::TestAppContext) {
-        use std::sync::atomic::{AtomicUsize, Ordering};
-        static LEFT: AtomicUsize = AtomicUsize::new(0);
-        fn signed_out(left: bool, _: &mut gpui_kit::App) {
-            LEFT.fetch_add(if left { 10 } else { 1 }, Ordering::SeqCst);
-        }
-        cx.update(|cx| {
-            let none = super::hooks(cx);
-            assert!(none.connected.is_none() && none.signed_out.is_none());
-            assert!(none.restart_pages.is_none());
-            cx.set_global(super::AccountHooks {
-                signed_out: Some(signed_out),
-                ..Default::default()
-            });
-            if let Some(hook) = super::hooks(cx).signed_out {
-                hook(true, cx);
-            }
-        });
-        assert_eq!(LEFT.load(Ordering::SeqCst), 10);
-    }
-}

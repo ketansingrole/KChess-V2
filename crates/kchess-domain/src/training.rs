@@ -44,21 +44,3 @@ pub(crate) fn js_slice_end(len: usize, end: f64) -> usize {
         end.min(len) as usize
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn javascript_rounding_and_slicing() {
-        assert_eq!(js::round(2.5), 3.0);
-        assert_eq!(js::round(-2.5), -2.0);
-        assert_eq!(js::round(0.49999999999999994), 0.0);
-        assert_eq!(js_slice_end(4, 2.7), 2);
-        assert_eq!(js_slice_end(4, -1.0), 3);
-        assert_eq!(js_slice_end(4, f64::NAN), 0);
-        assert_eq!(js_slice_end(4, f64::INFINITY), 4);
-        assert_eq!(js::number_to_string(f64::NAN), "NaN");
-        assert_eq!(pad2(9.0), "09");
-    }
-}

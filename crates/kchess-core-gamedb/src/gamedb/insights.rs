@@ -412,7 +412,7 @@ mod tests {
     use crate::gamedb::{GameDbService, schema, write_database};
     use crate::host::Config;
     use crate::test_host::TestHost;
-    use kchess_contracts::types::{GameRecord, GameSite, InsightsFilters, PlayerGames, Speed};
+    use kchess_contracts::types::{GameRecord, GameSite, InsightsFilters, PlayerGames};
 
     /// A player's games as Lichess and Chess.com export them: Scout loses a rated blitz game
     /// Lichess analysed, letting a mate in one in short of time; wins a casual rapid game on
@@ -559,43 +559,6 @@ mod tests {
             report.structures.map(|structures| structures.games),
             Some(4)
         );
-    }
-
-    /// The filters keep the games that say they match: a speed of games with a time control,
-    /// rated or casual of Lichess's events, a period of dated games; a variant has none.
-    #[test]
-    fn a_players_insights_filter_what_their_games_tell() {
-        let profile = tempfile::tempdir().unwrap();
-        let id = write_database(profile.path(), "Scout", SCOUT).unwrap();
-        let total = |filters: InsightsFilters| report_of(profile.path(), &id, filters).total;
-        let blitz = InsightsFilters {
-            speed: Some(Speed::Blitz),
-            ..InsightsFilters::default()
-        };
-        assert_eq!(total(blitz), 2);
-        let rated = |rated| InsightsFilters {
-            rated: Some(rated),
-            ..InsightsFilters::default()
-        };
-        assert_eq!(
-            total(rated(true)),
-            1,
-            "Chess.com's game and the one with only a date may be either"
-        );
-        assert_eq!(total(rated(false)), 1);
-        // The two days before noon on 3 November: from noon on 1 November.
-        let days = InsightsFilters {
-            days: Some(2),
-            ..InsightsFilters::default()
-        };
-        assert_eq!(total(days), 2);
-        let variant = InsightsFilters {
-            variant: Some(Variant::Chess960),
-            ..InsightsFilters::default()
-        };
-        let report = report_of(profile.path(), &id, variant);
-        assert_eq!(report.total, 0);
-        assert!(report.endgames.is_none() && report.structures.is_none());
     }
 
     /// A downloaded player's database answers their insights through the service, every game

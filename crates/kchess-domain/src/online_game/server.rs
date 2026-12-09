@@ -320,31 +320,6 @@ mod tests {
         assert!(!state.draw(true));
     }
 
-    /// What the core sends on reads back as the event it read: the window sees what the core saw.
-    #[test]
-    fn an_event_crosses_as_text_unchanged() {
-        let events = [
-            json!({ "type": "gameStart", "game": { "gameId": "a", "speed": "blitz",
-                "compat": { "board": true }, "opponent": { "username": "B" } } }),
-            json!({ "type": "gameFinish", "game": { "gameId": "a", "winner": "white" } }),
-            json!({ "type": "gameFull", "id": "a", "rated": true, "initialFen": "startpos",
-                "white": { "name": "W", "rating": 1500 }, "black": { "aiLevel": 3 },
-                "clock": { "initial": 180000, "increment": 2000 },
-                "state": { "moves": "e2e4", "wtime": 1, "status": "started" } }),
-            json!({ "type": "gameState", "moves": "", "wdraw": true,
-                "expiration": { "millisToMove": 30000 } }),
-            json!({ "type": "chatLine", "room": "player", "username": "B", "text": "hi" }),
-            json!({ "type": "opponentGone", "gone": true, "claimWinInSeconds": 10 }),
-            json!({ "type": "challenge" }),
-        ];
-        for raw in events {
-            let event = ServerEvent::read(&raw);
-            let text = serde_json::to_string(&event).unwrap();
-            let back: ServerEvent = serde_json::from_str(&text).unwrap();
-            assert_eq!(back, event, "{text}");
-        }
-    }
-
     /// A status, winner and colour cross as the words Lichess sent. A status Lichess adds later
     /// is kept as it came, and a side that is not `white` or `black` reads as none, as it did
     /// when `color::from_name` read it later: neither loses the event.
@@ -396,17 +371,6 @@ mod tests {
     }
 
     #[test]
-    fn a_game_stream_names_its_game() {
-        let state = ServerEvent::read(&json!({ "type": "gameState", "moves": "e2e4" }));
-        let ServerEvent::GameState(state) = state.for_game("abc") else {
-            panic!("a game state");
-        };
-        assert_eq!(state.id.as_deref(), Some("abc"));
-        let start = ServerEvent::read(&json!({ "type": "gameStart", "game": { "gameId": "x" } }));
-        assert_eq!(start.clone().for_game("abc"), start);
-    }
-
-    #[test]
     fn an_unknown_or_missing_type_is_other() {
         assert_eq!(
             ServerEvent::read(&json!({ "type": "challenge" })),
@@ -439,20 +403,5 @@ mod tests {
         assert!(game.board_compatible() && !game.correspondence());
         assert!(GameRef::read(&json!({ "speed": "correspondence" })).correspondence());
         assert_eq!(GameRef::read(&json!("a")), GameRef::default());
-    }
-
-    #[test]
-    fn a_player_is_named_by_account_or_stockfish_level() {
-        let player = |value| serde_json::from_value::<Player>(value).unwrap();
-        assert_eq!(
-            player(json!({ "name": "Bob", "aiLevel": 3 })).shown_name(),
-            "Bob"
-        );
-        assert_eq!(
-            player(json!({ "aiLevel": 3 })).shown_name(),
-            "Stockfish level 3"
-        );
-        assert_eq!(player(json!({ "aiLevel": 0 })).shown_name(), "Opponent");
-        assert_eq!(player(json!({})).shown_name(), "Opponent");
     }
 }

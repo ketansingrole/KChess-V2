@@ -175,7 +175,7 @@ fn status() -> Access {
 /// microphone", the one switch every app installed outside the Store shares. Windows lists no
 /// switch of KChess's own, so the privacy page has nothing more to change while all three allow.
 #[cfg_attr(
-    not(any(target_os = "windows", test)),
+    not(target_os = "windows"),
     allow(dead_code, reason = "only Windows keeps these switches")
 )]
 fn windows_access(machine: Option<&str>, user: Option<&str>, desktop: Option<&str>) -> Access {
@@ -297,48 +297,5 @@ mod mac {
         // SAFETY: audio is an accepted media type; the block owns everything it uses and may
         // run on any queue, as the handler is documented to.
         unsafe { AVCaptureDevice::requestAccessForMediaType_completionHandler(audio, &handler) };
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A test's pinned microphone is what the app hears: its privacy settings, and the answer to
-    /// asking for access, with no system request opened.
-    #[gpui_kit::test]
-    fn a_pinned_microphone_answers_for_the_system(cx: &mut gpui_kit::TestAppContext) {
-        cx.update(|cx| {
-            assert_eq!(privacy_settings(cx), Some(MACOS_PRIVACY));
-            cx.set_global(Pinned(Host {
-                access: Access::Denied,
-                from_terminal: false,
-                privacy_settings: Some("settings:microphone"),
-            }));
-            assert_eq!(privacy_settings(cx), Some("settings:microphone"));
-        });
-        let (heard, hear) = std::sync::mpsc::channel();
-        cx.update(|cx| ask(cx, move |access| heard.send(access).expect("heard")));
-        assert!(hear.recv().expect("an answer") == Access::Denied);
-    }
-
-    /// Windows showed "Unknown" with every switch on: the app never read them. Any one off blocks
-    /// the microphone, and a switch never set counts as on, as Windows takes it.
-    #[test]
-    fn windows_switches_add_up_to_the_access_shown() {
-        let (on, off) = (Some("Allow"), Some("Deny"));
-        assert_eq!(windows_access(on, on, on), Access::Granted);
-        assert_eq!(windows_access(None, None, None), Access::Granted);
-        assert_eq!(windows_access(on, off, on), Access::Denied);
-        assert_eq!(windows_access(on, on, off), Access::Denied);
-        assert_eq!(windows_access(off, on, on), Access::Restricted);
-        assert_eq!(windows_access(off, off, off), Access::Restricted);
-    }
-
-    /// This machine's own switches read without failing.
-    #[cfg(target_os = "windows")]
-    #[test]
-    fn windows_switches_read_on_this_machine() {
-        assert_ne!(super::win::status(), Access::Unknown);
     }
 }

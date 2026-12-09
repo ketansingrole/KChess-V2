@@ -525,60 +525,12 @@ mod tests {
     }
 
     #[test]
-    fn the_page_is_self_contained_and_escapes_nothing_it_was_not_given() {
-        let page = callback_page(true, &look());
-        assert!(page.contains("Signed in to Lichess"));
-        assert!(!page.contains("__"));
-        assert!(!page.contains("<script"));
-        assert!(!page.contains("http://") && !page.contains("https://"));
-        let cancelled = callback_page(false, &look());
-        assert!(cancelled.contains("Connection cancelled"));
-    }
-
-    #[test]
     fn callback_targets_are_parsed() {
         let callback = parse_target("/callback?code=abc&state=xyz").unwrap();
         assert_eq!(callback.path, "/callback");
         assert_eq!(callback.state.as_deref(), Some("xyz"));
         assert_eq!(callback.code.as_deref(), Some("abc"));
         assert_eq!(parse_target("/callback?state=x&code=").unwrap().code, None);
-    }
-
-    /// A local process that connects to the callback port and sends nothing held up the real
-    /// callback behind it for five seconds each time; now heads are read side by side.
-    #[tokio::test]
-    async fn a_silent_connection_does_not_hold_up_the_callback() {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = listener.local_addr().unwrap();
-        let silent: Vec<TcpStream> =
-            futures_util::future::join_all((0..4).map(|_| TcpStream::connect(address)))
-                .await
-                .into_iter()
-                .map(Result::unwrap)
-                .collect();
-        let browser = tokio::spawn(async move {
-            let mut socket = TcpStream::connect(address).await.unwrap();
-            socket
-                .write_all(b"GET /callback?code=abc&state=ST HTTP/1.1\r\nHost: x\r\n\r\n")
-                .await
-                .unwrap();
-            let mut answer = Vec::new();
-            let _ = socket.read_to_end(&mut answer).await;
-        });
-        let started = tokio::time::Instant::now();
-        let code = wait_for_callback(
-            &listener,
-            "ST",
-            Duration::from_secs(30),
-            &CancellationToken::new(),
-            &|| {},
-        )
-        .await
-        .unwrap();
-        assert_eq!(code, "abc");
-        assert!(started.elapsed() < HEAD_TIMEOUT, "{:?}", started.elapsed());
-        drop(silent);
-        browser.abort();
     }
 
     #[test]

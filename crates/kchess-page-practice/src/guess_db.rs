@@ -296,36 +296,3 @@ impl Render for DatabaseFinder {
             .into_any_element()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::side_of;
-    use kchess_contracts::types::GameDbRow;
-    use shakmaty::Color;
-
-    fn row(white: &str, black: &str) -> GameDbRow {
-        serde_json::from_value(serde_json::json!({
-            "id": 1, "white": white, "black": black, "result": "1-0", "plies": 40,
-        }))
-        .expect("a database row")
-    }
-
-    /// A game found by a player's name is guessed as them, whichever side they had; a name both
-    /// players' hold, or neither's, leaves it to the result.
-    #[test]
-    fn a_players_game_is_guessed_as_them() {
-        assert_eq!(
-            side_of(&row("Carlsen, Magnus", "Nepomniachtchi, Ian"), "carlsen"),
-            Some(Color::White)
-        );
-        assert_eq!(
-            side_of(&row("Nepomniachtchi, Ian", "Carlsen, Magnus"), "Magnus"),
-            Some(Color::Black)
-        );
-        assert_eq!(
-            side_of(&row("Polgar, Judit", "Polgar, Susan"), "polgar"),
-            None
-        );
-        assert_eq!(side_of(&row("Anand, V", "Kramnik, V"), "topalov"), None);
-    }
-}

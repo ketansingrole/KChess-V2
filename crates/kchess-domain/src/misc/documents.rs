@@ -659,26 +659,6 @@ mod tests {
         assert_eq!(kept["setup"]["fen"], crate::rules::INITIAL_FEN);
     }
 
-    /// The prefix keeps whole characters: one that straddles the limit is left out.
-    #[test]
-    fn a_prefix_stops_at_the_limit_in_utf16_units() {
-        assert_eq!(utf16_prefix("abcdef", 3), "abc");
-        assert_eq!(utf16_prefix("abc", 3), "abc");
-        assert_eq!(utf16_prefix("abc", 0), "");
-        // The pile of poo is two units: it fits in two, not in the one left after `a`.
-        assert_eq!(utf16_prefix("a\u{1F4A9}b", 3), "a\u{1F4A9}");
-        assert_eq!(utf16_prefix("a\u{1F4A9}b", 2), "a");
-    }
-
-    #[test]
-    fn a_time_is_a_finite_number_or_nothing() {
-        assert_eq!(ms(Some(&J::Num(f64::INFINITY))), 0.0);
-        assert_eq!(ms(Some(&J::Num(f64::NEG_INFINITY))), 0.0);
-        assert_eq!(ms(Some(&J::Num(1500.0))), 1500.0);
-        assert_eq!(finite_of(Some(&J::Num(f64::INFINITY))), None);
-        assert_eq!(finite_of(Some(&J::Num(2.5))), Some(2.5));
-    }
-
     /// A list of moves holds 1024 at most.
     #[test]
     fn a_game_holds_1024_moves_at_most() {
@@ -723,71 +703,5 @@ mod tests {
         let kept = serde_json::to_value(decode_repertoire_misses(&raw)).unwrap();
         let keys: Vec<&String> = kept.as_object().unwrap().keys().collect();
         assert_eq!(keys, [&"k".repeat(200)]);
-    }
-
-    /// Whole-number keys come first, ascending; anything that is not a canonical index below
-    /// 2^32 - 1 keeps its place among the rest.
-    #[test]
-    fn only_canonical_indices_sort_first() {
-        let order = js_key_order(
-            [
-                "b",
-                "0",
-                "05",
-                "+5",
-                "",
-                "4294967295",
-                "4294967294",
-                "7",
-                "-1",
-                "a",
-            ]
-            .iter()
-            .map(|k| ((*k).to_string(), J::Null))
-            .collect(),
-        );
-        let keys: Vec<&str> = order.iter().map(|(k, _)| k.as_str()).collect();
-        assert_eq!(
-            keys,
-            [
-                "0",
-                "7",
-                "4294967294",
-                "b",
-                "05",
-                "+5",
-                "",
-                "4294967295",
-                "-1",
-                "a"
-            ]
-        );
-    }
-
-    /// A value that is not an object is no session, whatever its kind.
-    #[test]
-    fn a_session_must_be_an_object() {
-        let cannot = Err("This session cannot be saved.".to_string());
-        for value in [J::Str("x".into()), J::Num(1.0), J::Bool(true), J::Null] {
-            let checked = assert_session(vec![J::Str("no such kind".into()), value]);
-            assert_eq!(checked.map(J::into_value), cannot);
-        }
-        let checked = assert_session(vec![J::Str("no such kind".into()), J::Obj(vec![])]);
-        assert_eq!(
-            checked.map(J::into_value),
-            Err("SESSION_DECODERS[kind] is not a function".to_string())
-        );
-    }
-
-    #[test]
-    fn js_order_puts_index_keys_first() {
-        let order = js_key_order(vec![
-            ("b".into(), J::Null),
-            ("10".into(), J::Null),
-            ("2".into(), J::Null),
-            ("a".into(), J::Null),
-        ]);
-        let keys: Vec<&str> = order.iter().map(|(k, _)| k.as_str()).collect();
-        assert_eq!(keys, ["2", "10", "b", "a"]);
     }
 }

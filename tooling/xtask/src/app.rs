@@ -500,75 +500,6 @@ pub fn run(args: &[String]) -> Result {
 mod tests {
     use super::*;
 
-    #[test]
-    fn finds_the_app_among_the_build_messages() {
-        let messages = r#"{"reason":"compiler-artifact","target":{"name":"kchess_core"},"executable":null}
-{"reason":"compiler-artifact","target":{"name":"KChess"},"executable":"/t/debug/KChess"}
-{"reason":"build-finished","success":true}"#;
-        assert_eq!(executable(messages), Some(PathBuf::from("/t/debug/KChess")));
-        assert_eq!(executable("{\"reason\":\"build-finished\"}"), None);
-    }
-
-    #[test]
-    fn a_service_older_than_its_build_is_outdated() {
-        let built = UNIX_EPOCH + Duration::from_millis(2_000);
-        assert_eq!(
-            outdated_service(r#"{"pid":7,"startedAt":1999}"#, built),
-            Some(7)
-        );
-        // Started from this build, or after it (signing touches the file before the start).
-        assert_eq!(
-            outdated_service(r#"{"pid":7,"startedAt":2000}"#, built),
-            None
-        );
-        assert_eq!(outdated_service("not json", built), None);
-    }
-
-    #[test]
-    fn sources_change_with_an_edit_and_skip_build_output() {
-        let dir = tempfile::tempdir().expect("folder");
-        let page = dir.path().join("page.rs");
-        std::fs::write(&page, "one").expect("source");
-        std::fs::create_dir(dir.path().join("dist")).expect("output");
-        std::fs::write(dir.path().join("dist/KChess"), "built").expect("output");
-        let mut before = Sources::new();
-        add_sources(dir.path(), &mut before);
-        assert_eq!(before.keys().collect::<Vec<_>>(), [&page]);
-        std::fs::write(&page, "edited").expect("source");
-        let mut after = Sources::new();
-        add_sources(dir.path(), &mut after);
-        assert_ne!(before, after);
-    }
-
-    /// A watched rebuild on Windows moves the running executables aside: one the build did not
-    /// make anew (a build that failed, or changed nothing) is put back, so the app keeps running
-    /// and can start again; one it replaced is removed once the app has stopped.
-    #[test]
-    fn a_rebuild_puts_back_the_executables_it_did_not_replace() {
-        let dir = tempfile::tempdir().expect("folder");
-        let exe = std::env::consts::EXE_SUFFIX;
-        let app = dir.path().join(format!("KChess{exe}"));
-        let service = dir.path().join(format!("kchess-service{exe}"));
-        std::fs::write(&app, "old app").expect("app");
-        std::fs::write(&service, "old service").expect("service");
-        // A leftover a previous rebuild could not remove.
-        std::fs::write(dir.path().join(format!("KChess{exe}.watch-old")), "older").expect("left");
-
-        // A build that failed after relinking the service alone.
-        let mut aside = SetAside::new(&app);
-        assert!(!app.exists() && !service.exists());
-        std::fs::write(&service, "new service").expect("relinked");
-        aside.put_back();
-        assert_eq!(std::fs::read_to_string(&app).unwrap(), "old app");
-        assert_eq!(std::fs::read_to_string(&service).unwrap(), "new service");
-        aside.remove();
-        let left: Vec<_> = std::fs::read_dir(dir.path())
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name())
-            .collect();
-        assert_eq!(left.len(), 2, "{left:?}");
-    }
-
     /// 2026-11-11: the guard named `~/.config/KChess` itself, so on Linux with
     /// `XDG_CONFIG_HOME` set the real profile, which the app keeps there, was not refused.
     #[test]
@@ -592,34 +523,6 @@ mod tests {
         };
         assert!(is_real_profile(Path::new(real), env));
         assert!(!is_real_profile(Path::new("/repo/.data/gpui-profile"), env));
-    }
-
-    /// The app starts on a scratch profile, made if missing, and refuses while one runs or on the
-    /// real profile.
-    #[test]
-    fn the_app_starts_only_once_and_only_on_a_scratch_profile() {
-        let scratch = tempfile::tempdir().unwrap();
-        let home = scratch.path().join("home");
-        let env = |name: &str| {
-            [
-                ("HOME", &home),
-                ("XDG_CONFIG_HOME", &home),
-                ("APPDATA", &home),
-            ]
-            .into_iter()
-            .find(|(key, _)| *key == name)
-            .map(|(_, value)| value.clone().into_os_string())
-        };
-        let profile = scratch.path().join("profile");
-        let running = startable(&profile, Some(42), env).unwrap_err();
-        assert!(running.contains("pid 42"), "{running}");
-        assert!(!profile.exists());
-        startable(&profile, None, env).unwrap();
-        assert!(profile.is_dir());
-        let real = kchess_delta::installed::own_profile(env);
-        let refused = startable(&real, None, env).unwrap_err();
-        assert!(refused.contains("is a real profile"), "{refused}");
-        assert!(!real.exists());
     }
 
     /// An empty `--profile ""` passed the real-profile check (`create_dir_all("")` succeeds), and

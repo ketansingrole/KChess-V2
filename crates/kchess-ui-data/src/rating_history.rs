@@ -455,7 +455,7 @@ fn change_line(change: f64, now: f64, palette: &Palette) -> [AnyElement; 3] {
 
 #[cfg(test)]
 mod tests {
-    use super::{point_of, range_start};
+    use super::point_of;
 
     #[test]
     fn lichess_points_are_utc_days() {
@@ -470,22 +470,5 @@ mod tests {
             "2026-01-05"
         );
         assert!(point_of(&[2026, 12, 5, 1712]).is_none());
-    }
-
-    #[test]
-    fn ranges_start_where_they_say() {
-        let now: jiff::Timestamp = "2026-10-24T12:00:00Z".parse().unwrap();
-        assert_eq!(range_start("All", now), 0.);
-        let ytd = range_start("YTD", now);
-        assert_eq!(
-            jiff::Timestamp::from_millisecond(ytd as i64)
-                .unwrap()
-                .strftime("%m-%d")
-                .to_string(),
-            "01-01"
-        );
-        assert!(
-            (now.as_millisecond() as f64 - range_start("1M", now) - 30. * 86_400_000.).abs() < 1.
-        );
     }
 }

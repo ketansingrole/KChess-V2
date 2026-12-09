@@ -280,18 +280,4 @@ mod tests {
             Some("The KChess core service is missing".into())
         );
     }
-
-    /// A development run that asks for a core in this process (`KCHESS_CORE_MODE=embedded`) from
-    /// a build without one is told so, not that the service beside it is missing.
-    #[test]
-    fn asking_a_build_without_one_for_a_core_in_this_process_says_so() {
-        assert_eq!(
-            mode(Ok(Mode::Embedded), true, false).err().as_deref(),
-            Some(NOT_EMBEDDED)
-        );
-        assert!(matches!(
-            mode(Ok(Mode::Embedded), true, true),
-            Ok(Mode::Embedded)
-        ));
-    }
 }

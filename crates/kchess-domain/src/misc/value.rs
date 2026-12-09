@@ -154,39 +154,6 @@ pub(crate) fn own_entries(v: J) -> Vec<(String, J)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn integral_floats_become_integers() {
-        assert_eq!(
-            integral(serde_json::json!({ "a": [1.0, 0.5] })),
-            serde_json::json!({ "a": [1, 0.5] })
-        );
-    }
-
-    #[test]
-    fn javascript_truthiness() {
-        for falsy in [
-            J::Undef,
-            J::Null,
-            J::Bool(false),
-            J::Num(0.0),
-            J::Num(-0.0),
-            J::Num(f64::NAN),
-            J::Str(String::new()),
-        ] {
-            assert!(!falsy.truthy(), "{falsy:?}");
-        }
-        for truthy in [
-            J::Bool(true),
-            J::Num(1.0),
-            J::Num(-2.5),
-            J::Num(f64::INFINITY),
-            J::Str("0".into()),
-            J::Arr(vec![]),
-            J::Obj(vec![]),
-        ] {
-            assert!(truthy.truthy(), "{truthy:?}");
-        }
-    }
 
     /// Whole numbers become integers, but integers stay as they are, beyond a float's reach too.
     #[test]

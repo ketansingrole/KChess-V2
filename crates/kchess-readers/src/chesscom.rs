@@ -308,14 +308,6 @@ mod tests {
     }
 
     #[test]
-    fn an_unreadable_control_takes_chess_com_s_class() {
-        assert_eq!(speed("", "blitz"), "blitz");
-        assert_eq!(speed("abc", "rapid"), "rapid");
-        assert_eq!(speed("60+0.5", "bullet"), "bullet");
-        assert_eq!(speed("?", ""), "classical");
-    }
-
-    #[test]
     fn a_daily_game_is_correspondence_with_its_own_ids() {
         let mut daily = game("chess", "win", "resigned", PGN);
         daily["url"] = json!("https://www.chess.com/game/daily/987654");

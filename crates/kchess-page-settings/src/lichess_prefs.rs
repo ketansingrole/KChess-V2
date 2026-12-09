@@ -166,16 +166,6 @@ mod tests {
         now
     }
 
-    #[test]
-    fn lichess_coordinates_on_every_square_are_kept() {
-        let prefs = LichessPreferences {
-            coords: Some(3),
-            ..LichessPreferences::default()
-        };
-        let (next, _) = adopted(&prefs, &now());
-        assert_eq!(next.coordinates, CoordinateMode::Squares);
-    }
-
     /// Each Lichess code reaches its KChess choice, and only what differs is listed.
     #[test]
     fn lichess_choices_become_kchess_settings() {

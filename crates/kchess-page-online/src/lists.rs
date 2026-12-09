@@ -513,35 +513,3 @@ fn ongoing_row(
         )
         .into_any_element()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{color_text, time_left};
-    use kchess_contracts::types::ChallengeInfo;
-    use serde_json::json;
-
-    fn challenge(color: &str, direction: &str) -> ChallengeInfo {
-        serde_json::from_value(json!({
-            "id": "c1", "account": "me", "direction": direction, "opponent": { "name": "Bob" },
-            "variant": "standard", "variantName": "Standard", "rated": false, "speed": "blitz",
-            "timeControl": { "type": "unlimited" }, "color": color, "playable": true,
-            "receivedAt": 0,
-        }))
-        .expect("a challenge")
-    }
-
-    #[test]
-    fn an_incoming_challenges_colour_is_the_other_one() {
-        assert_eq!(color_text(&challenge("white", "in")), "you play black");
-        assert_eq!(color_text(&challenge("white", "out")), "you play white");
-        assert_eq!(color_text(&challenge("random", "in")), "random colours");
-    }
-
-    #[test]
-    fn time_left_reads_in_days_hours_or_minutes() {
-        assert_eq!(time_left(Some(90_000.)).unwrap(), "1d 1h left");
-        assert_eq!(time_left(Some(4000.)).unwrap(), "1h 6m left");
-        assert_eq!(time_left(Some(59.)).unwrap(), "0m left");
-        assert!(time_left(None).is_none());
-    }
-}

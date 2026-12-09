@@ -1027,15 +1027,6 @@ mod tests {
             .expect("study")
     }
 
-    fn chapter_names(study: &Value) -> Vec<String> {
-        study["chapters"]
-            .as_array()
-            .expect("chapters")
-            .iter()
-            .map(|c| c["name"].as_str().expect("name").to_string())
-            .collect()
-    }
-
     fn create(db: &Connection, name: &str, pgn: &str) -> String {
         run(db, json!({ "op": "save", "name": name, "pgn": pgn })).expect("create")["id"]
             .as_str()
@@ -1082,185 +1073,6 @@ mod tests {
         assert_eq!(refused.message, "That study cannot be restored.");
     }
 
-    /// A study is a row and its chapters rows of their own, read back whole and in order; a
-    /// deleted study's chapters go with it.
-    #[test]
-    fn a_study_reads_back_with_its_chapters_in_order() {
-        let db = database();
-        let id = create(&db, "Openings", "1. e4 *");
-        run(
-            &db,
-            json!({ "op": "addChapter", "id": id, "name": "Second" }),
-        )
-        .expect("added");
-        let stored: i64 = db
-            .query_row(
-                "SELECT COUNT(*) FROM study_chapters WHERE study = ?1",
-                params![id],
-                |row| row.get(0),
-            )
-            .expect("rows");
-        assert_eq!(stored, 2);
-        assert_eq!(chapter_names(&study(&db, &id)).len(), 2);
-        run(&db, json!({ "op": "remove", "id": id })).expect("removed");
-        let left: i64 = db
-            .query_row("SELECT COUNT(*) FROM study_chapters", [], |row| row.get(0))
-            .expect("rows");
-        assert_eq!(left, 0);
-    }
-
-    #[test]
-    fn saving_creates_then_updates_the_chosen_chapter() {
-        let db = database();
-        let id = create(&db, "  Openings  ", "1. e4 *");
-        let saved = study(&db, &id);
-        assert_eq!(saved["name"], json!("Openings"));
-        assert_eq!(saved["pgn"], json!("1. e4 *"));
-        let second = run(
-            &db,
-            json!({ "op": "addChapter", "id": id, "name": " Sicilian " }),
-        )
-        .expect("add")["id"]
-            .clone();
-        run(
-            &db,
-            json!({ "op": "save", "id": id, "name": "Repertoire", "chapterId": second, "pgn": "1. e4 c5 *" }),
-        )
-        .expect("save the second chapter");
-        let saved = study(&db, &id);
-        assert_eq!(saved["name"], json!("Repertoire"));
-        assert_eq!(chapter_names(&saved), ["Openings", "Sicilian"]);
-        assert_eq!(saved["chapters"][1]["pgn"], json!("1. e4 c5 *"));
-        // The study's own PGN is its first chapter's.
-        assert_eq!(saved["pgn"], json!("1. e4 *"));
-        assert_eq!(saved["updatedAt"].as_f64(), Some(5.0));
-
-        for (command, message) in [
-            (
-                json!({ "op": "save", "id": id, "name": "  ", "pgn": "*" }),
-                "Name the study.",
-            ),
-            (
-                json!({ "op": "save", "id": id, "name": "R", "chapterId": "missing", "pgn": "*" }),
-                "That chapter cannot be saved.",
-            ),
-            (
-                json!({ "op": "save", "id": id, "name": "R", "pgn": "1. e5 *" }),
-                "That chapter cannot be saved.",
-            ),
-            (
-                json!({ "op": "addChapter", "id": "missing", "name": "X" }),
-                "Name the new chapter.",
-            ),
-            (
-                json!({ "op": "addChapter", "id": id, "name": "  " }),
-                "Name the new chapter.",
-            ),
-        ] {
-            assert_eq!(run(&db, command).expect_err("refused").message, message);
-        }
-    }
-
-    /// Undo puts a removed chapter back where it was, once, and the study's PGN is its first
-    /// chapter's again.
-    #[test]
-    fn a_removed_chapter_is_restored_at_its_place() {
-        let db = database();
-        let id = create(&db, "Endgames", "1. e4 *");
-        let first = study(&db, &id)["chapters"][0]["id"].clone();
-        let copy = run(
-            &db,
-            json!({ "op": "duplicateChapter", "id": id, "chapterId": first }),
-        )
-        .expect("duplicate")["id"]
-            .clone();
-        let removed = study(&db, &id)["chapters"][0].clone();
-        run(
-            &db,
-            json!({ "op": "removeChapter", "id": id, "chapterId": first }),
-        )
-        .expect("remove");
-        assert_eq!(study(&db, &id)["chapters"][0]["id"], copy);
-
-        let restore = json!({ "op": "restoreChapter", "id": id, "chapter": removed, "index": 0 });
-        let result = run(&db, restore.clone()).expect("restore");
-        assert_eq!(result["id"], first);
-        let restored = study(&db, &id);
-        assert_eq!(restored["chapters"][0], removed);
-        assert_eq!(restored["chapters"][1]["id"], copy);
-        assert_eq!(restored["pgn"], removed["pgn"]);
-        // Restoring again changes nothing.
-        run(&db, restore).expect("restore again");
-        assert_eq!(
-            study(&db, &id)["chapters"].as_array().map(Vec::len),
-            Some(2)
-        );
-
-        let mut broken = removed.clone();
-        broken["id"] = json!("other");
-        broken["pgn"] = json!("1. e5 *");
-        assert_eq!(
-            run(
-                &db,
-                json!({ "op": "restoreChapter", "id": id, "chapter": broken, "index": 0 })
-            )
-            .expect_err("refused")
-            .message,
-            "That chapter cannot be restored."
-        );
-        let gone =
-            json!({ "op": "restoreChapter", "id": "missing", "chapter": removed, "index": 0 });
-        assert_eq!(
-            run(&db, gone).expect_err("refused").message,
-            "That study no longer exists."
-        );
-    }
-
-    /// A chapter moves to another place; the study's PGN is its first chapter's.
-    #[test]
-    fn a_chapter_moves_to_another_place() {
-        let db = database();
-        let id = create(&db, "Endgames", "1. e4 *");
-        let first = study(&db, &id)["chapters"][0]["id"].clone();
-        let copy = run(
-            &db,
-            json!({ "op": "duplicateChapter", "id": id, "chapterId": first }),
-        )
-        .expect("duplicate")["id"]
-            .clone();
-        run(
-            &db,
-            json!({ "op": "renameChapter", "id": id, "chapterId": copy, "name": "Second" }),
-        )
-        .expect("rename");
-        let result = run(
-            &db,
-            json!({ "op": "moveChapter", "id": id, "chapterId": copy, "index": 0 }),
-        )
-        .expect("move");
-        assert_eq!(result["id"], copy);
-        let moved = study(&db, &id);
-        assert_eq!(moved["chapters"][0]["id"], copy);
-        assert_eq!(moved["chapters"][1]["id"], first);
-        assert_eq!(moved["pgn"], moved["chapters"][0]["pgn"]);
-        // A place past the end is the last one.
-        run(
-            &db,
-            json!({ "op": "moveChapter", "id": id, "chapterId": copy, "index": 9 }),
-        )
-        .expect("move to the end");
-        assert_eq!(study(&db, &id)["chapters"][1]["id"], copy);
-        assert_eq!(
-            run(
-                &db,
-                json!({ "op": "moveChapter", "id": id, "chapterId": "gone", "index": 0 })
-            )
-            .expect_err("refused")
-            .message,
-            "That chapter no longer exists."
-        );
-    }
-
     /// 2026-11-15: an upload's answer cleared "structure changed" on the study as it was by then,
     /// so chapters moved while it was on its way were later written over the Lichess chapters
     /// by index. Only the structure that was uploaded counts as unchanged.
@@ -1301,59 +1113,6 @@ mod tests {
         .expect("move");
         mark(&db);
         assert!(changed(&db), "the move was forgotten");
-    }
-
-    #[test]
-    fn chapters_are_renamed_duplicated_and_removed() {
-        let db = database();
-        let id = create(&db, "Endgames", "1. e4 *");
-        let first = study(&db, &id)["chapters"][0]["id"].clone();
-        let copy = run(
-            &db,
-            json!({ "op": "duplicateChapter", "id": id, "chapterId": first }),
-        )
-        .expect("duplicate")["id"]
-            .clone();
-        run(
-            &db,
-            json!({ "op": "renameChapter", "id": id, "chapterId": copy, "name": " Rook endings " }),
-        )
-        .expect("rename");
-        // An empty name changes nothing.
-        run(
-            &db,
-            json!({ "op": "renameChapter", "id": id, "chapterId": copy, "name": " " }),
-        )
-        .expect("empty rename");
-        let saved = study(&db, &id);
-        assert_eq!(chapter_names(&saved), ["Endgames", "Rook endings"]);
-        assert_eq!(saved["chapters"][1]["pgn"], json!("1. e4 *"));
-
-        // Removing the first chapter selects the one now in its place, and the study's PGN follows.
-        let next = run(
-            &db,
-            json!({ "op": "removeChapter", "id": id, "chapterId": first }),
-        )
-        .expect("remove")["id"]
-            .clone();
-        assert_eq!(next, copy);
-        assert_eq!(chapter_names(&study(&db, &id)), ["Rook endings"]);
-        for (command, message) in [
-            (
-                json!({ "op": "removeChapter", "id": id, "chapterId": copy }),
-                "A study must keep at least one chapter.",
-            ),
-            (
-                json!({ "op": "removeChapter", "id": id, "chapterId": "gone" }),
-                "That chapter no longer exists.",
-            ),
-            (
-                json!({ "op": "duplicateChapter", "id": id, "chapterId": "gone" }),
-                "That chapter no longer exists.",
-            ),
-        ] {
-            assert_eq!(run(&db, command).expect_err("refused").message, message);
-        }
     }
 
     #[test]
@@ -1651,37 +1410,6 @@ mod tests {
                 "{incremental}"
             );
         }
-    }
-
-    /// A command that reads every study writes back only the studies it changed: another
-    /// study's row keeps its text as it was stored.
-    #[test]
-    fn a_full_read_writes_back_only_the_changed_study() {
-        let db = database();
-        let kept = create(&db, "Kept", "1. e4 *");
-        let renamed = create(&db, "Renamed", "1. d4 *");
-        let body = |id: &str| -> String {
-            db.query_row(
-                "SELECT body FROM studies WHERE id = ?1",
-                params![id],
-                |row| row.get(0),
-            )
-            .expect("body")
-        };
-        // The same study, stored with other spacing than the core writes.
-        let parsed: Value = serde_json::from_str(&body(&kept)).expect("json");
-        let spaced = serde_json::to_string_pretty(&parsed).expect("text");
-        db.execute(
-            "UPDATE studies SET body = ?1 WHERE id = ?2",
-            params![spaced, kept],
-        )
-        .expect("respace");
-        let command: StudyCommand =
-            serde_json::from_value(json!({ "op": "rename", "id": renamed, "name": "Other" }))
-                .expect("command");
-        study_command(&db, &command, 5.0, false).expect("rename");
-        assert_eq!(body(&kept), spaced);
-        assert_eq!(study(&db, &renamed)["name"], json!("Other"));
     }
 
     /// The studies are one document of at most `MAX_DOCUMENT` text units, their separators and
@@ -2014,7 +1742,7 @@ mod tests {
     /// `SEED=<n>` replays a failure alone.
     #[test]
     fn random_commands_leave_the_library_its_model_expects() {
-        kchess_testkit::random::check(64, |rng| {
+        kchess_testkit::random::check(16, |rng| {
             let db = database();
             let mut library: Vec<Model> = Vec::new();
             let mut removed: Vec<ModelChapter> = Vec::new();

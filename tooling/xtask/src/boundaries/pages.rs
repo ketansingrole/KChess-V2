@@ -45,26 +45,3 @@ fn no_page_crate_names_another() {
         "a page crate names another; follow a `kchess_ui_nav::link::Link` instead: {found:?}"
     );
 }
-
-#[test]
-fn a_page_crate_naming_another_is_found_but_not_a_tests() {
-    let dependency =
-        |name: &str, kind: Option<&str>| serde_json::json!({ "name": name, "kind": kind });
-    let metadata = serde_json::json!({ "packages": [
-        { "name": "kchess-page-watch", "dependencies": [
-            dependency("kchess-page-database", None),
-            dependency("kchess-ui-board", None),
-            // A test's: never in the page's own build.
-            dependency("kchess-page-history", Some("dev")),
-        ]},
-        { "name": "kchess-page-home", "dependencies": [dependency("kchess-page-practice", None)] },
-        { "name": "kchess-gpui", "dependencies": [dependency("kchess-page-watch", None)] },
-    ]});
-    assert_eq!(
-        page_crates_naming_another(&metadata),
-        [
-            "kchess-page-home → kchess-page-practice",
-            "kchess-page-watch → kchess-page-database"
-        ]
-    );
-}

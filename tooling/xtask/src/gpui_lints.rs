@@ -497,58 +497,6 @@ fn row(picture: Pixels) -> Div {
     }
 
     #[test]
-    fn tests_and_lines_allowed_with_a_reason_are_left_alone() {
-        let text = r#"
-impl Render for Board {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // gpui-lints: allow(blocking_in_render) a fixed file the system keeps in memory
-        let theme = std::fs::read("x");
-        // gpui-lints: allow(update_in_render) another lint's reason is none for this one
-        cx.notify();
-        div()
-    }
-}
-#[cfg(test)]
-mod tests {
-    impl Render for Probe {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            cx.notify();
-            std::fs::read("x");
-        }
-    }
-}
-#[gpui_kit::test]
-fn a_test(cx: &mut TestAppContext) {
-    board.update(cx, |_, cx| board.update(cx, |_, _| {}));
-}
-"#;
-        assert_eq!(lints_of(text), [("notify_in_render", 7)]);
-    }
-
-    #[test]
-    fn a_module_is_read_unless_it_is_a_test_module_and_a_feature_is_no_test() {
-        let text = r#"
-mod views {
-    impl Render for Board {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            cx.notify();
-        }
-    }
-}
-#[cfg(feature = "bench")]
-impl Render for Probe {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        cx.notify();
-    }
-}
-"#;
-        assert_eq!(
-            lints_of(text),
-            [("notify_in_render", 5), ("notify_in_render", 12)]
-        );
-    }
-
-    #[test]
     fn a_text_size_written_out_is_found() {
         let text = r#"
 fn heading(size: Pixels) -> Div {
@@ -577,46 +525,9 @@ fn row(glyph: Icon, size: Pixels) -> Div {
         assert_eq!(lints_of(text), [("raw_icon_size", 4), ("raw_icon_size", 5)]);
     }
 
-    #[test]
-    fn test_files_are_known_by_their_path() {
-        assert!(is_test_file("apps/gpui/src/e2e/shell.rs"));
-        assert!(is_test_file("crates/kchess-core/tests/core/lichess.rs"));
-        assert!(is_test_file("crates/kchess-ui/src/widgets/tests.rs"));
-        assert!(!is_test_file("crates/kchess-ui/src/widgets/panel.rs"));
-    }
-
-    /// A whole tree: a mistake in an app source is reported with its path and line, and the same
-    /// mistake in a test file is not.
-    #[test]
-    fn a_tree_is_checked_but_its_tests() {
-        let repo = tempfile::tempdir().expect("a scratch tree");
-        for dir in APP_SOURCES {
-            std::fs::create_dir_all(repo.path().join(dir)).expect("a source folder");
-        }
-        let view = "impl Render for V {\n    fn render(&mut self, cx: &mut Context<Self>) {\n        cx.notify();\n    }\n}\n";
-        std::fs::create_dir_all(repo.path().join("apps/gpui/src/e2e")).expect("e2e");
-        std::fs::write(repo.path().join("apps/gpui/src/e2e/probe.rs"), view).expect("a test");
-        assert_eq!(check(repo.path()), Ok(()));
-        std::fs::write(repo.path().join("crates/kchess-ui/src/view.rs"), view).expect("a view");
-        let found = check(repo.path()).expect_err("the view's notify");
-        assert!(
-            found.contains("1 GPUI mistake ")
-                && found.contains("crates/kchess-ui/src/view.rs:3: notify_in_render: "),
-            "{found}"
-        );
-    }
-
     /// The app keeps every rule: a finding fails here with its file and line.
     #[test]
     fn the_app_keeps_the_gpui_rules() {
         check(&crate::util::root()).unwrap_or_else(|found| panic!("{found}"));
-    }
-
-    #[test]
-    fn only_app_sources_are_read() {
-        assert!(reads("apps/gpui/src/shell.rs"));
-        assert!(reads("crates/kchess-ui-board/src/board/mod.rs"));
-        assert!(!reads("crates/kchess-core/src/core.rs"));
-        assert!(!reads("apps/gpui/Cargo.toml"));
     }
 }

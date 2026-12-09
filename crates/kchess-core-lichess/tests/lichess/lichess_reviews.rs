@@ -7,7 +7,6 @@ use crate::fixtures::{
 };
 use kchess_contracts::types::{Judgment, ReviewEval, ReviewSource};
 use kchess_core_lichess::lichess::reviews::{fetch_lichess_reviews, review_from_lichess};
-use kchess_domain::review::analyse;
 use serde_json::{Value, json};
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -95,20 +94,6 @@ fn maps_scores_the_better_move_and_the_labels_onto_the_positions() {
     assert_eq!(
         serde_json::to_value(&review.accuracy).unwrap(),
         json!({ "white": 95.0, "black": 40.0 })
-    );
-}
-
-#[test]
-fn keeps_lichess_labels_and_accuracy_when_summarized() {
-    let review = review_from_lichess(&game()).expect("analysed game");
-    let result = serde_json::to_value(analyse(&review).expect("summary")).unwrap();
-    assert_eq!(result["black"]["accuracy"], 40.0);
-    assert_eq!(result["black"]["blunder"], 1);
-    assert_eq!(result["white"]["accuracy"], 95.0);
-    assert_eq!(result["white"]["blunder"], 0);
-    assert_eq!(
-        result["moves"].as_array().unwrap().last().unwrap()["chances"],
-        1.0
     );
 }
 

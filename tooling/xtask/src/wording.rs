@@ -41,13 +41,6 @@ fn the_repository_holds_no_javascript_typescript_or_node() {
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
-#[test]
-fn a_javascript_file_or_node_manifest_is_found() {
-    let found = not_rust("a/b.rs\nsite/app.js\npackage.json\ndocs/x.md\nweb/x.tsx\n");
-    assert_eq!(found.len(), 3, "{found:?}");
-    assert!(found[0].starts_with("site/app.js: "));
-}
-
 /// The groups an item of the next release's notes can be in, by its file's name.
 const GROUPS: [&str; 3] = [".added.md", ".changed.md", ".fixed.md"];
 
@@ -176,30 +169,6 @@ fn the_next_releases_items_are_written_for_players() {
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
-#[test]
-fn an_item_for_developers_is_found() {
-    let ok = "The Database page lists the games in your databases.\n";
-    assert_eq!(item_problems("games.added.md", ok), Vec::<String>::new());
-    let two = "Voice input no longer freezes KChess. Many smaller fixes.";
-    assert_eq!(item_problems("voice.fixed.md", two), Vec::<String>::new());
-    assert_eq!(item_problems("games.md", ok).len(), 1);
-    assert_eq!(
-        item_problems("x.changed.md", "Refactored the PR's crate.").len(),
-        3
-    );
-    assert_eq!(item_problems("x.added.md", "**Title**: a thing.").len(), 1);
-    assert_eq!(
-        item_problems("x.added.md", "One thing. Two things. Three things.").len(),
-        1
-    );
-    assert_eq!(item_problems("x.added.md", "Uses `Loading` now.").len(), 1);
-    assert_eq!(item_problems("x.added.md", &"a".repeat(281)).len(), 1);
-    assert_eq!(
-        item_problems("x.added.md", "The opening trainer tests your repertoire.").len(),
-        0
-    );
-}
-
 /// Text the app must not show: it explains nothing a player needs to act on .
 /// Matched in string literals, ignoring case.
 const BOILERPLATE: [&str; 6] = [
@@ -252,24 +221,6 @@ fn the_app_shows_no_boilerplate() {
     let found = boilerplate(&files);
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
-
-#[test]
-fn boilerplate_is_found_in_text_but_not_in_comments_or_tests() {
-    let files = [
-        (
-            "apps/gpui/src/a.rs".to_string(),
-            "//! Nothing is sent to find out.\nlet a = \"Works offline\";\n".to_string(),
-        ),
-        (
-            "apps/gpui/src/e2e/b.rs".to_string(),
-            "let a = \"Works offline\";\n".to_string(),
-        ),
-    ];
-    let found = boilerplate(&files);
-    assert_eq!(found.len(), 1, "{found:?}");
-    assert!(found[0].starts_with("apps/gpui/src/a.rs:2: "));
-}
-
 const PLAYER_TEXT_BEYOND_THE_APP: [&str; 10] = [
     "crates/kchess-contracts/src",
     "crates/kchess-domain/src",

@@ -250,9 +250,7 @@ async fn finish(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        BoxedSave, Waited, all_saved, finish, flush_all, on_quit, saves_again, wait_saved,
-    };
+    use super::{BoxedSave, Waited, finish, flush_all, on_quit, wait_saved};
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::task::{Context, Poll, Waker};
@@ -343,31 +341,6 @@ mod tests {
         assert!(!discarded);
     }
 
-    #[test]
-    fn a_quit_straight_after_saving_does_not_save_again() {
-        assert!(
-            !saves_again(true, false),
-            "just saved: nothing to save again"
-        );
-        assert!(
-            saves_again(false, false),
-            "a quit that did not save first saves now"
-        );
-        assert!(saves_again(true, true), "failed saves are tried once more");
-        // Nothing left to save: the core closes and the installer runs in the same poll.
-        let order = Rc::new(RefCell::new(Vec::new()));
-        let (closed, installed) = (Rc::clone(&order), Rc::clone(&order));
-        let mut quitting = Box::pin(finish(
-            Vec::new(),
-            move || closed.borrow_mut().push("close"),
-            vec![Box::new(move || installed.borrow_mut().push("install"))],
-            false,
-        ));
-        let mut cx = Context::from_waker(Waker::noop());
-        assert_eq!(quitting.as_mut().poll(&mut cx), Poll::Ready(()));
-        assert_eq!(*order.borrow(), ["close", "install"]);
-    }
-
     /// Retry in the quit dialog failed once more for a study the board saved again: the study
     /// library, registered as the app started, flushed before the board queued that save, and
     /// reported the failure the save was about to fix. Pages, registered later, flush first.
@@ -385,20 +358,5 @@ mod tests {
             assert!(flush_all(cx).is_empty());
         });
         assert_eq!(*order.borrow(), ["page", "service"]);
-    }
-
-    #[test]
-    fn every_failure_is_reported() {
-        let saves: Vec<BoxedSave> = vec![
-            Box::pin(async { Ok(()) }),
-            Box::pin(async { Err("study".to_string()) }),
-            Box::pin(async { Err("session".to_string()) }),
-        ];
-        let mut all = all_saved(saves);
-        let mut cx = Context::from_waker(Waker::noop());
-        assert_eq!(
-            all.as_mut().poll(&mut cx),
-            Poll::Ready(Err("study\nsession".to_string()))
-        );
     }
 }

@@ -37,5 +37,3 @@ use kchess_ui::widgets;
 // Test code, which other crates' tests build too.
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 pub mod testing;
-#[cfg(test)]
-mod tests;

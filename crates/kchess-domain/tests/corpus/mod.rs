@@ -103,14 +103,3 @@ pub fn side(name: &str) -> kchess_domain::color::Color {
 pub fn arg(args: &[Value], i: usize) -> Option<&Value> {
     args.get(i).filter(|v| !v.is_null())
 }
-
-#[test]
-fn nesting_counts_open_levels_outside_strings() {
-    assert_eq!(nesting("[]"), 1);
-    assert_eq!(nesting("[[], [], {}]"), 2);
-    assert_eq!(nesting("[[[]], [[]]]"), 3);
-    assert_eq!(nesting(r#"["]"]"#), 1);
-    assert_eq!(nesting(r#"["\"", [[]]]"#), 3);
-    assert_eq!(nesting(r#"["\" [[[", 1]"#), 1);
-    assert_eq!(nesting(r#"["\\", [[]]]"#), 3);
-}

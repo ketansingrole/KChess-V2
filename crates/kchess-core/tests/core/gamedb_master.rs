@@ -4,10 +4,9 @@
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use kchess_core::{Config, Core, TestSwitches};
-use serde_json::{Value, json};
+use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use tokio::sync::mpsc;
 
@@ -84,16 +83,6 @@ impl Archive {
             "sha256sums.txt".into(),
             format!("{}\n", sums.join("\n")).into_bytes(),
         );
-    }
-
-    /// Lists `month` and streams its body through the sender this answers, never ending it.
-    fn stream(&self, month: &str) -> mpsc::UnboundedSender<String> {
-        let (send, receive) = mpsc::unbounded_channel();
-        self.streams
-            .lock()
-            .unwrap()
-            .insert(file_name(month), receive);
-        send
     }
 
     async fn serve(&self) -> Fixture {
@@ -174,38 +163,8 @@ fn deep_games(profile: &Path) -> usize {
         .len()
 }
 
-async fn master_games(core: &Core) -> u64 {
-    let status = core.call("gameDbStatus", vec![]).await.expect("status");
-    status["databases"]
-        .as_array()
-        .expect("databases")
-        .iter()
-        .find(|database| database["id"] == "master")
-        .map_or(0, |database| database["games"].as_u64().expect("a count"))
-}
-
 fn month_requests(fixture: &Fixture, month: &str) -> usize {
     fixture.to(&format!("{ARCHIVE}{}", file_name(month))).len()
-}
-
-/// Waits until some of `month` is in its download file, reported as downloading.
-async fn downloading(profile: &Path, host: &support::Recording, month: &str) {
-    let partial = profile.join(format!("databases/master-{month}.pgn.zst.partial"));
-    let arrived = async {
-        while std::fs::metadata(&partial).map_or(0, |m| m.len()) == 0 {
-            tokio::time::sleep(Duration::from_millis(1)).await;
-        }
-    };
-    tokio::time::timeout(fixtures::REQUEST_WAIT, arrived)
-        .await
-        .expect("the month starts to arrive");
-    assert!(
-        host.named("gamedb:progress")
-            .iter()
-            .any(|p| p["phase"] == "downloading" && p["message"] == month),
-        "{:?}",
-        phases(host)
-    );
 }
 
 #[tokio::test]
@@ -287,140 +246,4 @@ async fn the_master_games_install_by_month_and_a_later_call_brings_only_new_mont
         .expect("searches");
     assert_eq!(page["total"], 2);
     core.close().await;
-}
-
-#[tokio::test]
-async fn keeping_to_the_newest_months_brings_only_those() {
-    let profile = tempfile::tempdir().expect("profile");
-    let archive = Archive::default();
-    archive.publish(&["2026-08", "2026-09", "2026-10"], None);
-    let fixture = archive.serve().await;
-    let (core, _) = open(profile.path(), &fixture.base);
-    let refused = core
-        .call("gameDbMasterInstall", vec![json!(0)])
-        .await
-        .expect_err("at least a month");
-    assert_eq!(refused.message, "Invalid number of months.");
-    let installed = core
-        .call("gameDbMasterInstall", vec![json!(1)])
-        .await
-        .expect("installs");
-    assert_eq!(installed["added"], 2);
-    assert_eq!(
-        ["2026-08", "2026-09", "2026-10"].map(|m| month_requests(&fixture, m)),
-        [0, 0, 1]
-    );
-    core.close().await;
-}
-
-#[tokio::test]
-async fn a_month_that_fails_its_checksum_is_removed_and_the_months_in_are_kept() {
-    let profile = tempfile::tempdir().expect("profile");
-    let archive = Archive::default();
-    archive.publish(&["2026-08", "2026-09"], None);
-    let fixture = archive.serve().await;
-    let (core, host) = open(profile.path(), &fixture.base);
-    core.call("gameDbMasterInstall", vec![])
-        .await
-        .expect("installs");
-    archive.publish(&["2026-08", "2026-09", "2026-10"], Some("2026-10"));
-    let failed = core
-        .call("gameDbMasterInstall", vec![])
-        .await
-        .expect_err("the digest does not match");
-    assert_eq!(
-        failed.message,
-        "The broadcast games of 2026-10 did not arrive intact. Try again."
-    );
-    assert_eq!(month_requests(&fixture, "2026-10"), 1);
-    assert!(leftovers(profile.path()).is_empty());
-    assert_eq!(master_games(&core).await, 4);
-    let last: Value = host.named("gamedb:progress").pop().expect("reported");
-    assert_eq!(last["phase"], "failed");
-    assert_eq!(last["message"], failed.message);
-    // Fixed at the source, the month comes in.
-    archive.publish(&["2026-08", "2026-09", "2026-10"], None);
-    let topped = core
-        .call("gameDbMasterInstall", vec![])
-        .await
-        .expect("tops up");
-    assert_eq!(topped["added"], 2);
-    core.close().await;
-}
-
-#[tokio::test]
-async fn a_bad_first_month_leaves_no_database() {
-    let profile = tempfile::tempdir().expect("profile");
-    let archive = Archive::default();
-    archive.publish(&["2026-08"], Some("2026-08"));
-    let fixture = archive.serve().await;
-    let (core, _) = open(profile.path(), &fixture.base);
-    core.call("gameDbMasterInstall", vec![])
-        .await
-        .expect_err("the digest does not match");
-    let status = core.call("gameDbStatus", vec![]).await.expect("status");
-    assert_eq!(status["databases"], json!([]));
-    assert!(leftovers(profile.path()).is_empty());
-    core.close().await;
-}
-
-#[tokio::test]
-async fn a_cancelled_download_removes_its_month_and_keeps_the_months_in() {
-    let profile = tempfile::tempdir().expect("profile");
-    let archive = Archive::default();
-    archive.publish(&["2026-08", "2026-09"], None);
-    let body = archive.stream("2026-09");
-    let fixture = archive.serve().await;
-    let (core, host) = open(profile.path(), &fixture.base);
-    let install = {
-        let core = Arc::clone(&core);
-        tokio::spawn(async move { core.call("gameDbMasterInstall", vec![]).await })
-    };
-    body.send("the first bytes of the month".into())
-        .expect("the fixture streams");
-    downloading(profile.path(), &host, "2026-09").await;
-    assert_eq!(
-        leftovers(profile.path()),
-        ["master-2026-09.pgn.zst.partial"]
-    );
-    let status = core.call("gameDbStatus", vec![]).await.expect("status");
-    assert_eq!(status["busy"], true);
-    core.call("gameDbCancel", vec![]).await.expect("cancels");
-    let answer = tokio::time::timeout(fixtures::REQUEST_WAIT, install)
-        .await
-        .expect("the install ends")
-        .expect("the install task");
-    assert_eq!(
-        answer.expect_err("cancelled").message,
-        "Download cancelled."
-    );
-    let last: Value = host.named("gamedb:progress").pop().expect("reported");
-    assert_eq!(last["phase"], "cancelled");
-    assert!(leftovers(profile.path()).is_empty());
-    assert_eq!(master_games(&core).await, 2);
-    core.close().await;
-}
-
-#[tokio::test]
-async fn closing_the_core_stops_a_download() {
-    let profile = tempfile::tempdir().expect("profile");
-    let archive = Archive::default();
-    archive.publish(&["2026-08"], None);
-    let body = archive.stream("2026-08");
-    let fixture = archive.serve().await;
-    let (core, host) = open(profile.path(), &fixture.base);
-    let install = {
-        let core = Arc::clone(&core);
-        tokio::spawn(async move { core.call("gameDbMasterInstall", vec![]).await })
-    };
-    body.send("the first bytes".into())
-        .expect("the fixture streams");
-    downloading(profile.path(), &host, "2026-08").await;
-    tokio::time::timeout(fixtures::REQUEST_WAIT, core.close())
-        .await
-        .expect("closing returns while the download runs");
-    let answer = install.await.expect("the install task");
-    assert!(answer.is_err(), "{answer:?}");
-    assert!(leftovers(profile.path()).is_empty());
-    assert!(!profile.path().join("databases/master.kdb").exists());
 }

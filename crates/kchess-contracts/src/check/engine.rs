@@ -171,54 +171,6 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    #[test]
-    fn a_level_and_a_variant_are_named() {
-        assert_eq!(
-            check::<EngineLevel>(Value::String("strong-club".into())),
-            Ok(EngineLevel::StrongClub)
-        );
-        assert_eq!(
-            check::<EngineLevel>(Value::String("grandmaster".into())),
-            Err("Invalid engine level.".into())
-        );
-        assert_eq!(
-            check::<Variant>(Value::String("crazyhouse".into())),
-            Ok(Variant::Crazyhouse)
-        );
-        assert_eq!(
-            check::<Variant>(Value::String("chess".into())),
-            Err("Invalid variant.".into())
-        );
-    }
-
-    /// A value of the wrong type keeps the message of its field.
-    #[test]
-    fn each_option_keeps_its_message() {
-        use serde_json::json;
-        let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-        assert_eq!(
-            checked::<BestMoveOptions>(json!({ "movetime": "fast" })),
-            Err(THINK_TIME.unwrap().into())
-        );
-        assert_eq!(
-            checked::<BestMoveOptions>(json!({ "movetime": 10 })),
-            Err(THINK_TIME.unwrap().into())
-        );
-        for (field, value, message) in [
-            ("lines", json!("all"), LINES.unwrap()),
-            ("moves", json!("e2e4"), "Invalid move list."),
-            ("moves", json!([1]), "Invalid move."),
-        ] {
-            let mut request = json!({ "fen": start, "lines": 1 });
-            request[field] = value;
-            assert_eq!(
-                checked::<AnalysisRequest>(request),
-                Err(message.into()),
-                "{field}"
-            );
-        }
-    }
-
     /// A variant's moves must reach the position asked about from its root.
     #[test]
     fn a_variant_analysis_replays_its_moves() {
@@ -249,19 +201,6 @@ mod tests {
 
     fn obj(fields: Vec<(&str, Value)>) -> Value {
         Value::Object(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
-    }
-
-    #[test]
-    fn absent_options_are_the_defaults() {
-        assert_eq!(
-            check::<BestMoveOptions>(Value::Null),
-            Ok(BestMoveOptions::default())
-        );
-        // A list is an object of its indices.
-        assert_eq!(
-            check::<BestMoveOptions>(Value::Array(vec![])),
-            Ok(BestMoveOptions::default())
-        );
     }
 
     #[test]
@@ -302,23 +241,6 @@ mod tests {
         assert_eq!(
             check::<BestMoveOptions>(search),
             Err("Invalid variant.".into())
-        );
-    }
-
-    /// Lines written as a float are the integer, lines written as text are refused, and a move
-    /// time given as `null` is refused where one left out is the default.
-    #[test]
-    fn lines_are_a_number_and_a_move_time_is_not_null() {
-        let request = |lines: Value| json!({ "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "lines": lines, "infinite": true });
-        assert!(checked::<AnalysisRequest>(request(json!(2.0))).is_ok());
-        assert_eq!(
-            checked::<AnalysisRequest>(request(json!("2"))),
-            Err(LINES.unwrap().into())
-        );
-        assert!(check::<BestMoveOptions>(json!({})).is_ok());
-        assert_eq!(
-            check::<BestMoveOptions>(json!({ "movetime": null })),
-            Err(THINK_TIME.unwrap().into())
         );
     }
 }

@@ -684,8 +684,8 @@ fn detail_actions(
 fn section_title(title: &'static str, palette: &Palette) -> Div {
     div()
         .mb(space::S)
-        .text_size(font::LARGE)
-        .font_weight(FontWeight::MEDIUM)
+        .text_size(font::TITLE)
+        .font_weight(FontWeight::SEMIBOLD)
         .text_color(palette.highlighted)
         .child(title)
 }

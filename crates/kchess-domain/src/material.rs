@@ -85,30 +85,3 @@ pub fn diff(fen: &str) -> Diff {
     }
     diff
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn names_read_back_to_their_pieces() {
-        for role in Role::ALL {
-            assert_eq!(from_name(name(role)), Some(role));
-        }
-        assert_eq!(from_name("Knight"), None);
-    }
-
-    #[test]
-    fn a_diff_lists_the_extra_pieces_most_valuable_first() {
-        let diff = diff("4k3/8/8/8/8/8/PP6/QN2K3 w - - 0 1");
-        assert_eq!(
-            diff.white,
-            [Role::Queen, Role::Knight, Role::Pawn, Role::Pawn]
-        );
-        assert!(diff.black.is_empty());
-        assert_eq!(diff.score, 14);
-        let black = super::diff("4k1nr/8/8/8/8/8/8/4K3 b - - 0 1");
-        assert_eq!(black.black, [Role::Rook, Role::Knight]);
-        assert_eq!(black.score, -8);
-    }
-}

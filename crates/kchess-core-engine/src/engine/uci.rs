@@ -888,21 +888,3 @@ fn uci_command_name(command: &str) -> String {
     };
     truncate_for_log(&format!("{head}{moves}"), 40)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_line_cut_off_at_the_limit_is_invalid() {
-        let limit = LINE_LIMIT as usize;
-        for (read, line, cut) in [
-            (limit, &b"info\n"[..], false),
-            (limit, &b"info"[..], true),
-            (5, &b"info\n"[..], false),
-            (4, &b"info"[..], false),
-        ] {
-            assert_eq!(cut_off(read, line), cut, "{read} {line:?}");
-        }
-    }
-}

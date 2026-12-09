@@ -28,10 +28,6 @@ kchess-hack = { version = "0.1", path = "../kchess-hack" }
 gpui-kit = { version = "=0.13.0", features = ["test-support"] }
 # A real core and a scripted one for the tests (`src/test_app.rs`).
 kchess-ui-app = { workspace = true, features = ["real-core"] }
-# A stand-in Lichess for the puzzle database's download (`puzzle_db.rs`).
-kchess-testkit.workspace = true
-# The activity's fixtures (`activity.rs`).
-serde_json.workspace = true
 
 [lints]
 workspace = true

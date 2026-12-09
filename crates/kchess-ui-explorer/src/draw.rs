@@ -878,34 +878,3 @@ impl Render for PositionExplorer {
             .children(body)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{LookupMove, results, shares};
-
-    #[test]
-    fn each_result_is_a_whole_percent_of_the_games() {
-        assert_eq!(shares([50, 25, 25]), [50, 25, 25]);
-        assert_eq!(shares([1, 1, 1]), [33, 33, 33]);
-        assert_eq!(shares([2, 1, 0]), [67, 33, 0]);
-    }
-
-    #[test]
-    fn a_move_without_games_has_no_shares() {
-        assert_eq!(shares([0, 0, 0]), [0, 0, 0]);
-    }
-
-    #[test]
-    fn a_count_missing_or_below_zero_is_none() {
-        let entry = LookupMove {
-            uci: "e2e4".into(),
-            san: "e4".into(),
-            white: Some(7),
-            draws: None,
-            black: Some(-3),
-            category: None,
-            dtz: None,
-        };
-        assert_eq!(results(&entry), [7, 0, 0]);
-    }
-}

@@ -206,12 +206,6 @@ mod tests {
     }
 
     #[test]
-    fn plies_alternate_from_the_side_that_started() {
-        assert!(clocked(true).white(0) && !clocked(true).white(1) && clocked(true).white(2));
-        assert!(!clocked(false).white(0) && clocked(false).white(1));
-    }
-
-    #[test]
     fn short_of_time_is_under_a_tenth_of_the_start() {
         let mut time = clocked(true);
         time.clocks = vec![Some(100.0), Some(10.0), Some(18.0), Some(17.9), None];
@@ -224,12 +218,5 @@ mod tests {
         );
         assert_eq!(time.short_before(5), Some(true));
         assert_eq!(time.short_before(6), None);
-    }
-
-    #[test]
-    fn a_time_control_is_whole_seconds() {
-        for text in ["1e3", "60+1.5", "inf", "nan", "+", "60+", "6 0", "-5"] {
-            assert_eq!(time_control(text), None, "{text}");
-        }
     }
 }

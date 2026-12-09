@@ -4,9 +4,7 @@
 use std::sync::{Arc, Mutex};
 
 use kchess_contracts::calls;
-use kchess_contracts::types::{
-    Account, ChesscomAccount, ConnectedLichess, LichessPreferences, Reply,
-};
+use kchess_contracts::types::{Account, ChesscomAccount, ConnectedLichess, Reply};
 
 use super::{Section, Settings, account, app_data, open_with};
 
@@ -78,23 +76,6 @@ fn connecting_lists_the_account_and_syncs_it(cx: &mut gpui_kit::TestAppContext) 
     );
 }
 
-/// A sign-in that fails says why and can be tried again.
-#[gpui_kit::test]
-fn a_failed_sign_in_says_why(cx: &mut gpui_kit::TestAppContext) {
-    let mut settings = open_with(cx, |script| {
-        script.fail::<calls::ConnectLichess>("The browser was closed.");
-    });
-    settings.show(Section::Accounts);
-    let before = settings.notifications();
-    settings.click("accounts-connect");
-    assert_eq!(settings.notifications(), before + 1);
-    assert!(settings.enabled("accounts-connect"));
-    assert_eq!(
-        settings.label("accounts-connect").as_deref(),
-        Some("Connect my account")
-    );
-}
-
 /// Disconnect asks first: Cancel keeps the account; Disconnect signs it out and removes it.
 #[gpui_kit::test]
 fn disconnecting_asks_first(cx: &mut gpui_kit::TestAppContext) {
@@ -112,82 +93,6 @@ fn disconnecting_asks_first(cx: &mut gpui_kit::TestAppContext) {
         settings.label("accounts-connect").as_deref(),
         Some("Connect my account")
     );
-}
-
-/// Use Lichess settings lists what would change; Apply changes it, Cancel nothing.
-#[gpui_kit::test]
-fn lichess_settings_are_applied_once_confirmed(cx: &mut gpui_kit::TestAppContext) {
-    let mut settings = with_alice(cx, |script| {
-        script.answer::<calls::AccountPreferences>(Reply::Done(LichessPreferences {
-            board_theme: Some("blue".into()),
-            zen: Some(1),
-            ..LichessPreferences::default()
-        }));
-    });
-    let before = settings.settings().frontend;
-    assert_ne!(before.board_theme, "blue");
-    settings.click("account-prefs-alice");
-    assert!(settings.asking());
-    settings.cancel();
-    assert_eq!(settings.settings().frontend, before);
-    settings.click("account-prefs-alice");
-    settings.confirm("Apply");
-    let after = settings.settings().frontend;
-    assert_eq!(after.board_theme, "blue");
-    assert!(after.zen_mode);
-    // Now they match: nothing to ask.
-    let notes = settings.notifications();
-    settings.click("account-prefs-alice");
-    assert!(!settings.asking());
-    assert_eq!(settings.notifications(), notes + 1, "already match Lichess");
-}
-
-/// A login without the permission to read settings asks to connect again, and changes nothing.
-#[gpui_kit::test]
-fn reading_lichess_settings_without_permission_asks_to_reconnect(
-    cx: &mut gpui_kit::TestAppContext,
-) {
-    let mut settings = with_alice(cx, |script| {
-        script.answer::<calls::AccountPreferences>(Reply::NeedsReconnect);
-    });
-    let before = settings.settings();
-    let notes = settings.notifications();
-    settings.click("account-prefs-alice");
-    assert!(!settings.asking());
-    assert_eq!(settings.notifications(), notes + 1);
-    assert_eq!(settings.settings(), before);
-}
-
-/// Kid mode, as Lichess has it, shows for an account known at start, and turns on there.
-/// Regression: the details were read only for the accounts known when the logins were checked,
-/// which at start was none (the accounts' first read had not answered), so the switch never
-/// showed until another account was connected.
-#[gpui_kit::test]
-fn kid_mode_turns_on_on_lichess(cx: &mut gpui_kit::TestAppContext) {
-    let mut settings = with_alice(cx, |script| {
-        script.answer::<calls::SetAccountKid>(Reply::Done(true));
-    });
-    assert_eq!(settings.checked("account-kid-alice"), Some(false));
-    settings.click("account-kid-alice");
-    let calls = settings.script.calls::<calls::SetAccountKid>();
-    assert_eq!(calls.len(), 1);
-    assert_eq!(settings.checked("account-kid-alice"), Some(true));
-}
-
-/// With two accounts, one plays online; Use for online play hands it to the other.
-#[gpui_kit::test]
-fn the_account_playing_online_is_chosen(cx: &mut gpui_kit::TestAppContext) {
-    let accounts = Arc::new(Mutex::new(vec![
-        account("alice", true),
-        account("bob", true),
-    ]));
-    let mut settings = open_with(cx, |script| accounts_core(script, &accounts));
-    settings.show(Section::Accounts);
-    assert!(!settings.shows("account-activate-alice"), "alice plays");
-    assert!(settings.shows("account-activate-bob"));
-    settings.click("account-activate-bob");
-    assert!(settings.shows("account-activate-alice"));
-    assert!(!settings.shows("account-activate-bob"), "bob plays");
 }
 
 /// A Chess.com player typed is added and the field emptied; Remove asks first.

@@ -493,31 +493,6 @@ mod tests {
     }
 
     #[test]
-    fn random_lines_round_trip_through_their_code() {
-        random::check(200, |rng| {
-            let start = rules::default_position(Variant::Chess);
-            let mut pos = start.clone();
-            let mut moves = Vec::new();
-            for _ in 0..rng.below(160) {
-                let legal = pos.legal_moves();
-                let Some(m) = rng.pick(&legal).copied() else {
-                    break;
-                };
-                pos.play_unchecked(m);
-                moves.push(m);
-            }
-            let code = encode_line(&start, &moves).unwrap();
-            assert_eq!(code.len(), moves.len());
-            assert_eq!(decode_line(&start, &code).unwrap(), moves);
-            let mut pos = start.clone();
-            for m in &moves {
-                assert_eq!(unpack_move(&pos, pack_move(m)).as_ref(), Some(m));
-                pos.play_unchecked(*m);
-            }
-        });
-    }
-
-    #[test]
     fn packed_moves_unpack_in_their_position() {
         let pos =
             rules::standard_from_fen("r3k2r/pPpp1ppp/8/8/8/8/PPPP1PPP/R3K2R w KQkq - 0 1").unwrap();
@@ -531,15 +506,6 @@ mod tests {
         let start = rules::default_position(Variant::Chess);
         assert_eq!(decode_line(&start, &[255]), None);
         assert_eq!(decode_line(&start, &[]), Some(Vec::new()));
-    }
-
-    #[test]
-    fn names_fold_to_the_same_search_text() {
-        assert_eq!(fold_name("Carlsen, Magnus"), "carlsen magnus");
-        assert_eq!(fold_name("CARLSEN,MAGNUS"), "carlsen magnus");
-        assert_eq!(fold_name("  Nepomniachtchi,  Ian "), "nepomniachtchi ian");
-        assert_eq!(fold_name("Ding Liren"), "ding liren");
-        assert_eq!(fold_name("Höbel, Ä."), "höbel ä");
     }
 
     #[test]

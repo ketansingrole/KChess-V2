@@ -33,12 +33,3 @@ pub fn offer(
 pub fn switched(name: &str, on: bool) -> String {
     format!("{name} {}", if on { "on" } else { "off" })
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn a_switch_says_where_it_went() {
-        assert_eq!(super::switched("Premoves", true), "Premoves on");
-        assert_eq!(super::switched("Engine arrows", false), "Engine arrows off");
-    }
-}

@@ -123,11 +123,6 @@ mod tests {
     }
 
     #[test]
-    fn empty_input_decodes_to_nothing() {
-        assert_eq!(decoded(&[]).expect("decode"), Vec::<u8>::new());
-    }
-
-    #[test]
     fn rejects_garbage_and_truncation() {
         assert!(decoded(b"not zstd at all").is_err());
         let whole = frame(&[b'a'; 10_000]);

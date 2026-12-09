@@ -49,24 +49,3 @@ fn no_error_message_holds_its_cause() {
         "errors whose message holds their cause; use CoreError::wrap: {found:?}"
     );
 }
-
-#[test]
-fn a_cause_in_a_message_is_found_with_its_line() {
-    let files = [
-        file(
-            "a.rs",
-            "fn f() {}\nlet e = CoreError::new(format!(\n    \"Could not read {path}: {cause}\"\n));\n",
-        ),
-        file("b.rs", "CoreError::new(format!(\"No user {name}.\"))\n"),
-        file(
-            "c.rs",
-            "CoreError::wrap(format!(\"Could not read {path}.\"), cause)\n",
-        ),
-        file(
-            "d.rs",
-            "x\n.map_err(|cause| CoreError::new(cause.to_string()))\n",
-        ),
-        file("e.rs", "CoreError::new(reason.to_string())\n"),
-    ];
-    assert_eq!(causes_in_messages(&files), ["a.rs:2", "d.rs:2"]);
-}

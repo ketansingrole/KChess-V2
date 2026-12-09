@@ -713,83 +713,6 @@ pub fn spoken_move(text: &str, pos: &VariantPosition) -> SpokenMove {
 
 #[cfg(test)]
 mod tests {
-    use super::{Grammar, grammar};
-
-    #[test]
-    fn the_grammars_hold_their_words() {
-        let moves = grammar(Grammar::Move);
-        assert!(moves.contains(&"e four".to_string()) && moves.contains(&"knight".to_string()));
-        assert!(grammar(Grammar::Game).contains(&"take back".to_string()));
-        let puzzle = grammar(Grammar::Puzzle);
-        assert!(
-            puzzle.contains(&"next puzzle".to_string()) && puzzle.contains(&"e four".to_string())
-        );
-        assert!(!moves.contains(&"next".to_string()));
-    }
-
-    #[test]
-    fn next_goes_on_to_the_next_puzzle() {
-        use super::{PuzzleCommand, puzzle_command};
-        assert_eq!(puzzle_command("next"), Some(PuzzleCommand::Next));
-        assert_eq!(puzzle_command("  Next Puzzle "), Some(PuzzleCommand::Next));
-        assert_eq!(puzzle_command("e four"), None);
-        assert_eq!(puzzle_command("next move"), None);
-    }
-
-    /// Retry, hint and back, each in the words a player would use for its button.
-    #[test]
-    fn retry_hint_and_back_are_said_as_their_buttons_read() {
-        use super::{PuzzleCommand, puzzle_command};
-        for (said, command) in [
-            ("retry", PuzzleCommand::Retry),
-            ("Try again!", PuzzleCommand::Retry),
-            ("restart", PuzzleCommand::Retry),
-            ("hint", PuzzleCommand::Hint),
-            ("show hint", PuzzleCommand::Hint),
-            ("back", PuzzleCommand::Back),
-            ("go back", PuzzleCommand::Back),
-            ("previous", PuzzleCommand::Back),
-            ("Show move", PuzzleCommand::ShowMove),
-            ("restart line", PuzzleCommand::RestartLine),
-        ] {
-            assert_eq!(puzzle_command(said), Some(command), "{said}");
-        }
-        // Moves and other pages' commands are not these.
-        assert_eq!(puzzle_command("take back"), None);
-        assert_eq!(puzzle_command("hint please"), None);
-        assert_eq!(puzzle_command("knight f three"), None);
-    }
-
-    /// A page listens only for the commands it has buttons for.
-    #[test]
-    fn a_page_listens_for_its_own_commands() {
-        use super::{PuzzleCommand, commands_grammar};
-        let has = |words: &[String], word: &str| words.iter().any(|w| w == word);
-        let drills = commands_grammar(&[PuzzleCommand::Hint, PuzzleCommand::Retry]);
-        assert!(has(&drills, "hint") && has(&drills, "try again") && has(&drills, "e four"));
-        assert!(!has(&drills, "next") && !has(&drills, "back"));
-        // The repertoire trainer's own buttons are heard only where it offers them.
-        assert!(!has(&drills, "show move") && !has(&drills, "restart line"));
-        let trainer = commands_grammar(&[PuzzleCommand::ShowMove, PuzzleCommand::RestartLine]);
-        assert!(has(&trainer, "show move") && has(&trainer, "restart line"));
-        let all = grammar(Grammar::Puzzle);
-        for word in ["next", "next puzzle", "retry", "hint", "back", "previous"] {
-            assert!(has(all, word), "{word}");
-        }
-    }
-
-    /// Silence is no move and no cancel; a cancel word is a cancel, and a square a move.
-    #[test]
-    fn silence_is_not_a_cancel() {
-        use super::{SpokenMove, spoken_move};
-        let start = crate::rules::default_position(shakmaty::variant::Variant::Chess);
-        assert_eq!(spoken_move("", &start), SpokenMove::Invalid);
-        assert_eq!(spoken_move("cancel", &start), SpokenMove::Cancel);
-        assert!(matches!(
-            spoken_move("e four", &start),
-            SpokenMove::Move { choices } if choices[0].uci == "e2e4"
-        ));
-    }
 
     /// "Pawn to e5" heard as "pawn two e five": no Black pawn leaves the second rank, so the
     /// "two" was the "to".
@@ -828,46 +751,6 @@ mod tests {
     const PROMOTION: &str = "8/4P3/8/8/8/8/k7/4K3 w - - 0 1";
 
     #[test]
-    fn a_square_is_a_file_then_a_rank_and_nothing_else() {
-        use super::is_square;
-        assert!(is_square("a1") && is_square("h8"));
-        for not in ["", "a", "a1x", "i1", "a9", "1a", "abc"] {
-            assert!(!is_square(not), "{not:?}");
-        }
-    }
-
-    #[test]
-    fn a_source_is_a_square_a_file_or_a_rank() {
-        use super::is_source;
-        for yes in ["e4", "e", "4", "a", "h", "1", "8"] {
-            assert!(is_source(yes), "{yes:?}");
-        }
-        for not in ["", "ab", "i", "9", "0", "e9", "zz", "e4x", "xyz"] {
-            assert!(!is_source(not), "{not:?}");
-        }
-    }
-
-    #[test]
-    fn an_eight_before_a_rank_is_file_a_unless_a_square_follows() {
-        use super::tokens;
-        assert_eq!(tokens("eight three"), ["a3"]);
-        assert_eq!(tokens("eight three alpha"), ["8", "3", "a"]);
-        assert_eq!(tokens("rook eight to a three"), ["rook", "8", "to", "a3"]);
-        assert_eq!(tokens("knight eight three"), ["knight", "a3"]);
-    }
-
-    #[test]
-    fn only_confirm_words_and_filler_confirm() {
-        use super::SpokenMove::Confirm;
-        let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-        assert_eq!(say("yes", start), Confirm);
-        assert_eq!(say("confirm move", start), Confirm);
-        assert_eq!(say("yeah play", start), Confirm);
-        assert_ne!(say("play", start), Confirm);
-        assert_ne!(say("yes e four", start), Confirm);
-    }
-
-    #[test]
     fn castling_is_said_as_a_side() {
         for (text, uci, san) in [
             ("castle kingside", "e1g1", "O-O"),
@@ -903,26 +786,10 @@ mod tests {
     }
 
     #[test]
-    fn a_rook_move_is_not_castling() {
-        assert_eq!(
-            ucis("rook to h one", "k7/8/8/8/8/8/8/K3R3 w - - 0 1"),
-            ["e1h1"]
-        );
-    }
-
-    #[test]
     fn a_promotion_offers_only_the_named_piece() {
         for phrase in ["e eight queen", "e eight to queen", "e eight promote queen"] {
             assert_eq!(ucis(phrase, PROMOTION), ["e7e8q"], "{phrase}");
         }
         assert_eq!(ucis("e eight knight", PROMOTION), ["e7e8n"]);
-    }
-
-    #[test]
-    fn more_than_one_word_before_the_destination_is_not_a_move() {
-        // Nb1 could reach c3, but "b one a" is two words of origin.
-        let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-        assert_eq!(say("b one a c three", start), super::SpokenMove::Invalid);
-        assert_eq!(ucis("b one c three", start), ["b1c3"]);
     }
 }

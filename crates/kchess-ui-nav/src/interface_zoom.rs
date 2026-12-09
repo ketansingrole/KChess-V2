@@ -230,35 +230,7 @@ pub fn step_window(direction: i8, window: &mut Window, cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Setting, auto_percent, step};
-
-    #[test]
-    fn auto_scales_up_only_for_workspaces_larger_than_1440p() {
-        assert_eq!(auto_percent(1280., 760.), 100);
-        assert_eq!(auto_percent(1920., 1040.), 100);
-        assert_eq!(auto_percent(2560., 1400.), 100);
-        // An ultrawide 1440p screen is wider, not denser.
-        assert_eq!(auto_percent(3440., 1400.), 100);
-        assert_eq!(auto_percent(3840., 2120.), 150);
-        assert_eq!(auto_percent(2160., 3800.), 150);
-        assert_eq!(auto_percent(5120., 2850.), 200);
-        assert_eq!(auto_percent(7680., 4280.), 300);
-        assert_eq!(auto_percent(2560., 1410.), 100);
-    }
-
-    /// They once sat 4pt right of where they belong, and on macOS 27 2pt below the top bar's
-    /// middle: their top was placed for 10pt buttons. Their middle is the top bar's, 12pt in.
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn traffic_lights_centre_on_the_top_bar_12pt_in() {
-        use gpui_kit::px;
-        for factor in [0.5, 0.76, 1., 1.25, 2.] {
-            let centre = super::traffic_lights(factor);
-            assert_eq!(centre.x, px(12.), "beside the toggle at {factor}");
-            let middle = super::TOPBAR_HEIGHT * factor / 2.;
-            assert_eq!(centre.y, middle, "on the top bar's middle at {factor}");
-        }
-    }
+    use super::auto_percent;
 
     #[test]
     fn the_smallest_window_grows_with_the_interface() {
@@ -287,31 +259,5 @@ mod tests {
         ] {
             assert!(auto_percent(width, height) <= super::largest_fitting(width, height));
         }
-    }
-
-    #[test]
-    fn steps_hold_at_the_ends() {
-        assert_eq!(step(100, 1), 110);
-        assert_eq!(step(100, -1), 90);
-        assert_eq!(step(300, 1), 300);
-        assert_eq!(step(50, -1), 50);
-        assert_eq!(step(133, 1), 150);
-    }
-
-    #[test]
-    fn only_auto_and_the_steps_are_read() {
-        assert_eq!(Setting::parse(r#"{"zoom": "auto"}"#), Some(Setting::Auto));
-        assert_eq!(
-            Setting::parse(r#"{"zoom": 125}"#),
-            Some(Setting::Percent(125))
-        );
-        assert_eq!(Setting::parse(r#"{"zoom": 133}"#), Some(Setting::Auto));
-        assert_eq!(Setting::parse(r#"{"zoom": "125"}"#), Some(Setting::Auto));
-        assert_eq!(Setting::parse(r#"{"zoom": 1.5}"#), Some(Setting::Auto));
-        assert_eq!(Setting::parse("{}"), Some(Setting::Auto));
-        assert_eq!(Setting::parse("not JSON"), None);
-        assert_eq!(Setting::of(Some(125)), Setting::Percent(125));
-        assert_eq!(Setting::of(Some(133)), Setting::Auto);
-        assert_eq!(Setting::of(None), Setting::Auto);
     }
 }

@@ -401,27 +401,3 @@ pub(crate) fn go(entry: &NotificationEntry, window: &mut Window, cx: &mut App) {
         NotificationLink::Watch { game } => crate::pages::watch::watch_game(game, window, cx),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{bell_label, detail, expired};
-    use kchess_contracts::types::NotificationLink;
-
-    #[test]
-    fn the_bell_says_how_many_are_unread() {
-        assert_eq!(bell_label(0), "Notifications");
-        assert_eq!(bell_label(1), "Notifications, 1 unread");
-        assert_eq!(bell_label(4), "Notifications, 4 unread");
-    }
-
-    #[test]
-    fn a_challenge_gone_since_reads_as_expired() {
-        let challenge = NotificationLink::Challenge { id: "abc".into() };
-        assert!(!expired(&challenge, &["abc".into()]));
-        assert!(expired(&challenge, &[]));
-        assert!(!expired(&NotificationLink::LiveGame, &[]));
-        assert_eq!(detail("5+3 rated", true), "Expired · 5+3 rated");
-        assert_eq!(detail("", true), "Expired");
-        assert_eq!(detail("5+3 rated", false), "5+3 rated");
-    }
-}

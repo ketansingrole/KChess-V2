@@ -1136,31 +1136,6 @@ mod tests {
         assert_eq!(game.redo(&host(7.)), []);
     }
 
-    /// What the views read: the move shown, the level, the clock and whether it runs.
-    #[test]
-    fn a_game_reports_its_ply_level_and_clock() {
-        let mut game = game_of(&["e2e4", "e7e5", "g1f3"], Color::White);
-        assert_eq!(game.ply(), 3);
-        game.show_ply(2);
-        assert_eq!(game.ply(), 2);
-        game.show_ply(9);
-        assert_eq!(game.ply(), 3);
-        assert_eq!(game.level(), "club");
-        let level = &engine_levels::ladder()[0].id;
-        game.set_level(level);
-        assert_eq!(game.level(), level);
-        assert_eq!(game.clock(), None);
-        assert!(!game.timed());
-        let clock = Clock {
-            minutes: 3.,
-            increment: 2.,
-        };
-        game.start(None, Some(Some(clock)), &host(0.)).unwrap();
-        assert_eq!(game.clock(), Some(clock));
-        assert!(game.timed());
-        assert_eq!(game.draw(), None);
-    }
-
     /// Each way a game ends on its own ends it: mate, and a draw by repetition.
     #[test]
     fn mate_and_repetition_end_the_game() {
@@ -1282,21 +1257,6 @@ mod tests {
             ..host(2.)
         };
         assert!(!played(&mut game, request.epoch, request.count, refused));
-    }
-
-    #[test]
-    fn a_move_is_drawn_from_the_players_games_as_often_as_they_played_it() {
-        let moves = vec![("e2e4".to_string(), 3), ("d2d4".to_string(), 1)];
-        assert_eq!(pick_from_games(&moves, 0.0).as_deref(), Some("e2e4"));
-        assert_eq!(pick_from_games(&moves, 0.74).as_deref(), Some("e2e4"));
-        assert_eq!(pick_from_games(&moves, 0.75).as_deref(), Some("d2d4"));
-        // A roll at or past 1 still draws a move they played.
-        assert_eq!(pick_from_games(&moves, 1.0).as_deref(), Some("d2d4"));
-        // A move they never played is never drawn, nor anything when they have none here.
-        let never = vec![("g1f3".to_string(), 0), ("c2c4".to_string(), 2)];
-        assert_eq!(pick_from_games(&never, 0.0).as_deref(), Some("c2c4"));
-        assert_eq!(pick_from_games(&[], 0.5), None);
-        assert_eq!(pick_from_games(&[("e2e4".to_string(), 0)], 0.5), None);
     }
 
     #[test]

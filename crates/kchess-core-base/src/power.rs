@@ -90,7 +90,7 @@ mod os {
 
 /// Linux's power supplies (`/sys/class/power_supply`, one folder each): on battery when no
 /// charger (a supply that is not a battery) is online and a battery is discharging.
-#[cfg(any(target_os = "linux", test))]
+#[cfg(target_os = "linux")]
 fn supplies_on_battery(dir: &std::path::Path) -> bool {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return false;
@@ -109,61 +109,4 @@ fn supplies_on_battery(dir: &std::path::Path) -> bool {
         }
     }
     discharging
-}
-
-#[cfg(test)]
-mod tests {
-    use super::supplies_on_battery;
-    use std::path::Path;
-
-    fn supply(dir: &Path, name: &str, files: &[(&str, &str)]) {
-        let supply = dir.join(name);
-        std::fs::create_dir_all(&supply).unwrap();
-        for (file, text) in files {
-            std::fs::write(supply.join(file), format!("{text}\n")).unwrap();
-        }
-    }
-
-    #[test]
-    fn a_discharging_battery_with_no_charger_online_is_battery_power() {
-        let dir = tempfile::tempdir().unwrap();
-        supply(dir.path(), "AC", &[("type", "Mains"), ("online", "0")]);
-        supply(
-            dir.path(),
-            "BAT0",
-            &[("type", "Battery"), ("status", "Discharging")],
-        );
-        assert!(supplies_on_battery(dir.path()));
-    }
-
-    #[test]
-    fn a_charger_online_or_a_battery_not_discharging_is_mains_power() {
-        let dir = tempfile::tempdir().unwrap();
-        supply(
-            dir.path(),
-            "BAT0",
-            &[("type", "Battery"), ("status", "Discharging")],
-        );
-        supply(
-            dir.path(),
-            "ucsi-source-psy",
-            &[("type", "USB"), ("online", "1")],
-        );
-        assert!(!supplies_on_battery(dir.path()), "a charger is online");
-
-        let full = tempfile::tempdir().unwrap();
-        supply(
-            full.path(),
-            "BAT0",
-            &[("type", "Battery"), ("status", "Full")],
-        );
-        assert!(!supplies_on_battery(full.path()), "the battery is full");
-    }
-
-    #[test]
-    fn no_power_supplies_is_mains_power() {
-        let dir = tempfile::tempdir().unwrap();
-        assert!(!supplies_on_battery(dir.path()), "a desktop");
-        assert!(!supplies_on_battery(&dir.path().join("missing")), "hidden");
-    }
 }

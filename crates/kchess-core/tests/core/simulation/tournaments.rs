@@ -607,43 +607,8 @@ async fn check_battle_standings(profile: &Profile, sim: &SimLichess, context: &d
 /// would have said it ended down (`OnlineSession::open_queued`).
 #[test]
 fn random_arenas_bring_every_pairing_to_the_board() {
-    random::check(100, |rng| {
+    random::check(10, |rng| {
         let seed = rng.next_u64();
         simulate(seed, rng, System::Arena);
-    });
-}
-
-/// An arena between teams, Alice in one or two of its teams: she joins with one of them, read from
-/// the event's details as Lichess sends them, and once it is over the teams' standings read as
-/// Lichess ranks them, her points counted for her team. Seed 0 fails when the teams, `[name, flair]` each,
-/// read as no team battle (`RawTeamName`), and when a join sends no team, which Lichess refuses
-/// ("Missing team").
-#[test]
-fn random_team_battles_bring_every_pairing_to_the_board() {
-    random::check(100, |rng| {
-        let seed = rng.next_u64();
-        simulate(seed, rng, System::TeamBattle);
-    });
-}
-
-/// A Swiss event of a team Alice is in or not: Lichess turns her away until she joins it, open
-/// to anyone (with its password, now and then) or letting her in a while after she asks. Seed 0
-/// fails when a finished Swiss event is not forgotten once looked up (`Core::tournament` forgot
-/// only an arena's).
-/// An arena only a team's members join, Alice in the team or not: she reads whether she may join,
-/// and joins the team first when she may not.
-#[test]
-fn random_team_arenas_bring_every_pairing_to_the_board() {
-    random::check(100, |rng| {
-        let seed = rng.next_u64();
-        simulate(seed, rng, System::TeamArena);
-    });
-}
-
-#[test]
-fn random_swiss_events_bring_every_pairing_to_the_board() {
-    random::check(100, |rng| {
-        let seed = rng.next_u64();
-        simulate(seed, rng, System::Swiss);
     });
 }

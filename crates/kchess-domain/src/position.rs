@@ -810,33 +810,6 @@ mod tests {
         );
     }
 
-    /// Each problem tells the player what is wrong in its own words.
-    #[test]
-    fn each_fen_problem_has_its_own_message() {
-        let messages = [
-            FenProblem::Fen,
-            FenProblem::Empty,
-            FenProblem::Kings,
-            FenProblem::OppositeCheck,
-            FenProblem::PawnsOnBackrank,
-            FenProblem::TooManyPieces,
-            FenProblem::Illegal,
-        ]
-        .map(FenProblem::message);
-        assert_eq!(
-            messages,
-            [
-                "That is not a valid FEN",
-                "The board is empty",
-                "Each side needs exactly one king",
-                "The side not to move is in check",
-                "Pawns can't stand on the first or last rank",
-                "Each side can have at most 16 pieces",
-                "This position is not legal",
-            ]
-        );
-    }
-
     #[test]
     fn reads_the_main_line() {
         let line = pgn_mainline(

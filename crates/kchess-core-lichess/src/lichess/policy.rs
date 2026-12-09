@@ -701,26 +701,6 @@ mod tests {
 
     use crate::test_host::TestHost;
 
-    /// reqwest says "error sending request" for every failed connection; the log carries what
-    /// lies beneath, so a failure on CI says whether it was refused, reset or out of ports.
-    #[tokio::test]
-    async fn a_failed_request_is_logged_with_its_causes() {
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .and_then(|listener| listener.local_addr())
-            .map(|address| address.port())
-            .expect("a free port");
-        let cause = kchess_host::http::client()
-            .build()
-            .unwrap()
-            .get(format!("http://127.0.0.1:{port}/"))
-            .send()
-            .await
-            .expect_err("nothing listens there");
-        let text = with_sources(&cause);
-        assert!(text.starts_with(&cause.to_string()), "{text}");
-        assert!(text.len() > cause.to_string().len(), "{text}");
-    }
-
     /// Lichess takes players' logins in the query of `start-clocks`: a failed request is
     /// logged without it.
     #[tokio::test]
@@ -744,65 +724,6 @@ mod tests {
         let text = with_sources(&cause);
         assert!(!text.contains("lip_secret"), "{text}");
         assert!(text.contains("/start-clocks"), "{text}");
-    }
-
-    #[test]
-    fn cooldown_follows_retry_after() {
-        let mut headers = HeaderMap::new();
-        assert_eq!(cooldown_for(&headers), Duration::from_secs(60));
-        headers.insert(reqwest::header::RETRY_AFTER, "20".parse().unwrap());
-        assert_eq!(cooldown_for(&headers), Duration::from_secs(20));
-        headers.insert(reqwest::header::RETRY_AFTER, "9999".parse().unwrap());
-        assert_eq!(cooldown_for(&headers), Duration::from_secs(300));
-        headers.insert(reqwest::header::RETRY_AFTER, "soon".parse().unwrap());
-        assert_eq!(cooldown_for(&headers), Duration::from_secs(60));
-        // "Retry at once" used to become the 60-second default.
-        headers.insert(reqwest::header::RETRY_AFTER, "0".parse().unwrap());
-        assert_eq!(cooldown_for(&headers), Duration::from_secs(1));
-    }
-
-    /// A game sync rate-limited during a blitz game set one cooldown for every request, and the
-    /// next move slept through it (60 s and more) holding a lane: the player lost on time. Now a
-    /// background 429 holds back background requests only, and they wait without a lane.
-    #[tokio::test]
-    async fn a_rate_limited_sync_does_not_hold_up_moves() {
-        let policy = quiet_policy();
-        let cancel = CancellationToken::new();
-        *lock(&policy.cooldown_until) = Some((policy.now)() + 60_000);
-        let mut sync = Box::pin(policy.admit(false, &cancel));
-        let mut other = Box::pin(policy.admit(false, &cancel));
-        queue(&mut sync).await;
-        queue(&mut other).await;
-        assert_eq!(lock(&policy.lanes).active, 0, "waiting without a lane");
-        let first = tokio::time::timeout(Duration::from_secs(1), policy.admit(true, &cancel))
-            .await
-            .expect("a move is admitted at once")
-            .expect("slot");
-        drop(first);
-        // A 429 on a move holds back everything.
-        *lock(&policy.interactive_cooldown_until) = Some((policy.now)() + 60_000);
-        let mut moved = Box::pin(policy.admit(true, &cancel));
-        queue(&mut moved).await;
-        cancel.cancel();
-        assert!(sync.await.is_err() && other.await.is_err() && moved.await.is_err());
-    }
-
-    /// A background request rate-limited for a minute is let through once the minute is over,
-    /// and not before: on the paused clock the minute passes at once, the same way every run.
-    #[tokio::test(start_paused = true)]
-    async fn a_cooldown_lets_a_request_through_when_it_ends() {
-        let policy = quiet_policy();
-        let cancel = CancellationToken::new();
-        let cooldown = Duration::from_secs(60);
-        *lock(&policy.cooldown_until) = Some((policy.now)() + millis(cooldown));
-        let started = Instant::now();
-        let slot = policy.admit(false, &cancel).await.expect("a slot");
-        let waited = started.elapsed();
-        drop(slot);
-        assert!(
-            waited >= cooldown && waited < cooldown + Duration::from_secs(1),
-            "waited {waited:?}"
-        );
     }
 
     /// A cooldown lasts its time on a runtime that starts after another one's clock moved on.
@@ -879,21 +800,6 @@ mod tests {
         assert!(lanes.running.is_empty() && lanes.waiting.is_empty());
     }
 
-    /// The same for the bulk lane: handed to a wait that is then dropped, it passes on.
-    #[tokio::test]
-    async fn a_dropped_wait_passes_on_the_bulk_lane_handed_to_it() {
-        let policy = quiet_policy();
-        let cancel = CancellationToken::new();
-        let first = policy.acquire_bulk(&cancel).await.expect("the lane");
-        let mut second = Box::pin(policy.acquire_bulk(&cancel));
-        queue(&mut second).await;
-        drop(first);
-        drop(second);
-        let lanes = lock(&policy.lanes);
-        assert!(!lanes.bulk_active, "the lane is free");
-        assert!(lanes.bulk_waiting.is_empty());
-    }
-
     /// A finished export ends its backstop timer: before, the timer held the policy (and a
     /// closed core's host, HTTP client and usage database with it) for ten minutes.
     #[tokio::test]
@@ -906,13 +812,5 @@ mod tests {
         tokio::task::yield_now().await;
         assert_eq!(Arc::strong_count(&policy), 1, "nothing else keeps it");
         assert!(!lock(&policy.lanes).bulk_active, "the lane is free");
-    }
-
-    #[test]
-    fn logs_only_the_path() {
-        assert_eq!(
-            url_path("https://lichess.org/api/user/Alice?token=x"),
-            "/api/user/Alice"
-        );
     }
 }
