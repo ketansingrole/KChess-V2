@@ -101,7 +101,7 @@ Largest gain first in each row.
 
 ### Fit at every window size (9)
 
-- Puzzles' mode segments read "Pract…", "Downloa…", "Rat…" in its 300 px panel.
+- Puzzles' three mode segments are cut short to a few letters each in its 300 px panel.
 
 ## Progress
 
