@@ -66,6 +66,7 @@ pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>
                     keys(&Undo),
                 ),
                 ("Zen mode", keys(&ToggleZen)),
+                ("Game sounds off / on", keys(&ToggleSound)),
                 (
                     "Undo an edit, on the analysis board or in the editor",
                     keys(&Undo),

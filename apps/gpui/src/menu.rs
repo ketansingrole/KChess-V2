@@ -44,7 +44,7 @@ pub(crate) use kchess_ui_nav::page::{New, OpenSettings};
 // The board's actions, its own (`kchess-ui-board`), and the keys bound to an action
 // (`kchess_ui::keys`).
 pub(crate) use kchess_ui::keys::{all_keys, key_alone, keys};
-pub(crate) use kchess_ui_board::{FlipBoard, ToggleZen};
+pub(crate) use kchess_ui_board::{FlipBoard, ToggleSound, ToggleZen};
 
 /// Act on the window in front. A key reaches its action while that window is being updated, so
 /// the window is changed just after.
@@ -210,12 +210,14 @@ fn bind_keys(cx: &mut App) {
     } else {
         bind("ctrl-b", ToggleSidebar, cx)
     }]);
-    // ? lists the shortcuts as on Lichess, Z turns zen mode on or off on a game page and F turns
-    // the board, but only outside a text field, where they are typed.
+    // ? lists the shortcuts as on Lichess, Z turns zen mode on or off on a game page, F turns
+    // the board and M turns game sounds off or on, but only outside a text field, where they are
+    // typed.
     cx.bind_keys([
         KeyBinding::new("?", ShowShortcuts, Some("!Input")),
         KeyBinding::new("z", ToggleZen, Some("!Input")),
         KeyBinding::new("f", FlipBoard, Some("!Input")),
+        KeyBinding::new("m", ToggleSound, Some("!Input")),
     ]);
 }
 
@@ -223,6 +225,12 @@ fn bind_keys(cx: &mut App) {
 fn handle_actions(cx: &mut App) {
     cx.on_action(|_: &ShowShortcuts, cx| on_window(cx, crate::shortcuts::open));
     cx.on_action(|_: &ShowWhatsNew, cx| on_window(cx, crate::whats_new::open));
+    // Game sounds off or on from anywhere; its notice says which, with Undo.
+    cx.on_action(|_: &ToggleSound, cx| {
+        crate::settings::change(cx, |settings| {
+            settings.frontend.sound_enabled = !settings.frontend.sound_enabled
+        })
+    });
     cx.on_action(|_: &Copy, cx| on_window(cx, crate::shell::copy_on_page));
     cx.on_action(|_: &Paste, cx| on_window(cx, crate::links::open_pasted));
     cx.on_action(|_: &New, cx| on_window(cx, crate::shell::new_on_page));
@@ -331,6 +339,10 @@ fn set_menus(cx: &mut App) {
             MenuItem::action("Zoom Out", ZoomOut),
             MenuItem::separator(),
             MenuItem::action("Toggle Full Screen", ToggleFullScreen),
+            MenuItem::separator(),
+            MenuItem::action("Flip Board", FlipBoard),
+            MenuItem::action("Zen Mode", ToggleZen),
+            MenuItem::action("Game Sounds", ToggleSound),
             MenuItem::separator(),
             MenuItem::action("Keyboard Shortcuts", ShowShortcuts),
         ]),

@@ -108,7 +108,7 @@ impl Render for Bell {
                     .small()
                     .icon(icon("bell"))
                     .accessibility_label(bell_label(unread))
-                    .tooltip("Notifications"),
+                    .tooltip_with_action("Notifications", &crate::menu::ShowNotifications, None),
             )
             .content(move |_, _, cx| panel(bell.clone(), cx));
         crate::shell::over_title_bar(div().relative().child(popover).when(unread > 0, |bell| {
