@@ -221,6 +221,42 @@ pub fn civil_date(seconds: i64) -> (i64, u32, u32) {
     (year, month as u32, day as u32)
 }
 
+/// Seconds since 1970 of a UTC timestamp as GitHub writes them (`2026-12-01T22:07:34Z`, with or
+/// without a fraction), by Howard Hinnant's days_from_civil.
+pub fn unix_seconds(iso: &str) -> Option<i64> {
+    let (date, time) = iso.strip_suffix('Z')?.split_once('T')?;
+    let time = time.split_once('.').map_or(time, |(whole, _)| whole);
+    let fields = |text: &str, separator: char| -> Option<Vec<i64>> {
+        text.split(separator)
+            .map(|field| {
+                let digits = !field.is_empty() && field.bytes().all(|byte| byte.is_ascii_digit());
+                digits.then(|| field.parse().ok()).flatten()
+            })
+            .collect()
+    };
+    let [year, month, day] = fields(date, '-')?[..] else {
+        return None;
+    };
+    let [hour, minute, second] = fields(time, ':')?[..] else {
+        return None;
+    };
+    if !(1..=12).contains(&month)
+        || !(1..=31).contains(&day)
+        || hour > 23
+        || minute > 59
+        || second > 60
+    {
+        return None;
+    }
+    let year = year - i64::from(month <= 2);
+    let era = year.div_euclid(400);
+    let yoe = year - era * 400;
+    let doy = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(days * 86_400 + hour * 3600 + minute * 60 + second)
+}
+
 /// `seconds` since 1970 as an ISO 8601 UTC timestamp with milliseconds.
 pub fn iso_timestamp(seconds: i64) -> String {
     let (year, month, day) = civil_date(seconds);
@@ -648,6 +684,36 @@ mod tests {
         assert_eq!(iso_timestamp(1_762_605_296), "2025-11-08T12:34:56.000Z");
         assert_eq!(iso_timestamp(-1), "1969-12-31T23:59:59.000Z");
         assert_eq!(iso_timestamp(0), "1970-01-01T00:00:00.000Z");
+    }
+
+    #[test]
+    fn github_timestamps_read_back_to_their_seconds() {
+        for seconds in [
+            0,
+            -1,
+            951_782_400,
+            1_709_164_800,
+            1_762_605_296,
+            4_107_542_400,
+        ] {
+            let iso = iso_timestamp(seconds);
+            assert_eq!(unix_seconds(&iso), Some(seconds), "{iso}");
+            assert_eq!(
+                unix_seconds(&iso.replace(".000", "")),
+                Some(seconds),
+                "{iso}"
+            );
+        }
+        for odd in [
+            "",
+            "2026-12-01",
+            "2026-12-01T22:07:34",
+            "2026-13-01T00:00:00Z",
+            "2026-12-01T2a:07:34Z",
+            "2026-12-01T22:07Z",
+        ] {
+            assert_eq!(unix_seconds(odd), None, "{odd:?}");
+        }
     }
 
     /// A clone without `origin/main` made `check-fast` diff only the uncommitted changes, say
