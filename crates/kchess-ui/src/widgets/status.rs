@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::theme::font;
+use crate::theme::icon_size;
 use gpui_kit::component::animation::{EffectTransition, cubic_bezier};
 
 /// Something under way: the loader turning, at `size`, in the text's color unless given one.
@@ -307,7 +308,7 @@ impl RenderOnce for StatusBanner {
                         .into_any_element()
                 } else {
                     glyph
-                        .size(px(16.))
+                        .size(icon_size::MEDIUM)
                         .flex_none()
                         .text_color(icon_color)
                         .into_any_element()

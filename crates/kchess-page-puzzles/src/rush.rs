@@ -5,6 +5,7 @@
 use crate::loading::{Epoch, Turn};
 use kchess_contracts::calls;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -984,9 +985,13 @@ fn strikes_row(strikes: f64, mistakes: f64, palette: &Palette) -> Div {
         .gap(px(8.))
         .children((0..strikes).map(|slot| {
             if slot < used {
-                icon("circle-x").size(px(20.)).text_color(palette.error)
+                icon("circle-x")
+                    .size(icon_size::LARGE)
+                    .text_color(palette.error)
             } else {
-                icon("circle").size(px(20.)).text_color(palette.text_muted)
+                icon("circle")
+                    .size(icon_size::LARGE)
+                    .text_color(palette.text_muted)
             }
         }))
         .child(widgets::caption("strikes", palette))

@@ -3,6 +3,7 @@
 
 use super::*;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 /// The page's top row: where the games come from.
 pub(super) fn source_tabs(
@@ -537,7 +538,11 @@ fn no_match(cx: &Context<HistoryPage>) -> impl IntoElement + use<> {
         .items_center()
         .gap(px(8.))
         .py(px(20.))
-        .child(icon("search").size(px(20.)).text_color(palette.text_muted))
+        .child(
+            icon("search")
+                .size(icon_size::LARGE)
+                .text_color(palette.text_muted),
+        )
         .child(
             div()
                 .font_weight(FontWeight::MEDIUM)

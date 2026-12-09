@@ -1,6 +1,7 @@
 //! Square colours: is this square light or dark? Answer with the buttons
 //! L and D, or by voice, for thirty seconds; the best score stays on this computer.
 
+use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 use std::time::Duration;
 
@@ -370,7 +371,10 @@ fn answer(
     cx: &Context<SquareColors>,
 ) -> impl IntoElement + use<> {
     let (bg, fg) = if light {
-        (rgb(0xf0d9b5).into(), rgb(0x3a2e1e).into())
+        (
+            rgb(chess::LIGHT_SQUARE).into(),
+            rgb(chess::LIGHT_SQUARE_TEXT).into(),
+        )
     } else {
         (palette.highlighted, palette.bg)
     };

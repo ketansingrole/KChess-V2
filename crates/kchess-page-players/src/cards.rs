@@ -3,6 +3,7 @@
 
 use super::*;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 impl PlayersPage {
     /// The names to pick before one is typed: the players looked up lately, and those followed
@@ -170,7 +171,7 @@ impl PlayersPage {
                             .gap(px(6.))
                             .text_size(font::BODY)
                             .text_color(palette.error)
-                            .child(icon("circle-alert").size(px(14.)))
+                            .child(icon("circle-alert").size(icon_size::SMALL))
                             .child(error)
                     }),
             )
@@ -375,7 +376,7 @@ impl PlayersPage {
                     .rounded(radii::BOX)
                     .bg(palette.elevated)
                     .text_size(font::BODY)
-                    .child(icon("scale").size(px(16.)))
+                    .child(icon("scale").size(icon_size::MEDIUM))
                     .child(score)
             }))
             .child(self.history.clone())

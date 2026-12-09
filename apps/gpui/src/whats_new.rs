@@ -15,6 +15,7 @@
 
 use crate::prefs::ViewPreference;
 use crate::theme::font;
+use crate::theme::icon_size;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
@@ -346,7 +347,7 @@ fn release_block(index: usize, release: &Release, palette: &Palette) -> impl Int
                             div()
                                 .flex_none()
                                 .pt(px(2.))
-                                .child(icon(name).size(px(16.)).text_color(color)),
+                                .child(icon(name).size(icon_size::MEDIUM).text_color(color)),
                         )
                         .child(text(item_text(item).into_any_element()).flex_1().min_w_0())
                 }))

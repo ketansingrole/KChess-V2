@@ -8,6 +8,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, Position};
 use kchess_contracts::types::{AnalysisReason, AnalysisRequest, EngineLine, LichessEngineChoice};
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_app::log::ResultExt as _;
 
 impl AnalysisPage {
@@ -559,7 +560,7 @@ impl AnalysisPage {
             .gap(px(4.))
             .text_size(font::SMALL)
             .text_color(palette.text_muted)
-            .child(icon("cloud").size(px(12.)))
+            .child(icon("cloud").size(icon_size::TINY))
             .child(text)
     }
 }

@@ -15,6 +15,7 @@ use gpui_kit::*;
 use kchess_contracts::types::{BroadcastSection, BroadcastSummary};
 use kchess_ui::icon;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_nav::play_layout::side_padding;
 
 impl WatchPage {
@@ -257,9 +258,11 @@ impl WatchPage {
                                 .rounded_t(radii::BOX - px(1.))
                                 .object_fit(ObjectFit::Cover),
                         ),
-                        None => {
-                            area.child(icon("radio").size(px(28.)).text_color(palette.text_muted))
-                        }
+                        None => area.child(
+                            icon("radio")
+                                .size(icon_size::HUGE)
+                                .text_color(palette.text_muted),
+                        ),
                     }),
             )
             .child(
@@ -413,7 +416,9 @@ impl WatchPage {
                                         .object_fit(ObjectFit::Cover),
                                 ),
                                 None => area.child(
-                                    icon("radio").size(px(16.)).text_color(palette.text_muted),
+                                    icon("radio")
+                                        .size(icon_size::MEDIUM)
+                                        .text_color(palette.text_muted),
                                 ),
                             }),
                     )

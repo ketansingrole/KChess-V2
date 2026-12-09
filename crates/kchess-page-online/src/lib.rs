@@ -20,6 +20,7 @@
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 // The app's services, the design system and the board, under the names this page's modules use.
 use kchess_ui::theme;
@@ -672,7 +673,7 @@ impl OnlinePage {
                     "Challenge a specific player",
                     Some("optional, unlocks Blitz".into()),
                     Input::new(&self.target)
-                        .prefix(icon("user-search").size(px(14.)))
+                        .prefix(icon("user-search").size(icon_size::SMALL))
                         .into_any_element(),
                     palette,
                 ));

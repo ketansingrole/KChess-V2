@@ -10,6 +10,7 @@ use kchess_contracts::types::{
 };
 use kchess_domain::watch_chat::{self, WatchChat};
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_app::loading::Loading;
 use kchess_ui_app::log::ResultExt as _;
 use std::time::Instant;
@@ -612,7 +613,11 @@ impl WatchPage {
                     .test_support()
                     .gap(px(8.))
                     .p(px(8.))
-                    .child(icon("swords").size(px(16.)).text_color(palette.text_muted))
+                    .child(
+                        icon("swords")
+                            .size(icon_size::MEDIUM)
+                            .text_color(palette.text_muted),
+                    )
                     .child(
                         v_flex()
                             .flex_1()
@@ -653,7 +658,11 @@ impl WatchPage {
                 h_flex()
                     .gap(px(8.))
                     .p(px(8.))
-                    .child(icon("swords").size(px(16.)).text_color(palette.text_muted))
+                    .child(
+                        icon("swords")
+                            .size(icon_size::MEDIUM)
+                            .text_color(palette.text_muted),
+                    )
                     .child(
                         v_flex()
                             .flex_1()

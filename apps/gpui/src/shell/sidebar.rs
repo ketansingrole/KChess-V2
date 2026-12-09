@@ -4,6 +4,7 @@
 use super::*;
 use crate::prefs::ViewPreference;
 use crate::theme::font;
+use crate::theme::icon_size;
 
 /// A row of the sidebar's navigation: 32px tall, an 18px icon 8px from its label.
 pub(super) fn nav_item(label: impl Into<SharedString>, glyph: Icon) -> SidebarMenuItem {
@@ -548,7 +549,7 @@ fn footer_button(
                 .min_w_0()
                 .gap(px(8.))
                 .when(!open, |row| row.justify_center())
-                .child(glyph.size(px(18.)).flex_none())
+                .child(glyph.size(icon_size::NAV).flex_none())
                 .when(open, |row| row.child(label.clone())),
         )
         .when(!open, |button| button.tooltip(label))
@@ -575,7 +576,7 @@ fn dev_build_badge(open: bool, cx: &App) -> Option<AnyElement> {
             })
             .child(
                 icon("terminal")
-                    .size(px(18.))
+                    .size(icon_size::NAV)
                     .flex_none()
                     .text_color(warning),
             )

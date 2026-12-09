@@ -11,6 +11,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{FideQuery, Username};
 use kchess_contracts::types::{FidePlayer, GameSite, PlayerSuggestion};
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_app::log::ResultExt as _;
 use kchess_ui_app::prefs::ViewPreference;
 
@@ -727,7 +728,7 @@ fn name_row<V: 'static>(
         .when(row.hint.is_some(), |row| {
             row.child(
                 kchess_ui::icon("search")
-                    .size(px(14.))
+                    .size(icon_size::SMALL)
                     .flex_none()
                     .text_color(palette.text_muted),
             )

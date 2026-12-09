@@ -17,11 +17,11 @@ The baseline was 2026-12-09, `main` at 64f7556.
 | Spacing and alignment | 8.5 | 8.5 | 9.5 |
 | Component consistency | 8 | 9 | 9.5 |
 | Empty, loading and error states | 8.5 | 9.5 | 9.5 |
-| Iconography | 8.5 | 8.5 | 9.5 |
-| Color and theming | 9 | 9 | 9.5 |
-| Board and game visuals | 9 | 9 | 9.5 |
+| Iconography | 8.5 | 9.5 | 9.5 |
+| Color and theming | 9 | 9.5 | 9.5 |
+| Board and game visuals | 9 | 9.5 | 9.5 |
 | Motion and feedback | 9 | 9 | 9.5 |
-| Fit at every window size | 9 | 9 | 9.5 |
+| Fit at every window size | 9 | 9.5 | 9.5 |
 
 ## What holds it up
 
@@ -65,8 +65,9 @@ Largest gain first in each row.
 
 ### Spacing and alignment (8.5)
 
-- Sections are 12, 14 or 16 px apart from page to page; a few paddings are off the 4 px grid (3,
-  5, 10, 14, 18, 22, 30 px).
+- Sections are 12, 14 or 16 px apart from page to page; a few paddings are off the 4 px grid (10,
+  14 and 30 px). The spacing scale in #967 takes this row; 18 and 5 px around Settings' rows and
+  options stay, since a chosen option's thicker border takes from them.
 
 ### Component consistency (9)
 
@@ -80,30 +81,36 @@ Largest gain first in each row.
 - Done: Following's, Insights', Studies', Puzzles' history and Game history's empty states say
   what will appear there.
 
-### Iconography (8.5)
+### Iconography (9.5)
 
-- Icons are drawn at nine sizes (10 to 28 px), 13 and 18 px among them beside 12, 14, 16 and 20.
+- Done: one icon scale (`theme::icon_size`: 12, 14, 16, 18 for navigation, 20, 24, 28, 48) in
+  place of sizes written out; 13 and 22 px icons are 14 and 24. The `raw_icon_size` lint keeps it
+  so.
 
-### Color and theming (9)
+### Color and theming (9.5)
 
-- 25 colors are written out in the board, engine, chart and player widgets rather than named in
-  the palette.
+- Done: the chess colors that stay the same in every theme (the evaluation bar, the sides'
+  discs, the explorer's result bar, the light square, good and interesting moves, the hint) are
+  named once in `theme::chess`; the player line's discs and its avatar's had two whites and two
+  blacks, and have one of each.
 
-### Board and game visuals (9)
+### Board and game visuals (9.5)
 
-- The computer's level reads "Club Player · ~1…", cut short with room to spare beside it.
+- Done: the computer's level ("Club Player · ~1500") reads in full beside the board.
 
 ### Motion and feedback (9)
 
 - Switching tabs and pages swaps their content with no transition.
 
-### Fit at every window size (9)
+### Fit at every window size (9.5)
 
-- Puzzles' three mode segments are cut short to a few letters each in its 300 px panel.
+- Done: Puzzles' Practice, Downloaded and Rated read in full in its 300 px panel, without the
+  icons that cut them short.
 
 ## Progress
 
 | Pull request | Rows it raises |
 | --- | --- |
 | #963: one type scale and the `raw_text_size` lint; wrapped tab rows shared evenly | Typography, Component consistency |
-| Empty states for Analysis's tabs, a line under every first-use empty state, Home's Recent games from the start | Visual hierarchy, Layout and use of space, Component consistency, Empty, loading and error states |
+| #968: empty states for Analysis's tabs, a line under every first-use empty state, Home's Recent games from the start | Visual hierarchy, Layout and use of space, Component consistency, Empty, loading and error states |
+| One icon scale and the `raw_icon_size` lint, chess colors named once, labels in full | Iconography, Color and theming, Board and game visuals, Fit at every window size |

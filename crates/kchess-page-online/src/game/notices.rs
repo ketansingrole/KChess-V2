@@ -2,6 +2,7 @@
 
 use super::*;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 /// An offer or a notice above the moves.
 fn offer(glyph: &'static str, text: String, buttons: Vec<AnyElement>, palette: &Palette) -> Div {
@@ -15,7 +16,7 @@ fn offer(glyph: &'static str, text: String, buttons: Vec<AnyElement>, palette: &
         .border_color(palette.border)
         .bg(palette.elevated)
         .text_size(font::BODY)
-        .child(icon(glyph).size(px(16.)).flex_none())
+        .child(icon(glyph).size(icon_size::MEDIUM).flex_none())
         .child(div().flex_1().min_w(px(120.)).child(text))
         .children(buttons)
 }
