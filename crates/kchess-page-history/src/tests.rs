@@ -757,7 +757,7 @@ fn a_clock_session_copies_its_summary(cx: &mut gpui_kit::TestAppContext) {
         copied,
         "Top / Bottom\nAbandoned\nBottom: 3 moves\nTime control: 300+3"
     );
-    assert_eq!(page.message().as_deref(), Some("Clock summary copied"));
+    assert_eq!(page.message(), None, "a notice says so, not the page");
 }
 
 /// A game's menu deletes it at once, and the notice's Undo puts it back where it was; each is

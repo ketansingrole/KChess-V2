@@ -18,7 +18,7 @@ Home, History, Database, `kchess-ui`, `kchess-ui-nav`).
 | Undo and recovery | 8 | 9 | 9.5 |
 | Remembering where you were | 7 | 9.5 | 9.5 |
 | Discoverability | 7.5 | 9 | 9.5 |
-| Feedback and status | 8 | 8.5 | 9.5 |
+| Feedback and status | 8 | 9.5 | 9.5 |
 | Accessibility and comfort | 7.5 | 9.5 | 9.5 |
 | Managing games and data | 7.5 | 7.5 | 9.5 |
 
@@ -86,12 +86,11 @@ Largest gain first in each row.
   sounds off and marks notifications read; the bell and the icon-only buttons on Database,
   History and Settings have tooltips.
 
-### Feedback and status (8.5)
+### Feedback and status (9.5)
 
-- Some copies say so in the page rather than as a notice (History's clock summary).
 - Done: a database's failed load offers Try again, and finding no games offers Clear filters
   (or says the database is empty); Online copies a finished game's PGN and Puzzles the FEN
-  shown, each with a notice.
+  shown, and every copy, History's clock summary too, says so in a notice.
 
 ### Accessibility and comfort (9.5)
 

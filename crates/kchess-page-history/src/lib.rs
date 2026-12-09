@@ -676,7 +676,7 @@ impl HistoryPage {
             Action::AllGames => self.close_lichess(window, cx),
             Action::Export => {
                 if let Some((game, _)) = self.open.clone() {
-                    self.export(&game, cx);
+                    self.export(&game, window, cx);
                 }
             }
             Action::Analyse => {
@@ -703,7 +703,7 @@ impl HistoryPage {
     }
 
     /// Save the game as PGN where the player picks, or copy a clock session's summary.
-    fn export(&mut self, game: &PlayedGame, cx: &mut Context<Self>) {
+    fn export(&mut self, game: &PlayedGame, window: &mut Window, cx: &mut Context<Self>) {
         if game.source == HistoryKind::Clock {
             let summary = format!(
                 "{} / {}\n{}\n{}\nTime control: {}",
@@ -714,8 +714,7 @@ impl HistoryPage {
                 game.time_control.as_str(),
             );
             cx.write_to_clipboard(ClipboardItem::new_string(summary));
-            self.message = Some("Clock summary copied".into());
-            cx.notify();
+            window.push_notification("Clock summary copied", cx);
             return;
         }
         let Some(pgn) = pgn(game) else {
