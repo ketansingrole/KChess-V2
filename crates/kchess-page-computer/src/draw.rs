@@ -437,18 +437,23 @@ impl Render for ComputerPage {
                 opening.map(|(eco, name)| format!("{eco} {name}")),
                 &palette,
             ))
-            .child(div().flex_1().min_h(px(120.)).child(widgets::moves_list(
-                "computer-moves",
-                widgets::MoveSheet {
-                    sans: &sans,
-                    shown: ply,
-                    first,
-                },
-                "No moves yet".into(),
-                select.clone(),
-                crate::notation::figurine(cx),
-                &palette,
-            )))
+            .child(
+                div().flex_1().min_h(px(120.)).child(
+                    widgets::moves_list(
+                        "computer-moves",
+                        widgets::MoveSheet {
+                            sans: &sans,
+                            shown: ply,
+                            first,
+                        },
+                        "No moves yet".into(),
+                        select.clone(),
+                        crate::notation::figurine(cx),
+                        &palette,
+                    )
+                    .game(self.game.setup(), &moves, self.orientation()),
+                ),
+            )
             .child(widgets::move_controls(
                 ply,
                 moves.len(),
@@ -464,6 +469,9 @@ impl Render for ComputerPage {
             // ⌘Z outside the move box takes back, as the button does.
             .on_action(
                 cx.listener(|this, _: &Undo, window, cx| this.act(Action::TakeBack, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &Redo, window, cx| this.act(Action::Redo, window, cx)),
             );
         surface::keys(page, &self.focus, cx)
     }

@@ -15,6 +15,7 @@ use crate::assets::icon;
 use crate::pages::settings::Section;
 use crate::pages::{ActionRole, NavGroup, Page, PageCommand, Pages};
 use crate::part::Part;
+use crate::prefs::ViewPreference;
 use crate::settings::{SettingsChanged, SettingsEdited, SettingsHandle};
 use crate::theme::Palette;
 
@@ -413,6 +414,11 @@ fn window_title(page: Page) -> String {
     }
 }
 
+fn left_on(cx: &App) -> Option<Page> {
+    let name = crate::prefs::get(cx).last_page.as_deref()?;
+    Page::named(name).filter(|page| !matches!(page, Page::Dashboard | Page::Settings))
+}
+
 /// The pages made ahead, a moment after the window shows: making them is most of their first
 /// opening (reading their sessions, the board game's history places), and nothing they do
 /// before being shown reaches the engine or the network. Every other page's first opening is
@@ -486,6 +492,7 @@ impl Workspace {
             }),
             cx.subscribe_in(settings, window, |_, _, _: &SettingsChanged, window, cx| {
                 crate::theme::apply(window, cx);
+                crate::motion::choose(crate::settings::frontend(cx).reduce_motion, cx);
                 // Views read settings while rendering without observing them (the board's
                 // theme and pieces); refreshing redraws cached views too.
                 window.refresh();
@@ -519,6 +526,7 @@ impl Workspace {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Workspace {
         crate::theme::apply(window, cx);
         crate::interface_zoom::apply(window, cx);
+        crate::motion::choose(crate::settings::frontend(cx).reduce_motion, cx);
         cx.set_global(Navigator(cx.entity().downgrade()));
         cx.set_global(kchess_ui_nav::shell::Navigator(std::rc::Rc::new(
             WorkspaceShell,
@@ -563,7 +571,7 @@ impl Workspace {
             _subscriptions: subscriptions,
         };
         workspace.fit_window(window, cx);
-        if let Some(page) = Page::remembered() {
+        if let Some(page) = Page::remembered().or_else(|| left_on(cx)) {
             workspace.choose(page, window, cx);
         }
         // Once the window shows: the notes of an update just installed.
@@ -613,6 +621,9 @@ impl Workspace {
 
     fn choose(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         page.remember();
+        if page != Page::Settings {
+            crate::prefs::keep(cx, ViewPreference::LastPage(Some(format!("{page:?}"))));
+        }
         let current = self.pages.current();
         if !self.navigating {
             self.history.visit(current, page);

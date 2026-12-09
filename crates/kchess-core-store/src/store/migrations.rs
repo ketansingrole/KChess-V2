@@ -334,6 +334,7 @@ pub(crate) const MIGRATIONS: &[&str] = &[
   UPDATE studies SET body = json_remove(body, '$.chapters')
   WHERE id IN (SELECT id FROM split_studies);
   DROP TABLE split_studies;"#,
+    r#"ALTER TABLE settings ADD COLUMN reduceMotion INTEGER NOT NULL DEFAULT 0;"#,
 ];
 
 /// Apply every migration newer than the database's `user_version`, each in its own transaction.
@@ -405,6 +406,7 @@ mod tests {
         0xfb146ee484d7fbfa,
         0xf3d84c59377dec90,
         0xb3ffe71262824499,
+        0x1a8ec6584822a2ef,
     ];
 
     #[test]

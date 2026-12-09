@@ -19,6 +19,7 @@ pub enum LiveAction {
     NewGame,
     CancelSeek,
     Flip,
+    CopyPgn,
 }
 
 /// The actions the game's buttons allow now: while it is sought, played, or once it is over.
@@ -38,7 +39,7 @@ pub(crate) fn live_actions(online: &OnlineState) -> Vec<LiveAction> {
                 }
             }
             actions.push(LiveAction::Analyse);
-            actions.extend([LiveAction::NewGame, LiveAction::Flip]);
+            actions.extend([LiveAction::NewGame, LiveAction::Flip, LiveAction::CopyPgn]);
             actions
         }
         _ => Vec::new(),
@@ -98,6 +99,10 @@ pub(crate) fn run_live_action(action: LiveAction, window: &mut Window, cx: &mut 
             return online.update(cx, |online, cx| online.stop(cx));
         }
         LiveAction::Flip => return flip(cx),
+        LiveAction::CopyPgn => {
+            let game = game_export(online.read(cx));
+            return crate::export::copy_pgn(&game, window, cx);
+        }
         LiveAction::Berserk => OnlineAction::Berserk,
         LiveAction::Takeback => OnlineAction::Takeback,
         LiveAction::OfferDraw => OnlineAction::OfferDraw,
@@ -149,7 +154,7 @@ impl OnlinePage {
         if playing {
             live_row(online, &live)
         } else {
-            let export = finished.then(|| self.game_export(online, model));
+            let export = finished.then(|| game_export(online));
             h_flex()
                 .flex_wrap()
                 .justify_center()
@@ -221,30 +226,31 @@ impl OnlinePage {
                 )
         }
     }
+}
 
-    fn game_export(&self, online: &OnlineState, model: &Model) -> PlayedGame {
-        let setup = online.setup();
-        let me = online.account().to_string();
-        let opponent = model.online_opponent.clone();
-        let (white, black) = if online.color() == Color::White {
-            (me, opponent)
-        } else {
-            (opponent, me)
-        };
-        PlayedGame {
-            ply: Some(online.ply()),
-            result: model.online_result.and_then(GameResult::outcome),
-            player: Some(online.color()),
-            lichess_id: Some(online.id().to_string()).filter(|id| !id.is_empty()),
-            account: Some(model.online_account.clone()),
-            ..PlayedGame::new(
-                setup.clone(),
-                online.moves(),
-                online.orientation(),
-                white,
-                black,
-            )
-        }
+fn game_export(online: &OnlineState) -> PlayedGame {
+    let model = online.model();
+    let setup = online.setup();
+    let me = online.account().to_string();
+    let opponent = model.online_opponent.clone();
+    let (white, black) = if online.color() == Color::White {
+        (me, opponent)
+    } else {
+        (opponent, me)
+    };
+    PlayedGame {
+        ply: Some(online.ply()),
+        result: model.online_result.and_then(GameResult::outcome),
+        player: Some(online.color()),
+        lichess_id: Some(online.id().to_string()).filter(|id| !id.is_empty()),
+        account: Some(model.online_account.clone()),
+        ..PlayedGame::new(
+            setup.clone(),
+            online.moves(),
+            online.orientation(),
+            white,
+            black,
+        )
     }
 }
 

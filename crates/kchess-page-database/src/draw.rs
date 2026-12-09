@@ -132,6 +132,7 @@ impl DatabasePage {
                     .small()
                     .icon(icon("ellipsis"))
                     .accessibility_label(format!("Actions for {label}"))
+                    .tooltip("Actions")
                     // Aligned to the button's end, so it stays in the window.
                     .dropdown_menu_with_anchor(Anchor::TopRight, move |popup, _, _| {
                         menu.build(popup)
@@ -331,17 +332,32 @@ impl DatabasePage {
         } else if let Some(error) = self.loading.error() {
             div()
                 .p(px(24.))
-                .text_color(palette.error)
-                .child(error.clone())
+                .child(widgets::retry_line(
+                    "database-games-retry",
+                    error.clone(),
+                    palette.error,
+                    cx.listener(|this, _, _, cx| this.reload(cx)),
+                ))
                 .into_any_element()
         } else if self.games.is_empty() {
-            widgets::empty_state(
-                icon("search"),
-                "No games match these filters",
-                None,
-                palette,
-            )
-            .into_any_element()
+            let filtered = self.filtered(cx);
+            let title = if filtered {
+                "No games match these filters"
+            } else {
+                "No games in this database"
+            };
+            widgets::empty_state(icon("search"), title, None, palette)
+                .when(filtered, |empty| {
+                    empty.child(
+                        Button::new("database-empty-clear")
+                            .outline()
+                            .label("Clear filters")
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.clear_filters(window, cx)),
+                            ),
+                    )
+                })
+                .into_any_element()
         } else {
             self.render_rows(narrow, cx, palette)
         };
@@ -410,6 +426,7 @@ impl DatabasePage {
                         .small()
                         .icon(icon("x"))
                         .accessibility_label("Any position")
+                        .tooltip("Any position")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.position = None;
                             this.reload(cx);

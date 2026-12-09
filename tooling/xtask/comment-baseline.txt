@@ -33,7 +33,7 @@ apps/gpui/src/e2e/live_game.rs 117
 apps/gpui/src/e2e/local.rs 31
 apps/gpui/src/e2e/memory.rs 20
 apps/gpui/src/e2e/mod.rs 175
-apps/gpui/src/e2e/notification_centre.rs 20
+apps/gpui/src/e2e/notification_centre.rs 19
 apps/gpui/src/e2e/online.rs 45
 apps/gpui/src/e2e/openings.rs 41
 apps/gpui/src/e2e/palette.rs 80
@@ -57,7 +57,7 @@ apps/gpui/src/gallery.rs 2
 apps/gpui/src/gpui_patches.rs 20
 apps/gpui/src/links.rs 32
 apps/gpui/src/main.rs 36
-apps/gpui/src/menu.rs 42
+apps/gpui/src/menu.rs 39
 apps/gpui/src/notifications/centre.rs 19
 apps/gpui/src/notifications/mod.rs 97
 apps/gpui/src/notifications/move_reply.rs 25
@@ -919,7 +919,7 @@ crates/kchess-ui-board/src/lib.rs 17
 crates/kchess-ui-board/src/live_game.rs 50
 crates/kchess-ui-board/src/notation.rs 13
 crates/kchess-ui-board/src/position_engine.rs 59
-crates/kchess-ui-board/src/puzzle_board.rs 68
+crates/kchess-ui-board/src/puzzle_board.rs 66
 crates/kchess-ui-board/src/testing.rs 89
 crates/kchess-ui-board/src/testing/analysis_board.rs 19
 crates/kchess-ui-board/src/widgets/mod.rs 6

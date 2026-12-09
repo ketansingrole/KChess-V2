@@ -432,6 +432,7 @@ fn row_actions(
             "Actions for the game from {}",
             crate::game::game_date(game.started_at)
         ))
+        .tooltip("Actions")
         // Aligned to the button's end, so it stays in the window.
         .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
             let (exported, deleted) = (exported.clone(), deleted.clone());

@@ -202,6 +202,7 @@ fn settings_messages(keys: &[&str]) -> Msg {
         ["promotion"] => "Invalid promotion setting.",
         ["showLegalMoves"] => "Invalid legal moves setting.",
         ["highlightMoves"] => "Invalid highlight setting.",
+        ["reduceMotion"] => "Invalid motion setting.",
         ["voicePushToTalk" | "voiceConfirmMoves" | "voiceHistory"] => "Invalid voice setting.",
         ["updateAutoCheck" | "updateAutoDownload" | "updateInstallOnQuit" | "updateShowNotes"] => {
             "Invalid update setting."
@@ -357,6 +358,8 @@ struct SentSettings {
     highlight_moves: bool,
     #[serde(default)]
     premove_queue: bool,
+    #[serde(default)]
+    reduce_motion: bool,
     #[serde(default = "on")]
     notify_following: bool,
 }
@@ -450,6 +453,7 @@ impl Validate for Settings {
                 update_show_notes: s.update_show_notes,
                 highlight_moves: s.highlight_moves,
                 premove_queue: s.premove_queue,
+                reduce_motion: s.reduce_motion,
                 notify_following: s.notify_following,
             },
         })
@@ -732,6 +736,7 @@ mod tests {
             "updateShowNotes",
             "highlightMoves",
             "premoveQueue",
+            "reduceMotion",
             "notifyFollowing",
         ] {
             fields.push((flag, Value::Bool(true)));
@@ -788,6 +793,7 @@ mod tests {
             "updateShowNotes",
             "highlightMoves",
             "premoveQueue",
+            "reduceMotion",
             "notifyFollowing",
         ];
         let older: Vec<_> = settings()
@@ -804,6 +810,10 @@ mod tests {
         assert!(normalized.frontend.update_show_notes);
         assert!(normalized.frontend.highlight_moves);
         assert!(!normalized.frontend.premove_queue, "off unless chosen");
+        assert!(
+            !normalized.frontend.reduce_motion,
+            "the system's unless chosen"
+        );
         assert!(normalized.frontend.notify_following, "on unless turned off");
         let sent = check::<Settings>(obj(settings())).unwrap();
         assert_eq!(sent.frontend.close_action, crate::types::CloseAction::Quit);

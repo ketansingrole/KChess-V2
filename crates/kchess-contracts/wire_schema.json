@@ -8473,6 +8473,12 @@
           ],
           "format": "uint",
           "minimum": 0
+        },
+        "filters": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       }
     },
@@ -15932,6 +15938,9 @@
         },
         "premoveQueue": {
           "type": "boolean"
+        },
+        "reduceMotion": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -15984,7 +15993,8 @@
         "showTrayIcon",
         "updateShowNotes",
         "highlightMoves",
-        "premoveQueue"
+        "premoveQueue",
+        "reduceMotion"
       ]
     },
     "Setup": {
@@ -18688,6 +18698,25 @@
           "properties": {
             "key": {
               "type": "string",
+              "const": "kchess:last-page"
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "key",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
               "const": "kchess:online-account"
             },
             "value": {
@@ -19350,6 +19379,63 @@
             "key": {
               "type": "string",
               "const": "kchess:puzzle-history-filter"
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "key",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "const": "kchess:history-source"
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "key",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "const": "kchess:history-filter"
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "key",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "const": "kchess:settings-section"
             },
             "value": {
               "type": [
@@ -20073,6 +20159,12 @@
             }
           ]
         },
+        "kchess:last-page": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "kchess:online-account": {
           "type": [
             "string",
@@ -20319,6 +20411,24 @@
           ]
         },
         "kchess:puzzle-history-filter": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kchess:history-source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kchess:history-filter": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kchess:settings-section": {
           "type": [
             "string",
             "null"
@@ -23097,6 +23207,12 @@
               }
             ]
           },
+          "kchess:last-page": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "kchess:online-account": {
             "type": [
               "string",
@@ -23343,6 +23459,24 @@
             ]
           },
           "kchess:puzzle-history-filter": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kchess:history-source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kchess:history-filter": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kchess:settings-section": {
             "type": [
               "string",
               "null"

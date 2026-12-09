@@ -228,18 +228,23 @@ impl OnlinePage {
             }))
             .children(turn_line)
             .children(notices)
-            .child(div().flex_1().min_h(px(120.)).child(widgets::moves_list(
-                "online-moves",
-                widgets::MoveSheet {
-                    sans: &sans,
-                    shown: ply,
-                    first: view::first_move(setup),
-                },
-                "No moves yet".into(),
-                select,
-                crate::notation::figurine(cx),
-                palette,
-            )))
+            .child(
+                div().flex_1().min_h(px(120.)).child(
+                    widgets::moves_list(
+                        "online-moves",
+                        widgets::MoveSheet {
+                            sans: &sans,
+                            shown: ply,
+                            first: view::first_move(setup),
+                        },
+                        "No moves yet".into(),
+                        select,
+                        crate::notation::figurine(cx),
+                        palette,
+                    )
+                    .game(setup, &moves, online.orientation()),
+                ),
+            )
             .child(widgets::move_controls(
                 ply,
                 moves.len(),

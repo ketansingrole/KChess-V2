@@ -241,4 +241,43 @@ impl AnalysisPage {
             self.go_to_ply(index + 1, cx);
         }
     }
+
+    pub(crate) fn step_errors(&mut self, back: bool, cx: &mut Context<Self>) -> bool {
+        const ERRORS: [Classification; 3] = [
+            Classification::Inaccuracy,
+            Classification::Mistake,
+            Classification::Blunder,
+        ];
+        let color = self.orientation;
+        let mut indices: Vec<usize> = self
+            .review_marks(cx)
+            .values()
+            .filter(|mark| {
+                mark.color == color
+                    && mark
+                        .classification
+                        .is_some_and(|label| ERRORS.contains(&label))
+            })
+            .map(|mark| mark.index + 1)
+            .collect();
+        indices.sort_unstable();
+        let from = self
+            .review(cx)
+            .and_then(|review| self.review_ply(self.reviewed_plies(&review)))
+            .unwrap_or(0);
+        let ply = if back {
+            indices
+                .iter()
+                .rev()
+                .find(|ply| **ply < from)
+                .or(indices.last())
+        } else {
+            indices.iter().find(|ply| **ply > from).or(indices.first())
+        };
+        let Some(&ply) = ply else {
+            return false;
+        };
+        self.go_to_ply(ply, cx);
+        true
+    }
 }

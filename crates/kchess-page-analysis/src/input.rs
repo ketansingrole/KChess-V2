@@ -33,6 +33,7 @@ impl AnalysisPage {
             match event.keystroke.key.as_str() {
                 "right" => self.enter_variation(cx),
                 "left" => self.exit_variation(cx),
+                "n" if self.step_errors(true, cx) => {}
                 _ => return,
             }
             cx.stop_propagation();
@@ -53,6 +54,7 @@ impl AnalysisPage {
                 Some(AnalysisKey::Comment) => self.focus_notes(window, cx),
                 Some(AnalysisKey::Explorer) => self.toggle_explorer(window, cx),
                 Some(AnalysisKey::Delete) => self.delete_from_here(window, cx),
+                Some(AnalysisKey::NextError) if self.step_errors(false, cx) => {}
                 // Push to talk holds Space for the microphone.
                 Some(AnalysisKey::Best) if !crate::settings::frontend(cx).voice_push_to_talk => {
                     self.play_best(cx)

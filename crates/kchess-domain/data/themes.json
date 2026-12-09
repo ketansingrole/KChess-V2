@@ -288,6 +288,38 @@
     }
   },
   {
+    "id": "high-contrast",
+    "name": "High contrast",
+    "dark": {
+      "bg": "#000000",
+      "muted": "#0b0b0b",
+      "elevated": "#151515",
+      "accented": "#2a2a2a",
+      "border": "#9a9a9a",
+      "text": "#ffffff",
+      "textMuted": "#d4d4d4",
+      "primary": "#5cc2ff",
+      "success": "#3ddc84",
+      "warning": "#ffd60a",
+      "error": "#ff6b6b",
+      "info": "#8ee3ff"
+    },
+    "light": {
+      "bg": "#ffffff",
+      "muted": "#f3f3f3",
+      "elevated": "#fafafa",
+      "accented": "#dedede",
+      "border": "#4d4d4d",
+      "text": "#000000",
+      "textMuted": "#2e2e2e",
+      "primary": "#0047b3",
+      "success": "#006b2e",
+      "warning": "#8a5300",
+      "error": "#b00020",
+      "info": "#005a8c"
+    }
+  },
+  {
     "id": "jetbrains",
     "name": "JetBrains",
     "dark": {

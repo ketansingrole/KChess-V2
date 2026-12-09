@@ -148,7 +148,7 @@ fn shown_fen(game: &PlayedGame) -> Option<String> {
 }
 
 /// Copy `text` and say so, or say what could not be copied.
-fn copy(text: Option<String>, what: &str, window: &mut Window, cx: &mut App) {
+pub(crate) fn copy(text: Option<String>, what: &str, window: &mut Window, cx: &mut App) {
     match text {
         Some(text) => {
             cx.write_to_clipboard(ClipboardItem::new_string(text));

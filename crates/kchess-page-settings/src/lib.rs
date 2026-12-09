@@ -149,6 +149,15 @@ fn zoom_hint(cx: &App) -> String {
 
 /// The titles of a category's rows, as they are drawn (a test checks every drawn title is here,
 /// so a new row is found too): ⌘K finds the category by each, and opens it at that row.
+fn kept_section(cx: &App) -> Option<Section> {
+    let label = crate::prefs::get(cx).settings_section.clone()?;
+    SectionGroup::ALL
+        .into_iter()
+        .flat_map(SectionGroup::sections)
+        .find(|section| section.label() == label)
+        .filter(|section| *section != Section::Appearance)
+}
+
 pub fn section_rows(section: Section) -> Vec<&'static str> {
     toggles::titles(section)
         .chain(other_rows(section).iter().copied())
@@ -668,6 +677,9 @@ impl SettingsPage {
         };
         page.sync_zoom(window, cx);
         page.sync_ai(window, cx);
+        if let Some(section) = kept_section(cx) {
+            page.show(section, cx);
+        }
         page
     }
 
@@ -700,6 +712,10 @@ impl SettingsPage {
             self.stop_mic_test(cx);
         }
         self.section = section;
+        crate::prefs::keep(
+            cx,
+            crate::prefs::ViewPreference::SettingsSection(Some(section.label().to_string())),
+        );
         self.reveal = None;
         self.scroll.set_offset(Point::default());
         if section == Section::Voice {

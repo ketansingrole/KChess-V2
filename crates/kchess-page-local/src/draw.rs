@@ -130,6 +130,9 @@ impl Render for LocalPage {
             // ⌘Z outside the move box takes back, as the button does.
             .on_action(
                 cx.listener(|this, _: &Undo, window, cx| this.act(Action::TakeBack, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &Redo, window, cx| this.act(Action::Redo, window, cx)),
             );
         surface::keys(page, &self.focus, cx).into_any_element()
     }
@@ -434,22 +437,27 @@ impl LocalPage {
                 opening.flatten().map(|(eco, name)| format!("{eco} {name}")),
                 &palette,
             ))
-            .child(div().flex_1().min_h(px(120.)).child(widgets::moves_list(
-                "local-moves",
-                widgets::MoveSheet {
-                    sans,
-                    shown,
-                    first: view::first_move(self.setup()),
-                },
-                if !timed {
-                    "No moves yet".into()
-                } else {
-                    "The first move starts the clock".into()
-                },
-                select.clone(),
-                crate::notation::figurine(cx),
-                &palette,
-            )))
+            .child(
+                div().flex_1().min_h(px(120.)).child(
+                    widgets::moves_list(
+                        "local-moves",
+                        widgets::MoveSheet {
+                            sans,
+                            shown,
+                            first: view::first_move(self.setup()),
+                        },
+                        if !timed {
+                            "No moves yet".into()
+                        } else {
+                            "The first move starts the clock".into()
+                        },
+                        select.clone(),
+                        crate::notation::figurine(cx),
+                        &palette,
+                    )
+                    .game(self.setup(), &moves, self.orientation(cx)),
+                ),
+            )
             .child(widgets::move_controls(
                 shown,
                 moves.len(),

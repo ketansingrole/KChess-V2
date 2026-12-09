@@ -11,15 +11,35 @@ struct FollowSystem;
 
 impl Global for FollowSystem {}
 
+struct Chosen;
+
+impl Global for Chosen {}
+
 /// Follow the system's setting from now on.
 pub fn init(cx: &mut App) {
     cx.set_global(FollowSystem);
     refresh(cx);
 }
 
+pub fn choose(on: bool, cx: &mut App) {
+    if on == cx.has_global::<Chosen>() {
+        return;
+    }
+    if on {
+        cx.set_global(Chosen);
+    } else {
+        cx.remove_global::<Chosen>();
+    }
+    refresh(cx);
+}
+
 /// Read the system's setting again (a window became active).
 pub fn refresh(cx: &mut App) {
     if !cx.has_global::<FollowSystem>() {
+        return;
+    }
+    if cx.has_global::<Chosen>() {
+        apply(true, cx);
         return;
     }
     // Linux asks another process; the others answer at once.

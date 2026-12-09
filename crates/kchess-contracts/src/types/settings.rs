@@ -197,6 +197,7 @@ pub struct FrontendPreferences {
     /// Premoves line up, each played as its turn comes, instead of a new one replacing the last
     /// as on Lichess.
     pub premove_queue: bool,
+    pub reduce_motion: bool,
 }
 
 /// Every setting: the core's preferences and the desktop's.

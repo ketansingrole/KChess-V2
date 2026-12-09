@@ -81,6 +81,7 @@ pub fn default_settings() -> Result<Settings, String> {
             update_show_notes: true,
             highlight_moves: true,
             premove_queue: false,
+            reduce_motion: false,
         },
     })
 }

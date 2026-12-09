@@ -532,6 +532,7 @@ impl SettingsPage {
                     .small()
                     .icon(icon("trash-2"))
                     .accessibility_label("Delete Stockfish")
+                    .tooltip("Delete Stockfish")
                     .disabled(busy)
                     .on_click(
                         cx.listener(|this, _, window, cx| this.ask_delete_engine(window, cx)),
@@ -668,6 +669,21 @@ mod tests {
         for (theme, palette) in palettes() {
             let contrast = rgb(Kind::Other.color(&palette)).contrast(rgb(palette.accented));
             assert!(contrast >= 3., "{theme}: {contrast:.2}:1");
+        }
+    }
+
+    #[test]
+    fn high_contrast_meets_aaa() {
+        let modes: Vec<_> = palettes()
+            .into_iter()
+            .filter(|(theme, _)| theme.starts_with("high-contrast,"))
+            .collect();
+        assert_eq!(modes.len(), 2, "light and dark");
+        for (theme, palette) in modes {
+            for (part, color) in [("text", palette.text), ("muted text", palette.text_muted)] {
+                let contrast = rgb(color).contrast(rgb(palette.bg));
+                assert!(contrast >= 7., "{theme}: {part} {contrast:.2}:1");
+            }
         }
     }
 }
