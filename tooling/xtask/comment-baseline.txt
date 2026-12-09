@@ -658,7 +658,7 @@ crates/kchess-page-history/src/lichess.rs 31
 crates/kchess-page-history/src/list.rs 21
 crates/kchess-page-history/src/replay.rs 14
 crates/kchess-page-history/src/tests.rs 112
-crates/kchess-page-home/src/lib.rs 102
+crates/kchess-page-home/src/lib.rs 101
 crates/kchess-page-home/src/lichess.rs 44
 crates/kchess-page-home/src/tests.rs 80
 crates/kchess-page-local/src/clock.rs 36

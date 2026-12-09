@@ -326,7 +326,11 @@ pub fn stat_tile(
         )
         .child(
             div()
-                .text_size(if headline { font::DISPLAY } else { font::HEADING })
+                .text_size(if headline {
+                    font::DISPLAY
+                } else {
+                    font::HEADING
+                })
                 .font_weight(FontWeight::MEDIUM)
                 .when(headline, |value| value.text_color(palette.highlighted))
                 .child(value.into()),
