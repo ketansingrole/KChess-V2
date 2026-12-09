@@ -67,6 +67,22 @@ pub(super) fn settings_commands(cx: &App) -> Vec<Command> {
             .hint((front.coordinates == mode).then_some("Current")),
         );
     }
+    list.extend(looks(front));
+    if crate::updates::view::can_check(cx) {
+        list.push(
+            Command::new(
+                "app:check-updates",
+                "Check for updates",
+                icon("refresh-cw"),
+                |window, cx| {
+                    let updates = cx.global::<crate::updates::UpdatesHandle>().0.clone();
+                    updates.update(cx, |updates, cx| updates.check(cx));
+                    crate::shell::open_settings(Section::Updates, window, cx);
+                },
+            )
+            .keywords("upgrade new version release"),
+        );
+    }
     for section in Section::ALL {
         list.push(
             Command::new(
@@ -86,6 +102,41 @@ pub(super) fn settings_commands(cx: &App) -> Vec<Command> {
         );
     }
     list
+}
+
+fn looks(front: &kchess_contracts::types::FrontendPreferences) -> Vec<Command> {
+    use kchess_ui_board::board::looks;
+    let boards = looks::boards().iter().map(|board| {
+        let id = board.id.clone();
+        let current = front.board_theme == id;
+        Command::new(
+            format!("setting:board:{id}"),
+            format!("Board: {}", board.name),
+            icon("layout-grid"),
+            move |_, cx| {
+                let id = id.clone();
+                crate::settings::change(cx, move |s| s.frontend.board_theme = id)
+            },
+        )
+        .keywords("board theme colours squares look")
+        .hint(current.then_some("Current"))
+    });
+    let pieces = looks::piece_sets().iter().map(|set| {
+        let id = set.id.clone();
+        let current = front.piece_set == id;
+        Command::new(
+            format!("setting:pieces:{id}"),
+            format!("Pieces: {}", set.name),
+            icon("chess-knight"),
+            move |_, cx| {
+                let id = id.clone();
+                crate::settings::change(cx, move |s| s.frontend.piece_set = id)
+            },
+        )
+        .keywords("piece set style look")
+        .hint(current.then_some("Current"))
+    });
+    boards.chain(pieces).collect()
 }
 
 /// The rows that find a Settings category as their own results: all but the toggles ⌘K offers

@@ -17,7 +17,7 @@ Home, History, Database, `kchess-ui`, `kchess-ui-nav`).
 | Keyboard coverage | 7 | 8.5 | 9.5 |
 | Undo and recovery | 8 | 9 | 9.5 |
 | Remembering where you were | 7 | 9.5 | 9.5 |
-| Discoverability | 7.5 | 9 | 9.5 |
+| Discoverability | 7.5 | 9.5 | 9.5 |
 | Feedback and status | 8 | 9.5 | 9.5 |
 | Accessibility and comfort | 7.5 | 9.5 | 9.5 |
 | Managing games and data | 7.5 | 7.5 | 9.5 |
@@ -79,12 +79,11 @@ Largest gain first in each row.
 - Done: a start opens the page you left (Settings and Home aside); Your games keeps its source
   and filter; the Database keeps its search filters; Settings opens on the category last shown.
 
-### Discoverability (9)
+### Discoverability (9.5)
 
-- Quick Pick has no check-for-updates command and no board or piece theme choices.
 - Done: Go and Help menus; Quick Pick zooms, goes full screen, opens the notifications, turns
-  sounds off and marks notifications read; the bell and the icon-only buttons on Database,
-  History and Settings have tooltips.
+  sounds off, marks notifications read, checks for updates and chooses any board or piece set
+  by name; the bell and the icon-only buttons on Database, History and Settings have tooltips.
 
 ### Feedback and status (9.5)
 
