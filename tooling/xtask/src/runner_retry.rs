@@ -10,14 +10,21 @@
 //! left as it is. A job counts as never started only when it has no runner and no step, and GitHub's
 //! annotation says so: a job's own output cannot fake the first two.
 //!
-//! - A pull request's or main's run: its failed jobs run again (`gh run rerun --failed`), once. The
-//!   run again is GitHub's own token's doing, and GitHub starts no workflow for what that token
-//!   does, so its end calls this command no more. A pull request's run is left once its pull
-//!   request has a newer commit: running the old one again would cancel the new one's run.
+//! - A pull request's or main's run: its failed jobs run again (`gh run rerun --failed`) for as long
+//!   as GitHub keeps finding no runner, until six hours after the attempt a push or a person started
+//!   (`RUNNERS_FOR`; this command's own attempts do not count, a person's run again a day later
+//!   does). Each
+//!   attempt's end calls this command again: GitHub ends a job it finds no runner for after about
+//!   15 minutes, so that is how often it looks. A run again by the workflow's own token ends in a
+//!   workflow run too (2026-12-07: runs 47795268754 and 47826240024 lacked runners on their second
+//!   attempt as well, and each waited for a person until this was more than once). A pull
+//!   request's run is left once its pull request has a newer commit: running the old one again
+//!   would cancel the new one's run.
 //! - A merge queue run (`mergify/merge-queue/*`, a draft Mergify opened): Mergify has already
 //!   dequeued the pull requests it tested and closed the draft, so running it again would decide
 //!   nothing. Each of them that Mergify dequeued for failed checks during this run is queued again
-//!   (`@mergifyio queue`), twice at most for a pull request, and never one labelled `hold`. The
+//!   (`@mergifyio queue`), at most `REQUEUES` times in six hours for a pull request, and never one
+//!   labelled `hold`. The
 //!   run can end before Mergify has dequeued them (#603 on 2026-12-02: its check still said
 //!   "Running merge queue checks" when this command read it, and "Dequeued — checks failed" 20
 //!   seconds later), so it looks again while Mergify's check is still in progress, for five minutes
@@ -26,7 +33,7 @@
 
 use std::time::{Duration, Instant};
 
-use crate::util::{Result, output, repository, say};
+use crate::util::{Result, output, repository, say, unix_seconds};
 
 /// Asks GitHub through `gh` with these arguments; the tests answer it themselves.
 type Gh<'a> = &'a dyn Fn(&[&str]) -> Result<String>;
@@ -57,8 +64,13 @@ const MERGIFY: &str = "mergify[bot]";
 /// Mergify's check on a pull request it dequeued because the queue's checks failed.
 const DEQUEUED_FOR_CHECKS: &str = "Dequeued — checks failed";
 
-/// How many times a pull request is queued again for runners at most.
-const REQUEUES: usize = 2;
+/// How long after a run began it is still tried again for runners: an outage longer than this
+/// needs a person (2026-12-01's lasted eight and a half hours).
+const RUNNERS_FOR: i64 = 6 * 60 * 60;
+
+/// How many times a pull request is queued again for runners within `RUNNERS_FOR` at most: about
+/// one a quarter of an hour, as long as GitHub looks for a runner before it gives up on a job.
+const REQUEUES: usize = 24;
 
 /// The comment that queues a pull request again (`.mergify.yml` lets this workflow's bot send it).
 const QUEUE_COMMAND: &str = "@mergifyio queue";
@@ -67,7 +79,7 @@ const QUEUE_COMMAND: &str = "@mergifyio queue";
 const WORKFLOW_BOT: &str = "github-actions[bot]";
 
 /// The run, tab-separated: what `Run` holds, in its order.
-const RUN: &str = r#"[.event, .head_branch, .status, .conclusion, .run_attempt, .head_repository.full_name, .head_sha, .created_at, (.pull_requests[0].number // "")] | @tsv"#;
+const RUN: &str = r#"[.event, .head_branch, .status, .conclusion, .run_attempt, .head_repository.full_name, .head_sha, .created_at, .updated_at, (.pull_requests[0].number // "")] | @tsv"#;
 
 /// The attempt's jobs, one per line: id, name, conclusion, runner, steps.
 const JOBS: &str = r#".jobs[] | [.id, .name, (.conclusion // ""), (.runner_name // ""), (.steps | length)] | @tsv"#;
@@ -105,6 +117,8 @@ struct Run {
     repository: String,
     sha: String,
     created: String,
+    /// When its last attempt ended.
+    ended: String,
     pull_request: String,
 }
 
@@ -159,7 +173,33 @@ fn retry(repo: &str, id: &str, attempt: &str, gh: Gh, wait: Wait) -> Result<Stri
         Ok(messages.contains(NOT_ACQUIRED))
     };
     let named = format!("Run {id} ({} on {})", run.event, run.branch);
-    match decide(repo, attempt, &run, &jobs, &annotated)? {
+    // The start of the last attempt not this workflow's: the push's, or a person's run again.
+    let began = || -> Result<String> {
+        let mut number: u64 = run
+            .attempt
+            .parse()
+            .map_err(|_| format!("GitHub numbered run {id}'s attempt {:?}.", run.attempt))?;
+        loop {
+            let answer = gh(&[
+                "api",
+                &format!("repos/{repo}/actions/runs/{id}/attempts/{number}"),
+                "--jq",
+                r#"[.triggering_actor.login // "", .run_started_at // ""] | @tsv"#,
+            ])?;
+            let [actor, started] = answer
+                .trim_end_matches('\n')
+                .split('\t')
+                .collect::<Vec<_>>()[..]
+            else {
+                return Err(format!("GitHub described attempt {number} as {answer:?}."));
+            };
+            if actor != WORKFLOW_BOT || number <= 1 {
+                return Ok(started.to_string());
+            }
+            number -= 1;
+        }
+    };
+    match decide(repo, attempt, &run, &jobs, &annotated, &began)? {
         Decision::Leave(reason) => Ok(format!("{named} stays as it is: {reason}")),
         Decision::RunAgain => {
             if run.event == "pull_request" {
@@ -201,6 +241,7 @@ fn parse_run(tsv: &str) -> Option<Run> {
             repository,
             sha,
             created,
+            ended,
             pull_request,
         ] => Some(Run {
             event: event.into(),
@@ -211,6 +252,7 @@ fn parse_run(tsv: &str) -> Option<Run> {
             repository: repository.into(),
             sha: sha.into(),
             created: created.into(),
+            ended: ended.into(),
             pull_request: pull_request.into(),
         }),
         _ => None,
@@ -232,14 +274,16 @@ fn parse_jobs(tsv: &str) -> Vec<Job> {
         .collect()
 }
 
-/// Whether `run` of `repo`, whose `attempt`th attempt ended, is tried again, from its jobs and
-/// whether GitHub's annotation on a job says it found no runner for it.
+/// Whether `run` of `repo`, whose `attempt`th attempt ended, is tried again, from its jobs, whether
+/// GitHub's annotation on a job says it found no runner for it, and when its tries for runners
+/// `began`.
 fn decide(
     repo: &str,
     attempt: &str,
     run: &Run,
     jobs: &[Job],
     annotated: &dyn Fn(&Job) -> Result<bool>,
+    began: &dyn Fn() -> Result<String>,
 ) -> Result<Decision> {
     let leave = |reason: &str| Ok(Decision::Leave(reason.into()));
     if run.repository != repo {
@@ -276,10 +320,21 @@ fn decide(
     if run.branch.starts_with(QUEUE_BRANCH) && run.event == "pull_request" {
         return Ok(Decision::Requeue);
     }
-    if run.attempt != "1" {
-        return leave("it was run again once already.");
+    let began = began()?;
+    let waited = unix_seconds(&run.ended)
+        .zip(unix_seconds(&began))
+        .map(|(ended, began)| ended - began);
+    match waited {
+        None => leave(&format!(
+            "GitHub gave its times as {began:?} and {:?}.",
+            run.ended
+        )),
+        Some(waited) if waited >= RUNNERS_FOR => leave(&format!(
+            "it has waited {} hours for runners; run it again by hand.",
+            waited / 3600
+        )),
+        Some(_) => Ok(Decision::RunAgain),
     }
-    Ok(Decision::RunAgain)
 }
 
 /// The pull requests a merge queue draft's body names in its metadata for `mergify ci`:
@@ -326,16 +381,17 @@ fn requeue(repo: &str, named: &str, run: &Run, gh: Gh, wait: Wait) -> Result<Str
     }
     let mut said = vec![format!("{named} failed only for want of a runner.")];
     for number in numbers {
-        said.push(requeue_one(repo, number, &run.created, gh, wait)?);
+        said.push(requeue_one(repo, number, run, gh, wait)?);
     }
     Ok(said.join("\n"))
 }
 
 /// Queues pull request `number` again when it is open and unheld, Mergify dequeued it for failed
-/// checks after `since` (the queue run's start), and it was queued again for runners fewer than
-/// twice; says what it did. While Mergify's check is in progress it has not decided yet: it is read
+/// checks after the queue `run` began, and it was queued again for runners fewer than `REQUEUES`
+/// times in the `RUNNERS_FOR` before the run ended; says what it did. While Mergify's check is in progress it has not decided yet: it is read
 /// again until it completes or `wait` gives up.
-fn requeue_one(repo: &str, number: u64, since: &str, gh: Gh, wait: Wait) -> Result<String> {
+fn requeue_one(repo: &str, number: u64, run: &Run, gh: Gh, wait: Wait) -> Result<String> {
+    let since = run.created.as_str();
     let pull = gh(&[
         "api",
         &format!("repos/{repo}/pulls/{number}"),
@@ -381,20 +437,24 @@ fn requeue_one(repo: &str, number: u64, since: &str, gh: Gh, wait: Wait) -> Resu
             "#{number} was not dequeued by this run (Mergify: {title:?} at {completed:?})."
         ));
     }
+    let Some(ended) = unix_seconds(&run.ended) else {
+        return Err(format!("GitHub gave run's end as {:?}.", run.ended));
+    };
     let sent = gh(&[
         "api",
         "--paginate",
         &format!("repos/{repo}/issues/{number}/comments?per_page=100"),
         "--jq",
         &format!(
-            r#".[] | select(.user.login == "{WORKFLOW_BOT}" and (.body | startswith("{QUEUE_COMMAND}"))) | .id"#
+            r#".[] | select(.user.login == "{WORKFLOW_BOT}" and (.body | startswith("{QUEUE_COMMAND}"))) | .created_at"#
         ),
     ])?
     .lines()
+    .filter(|sent| unix_seconds(sent).is_some_and(|sent| sent > ended - RUNNERS_FOR))
     .count();
     if sent >= REQUEUES {
         return Ok(format!(
-            "#{number} was queued again for runners {sent} times already; queue it by hand."
+            "#{number} was queued again for runners {sent} times in six hours; queue it by hand."
         ));
     }
     gh(&[
@@ -456,6 +516,7 @@ mod tests {
             repository: REPO.into(),
             sha: "abc123".into(),
             created: "2026-12-01T22:07:00Z".into(),
+            ended: "2026-12-01T22:23:00Z".into(),
             pull_request: "7".into(),
         }
     }
@@ -485,7 +546,7 @@ mod tests {
             bool,
             Option<Decision>,
         );
-        let cases: [Case; 11] = [
+        let cases: [Case; 13] = [
             (
                 "a queue run that lacked only a runner queues its pull requests again",
                 a_run("pull_request", queue, "1"),
@@ -511,9 +572,34 @@ mod tests {
                 Some(Decision::RunAgain),
             ),
             (
-                "a run is run again once at most",
-                a_run("push", "main", "2"),
-                "2",
+                "a run still without a runner on its fourth attempt runs again (2026-12-08, #945)",
+                Run {
+                    ended: "2026-12-01T23:10:00Z".into(),
+                    ..a_run("pull_request", "feature", "4")
+                },
+                "4",
+                QUEUE_RUN_WITHOUT_RUNNER,
+                true,
+                Some(Decision::RunAgain),
+            ),
+            (
+                "a run is run again until six hours after it began",
+                Run {
+                    ended: "2026-12-02T04:06:59Z".into(),
+                    ..a_run("push", "main", "24")
+                },
+                "24",
+                QUEUE_RUN_WITHOUT_RUNNER,
+                true,
+                Some(Decision::RunAgain),
+            ),
+            (
+                "a run still without runners six hours after it began is left for a person",
+                Run {
+                    ended: "2026-12-02T04:07:00Z".into(),
+                    ..a_run("push", "main", "25")
+                },
+                "25",
                 QUEUE_RUN_WITHOUT_RUNNER,
                 true,
                 None,
@@ -576,8 +662,16 @@ mod tests {
             ),
         ];
         for (what, run, attempt, jobs, no_runner, expected) in cases {
-            let decision =
-                decide(REPO, attempt, &run, &parse_jobs(jobs), &|_| Ok(no_runner)).unwrap();
+            let began = run.created.clone();
+            let decision = decide(
+                REPO,
+                attempt,
+                &run,
+                &parse_jobs(jobs),
+                &|_| Ok(no_runner),
+                &|| Ok(began.clone()),
+            )
+            .unwrap();
             match expected {
                 Some(expected) => assert_eq!(decision, expected, "{what}"),
                 None => assert!(
@@ -602,6 +696,7 @@ mod tests {
             &run,
             &parse_jobs(QUEUE_RUN_WITHOUT_RUNNER),
             &look,
+            &|| Ok(run.created.clone()),
         )
         .unwrap();
         assert_eq!(*asked.borrow(), ["headless (macos-latest)"]);
@@ -619,8 +714,8 @@ mod tests {
 
     /// A fake GitHub: run 9 as `run` (tab-separated) with `jobs`, every annotation saying no runner;
     /// pull request 7 open at `head` and held when `held`, its Mergify check `check` (status, title
-    /// and time, tab-separated; one per look, the last one again after), `sent` queue comments
-    /// already; a draft of Mergify's naming #7. Writes are recorded; the deadline lets `patience`
+    /// and time, tab-separated; one per look, the last one again after), queue comments sent at
+    /// `sent`; a draft of Mergify's naming #7. Writes are recorded; the deadline lets `patience`
     /// waits pass.
     struct Fake<'a> {
         run: String,
@@ -630,7 +725,9 @@ mod tests {
         check: &'a [&'a str],
         looked: Cell<usize>,
         patience: usize,
-        sent: usize,
+        sent: &'a [&'a str],
+        /// Who started each attempt, and when, tab-separated.
+        attempts: &'a [&'a str],
         draft_by: &'a str,
         writes: RefCell<Vec<String>>,
     }
@@ -646,8 +743,15 @@ mod tests {
             let path = path.ok_or_else(|| format!("unexpected call {joined}"))?;
             Ok(if path.ends_with("/actions/runs/9") {
                 format!("{}\n", self.run)
-            } else if path.contains("/actions/runs/9/attempts/") {
+            } else if path.contains("/actions/runs/9/attempts/") && path.contains("/jobs") {
                 self.jobs.to_string()
+            } else if let Some(number) =
+                path.strip_prefix("repos/owner/repo/actions/runs/9/attempts/")
+            {
+                let number: usize = number
+                    .parse()
+                    .map_err(|_| format!("unexpected call {joined}"))?;
+                format!("{}\n", self.attempts[number - 1])
             } else if path.ends_with("/annotations") {
                 "The job was not acquired by Runner of type hosted even after multiple attempts\n"
                     .into()
@@ -671,7 +775,7 @@ mod tests {
                 let look = self.looked.replace(self.looked.get() + 1);
                 format!("{}\n", self.check[look.min(self.check.len() - 1)])
             } else if path.contains("/issues/7/comments") {
-                "1\n".repeat(self.sent)
+                self.sent.iter().map(|sent| format!("{sent}\n")).collect()
             } else {
                 return Err(format!("unexpected call {joined}"));
             })
@@ -689,6 +793,7 @@ mod tests {
                 run.repository,
                 run.sha,
                 run.created,
+                run.ended,
                 run.pull_request,
             ]
             .join("\t"),
@@ -698,7 +803,8 @@ mod tests {
             check: &[DEQUEUED],
             looked: Cell::new(0),
             patience: 3,
-            sent: 0,
+            sent: &[],
+            attempts: &["someone\t2026-12-01T22:07:00Z"],
             draft_by: MERGIFY,
             writes: RefCell::new(Vec::new()),
         }
@@ -718,6 +824,59 @@ mod tests {
     /// later.
     const RUNNING: &str = "in_progress\tRunning merge queue checks\t";
     const DEQUEUED: &str = "completed\tDequeued — checks failed\t2026-12-01T22:22:40Z";
+
+    /// A person's run again of a run 26 hours old, then the workflow's own: (attempt, who started
+    /// each attempt and when, when the last ended, run again?).
+    #[test]
+    fn six_hours_count_from_the_last_attempt_a_person_started() {
+        const PUSHED: &str = "someone\t2026-12-01T22:07:00Z";
+        const BY_HAND: &str = "someone\t2026-12-03T00:00:00Z";
+        const BY_THIS: &str = "github-actions[bot]\t2026-12-03T00:16:00Z";
+        let cases: [(&str, &[&str], &str, bool); 4] = [
+            (
+                "a person ran it again a day on",
+                &[PUSHED, BY_HAND],
+                "2026-12-03T00:15:00Z",
+                true,
+            ),
+            (
+                "this workflow's tries count from the person's",
+                &[PUSHED, BY_HAND, BY_THIS, BY_THIS],
+                "2026-12-03T05:59:59Z",
+                true,
+            ),
+            (
+                "six hours after the person's",
+                &[PUSHED, BY_HAND, BY_THIS, BY_THIS],
+                "2026-12-03T06:00:00Z",
+                false,
+            ),
+            (
+                "only this workflow's tries since the push",
+                &[PUSHED, BY_THIS, BY_THIS],
+                "2026-12-03T00:15:00Z",
+                false,
+            ),
+        ];
+        for (what, attempts, ended, again) in cases {
+            let attempt = attempts.len().to_string();
+            let run = Run {
+                ended: ended.into(),
+                ..a_run("push", "main", &attempt)
+            };
+            let fake = Fake {
+                attempts,
+                ..fake(run, QUEUE_RUN_WITHOUT_RUNNER)
+            };
+            retry(REPO, "9", &attempt, &|args| fake.gh(args), &|| false).unwrap();
+            let expected: &[&str] = if again { &[RERUN] } else { &[] };
+            assert_eq!(fake.writes.take(), expected, "{what}");
+        }
+    }
+
+    /// A queue comment within the six hours before the queue run ended (22:23), and one before them.
+    const SENT: &str = "2026-12-01T17:00:00Z";
+    const SENT_LONG_AGO: &str = "2026-12-01T16:23:00Z";
 
     const RERUN: &str = "run rerun 9 --failed --repo owner/repo";
     const QUEUED: &str = "api repos/owner/repo/issues/7/comments -f body=@mergifyio queue --silent";
@@ -783,17 +942,24 @@ mod tests {
             &'static str,
             bool,
             &'static [&'static str],
-            usize,
+            &'static [&'static str],
             &'static str,
             bool,
         );
-        let cases: [Case; 12] = [
-            ("dequeued by this run", false, &[DEQUEUED], 0, MERGIFY, true),
+        let cases: [Case; 13] = [
+            (
+                "dequeued by this run",
+                false,
+                &[DEQUEUED],
+                &[],
+                MERGIFY,
+                true,
+            ),
             (
                 "dequeued by this run after it ended (#603)",
                 false,
                 &[RUNNING, DEQUEUED],
-                0,
+                &[],
                 MERGIFY,
                 true,
             ),
@@ -801,7 +967,7 @@ mod tests {
                 "dequeued by this run, with the deadline's last look",
                 false,
                 &[RUNNING, RUNNING, RUNNING, DEQUEUED],
-                0,
+                &[],
                 MERGIFY,
                 true,
             ),
@@ -809,32 +975,40 @@ mod tests {
                 "Mergify still deciding at the deadline",
                 false,
                 &[RUNNING, RUNNING, RUNNING, RUNNING, DEQUEUED],
-                0,
+                &[],
                 MERGIFY,
                 false,
             ),
             (
-                "queued again once before",
+                "queued again 23 times in six hours",
                 false,
                 &[DEQUEUED],
-                1,
+                &[SENT; 23],
                 MERGIFY,
                 true,
             ),
             (
-                "queued again twice already",
+                "queued again 24 times in six hours",
                 false,
                 &[DEQUEUED],
-                2,
+                &[SENT; 24],
                 MERGIFY,
                 false,
             ),
-            ("held", true, &[DEQUEUED], 0, MERGIFY, false),
+            (
+                "queued again often, but more than six hours ago",
+                false,
+                &[DEQUEUED],
+                &[SENT_LONG_AGO; 30],
+                MERGIFY,
+                true,
+            ),
+            ("held", true, &[DEQUEUED], &[], MERGIFY, false),
             (
                 "dequeued before this run began",
                 false,
                 &["completed\tDequeued — checks failed\t2026-12-01T21:00:00Z"],
-                0,
+                &[],
                 MERGIFY,
                 false,
             ),
@@ -842,7 +1016,7 @@ mod tests {
                 "dequeued for a conflict",
                 false,
                 &["completed\tDequeued — conflict with base branch\t2026-12-01T22:22:40Z"],
-                0,
+                &[],
                 MERGIFY,
                 false,
             ),
@@ -850,16 +1024,23 @@ mod tests {
                 "still in the queue",
                 false,
                 &["completed\tEmbarked in merge queue\t2026-12-01T22:22:40Z"],
-                0,
+                &[],
                 MERGIFY,
                 false,
             ),
-            ("no check of Mergify's", false, &["\t\t"], 0, MERGIFY, false),
+            (
+                "no check of Mergify's",
+                false,
+                &["\t\t"],
+                &[],
+                MERGIFY,
+                false,
+            ),
             (
                 "a draft Mergify did not open",
                 false,
                 &[DEQUEUED],
-                0,
+                &[],
                 "someone",
                 false,
             ),
@@ -886,7 +1067,8 @@ mod tests {
             }
             Ok("closed\tabc123\tfalse\n".to_string())
         };
-        requeue_one(REPO, 7, "2026-12-01T22:07:00Z", &gh, &|| true).unwrap();
+        let run = a_run("pull_request", "mergify/merge-queue/12cd2e4e55", "1");
+        requeue_one(REPO, 7, &run, &gh, &|| true).unwrap();
         assert!(posted.borrow().is_empty());
     }
 
