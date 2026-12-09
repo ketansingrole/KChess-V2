@@ -114,7 +114,7 @@ impl ChessBoard {
         look: &looks::BoardLook,
         cx: &App,
     ) -> Vec<AnyElement> {
-        if mode == CoordinateMode::None {
+        if matches!(mode, CoordinateMode::None | CoordinateMode::Squares) {
             return Vec::new();
         }
         let inside = mode == CoordinateMode::Inside;
@@ -408,7 +408,7 @@ impl ChessBoard {
         } else {
             self.render_coordinates(coordinate_mode, look, cx)
         };
-        if self.state.square_names {
+        if self.state.square_names || coordinate_mode == CoordinateMode::Squares {
             labels.extend(self.render_square_names(look));
         }
         labels

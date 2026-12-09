@@ -87,9 +87,10 @@ pub const APPEARANCES: [(Appearance, &str, &str); 3] = [
 ];
 
 /// Where the board's coordinates go, as Settings and Quick Pick offer it.
-pub const COORDINATES: [(CoordinateMode, &str); 3] = [
+pub const COORDINATES: [(CoordinateMode, &str); 4] = [
     (CoordinateMode::Inside, "Inside"),
     (CoordinateMode::Outside, "Outside"),
+    (CoordinateMode::Squares, "Every square"),
     (CoordinateMode::None, "Hidden"),
 ];
 

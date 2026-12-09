@@ -8254,7 +8254,8 @@
       "enum": [
         "none",
         "inside",
-        "outside"
+        "outside",
+        "squares"
       ]
     },
     "CoreSettings": {

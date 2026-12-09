@@ -12,7 +12,7 @@ Home, History, Database, `kchess-ui`, `kchess-ui-nav`).
 
 | Area | Baseline | Now | Target |
 | --- | --- | --- | --- |
-| Board interaction | 8.5 | 8.5 | 9.5 |
+| Board interaction | 8.5 | 9 | 9.5 |
 | Moves and navigation | 8 | 9.5 | 9.5 |
 | Keyboard coverage | 7 | 9.5 | 9.5 |
 | Undo and recovery | 8 | 9 | 9.5 |
@@ -44,14 +44,14 @@ Home, History, Database, `kchess-ui`, `kchess-ui-nav`).
 
 Largest gain first in each row.
 
-### Board interaction (8.5)
+### Board interaction (9)
 
 - Arrows drawn on one position stay when the analysis board steps to another; a study's
   `[%cal]`/`[%csl]` drawings are kept in comments but never drawn, and your own are not saved
   with the move.
 - Move confirmation is offered for correspondence only (Lichess: never, correspondence,
   always).
-- No coordinates on every square.
+- Done: Coordinates can name every square, as Lichess's "on every square" does.
 
 ### Moves and navigation (9.5)
 
