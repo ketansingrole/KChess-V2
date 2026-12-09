@@ -25,6 +25,9 @@ use kchess_ui::icon;
 /// Where a person manages what apps may spend of their plan.
 pub const USAGE_SETTINGS: &str = "https://chatgpt.com/#settings";
 
+pub const SENT_TO_OPENAI: &str =
+    "When you ask for an explanation, the position, the move and the engine's best line go to OpenAI, and nothing else";
+
 /// The connection, and the models it may use.
 pub struct Ai {
     pub status: AiConnection,
