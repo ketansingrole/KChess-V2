@@ -10,6 +10,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, TeamIds, TournamentId, Username};
 use kchess_contracts::types::{Reply, TournamentDetail, TournamentStatus, TournamentSystem};
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 
 use super::{Action, TournamentsPage};
@@ -177,7 +178,7 @@ impl TournamentsPage {
             this.update_in(cx, |this, window, cx| {
                 this.saving_trf = false;
                 match saved {
-                    Some(Ok(path)) => window.push_notification(
+                    Some(Ok(path)) => window.push_notice(
                         kchess_ui_board::export::saved_notice("Saved the TRF", path),
                         cx,
                     ),

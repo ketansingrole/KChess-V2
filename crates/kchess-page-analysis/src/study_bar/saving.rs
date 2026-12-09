@@ -2,8 +2,9 @@
 //! place it came from; renaming, closing and deleting the study, and its game details.
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::*;
+use kchess_ui::notice::Notice;
+use kchess_ui::notice::PushNotice as _;
 
 use super::StudyBar;
 use super::details::GameDetails;
@@ -116,8 +117,8 @@ impl StudyBar {
                         cx.update(|window, cx| match saved {
                             Ok(_) => {
                                 window.close_dialog(cx);
-                                window.push_notification(
-                                    Notification::success(
+                                window.push_notice(
+                                    Notice::success(
                                         "Changes on the board are now saved to it automatically",
                                     )
                                     .title("Study saved"),
@@ -146,8 +147,8 @@ impl StudyBar {
                 cx.update(|window, cx| {
                     // The board now edits the copy; say so, since the original stops changing.
                     match saved {
-                        Ok(_) => window.push_notification(
-                            Notification::success(format!(
+                        Ok(_) => window.push_notice(
+                            Notice::success(format!(
                                 "Now editing “{copy}”. The original is unchanged."
                             ))
                             .title("Saved a copy"),
@@ -204,9 +205,9 @@ impl StudyBar {
                     let name = removed.name.clone();
                     let (library, analysis) = (library.clone(), analysis.clone());
                     let (id, chapter) = (id.clone(), chapter.clone());
-                    window.push_notification(
+                    window.push_notice(
                         crate::widgets::action_notification(
-                            Notification::new()
+                            Notice::new()
                                 .title(format!("Deleted “{name}”"))
                                 .message("The board keeps its moves"),
                             "undo-delete-study",
@@ -312,8 +313,8 @@ pub fn save_game(
                             analysis.saved_to_database(game, navigation, cx)
                         })
                         .ok();
-                    window.push_notification(
-                        Notification::success(format!("Saved to {}", saved.database.name)),
+                    window.push_notice(
+                        Notice::success(format!("Saved to {}", saved.database.name)),
                         cx,
                     );
                 }

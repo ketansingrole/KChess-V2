@@ -7,9 +7,7 @@ use crate::game_db::{Chosen, GameDbHandle};
 use crate::loading;
 use crate::target;
 use crate::widgets;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -17,6 +15,8 @@ use kchess_contracts::check::{DatabaseId, GameDbGameId, PgnSavePath};
 use kchess_contracts::types::GameResult;
 use kchess_contracts::types::{DatabaseSource, GameDbQuery, GameDbRow, GameDbStructure};
 use kchess_ui::icon;
+use kchess_ui::notice::Notice;
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui_nav::link::Link;
 
 impl DatabasePage {
@@ -177,8 +177,8 @@ impl DatabasePage {
                 }
             };
             cx.update(|window, cx| match saved {
-                Ok(saved) => window.push_notification(
-                    Notification::success(format!(
+                Ok(saved) => window.push_notice(
+                    Notice::success(format!(
                         "{} saved",
                         widgets::format_counted(saved as f64, "game", "games")
                     )),

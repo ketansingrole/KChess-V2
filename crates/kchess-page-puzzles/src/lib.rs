@@ -16,6 +16,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui_app::log::ResultExt as _;
 
 use kchess_ui_nav::page::PageView;
@@ -35,9 +36,7 @@ use gpui_kit::component::searchable_list::{
     SearchableGroup, SearchableListDelegate as _, SearchableVec,
 };
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{
-    Disableable as _, Icon, IndexPath, Sizable as _, WindowExt as _, h_flex, v_flex,
-};
+use gpui_kit::component::{Disableable as _, Icon, IndexPath, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
@@ -735,7 +734,7 @@ impl PuzzlesPage {
             return;
         };
         cx.write_to_clipboard(ClipboardItem::new_string(fen));
-        window.push_notification("FEN copied", cx);
+        window.push_notice("FEN copied", cx);
     }
 
     pub(crate) fn analyse(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -153,6 +153,7 @@ pub fn reveal(scroll: ScrollHandle, due: impl FnOnce() -> bool + 'static) -> imp
             // Drawn with the old offset: the next frame shows the new one. `refresh` is ignored
             // while drawing, so a White move, which starts a new row, stayed below the list
             // until the next move redrew it.
+            // gpui-lints: allow(unreduced_motion) one frame for a scroll made at once, no motion
             window.request_animation_frame();
         },
         |_, _, _, _| {},
@@ -452,7 +453,7 @@ pub fn text_entry(
         .min_w_0()
         .h(PLAYER_LINE)
         .border_1()
-        .border_color(palette.border)
+        .border_color(palette.border_accented)
         .rounded(radii::BOX)
         .bg(palette.bg)
         .when(!enabled, |entry| entry.opacity(0.55))

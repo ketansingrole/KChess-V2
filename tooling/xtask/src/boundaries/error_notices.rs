@@ -1,15 +1,16 @@
 use super::*;
 
 const ERROR_NOTICES: &str = "crates/kchess-ui-app/src/notifications.rs";
+const NOTICE: &str = "crates/kchess-ui/src/notice.rs";
 
 fn passing_errors(files: &[(String, String)]) -> Vec<String> {
     let mut found = Vec::new();
     for (path, text) in files {
-        if path == ERROR_NOTICES {
+        if path == ERROR_NOTICES || path == NOTICE {
             continue;
         }
         for (index, line) in text.lines().enumerate() {
-            if line.contains("Notification::error(") {
+            if line.contains("Notification::error(") || line.contains("Notice::error(") {
                 found.push(format!(
                     "{path}:{}: an error toast vanishes after five seconds and is kept nowhere; \
                      show it with `kchess_ui_app::notifications::error` ({ERROR_NOTICES})",
@@ -39,7 +40,12 @@ fn an_error_toast_elsewhere_is_named_with_its_line() {
             "crates/kchess-page-x/src/x.rs",
             "fn a() {}\nwindow.push_notification(Notification::error(cause), cx);\n",
         ),
+        file(
+            "crates/kchess-page-y/src/y.rs",
+            "window.push_notice(Notice::error(cause), cx);\n",
+        ),
+        file(NOTICE, "    Notice::error(\"Could not\")\n"),
     ];
-    assert_eq!(passing_errors(&files).len(), 1);
+    assert_eq!(passing_errors(&files).len(), 2);
     assert!(passing_errors(&files)[0].starts_with("crates/kchess-page-x/src/x.rs:2:"));
 }

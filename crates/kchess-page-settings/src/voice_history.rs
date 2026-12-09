@@ -9,11 +9,12 @@ use kchess_ui::theme::icon_size;
 use std::collections::HashMap;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::check::VoiceLimit;
 use kchess_contracts::types::{VoiceAttempt, VoiceOutcome};
+use kchess_ui::notice::PushNotice as _;
 
 use crate::core::AppCore;
 use crate::theme::{Palette, radii};
@@ -282,7 +283,7 @@ impl VoiceHistory {
                 }
             };
             cx.update(|window, cx| match outcome {
-                Some(Ok(path)) => window.push_notification(
+                Some(Ok(path)) => window.push_notice(
                     crate::export::saved_notice("Saved the voice history", path),
                     cx,
                 ),

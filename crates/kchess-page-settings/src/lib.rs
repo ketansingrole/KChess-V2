@@ -1186,8 +1186,8 @@ impl Render for SettingsPage {
             Section::Themes => self.themes(
                 &settings,
                 &state.custom_themes,
-                &state.themes_dir,
-                &state.theme_problems,
+                appearance::own_themes(&state.themes_dir, &state.theme_problems, &palette),
+                kchess_ui::contrast::high(cx),
                 window,
                 &palette,
             ),

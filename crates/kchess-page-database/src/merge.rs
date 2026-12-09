@@ -2,12 +2,12 @@
 //! the most played the main line (`gameDbMergeGames`), in a new study or one picked; the chapter
 //! then opens on the analysis board.
 
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, LibraryId, StudyName};
 use kchess_contracts::types::{DatabaseInfo, GameDbMerged};
+use kchess_ui::notice::Notice;
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui_app::studies::StudyHandle;
 use kchess_ui_board::analysis::Open;
 use kchess_ui_board::widgets;
@@ -65,7 +65,7 @@ fn start(
                         .study(&merged.study)
                         .map(|study| study.name.clone())
                         .unwrap_or_default();
-                    window.push_notification(Notification::success(summary(&merged, &name)), cx);
+                    window.push_notice(Notice::success(summary(&merged, &name)), cx);
                     kchess_ui_board::analysis::open(
                         Open::StudyLine {
                             study: merged.study,

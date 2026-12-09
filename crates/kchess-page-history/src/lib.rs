@@ -18,6 +18,7 @@
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 
@@ -30,14 +31,14 @@ use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::notification::Notification;
-use gpui_kit::component::{Disableable as _, Icon, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::Username;
 use kchess_contracts::types::{HistoryKind, LichessGame, PlayedGame, Reply};
 use kchess_domain::variant::Variant;
+use kchess_ui::notice::Notice;
 use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::PageView;
 use shakmaty::Color;
@@ -786,7 +787,7 @@ impl HistoryPage {
                 game.time_control.as_str(),
             );
             cx.write_to_clipboard(ClipboardItem::new_string(summary));
-            window.push_notification("Clock summary copied", cx);
+            window.push_notice("Clock summary copied", cx);
             return;
         }
         let Some(pgn) = pgn(game) else {
@@ -851,9 +852,7 @@ impl HistoryPage {
         cx: &mut Context<Self>,
     ) {
         match saved {
-            Some(Ok(path)) => {
-                window.push_notification(crate::export::saved_notice(title, path), cx)
-            }
+            Some(Ok(path)) => window.push_notice(crate::export::saved_notice(title, path), cx),
             Some(Err(cause)) => {
                 self.message = Some(format!("Export failed: {cause}").into());
                 cx.notify();
@@ -871,9 +870,9 @@ impl HistoryPage {
         else {
             return;
         };
-        window.push_notification(
+        window.push_notice(
             widgets::action_notification(
-                Notification::new().title("Game deleted"),
+                Notice::new().title("Game deleted"),
                 "undo-delete-game",
                 "Undo",
                 move |_, cx| {
@@ -926,9 +925,9 @@ impl HistoryPage {
             "{} deleted",
             widgets::format_counted(removed.len() as f64, "game", "games")
         );
-        window.push_notification(
+        window.push_notice(
             widgets::action_notification(
-                Notification::new().title(title),
+                Notice::new().title(title),
                 "undo-delete-games",
                 "Undo",
                 move |_, cx| {

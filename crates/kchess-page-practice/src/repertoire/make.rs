@@ -5,10 +5,10 @@ use crate::core::AppCore;
 use crate::game::tree::TreePgn as _;
 use crate::prefs::ViewPreference;
 use crate::studies::StudyHandle;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use kchess_contracts::types::StudyCommand;
 use kchess_contracts::{Level, calls};
+use kchess_ui::notice::PushNotice as _;
 use shakmaty::Color;
 
 impl Repertoire {
@@ -78,7 +78,7 @@ impl Repertoire {
                 Err(message) => {
                     this.update_in(cx, |this, window, cx| {
                         this.making = false;
-                        window.push_notification(message, cx);
+                        window.push_notice(message, cx);
                         cx.notify();
                     })
                     .ok();
@@ -105,7 +105,7 @@ impl Repertoire {
                             );
                             train_study(id, window, cx);
                         }
-                        window.push_notification("Saved to Studies", cx);
+                        window.push_notice("Saved to Studies", cx);
                     }
                     Some(Err(cause)) => {
                         crate::log::write(
@@ -113,7 +113,7 @@ impl Repertoire {
                             "repertoire",
                             &format!("Saving the repertoire made from games failed: {cause}"),
                         );
-                        window.push_notification("Could not save the study", cx);
+                        window.push_notice("Could not save the study", cx);
                     }
                     None => {}
                 }
@@ -151,7 +151,7 @@ impl Repertoire {
                             library.apply(&result);
                             cx.notify();
                         });
-                        window.push_notification("Saved to Studies", cx);
+                        window.push_notice("Saved to Studies", cx);
                     }
                     Err(cause) => {
                         crate::log::write(
@@ -159,7 +159,7 @@ impl Repertoire {
                             "opening-trainer",
                             &format!("Saving the opening failed: {cause}"),
                         );
-                        window.push_notification("Could not save the study", cx);
+                        window.push_notice("Could not save the study", cx);
                     }
                 }
                 cx.notify();

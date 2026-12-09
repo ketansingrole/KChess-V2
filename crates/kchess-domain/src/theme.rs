@@ -98,6 +98,42 @@ pub(crate) const MUTED_CONTRAST: f64 = 7.0;
 /// The least contrast with the background dimmed text (`--ui-text-dimmed`) has: WCAG AA.
 pub(crate) const DIMMED_CONTRAST: f64 = 4.5;
 
+pub(crate) const CONTROL_CONTRAST: f64 = 3.0;
+pub(crate) const COLOR_TEXT_CONTRAST: f64 = 4.5;
+
+const COLOR_TEXT: &[&str] = &[
+    "--ui-primary",
+    "--ui-success",
+    "--ui-warning",
+    "--ui-error",
+    "--ui-info",
+    "--ui-win",
+    "--ui-loss",
+];
+
+fn legible(mut colors: Map<String, Value>) -> Map<String, Value> {
+    let read = |colors: &Map<String, Value>, name: &str| {
+        colors
+            .get(name)
+            .and_then(Value::as_str)
+            .and_then(Rgb::parse)
+    };
+    let (Some(bg), Some(text)) = (read(&colors, "--ui-bg"), read(&colors, "--ui-text")) else {
+        return colors;
+    };
+    let floors = COLOR_TEXT
+        .iter()
+        .map(|name| (*name, COLOR_TEXT_CONTRAST))
+        .chain([("--ui-border-accented", CONTROL_CONTRAST)]);
+    for (name, floor) in floors {
+        if let Some(color) = read(&colors, name) {
+            let lifted = color.at_least(floor, text, bg).hex();
+            colors.insert(name.to_string(), Value::String(lifted));
+        }
+    }
+    colors
+}
+
 /// The color names `colors` resolves, as the CSS variables they set.
 pub const NAMES: &[&str] = &[
     "--ui-bg",
@@ -206,13 +242,13 @@ pub fn colors(palette: &Value, dark: bool) -> Option<Map<String, Value>> {
         success,
         error,
     ];
-    Some(
+    Some(legible(
         NAMES
             .iter()
             .zip(values)
             .map(|(name, value)| ((*name).to_string(), Value::String(value)))
             .collect(),
-    )
+    ))
 }
 
 /// The colors KChess ships with (the default theme, which has no palette): a graphite ramp warmed
@@ -232,11 +268,13 @@ pub fn default_colors(dark: bool) -> Map<String, Value> {
             "#246b37", "#805500", "#b4232c", "#1d5b91", "#246b37", "#d05f5f",
         ]
     };
-    NAMES
-        .iter()
-        .zip(values)
-        .map(|(name, value)| ((*name).to_string(), Value::String(value.to_string())))
-        .collect()
+    legible(
+        NAMES
+            .iter()
+            .zip(values)
+            .map(|(name, value)| ((*name).to_string(), Value::String(value.to_string())))
+            .collect(),
+    )
 }
 
 #[cfg(test)]
@@ -318,13 +356,59 @@ mod tests {
     }
 
     #[test]
+    fn colored_text_and_control_edges_are_legible_in_every_theme() {
+        let presets: Vec<Value> = serde_json::from_value(presets().clone()).unwrap();
+        let mut themes: Vec<(String, Map<String, Value>)> = vec![
+            ("kchess light".into(), default_colors(false)),
+            ("kchess dark".into(), default_colors(true)),
+        ];
+        for preset in &presets {
+            for (mode, dark) in [("light", false), ("dark", true)] {
+                if let Some(resolved) = colors(&preset[mode], dark) {
+                    themes.push((format!("{} {mode}", preset["id"]), resolved));
+                }
+            }
+        }
+        assert!(themes.len() > 40, "{}", themes.len());
+        for (name, theme) in &themes {
+            let color = |key: &str| Rgb::parse(theme[key].as_str().unwrap()).unwrap();
+            let bg = color("--ui-bg");
+            let text = color("--ui-text").contrast(bg);
+            for key in COLOR_TEXT {
+                let ratio = color(key).contrast(bg);
+                assert!(
+                    ratio >= COLOR_TEXT_CONTRAST.min(text),
+                    "{name}: {key} is {ratio:.2}:1"
+                );
+                let label = color("--ui-text-inverted").contrast(color("--ui-primary"));
+                assert!(
+                    label >= COLOR_TEXT_CONTRAST.min(text),
+                    "{name}: a primary button's label is {label:.2}:1"
+                );
+            }
+            let edge = color("--ui-border-accented").contrast(bg);
+            assert!(
+                edge >= CONTROL_CONTRAST.min(text),
+                "{name}: a control's edge is {edge:.2}:1"
+            );
+        }
+        let mono_light = colors(
+            &json!({ "bg": "#ffffff", "text": "#000000", "primary": "#ff8800", "warning": "#ffdd00" }),
+            false,
+        )
+        .unwrap();
+        assert_ne!(mono_light["--ui-primary"], "#ff8800");
+        assert_ne!(mono_light["--ui-warning"], "#ffdd00");
+    }
+
+    #[test]
     fn given_colors_are_kept_and_short_forms_widened() {
         let resolved = colors(
-            &json!({ "bg": "#fff", "text": "#000", "primary": "#abc", "border": "#123456", "error": "#f00" }),
+            &json!({ "bg": "#000", "text": "#fff", "primary": "#abc", "border": "#123456", "error": "#f00" }),
             true,
         )
         .unwrap();
-        assert_eq!(resolved["--ui-bg"], "#ffffff");
+        assert_eq!(resolved["--ui-bg"], "#000000");
         assert_eq!(resolved["--ui-primary"], "#aabbcc");
         assert_eq!(resolved["--ui-border"], "#123456");
         assert_eq!(resolved["--ui-loss"], "#ff0000");
@@ -420,13 +504,13 @@ mod tests {
                 success,
                 error,
             ];
-            Some(
+            Some(super::super::legible(
                 NAMES
                     .iter()
                     .zip(values)
                     .map(|(name, value)| ((*name).to_string(), Value::String(value)))
                     .collect(),
-            )
+            ))
         }
     }
 

@@ -3,7 +3,7 @@
 
 use crate::theme::font;
 use crate::theme::icon_size;
-use gpui_kit::component::animation::{EffectTransition, ease_out_cubic};
+use gpui_kit::component::animation::EffectTransition;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::sidebar::{SidebarItem, SidebarMenu, SidebarMenuItem};
 use gpui_kit::component::{
@@ -35,8 +35,9 @@ use sidebar::*;
 /// The sidebar's width while open.
 pub(crate) const SIDEBAR_WIDTH: Pixels = px(256.);
 /// How long the sidebar's width eases when it opens or closes.
-const SIDEBAR_EASE: Duration = Duration::from_millis(200);
+const SIDEBAR_EASE: Duration = kchess_ui::motion::MEDIUM;
 const SIDEBAR_RAIL: Pixels = px(64.);
+const TITLE_SHOWN_FROM: Pixels = px(720.);
 /// The sidebar's padding either side of its rows; on the right, less its 1px edge, which takes
 /// room from them, so the rail's rows stay centred on it.
 const SIDEBAR_INSET: Pixels = px(16.);
@@ -559,8 +560,12 @@ impl Workspace {
                     .focus(window.is_window_active());
                 if window.is_window_active() {
                     crate::motion::refresh(cx);
+                    kchess_ui::contrast::refresh(cx);
                     this.follow_in_menus(window, cx);
                 }
+            }),
+            cx.observe_global_in::<kchess_ui::contrast::SystemContrast>(window, |_, window, cx| {
+                crate::theme::apply(window, cx);
             }),
             cx.subscribe_in(settings, window, |_, _, _: &SettingsChanged, window, cx| {
                 crate::theme::apply(window, cx);
@@ -842,12 +847,13 @@ impl Workspace {
                 1,
                 cx,
             ))
-            .when(window.viewport_size().width >= px(720.), |row| {
+            .when(window.viewport_size().width >= TITLE_SHOWN_FROM, |row| {
                 row.child(
                     div()
                         .id("page-title")
                         .test_support()
                         .role(Role::Heading)
+                        .aria_level(1)
                         .aria_label(title.clone())
                         .ml(space::S_NUDGE)
                         .min_w_0()
@@ -1078,6 +1084,41 @@ impl Workspace {
     }
 }
 
+impl Workspace {
+    fn toggle_zen(
+        &mut self,
+        _: &crate::menu::ToggleZen,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.pages.zen_key(cx) && self.pages.page_focused(window, cx) {
+            crate::settings::change(cx, |settings| {
+                settings.frontend.zen_mode = !settings.frontend.zen_mode
+            });
+        } else {
+            cx.propagate();
+        }
+    }
+
+    fn flip_board(
+        &mut self,
+        _: &crate::menu::FlipBoard,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match self.pages.current_handle() {
+            Some(page)
+                if self.pages.page_focused(window, cx) && page.has_role(ActionRole::Flip, cx) =>
+            {
+                cx.defer_in(window, move |_, window, cx| {
+                    page.run_role(ActionRole::Flip, window, cx)
+                });
+            }
+            _ => cx.propagate(),
+        }
+    }
+}
+
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.follow_in_menus(window, cx);
@@ -1089,6 +1130,10 @@ impl Render for Workspace {
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .when(!zen, |shell| shell.child(self.sidebar_element(window, cx)))
+            .child(kchess_ui::widgets::live_region(
+                "notice-live",
+                kchess_ui::notice::spoken(cx),
+            ))
             .child(
                 v_flex()
                     .flex_1()
@@ -1105,6 +1150,13 @@ impl Render for Workspace {
                             // Measured every frame, shown page or not, so a page opens laid out
                             // for the area it opens in.
                             .child(kchess_ui_nav::play_layout::page_area_probe())
+                            .when(window.viewport_size().width < TITLE_SHOWN_FROM, |area| {
+                                area.child(kchess_ui::widgets::unseen_heading(
+                                    "page-heading",
+                                    self.shown_page().info().label,
+                                    1,
+                                ))
+                            })
                             .on_scroll(cx.listener(Self::scrolled))
                             // A PGN or FEN file dropped here opens: on the analysis board, or
                             // as a study when it holds several games.
@@ -1112,35 +1164,9 @@ impl Render for Workspace {
                                 crate::links::open_dropped(paths, window, cx)
                             })
                             // Z on a page zen mode applies to, while no text field has the keys.
-                            .on_action(cx.listener(
-                                |this, _: &crate::menu::ToggleZen, window, cx| {
-                                    if this.pages.zen_key(cx) && this.pages.page_focused(window, cx)
-                                    {
-                                        crate::settings::change(cx, |settings| {
-                                            settings.frontend.zen_mode = !settings.frontend.zen_mode
-                                        });
-                                    } else {
-                                        cx.propagate();
-                                    }
-                                },
-                            ))
+                            .on_action(cx.listener(Self::toggle_zen))
                             // F turns the page's board, while no text field has the keys.
-                            .on_action(cx.listener(
-                                |this, _: &crate::menu::FlipBoard, window, cx| {
-                                    let page = this.pages.current_handle();
-                                    match page {
-                                        Some(page)
-                                            if this.pages.page_focused(window, cx)
-                                                && page.has_role(ActionRole::Flip, cx) =>
-                                        {
-                                            cx.defer_in(window, move |_, window, cx| {
-                                                page.run_role(ActionRole::Flip, window, cx)
-                                            });
-                                        }
-                                        _ => cx.propagate(),
-                                    }
-                                },
-                            ))
+                            .on_action(cx.listener(Self::flip_board))
                             // A mouse's back and forward buttons go as a swipe does.
                             .on_mouse_down(
                                 MouseButton::Navigate(NavigationDirection::Back),

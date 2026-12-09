@@ -9,8 +9,7 @@ use kchess_ui::theme::font;
 impl ChessBoard {
     /// The squares for a screen reader, in ranks from the viewer's top: each named for what
     /// stands on it, the selected one marked, the cursor's the one read while the board has the
-    /// keys (and ringed then). A screen reader's press on one presses it as Enter does.
-    fn render_squares(&self, focused: bool, ring: Hsla, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn render_squares(&self, focused: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let targets = self.targets();
         let cursor = self.cursor();
         let interactive = self.interactive();
@@ -58,7 +57,14 @@ impl ChessBoard {
                         .w(relative(0.125))
                         .h_full()
                         .when(focused && at_cursor, |cell| {
-                            cell.border(px(3.)).border_color(ring)
+                            let [outer, inner] = looks::CURSOR_TONES;
+                            cell.border(px(2.)).border_color(rgb(outer)).child(
+                                div()
+                                    .absolute()
+                                    .inset_0()
+                                    .border(px(2.))
+                                    .border_color(rgb(inner)),
+                            )
                         })
                         .into_any_element()
                 });
@@ -577,6 +583,7 @@ impl ChessBoard {
                 .map(|animation| {
                     let now = cx.background_executor().now();
                     if !animation.ended(now) {
+                        // gpui-lints: allow(unreduced_motion) `slides_now` starts no slide with motion reduced
                         window.request_animation_frame();
                     }
                     let t = animation.progress(now);
@@ -829,7 +836,7 @@ impl Render for ChessBoard {
         let squares = if self.state.preview {
             Vec::new()
         } else {
-            self.render_squares(focused, ring, cx)
+            self.render_squares(focused, cx)
         };
         let badge = self.render_badge(side);
 

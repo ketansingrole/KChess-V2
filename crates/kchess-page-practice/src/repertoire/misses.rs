@@ -4,12 +4,12 @@
 use super::Repertoire;
 use crate::core::AppCore;
 use crate::widgets;
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::*;
 use kchess_contracts::check::{MissCounts, Position, RepertoireKey};
 use kchess_contracts::types::{Keyed, Library, RepertoireMisses};
 use kchess_contracts::{Level, calls};
+use kchess_ui::notice::Notice;
+use kchess_ui::notice::PushNotice as _;
 
 impl Repertoire {
     /// The missed moves, as the core keeps them.
@@ -155,9 +155,9 @@ impl Repertoire {
         cx: &mut Context<Self>,
     ) {
         let page = cx.entity().downgrade();
-        window.push_notification(
+        window.push_notice(
             widgets::action_notification(
-                Notification::new().title("Mistakes forgotten"),
+                Notice::new().title("Mistakes forgotten"),
                 "undo-forget-mistakes",
                 "Undo",
                 move |_, cx| {

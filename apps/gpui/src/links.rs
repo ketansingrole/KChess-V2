@@ -2,6 +2,7 @@
 //! pasted picture of a board, and dropped files. Paste outside a text field, Quick Pick and a
 //! dropped file all read it here, so they agree on what each one is and where it opens.
 
+use kchess_ui::notice::PushNotice as _;
 use std::rc::Rc;
 
 use gpui_kit::component::WindowExt as _;
@@ -231,7 +232,7 @@ pub(crate) fn open_pasted(window: &mut Window, cx: &mut App) {
     } else if let Some(bytes) = item.as_ref().and_then(clipboard_picture) {
         open_picture(bytes, window, cx);
     } else {
-        window.push_notification(
+        window.push_notice(
             "Copy a PGN, a FEN, a Lichess or Chess.com link or a picture of a board to open it",
             cx,
         );

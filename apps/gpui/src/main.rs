@@ -115,6 +115,7 @@ fn main() {
         gpui_kit::init(cx);
         cx.set_global(kchess_ui::Logger(log::write));
         motion::init(cx);
+        kchess_ui::contrast::init(cx);
         menu::init(cx);
         help::init(cx);
         notifications::init(cx);

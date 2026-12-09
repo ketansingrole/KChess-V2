@@ -1,9 +1,9 @@
 //! How other pages put something on the analysis board and show it.
 
 use crate::log::ResultExt as _;
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::*;
+use kchess_ui::notice::Notice;
+use kchess_ui::notice::PushNotice as _;
 
 use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, LichessId, StudyId};
@@ -241,8 +241,7 @@ pub fn open_study(study: &str, chapter: &str, window: &mut Window, cx: &mut App)
                     "Could not open the study: {}",
                     kchess_ui_app::loading::failure("analysis", &cause)
                 );
-                cx.update(|window, cx| window.push_notification(message, cx))
-                    .ok();
+                cx.update(|window, cx| window.push_notice(message, cx)).ok();
                 return;
             }
         };
@@ -284,7 +283,7 @@ fn open_fetched(
         cx.update(|window, cx| match pgn {
             _ if !is_latest_open(turn, cx) => {}
             Ok(pgn) => show_fetched(pgn, opening, window, cx),
-            Err(Unfetched::Message(message)) => window.push_notification(message, cx),
+            Err(Unfetched::Message(message)) => window.push_notice(message, cx),
             Err(Unfetched::Challenge(id)) => {
                 kchess_ui_nav::link::follow(Link::Challenge(id), window, cx)
             }
@@ -298,7 +297,7 @@ fn open_fetched(
 /// Atomic…) is said so before asking to replace anything.
 fn show_fetched(pgn: String, opening: Opening, window: &mut Window, cx: &mut App) {
     if !crate::game::pgn_analysable(&pgn) || crate::game::tree::TreeNode::from_pgn(&pgn).is_none() {
-        window.push_notification("The analysis board cannot open this game", cx);
+        window.push_notice("The analysis board cannot open this game", cx);
         return;
     }
     crate::replace(window, cx, move |analysis, _, cx| {
@@ -328,7 +327,7 @@ pub fn open_synced(id: &str, window: &mut Window, cx: &mut App) {
                 show_fetched(game.pgn.unwrap_or_default(), opening, window, cx);
             }
             Ok(_) => not_synced(window, cx),
-            Err(cause) => window.push_notification(
+            Err(cause) => window.push_notice(
                 format!(
                     "Could not open the game: {}",
                     kchess_ui_app::loading::failure("analysis", &cause)
@@ -344,7 +343,7 @@ pub fn open_synced(id: &str, window: &mut Window, cx: &mut App) {
 /// A Chess.com game that is not among the synced ones: Sync fetches the players' new games;
 /// with no player to sync, Add player opens where one is added.
 fn not_synced(window: &mut Window, cx: &mut App) {
-    let note = Notification::new().message("That game isn’t in your synced Chess.com games");
+    let note = Notice::new().message("That game isn’t in your synced Chess.com games");
     let note = if crate::accounts::handle(cx).read(cx).chesscom().is_empty() {
         crate::widgets::action_notification(
             note,
@@ -358,7 +357,7 @@ fn not_synced(window: &mut Window, cx: &mut App) {
                 .update(cx, |accounts, cx| accounts.sync_chesscom(None, window, cx))
         })
     };
-    window.push_notification(note, cx);
+    window.push_notice(note, cx);
 }
 
 /// Show a library study; never silently throw away an unsaved board.

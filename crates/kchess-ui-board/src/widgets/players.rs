@@ -77,10 +77,23 @@ pub fn avatar(glyph: Icon, side: Side, active: bool, palette: &Palette) -> impl 
                 ),
         )
 }
-/// A side's time, highlighted while it runs, and red in its last ten seconds.
-pub fn clock(text: SharedString, active: bool, palette: &Palette) -> Div {
+pub fn clock(
+    side: shakmaty::Color,
+    text: SharedString,
+    active: bool,
+    palette: &Palette,
+) -> impl IntoElement + use<> {
     let low = low_time(&text);
+    let owner = match side {
+        shakmaty::Color::White => "White",
+        shakmaty::Color::Black => "Black",
+    };
     div()
+        .id(("clock", usize::from(side == shakmaty::Color::Black)))
+        .test_support()
+        .role(Role::Timer)
+        .aria_label(format!("{owner}'s clock"))
+        .aria_value(spoken_time(&text))
         .min_w(px(72.))
         .px(space::S)
         .py(space::XS)

@@ -57,6 +57,7 @@ mod buttons;
 mod drawn_through;
 mod dropped_failure;
 mod icon_per_label;
+mod motion;
 mod render;
 mod unguarded_answer;
 mod unlogged_failure;
@@ -180,6 +181,17 @@ impl Lints {
             message: message.into(),
         });
     }
+
+    fn motion(&mut self, sig: &syn::Signature, block: &syn::Block) {
+        for span in motion::unreduced(sig, block) {
+            self.report(
+                span,
+                "unreduced_motion",
+                "frame after frame with no `reduce_motion` read: hold the motion at its end \
+                 while `cx.reduce_motion()`, as `widgets::progress_bar`'s glide does",
+            );
+        }
+    }
 }
 
 impl<'ast> Visit<'ast> for Lints {
@@ -192,6 +204,7 @@ impl<'ast> Visit<'ast> for Lints {
     fn visit_item_fn(&mut self, item: &'ast syn::ItemFn) {
         if !is_test(&item.attrs) {
             self.dropped(&item.block);
+            self.motion(&item.sig, &item.block);
             let outer = self.asks_core;
             let mut asks = AsksCore(false);
             asks.visit_block(&item.block);
@@ -204,6 +217,7 @@ impl<'ast> Visit<'ast> for Lints {
     fn visit_impl_item_fn(&mut self, item: &'ast syn::ImplItemFn) {
         if !is_test(&item.attrs) {
             self.dropped(&item.block);
+            self.motion(&item.sig, &item.block);
             let outer = self.asks_core;
             let mut asks = AsksCore(false);
             asks.visit_block(&item.block);

@@ -5,14 +5,13 @@
 //! `announce` is the one way to alert the player: the app decides whether and how to show it
 //! (its Settings switches, the window in front) and keeps what it showed here.
 
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::{App, Context, Entity, Global, SharedString, Window};
 use kchess_contracts::calls;
 use kchess_contracts::check::NotificationId;
 use kchess_contracts::types::{
     NotificationEntry, NotificationInput, NotificationKind, NotificationLink,
 };
+use kchess_ui::notice::{Notice, PushNotice as _};
 
 use crate::live::Live;
 
@@ -180,11 +179,11 @@ pub fn error(
     cx: &mut App,
 ) {
     let message: SharedString = message.into();
-    let mut notification = Notification::error(message.clone()).autohide(false);
+    let mut notice = Notice::error(message.clone()).autohide(false);
     if let Some(title) = title {
-        notification = notification.title(title.to_string());
+        notice = notice.title(title.to_string());
     }
-    window.push_notification(notification, cx);
+    window.push_notice(notice, cx);
     record(error_input(title, &message), cx);
 }
 

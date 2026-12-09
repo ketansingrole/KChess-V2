@@ -11,6 +11,7 @@ use kchess_contracts::types::{
     BroadcastScope, BroadcastSource, BroadcastSourceKind, BroadcastVisibility, MyBroadcastRound,
     Reply,
 };
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_data::game_db::GameDbHandle;
@@ -522,7 +523,7 @@ impl WatchPage {
                         let answer = reset.await;
                         cx.update(|window, cx| match answer {
                             Ok(Reply::Done(_)) => {
-                                window.push_notification("Round reset", cx);
+                                window.push_notice("Round reset", cx);
                                 page.update(cx, |this, cx| {
                                     this.open_tour_at(tour, Some(round), String::new(), window, cx)
                                 })

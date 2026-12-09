@@ -3,7 +3,6 @@
 //! wrote, so a search for the player finds all their games.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -11,6 +10,8 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, PlayerName, PlayerNames};
 use kchess_contracts::types::{DatabaseInfo, GameDbName, GameDbNameGroup};
 use kchess_ui::icon;
+use kchess_ui::notice::Notice;
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 
 use crate::core::AppCore;
@@ -28,7 +29,7 @@ pub(crate) fn remove_duplicates(info: DatabaseInfo, window: &mut Window, cx: &mu
         .spawn(cx, async move |cx| {
             let count = count.await;
             cx.update(|window, cx| match count {
-                Ok(0) => window.push_notification(Notification::info("No duplicate games"), cx),
+                Ok(0) => window.push_notice(Notice::info("No duplicate games"), cx),
                 Ok(count) => ask_remove(info, count, window, cx),
                 Err(cause) => kchess_ui_app::notifications::error(
                     Some("Could not look for duplicates"),

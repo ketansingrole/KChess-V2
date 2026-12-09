@@ -4,6 +4,7 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::check::{OptionalAccount, PgnText};
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::future::Future;
@@ -14,10 +15,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use futures::StreamExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::notification::Notification;
-use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::notice::Notice;
 
 use crate::game_image::{self, ImageOptions};
 use kchess_ui::icon;
@@ -50,9 +51,9 @@ pub(crate) fn save_bytes(
     }
 }
 
-pub fn saved_notice(title: impl Into<SharedString>, path: PathBuf) -> Notification {
+pub fn saved_notice(title: impl Into<SharedString>, path: PathBuf) -> Notice {
     crate::widgets::action_notification(
-        Notification::new().title(title),
+        Notice::new().title(title),
         "show-in-folder",
         "Show in folder",
         move |_, cx| cx.reveal_path(&path),
@@ -167,7 +168,7 @@ pub(crate) fn copy(text: Option<String>, what: &str, window: &mut Window, cx: &m
     match text {
         Some(text) => {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
-            window.push_notification(SharedString::from(format!("{what} copied")), cx);
+            window.push_notice(SharedString::from(format!("{what} copied")), cx);
         }
         None => kchess_ui_app::notifications::error(
             None,
@@ -265,10 +266,8 @@ impl Exporter {
                 match url {
                     Ok(url) => {
                         cx.write_to_clipboard(ClipboardItem::new_string(url.clone()));
-                        window.push_notification(
-                            Notification::new()
-                                .title("Copied the Lichess link")
-                                .message(url),
+                        window.push_notice(
+                            Notice::new().title("Copied the Lichess link").message(url),
                             cx,
                         );
                     }
@@ -361,7 +360,7 @@ impl Exporter {
                     this.finish(cx);
                 }
                 match outcome {
-                    Some(Ok(path)) => window.push_notification(
+                    Some(Ok(path)) => window.push_notice(
                         saved_notice(format!("Saved the {}", kind.name().to_uppercase()), path),
                         cx,
                     ),

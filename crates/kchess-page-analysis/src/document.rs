@@ -7,11 +7,11 @@ use crate::game::tree::TreePgn as _;
 use crate::game::tree::moves_of;
 use crate::study_bar::StudyBar;
 use crate::widgets;
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::*;
 use kchess_domain::result::GameResult;
 use kchess_domain::variant::Setup;
+use kchess_ui::notice::Notice;
+use kchess_ui::notice::PushNotice as _;
 use shakmaty::Color;
 
 impl AnalysisPage {
@@ -178,7 +178,7 @@ impl AnalysisPage {
         cx: &mut Context<Self>,
     ) {
         cx.write_to_clipboard(ClipboardItem::new_string(text));
-        window.push_notification(SharedString::from(format!("{what} copied")), cx);
+        window.push_notice(SharedString::from(format!("{what} copied")), cx);
     }
 
     /// Cut the move shown and what follows it at once; the notice's Undo (or ⌘Z) brings it back.
@@ -189,9 +189,9 @@ impl AnalysisPage {
         }
         self.remove(&at, cx);
         let page = cx.entity().downgrade();
-        window.push_notification(
+        window.push_notice(
             widgets::action_notification(
-                Notification::new().title("Moves deleted"),
+                Notice::new().title("Moves deleted"),
                 "undo-delete-moves",
                 "Undo",
                 move |window, cx| {
