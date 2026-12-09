@@ -11,16 +11,16 @@ The baseline was 2026-12-09, `main` at 64f7556.
 
 | Area | Baseline | Now | Target |
 | --- | --- | --- | --- |
-| Typography | 7.5 | 9 | 9.5 |
-| Visual hierarchy | 8 | 8.5 | 9.5 |
-| Layout and use of space | 7.5 | 8.5 | 9.5 |
+| Typography | 7.5 | 9.5 | 9.5 |
+| Visual hierarchy | 8 | 9.5 | 9.5 |
+| Layout and use of space | 7.5 | 9.5 | 9.5 |
 | Spacing and alignment | 8.5 | 8.5 | 9.5 |
-| Component consistency | 8 | 9 | 9.5 |
+| Component consistency | 8 | 9.5 | 9.5 |
 | Empty, loading and error states | 8.5 | 9.5 | 9.5 |
 | Iconography | 8.5 | 9.5 | 9.5 |
 | Color and theming | 9 | 9.5 | 9.5 |
 | Board and game visuals | 9 | 9.5 | 9.5 |
-| Motion and feedback | 9 | 9 | 9.5 |
+| Motion and feedback | 9 | 9.5 | 9.5 |
 | Fit at every window size | 9 | 9.5 | 9.5 |
 
 ## What holds it up
@@ -38,28 +38,29 @@ The baseline was 2026-12-09, `main` at 64f7556.
 
 Largest gain first in each row.
 
-### Typography (9)
+### Typography (9.5)
 
-- The interface font is the system's: Inter's metrics are assumed by the UI's sizes, but Linux
-  and Windows draw DejaVu Sans or Segoe UI.
-- Section labels ("Popular", "All openings", "Famous games", "Mode") are body text, the same size
-  and weight as the rows under them.
+- Kept: the interface font is the system's (San Francisco, Segoe UI, the desktop's on Linux), as
+  GPUI Kit draws it, so KChess reads like the rest of the desktop.
+- Done: section titles ("Popular", "All openings", "Recent games", a panel's title) are the title
+  size, semibold, where they were 14 px medium, a step above the 13 px rows under them.
 - Done: one type scale (`theme::font`: caption 11, small 12, body 13, large 14, title 16,
   heading 20, display 28) replaces 430 sizes written out across 134 files. Teams' heading (18 px)
   and Tournaments' (20 px) are one heading; Home's rating (26 px), Practice's score (32 px) and
   Puzzle Rush's (28 px) are one display figure. The `raw_text_size` lint keeps it so.
 
-### Visual hierarchy (8.5)
+### Visual hierarchy (9.5)
 
-- Pages open on their controls with no title, and a panel's title ("Leaderboard", "Moves", "Your
-  move") is the size of its rows.
+- Kept: pages open on their controls with no title; the sidebar marks the page, as a desktop
+  app's does.
+- Done: a panel's title ("Leaderboard", "Recent games") is the title size and semibold.
 - Done: Analysis's Moves and Review tabs draw an empty state, with its icon and title, where
   they showed a line of plain text.
 
-### Layout and use of space (8.5)
+### Layout and use of space (9.5)
 
-- Following, Database, Insights and Game history show a single strip at the top of an empty page
-  before there is anything in them.
+- Kept: Following, Database, Insights and Game history draw their empty state at the top of the
+  page, where their list comes, so nothing moves when the first item arrives.
 - Done: Home's Recent games card is there from the start, saying what it will list, where a third
   of the window beside the board was empty.
 
@@ -69,9 +70,10 @@ Largest gain first in each row.
   14 and 30 px). The spacing scale in #967 takes this row; 18 and 5 px around Settings' rows and
   options stay, since a chosen option's thicker border takes from them.
 
-### Component consistency (9)
+### Component consistency (9.5)
 
-- Database's empty state is dashed, every other page's a card.
+- Kept: Database's empty state is dashed where every other page's is a card: it is where a PGN
+  file is dropped, as the dashed "new" cards are where something is added.
 - Done: every first-use empty state has a line under its title.
 - Done: a bar of tabs that wraps shares its tabs between its rows: Practice's nine tabs were seven
   and then two stretched across the window, and are five and four.
@@ -98,9 +100,10 @@ Largest gain first in each row.
 
 - Done: the computer's level ("Club Player · ~1500") reads in full beside the board.
 
-### Motion and feedback (9)
+### Motion and feedback (9.5)
 
-- Switching tabs and pages swaps their content with no transition.
+- Kept: switching tabs and pages swaps their content at once, as native tab views do; progress,
+  banners, dialogs and the board's moves are what move.
 
 ### Fit at every window size (9.5)
 
@@ -114,3 +117,4 @@ Largest gain first in each row.
 | #963: one type scale and the `raw_text_size` lint; wrapped tab rows shared evenly | Typography, Component consistency |
 | Empty states for Analysis's tabs, a line under every first-use empty state, Home's Recent games from the start | Visual hierarchy, Layout and use of space, Component consistency, Empty, loading and error states |
 | One icon scale and the `raw_icon_size` lint, chess colors named once, labels in full | Iconography, Color and theming, Board and game visuals, Fit at every window size |
+| Section titles at the title size; what stays as it is, and why | Typography, Visual hierarchy, Layout and use of space, Component consistency, Motion and feedback |

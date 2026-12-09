@@ -21,8 +21,8 @@ pub fn side_panel(palette: &Palette) -> Div {
 /// A panel's or section's heading.
 pub fn heading(text: impl Into<SharedString>, palette: &Palette) -> Div {
     div()
-        .text_size(font::LARGE)
-        .font_weight(FontWeight::MEDIUM)
+        .text_size(font::TITLE)
+        .font_weight(FontWeight::SEMIBOLD)
         .text_color(palette.highlighted)
         .child(text.into())
 }
@@ -257,8 +257,8 @@ pub fn section_title(
         .child(
             div()
                 .flex_none()
-                .text_size(font::LARGE)
-                .font_weight(FontWeight::MEDIUM)
+                .text_size(font::TITLE)
+                .font_weight(FontWeight::SEMIBOLD)
                 .text_color(palette.highlighted)
                 .child(title),
         )
