@@ -423,30 +423,6 @@ fn toggled(name: &str, action: impl Action, checked: bool) -> MenuItem {
 /// The menus, the same for macOS's menu bar and the top bar's menu button (`primary_menu`).
 pub(crate) fn menus(state: &MenuState) -> Vec<Menu> {
     let mac = cfg!(target_os = "macos");
-    let about = || MenuItem::action(format!("About {}", crate::profile::APP_NAME), ShowAbout);
-    let quit = || {
-        MenuItem::action(
-            if cfg!(target_os = "windows") {
-                "Exit".to_string()
-            } else {
-                format!("Quit {}", crate::profile::APP_NAME)
-            },
-            Quit,
-        )
-    };
-    let app = Menu::new(crate::profile::APP_NAME).items([
-        about(),
-        MenuItem::separator(),
-        MenuItem::action("Settings…", OpenSettings),
-        MenuItem::separator(),
-        MenuItem::os_submenu("Services", SystemMenuType::Services),
-        MenuItem::separator(),
-        MenuItem::action("Hide KChess", Hide),
-        MenuItem::action("Hide Others", HideOthers),
-        MenuItem::action("Show All", ShowAll),
-        MenuItem::separator(),
-        quit(),
-    ]);
     let file = Menu::new("File").items(
         [
             MenuItem::action("New", New),
@@ -461,7 +437,7 @@ pub(crate) fn menus(state: &MenuState) -> Vec<Menu> {
                         MenuItem::separator(),
                         MenuItem::action("Settings…", OpenSettings),
                         MenuItem::separator(),
-                        quit(),
+                        quit_item(),
                     ]
                 })
                 .into_iter()
@@ -479,7 +455,59 @@ pub(crate) fn menus(state: &MenuState) -> Vec<Menu> {
         MenuItem::separator(),
         MenuItem::action("Find…", Find),
     ]);
-    let view = Menu::new("View").items([
+    let window = Menu::new("Window").items([
+        MenuItem::action("Minimize", Minimize),
+        MenuItem::action(if mac { "Zoom" } else { "Maximize" }, Zoom),
+    ]);
+    let help = Menu::new("Help").items(
+        (!mac)
+            .then(|| [about_item(), MenuItem::separator()])
+            .into_iter()
+            .flatten()
+            .chain([
+                MenuItem::action("Keyboard Shortcuts", ShowShortcuts),
+                MenuItem::action("What's New", ShowWhatsNew),
+            ]),
+    );
+    mac.then(app_menu)
+        .into_iter()
+        .chain([file, edit, view_menu(state), go_menu(state), window, help])
+        .collect()
+}
+
+fn about_item() -> MenuItem {
+    MenuItem::action(format!("About {}", crate::profile::APP_NAME), ShowAbout)
+}
+
+fn quit_item() -> MenuItem {
+    MenuItem::action(
+        if cfg!(target_os = "windows") {
+            "Exit".to_string()
+        } else {
+            format!("Quit {}", crate::profile::APP_NAME)
+        },
+        Quit,
+    )
+}
+
+fn app_menu() -> Menu {
+    Menu::new(crate::profile::APP_NAME).items([
+        about_item(),
+        MenuItem::separator(),
+        MenuItem::action("Settings…", OpenSettings),
+        MenuItem::separator(),
+        MenuItem::os_submenu("Services", SystemMenuType::Services),
+        MenuItem::separator(),
+        MenuItem::action("Hide KChess", Hide),
+        MenuItem::action("Hide Others", HideOthers),
+        MenuItem::action("Show All", ShowAll),
+        MenuItem::separator(),
+        quit_item(),
+    ])
+}
+
+fn view_menu(state: &MenuState) -> Menu {
+    Menu::new("View").items([
         MenuItem::action("Search…", Search),
         MenuItem::action("Run a Command…", Commands),
         MenuItem::separator(),
@@ -509,8 +537,11 @@ pub(crate) fn menus(state: &MenuState) -> Vec<Menu> {
         MenuItem::action("Flip Board", FlipBoard).disabled(!state.can_flip),
         toggled("Zen Mode", ToggleZen, state.zen).disabled(!state.zen_applies),
         toggled("Game Sounds", ToggleSound, state.sound),
-    ]);
-    let go = Menu::new("Go").items(
+    ])
+}
+
+fn go_menu(state: &MenuState) -> Menu {
+    Menu::new("Go").items(
         [
             MenuItem::action("Back", GoBack).disabled(!state.can_go_back),
             MenuItem::action("Forward", GoForward).disabled(!state.can_go_forward),
@@ -524,25 +555,7 @@ pub(crate) fn menus(state: &MenuState) -> Vec<Menu> {
             checked: state.page == Some(page),
             disabled: false,
         })),
-    );
-    let window = Menu::new("Window").items([
-        MenuItem::action("Minimize", Minimize),
-        MenuItem::action(if mac { "Zoom" } else { "Maximize" }, Zoom),
-    ]);
-    let help = Menu::new("Help").items(
-        (!mac)
-            .then(|| [about(), MenuItem::separator()])
-            .into_iter()
-            .flatten()
-            .chain([
-                MenuItem::action("Keyboard Shortcuts", ShowShortcuts),
-                MenuItem::action("What's New", ShowWhatsNew),
-            ]),
-    );
-    mac.then_some(app)
-        .into_iter()
-        .chain([file, edit, view, go, window, help])
-        .collect()
+    )
 }
 
 #[cfg(test)]

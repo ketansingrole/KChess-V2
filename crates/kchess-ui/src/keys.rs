@@ -99,7 +99,9 @@ fn keystroke_label(modifiers: &Modifiers, key: &str, platform: Platform) -> Stri
     }
     let key = key_label(key, platform);
     if mac {
-        parts.concat() + &key
+        let mut label = parts.concat();
+        label.push_str(&key);
+        label
     } else {
         parts.push(&key);
         parts.join("+")

@@ -599,6 +599,18 @@ impl ChessBoard {
         }
     }
 
+    fn pointer_style(&self) -> CursorStyle {
+        match self.state.edit {
+            Some(EditTool::Place(_) | EditTool::Trash) => CursorStyle::Crosshair,
+            Some(EditTool::Pointer) => CursorStyle::PointingHand,
+            None if self.dragging() => CursorStyle::ClosedHand,
+            // A board the player can move on, or premove on, takes the pointing hand, as
+            // Chessground's `manipulable` board does.
+            None if self.interactive() => CursorStyle::PointingHand,
+            None => CursorStyle::Arrow,
+        }
+    }
+
     fn dragging(&self) -> bool {
         self.drag.as_ref().is_some_and(|drag| drag.moved)
     }
@@ -874,15 +886,7 @@ impl Render for ChessBoard {
                     .children(promotion),
             )
             .map(|board| Self::on_pointer(board, cx))
-            .cursor(match self.state.edit {
-                Some(EditTool::Place(_) | EditTool::Trash) => CursorStyle::Crosshair,
-                Some(EditTool::Pointer) => CursorStyle::PointingHand,
-                None if self.dragging() => CursorStyle::ClosedHand,
-                // A board the player can move on, or premove on, takes the pointing hand, as
-                // Chessground's `manipulable` board does.
-                None if self.interactive() => CursorStyle::PointingHand,
-                None => CursorStyle::Arrow,
-            })
+            .cursor(self.pointer_style())
     }
 }
 
