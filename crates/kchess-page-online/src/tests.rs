@@ -630,6 +630,20 @@ fn a_live_move_is_sent_at_once(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
+#[gpui_kit::test]
+fn every_move_waits_for_confirm_once_asked(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open(cx, &[ME], |_| {});
+    page.on_page(|_, _, cx| {
+        crate::settings::change(cx, |settings| settings.frontend.confirm_every_move = true)
+    });
+    start_game(&mut page, "", false);
+    page.on_page(|page, _, cx| page.board_move("e2e4".into(), cx));
+    assert!(page.read(|page| page.pending().is_some()));
+    assert_eq!(page.script.count::<calls::PlayOnline>(), 0);
+    page.click("move-confirm");
+    assert_eq!(page.script.count::<calls::PlayOnline>(), 1);
+}
+
 fn lost(kind: &str) -> OnlineConnection {
     serde_json::from_value(json!({
         "session": 5, "account": ME, "gameId": GAME, "lane": "game", "phase": "disconnected",

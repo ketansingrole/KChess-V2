@@ -967,7 +967,8 @@
       "updateShowNotes": true,
       "highlightMoves": true,
       "premoveQueue": false,
-      "reduceMotion": false
+      "reduceMotion": false,
+      "confirmEveryMove": false
     }
   },
   {
@@ -3848,7 +3849,8 @@
         "updateShowNotes": true,
         "highlightMoves": true,
         "premoveQueue": false,
-        "reduceMotion": false
+        "reduceMotion": false,
+        "confirmEveryMove": false
       }
     ],
     "answer": {
@@ -3910,7 +3912,8 @@
       "updateShowNotes": true,
       "highlightMoves": true,
       "premoveQueue": false,
-      "reduceMotion": false
+      "reduceMotion": false,
+      "confirmEveryMove": false
     }
   },
   {
@@ -4263,7 +4266,8 @@
       "updateShowNotes": true,
       "highlightMoves": true,
       "premoveQueue": false,
-      "reduceMotion": false
+      "reduceMotion": false,
+      "confirmEveryMove": false
     }
   },
   {

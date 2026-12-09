@@ -323,6 +323,7 @@ pub struct SettingsPage {
     runs_note: Option<SharedString>,
     diagnostics_note: Option<SharedString>,
     backup_note: Option<SharedString>,
+    backup_task: Option<Task<()>>,
     exporting: bool,
     voice_history: Option<Entity<voice_history::VoiceHistory>>,
     /// The offline speech model, and whether this page is downloading it.
@@ -664,6 +665,7 @@ impl SettingsPage {
             runs_note: None,
             diagnostics_note: None,
             backup_note: None,
+            backup_task: None,
             exporting: false,
             voice_history: None,
             voice_model: None,

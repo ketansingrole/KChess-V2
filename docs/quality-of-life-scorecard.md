@@ -12,7 +12,7 @@ Home, History, Database, `kchess-ui`, `kchess-ui-nav`).
 
 | Area | Baseline | Now | Target |
 | --- | --- | --- | --- |
-| Board interaction | 8.5 | 9 | 9.5 |
+| Board interaction | 8.5 | 9.5 | 9.5 |
 | Moves and navigation | 8 | 9.5 | 9.5 |
 | Keyboard coverage | 7 | 9.5 | 9.5 |
 | Undo and recovery | 8 | 9.5 | 9.5 |
@@ -44,13 +44,12 @@ Home, History, Database, `kchess-ui`, `kchess-ui-nav`).
 
 Largest gain first in each row.
 
-### Board interaction (9)
+### Board interaction (9.5)
 
-- Move confirmation is offered for correspondence only (Lichess: never, correspondence,
-  always).
 - Done: Coordinates can name every square, as Lichess's "on every square" does; arrows and
   circles drawn in analysis belong to their move, are saved in its comment as `[%cal]`/`[%csl]`,
-  and a study's drawings are drawn.
+  and a study's drawings are drawn; Settings › Gameplay confirms every online move, or only
+  correspondence moves, or none, as Lichess's setting does.
 
 ### Moves and navigation (9.5)
 
@@ -106,3 +105,4 @@ Largest gain first in each row.
 | #953: game sounds key, View, Go and Help menus, ⌘1…⌘9, Puzzles and review keys, redo, the page left, Online's Copy PGN, tooltips, a database's empty and failed states | Keyboard coverage, Moves and navigation, Undo and recovery, Remembering where you were, Discoverability, Feedback and status |
 | History's tab kept, Quick Pick's window commands, High contrast, Reduce motion, Puzzles' Copy FEN, the move list's menu, Settings' category and the Database's filters kept | Remembering where you were, Discoverability, Accessibility and comfort, Moves and navigation, Feedback and status |
 | Coordinates on every square, drawings saved per move, Offer draw asks first, database delete Undo, History order and period | Board interaction, Undo and recovery, Managing games and data |
+| Settings backup and restore, confirm every online move | Managing games and data, Board interaction |

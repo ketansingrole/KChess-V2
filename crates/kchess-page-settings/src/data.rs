@@ -297,7 +297,7 @@ impl SettingsPage {
         let name = format!("kchess-settings-{}.json", crate::dates::today("%Y-%m-%d"));
         let chosen = crate::export::choose_new_path(&name, cx);
         let flushed = kchess_ui_app::settings::flush(cx);
-        cx.spawn_in(window, async move |this, cx| {
+        self.backup_task = Some(cx.spawn_in(window, async move |this, cx| {
             let path = match chosen.await {
                 Some(Ok(path)) => path,
                 Some(Err(cause)) => {
@@ -317,7 +317,10 @@ impl SettingsPage {
             }) else {
                 return;
             };
-            let outcome = export.await.map(|()| path).map_err(|e| e.message);
+            let outcome = export
+                .await
+                .map(|()| path)
+                .map_err(|cause| crate::loading::failure("settings", &cause));
             this.update_in(cx, |this, window, cx| match outcome {
                 Ok(path) => {
                     this.backup_note = None;
@@ -330,8 +333,7 @@ impl SettingsPage {
                 Err(cause) => this.backed_up(Err(cause), cx),
             })
             .ok();
-        })
-        .detach();
+        }));
     }
 
     fn backed_up(&mut self, outcome: Result<(), String>, cx: &mut Context<Self>) {
@@ -346,7 +348,7 @@ impl SettingsPage {
             multiple: false,
             prompt: Some("Restore".into()),
         });
-        cx.spawn_in(window, async move |this, cx| {
+        self.backup_task = Some(cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = chosen.await else {
                 return;
             };
@@ -375,11 +377,10 @@ impl SettingsPage {
                     window.push_notification("Settings restored", cx);
                     cx.notify();
                 }
-                Err(cause) => this.backed_up(Err(cause.message), cx),
+                Err(cause) => this.backed_up(Err(crate::loading::failure("settings", &cause)), cx),
             })
             .ok();
-        })
-        .detach();
+        }));
     }
 
     /// What each account keeps here and downloaded from Lichess, with the counters' reset.

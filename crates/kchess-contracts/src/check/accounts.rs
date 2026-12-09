@@ -219,7 +219,7 @@ fn settings_messages(keys: &[&str]) -> Msg {
         ["showOpeningName"] => "Invalid opening name setting.",
         ["swipeNavigation" | "swipeIndicator"] => "Invalid swipe setting.",
         ["puzzleAutoNext"] => "Invalid puzzle setting.",
-        ["confirmCorrespondence"] => "Invalid move confirmation setting.",
+        ["confirmCorrespondence" | "confirmEveryMove"] => "Invalid move confirmation setting.",
         ["figurineNotation"] => "Invalid notation setting.",
         ["openAtLogin" | "closeAction" | "showTrayIcon"] => "Invalid background setting.",
         ["notificationsEnabled"] => NOTIFY,
@@ -360,6 +360,8 @@ struct SentSettings {
     premove_queue: bool,
     #[serde(default)]
     reduce_motion: bool,
+    #[serde(default)]
+    confirm_every_move: bool,
     #[serde(default = "on")]
     notify_following: bool,
 }
@@ -477,6 +479,7 @@ impl Validate for Settings {
                 highlight_moves: s.highlight_moves,
                 premove_queue: s.premove_queue,
                 reduce_motion: s.reduce_motion,
+                confirm_every_move: s.confirm_every_move,
                 notify_following: s.notify_following,
             },
         })
@@ -760,6 +763,7 @@ mod tests {
             "highlightMoves",
             "premoveQueue",
             "reduceMotion",
+            "confirmEveryMove",
             "notifyFollowing",
         ] {
             fields.push((flag, Value::Bool(true)));
@@ -817,6 +821,7 @@ mod tests {
             "highlightMoves",
             "premoveQueue",
             "reduceMotion",
+            "confirmEveryMove",
             "notifyFollowing",
         ];
         let older: Vec<_> = settings()
@@ -834,7 +839,7 @@ mod tests {
         assert!(normalized.frontend.highlight_moves);
         assert!(!normalized.frontend.premove_queue, "off unless chosen");
         assert!(
-            !normalized.frontend.reduce_motion,
+            !normalized.frontend.confirm_every_move && !normalized.frontend.reduce_motion,
             "the system's unless chosen"
         );
         assert!(normalized.frontend.notify_following, "on unless turned off");

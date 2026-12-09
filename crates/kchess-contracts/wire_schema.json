@@ -15984,6 +15984,9 @@
         },
         "reduceMotion": {
           "type": "boolean"
+        },
+        "confirmEveryMove": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -16037,7 +16040,8 @@
         "updateShowNotes",
         "highlightMoves",
         "premoveQueue",
-        "reduceMotion"
+        "reduceMotion",
+        "confirmEveryMove"
       ]
     },
     "Setup": {

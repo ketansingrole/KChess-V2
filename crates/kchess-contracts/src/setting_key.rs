@@ -134,6 +134,7 @@ setting_keys! {
     HighlightMoves = "highlightMoves" => frontend.highlight_moves,
     PremoveQueue = "premoveQueue" => frontend.premove_queue,
     ReduceMotion = "reduceMotion" => frontend.reduce_motion,
+    ConfirmEveryMove = "confirmEveryMove" => frontend.confirm_every_move,
 }
 
 /// Each setting `after` holds differently from `before`, in stored order.
