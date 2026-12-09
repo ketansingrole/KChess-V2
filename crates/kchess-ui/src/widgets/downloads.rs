@@ -5,6 +5,7 @@
 use super::*;
 use crate::space;
 use crate::theme::font;
+use crate::theme::icon_size;
 
 #[derive(IntoElement)]
 pub struct DownloadRow {
@@ -88,7 +89,7 @@ impl RenderOnce for DownloadRow {
                         .map_or(palette.accented, |color| crate::theme::tint(color, 16.)))
                     .child(
                         self.glyph
-                            .size(px(16.))
+                            .size(icon_size::MEDIUM)
                             .text_color(self.tint.unwrap_or(palette.text_muted)),
                     ),
             )

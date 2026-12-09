@@ -5,6 +5,7 @@
 use kchess_contracts::calls;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use std::collections::HashMap;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -487,7 +488,7 @@ fn heard_meant_column(entries: &[Entry], palette: &Palette) -> Div {
                 )
                 .child(
                     icon("arrow-right")
-                        .size(px(14.))
+                        .size(icon_size::SMALL)
                         .text_color(palette.text_muted),
                 )
                 .child(div().font_weight(FontWeight::MEDIUM).child(meant))
@@ -548,7 +549,11 @@ fn entry_row(entry: &Entry, palette: &Palette) -> Div {
                 .gap(space::XS)
                 .flex_wrap()
                 .when(entry.retry_of.is_some(), |cell| {
-                    cell.child(icon("repeat").size(px(13.)).text_color(palette.text_muted))
+                    cell.child(
+                        icon("repeat")
+                            .size(icon_size::SMALL)
+                            .text_color(palette.text_muted),
+                    )
                 })
                 .children(words)
                 .child(widgets::caption(percent(entry.confidence), palette))

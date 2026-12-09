@@ -9,6 +9,7 @@ use gpui_kit::*;
 use kchess_contracts::types::Account;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 use super::SettingsPage;
 use super::lichess_prefs::adopted;
@@ -444,7 +445,7 @@ impl SettingsPage {
                     .child(
                         div().flex_1().min_w(px(160.)).max_w(px(352.)).child(
                             gpui_kit::component::input::Input::new(&self.chesscom_input)
-                                .prefix(icon("user-plus").size(px(16.)))
+                                .prefix(icon("user-plus").size(icon_size::MEDIUM))
                                 .aria_label("Chess.com username"),
                         ),
                     )

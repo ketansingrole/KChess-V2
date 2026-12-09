@@ -1,6 +1,7 @@
 //! Drawing the search box, the results and the keys beneath them.
 
 use crate::theme::font;
+use crate::theme::icon_size;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -240,7 +241,7 @@ impl CommandPalette {
             })
             .child(
                 icon("search")
-                    .size(px(16.))
+                    .size(icon_size::MEDIUM)
                     .flex_none()
                     .text_color(palette.dimmed),
             )

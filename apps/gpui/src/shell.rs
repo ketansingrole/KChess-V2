@@ -2,6 +2,7 @@
 //! to icons, a top bar, and the current page.
 
 use crate::theme::font;
+use crate::theme::icon_size;
 use gpui_kit::component::animation::{EffectTransition, ease_out_cubic};
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::sidebar::{SidebarItem, SidebarMenu, SidebarMenuItem};
@@ -348,7 +349,7 @@ fn drop_zone(palette: &Palette) -> impl IntoElement {
                 .justify_center()
                 .gap(space::S)
                 .text_color(palette.primary)
-                .child(icon("download").size(px(28.)))
+                .child(icon("download").size(icon_size::HUGE))
                 .child(
                     div()
                         .text_size(font::TITLE)
@@ -853,7 +854,7 @@ impl Workspace {
                             )
                             .build(window, cx)
                         })
-                        .child(icon("wifi-off").size(px(16.)))
+                        .child(icon("wifi-off").size(icon_size::MEDIUM))
                         .child("Offline"),
                 )
             })

@@ -17,6 +17,7 @@ use kchess_contracts::types::{
 };
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_app::log::ResultExt as _;
 
 use super::{Theme, ViewPreference, theme_name};
@@ -442,17 +443,22 @@ impl Render for PuzzleHistory {
                 .child(format!("No {label} puzzles yet"))
                 .into_any_element()
         } else if rows.is_empty() {
-            widgets::empty_state(icon("puzzle"), "No puzzles yet", None, &palette)
-                .child(
-                    h_flex().mt(space::S).child(
-                        Button::new("puzzle-history-train")
-                            .primary()
-                            .icon(icon("puzzle"))
-                            .label("Train")
-                            .on_click(cx.listener(|_, _, _, cx| cx.emit(HistoryEvent::Train))),
-                    ),
-                )
-                .into_any_element()
+            widgets::empty_state(
+                icon("puzzle"),
+                "No puzzles yet",
+                Some("Every puzzle you solve or miss is listed here".into()),
+                &palette,
+            )
+            .child(
+                h_flex().mt(px(8.)).child(
+                    Button::new("puzzle-history-train")
+                        .primary()
+                        .icon(icon("puzzle"))
+                        .label("Train")
+                        .on_click(cx.listener(|_, _, _, cx| cx.emit(HistoryEvent::Train))),
+                ),
+            )
+            .into_any_element()
         } else {
             self.render_table(rows, &palette, cx)
         };
@@ -577,7 +583,7 @@ impl PuzzleHistory {
                 };
                 gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
             })
-            .child(glyph.size(px(14.)))
+            .child(glyph.size(icon_size::SMALL))
             .when(compact, |mode| mode.aria_label(label))
             .when(!compact, |mode| mode.w(px(120.)).child(label));
         let actions = row_actions(index, &row, cx);

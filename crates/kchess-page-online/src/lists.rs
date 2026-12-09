@@ -9,6 +9,7 @@ use gpui_kit::*;
 use kchess_contracts::types::{ChallengeInfo, DeclineReason, LobbyState, OngoingGame, OnlinePhase};
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use serde_json::Number;
 
 use super::OnlinePage;
@@ -238,7 +239,7 @@ fn challenge_row(glyph: &'static str, palette: &Palette) -> Div {
         .border_t_1()
         .border_color(palette.border)
         .text_size(font::BODY)
-        .child(icon(glyph).size(px(16.)).flex_none())
+        .child(icon(glyph).size(icon_size::MEDIUM).flex_none())
 }
 
 /// A challenge to you: who, what game, and Accept or Decline with a reason.

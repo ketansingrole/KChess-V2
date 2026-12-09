@@ -13,6 +13,7 @@ use kchess_contracts::types::{Drill, Judgment, Named};
 use kchess_domain::variant::Variant;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use shakmaty::{Color, Square};
 
 use super::AnalysisPage;
@@ -456,8 +457,8 @@ impl AnalysisPage {
             ),
             Status::Solved => status_line(
                 h_flex()
-                    .gap(space::XS)
-                    .child(icon("check").size(px(16.)))
+                    .gap(px(4.))
+                    .child(icon("check").size(icon_size::MEDIUM))
                     .child(format!("{answer_san} is the best move"))
                     .into_any_element(),
                 palette.success,

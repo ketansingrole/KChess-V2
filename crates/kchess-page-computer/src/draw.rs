@@ -4,6 +4,7 @@
 use super::*;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 impl ComputerPage {
     fn switch_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -175,7 +176,7 @@ impl ComputerPage {
             .when(self.opponent().people().is_none(), |line| {
                 line.child(
                     h_flex()
-                        .w(px(196.))
+                        .w(px(236.))
                         .min_w_0()
                         .pl(space::S)
                         .gap(space::XS)
@@ -183,7 +184,11 @@ impl ComputerPage {
                         .bg(palette.elevated)
                         .text_color(palette.highlighted)
                         .font_weight(FontWeight::NORMAL)
-                        .child(icon("gauge").size(px(14.)).text_color(palette.text_muted))
+                        .child(
+                            icon("gauge")
+                                .size(icon_size::SMALL)
+                                .text_color(palette.text_muted),
+                        )
                         .child(
                             div().flex_1().min_w_0().child(
                                 Select::new(&self.level)

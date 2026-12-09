@@ -3,6 +3,7 @@
 use super::*;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 impl WatchPage {
     fn notices(&self, cx: &mut Context<Self>, palette: &Palette) -> Vec<AnyElement> {
@@ -170,6 +171,6 @@ impl WatchPage {
 /// The page's badge for a live game.
 pub(crate) fn live_badge(palette: &Palette) -> Div {
     widgets::badge("Live", Look::Error, palette)
-        .gap(space::XS)
-        .child(icon("radio").size(px(12.)))
+        .gap(px(4.))
+        .child(icon("radio").size(icon_size::TINY))
 }

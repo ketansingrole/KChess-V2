@@ -8,6 +8,7 @@ use kchess_contracts::types::{TournamentClock, TournamentStatus, TournamentSumma
 use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 use crate::widgets::{self, KeyboardFocus as _};
 use kchess_ui::theme::{Palette, radii};
@@ -106,7 +107,7 @@ pub fn event_row(
         .cursor_pointer()
         .hover(|row| row.bg(palette.elevated))
         .on_click(move |_, window, cx| open(window, cx))
-        .child(perf_icon(event).size(px(20.)).flex_none())
+        .child(perf_icon(event).size(icon_size::LARGE).flex_none())
         .child(
             v_flex()
                 .flex_1()

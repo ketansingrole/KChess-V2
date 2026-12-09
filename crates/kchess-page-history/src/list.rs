@@ -4,6 +4,7 @@
 use super::*;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 /// The page's top row: where the games come from.
 pub(super) fn source_tabs(
@@ -43,13 +44,14 @@ pub(super) fn source_tabs(
 pub(super) fn empty(
     glyph: Icon,
     title: &'static str,
+    description: &'static str,
     action: Button,
     palette: &Palette,
 ) -> impl IntoElement {
     widgets::card(palette)
         .items_center()
-        .py(space::XXXL)
-        .child(widgets::empty_state(glyph, title, None, palette).child(action))
+        .py(px(28.))
+        .child(widgets::empty_state(glyph, title, Some(description.into()), palette).child(action))
 }
 
 impl HistoryPage {
@@ -136,14 +138,23 @@ impl HistoryPage {
     pub(super) fn render_list(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         let games = self.games(cx);
         if games.is_empty() && self.all_games(cx).is_empty() {
-            let (label, page) = if self.source == Source::Computer {
-                ("Play the computer", Page::Computer)
+            let (label, page, description) = if self.source == Source::Computer {
+                (
+                    "Play the computer",
+                    Page::Computer,
+                    "Every game against the computer is kept here",
+                )
             } else {
-                ("Play over the board", Page::Local)
+                (
+                    "Play over the board",
+                    Page::Local,
+                    "Every game over the board is kept here",
+                )
             };
             return empty(
                 icon("history"),
                 "No saved games yet",
+                description,
                 Button::new("history-play")
                     .primary()
                     .label(label)
@@ -526,9 +537,13 @@ fn no_match(cx: &Context<HistoryPage>) -> impl IntoElement + use<> {
     let palette = *cx.global::<Palette>();
     v_flex()
         .items_center()
-        .gap(space::S)
-        .py(space::XL)
-        .child(icon("search").size(px(20.)).text_color(palette.text_muted))
+        .gap(px(8.))
+        .py(px(20.))
+        .child(
+            icon("search")
+                .size(icon_size::LARGE)
+                .text_color(palette.text_muted),
+        )
         .child(
             div()
                 .font_weight(FontWeight::MEDIUM)

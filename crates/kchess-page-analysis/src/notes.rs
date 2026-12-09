@@ -11,6 +11,7 @@ use gpui_kit::*;
 use kchess_domain::training::clock::format_clock;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 use super::AnalysisPage;
 use crate::board::Drawn;
@@ -287,7 +288,7 @@ fn add_comment_button(palette: &Palette, cx: &Context<AnalysisPage>) -> impl Int
             |button| button.bg(palette.accented),
         )
         .on_click(cx.listener(|this, _, window, cx| this.focus_notes(window, cx)))
-        .child(icon("message-square-plus").size(px(14.)))
+        .child(icon("message-square-plus").size(icon_size::SMALL))
         .child("Add a comment")
         .child(div().flex_1())
         .child(

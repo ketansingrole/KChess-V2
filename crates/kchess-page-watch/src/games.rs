@@ -11,6 +11,7 @@ use kchess_contracts::types::{
 use kchess_domain::watch_chat::{self, WatchChat};
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_app::loading::Loading;
 use kchess_ui_app::log::ResultExt as _;
 use std::time::Instant;
@@ -611,9 +612,13 @@ impl WatchPage {
                 h_flex()
                     .id(("watch-following-game", index))
                     .test_support()
-                    .gap(space::S)
-                    .p(space::S)
-                    .child(icon("swords").size(px(16.)).text_color(palette.text_muted))
+                    .gap(px(8.))
+                    .p(px(8.))
+                    .child(
+                        icon("swords")
+                            .size(icon_size::MEDIUM)
+                            .text_color(palette.text_muted),
+                    )
                     .child(
                         v_flex()
                             .flex_1()
@@ -652,9 +657,13 @@ impl WatchPage {
             let watched = name.clone();
             rows.push(
                 h_flex()
-                    .gap(space::S)
-                    .p(space::S)
-                    .child(icon("swords").size(px(16.)).text_color(palette.text_muted))
+                    .gap(px(8.))
+                    .p(px(8.))
+                    .child(
+                        icon("swords")
+                            .size(icon_size::MEDIUM)
+                            .text_color(palette.text_muted),
+                    )
                     .child(
                         v_flex()
                             .flex_1()

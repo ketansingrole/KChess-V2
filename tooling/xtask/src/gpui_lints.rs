@@ -146,6 +146,15 @@ fn macro_exprs(mac: &syn::Macro) -> Vec<syn::Expr> {
         .unwrap_or_default()
 }
 
+fn is_icon(expr: &syn::Expr) -> bool {
+    match expr {
+        syn::Expr::Call(call) => matches!(&*call.func, syn::Expr::Path(path)
+            if path.path.segments.last().is_some_and(|last| last.ident == "icon" || last.ident.to_string().ends_with("_icon"))),
+        syn::Expr::Path(path) => path.path.is_ident("glyph"),
+        _ => false,
+    }
+}
+
 fn line(span: Span) -> usize {
     span.start().line
 }
@@ -292,6 +301,20 @@ impl<'ast> Visit<'ast> for Lints {
                 "raw_text_size",
                 "a text size written out drifts from the same role's size on other pages: use \
                  `theme::font` (BODY, SMALL, TITLE, HEADING…), or add a step to it",
+            );
+        }
+        if call.method == "size"
+            && is_icon(&call.receiver)
+            && let Some(syn::Expr::Call(size)) = call.args.first()
+            && let syn::Expr::Path(function) = &*size.func
+            && function.path.is_ident("px")
+            && matches!(size.args.first(), Some(syn::Expr::Lit(_)))
+        {
+            self.report(
+                call.method.span(),
+                "raw_icon_size",
+                "an icon's size written out drifts from the same role's icon on other pages: use \
+                 `theme::icon_size` (SMALL, MEDIUM, NAV…), or add a step to it",
             );
         }
         visit::visit_expr_method_call(self, call);
@@ -523,6 +546,21 @@ fn heading(size: Pixels) -> Div {
 }
 "#;
         assert_eq!(lints_of(text), [("raw_text_size", 4)]);
+    }
+
+    #[test]
+    fn an_icon_size_written_out_is_found() {
+        let text = r#"
+fn row(glyph: Icon, size: Pixels) -> Div {
+    div()
+        .child(icon("info").size(px(13.)))
+        .child(glyph.size(px(18.)))
+        .child(icon("info").size(icon_size::SMALL))
+        .child(div().size(px(10.)))
+        .child(icon("info").size(size))
+}
+"#;
+        assert_eq!(lints_of(text), [("raw_icon_size", 4), ("raw_icon_size", 5)]);
     }
 
     #[test]

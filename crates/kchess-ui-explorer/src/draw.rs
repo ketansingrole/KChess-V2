@@ -2,8 +2,9 @@
 //! boards, and the games from the position.
 
 use super::*;
-use kchess_ui::space;
+use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 /// What every tile of the moves' grid shares: the position, its games and the tiles' width.
 #[derive(Clone, Copy)]
@@ -57,9 +58,9 @@ pub fn result_bar(entry: &LookupMove, min_label: u64, palette: &Palette) -> impl
     let counts = results(entry);
     let percents = shares(counts);
     let looks = [
-        (rgb(0xf5f5f5), rgb(0x222222)),
-        (rgb(0x9e9e9e), rgb(0xffffff)),
-        (rgb(0x333333), rgb(0xeeeeee)),
+        (rgb(chess::WHITE_WINS), rgb(chess::WHITE_WINS_TEXT)),
+        (rgb(chess::DRAWS), rgb(chess::DRAWS_TEXT)),
+        (rgb(chess::BLACK_WINS), rgb(chess::BLACK_WINS_TEXT)),
     ];
     let first = counts.iter().position(|&part| part > 0);
     let last = counts.iter().rposition(|&part| part > 0);
@@ -684,7 +685,7 @@ impl PositionExplorer {
                     .tooltip(move |window, cx| {
                         Tooltip::new(about).max_w(px(280.)).build(window, cx)
                     })
-                    .child(icon("info").size(px(14.))),
+                    .child(icon("info").size(icon_size::SMALL)),
             )
     }
 

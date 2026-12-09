@@ -7,8 +7,9 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::icon;
-use kchess_ui::space;
+use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui::theme::{Palette, radii, tint};
 use kchess_ui::widgets::{self, KeyboardFocus as _, Pill, Pressable as _, Tone};
 use kchess_ui_audio::voice::control::BarSpec;
@@ -77,7 +78,7 @@ impl EditorPage {
                     .h(cell * 0.86)
                     .justify_center()
                     .rounded(radii::BOX)
-                    .bg(rgb(0xf0d9b5))
+                    .bg(rgb(chess::LIGHT_SQUARE))
                     .child(img(image).size(cell * 0.86)),
             )
             .into_any_element()
@@ -123,7 +124,7 @@ impl EditorPage {
                     gpui_kit::component::tooltip::Tooltip::new(label).build(window, cx)
                 })
                 .on_click(cx.listener(move |this, _, _, cx| this.choose_tool(tool, cx)))
-                .child(glyph.size(px(20.)))
+                .child(glyph.size(icon_size::LARGE))
         };
         let pieces = ROLES.map(|role| {
             self.render_spare_piece(Piece { color, role }, set, (across, cell), palette, cx)

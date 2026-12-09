@@ -1,6 +1,7 @@
 use super::*;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 pub(crate) struct ImportDialog {
     list_scroll: widgets::NestedScroll,
@@ -292,7 +293,7 @@ impl Render for ImportDialog {
                     .rounded(radii::BOX)
                     .bg(kchess_ui::theme::tint(palette.warning, 12.))
                     .text_size(font::BODY)
-                    .child(icon("triangle-alert").size(px(14.)))
+                    .child(icon("triangle-alert").size(icon_size::SMALL))
                     .child(format!(
                         "@{}: couldn't read who it follows. {}",
                         problem.account, problem.message

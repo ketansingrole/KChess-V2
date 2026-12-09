@@ -4,6 +4,7 @@
 //! read; it closes again without leaving the page, so it never takes you away from a game.
 
 use crate::theme::font;
+use crate::theme::icon_size;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::popover::Popover;
@@ -298,8 +299,8 @@ fn row(
         })
         .child(
             icon(glyph(&entry.link))
-                .size(px(16.))
-                .mt(space::XXS)
+                .size(icon_size::MEDIUM)
+                .mt(px(2.))
                 .flex_none()
                 .text_color(if entry.read {
                     palette.text_muted

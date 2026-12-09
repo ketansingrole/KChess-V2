@@ -4,6 +4,7 @@ use super::*;
 use kchess_contracts::types::FEATURED_CHANNEL;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 impl WatchPage {
     pub(super) fn channel_list(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
@@ -207,7 +208,7 @@ fn channel_row(
         })
         .child(
             channel_icon(&key)
-                .size(px(20.))
+                .size(icon_size::LARGE)
                 .flex_none()
                 .text_color(if chosen {
                     palette.primary

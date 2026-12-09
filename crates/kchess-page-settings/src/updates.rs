@@ -6,6 +6,7 @@ use gpui_kit::*;
 use kchess_contracts::types::Settings;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 use super::SettingsPage;
 use crate::log::ResultExt as _;
@@ -114,7 +115,7 @@ fn external_link(
 ) -> impl IntoElement {
     link(id, label, palette)
         .on_click(move |_, _, cx| cx.open_url(&url))
-        .child(icon("arrow-up-right").size(px(12.)))
+        .child(icon("arrow-up-right").size(icon_size::TINY))
         .test_support()
 }
 

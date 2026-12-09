@@ -12,6 +12,7 @@
 use kchess_hack as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 use kchess_ui::theme;
 use kchess_ui_app::{accounts, core, loading};
@@ -88,7 +89,7 @@ fn team_row(
         .cursor_pointer()
         .hover(|row| row.bg(palette.elevated))
         .on_click(move |_, window, cx| open(window, cx))
-        .child(icon("people-team").size(px(20.)).flex_none())
+        .child(icon("people-team").size(icon_size::LARGE).flex_none())
         .child(
             div()
                 .flex_1()

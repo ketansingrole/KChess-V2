@@ -8,6 +8,7 @@ use gpui_kit::*;
 use kchess_contracts::types::RunSummary;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, column_width, side_padding};
 
 use crate::theme::{Palette, radii, tint};
@@ -125,7 +126,7 @@ pub(crate) fn card(
                 .p(space::S)
                 .rounded(radii::BOX)
                 .bg(palette.accented)
-                .child(glyph.size(px(24.)).text_color(palette.toned)),
+                .child(glyph.size(icon_size::XL).text_color(palette.toned)),
         )
         .child(
             v_flex()

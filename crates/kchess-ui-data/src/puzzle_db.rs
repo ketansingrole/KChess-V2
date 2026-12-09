@@ -9,6 +9,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_app::log::ResultExt as _;
 
 use crate::core::{AppCore, ClientEvent, CoreEvent};
@@ -356,7 +357,7 @@ fn installed(handle: &Entity<PuzzleDb>, line: String, palette: &Palette) -> AnyE
                 .text_size(font::LARGE)
                 .child(
                     icon("circle-check")
-                        .size(px(16.))
+                        .size(icon_size::MEDIUM)
                         .text_color(palette.success),
                 )
                 .child(line),

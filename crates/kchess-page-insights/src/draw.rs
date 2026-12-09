@@ -94,7 +94,7 @@ fn no_games(palette: &Palette) -> AnyElement {
             widgets::empty_state(
                 icon("chart-pie"),
                 "No saved online games to explore",
-                None,
+                Some("The openings, results and ratings of your online games".into()),
                 palette,
             )
             .child(

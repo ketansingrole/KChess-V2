@@ -3,6 +3,7 @@
 use super::*;
 use crate::space;
 use crate::theme::font;
+use crate::theme::icon_size;
 
 /// The panel beside a board.
 pub fn side_panel(palette: &Palette) -> Div {
@@ -67,7 +68,7 @@ pub fn trailing_icon(button: Button, label: &'static str, glyph: &'static str) -
         h_flex()
             .gap(space::S_NUDGE)
             .child(label)
-            .child(icon(glyph).size(px(14.))),
+            .child(icon(glyph).size(icon_size::SMALL)),
     )
 }
 
@@ -353,8 +354,8 @@ pub fn empty_state(
 ) -> Div {
     v_flex()
         .items_center()
-        .gap(space::S)
-        .child(glyph.size(px(24.)).text_color(palette.text_muted))
+        .gap(px(8.))
+        .child(glyph.size(icon_size::XL).text_color(palette.text_muted))
         .child(
             div()
                 .text_size(font::TITLE)

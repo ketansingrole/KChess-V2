@@ -834,7 +834,13 @@ impl StudiesPage {
 /// No studies yet: make one, or import a PGN.
 fn no_studies(palette: &Palette) -> impl IntoElement + use<> {
     widgets::card(palette).child(
-        widgets::empty_state(icon("library-big"), "No studies yet", None, palette).child(
+        widgets::empty_state(
+            icon("library-big"),
+            "No studies yet",
+            Some("Chapters of positions, lines and notes".into()),
+            palette,
+        )
+        .child(
             h_flex()
                 .justify_center()
                 .gap(space::S)

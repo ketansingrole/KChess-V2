@@ -6,6 +6,7 @@ use super::*;
 use crate::prefs::ViewPreference;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_nav::link::{Link, follow};
 
 impl AnalysisPage {
@@ -56,7 +57,7 @@ impl AnalysisPage {
                         );
                         window.refresh();
                     })
-                    .child(glyph.size(px(16.)))
+                    .child(glyph.size(icon_size::MEDIUM))
                     .child(label)
             }))
     }
@@ -64,11 +65,14 @@ impl AnalysisPage {
     fn render_moves(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         if self.root.children.is_empty() {
             return div()
-                .p(space::L)
-                .text_size(font::BODY)
-                .text_center()
-                .text_color(palette.text_muted)
-                .child("Make a move on the board, or import a game")
+                .px(px(16.))
+                .py(px(32.))
+                .child(widgets::empty_state(
+                    icon("list-tree"),
+                    "No moves yet",
+                    Some("Make a move on the board, or import a game".into()),
+                    palette,
+                ))
                 .into_any_element();
         }
         let view = TreeView {
@@ -477,20 +481,19 @@ impl AnalysisPage {
         palette: &Palette,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let note = |text: &'static str| {
-            div()
-                .px(space::S)
-                .py(space::XXL)
-                .text_size(font::BODY)
-                .text_center()
-                .text_color(palette.text_muted)
-                .child(text)
-                .into_any_element()
-        };
         let body = if let Some(pause) = pause {
             paused_note(pause, palette)
         } else if self.root.children.is_empty() {
-            note("Make some moves or import a game to review it")
+            div()
+                .px(px(16.))
+                .py(px(32.))
+                .child(widgets::empty_state(
+                    icon("chart-line"),
+                    "Nothing to review yet",
+                    Some("Make some moves or import a game to review it".into()),
+                    palette,
+                ))
+                .into_any_element()
         } else {
             self.render_review(cx, palette)
         };
