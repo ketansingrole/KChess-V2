@@ -2085,6 +2085,25 @@
     }
   },
   {
+    "method": "gameDbRestoreDeleted",
+    "args": [
+      "tata-2451e8"
+    ],
+    "answer": {
+      "database": {
+        "id": "tata-2451e8",
+        "name": "Tata Steel",
+        "source": "imported",
+        "games": 4,
+        "bytes": 196608,
+        "updatedAt": 1796221349653,
+        "indexDepth": 40
+      },
+      "added": 1,
+      "skipped": 0
+    }
+  },
+  {
     "method": "gameDbStatus",
     "args": [],
     "answer": {
