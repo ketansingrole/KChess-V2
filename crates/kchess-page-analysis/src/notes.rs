@@ -11,6 +11,7 @@ use gpui_kit::*;
 use kchess_domain::training::clock::format_clock;
 
 use super::AnalysisPage;
+use crate::board::Drawn;
 use kchess_domain::trainer::analysis_tree;
 use kchess_ui::icon;
 
@@ -94,6 +95,24 @@ impl AnalysisPage {
         let path = self.path.clone();
         self.root.node_at_mut(&path).comments = (!next.is_empty()).then(|| vec![next]);
         self.typing_comment = Some(path);
+        self.changed(cx);
+    }
+
+    pub(super) fn drawn_on_node(&self) -> Vec<Drawn> {
+        analysis_tree::comment_shapes(self.node().comments.as_deref().unwrap_or_default())
+            .iter()
+            .filter_map(Drawn::of_shape)
+            .collect()
+    }
+
+    pub(super) fn save_drawn(&mut self, drawn: &[Drawn], cx: &mut Context<Self>) {
+        if drawn == self.drawn_on_node() {
+            return;
+        }
+        let shapes: Vec<_> = drawn.iter().map(Drawn::shape).collect();
+        let next = analysis_tree::with_comment_shapes(&self.raw_comment(), &shapes);
+        let path = self.path.clone();
+        self.root.node_at_mut(&path).comments = (!next.is_empty()).then(|| vec![next]);
         self.changed(cx);
     }
 

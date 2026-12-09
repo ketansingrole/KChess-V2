@@ -14,7 +14,7 @@ pub(crate) mod size;
 mod state;
 mod view;
 
-use input::Drawn;
+pub use input::Drawn;
 use paint::{Frame, check_rings, paint_frame};
 pub use previews::Previews;
 pub use state::*;
@@ -310,6 +310,11 @@ impl ChessBoard {
         &self.state
     }
 
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn drawn_shapes(&self) -> &[Drawn] {
+        &self.drawn
+    }
+
     /// Show another position (after a move, a takeback, a new game). The same state again
     /// changes nothing, so a page drawn again before it has the player's move leaves the move
     /// on the board.
@@ -326,6 +331,9 @@ impl ChessBoard {
                 && state.premove == self.given.premove
         });
         self.given = state.clone();
+        if let Some(drawn) = &state.drawn {
+            self.drawn.clone_from(drawn);
+        }
         if let Some((from, to)) = kept {
             self.state = state;
             self.moved(from, to);

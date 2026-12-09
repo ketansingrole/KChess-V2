@@ -90,6 +90,7 @@ pub(crate) fn run_live_action(action: LiveAction, window: &mut Window, cx: &mut 
     }
     let name = match action {
         LiveAction::Resign => return ask_resign(window, cx),
+        LiveAction::OfferDraw => return ask_draw(window, cx),
         LiveAction::Analyse => return analyse(window, cx),
         LiveAction::Rematch => return online.update(cx, |online, cx| online.rematch(cx)),
         LiveAction::NewOpponent => {
@@ -105,7 +106,6 @@ pub(crate) fn run_live_action(action: LiveAction, window: &mut Window, cx: &mut 
         }
         LiveAction::Berserk => OnlineAction::Berserk,
         LiveAction::Takeback => OnlineAction::Takeback,
-        LiveAction::OfferDraw => OnlineAction::OfferDraw,
         LiveAction::AddTime => OnlineAction::AddTime,
         LiveAction::Abort => OnlineAction::Abort,
     };
@@ -130,6 +130,21 @@ fn ask_resign(window: &mut Window, cx: &mut App) {
         |_, cx| {
             crate::state::handle(cx)
                 .update(cx, |online, cx| online.action(OnlineAction::Resign, cx));
+        },
+    );
+}
+
+fn ask_draw(window: &mut Window, cx: &mut App) {
+    crate::widgets::confirm(
+        window,
+        cx,
+        gpui_kit::component::button::ButtonVariant::Primary,
+        "Offer a draw?",
+        "Your opponent can accept or decline it",
+        ("Offer draw", "Cancel"),
+        |_, cx| {
+            crate::state::handle(cx)
+                .update(cx, |online, cx| online.action(OnlineAction::OfferDraw, cx));
         },
     );
 }
@@ -311,7 +326,7 @@ fn live_row(online: &OnlineState, live: &[LiveAction]) -> Div {
                 .icon(icon("handshake"))
                 .label("Offer draw")
                 .disabled(!live.contains(&LiveAction::OfferDraw))
-                .on_click(action(OnlineAction::OfferDraw)),
+                .on_click(|_, window, cx| ask_draw(window, cx)),
         )
         .when(live.contains(&LiveAction::AddTime), |row| {
             row.child(

@@ -32,6 +32,7 @@ impl ChessBoard {
         // A press with nothing selected clears the drawings (`eraseOnMovablePieceClick`).
         if self.selected.is_none() && !self.drawn.is_empty() {
             self.drawn.clear();
+            self.drew(cx);
         }
         cx.emit(BoardEvent::Select(square));
         match self.decide(square) {

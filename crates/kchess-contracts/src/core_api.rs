@@ -1153,6 +1153,10 @@ core_api! {
             games: Option<GameDbGameIds>,
             search: Option<GameDbQuery>
         ) -> u64;
+        #[writes(GameDb)]
+        GameDbRestoreDeleted = "gameDbRestoreDeleted" fn game_db_restore_deleted(
+            database: DatabaseId
+        ) -> GameDbImported;
         /// Copies the games `games` lists, or that `search` finds, from `database` into the
         /// database `into`, or a new one named `name`, as an import adds them.
         #[writes(GameDb)]

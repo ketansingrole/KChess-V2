@@ -216,3 +216,41 @@ fn promote_variation_moves_a_line_up_one_level(cx: &mut gpui_kit::TestAppContext
         board.pgn()
     );
 }
+
+#[gpui_kit::test]
+fn drawings_belong_to_the_move_they_are_drawn_on(cx: &mut gpui_kit::TestAppContext) {
+    use crate::board::{BoardEvent, Drawn};
+    use shakmaty::Square;
+    let mut board = open(cx);
+    board.load("1. e4 { Centre [%cal Gg1f3] } e5 *");
+    let shown = |board: &mut Board| {
+        board.read_with(|page, cx| {
+            page.board
+                .read(cx)
+                .drawn_shapes()
+                .iter()
+                .map(|d| (d.from, d.to, d.brush))
+                .collect::<Vec<_>>()
+        })
+    };
+    board.act(|page, cx| page.go_to(&path(&["e2e4"]), cx));
+    assert_eq!(shown(&mut board), [(Square::G1, Square::F3, "green")]);
+    board.act(|page, cx| {
+        let circle = Drawn {
+            from: Square::D5,
+            to: Square::D5,
+            brush: "red",
+        };
+        page.board
+            .update(cx, |_, cx| cx.emit(BoardEvent::Drew(vec![circle])));
+    });
+    assert!(
+        board.pgn().contains("{ Centre [%csl Rd5] }"),
+        "{}",
+        board.pgn()
+    );
+    board.act(|page, cx| page.go_to(&path(&["e2e4", "e7e5"]), cx));
+    assert_eq!(shown(&mut board), []);
+    board.act(|page, cx| page.go_to(&path(&["e2e4"]), cx));
+    assert_eq!(shown(&mut board), [(Square::D5, Square::D5, "red")]);
+}

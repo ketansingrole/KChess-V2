@@ -10,4 +10,5 @@ mod pointer;
 
 use super::*;
 
-pub(super) use drawing::{Drawing, Drawn};
+pub(super) use drawing::Drawing;
+pub use drawing::Drawn;

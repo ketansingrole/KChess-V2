@@ -173,6 +173,7 @@ pub struct BoardState {
     /// The board's corners, which its corner squares take too: `radii::BOARD`, or those of the
     /// box it sits flush in (a card's picture, `widgets::card_picture_corners`).
     pub corners: Corners<Pixels>,
+    pub drawn: Option<Vec<super::Drawn>>,
 }
 
 impl BoardState {
@@ -242,6 +243,7 @@ impl BoardState {
             pockets: position.pockets().copied(),
             drops,
             corners: Corners::all(radii::BOARD),
+            drawn: None,
         }
     }
 }
@@ -339,6 +341,7 @@ pub enum BoardEvent {
     Select(Square),
     /// The editor's pieces changed: their placement (a FEN's first field).
     Edited(String),
+    Drew(Vec<super::Drawn>),
 }
 
 #[cfg(test)]
