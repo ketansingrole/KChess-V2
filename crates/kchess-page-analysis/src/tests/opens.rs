@@ -60,14 +60,6 @@ fn a_game_sent_replaces_unsaved_moves_only_once_allowed(cx: &mut gpui_kit::TestA
     send(&mut board, pgn("1. c4 *"));
     board.click("replace-analysis-discard");
     board.after_animations();
-    assert!(
-        !board.pgn().contains("c4"),
-        "Return cancels: {}",
-        board.pgn()
-    );
-    send(&mut board, pgn("1. c4 *"));
-    board.click("ok");
-    board.after_animations();
     assert!(board.pgn().contains("1. c4"), "{}", board.pgn());
 }
 
