@@ -469,6 +469,14 @@ fn a_live_games_buttons_act_on_it(cx: &mut gpui_kit::TestAppContext) {
         ]
     );
     page.click("online-draw");
+    assert!(page.in_window(|window, cx| window.has_active_dialog(cx)));
+    assert_eq!(
+        sent::<calls::OnlineAction>(&page.script).len(),
+        1,
+        "nothing is offered before it is confirmed"
+    );
+    page.press("enter");
+    page.wait(std::time::Duration::from_secs(1));
     assert_eq!(
         sent::<calls::OnlineAction>(&page.script).len(),
         2,
@@ -518,6 +526,10 @@ fn quick_picks_actions_follow_the_game(cx: &mut gpui_kit::TestAppContext) {
     act(&mut page, LiveAction::Flip);
     assert!(online(&mut page, |online| online.flipped));
     act(&mut page, LiveAction::OfferDraw);
+    assert!(page.in_window(|window, cx| window.has_active_dialog(cx)));
+    assert_eq!(page.script.count::<calls::OnlineAction>(), 0);
+    page.press("enter");
+    page.wait(std::time::Duration::from_secs(1));
     act(&mut page, LiveAction::Rematch);
     assert_eq!(page.script.count::<calls::OnlineAction>(), 1);
     assert_eq!(

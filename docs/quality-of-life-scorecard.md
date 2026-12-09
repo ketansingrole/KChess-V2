@@ -46,12 +46,11 @@ Largest gain first in each row.
 
 ### Board interaction (9)
 
-- Arrows drawn on one position stay when the analysis board steps to another; a study's
-  `[%cal]`/`[%csl]` drawings are kept in comments but never drawn, and your own are not saved
-  with the move.
 - Move confirmation is offered for correspondence only (Lichess: never, correspondence,
   always).
-- Done: Coordinates can name every square, as Lichess's "on every square" does.
+- Done: Coordinates can name every square, as Lichess's "on every square" does; arrows and
+  circles drawn in analysis belong to their move, are saved in its comment as `[%cal]`/`[%csl]`,
+  and a study's drawings are drawn.
 
 ### Moves and navigation (9.5)
 
@@ -68,9 +67,8 @@ Largest gain first in each row.
 
 ### Undo and recovery (9)
 
-- Online: Offer draw goes at once, with no second click as on Lichess.
 - Deleting games from a database asks first but has no Undo, unlike History.
-- Done: a takeback against the computer or over the board is redone with ⇧⌘Z or Redo; Clear
+- Done: Online's Offer draw asks first, as Resign does; a takeback against the computer or over the board is redone with ⇧⌘Z or Redo; Clear
   all notifications asks first.
 
 ### Remembering where you were (9.5)
@@ -107,3 +105,4 @@ Largest gain first in each row.
 | --- | --- |
 | #953: game sounds key, View, Go and Help menus, ⌘1…⌘9, Puzzles and review keys, redo, the page left, Online's Copy PGN, tooltips, a database's empty and failed states | Keyboard coverage, Moves and navigation, Undo and recovery, Remembering where you were, Discoverability, Feedback and status |
 | History's tab kept, Quick Pick's window commands, High contrast, Reduce motion, Puzzles' Copy FEN, the move list's menu, Settings' category and the Database's filters kept | Remembering where you were, Discoverability, Accessibility and comfort, Moves and navigation, Feedback and status |
+| Coordinates on every square, drawings saved per move, Offer draw asks first | Board interaction, Undo and recovery |
