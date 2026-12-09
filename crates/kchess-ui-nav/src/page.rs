@@ -580,6 +580,14 @@ impl Pages {
         }
     }
 
+    pub fn holds_focus(&self, window: &Window, cx: &App) -> bool {
+        self.shown.focus(cx).contains_focused(window, cx)
+    }
+
+    pub fn focus_shown(&self, window: &mut Window, cx: &mut App) {
+        window.focus(&self.shown.focus(cx), cx);
+    }
+
     /// Make the page now, without showing it.
     pub fn prepare(&mut self, page: Page, window: &mut Window, cx: &mut App) {
         self.made(page, window, cx);

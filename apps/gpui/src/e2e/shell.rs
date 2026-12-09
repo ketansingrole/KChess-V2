@@ -307,16 +307,15 @@ fn tooltips_show_the_keys(cx: &mut gpui_kit::TestAppContext) {
     }
 }
 
-/// macOS's own window keys (Hide, Hide Others, Minimize, Full Screen) are bound on macOS alone,
+/// macOS's own window keys (Hide, Hide Others, Minimize) are bound on macOS alone; Full Screen everywhere,
 /// and only macOS answers Hide and Hide Others: elsewhere `cmd` is the Windows or Super key, and
 /// Win+Alt+H once reached GPUI's Windows Hide Others, which panics.
 #[gpui_kit::test]
 fn the_macos_window_keys_are_only_on_macos(cx: &mut gpui_kit::TestAppContext) {
     use crate::menu::{Hide, HideOthers, Minimize, ShowAll, ToggleFullScreen};
     let mut app = Harness::start(cx);
-    let (bound, answered) = app.with_window(|window, cx| {
-        let actions: [&dyn gpui_kit::Action; 4] =
-            [&Hide, &HideOthers, &Minimize, &ToggleFullScreen];
+    let (bound, answered, full_screen) = app.with_window(|window, cx| {
+        let actions: [&dyn gpui_kit::Action; 3] = [&Hide, &HideOthers, &Minimize];
         let bound = actions.map(|action| {
             window
                 .highest_precedence_binding_for_action(action)
@@ -324,10 +323,14 @@ fn the_macos_window_keys_are_only_on_macos(cx: &mut gpui_kit::TestAppContext) {
         });
         let answered = [&Hide as &dyn gpui_kit::Action, &HideOthers, &ShowAll]
             .map(|action| window.is_action_available(action, cx));
-        (bound, answered)
+        let full_screen = window
+            .highest_precedence_binding_for_action(&ToggleFullScreen)
+            .is_some();
+        (bound, answered, full_screen)
     });
     let macos = cfg!(target_os = "macos");
-    assert_eq!(bound, [macos; 4]);
+    assert_eq!(bound, [macos; 3]);
+    assert!(full_screen);
     assert_eq!(answered, [macos; 3]);
 }
 
@@ -699,4 +702,64 @@ fn the_sidebar_toggle_lines_up_with_the_navigation_icons(cx: &mut gpui_kit::Test
             "open: {open}: the toggle's centre is at {toggle:?}, the icons' at {icon:?}"
         );
     }
+}
+
+#[gpui_kit::test]
+fn the_close_key_closes_settings_not_the_window(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.open("Puzzles");
+    app.press("secondary-,");
+    app.find(super::SETTINGS_SHOWN);
+    app.press("secondary-w");
+    app.wait_gone(super::SETTINGS_SHOWN);
+    let shown = app.cx.update(|cx| crate::shell::current_page(cx));
+    assert_eq!(shown, Some(crate::pages::Page::Puzzles));
+    assert_eq!(app.cx.update(|cx| cx.windows().len()), 1);
+}
+
+#[gpui_kit::test]
+fn the_menus_follow_the_window(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.open("Puzzles");
+    let state = |app: &mut Harness| app.cx.update(|cx| crate::menu::menu_state(cx));
+    assert_eq!(state(&mut app).page, Some(crate::pages::Page::Puzzles));
+    assert!(state(&mut app).sidebar_shown);
+    assert!(state(&mut app).can_go_back);
+    app.press(if cfg!(target_os = "macos") {
+        "ctrl-cmd-s"
+    } else {
+        "ctrl-b"
+    });
+    assert!(!state(&mut app).sidebar_shown);
+}
+
+#[gpui_kit::test]
+fn the_menu_button_lists_the_menus(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    if !crate::primary_menu::SHOWN {
+        assert!(!app.shows("primary-menu"));
+        return;
+    }
+    app.press("f10");
+    app.wait_for("the menus listed", |window, _| {
+        window.try_find_by_label("Help").is_some() && window.try_find_by_label("Edit").is_some()
+    });
+    app.press("escape");
+    app.wait_for("the menus closed", |window, _| {
+        window.try_find_by_label("Help").is_none()
+    });
+}
+
+#[gpui_kit::test]
+fn f6_moves_between_the_sidebar_and_the_page(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.open("Puzzles");
+    let page_has_keys = |app: &mut Harness| {
+        app.with_window(|window, cx| crate::shell::page_holds_focus(window, cx))
+    };
+    assert!(page_has_keys(&mut app));
+    app.press("f6");
+    assert!(!page_has_keys(&mut app));
+    app.press("f6");
+    assert!(page_has_keys(&mut app));
 }

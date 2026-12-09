@@ -40,6 +40,7 @@ mod menu;
 mod notifications;
 mod pages;
 mod palette;
+mod primary_menu;
 mod profile;
 mod setting_notice;
 mod shell;

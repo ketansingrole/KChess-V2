@@ -5,6 +5,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
 use crate::theme::Palette;
+use kchess_ui::keys::keystroke;
 
 pub(crate) use kchess_ui_nav::page::PageKey;
 
@@ -19,6 +20,7 @@ fn rows<A>(keys: &[PageKey<A>]) -> impl Iterator<Item = (&'static str, String)> 
 pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>)> {
     use crate::menu::{self, *};
     use gpui_kit::component::input::{Copy, Paste, Redo, Undo};
+
     let keys = |action: &dyn Action| menu::keys(action, cx).unwrap_or_default();
     vec![
         (
@@ -39,14 +41,10 @@ pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>
                 ),
                 ("Show / hide the sidebar", keys(&ToggleSidebar)),
                 ("Notifications", keys(&ShowNotifications)),
-                ("Back to the list", "Esc".to_string()),
+                ("Back to the list", keystroke("escape")),
                 (
                     "Zoom in / out",
-                    format!(
-                        "{} {}",
-                        keys(&ZoomIn),
-                        menu::key_alone(&ZoomOut, cx).unwrap_or_default()
-                    ),
+                    format!("{} {}", keys(&ZoomIn), keys(&ZoomOut)),
                 ),
                 ("Actual size", keys(&ActualSize)),
                 (
@@ -63,7 +61,7 @@ pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>
                 ("Flip board", keys(&FlipBoard)),
                 (
                     "After Tab to the board: move, pick up or put down, let go",
-                    "← ↑ → ↓ Enter Esc".to_string(),
+                    format!("← ↑ → ↓ {} {}", keystroke("enter"), keystroke("escape")),
                 ),
                 (
                     "Take back, against the computer or over the board",
@@ -81,28 +79,31 @@ pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>
         ),
         (
             "Analysis board",
-            std::iter::once(("Into / out of a variation", "⇧ → ⇧ ←".to_string()))
-                .chain(rows(crate::pages::analysis::KEYS))
-                .collect(),
+            std::iter::once((
+                "Into / out of a variation",
+                format!("{} {}", keystroke("shift-right"), keystroke("shift-left")),
+            ))
+            .chain(rows(crate::pages::analysis::KEYS))
+            .collect(),
         ),
         (
             "Lichess games",
             vec![(
                 "Confirm / cancel a correspondence move",
-                "Enter Esc".to_string(),
+                format!("{} {}", keystroke("enter"), keystroke("escape")),
             )],
         ),
         (
             "Puzzles",
             rows(crate::pages::puzzles::KEYS)
                 .chain([
-                    ("Next puzzle, once one is over", "Enter".to_string()),
+                    ("Next puzzle, once one is over", keystroke("enter")),
                     (
                         "Storm, Streak or Rush again, once a run is over",
-                        "Enter".to_string(),
+                        keystroke("enter"),
                     ),
-                    ("Next due mistake, once one is solved", "Enter".to_string()),
-                    ("Next lesson step, once one is done", "Enter".to_string()),
+                    ("Next due mistake, once one is solved", keystroke("enter")),
+                    ("Next lesson step, once one is done", keystroke("enter")),
                 ])
                 .collect(),
         ),
@@ -122,9 +123,12 @@ fn editor_keys() -> (&'static str, Vec<(&'static str, String)>) {
                 "White's king, queen, rook, bishop, knight or pawn",
                 "K Q R B N P".to_string(),
             ),
-            ("Black's", "⇧K … ⇧P".to_string()),
+            (
+                "Black's",
+                format!("{} … {}", keystroke("shift-k"), keystroke("shift-p")),
+            ),
             ("Eraser", "X".to_string()),
-            ("Pointer", "Esc".to_string()),
+            ("Pointer", keystroke("escape")),
         ],
     )
 }
@@ -189,15 +193,16 @@ mod tests {
                 .map(|(_, keys)| keys.as_str())
         };
         if cfg!(target_os = "macos") {
-            assert_eq!(row("Run a command"), Some("⇧ ⌘ P"));
-            assert_eq!(row("Zoom in / out"), Some("⌘ + −"));
-            assert_eq!(row("Keyboard shortcuts"), Some("⌘ / ?"));
-            assert_eq!(row("Show / hide the sidebar"), Some("⌃ ⌘ S"));
-            assert_eq!(row("Back"), Some("⌘ ["));
+            assert_eq!(row("Run a command"), Some("⇧⌘P"));
+            assert_eq!(row("Zoom in / out"), Some("⌘+ ⌘−"));
+            assert_eq!(row("Keyboard shortcuts"), Some("⌘/ ⌘? ?"));
+            assert_eq!(row("Show / hide the sidebar"), Some("⌃⌘S"));
+            assert_eq!(row("Back"), Some("⌘["));
         } else {
-            assert_eq!(row("Run a command"), Some("Ctrl ⇧ P"));
-            assert_eq!(row("Zoom in / out"), Some("Ctrl + −"));
-            assert_eq!(row("Back"), Some("Alt ←"));
+            assert_eq!(row("Run a command"), Some("Ctrl+Shift+P"));
+            assert_eq!(row("Zoom in / out"), Some("Ctrl+Plus Ctrl+Minus"));
+            assert_eq!(row("Keyboard shortcuts"), Some("Ctrl+/ Ctrl+? F1 ?"));
+            assert_eq!(row("Back"), Some("Alt+←"));
         }
         let mut seen = std::collections::HashSet::new();
         for (heading, rows) in groups {

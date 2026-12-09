@@ -51,9 +51,9 @@ fn sidebar_width(open: bool) -> Pixels {
 }
 
 /// The sidebar toggle's left edge: 84px on macOS at any interface size, clear of the traffic
-/// lights, else on the column of the navigation's icons below it.
+/// lights, else (and in full screen, which hides them) on the column of the navigation's icons.
 fn toggle_left(window: &Window) -> Pixels {
-    if cfg!(target_os = "macos") {
+    if cfg!(target_os = "macos") && !window.is_fullscreen() {
         px(84. / window.zoom())
     } else {
         SIDEBAR_INSET + NAV_INSET + NAV_ICON / 2. - TOGGLE_SIDE / 2.
@@ -102,6 +102,7 @@ fn page_style() -> StyleRefinement {
 #[derive(PartialEq)]
 struct TopbarInputs {
     sidebar_open: bool,
+    full_screen: bool,
     online: bool,
     working: bool,
     update: crate::updates::view::ButtonInputs,
@@ -111,6 +112,7 @@ impl TopbarInputs {
     fn of(workspace: &Workspace, cx: &App) -> TopbarInputs {
         TopbarInputs {
             sidebar_open: workspace.shown(),
+            full_screen: workspace.full_screen,
             online: crate::network::online(cx),
             working: working(cx),
             update: crate::updates::view::ButtonInputs::of(cx),
@@ -211,6 +213,39 @@ pub(crate) fn toggle_sidebar(_: &mut Window, cx: &mut App) {
     if let Some(workspace) = workspace(cx) {
         workspace.update(cx, |workspace, cx| workspace.toggle_sidebar(false, cx));
     }
+}
+
+pub(crate) fn close_settings(window: &mut Window, cx: &mut App) -> bool {
+    let Some(workspace) = workspace(cx) else {
+        return false;
+    };
+    workspace.update(cx, |workspace, cx| {
+        if workspace.pages.current() != Page::Settings {
+            return false;
+        }
+        workspace.choose(workspace.back, window, cx);
+        true
+    })
+}
+
+#[cfg(test)]
+pub(crate) fn page_holds_focus(window: &Window, cx: &App) -> bool {
+    workspace(cx).is_some_and(|workspace| workspace.read(cx).pages.holds_focus(window, cx))
+}
+
+pub(crate) fn focus_other_pane(window: &mut Window, cx: &mut App) {
+    let Some(workspace) = workspace(cx) else {
+        return;
+    };
+    workspace.update(cx, |workspace, cx| {
+        let zen = crate::settings::frontend(cx).zen_mode && workspace.pages.zen(cx);
+        if zen || !workspace.pages.holds_focus(window, cx) {
+            workspace.pages.focus_shown(window, cx);
+        } else {
+            window.focus(&workspace.sidebar_pane, cx);
+            window.focus_next(cx);
+        }
+    });
 }
 
 /// Start every page afresh at Home (after signing out), so
@@ -382,11 +417,13 @@ pub(crate) struct Workspace {
     sidebar: Entity<Part<Workspace>>,
     /// The sidebar's list of pages, scrolled in a short window.
     sidebar_scroll: ScrollHandle,
+    sidebar_pane: FocusHandle,
     /// Settings' categories beside them in its dialog.
     sections: settings_dialog::Sections,
     topbar: Entity<Part<Workspace>>,
     /// The notification centre's bell, at the top bar's right end.
     bell: Entity<crate::notifications::centre::Bell>,
+    primary_menu: Option<Entity<crate::primary_menu::PrimaryMenu>>,
     /// The sidebar toggle over the top bar (`render_sidebar_toggle`).
     toggle: Entity<Part<Workspace>>,
     history: crate::swipe::History<Page>,
@@ -402,6 +439,7 @@ pub(crate) struct Workspace {
     back: Page,
     /// The window's title as last set (`window_title`).
     title: String,
+    full_screen: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -482,12 +520,13 @@ impl Workspace {
                 crate::dock_icon::apply(cx);
             }),
             // The window focused last raises system notifications (`docs/shared-core.md`).
-            cx.observe_window_activation(window, |_, window, cx| {
+            cx.observe_window_activation(window, |this, window, cx| {
                 cx.global::<crate::core::AppCore>()
                     .bridge
                     .focus(window.is_window_active());
                 if window.is_window_active() {
                     crate::motion::refresh(cx);
+                    this.follow_in_menus(window, cx);
                 }
             }),
             cx.subscribe_in(settings, window, |_, _, _: &SettingsChanged, window, cx| {
@@ -515,6 +554,11 @@ impl Workspace {
                     crate::interface_zoom::apply(window, cx);
                 }
                 this.fit_window(window, cx);
+                if this.full_screen != window.is_fullscreen() {
+                    this.full_screen = window.is_fullscreen();
+                    cx.notify();
+                }
+                this.follow_in_menus(window, cx);
             }),
             // A new interface size changes how wide the window is in the app's pixels.
             cx.observe_global_in::<crate::prefs::Preferences>(window, |this, window, cx| {
@@ -547,6 +591,7 @@ impl Workspace {
                 cx,
             ),
             sidebar_scroll: ScrollHandle::new(),
+            sidebar_pane: cx.focus_handle(),
             sections: settings_dialog::Sections::default(),
             topbar: Part::keyed(
                 |this, window, cx| this.render_topbar(window, cx).into_any_element(),
@@ -554,6 +599,8 @@ impl Workspace {
                 cx,
             ),
             bell: cx.new(crate::notifications::centre::Bell::new),
+            primary_menu: crate::primary_menu::SHOWN
+                .then(|| cx.new(crate::primary_menu::PrimaryMenu::new)),
             toggle: Part::keyed(
                 |this, _, cx| this.render_sidebar_toggle(cx).into_any_element(),
                 |this, _| this.shown(),
@@ -568,6 +615,7 @@ impl Workspace {
             pages: Pages::new(window, cx),
             back: Page::Dashboard,
             title: crate::profile::APP_NAME.to_string(),
+            full_screen: window.is_fullscreen(),
             _subscriptions: subscriptions,
         };
         workspace.fit_window(window, cx);
@@ -811,15 +859,10 @@ impl Workspace {
                 px(20.)
             })
             .gap(px(8.))
-            .child(
-                h_flex()
-                    .flex_1()
-                    .flex_basis(px(0.))
-                    .min_w(px(40.))
-                    .when(cfg!(target_os = "macos") && !self.shown(), |left| {
-                        left.child(div().flex_none().w(spacer))
-                    }),
-            )
+            .child(h_flex().flex_1().flex_basis(px(0.)).min_w(px(40.)).when(
+                cfg!(target_os = "macos") && !self.shown() && !self.full_screen,
+                |left| left.child(div().flex_none().w(spacer)),
+            ))
             .child(
                 over_title_bar(self.palette.clone())
                     .flex_basis(px(600.))
@@ -867,6 +910,33 @@ impl Workspace {
                 )
             })
             .child(self.bell.clone())
+            .children(self.primary_menu.clone())
+    }
+
+    fn menu_state(&self, window: &Window, cx: &App) -> crate::menu::MenuState {
+        let page = self.pages.current_handle();
+        let can_go = |direction| self.can_step(direction, cx) || self.history.can_go(direction);
+        crate::menu::MenuState {
+            sidebar_shown: self.shown(),
+            full_screen: window.is_fullscreen(),
+            zen: crate::settings::frontend(cx).zen_mode,
+            zen_applies: self.pages.zen_key(cx),
+            sound: crate::settings::frontend(cx).sound_enabled,
+            can_flip: page.is_some_and(|page| page.has_role(ActionRole::Flip, cx)),
+            can_go_back: can_go(-1),
+            can_go_forward: can_go(1),
+            page: Some(self.pages.current()),
+        }
+    }
+
+    fn follow_in_menus(&self, window: &Window, cx: &mut Context<Self>) {
+        if !window.is_window_active() && cx.active_window().is_some() {
+            return;
+        }
+        let state = self.menu_state(window, cx);
+        if crate::menu::menu_state(cx) != state {
+            cx.defer(move |cx| crate::menu::follow(state, cx));
+        }
     }
 }
 
@@ -877,6 +947,7 @@ fn working(cx: &App) -> bool {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.follow_in_menus(window, cx);
         // Zen mode on a game page leaves the board and its panel.
         let zen = crate::settings::frontend(cx).zen_mode && self.pages.zen(cx);
         h_flex()

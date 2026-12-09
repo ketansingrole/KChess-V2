@@ -111,9 +111,9 @@ fn quick_pick_shows_the_copy_and_new_keys(cx: &mut gpui_kit::TestAppContext) {
             .map(|(_, keys)| keys.as_str())
     };
     let (copy, new) = if cfg!(target_os = "macos") {
-        ("⌘ C", "⌘ N")
+        ("⌘C", "⌘N")
     } else {
-        ("Ctrl C", "Ctrl N")
+        ("Ctrl+C", "Ctrl+N")
     };
     assert_eq!(key("computer:copy-pgn"), Some(copy), "{keys:?}");
     assert_eq!(key("computer:new-game"), Some(new), "{keys:?}");
