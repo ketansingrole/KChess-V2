@@ -162,3 +162,56 @@ fn a_scratch_profile_keeps_its_own_engine() {
         "the person's engines were touched"
     );
 }
+
+/// The scripted engine (`kchess-fake-uci`, built first) as the copy `engine-quick`: its
+/// streaming `search` mode, with every timed search cut to a few milliseconds.
+#[cfg(unix)]
+fn scripted_engine() -> std::path::PathBuf {
+    scripted_engine_in("quick")
+}
+
+/// The scripted engine in `mode` (`search`, `quick`, `review`), chosen by its copy's name.
+#[cfg(unix)]
+fn scripted_engine_in(mode: &str) -> std::path::PathBuf {
+    let fake = kchess_testkit::build::workspace_binary("kchess-core", "kchess-fake-uci")
+        .expect("the scripted engine builds");
+    let target = fake.path().parent().expect("target folder").to_path_buf();
+    // A copy of this call's own, so tests running at once never share a half-written file.
+    // One folder per call: the tests of this binary run at once, in one process.
+    static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let call = CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let folder = target.join(format!("cli-engine-{mode}-{}-{call}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("engine folder");
+    let copy = folder.join(format!("engine-{mode}"));
+    fake.copy_to(&copy).expect("copy the scripted engine");
+    copy
+}
+
+/// `analyze` streams the engine's lines and ends with the search: it once kept waiting for
+/// Ctrl-C after the last update.
+#[cfg(unix)]
+#[test]
+fn analyze_streams_until_its_search_ends() {
+    let profile = tempfile::tempdir().expect("profile");
+    let engine = scripted_engine();
+    let output = kchess_cli()
+        .args(["--embedded", "--no-credentials", "--data-dir"])
+        .arg(profile.path())
+        .arg("--engine")
+        .arg(&engine)
+        .args(["analyze", "startpos"])
+        .env("KCHESS_USER_DATA_DIR", profile.path())
+        .env_remove("KCHESS_SERVICE_BINARY")
+        .stdin(Stdio::null())
+        .output()
+        .expect("kchess-cli finishes");
+    assert!(output.status.success(), "{output:?}");
+    let updates: Vec<Value> = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("an analysis update"))
+        .collect();
+    assert_eq!(updates[0]["lines"][0]["pv"][0], "e2e4", "{updates:?}");
+    let last = updates.last().expect("an update");
+    assert_eq!(last["done"], true, "{last}");
+    let _ = std::fs::remove_dir_all(engine.parent().expect("engine folder"));
+}

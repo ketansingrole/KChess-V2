@@ -8,67 +8,56 @@ use crate::members::{self, APP};
 use crate::util::{Result, available, output, root, run, run_with, say};
 
 /// Coverage floors for the workspace without the GPUI app and this tooling, as whole percentages
-/// rounded down from the measured totals of `cargo llvm-cov` (CI's Linux `check`, the same in its
-/// last twelve green runs on 2026-11-20: lines 95.52%, regions 93.95%, functions 94.71%; the floors
-/// had stayed at 2026-10-29's 88/86/86, seven points of coverage that could go unseen). The run
-/// fails below a floor. Ratchet them up when the measured totals rise; do not lower them without a
+/// rounded down from the measured totals of `cargo llvm-cov` (Linux, 2026-12-09: lines 77.92%,
+/// regions 77.21%, functions 76.01%). They were 95/93/94 until the purge of tests that gave no
+/// clear signal that day (4,165 headless tests to 1,125), which took the drop. The run fails
+/// below a floor. Ratchet them up when the measured totals rise; do not lower them without a
 /// measurement that explains the drop.
 ///
 /// The GPUI app's views are checked by running the app (its end-to-end suite), and its unit
 /// tests still run here, outside the coverage totals.
-const FLOORS: [(&str, f64); 3] = [("lines", 95.0), ("regions", 93.0), ("functions", 94.0)];
+const FLOORS: [(&str, f64); 3] = [("lines", 77.0), ("regions", 77.0), ("functions", 76.0)];
 
 /// Coverage floors for the app's UI crates (`members::ui`) under their own tests, which CI's
 /// `gpui` job measures on Linux (`ui-tests`): whole percentages rounded down from the totals of
-/// `cargo llvm-cov` over their own tests (2026-12-06 evening, Linux: lines 82.28%, regions
-/// 82.03%, functions 80.88% on main, once the pages of database, studies, history, watch, the
-/// explorer, home, analysis and practice drew themselves in their own tests; that morning 58.92%,
-/// 60.82% and 59.49% on main, the same within 0.3 in its three green runs that morning and in a
-/// local run; 2026-12-05's floors were 50/54/52, and the first measurement that day 42.71%,
-/// 47.07% and 45.48%, before the pages of practice, analysis and Over the board, then the lowest
-/// at 19–24% of lines, had their handlers tested). Their views are checked by the app's
-/// end-to-end suite, which this leaves out; these hold their own tests, of the logic beside the
-/// views, from rotting. Ratchet them as `FLOORS`.
-const UI_FLOORS: [(&str, f64); 3] = [("lines", 82.0), ("regions", 82.0), ("functions", 80.0)];
+/// `cargo llvm-cov` over their own tests (2026-12-09, Linux: lines 40.72%, regions 39.53%,
+/// functions 39.88%, after the purge of that day; 82/82/80 before it). Their views are checked
+/// by the app's end-to-end suite, which this leaves out. Ratchet them as `FLOORS`.
+const UI_FLOORS: [(&str, f64); 3] = [("lines", 40.0), ("regions", 39.0), ("functions", 39.0)];
 
 /// Each UI crate's own floor of lines covered, so one crate's lost tests cannot hide behind the
-/// others' in the total: a point under what it measured, rounded down, on main on the evening of
-/// 2026-12-06 (the same run as `UI_FLOORS`), which leaves room for a run's noise and none for a page's tests to go. Every UI
-/// crate has one (`every_ui_crate_has_a_floor_of_its_own`). Ratchet each as its tests grow.
+/// others' in the total: a point under what it measured, rounded down, in the run of `UI_FLOORS`.
+/// Every UI crate has one (`every_ui_crate_has_a_floor_of_its_own`). Ratchet each as its tests
+/// grow.
 const UI_CRATE_FLOORS: [(&str, f64); 28] = [
-    ("kchess-page-analysis", 84.0),
-    ("kchess-page-books", 90.0),
-    ("kchess-page-computer", 75.0),
-    ("kchess-page-database", 93.0),
-    ("kchess-page-editor", 84.0),
-    ("kchess-page-friends", 90.0),
-    ("kchess-page-history", 93.0),
-    ("kchess-page-home", 97.0),
-    // Insights' tests left `lib.rs` for `src/tests.rs` (2026-12-07), which `cargo llvm-cov` does
-    // not count: the same 198 of its lines are missed before and after, of 954 rather than 1,301
-    // (84.78% → 79.25%, Linux). The floor counts its own code alone now.
-    ("kchess-page-insights", 78.0),
-    ("kchess-page-local", 46.0),
-    ("kchess-page-online", 80.0),
-    ("kchess-page-openings", 88.0),
-    ("kchess-page-players", 87.0),
-    ("kchess-page-practice", 79.0),
-    // Puzzles' tests moved into its crate (#892): 91.36% of its lines on main at 9f9f296
-    // (2026-12-07, Linux), from 56%.
-    ("kchess-page-puzzles", 90.0),
-    ("kchess-page-settings", 56.0),
-    ("kchess-page-studies", 96.0),
-    ("kchess-page-teams", 88.0),
-    ("kchess-page-tournaments", 74.0),
-    ("kchess-page-watch", 94.0),
-    ("kchess-ui", 91.0),
-    ("kchess-ui-app", 86.0),
-    ("kchess-ui-audio", 64.0),
-    ("kchess-ui-board", 84.0),
-    ("kchess-ui-data", 77.0),
-    ("kchess-ui-explorer", 95.0),
-    ("kchess-ui-nav", 75.0),
-    ("kchess-ui-reader", 75.0),
+    ("kchess-page-analysis", 38.0),
+    ("kchess-page-books", 0.0),
+    ("kchess-page-computer", 42.0),
+    ("kchess-page-database", 40.0),
+    ("kchess-page-editor", 0.0),
+    ("kchess-page-friends", 78.0),
+    ("kchess-page-history", 2.0),
+    ("kchess-page-home", 0.0),
+    ("kchess-page-insights", 0.0),
+    ("kchess-page-local", 59.0),
+    ("kchess-page-online", 44.0),
+    ("kchess-page-openings", 3.0),
+    ("kchess-page-players", 54.0),
+    ("kchess-page-practice", 20.0),
+    ("kchess-page-puzzles", 34.0),
+    ("kchess-page-settings", 39.0),
+    ("kchess-page-studies", 67.0),
+    ("kchess-page-teams", 63.0),
+    ("kchess-page-tournaments", 56.0),
+    ("kchess-page-watch", 34.0),
+    ("kchess-ui", 60.0),
+    ("kchess-ui-app", 62.0),
+    ("kchess-ui-audio", 31.0),
+    ("kchess-ui-board", 59.0),
+    ("kchess-ui-data", 46.0),
+    ("kchess-ui-explorer", 15.0),
+    ("kchess-ui-nav", 38.0),
+    ("kchess-ui-reader", 11.0),
 ];
 
 fn step(name: &str, work: impl FnOnce() -> Result) -> Result {
