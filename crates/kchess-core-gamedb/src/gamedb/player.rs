@@ -293,6 +293,3 @@ impl GameDbService {
         Ok(count)
     }
 }
-
-#[cfg(test)]
-mod tests {}

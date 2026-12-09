@@ -74,6 +74,3 @@ pub fn write(db: &Connection, key: &str, value: &Value) -> Result<Value> {
     .sql()?;
     Ok(Value::Null)
 }
-
-#[cfg(test)]
-mod tests {}

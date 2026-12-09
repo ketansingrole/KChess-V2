@@ -126,6 +126,3 @@ impl OnlinePage {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {}

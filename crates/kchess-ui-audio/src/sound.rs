@@ -348,6 +348,3 @@ pub fn play_at(sound: Sound, gain: f64, cx: &mut App) {
         let _ = player.0.send((sound, volume));
     }
 }
-
-#[cfg(test)]
-mod tests {}

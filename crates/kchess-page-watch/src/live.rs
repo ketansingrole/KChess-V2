@@ -1223,6 +1223,3 @@ fn player_name(index: usize, name: &str, shown: String, palette: &Palette) -> An
         div().child(shown).into_any_element()
     }
 }
-
-#[cfg(test)]
-mod tests {}

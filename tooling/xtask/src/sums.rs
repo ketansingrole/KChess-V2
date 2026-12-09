@@ -45,6 +45,3 @@ pub fn run(dir: &Path) -> Result {
     ));
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {}

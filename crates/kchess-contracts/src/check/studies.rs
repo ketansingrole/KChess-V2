@@ -121,6 +121,3 @@ impl Validate for StudySyncRequest {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {}

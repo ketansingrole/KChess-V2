@@ -47,6 +47,3 @@ pub(super) struct Labelled {
     pub(super) icon: String,
     pub(super) line: usize,
 }
-
-#[cfg(test)]
-mod tests {}

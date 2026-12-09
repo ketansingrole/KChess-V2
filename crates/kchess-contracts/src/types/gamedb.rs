@@ -652,6 +652,3 @@ pub struct YourEndgame {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub date: Option<String>,
 }
-
-#[cfg(test)]
-mod tests {}

@@ -260,6 +260,3 @@ fn played_pgn(game: &PlayedGame) -> Option<String> {
     )
     .ok()
 }
-
-#[cfg(test)]
-mod tests {}

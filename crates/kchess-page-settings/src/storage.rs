@@ -562,6 +562,3 @@ fn separated(rows: Vec<DownloadRow>, palette: &Palette) -> impl Iterator<Item = 
             .child(row)
     })
 }
-
-#[cfg(test)]
-mod tests {}

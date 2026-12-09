@@ -206,6 +206,3 @@ fn reading_order(boards: &mut Vec<Area>) {
         boards.extend(row);
     }
 }
-
-#[cfg(test)]
-mod tests {}

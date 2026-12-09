@@ -364,6 +364,3 @@ impl Render for PlayerReport {
             })
     }
 }
-
-#[cfg(test)]
-mod tests {}

@@ -73,6 +73,3 @@ pub fn nearest(levels: &[String], rating: u32) -> Option<String> {
         .map(|(id, _)| id.clone())
         .or_else(|| levels.first().cloned())
 }
-
-#[cfg(test)]
-mod tests {}

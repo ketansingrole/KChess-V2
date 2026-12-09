@@ -1059,6 +1059,3 @@ impl Coordinates {
         panel
     }
 }
-
-#[cfg(test)]
-mod tests {}

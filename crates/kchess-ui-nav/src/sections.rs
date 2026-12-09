@@ -112,6 +112,3 @@ impl Section {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

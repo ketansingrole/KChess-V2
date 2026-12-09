@@ -70,6 +70,3 @@ impl<K: Eq + Hash> Previews<K> {
         self.boards.iter()
     }
 }
-
-#[cfg(test)]
-mod tests {}

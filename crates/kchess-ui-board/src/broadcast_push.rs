@@ -247,6 +247,3 @@ impl Render for PushDialog {
             ))
     }
 }
-
-#[cfg(test)]
-mod tests {}

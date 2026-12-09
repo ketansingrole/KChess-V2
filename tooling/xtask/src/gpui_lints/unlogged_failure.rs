@@ -151,6 +151,3 @@ impl<'ast> Visit<'ast> for FailureUse<'_> {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

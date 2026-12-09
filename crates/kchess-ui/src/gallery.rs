@@ -356,6 +356,3 @@ fn surface_samples() -> Vec<Sample> {
         },
     ]
 }
-
-#[cfg(test)]
-mod tests {}

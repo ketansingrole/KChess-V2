@@ -131,6 +131,3 @@ pub fn is_package_variable(key: &str) -> bool {
                 | "OUT_DIR"
         )
 }
-
-#[cfg(test)]
-mod tests {}

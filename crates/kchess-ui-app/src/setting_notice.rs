@@ -33,6 +33,3 @@ pub fn offer(
 pub fn switched(name: &str, on: bool) -> String {
     format!("{name} {}", if on { "on" } else { "off" })
 }
-
-#[cfg(test)]
-mod tests {}

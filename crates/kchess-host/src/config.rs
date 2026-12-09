@@ -75,6 +75,3 @@ impl TestSwitches {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {}

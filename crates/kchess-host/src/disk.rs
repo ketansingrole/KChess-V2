@@ -41,6 +41,3 @@ pub fn folder_bytes(path: &Path) -> u64 {
     }
     total
 }
-
-#[cfg(test)]
-mod tests {}

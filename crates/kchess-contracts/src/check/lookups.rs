@@ -182,6 +182,3 @@ pub(crate) fn position_lookup(
         .filter(|variant| *variant != Variant::Standard);
     analysis_position(&fen.0, variant)
 }
-
-#[cfg(test)]
-mod tests {}

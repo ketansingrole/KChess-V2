@@ -110,6 +110,3 @@ impl<'ast> Visit<'ast> for Calls {
         visit::visit_expr_method_call(self, call);
     }
 }
-
-#[cfg(test)]
-mod tests {}

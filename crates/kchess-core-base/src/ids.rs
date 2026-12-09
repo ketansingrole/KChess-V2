@@ -17,6 +17,3 @@ pub fn random_uuid() -> Result<String> {
         .map_err(|cause| CoreError::caused_by("Could not create an id.", cause))?;
     Ok(uuid_of(bytes))
 }
-
-#[cfg(test)]
-mod tests {}

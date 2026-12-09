@@ -458,6 +458,3 @@ trait FlipPlacement: Styled + Sized {
 }
 
 impl<E: Styled> FlipPlacement for E {}
-
-#[cfg(test)]
-mod tests {}

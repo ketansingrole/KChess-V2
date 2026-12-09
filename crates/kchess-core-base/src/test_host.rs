@@ -86,6 +86,3 @@ impl Host for TestHost {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

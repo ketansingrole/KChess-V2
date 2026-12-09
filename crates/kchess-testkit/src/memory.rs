@@ -6,6 +6,3 @@ pub fn kept_per_cycle(samples: &[isize], per_batch: usize) -> isize {
         .unwrap_or(0);
     smallest.max(0) / per_batch.max(1) as isize
 }
-
-#[cfg(test)]
-mod tests {}

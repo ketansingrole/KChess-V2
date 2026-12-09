@@ -219,6 +219,3 @@ pub(super) fn names_self(expr: &syn::Expr) -> bool {
     }
     in_tokens(quote::ToTokens::to_token_stream(expr))
 }
-
-#[cfg(test)]
-mod tests {}

@@ -57,6 +57,3 @@ pub(crate) fn standard_castling_pieces(key: &str) -> (Option<usize>, Option<usiz
         Some(if key.eq_ignore_ascii_case("k") { 7 } else { 0 }),
     )
 }
-
-#[cfg(test)]
-mod tests {}

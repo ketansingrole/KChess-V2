@@ -382,9 +382,3 @@ fn red_between(from: u32, to: u32, share: f32) -> Hsla {
     }
     .into()
 }
-
-#[cfg(test)]
-mod check_tests {}
-
-#[cfg(test)]
-mod corner_tests {}

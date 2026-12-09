@@ -593,6 +593,3 @@ fn insights_filters(
         variant,
     })
 }
-
-#[cfg(test)]
-mod tests {}

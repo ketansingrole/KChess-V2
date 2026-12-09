@@ -49,6 +49,3 @@ impl Validate for AiRequest {
         Ok(request)
     }
 }
-
-#[cfg(test)]
-mod tests {}

@@ -195,6 +195,3 @@ pub fn run(args: &[String]) -> Result {
     }
     Err("A pinned download is behind its newest release.".into())
 }
-
-#[cfg(test)]
-mod tests {}

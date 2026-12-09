@@ -247,6 +247,3 @@ fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl 
         .children(rename)
         .children(delete)
 }
-
-#[cfg(test)]
-mod tests {}

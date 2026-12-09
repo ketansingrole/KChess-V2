@@ -531,6 +531,3 @@ fn turn_detail(paused: bool, check: bool) -> Option<&'static str> {
         None
     }
 }
-
-#[cfg(test)]
-mod tests {}

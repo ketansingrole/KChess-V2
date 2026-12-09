@@ -25,6 +25,3 @@ pub(crate) fn data_dir() -> std::io::Result<PathBuf> {
     std::fs::create_dir_all(&dir)?;
     Ok(dir)
 }
-
-#[cfg(test)]
-mod tests {}

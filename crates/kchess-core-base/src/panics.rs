@@ -36,6 +36,3 @@ fn report(info: &PanicHookInfo<'_>) {
     };
     host.log(Level::Error, "panic", &kchess_host::panic_message(info));
 }
-
-#[cfg(test)]
-mod tests {}

@@ -466,6 +466,3 @@ fn requeue_one(repo: &str, number: u64, run: &Run, gh: Gh, wait: Wait) -> Result
     ])?;
     Ok(format!("#{number} is queued again."))
 }
-
-#[cfg(test)]
-mod tests {}

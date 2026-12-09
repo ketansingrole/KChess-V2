@@ -65,6 +65,3 @@ pub fn verdict(yours: Counts, main: Option<Counts>, total: u64, white: bool) -> 
         Verdict::Played
     }
 }
-
-#[cfg(test)]
-mod tests {}

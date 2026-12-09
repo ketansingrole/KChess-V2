@@ -404,6 +404,3 @@ impl DatabasePage {
         self.reload(cx);
     }
 }
-
-#[cfg(test)]
-mod tests {}

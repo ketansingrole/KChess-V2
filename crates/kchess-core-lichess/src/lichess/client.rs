@@ -729,6 +729,3 @@ pub(crate) async fn read_body(
     .await?;
     Ok(text)
 }
-
-#[cfg(test)]
-mod body_tests {}

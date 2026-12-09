@@ -119,6 +119,3 @@ pub fn run(args: &[String]) -> Result {
     };
     result.map_err(|cause| format!("Release executables: {cause}"))
 }
-
-#[cfg(test)]
-mod tests {}

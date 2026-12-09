@@ -189,6 +189,3 @@ async fn run(watching: Watching, wake: Arc<Notify>, asked: Arc<AtomicU64>, serve
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

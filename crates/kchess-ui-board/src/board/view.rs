@@ -908,6 +908,3 @@ const PROMOTION_GROUPS: [&str; 4] = [
     "promotion-Rook",
     "promotion-Bishop",
 ];
-
-#[cfg(test)]
-mod description_tests {}

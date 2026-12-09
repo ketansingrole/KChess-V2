@@ -888,6 +888,3 @@ fn uci_command_name(command: &str) -> String {
     };
     truncate_for_log(&format!("{head}{moves}"), 40)
 }
-
-#[cfg(test)]
-mod tests {}

@@ -114,6 +114,3 @@ impl<T> WatchChat<T> {
         self.turn += 1;
     }
 }
-
-#[cfg(test)]
-mod tests {}

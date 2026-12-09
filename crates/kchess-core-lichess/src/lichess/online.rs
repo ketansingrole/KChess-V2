@@ -24,6 +24,3 @@ pub use state::{
     ChatLine, Lane, OngoingGame, OnlineAction, OnlineOptions, OnlineSession, PresenceReport,
     Resumed, StartResult, UserPresence, js_number,
 };
-
-#[cfg(test)]
-mod tests {}

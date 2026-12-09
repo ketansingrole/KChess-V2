@@ -1187,6 +1187,3 @@ fn holes(size: usize, pixels: &[usize], [left, top, right, bottom]: Bounds) -> u
         .filter(|(part, _)| !part.contains(&0))
         .count()
 }
-
-#[cfg(test)]
-mod tests {}

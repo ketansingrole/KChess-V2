@@ -240,6 +240,3 @@ impl MoveBox {
 
 /// What the move box says of a move it cannot play.
 const REFUSED: &str = "Enter a legal move, such as Nf3 or g1f3";
-
-#[cfg(test)]
-mod tests {}

@@ -515,6 +515,3 @@ pub(crate) fn game_gif(
     }
     Ok(out.into_inner())
 }
-
-#[cfg(test)]
-mod tests {}

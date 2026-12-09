@@ -221,6 +221,3 @@ impl Accounts {
         .detach();
     }
 }
-
-#[cfg(test)]
-mod tests {}

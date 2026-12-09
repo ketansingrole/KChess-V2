@@ -1260,6 +1260,3 @@ fn take_pgn_games(buffer: &mut String, finished: bool) -> Vec<BroadcastGame> {
     }
     games
 }
-
-#[cfg(test)]
-mod tests {}

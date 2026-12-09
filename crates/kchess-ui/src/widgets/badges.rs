@@ -276,6 +276,3 @@ pub fn clock_minutes(minutes: f64) -> String {
 pub fn time_control(minutes: f64, increment: f64) -> String {
     format!("{}+{increment}", clock_minutes(minutes))
 }
-
-#[cfg(test)]
-mod tests {}

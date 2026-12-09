@@ -245,6 +245,3 @@ impl Drop for Lease {
         Shared::pump(&self.shared);
     }
 }
-
-#[cfg(test)]
-mod tests {}

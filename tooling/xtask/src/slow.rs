@@ -302,6 +302,3 @@ fn fn_name(line: &str) -> Option<String> {
         .collect();
     (!name.is_empty()).then_some(name)
 }
-
-#[cfg(test)]
-mod tests {}

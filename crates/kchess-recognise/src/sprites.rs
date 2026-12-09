@@ -579,6 +579,3 @@ fn shifted(size: usize, x: usize, y: usize, dx: isize, dy: isize) -> Option<usiz
     let (x, y) = (x.checked_add_signed(dx)?, y.checked_add_signed(dy)?);
     (x < size && y < size).then_some(y * size + x)
 }
-
-#[cfg(test)]
-mod tests {}

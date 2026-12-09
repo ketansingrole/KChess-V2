@@ -9,6 +9,3 @@ pub fn client() -> reqwest::ClientBuilder {
     });
     reqwest::Client::builder()
 }
-
-#[cfg(test)]
-mod tests {}

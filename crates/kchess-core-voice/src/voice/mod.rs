@@ -843,6 +843,3 @@ fn unpack(
         Err(_) => Err(CoreError::new(INVALID_MESSAGE)),
     }
 }
-
-#[cfg(test)]
-mod tests {}

@@ -566,6 +566,3 @@ impl Validate for VoiceUpdate {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {}

@@ -80,6 +80,3 @@ pub fn fit_again(cx: &mut App) {
     CHOSEN.set(None);
     crate::prefs::set(cx, ViewPreference::BoardSize(None));
 }
-
-#[cfg(test)]
-mod tests {}

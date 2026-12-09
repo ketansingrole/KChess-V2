@@ -397,6 +397,3 @@ fn rasterize_later(set: &str, pixels: u32, viewer: EntityId, cx: &mut App) {
     })
     .detach();
 }
-
-#[cfg(test)]
-mod tests {}

@@ -164,6 +164,3 @@ pub fn knight_fen(square: &str) -> String {
         .collect();
     format!("{} w - - 0 1", rows.join("/"))
 }
-
-#[cfg(test)]
-mod tests {}

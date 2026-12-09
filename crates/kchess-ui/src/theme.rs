@@ -319,6 +319,3 @@ fn kit_config(resolved: &Colors, dark: bool) -> serde_json::Result<ThemeConfig> 
         "colors": colors,
     }))
 }
-
-#[cfg(test)]
-mod tests {}

@@ -426,6 +426,3 @@ pub(super) fn connection_failure(online: &OnlineState) -> Failure {
         _ => Failure::Interrupted,
     }
 }
-
-#[cfg(test)]
-mod tests {}

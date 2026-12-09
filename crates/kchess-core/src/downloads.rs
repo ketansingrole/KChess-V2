@@ -47,6 +47,3 @@ impl Downloads {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

@@ -887,6 +887,3 @@ impl Render for PositionExplorer {
             .children(body)
     }
 }
-
-#[cfg(test)]
-mod tests {}

@@ -622,6 +622,3 @@ impl KnightPaths {
         panel
     }
 }
-
-#[cfg(test)]
-mod tests {}

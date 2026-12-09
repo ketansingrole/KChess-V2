@@ -158,6 +158,3 @@ pub(crate) fn track<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Sub
         }));
     })
 }
-
-#[cfg(test)]
-mod tests {}

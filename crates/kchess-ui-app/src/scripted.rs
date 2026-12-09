@@ -233,6 +233,3 @@ pub fn start(cx: &mut App) -> Script {
     cx.set_global(core);
     script
 }
-
-#[cfg(test)]
-mod tests {}

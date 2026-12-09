@@ -51,6 +51,3 @@ struct Sounds;
 fn clip(name: &str) -> Option<std::borrow::Cow<'static, [u8]>> {
     Sounds::get(&format!("sounds/{name}")).map(|file| file.data)
 }
-
-#[cfg(test)]
-mod tests {}

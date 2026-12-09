@@ -524,6 +524,3 @@ fn row(options: &Options, medians: &[Option<f64>]) -> String {
     text.push('\n');
     text
 }
-
-#[cfg(test)]
-mod tests {}

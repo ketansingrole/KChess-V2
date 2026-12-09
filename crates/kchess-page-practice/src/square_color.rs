@@ -397,6 +397,3 @@ fn answer(
         .child(label)
         .child(shortcut_key(shortcut, palette))
 }
-
-#[cfg(test)]
-mod tests {}

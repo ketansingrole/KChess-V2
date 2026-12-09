@@ -158,6 +158,3 @@ fn keeps_wheel(offset: Pixels, max: Pixels, delta: Pixels) -> bool {
         false
     }
 }
-
-#[cfg(test)]
-mod tests {}

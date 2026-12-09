@@ -442,6 +442,3 @@ pub(crate) fn sparkline(scores: Vec<f64>, palette: &Palette) -> impl IntoElement
     .w_full()
     .h(px(44.))
 }
-
-#[cfg(test)]
-mod tests {}

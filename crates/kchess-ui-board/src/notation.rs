@@ -94,6 +94,3 @@ fn split(san: &str) -> Vec<Part> {
         })
         .collect()
 }
-
-#[cfg(test)]
-mod tests {}

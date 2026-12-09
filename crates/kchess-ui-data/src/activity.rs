@@ -271,6 +271,3 @@ pub fn activity_list(
                 .when(at > 0, |day| day.border_t_1().border_color(palette.border))
         }))
 }
-
-#[cfg(test)]
-mod tests {}

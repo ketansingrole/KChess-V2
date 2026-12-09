@@ -523,6 +523,3 @@ impl Validate for StudyCommand {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {}

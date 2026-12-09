@@ -88,6 +88,3 @@ impl<V: 'static> Render for Part<V> {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

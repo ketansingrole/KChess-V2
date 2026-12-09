@@ -316,6 +316,3 @@ impl Render for LichessDialog {
             ))
     }
 }
-
-#[cfg(test)]
-mod tests {}

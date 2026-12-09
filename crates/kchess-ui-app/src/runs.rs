@@ -156,6 +156,3 @@ pub fn number(run: &RunRecord, name: &str) -> Option<f64> {
 pub fn text<'a>(run: &'a RunRecord, name: &str) -> Option<&'a str> {
     run.detail.get(name)?.as_str()
 }
-
-#[cfg(test)]
-mod tests {}

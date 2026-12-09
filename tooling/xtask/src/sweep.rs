@@ -378,6 +378,3 @@ fn read_at_most(file: &mut (impl Read + Seek), at: u64, len: usize) -> Option<Ve
     file.take(len as u64).read_to_end(&mut bytes).ok()?;
     Some(bytes)
 }
-
-#[cfg(test)]
-mod tests {}

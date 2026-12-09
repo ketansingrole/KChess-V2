@@ -213,6 +213,3 @@ impl Render for TargetDialog {
             ))
     }
 }
-
-#[cfg(test)]
-mod tests {}

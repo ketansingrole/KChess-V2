@@ -200,6 +200,3 @@ impl Global for AccountHooks {}
 fn hooks(cx: &App) -> AccountHooks {
     cx.try_global::<AccountHooks>().copied().unwrap_or_default()
 }
-
-#[cfg(test)]
-mod tests {}

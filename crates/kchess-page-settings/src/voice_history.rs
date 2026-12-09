@@ -645,6 +645,3 @@ impl Render for VoiceHistory {
             })
     }
 }
-
-#[cfg(test)]
-mod tests {}

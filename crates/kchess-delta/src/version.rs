@@ -64,6 +64,3 @@ impl fmt::Display for Version {
         write!(f, "{}.{}.{}", self.year, self.month, self.counter)
     }
 }
-
-#[cfg(test)]
-mod tests {}

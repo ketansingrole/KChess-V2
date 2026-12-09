@@ -286,6 +286,3 @@ impl Render for DailyPuzzle {
             .render("puzzle-daily", board_column, panel, window, cx)
     }
 }
-
-#[cfg(test)]
-mod tests {}

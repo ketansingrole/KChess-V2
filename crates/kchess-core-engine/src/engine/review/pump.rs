@@ -181,6 +181,3 @@ pub(super) async fn pump_loop(s: &Arc<Shared>) -> Result<bool> {
     }
     Ok(false)
 }
-
-#[cfg(test)]
-mod tests {}

@@ -512,6 +512,3 @@ pub fn write() -> Result {
     say("Icons written.");
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {}

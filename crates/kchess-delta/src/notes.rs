@@ -452,6 +452,3 @@ pub fn problems(text: &str) -> Vec<String> {
     }
     problems
 }
-
-#[cfg(test)]
-mod tests {}

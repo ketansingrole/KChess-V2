@@ -105,6 +105,3 @@ pub(super) fn promotion_key(highlighted: usize, key: &str) -> Option<PromotionKe
         _ => return None,
     })
 }
-
-#[cfg(test)]
-mod tests {}

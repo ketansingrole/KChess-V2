@@ -850,6 +850,3 @@ fn engine_choice(page: &WeakEntity<AnalysisPage>, cx: &App) -> Option<AnyElement
             .into_any_element(),
     )
 }
-
-#[cfg(test)]
-mod tests {}

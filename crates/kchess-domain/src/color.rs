@@ -71,6 +71,3 @@ pub mod option_by_name {
             .ok_or_else(|| de::Error::unknown_variant(&name, &["white", "black"]))
     }
 }
-
-#[cfg(test)]
-mod tests {}

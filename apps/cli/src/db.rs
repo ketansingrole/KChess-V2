@@ -388,6 +388,3 @@ pub async fn run(core: &CoreClient, events: &mut ClientEvents, db: Db) -> Result
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {}

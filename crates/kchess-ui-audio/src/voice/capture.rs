@@ -412,6 +412,3 @@ impl Heard {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

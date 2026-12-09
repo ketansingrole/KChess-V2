@@ -555,6 +555,3 @@ fn stop_engine(cx: &mut App) {
         })
         .detach();
 }
-
-#[cfg(test)]
-mod tests {}

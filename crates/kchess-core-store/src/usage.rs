@@ -226,6 +226,3 @@ impl Meter for UsageBatch {
         self.record(account, kind.as_str(), requests as i64, bytes as i64);
     }
 }
-
-#[cfg(test)]
-mod tests {}

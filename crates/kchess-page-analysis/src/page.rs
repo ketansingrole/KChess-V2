@@ -180,6 +180,3 @@ impl PageView for AnalysisPage {
         super::new_board(window, cx);
     }
 }
-
-#[cfg(test)]
-mod tests {}

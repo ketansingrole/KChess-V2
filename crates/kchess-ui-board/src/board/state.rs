@@ -343,6 +343,3 @@ pub enum BoardEvent {
     Edited(String),
     Drew(Vec<super::Drawn>),
 }
-
-#[cfg(test)]
-mod preview_tests {}

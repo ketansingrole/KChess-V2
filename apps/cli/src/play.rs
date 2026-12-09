@@ -720,6 +720,3 @@ pub async fn interactive(
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {}

@@ -85,6 +85,3 @@ pub fn diff(fen: &str) -> Diff {
     }
     diff
 }
-
-#[cfg(test)]
-mod tests {}

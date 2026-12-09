@@ -66,6 +66,3 @@ const _: () = {
 pub(crate) fn register_pages() {
     set_registry(&REGISTRY);
 }
-
-#[cfg(test)]
-mod tests {}

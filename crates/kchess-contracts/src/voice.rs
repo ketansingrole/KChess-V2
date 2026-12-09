@@ -52,6 +52,3 @@ pub struct Utterance {
     pub text: String,
     pub words: Vec<crate::types::VoiceWord>,
 }
-
-#[cfg(test)]
-mod tests {}

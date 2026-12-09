@@ -108,6 +108,3 @@ pub(crate) fn summary(merged: &GameDbMerged, study: &str) -> String {
     }
     text
 }
-
-#[cfg(test)]
-mod tests {}

@@ -128,6 +128,3 @@ pub(super) fn explosion() -> Vec<f32> {
         .collect();
     normalized(samples)
 }
-
-#[cfg(test)]
-mod tests {}

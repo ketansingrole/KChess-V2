@@ -191,6 +191,3 @@ impl ChessBoard {
         cx.notify();
     }
 }
-
-#[cfg(test)]
-mod drawing_tests {}

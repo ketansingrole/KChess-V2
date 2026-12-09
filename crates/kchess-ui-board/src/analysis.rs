@@ -281,6 +281,3 @@ pub fn shown(window: &mut Window, cx: &mut App) -> Option<Shown> {
 pub fn save_study(window: &mut Window, cx: &mut App) -> Option<Saving> {
     board(cx)?.save_study(window, cx)
 }
-
-#[cfg(test)]
-mod tests {}

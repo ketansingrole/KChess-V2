@@ -398,6 +398,3 @@ fn go_command(work: &Work) -> String {
         "go movetime 1000".to_string()
     }
 }
-
-#[cfg(test)]
-mod tests {}

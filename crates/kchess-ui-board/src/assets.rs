@@ -20,6 +20,3 @@ pub fn shared(path: &str) -> Option<Cow<'static, [u8]>> {
 pub fn paths() -> impl Iterator<Item = Cow<'static, str>> {
     Files::iter()
 }
-
-#[cfg(test)]
-mod tests {}

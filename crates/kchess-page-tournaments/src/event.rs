@@ -773,6 +773,3 @@ fn podium_place(
         )
         .child(widgets::caption(line, palette))
 }
-
-#[cfg(test)]
-mod tests {}

@@ -23,7 +23,6 @@ kchess-hack = { version = "0.1", path = "../kchess-hack" }
 
 [dev-dependencies]
 tempfile = "3"
-kchess-testkit.workspace = true
 
 [lints]
 workspace = true

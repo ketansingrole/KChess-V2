@@ -110,6 +110,3 @@ fn supplies_on_battery(dir: &std::path::Path) -> bool {
     }
     discharging
 }
-
-#[cfg(test)]
-mod tests {}

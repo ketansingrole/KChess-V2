@@ -415,6 +415,3 @@ async fn pass_on(
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {}

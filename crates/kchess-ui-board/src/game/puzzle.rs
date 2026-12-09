@@ -12,6 +12,3 @@ pub(crate) use kchess_games::puzzle::OnBoard;
 pub fn local_day() -> String {
     crate::dates::today("%Y-%m-%d")
 }
-
-#[cfg(test)]
-mod tests {}

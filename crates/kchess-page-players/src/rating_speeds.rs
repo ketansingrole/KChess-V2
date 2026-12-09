@@ -526,6 +526,3 @@ impl Render for RatingSpeeds {
             })
     }
 }
-
-#[cfg(test)]
-mod tests {}

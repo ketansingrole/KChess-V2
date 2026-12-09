@@ -145,6 +145,3 @@ impl ReviewState {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

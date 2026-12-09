@@ -44,6 +44,3 @@ impl<'ast> Visit<'ast> for SameUpdate<'_> {
         // An async block runs after the update returns: its updates are its own.
     }
 }
-
-#[cfg(test)]
-mod tests {}

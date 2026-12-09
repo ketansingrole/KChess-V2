@@ -299,6 +299,3 @@ mod mac {
         unsafe { AVCaptureDevice::requestAccessForMediaType_completionHandler(audio, &handler) };
     }
 }
-
-#[cfg(test)]
-mod tests {}

@@ -304,6 +304,3 @@ fn neighbours(study: &Study, chapter: &str) -> (Option<String>, Option<String>) 
         ids.get(index + 1).cloned(),
     )
 }
-
-#[cfg(test)]
-mod tests {}

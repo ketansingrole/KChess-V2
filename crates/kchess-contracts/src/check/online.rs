@@ -556,6 +556,3 @@ impl Validate for NewBulkPairing {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {}

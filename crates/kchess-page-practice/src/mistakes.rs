@@ -863,6 +863,3 @@ impl Render for Mistakes {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

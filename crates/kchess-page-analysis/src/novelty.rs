@@ -133,6 +133,3 @@ impl AnalysisPage {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {}

@@ -241,6 +241,3 @@ impl Shown<'_> {
         Some(state)
     }
 }
-
-#[cfg(test)]
-mod tests {}

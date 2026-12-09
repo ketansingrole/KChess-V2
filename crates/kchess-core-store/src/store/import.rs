@@ -1098,6 +1098,3 @@ pub fn backup_settings(stored: &Map<String, Value>) -> Settings {
 fn number_json(number: f64) -> Value {
     serde_json::Number::from_f64(number).map_or(Value::Null, Value::Number)
 }
-
-#[cfg(test)]
-mod tests {}

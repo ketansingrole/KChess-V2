@@ -44,6 +44,3 @@ pub(crate) fn js_slice_end(len: usize, end: f64) -> usize {
         end.min(len) as usize
     }
 }
-
-#[cfg(test)]
-mod tests {}

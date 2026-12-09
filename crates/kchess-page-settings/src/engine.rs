@@ -574,6 +574,3 @@ impl SettingsPage {
             .child(self.review_card(settings, palette, cx))
     }
 }
-
-#[cfg(test)]
-mod tests {}

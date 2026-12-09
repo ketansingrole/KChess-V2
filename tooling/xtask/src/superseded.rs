@@ -561,6 +561,3 @@ fn size(path: &Path) -> u64 {
         .map(|entries| entries.flatten().map(|entry| size(&entry.path())).sum())
         .unwrap_or_default()
 }
-
-#[cfg(test)]
-pub(crate) mod tests {}

@@ -386,6 +386,3 @@ pub(super) fn targets(
         })
         .collect()
 }
-
-#[cfg(test)]
-mod tests {}

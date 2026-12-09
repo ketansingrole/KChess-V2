@@ -36,6 +36,3 @@ pub fn spawn(command: &mut Command) -> std::io::Result<Child> {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

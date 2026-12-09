@@ -247,6 +247,3 @@ impl PlayersPage {
             .child(detail_rows(rows, palette))
     }
 }
-
-#[cfg(test)]
-mod tests {}

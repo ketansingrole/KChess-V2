@@ -453,6 +453,3 @@ pub fn explain_block(
         }
     })
 }
-
-#[cfg(test)]
-mod tests {}

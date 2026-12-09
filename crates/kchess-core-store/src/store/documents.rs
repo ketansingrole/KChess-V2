@@ -149,6 +149,3 @@ pub(crate) fn stored_studies(text: &str) -> Result<Vec<Study>> {
     }
     Ok(decoded)
 }
-
-#[cfg(test)]
-mod tests {}

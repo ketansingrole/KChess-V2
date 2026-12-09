@@ -612,12 +612,3 @@ pub fn outside_gutter(cx: &App) -> Pixels {
         px(0.)
     }
 }
-
-#[cfg(test)]
-mod premove_tests {}
-
-#[cfg(test)]
-mod fen_tests {}
-
-#[cfg(test)]
-mod keyboard_tests {}

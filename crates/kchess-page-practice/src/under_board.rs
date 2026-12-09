@@ -113,6 +113,3 @@ pub(crate) fn column(
         .child(row)
         .children(voice_line)
 }
-
-#[cfg(test)]
-mod tests {}

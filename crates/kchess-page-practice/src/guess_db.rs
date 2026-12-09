@@ -297,6 +297,3 @@ impl Render for DatabaseFinder {
             .into_any_element()
     }
 }
-
-#[cfg(test)]
-mod tests {}

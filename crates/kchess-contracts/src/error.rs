@@ -199,6 +199,3 @@ fn chain(error: &(dyn std::error::Error + 'static)) -> String {
 }
 
 pub type Result<T> = std::result::Result<T, CoreError>;
-
-#[cfg(test)]
-mod tests {}

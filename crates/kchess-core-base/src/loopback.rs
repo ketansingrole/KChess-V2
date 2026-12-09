@@ -23,6 +23,3 @@ pub async fn close_after_client(socket: &mut TcpStream) {
     })
     .await;
 }
-
-#[cfg(test)]
-mod tests {}

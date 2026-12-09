@@ -218,6 +218,3 @@ mod setup_tests {
         );
     }
 }
-
-#[cfg(test)]
-mod variant_tests {}

@@ -65,6 +65,3 @@ pub fn parse_start(text: &str) -> Option<f64> {
     let time = DateTime::strptime("%Y-%m-%d %H:%M", text.trim()).ok()?;
     local_millis(time)
 }
-
-#[cfg(test)]
-mod tests {}

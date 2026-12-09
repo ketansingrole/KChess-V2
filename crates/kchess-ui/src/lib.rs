@@ -90,6 +90,3 @@ pub(crate) fn log(cx: &App, level: Level, scope: &str, message: &str) {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

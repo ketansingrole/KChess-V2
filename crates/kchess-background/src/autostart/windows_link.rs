@@ -75,6 +75,3 @@ fn save(path: &Path, entry: &Entry) -> windows::core::Result<()> {
     // SAFETY: the path outlives the call.
     unsafe { file.Save(&HSTRING::from(path.as_os_str()), true) }
 }
-
-#[cfg(test)]
-mod tests {}

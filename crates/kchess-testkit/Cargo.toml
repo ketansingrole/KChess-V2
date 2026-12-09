@@ -12,9 +12,5 @@ kchess-host.workspace = true
 serde_json.workspace = true
 kchess-hack = { version = "0.1", path = "../kchess-hack" }
 
-[dev-dependencies]
-# Scratch target folders for the build tests (`src/build.rs`).
-tempfile = "3"
-
 [lints]
 workspace = true

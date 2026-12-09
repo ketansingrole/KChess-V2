@@ -291,6 +291,3 @@ pub fn package(
     }
     Ok(vec![installer])
 }
-
-#[cfg(test)]
-mod tests {}

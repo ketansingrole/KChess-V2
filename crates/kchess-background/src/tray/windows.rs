@@ -277,6 +277,3 @@ enum Act {
     Menu(Vec<Item>, Events),
     Readd(Box<NOTIFYICONDATAW>),
 }
-
-#[cfg(test)]
-mod tests {}

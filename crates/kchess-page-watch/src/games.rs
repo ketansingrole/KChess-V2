@@ -1142,6 +1142,3 @@ fn simul_line(simul: &Simul) -> String {
     }
     parts.join(" · ")
 }
-
-#[cfg(test)]
-mod tests {}

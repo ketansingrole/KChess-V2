@@ -128,6 +128,3 @@ impl AnalysisPage {
         self.threat_position()
     }
 }
-
-#[cfg(test)]
-mod position_tests {}

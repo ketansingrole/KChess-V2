@@ -53,6 +53,3 @@ mod os {
         None
     }
 }
-
-#[cfg(test)]
-mod tests {}

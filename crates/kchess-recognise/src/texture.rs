@@ -135,6 +135,3 @@ fn box_line(line: &[[f32; 3]], out: &mut [[f32; 3]], window: f32) {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

@@ -158,6 +158,3 @@ impl HostReply {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

@@ -384,6 +384,3 @@ pub(crate) fn go(entry: &NotificationEntry, window: &mut Window, cx: &mut App) {
         NotificationLink::Watch { game } => crate::pages::watch::watch_game(game, window, cx),
     }
 }
-
-#[cfg(test)]
-mod tests {}

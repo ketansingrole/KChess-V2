@@ -386,6 +386,3 @@ impl Render for EventTable {
             )
     }
 }
-
-#[cfg(test)]
-mod tests {}

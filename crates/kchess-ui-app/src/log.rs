@@ -169,10 +169,3 @@ impl IoResultExt for std::io::Result<()> {
         }
     }
 }
-
-/// The log as this crate's tests read it.
-#[cfg(test)]
-pub(crate) mod testing {}
-
-#[cfg(test)]
-mod tests {}

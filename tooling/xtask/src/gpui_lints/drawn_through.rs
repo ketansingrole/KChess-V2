@@ -167,6 +167,3 @@ pub(super) fn drawn_through(files: &[(&str, &syn::File)]) -> Vec<(usize, Finding
     }
     found
 }
-
-#[cfg(test)]
-mod tests {}

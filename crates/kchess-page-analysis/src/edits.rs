@@ -96,6 +96,3 @@ impl Edits {
         Some(next)
     }
 }
-
-#[cfg(test)]
-mod tests {}

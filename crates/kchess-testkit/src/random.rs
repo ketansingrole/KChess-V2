@@ -61,6 +61,3 @@ pub fn check(iterations: u64, test: impl Fn(&mut Rng)) {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

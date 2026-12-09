@@ -71,6 +71,3 @@ fn fresh_seed() -> u64 {
     getrandom::fill(&mut bytes).ok();
     u64::from_le_bytes(bytes)
 }
-
-#[cfg(test)]
-mod tests {}

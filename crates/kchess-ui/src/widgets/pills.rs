@@ -398,6 +398,3 @@ fn pill<Choose: Fn(usize, &mut Window, &mut App) + 'static>(
                 .child(badge)
         }))
 }
-
-#[cfg(test)]
-mod tests {}

@@ -102,6 +102,3 @@ impl Today {
             && self.puzzles.is_empty()
     }
 }
-
-#[cfg(test)]
-mod tests {}

@@ -912,6 +912,3 @@ pub async fn current_simuls(lichess: &Lichess) -> CoreResult<Vec<Simul>> {
         .take(100)
         .collect())
 }
-
-#[cfg(test)]
-mod tests {}

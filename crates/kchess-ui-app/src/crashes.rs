@@ -150,6 +150,3 @@ fn newest_report(dir: &Path, since: SystemTime) -> Option<String> {
         .max()
         .map(|(_, name)| name)
 }
-
-#[cfg(test)]
-mod tests {}

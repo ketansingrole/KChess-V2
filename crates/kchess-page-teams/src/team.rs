@@ -893,6 +893,3 @@ fn player_link(id: (&'static str, usize), name: &str, palette: &Palette) -> AnyE
         .child(shown)
         .into_any_element()
 }
-
-#[cfg(test)]
-mod tests {}

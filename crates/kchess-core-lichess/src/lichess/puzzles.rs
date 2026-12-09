@@ -430,6 +430,3 @@ pub async fn storm_dashboard(
         .await
         .map_err(|error| no_such_user(username, error))
 }
-
-#[cfg(test)]
-mod tests {}

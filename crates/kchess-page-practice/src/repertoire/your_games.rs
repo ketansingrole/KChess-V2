@@ -241,6 +241,3 @@ impl Render for YourGamesCheck {
         )
     }
 }
-
-#[cfg(test)]
-mod tests {}

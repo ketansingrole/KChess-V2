@@ -724,6 +724,3 @@ fn kept_read(kind: NotificationKind, outcome: Outcome, away: bool) -> Option<boo
         _ => None,
     }
 }
-
-#[cfg(test)]
-mod tests {}

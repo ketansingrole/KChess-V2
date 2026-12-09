@@ -169,6 +169,3 @@ fn list(palette: &Palette, height: Pixels, cx: &App) -> impl IntoElement {
                 }))
         }))
 }
-
-#[cfg(test)]
-mod tests {}

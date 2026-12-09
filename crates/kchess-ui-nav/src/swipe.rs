@@ -213,6 +213,3 @@ impl<T: Copy + PartialEq> History<T> {
         Some(page)
     }
 }
-
-#[cfg(test)]
-mod tests {}

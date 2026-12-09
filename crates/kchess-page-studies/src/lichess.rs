@@ -812,6 +812,3 @@ fn location(offline: bool, chapters: Option<usize>) -> String {
             .unwrap_or_default()
     )
 }
-
-#[cfg(test)]
-mod tests {}

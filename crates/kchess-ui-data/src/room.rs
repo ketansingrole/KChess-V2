@@ -76,6 +76,3 @@ pub fn with_room(
         })
         .detach();
 }
-
-#[cfg(test)]
-mod tests {}

@@ -145,6 +145,3 @@ pub(crate) const PERF_KEYS: [&str; 14] = {
     }
     keys
 };
-
-#[cfg(test)]
-mod tests {}

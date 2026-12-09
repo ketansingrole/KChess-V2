@@ -308,6 +308,3 @@ pub fn fetch<V: 'static, T: 'static>(
     })
     .detach();
 }
-
-#[cfg(test)]
-mod tests {}

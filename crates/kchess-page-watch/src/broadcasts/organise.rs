@@ -1137,6 +1137,3 @@ impl Render for RoundDialog {
             ))
     }
 }
-
-#[cfg(test)]
-mod tests {}

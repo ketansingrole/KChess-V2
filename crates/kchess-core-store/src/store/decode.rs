@@ -29,6 +29,3 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Listed<T> {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

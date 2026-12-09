@@ -371,6 +371,3 @@ pub mod number {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

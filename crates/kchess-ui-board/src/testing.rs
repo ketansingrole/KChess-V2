@@ -606,6 +606,3 @@ impl<V: 'static> PageWindow<V> {
         self.shell.opened.borrow().clone()
     }
 }
-
-#[cfg(test)]
-mod tests {}

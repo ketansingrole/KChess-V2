@@ -258,6 +258,3 @@ pub struct PopularityMonth {
     pub share: f64,
     pub games: i64,
 }
-
-#[cfg(test)]
-mod tests {}

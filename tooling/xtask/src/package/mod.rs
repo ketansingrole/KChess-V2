@@ -369,6 +369,3 @@ pub fn run(args: &[String]) -> Result {
     eprint!("{sums}");
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {}

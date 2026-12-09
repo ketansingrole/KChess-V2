@@ -37,6 +37,3 @@ impl LowTime {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

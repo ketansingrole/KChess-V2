@@ -349,6 +349,3 @@ pub async fn broadcast_games(
         })
         .await
 }
-
-#[cfg(test)]
-mod tests {}

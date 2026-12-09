@@ -149,6 +149,3 @@ pub(crate) fn interrupted(
     );
     interrupted
 }
-
-#[cfg(test)]
-mod tests {}

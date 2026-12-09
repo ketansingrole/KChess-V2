@@ -606,6 +606,3 @@ mod tests {
         );
     }
 }
-
-#[cfg(test)]
-mod game_tests {}

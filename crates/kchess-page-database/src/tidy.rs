@@ -311,6 +311,3 @@ impl Render for NamesDialog {
             ))
     }
 }
-
-#[cfg(test)]
-mod tests {}

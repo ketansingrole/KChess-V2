@@ -434,6 +434,3 @@ impl Render for PlayerDialog {
             ))
     }
 }
-
-#[cfg(test)]
-mod tests {}

@@ -427,6 +427,3 @@ impl Render for CreateArena {
             .child(self.render_footer(problem.is_some(), &palette, cx))
     }
 }
-
-#[cfg(test)]
-mod tests {}

@@ -88,6 +88,3 @@ impl OnBoard {
 fn squares(names: &[String]) -> Option<(shakmaty::Square, shakmaty::Square)> {
     Some((names.first()?.parse().ok()?, names.get(1)?.parse().ok()?))
 }
-
-#[cfg(test)]
-mod tests {}

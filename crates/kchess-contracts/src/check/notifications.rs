@@ -66,6 +66,3 @@ impl Validate for NotificationInput {
         Ok(input)
     }
 }
-
-#[cfg(test)]
-mod tests {}

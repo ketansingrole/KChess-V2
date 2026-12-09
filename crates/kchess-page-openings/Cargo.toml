@@ -33,8 +33,6 @@ gpui-kit = { version = "=0.13.0", features = ["test-support"] }
 # shell holding only it (`kchess_ui_board::testing::PageWindow`).
 kchess-ui-app = { workspace = true, features = ["test-support"] }
 kchess-ui-board = { workspace = true, features = ["test-support"] }
-# The moves the tests' core was asked about, as its checks read them.
-serde_json.workspace = true
 
 [lints]
 workspace = true

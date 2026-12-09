@@ -298,6 +298,3 @@ fn add_comment_button(palette: &Palette, cx: &Context<AnalysisPage>) -> impl Int
                 .child("C"),
         )
 }
-
-#[cfg(test)]
-mod tests {}

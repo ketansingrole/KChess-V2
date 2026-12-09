@@ -720,9 +720,3 @@ pub fn import_card(cx: &App, primary: bool, palette: &Palette) -> impl IntoEleme
                 .child(error)
         }))
 }
-
-#[cfg(test)]
-mod room_tests {}
-
-#[cfg(test)]
-mod write_tests {}

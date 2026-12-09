@@ -265,6 +265,3 @@ pub fn write_baseline(_: &[String]) -> Result {
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {}

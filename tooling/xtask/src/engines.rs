@@ -102,6 +102,3 @@ fn append(file: &Path, text: &str) -> Result {
         .and_then(|mut file| file.write_all(text.as_bytes()))
         .map_err(|cause| format!("{}: {cause}", file.display()))
 }
-
-#[cfg(test)]
-mod tests {}

@@ -145,6 +145,3 @@ fn kde_reduces(globals: &str) -> bool {
     }
     false
 }
-
-#[cfg(test)]
-mod tests {}

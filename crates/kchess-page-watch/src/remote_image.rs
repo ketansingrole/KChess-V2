@@ -251,10 +251,6 @@ impl RemoteImages {
     }
 }
 
-/// What the page's tests read of the pictures.
-#[cfg(test)]
-pub(crate) mod probe {}
-
 #[cfg(test)]
 mod tests {
 

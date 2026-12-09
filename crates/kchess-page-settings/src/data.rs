@@ -539,6 +539,3 @@ struct Diagnostics {
 struct DiagnosticsVersions {
     app: &'static str,
 }
-
-#[cfg(test)]
-mod tests {}

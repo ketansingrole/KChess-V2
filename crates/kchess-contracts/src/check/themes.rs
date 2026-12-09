@@ -101,6 +101,3 @@ impl Validate for AppTheme {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {}

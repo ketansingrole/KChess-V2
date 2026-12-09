@@ -332,6 +332,3 @@ pub struct OnlineSession {
 pub(crate) use crate::tasks::lock;
 
 pub use kchess_domain::js::number_to_string as js_number;
-
-#[cfg(test)]
-mod tests {}

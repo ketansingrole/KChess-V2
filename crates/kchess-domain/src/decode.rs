@@ -162,6 +162,3 @@ pub(crate) mod cases {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

@@ -749,6 +749,3 @@ impl Render for PuzzleBoard {
             .children(self.move_box.message(&palette))
     }
 }
-
-#[cfg(test)]
-mod tests {}

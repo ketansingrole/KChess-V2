@@ -211,6 +211,3 @@ pub(crate) fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
         players,
     })
 }
-
-#[cfg(test)]
-mod tests {}

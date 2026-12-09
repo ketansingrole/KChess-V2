@@ -52,6 +52,3 @@ pub fn drawing<R>(draw: impl FnOnce() -> R) -> R {
     );
     result
 }
-
-#[cfg(test)]
-mod tests {}

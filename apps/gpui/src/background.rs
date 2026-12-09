@@ -510,6 +510,3 @@ fn bundle_id() -> Option<String> {
 fn bundle_id() -> Option<String> {
     None
 }
-
-#[cfg(test)]
-mod tests {}

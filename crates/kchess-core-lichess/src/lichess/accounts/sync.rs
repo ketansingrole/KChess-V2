@@ -320,6 +320,3 @@ fn is_game_in_progress(raw: &Value) -> bool {
     let game: StatusField = object(raw).unwrap_or_default();
     kchess_domain::records::games::is_game_in_progress(game.status.as_ref())
 }
-
-#[cfg(test)]
-mod tests {}

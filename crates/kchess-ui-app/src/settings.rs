@@ -545,6 +545,3 @@ pub fn flush(cx: &mut App) -> BoxedSave {
     let handle = cx.global::<SettingsHandle>().0.clone();
     handle.update(cx, |settings, _| settings.flushed())
 }
-
-#[cfg(test)]
-mod tests {}

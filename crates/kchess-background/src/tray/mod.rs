@@ -98,6 +98,3 @@ pub fn ids(menu: &[Item]) -> Vec<u32> {
     }
     found
 }
-
-#[cfg(test)]
-mod tests {}

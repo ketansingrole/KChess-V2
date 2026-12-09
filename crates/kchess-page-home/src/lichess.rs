@@ -656,6 +656,3 @@ impl Render for LichessActivity {
         )
     }
 }
-
-#[cfg(test)]
-mod tests {}

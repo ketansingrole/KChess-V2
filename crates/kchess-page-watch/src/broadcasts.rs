@@ -440,6 +440,3 @@ impl Broadcasts {
         );
     }
 }
-
-#[cfg(test)]
-mod tests {}

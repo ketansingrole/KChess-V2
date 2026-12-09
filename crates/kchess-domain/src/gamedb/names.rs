@@ -75,6 +75,3 @@ pub fn same_players(names: &[(String, u64)]) -> Vec<Vec<(String, u64)>> {
     groups.sort_by(|a, b| games(b).cmp(&games(a)).then_with(|| a[0].0.cmp(&b[0].0)));
     groups
 }
-
-#[cfg(test)]
-mod tests {}

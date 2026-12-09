@@ -71,6 +71,3 @@ impl Validate for TeamPassword {
         Ok(TeamPassword(text))
     }
 }
-
-#[cfg(test)]
-mod tests {}

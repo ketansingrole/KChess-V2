@@ -424,6 +424,3 @@ fn player_game(
         }))
         .child(div().w(px(32.)).flex_none().text_right().child(result))
 }
-
-#[cfg(test)]
-mod tests {}

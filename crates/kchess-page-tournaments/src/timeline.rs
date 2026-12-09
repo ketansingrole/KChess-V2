@@ -580,6 +580,3 @@ fn schedule_canvas(
                 .bg(palette.error),
         )
 }
-
-#[cfg(test)]
-mod tests {}

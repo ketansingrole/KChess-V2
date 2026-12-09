@@ -268,6 +268,3 @@ impl Render for OpeningReport {
             })
     }
 }
-
-#[cfg(test)]
-mod tests {}

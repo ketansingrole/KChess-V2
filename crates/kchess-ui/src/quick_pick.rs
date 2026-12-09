@@ -205,6 +205,3 @@ pub fn push_recent(recent: &[String], id: &str, limit: usize) -> Vec<String> {
         .take(limit)
         .collect()
 }
-
-#[cfg(test)]
-mod tests {}

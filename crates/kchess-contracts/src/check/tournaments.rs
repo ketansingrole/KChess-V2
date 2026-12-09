@@ -176,6 +176,3 @@ impl Validate for NewSwiss {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {}

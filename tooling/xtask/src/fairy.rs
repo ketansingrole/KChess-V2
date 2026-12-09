@@ -176,5 +176,3 @@ fn git_bash() -> PathBuf {
 }
 
 // The Windows build runs Git's Bash and MinGW's make.
-#[cfg(all(test, unix))]
-mod tests {}

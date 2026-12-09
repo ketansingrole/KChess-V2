@@ -77,6 +77,3 @@ pub fn save_explanation(ctx: &StoreContext, key: Value, text: Value) -> Result<(
     )
     .map(|_| ())
 }
-
-#[cfg(test)]
-mod tests {}

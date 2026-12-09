@@ -305,6 +305,3 @@ impl<'de> MapAccess<'de> for Fields {
         Some(self.fields.len())
     }
 }
-
-#[cfg(test)]
-mod tests {}

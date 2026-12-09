@@ -613,6 +613,3 @@ fn date(seconds: u64) -> String {
     let (year, month, day) = crate::util::civil_date(seconds as i64);
     format!("{year:04}-{month:02}-{day:02}")
 }
-
-#[cfg(test)]
-mod tests {}

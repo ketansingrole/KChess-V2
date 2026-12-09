@@ -243,6 +243,3 @@ pub(crate) fn split_whitespace(text: &str) -> Vec<&str> {
     }
     parts
 }
-
-#[cfg(test)]
-mod tests {}

@@ -273,6 +273,3 @@ impl EngineHandoff for EngineOwners {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {}

@@ -153,6 +153,3 @@ impl Drop for Tray {
         drop(self.0.shutdown());
     }
 }
-
-#[cfg(test)]
-mod tests {}

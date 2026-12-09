@@ -1119,6 +1119,3 @@ pub fn open_event(system: &'static str, id: &str, window: &mut Window, cx: &mut 
 
 #[cfg(test)]
 mod tests;
-
-#[cfg(test)]
-mod unit_tests {}

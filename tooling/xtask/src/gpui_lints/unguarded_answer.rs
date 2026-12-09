@@ -102,6 +102,3 @@ impl<'ast> Visit<'ast> for AsksCore {
         visit::visit_expr_method_call(self, call);
     }
 }
-
-#[cfg(test)]
-mod tests {}

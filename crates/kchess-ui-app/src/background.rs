@@ -30,6 +30,3 @@ pub fn chosen(action: CloseAction) -> CloseAction {
 pub fn opens_at_login_here() -> bool {
     !kchess_host::app_store()
 }
-
-#[cfg(test)]
-mod tests {}

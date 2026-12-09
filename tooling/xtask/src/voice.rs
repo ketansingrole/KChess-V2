@@ -168,6 +168,3 @@ fn stage_with(runtime: &Runtime<impl Fn(&str, &Path) -> Result>, profile: &str) 
     ));
     Ok(target.clone())
 }
-
-#[cfg(test)]
-mod tests {}

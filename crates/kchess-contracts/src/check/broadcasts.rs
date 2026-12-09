@@ -214,6 +214,3 @@ impl Validate for BroadcastVisibility {
         picked(value, &all, Some("Invalid visibility."))
     }
 }
-
-#[cfg(test)]
-mod tests {}

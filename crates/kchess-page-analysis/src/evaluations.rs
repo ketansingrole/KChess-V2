@@ -72,6 +72,3 @@ impl Evaluations {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {}

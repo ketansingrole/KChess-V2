@@ -181,6 +181,3 @@ pub(crate) fn player(db: &Connection, name: &str) -> Result<GameDbPlayerReport> 
     }
     Ok(report)
 }
-
-#[cfg(test)]
-mod tests {}

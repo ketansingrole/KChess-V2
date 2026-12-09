@@ -241,6 +241,3 @@ impl<'ast> Visit<'ast> for Answers {
         visit::visit_expr_match(self, matched);
     }
 }
-
-#[cfg(test)]
-mod tests {}

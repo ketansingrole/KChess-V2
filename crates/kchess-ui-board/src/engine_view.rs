@@ -560,6 +560,3 @@ pub fn engine_head(head: EngineHead, palette: &Palette) -> Div {
         )
         .children(head.actions)
 }
-
-#[cfg(test)]
-mod tests {}

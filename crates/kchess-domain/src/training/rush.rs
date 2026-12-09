@@ -265,6 +265,3 @@ impl RushState {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {}

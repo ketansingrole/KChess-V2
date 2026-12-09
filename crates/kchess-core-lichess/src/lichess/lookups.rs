@@ -1101,6 +1101,3 @@ async fn wait_for(mut receiver: Pending) -> Option<CoreResult<PositionLookup>> {
         receiver.changed().await.ok()?;
     }
 }
-
-#[cfg(test)]
-mod tests {}

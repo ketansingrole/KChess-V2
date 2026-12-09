@@ -211,6 +211,3 @@ pub fn judgment_counts(side: &ReviewSide) -> Vec<(&'static str, String)> {
     })
     .collect()
 }
-
-#[cfg(test)]
-mod tests {}

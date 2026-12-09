@@ -254,6 +254,3 @@ impl PlayersPage {
             .child(self.fide_history.clone())
     }
 }
-
-#[cfg(test)]
-mod tests {}

@@ -145,6 +145,3 @@ impl SettingsPage {
         .detach();
     }
 }
-
-#[cfg(test)]
-mod lichess_server_tests {}

@@ -928,5 +928,3 @@ fn player_timeline(name: &str, days: Vec<ActivityDay>) -> Vec<TimelineEntry> {
         })
         .collect()
 }
-#[cfg(test)]
-mod tests {}

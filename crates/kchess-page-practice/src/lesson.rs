@@ -983,6 +983,3 @@ impl Render for Lesson {
         )
     }
 }
-
-#[cfg(test)]
-mod tests {}

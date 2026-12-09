@@ -399,6 +399,3 @@ impl Render for SwissForm {
             ))
     }
 }
-
-#[cfg(test)]
-mod tests {}

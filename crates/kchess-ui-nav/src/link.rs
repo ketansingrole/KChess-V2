@@ -123,6 +123,3 @@ pub fn follow(link: Link, window: &mut Window, cx: &mut App) {
         shell.follow(link, window, cx);
     }
 }
-
-#[cfg(test)]
-mod tests {}

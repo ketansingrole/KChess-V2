@@ -342,6 +342,3 @@ pub fn write(path: &Path) -> Result {
     ));
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {}

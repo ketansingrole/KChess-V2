@@ -421,6 +421,3 @@ pub fn opening_replies(moves: &[ExplorerMove], yours: bool) -> Vec<String> {
     }
     picked
 }
-
-#[cfg(test)]
-mod tests {}

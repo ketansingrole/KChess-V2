@@ -451,6 +451,3 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
                 .child(error)
         }))
 }
-
-#[cfg(test)]
-mod tests {}

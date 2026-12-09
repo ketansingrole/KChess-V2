@@ -402,6 +402,3 @@ pub fn write() -> Result {
     say(&format!("Icons: wrote {} in {files} files.", wanted.len()));
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {}

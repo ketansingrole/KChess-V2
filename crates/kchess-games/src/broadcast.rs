@@ -8,6 +8,3 @@ pub fn opening_round(tour: &BroadcastTourDetail) -> Option<&BroadcastRoundRef> {
         .or_else(|| rounds.iter().find(|round| round.ongoing))
         .or(rounds.last())
 }
-
-#[cfg(test)]
-mod tests {}

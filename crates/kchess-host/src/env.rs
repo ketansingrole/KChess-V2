@@ -62,6 +62,3 @@ fn cores_within(machine: usize, setting: Option<&str>) -> usize {
         .filter(|&cores| cores > 0)
         .map_or(machine, |cores| cores.min(machine))
 }
-
-#[cfg(test)]
-mod tests {}

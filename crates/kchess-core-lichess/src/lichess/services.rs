@@ -207,6 +207,3 @@ fn adopt_state(
     }
     busy.store(blocked, std::sync::atomic::Ordering::SeqCst);
 }
-
-#[cfg(test)]
-mod tests {}
