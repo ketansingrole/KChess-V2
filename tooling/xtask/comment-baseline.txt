@@ -10,7 +10,7 @@ apps/cli/tests/cli.rs 79
 apps/gpui/build.rs 16
 apps/gpui/src/account_menu.rs 17
 apps/gpui/src/assets.rs 7
-apps/gpui/src/background.rs 57
+apps/gpui/src/background.rs 60
 apps/gpui/src/bench.rs 49
 apps/gpui/src/core.rs 30
 apps/gpui/src/dock_icon.rs 7
@@ -44,7 +44,7 @@ apps/gpui/src/e2e/puzzles.rs 83
 apps/gpui/src/e2e/review.rs 49
 apps/gpui/src/e2e/screens.rs 154
 apps/gpui/src/e2e/settings.rs 58
-apps/gpui/src/e2e/shell.rs 68
+apps/gpui/src/e2e/shell.rs 71
 apps/gpui/src/e2e/social.rs 21
 apps/gpui/src/e2e/stability.rs 92
 apps/gpui/src/e2e/studies.rs 65
@@ -56,10 +56,10 @@ apps/gpui/src/e2e/whats_new.rs 18
 apps/gpui/src/gallery.rs 2
 apps/gpui/src/gpui_patches.rs 20
 apps/gpui/src/links.rs 32
-apps/gpui/src/main.rs 32
-apps/gpui/src/menu.rs 39
+apps/gpui/src/main.rs 36
+apps/gpui/src/menu.rs 42
 apps/gpui/src/notifications/centre.rs 19
-apps/gpui/src/notifications/mod.rs 100
+apps/gpui/src/notifications/mod.rs 97
 apps/gpui/src/notifications/move_reply.rs 25
 apps/gpui/src/notifications/windows_shortcuts.rs 13
 apps/gpui/src/pages/mod.rs 9
@@ -867,7 +867,7 @@ crates/kchess-ui-app/src/setting_notice.rs 10
 crates/kchess-ui-app/src/settings.rs 96
 crates/kchess-ui-app/src/slow_calls.rs 14
 crates/kchess-ui-app/src/studies.rs 76
-crates/kchess-ui-app/src/tests.rs 23
+crates/kchess-ui-app/src/tests.rs 25
 crates/kchess-ui-app/src/timer.rs 6
 crates/kchess-ui-app/src/writer.rs 30
 crates/kchess-ui-audio/src/lib.rs 15
@@ -920,7 +920,7 @@ crates/kchess-ui-board/src/live_game.rs 50
 crates/kchess-ui-board/src/notation.rs 13
 crates/kchess-ui-board/src/position_engine.rs 59
 crates/kchess-ui-board/src/puzzle_board.rs 68
-crates/kchess-ui-board/src/testing.rs 87
+crates/kchess-ui-board/src/testing.rs 89
 crates/kchess-ui-board/src/testing/analysis_board.rs 19
 crates/kchess-ui-board/src/widgets/mod.rs 6
 crates/kchess-ui-board/src/widgets/moves.rs 51
@@ -1035,7 +1035,7 @@ tooling/xtask/src/pinned.rs 30
 tooling/xtask/src/pins.rs 23
 tooling/xtask/src/release.rs 70
 tooling/xtask/src/review_guard.rs 20
-tooling/xtask/src/runner_retry.rs 77
+tooling/xtask/src/runner_retry.rs 94
 tooling/xtask/src/slow.rs 41
 tooling/xtask/src/source_check.rs 68
 tooling/xtask/src/store_notes.rs 23
@@ -1043,7 +1043,7 @@ tooling/xtask/src/sums.rs 8
 tooling/xtask/src/superseded.rs 152
 tooling/xtask/src/sweep.rs 87
 tooling/xtask/src/update_key.rs 16
-tooling/xtask/src/util.rs 64
+tooling/xtask/src/util.rs 66
 tooling/xtask/src/voice.rs 25
 tooling/xtask/src/wire_schema.rs 4
 tooling/xtask/src/wording.rs 17
