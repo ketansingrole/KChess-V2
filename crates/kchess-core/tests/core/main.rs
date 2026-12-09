@@ -25,6 +25,7 @@ mod core_close_lichess;
 mod core_migration;
 mod core_startup;
 mod core_wiring;
+mod delete_all_data;
 mod engine_admission;
 mod engine_status_variant;
 mod explorer_assistance;

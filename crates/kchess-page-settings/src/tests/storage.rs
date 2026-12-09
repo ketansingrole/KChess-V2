@@ -344,3 +344,55 @@ fn storage_adds_up_what_kchess_keeps(cx: &mut gpui_kit::TestAppContext) {
         "the profile's other files are not more than what has a row"
     );
 }
+
+#[gpui_kit::test]
+fn deleting_all_data_asks_first_return_never_confirms_and_then_quits(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    use gpui_kit::test::TestWindowExt as _;
+    use std::sync::atomic::AtomicUsize;
+    static QUITS: AtomicUsize = AtomicUsize::new(0);
+    let mut settings = open_with(cx, |script| {
+        script.answer::<calls::DeleteAllData>(());
+    });
+    settings.app.with_window(|_, cx| {
+        cx.set_global(crate::host::Host {
+            quit: Some(|_| {
+                QUITS.fetch_add(1, Ordering::SeqCst);
+            }),
+            ..Default::default()
+        })
+    });
+    settings.show(Section::Storage);
+    settings.click("data-delete-all");
+    assert!(settings.asking());
+    settings.cancel();
+    assert_eq!(settings.script.count::<calls::DeleteAllData>(), 0);
+
+    settings.click("data-delete-all");
+    settings.drawn(|window, cx| window.press("enter", cx));
+    settings.app.cx().run_until_parked();
+    assert_eq!(settings.script.count::<calls::DeleteAllData>(), 0);
+    assert_eq!(QUITS.load(Ordering::SeqCst), 0);
+
+    if !settings.asking() {
+        settings.click("data-delete-all");
+    }
+    settings.confirm("Delete all data");
+    assert_eq!(settings.script.count::<calls::DeleteAllData>(), 1);
+    assert_eq!(QUITS.load(Ordering::SeqCst), 1);
+}
+
+#[gpui_kit::test]
+fn a_failed_delete_all_data_says_why_and_does_not_quit(cx: &mut gpui_kit::TestAppContext) {
+    let mut settings = open_with(cx, |script| {
+        script.fail::<calls::DeleteAllData>(
+            "Could not remove KChess's key from the system keychain. Unlock it and try again.",
+        );
+    });
+    settings.show(Section::Storage);
+    settings.click("data-delete-all");
+    settings.confirm("Delete all data");
+    assert_eq!(settings.script.count::<calls::DeleteAllData>(), 1);
+    assert_eq!(settings.notifications(), 1);
+}
