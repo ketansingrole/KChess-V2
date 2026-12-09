@@ -484,15 +484,8 @@ impl Tablebases {
 
 /// How the downloads word their failures.
 const WORDING: download::Wording = download::Wording {
-    network: |cause| {
-        if cause.is_timeout() {
-            "The tablebase download timed out.".to_string()
-        } else {
-            "The tablebase download failed (network error).".to_string()
-        }
-    },
-    status: |status| format!("The tablebase download failed: HTTP {status}."),
-    too_large: MISMATCH,
+    what: "the tablebases",
+    from: "Lichess",
 };
 
 /// The outcome as Lichess's tablebase names it.

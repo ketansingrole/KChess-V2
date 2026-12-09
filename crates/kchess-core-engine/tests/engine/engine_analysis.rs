@@ -420,7 +420,7 @@ async fn an_engine_that_cannot_be_found_fails_the_analysis_with_its_message() {
     assert_eq!(failed.reason, Some(Reason::Failed));
     assert_eq!(
         failed.error.as_deref(),
-        Some("Stockfish could not be found. Choose an engine in Settings.")
+        Some("Stockfish could not be found. Choose one in Settings › Chess engine.")
     );
 }
 

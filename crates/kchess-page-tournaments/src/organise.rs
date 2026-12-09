@@ -263,12 +263,13 @@ impl TournamentsPage {
         };
         let page = cx.entity().downgrade();
         let summary = detail.summary.clone();
-        widgets::confirm_danger(
+        widgets::confirm(
             window,
             cx,
+            gpui_kit::component::button::ButtonVariant::Danger,
             format!("Cancel {}?", summary.name),
-            "It ends for every player now, and cannot be started again",
-            "Cancel event",
+            "It ends for every player now, and cannot be started again.",
+            ("Cancel event", "Keep event"),
             move |window, cx| {
                 let call = calls::TerminateTournament {
                     system: summary.system,

@@ -122,7 +122,7 @@ pub fn text_button(id: impl Into<ElementId>) -> Button {
     Button::new(id).text().xsmall().min_h(px(24.))
 }
 
-/// `button` reading `label` with `glyph` after it (Next →, View all →), named as it reads: a
+/// `button` reading `label` with `glyph` after it (Next →, Show all →), named as it reads: a
 /// kit button's own icon goes before its label, and text drawn as a child names nothing.
 pub fn trailing_icon(button: Button, label: &'static str, glyph: &'static str) -> Button {
     button.accessibility_label(label).child(

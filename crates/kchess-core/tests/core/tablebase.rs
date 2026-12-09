@@ -201,7 +201,10 @@ async fn a_file_the_mirror_refuses_fails_the_download_and_the_others_are_kept() 
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     open.send(true).unwrap();
     let failed = install.await.unwrap().expect_err("one file is missing");
-    assert_eq!(failed.message, "The tablebase download failed: HTTP 404.");
+    assert_eq!(
+        failed.message,
+        "Could not download the tablebases: Lichess did not answer as expected. Try again later."
+    );
     assert_eq!(last_phase(&seen), json!("failed"));
     let status = tables.status().await;
     assert_eq!((status.files, status.total_files), (3, 4));
@@ -224,7 +227,7 @@ async fn an_unreachable_mirror_fails_the_download_as_a_network_error() {
     let failed = tables.install(|_| {}).await.expect_err("nothing answers");
     assert_eq!(
         failed.message,
-        "The tablebase download failed (network error)."
+        "Could not download the tablebases. Check your connection, then try again."
     );
     assert!(!tables.status().await.busy);
 }

@@ -799,7 +799,7 @@ impl LocalPage {
             cx,
             ButtonVariant::Primary,
             "Start a new game?",
-            "The game on the board is still in progress and will be lost",
+            "The game on the board is still in progress and will be lost.",
             ("New game", "Cancel"),
             move |_, cx| {
                 let (setup, clock) = (chosen.0.clone(), chosen.1);

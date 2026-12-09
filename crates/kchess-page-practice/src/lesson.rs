@@ -790,6 +790,9 @@ impl Lesson {
             .when_some(detail.map(SharedString::from), |banner, value| {
                 banner.detail(value)
             })
+            .when(status.engine && missing && !status.over, |banner| {
+                banner.extra(kchess_ui_nav::engine_setup::actions("engine-setup", None))
+            })
     }
 
     /// Hint, Take back, Flip board and Retry while the step plays, then Previous and Next.
@@ -824,8 +827,8 @@ impl Lesson {
                         Button::new("lesson-retry")
                             .when(over && !success, |button| button.primary())
                             .when(!(over && !success), |button| button.outline())
-                            .icon(icon("rotate-ccw"))
-                            .label("Retry")
+                            .icon(icon("rotate-cw"))
+                            .label("Try again")
                             .disabled(self.moves.is_empty())
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.open_step(this.step, this.chapter, cx)

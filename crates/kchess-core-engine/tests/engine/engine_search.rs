@@ -352,7 +352,7 @@ async fn a_missing_engine_says_how_to_choose_one() {
         .expect_err("no engine");
     assert_eq!(
         error.message,
-        "Stockfish could not be found. Choose an engine in Settings."
+        "Stockfish could not be found. Choose one in Settings › Chess engine."
     );
 }
 

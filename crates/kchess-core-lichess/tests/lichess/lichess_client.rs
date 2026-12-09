@@ -48,7 +48,7 @@ async fn an_api_error_is_plain_for_people_and_technical_for_the_log() {
     // A 401 asks for the account to be reconnected, without the status or the endpoint.
     assert_eq!(
         error.message,
-        "Lichess no longer accepts this account’s login. Reconnect it."
+        "Lichess no longer accepts this account's login. Reconnect it."
     );
     assert_eq!(error.kind, Some(ErrorKind::Login));
     assert!(
@@ -112,7 +112,7 @@ async fn a_server_error_shows_no_status_or_body() {
     let error = failure_for(502, r#"{"error":"upstream <b>gateway</b>"}"#).await;
     assert_eq!(
         error.message,
-        "Lichess isn’t working right now. Try again shortly."
+        "Lichess isn't working right now. Try again shortly."
     );
     assert_eq!(error.kind, Some(ErrorKind::Unavailable));
 }
@@ -125,7 +125,7 @@ async fn an_unreachable_lichess_is_offline() {
         .read_json::<Value>()
         .await
         .unwrap_err();
-    assert_eq!(error.message, "Couldn’t reach Lichess");
+    assert_eq!(error.message, "Could not reach Lichess");
     assert_eq!(error.kind, Some(ErrorKind::Offline));
 }
 
@@ -190,7 +190,7 @@ async fn an_empty_success_is_unavailable() {
         .unwrap_err();
     assert_eq!(
         error.message,
-        "Lichess isn’t working right now. Try again shortly."
+        "Lichess isn't working right now. Try again shortly."
     );
     assert_eq!(error.kind, Some(ErrorKind::Unavailable));
 }
@@ -458,7 +458,7 @@ async fn ordinary_and_error_response_bodies_keep_their_deadline() {
                 .await
                 .unwrap_err()
         };
-        assert_eq!(error.message, "Lichess didn’t answer in time.");
+        assert_eq!(error.message, "Lichess didn't answer in time.");
         assert_eq!(error.kind, Some(ErrorKind::TimedOut));
     }
 }
@@ -505,7 +505,7 @@ async fn a_request_redirected_to_a_web_page_fails_instead_of_returning_the_page(
         .unwrap_err();
     assert_eq!(
         error.message,
-        "Lichess isn’t working right now. Try again shortly."
+        "Lichess isn't working right now. Try again shortly."
     );
     assert!(
         host.logged()

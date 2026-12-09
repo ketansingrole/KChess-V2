@@ -63,11 +63,16 @@ impl AnalysisPage {
             .when(
                 review.is_none() && !self.can_review() && self.engine_ready.is_some(),
                 |panel| {
-                    panel.child(review_note(
-                        "Set up Stockfish in Settings to review games".into(),
-                        false,
-                        palette,
-                    ))
+                    panel
+                        .child(review_note(
+                            kchess_ui_nav::engine_setup::detail("to review games"),
+                            false,
+                            palette,
+                        ))
+                        .child(kchess_ui_nav::engine_setup::actions(
+                            "review-engine-setup",
+                            None,
+                        ))
                 },
             )
             .into_any_element()
@@ -363,7 +368,7 @@ fn review_head(
                     .tooltip(if can_review {
                         "Label each move and score both sides"
                     } else {
-                        "Stockfish is needed"
+                        "Stockfish isn't set up: download it or choose an engine below"
                     })
                     .disabled(!can_review)
                     .on_click(cx.listener(|this, _, _, cx| this.request_review(cx))),
@@ -479,7 +484,7 @@ fn acpl_row(analysis: &GameAnalysis, palette: &Palette) -> Div {
                 .flex_1()
                 .min_w_0()
                 .gap(space::XS)
-                .child(table_label("Avg. centipawn loss".into(), None, palette).flex_none())
+                .child(table_label("Average centipawn loss".into(), None, palette).flex_none())
                 .child(widgets::info_tip(
                     "acpl-about",
                     "How much a side lost on the engine's evaluation per move, on average, in \

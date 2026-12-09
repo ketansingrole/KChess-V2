@@ -230,18 +230,17 @@ impl StudiesPage {
             .spawn(cx, async move |cx| {
                 let download = match chapters.await {
                     Ok(Reply::NeedsReconnect) => {
-                        let note = format!(
-                            "Lichess needs the study permission: connect @{account} again in Settings → My accounts."
-                        );
-                        cx.update(|window, cx| fail(note, window, cx))
-.ok();
+                        cx.update(|window, cx| {
+                            fail(String::new(), window, cx);
+                            ask_study_permission(&account, window, cx)
+                        })
+                        .ok();
                         return;
                     }
                     Ok(Reply::Done(download)) => download,
                     Err(cause) => {
                         let message = kchess_ui_app::loading::failure("studies", &cause);
-                        cx.update(|window, cx| fail(message, window, cx))
-.ok();
+                        cx.update(|window, cx| fail(message, window, cx)).ok();
                         return;
                     }
                 };
@@ -252,8 +251,7 @@ impl StudiesPage {
                     .any(|chapter| !crate::game::pgn_analysable(&chapter.pgn))
                 {
                     let note = super::VARIANT_IMPORT.to_string();
-                    cx.update(|window, cx| fail(note, window, cx))
-.ok();
+                    cx.update(|window, cx| fail(note, window, cx)).ok();
                     return;
                 }
                 let command = StudyCommand::Offline {
@@ -275,18 +273,13 @@ impl StudiesPage {
                             cx.notify();
                         });
                         match result.id {
-                            Some(saved) => then(
-                                saved,
-                                result.conflict == Some(true),
-                                window,
-                                cx,
-                            ),
+                            Some(saved) => then(saved, result.conflict == Some(true), window, cx),
                             None => fail("The study could not be saved offline".into(), window, cx),
                         }
                     }
                     Err(cause) => fail(cause, window, cx),
                 })
-.ok();
+                .ok();
             })
             .detach();
     }
@@ -451,9 +444,11 @@ impl StudiesPage {
         let library = cx.global::<StudyHandle>().0.clone();
         cx.spawn_in(window, async move |this, cx| {
             let note = match export.await {
-                Ok(Reply::NeedsReconnect) => format!(
-                    "Lichess needs the study permission: connect @{account} again in Settings → My accounts."
-                ),
+                Ok(Reply::NeedsReconnect) => {
+                    cx.update(|window, cx| ask_study_permission(&account, window, cx))
+                        .ok();
+                    String::new()
+                }
                 Err(cause) => kchess_ui_app::loading::failure("studies", &cause),
                 Ok(Reply::Done(studies)) => {
                     let (mut kept, mut skipped) = (0, 0);
@@ -551,11 +546,7 @@ impl StudiesPage {
             this.update_in(cx, |this, window, cx| {
                 this.lichess.busy = false;
                 match result {
-                    Ok(Reply::NeedsReconnect) => {
-                        this.lichess.message = format!(
-                            "Lichess needs the study permission: connect @{account} again in Settings → My accounts."
-                        );
-                    }
+                    Ok(Reply::NeedsReconnect) => ask_study_permission(&account, window, cx),
                     Ok(Reply::Done(_)) => {
                         this.lichess.message = if target.is_empty() {
                             format!("Created a private study with “{chapter_name}”")
@@ -564,11 +555,16 @@ impl StudiesPage {
                         };
                         this.load_lichess(true, window, cx);
                     }
-                    Err(cause) => kchess_ui_app::notifications::error(Some("Could not send to Lichess"), kchess_ui_app::loading::failure("studies", &cause), window, cx),
+                    Err(cause) => kchess_ui_app::notifications::error(
+                        Some("Could not send to Lichess"),
+                        kchess_ui_app::loading::failure("studies", &cause),
+                        window,
+                        cx,
+                    ),
                 }
                 cx.notify();
             })
-.ok();
+            .ok();
         })
         .detach();
     }
@@ -684,10 +680,7 @@ impl StudiesPage {
         } else if let Some(error) = error {
             error.to_string()
         } else if needs_reconnect {
-            format!(
-                "Connect @{} again in Settings → My accounts to allow study access",
-                self.lichess.account
-            )
+            String::new()
         } else if items.as_ref().is_some_and(Vec::is_empty) {
             "No studies on this account yet".into()
         } else {
@@ -752,6 +745,9 @@ impl StudiesPage {
         v_flex()
             .gap(space::L)
             .child(toolbar)
+            .when(needs_reconnect && status.is_empty(), |tab| {
+                tab.child(studies_reconnect(&self.lichess.account))
+            })
             // Named and announced: what a download or a send came to, or why it failed.
             .when(!status.is_empty(), |tab| {
                 tab.child(
@@ -771,6 +767,24 @@ impl StudiesPage {
             .child(v_flex().gap(CARD_GAP).children(rows))
             .into_any_element()
     }
+}
+
+fn studies_reconnect(account: &str) -> widgets::StatusBanner {
+    widgets::reconnect_banner(
+        "lichess-studies-reconnect",
+        format!("Connect @{account} again to let KChess read its studies."),
+        false,
+    )
+}
+
+fn ask_study_permission(account: &str, window: &mut Window, cx: &mut App) {
+    widgets::ask_connect(
+        window,
+        cx,
+        format!("Connect @{account} again"),
+        "Lichess needs a new permission to share studies with KChess.",
+        ("Reconnect", "Close"),
+    );
 }
 
 /// What Download all says once it ends: the studies kept offline, those in variants KChess does

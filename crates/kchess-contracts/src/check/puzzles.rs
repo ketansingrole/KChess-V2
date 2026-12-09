@@ -130,7 +130,7 @@ impl Validate for PuzzleRequest {
             ["account"] => Some("Invalid account."),
             ["angle"] => Some(THEME),
             ["difficulty"] => Some("Invalid difficulty."),
-            ["color"] => Some("Invalid color."),
+            ["color"] => Some("Invalid colour."),
             _ => Some("Invalid puzzle request."),
         })?;
         let account = match sent.account.is_empty() {
@@ -143,7 +143,7 @@ impl Validate for PuzzleRequest {
         let color = match sent.color {
             Some(name) => {
                 let side = color::from_name(&name);
-                ensure(side.is_some(), Some("Invalid color."), "", String::new)?;
+                ensure(side.is_some(), Some("Invalid colour."), "", String::new)?;
                 side
             }
             None => None,
@@ -689,7 +689,7 @@ mod tests {
             ("difficulty", Value::String("normal".into())),
             ("color", Value::String("red".into())),
         ]);
-        assert_eq!(check::<PuzzleRequest>(bad), Err("Invalid color.".into()));
+        assert_eq!(check::<PuzzleRequest>(bad), Err("Invalid colour.".into()));
     }
 
     #[test]

@@ -48,7 +48,8 @@ pub const LOOKUP_TIMEOUT: Duration = Duration::from_secs(15);
 const PLAYER_TIMEOUT: Duration = Duration::from_secs(60);
 /// A lookup ended by the core closing.
 const CANCELLED: &str = "Position lookup was cancelled.";
-const CONNECT_EXPLORER: &str = "Connect a Lichess account in Settings to use the opening explorer.";
+const CONNECT_EXPLORER: &str =
+    "Connect a Lichess account in Settings › Accounts to use the opening explorer.";
 
 /* ── Cloud evaluation ── */
 
@@ -1113,10 +1114,10 @@ mod tests {
     fn a_master_game_failure_keeps_only_the_reasons_that_help() {
         const FAILED: &str = "The master game could not be loaded.";
         let slow = CoreError::new("Too many lookups.").with_kind(ErrorKind::RateLimited);
-        let late = CoreError::new("Lichess didn’t answer in time.").with_kind(ErrorKind::TimedOut);
+        let late = CoreError::new("Lichess didn't answer in time.").with_kind(ErrorKind::TimedOut);
         let stopped = CoreError::aborted("Stopped.").with_kind(ErrorKind::Unavailable);
         let refused = CoreError::new("Reconnect it.").with_kind(ErrorKind::Login);
-        let broken = CoreError::new("Lichess isn’t working.").with_kind(ErrorKind::Unavailable);
+        let broken = CoreError::new("Lichess isn't working.").with_kind(ErrorKind::Unavailable);
         let cases = [
             (slow.clone(), slow),
             (late.clone(), late),

@@ -13,7 +13,7 @@ use kchess_hack as _;
 // What it stands on, under the names it had in `kchess-core`.
 #[cfg(test)]
 use kchess_core_base::test_host;
-use kchess_core_base::{archive, download, host, net, process, sources, tasks};
+use kchess_core_base::{archive, download, host, process, sources, tasks};
 use kchess_core_store::usage;
 
 pub mod voice;

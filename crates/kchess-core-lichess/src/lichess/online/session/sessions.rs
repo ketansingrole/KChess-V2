@@ -421,7 +421,7 @@ impl OnlineSession {
                 &game,
                 Lane::Game,
                 OnlinePhase::AuthRequired,
-                Some("Lichess login is unavailable. Reconnect in Settings."),
+                Some("Lichess login is unavailable. Reconnect in Settings › Accounts."),
             );
             return Err(crate::lichess::accounts::login_unavailable(account));
         };

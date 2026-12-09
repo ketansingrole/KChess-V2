@@ -735,7 +735,7 @@ impl TournamentsPage {
             window,
             cx,
             "Connect Lichess to join",
-            "Connect your Lichess account to join or create tournaments",
+            "Connect your Lichess account to join or create tournaments.",
             ("Connect Lichess", "Keep browsing"),
         );
     }

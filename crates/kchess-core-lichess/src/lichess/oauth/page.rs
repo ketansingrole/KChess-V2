@@ -58,7 +58,7 @@ pub fn connection_page(authorized: bool, look: &Value, service: &str) -> String 
         "KChess is finishing the connection and has been brought back to the front.".to_string()
     } else {
         format!(
-            "Your {service} account was not connected. Return to KChess to try again when you’re ready."
+            "Your {service} account was not connected. Return to KChess to try again when you're ready."
         )
     };
     let hint = if authorized {
@@ -156,7 +156,7 @@ mod tests {
         for (authorized, look, recorded) in [
             (true, look(), "ccc14d813492e3dc"),
             (true, custom, "16b378d688dc15f2"),
-            (false, look(), "6dc93f1fcbc50709"),
+            (false, look(), "1d4986ad47c68f9d"),
         ] {
             let page = Value::String(callback_page(authorized, &look));
             assert_eq!(digest(&page), recorded, "{authorized} {look}");

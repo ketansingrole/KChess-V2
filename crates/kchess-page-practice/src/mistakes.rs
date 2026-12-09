@@ -55,9 +55,9 @@ fn title(game: &MistakeGame) -> String {
         game.white.as_deref().unwrap_or_default(),
         game.black.as_deref().unwrap_or_default(),
     );
-    match game.player.map(|player| player.fold_wb("white", "black")) {
+    match game.player.map(|player| player.fold_wb("White", "Black")) {
         Some(player) => {
-            let opponent = if player == "white" { black } else { white };
+            let opponent = if player == "White" { black } else { white };
             if opponent.is_empty() {
                 format!("You as {player}")
             } else {
@@ -1047,7 +1047,7 @@ mod tests {
         };
         let played = game(json!({ "white": "You", "black": "Stockfish", "player": "white" }));
         assert_eq!(title(&played), "vs Stockfish");
-        assert_eq!(title(&game(json!({ "player": "black" }))), "You as black");
+        assert_eq!(title(&game(json!({ "player": "black" }))), "You as Black");
         assert_eq!(title(&game(json!({ "white": "A", "black": "B" }))), "A – B");
         assert_eq!(title(&game(json!({}))), "Analysis board game");
     }

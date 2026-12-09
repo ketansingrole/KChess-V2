@@ -1,6 +1,9 @@
 //! How other pages put something on the analysis board and show it.
 
 use crate::log::ResultExt as _;
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::*;
 use kchess_ui::notice::Notice;
 use kchess_ui::notice::PushNotice as _;
@@ -75,7 +78,7 @@ pub(crate) fn replace_read(
     cx: &mut App,
     load: impl Fn(&mut AnalysisPage, &mut Window, &mut Context<AnalysisPage>) -> bool + 'static,
 ) {
-    let load = std::rc::Rc::new(load);
+    let load: Load = std::rc::Rc::new(load);
     let run = {
         let analysis = analysis.clone();
         move |load: &dyn Fn(&mut AnalysisPage, &mut Window, &mut Context<AnalysisPage>) -> bool,
@@ -90,14 +93,99 @@ pub(crate) fn replace_read(
         run(&*load, window, cx);
         return;
     }
-    crate::widgets::confirm_danger(
-        window,
-        cx,
-        "Replace the unsaved analysis?",
-        "The analysis board has moves that are not saved as a study",
-        "Replace",
-        move |window, cx| run(&*load, window, cx),
-    );
+    let run = std::rc::Rc::new(run);
+    crate::widgets::open_alert_dialog(window, cx, move |dialog, _, cx| {
+        let palette = *cx.global::<crate::theme::Palette>();
+        let (discard_run, discard_load) = (run.clone(), load.clone());
+        let discard = Button::new("replace-analysis-discard")
+            .small()
+            .outline()
+            .danger()
+            .label("Don't save")
+            .on_click(move |_, window, cx| {
+                window.close_dialog(cx);
+                discard_run(&*discard_load, window, cx);
+            });
+        let keep = Button::new("replace-analysis-cancel")
+            .small()
+            .outline()
+            .label("Cancel")
+            .on_click(|_, window, cx| window.close_dialog(cx));
+        let (save_run, save_load) = (run.clone(), load.clone());
+        let saving = {
+            let (analysis, run, load) = (analysis.clone(), save_run.clone(), save_load.clone());
+            move |window: &mut Window, cx: &mut App| {
+                save_then(&analysis, run.clone(), load.clone(), window, cx)
+            }
+        };
+        let on_enter = saving.clone();
+        let save = Button::new("replace-analysis-save")
+            .small()
+            .primary()
+            .label("Save as study")
+            .on_click(move |_, window, cx| {
+                window.close_dialog(cx);
+                saving(window, cx);
+            });
+        dialog
+            .title("Save the analysis first?")
+            .description(
+                "The analysis board has moves that are not saved as a study. Save them as a new \
+                 study, or replace them.",
+            )
+            .on_ok(move |_, window, cx| {
+                on_enter(window, cx);
+                true
+            })
+            .footer(crate::widgets::dialog_footer(
+                None,
+                Some(discard.into_any_element()),
+                [keep.into_any_element(), save.into_any_element()],
+                &palette,
+            ))
+    });
+}
+
+type Load = std::rc::Rc<dyn Fn(&mut AnalysisPage, &mut Window, &mut Context<AnalysisPage>) -> bool>;
+
+fn save_then(
+    analysis: &Entity<AnalysisPage>,
+    run: std::rc::Rc<
+        impl Fn(
+            &dyn Fn(&mut AnalysisPage, &mut Window, &mut Context<AnalysisPage>) -> bool,
+            &mut Window,
+            &mut App,
+        ) + 'static,
+    >,
+    load: Load,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let name = analysis.read(cx).players().unwrap_or_else(|| {
+        cx.global::<crate::studies::StudyHandle>()
+            .0
+            .read(cx)
+            .fresh_name("Untitled study")
+    });
+    let saved = analysis.update(cx, |analysis, cx| analysis.save_as_study(name.clone(), cx));
+    window
+        .spawn(cx, async move |cx| {
+            let saved = saved.await;
+            cx.update(|window, cx| match saved {
+                Ok(_) => {
+                    window.push_notice(Notice::success(format!("Saved as the study “{name}”")), cx);
+                    run(&*load, window, cx);
+                }
+                Err(cause) => kchess_ui_app::notifications::error(
+                    Some("Could not save the analysis"),
+                    cause,
+                    window,
+                    cx,
+                ),
+            })
+            .ok();
+        })
+        .detach();
 }
 
 /// An empty analysis board.
@@ -343,7 +431,7 @@ pub fn open_synced(id: &str, window: &mut Window, cx: &mut App) {
 /// A Chess.com game that is not among the synced ones: Sync fetches the players' new games;
 /// with no player to sync, Add player opens where one is added.
 fn not_synced(window: &mut Window, cx: &mut App) {
-    let note = Notice::new().message("That game isn’t in your synced Chess.com games");
+    let note = Notice::new().message("That game isn't in your synced Chess.com games");
     let note = if crate::accounts::handle(cx).read(cx).chesscom().is_empty() {
         crate::widgets::action_notification(
             note,

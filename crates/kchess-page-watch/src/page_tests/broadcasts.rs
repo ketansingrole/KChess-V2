@@ -718,7 +718,7 @@ fn the_engine_follows_a_broadcast_board(cx: &mut gpui_kit::TestAppContext) {
     page.click("broadcast-return");
     assert_eq!(last_analysis(&page).moves.as_ref().map(Vec::len), Some(2));
 
-    // An error offers Retry engine.
+    // An error offers Try the engine again.
     let request = last_analysis(&page);
     page.emit(analysis(&request, 1., &[], Some("Stockfish stopped")));
     assert!(page.shows("broadcast-engine-retry"));

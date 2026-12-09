@@ -28,7 +28,7 @@ use crate::archive::{self, Refusal};
 use crate::download;
 use crate::host::{Host, Level};
 use crate::usage::Meter;
-use kchess_contracts::error::{CoreError, ErrorKind, Result};
+use kchess_contracts::error::{CoreError, Result};
 
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(300);
 const PREPARE_TIMEOUT: Duration = Duration::from_secs(120);
@@ -446,17 +446,7 @@ impl VoiceModelCache {
         match self.stage(staging.path()).await {
             Ok(()) => Ok(self.path()),
             Err(cause) => {
-                // Connection guidance only when the connection is what failed.
-                let advice = match cause.kind {
-                    Some(ErrorKind::Offline | ErrorKind::TimedOut) => {
-                        " Connect to the internet and try again."
-                    }
-                    _ => "",
-                };
-                let error = CoreError::new(format!(
-                    "Couldn’t prepare voice input. {}{advice}",
-                    cause.message
-                ));
+                let error = CoreError::new(format!("Voice input isn't ready. {}", cause.message));
                 // The person reads the step that failed; the log keeps why it failed.
                 Err(match &cause.detail {
                     Some(detail) => error.with_detail(detail),
@@ -556,7 +546,7 @@ impl VoiceModelCache {
                     .map_err(|cause| CoreError::caused_by("Voice model is unavailable.", cause))?
                     .len();
                 if length > MAX_DOWNLOAD_BYTES {
-                    return Err(CoreError::new("Voice model download is too large."));
+                    return Err(WORDING.too_large());
                 }
                 tokio::fs::copy(source, zip).await.map_err(|cause| {
                     CoreError::caused_by("Could not stage the voice model.", cause)
@@ -742,27 +732,9 @@ fn describe(folder: &Path) -> io::Result<Vec<MarkerFile>> {
 
 /// How the model download words its failures.
 const WORDING: download::Wording = download::Wording {
-    network: error_text,
-    status: |status| format!("Voice model download failed: HTTP {status}."),
-    too_large: "Voice model download is too large.",
+    what: "the voice model",
+    from: "Alpha Cephei",
 };
-
-/// The message of a failed request, with its causes beneath it. The server's own response text
-/// is never included.
-fn error_text(cause: &crate::net::NetError) -> String {
-    let mut text = if cause.is_timeout() {
-        "Voice model download timed out.".to_string()
-    } else {
-        "Voice model download failed (network error).".to_string()
-    };
-    let mut source = std::error::Error::source(cause);
-    while let Some(next) = source {
-        text.push_str(": ");
-        text.push_str(&next.to_string());
-        source = next.source();
-    }
-    text
-}
 
 /// The blocking half of preparation: check the zip's digest, unpack it under the model's folder
 /// name in `staging/unpacked`, and describe every file of the result.

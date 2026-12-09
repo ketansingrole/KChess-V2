@@ -171,7 +171,7 @@ fn each_pause_says_why() {
     );
     assert_eq!(
         Pause::Unverified.text(),
-        "Couldn't check Lichess for a game in progress"
+        "Could not check Lichess for a game in progress"
     );
     assert_eq!(Pause::LiveGame.text(), "Paused during your Lichess game");
     assert_eq!(

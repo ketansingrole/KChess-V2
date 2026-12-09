@@ -414,7 +414,7 @@ impl Voice {
                         cx,
                     ),
                     None => this.fail(
-                        "The voice model couldn’t download. Connect to the internet and try again."
+                        "The voice model could not download. Connect to the internet and try again."
                             .into(),
                         ErrorKind::Model,
                         cx,
@@ -839,12 +839,12 @@ mod tests {
         assert_eq!(opened.as_deref(), Some("Headset"));
     }
 
-    /// A build without the speech helper said "The offline voice model couldn’t load. Voice input
-    /// isn’t available in this build.", cut off after "Voice input isn’t…", though no model failed.
+    /// A build without the speech helper said "The offline voice model could not load. Voice input
+    /// isn't available in this build.", cut off after "Voice input isn't…", though no model failed.
     #[gpui_kit::test]
     fn a_failed_start_says_only_what_the_core_said(cx: &mut gpui_kit::TestAppContext) {
         let _core = started(cx);
-        let message = "Voice input isn’t available in this build.";
+        let message = "Voice input isn't available in this build.";
         let error = cx.update(|cx| {
             let voice = handle(cx);
             voice.update(cx, |voice, cx| {

@@ -162,7 +162,7 @@ async fn analysis_and_review_events_carry_the_contract_payloads() {
     assert!(failed["waiting"].is_number(), "{failed}");
     assert_eq!(
         failed["failed"]["message"],
-        json!("Stockfish could not be found. Choose an engine in Settings.")
+        json!("Stockfish could not be found. Choose one in Settings › Chess engine.")
     );
     assert!(failed["failed"]["key"].is_string(), "{failed}");
     support::wire::assert_wire("review-status.failed", &failed);

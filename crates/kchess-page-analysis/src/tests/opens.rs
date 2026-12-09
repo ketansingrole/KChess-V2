@@ -23,7 +23,7 @@ fn send(board: &mut Board, open: Open) {
 fn replace(board: &mut Board, open: Open) {
     send(board, open);
     if board.dialog_open() {
-        board.click("ok");
+        board.click("replace-analysis-discard");
         board.after_animations();
     }
 }
@@ -58,7 +58,7 @@ fn a_game_sent_replaces_unsaved_moves_only_once_allowed(cx: &mut gpui_kit::TestA
     board.after_animations();
     assert!(!board.pgn().contains("c4"), "kept: {}", board.pgn());
     send(&mut board, pgn("1. c4 *"));
-    board.press("enter");
+    board.click("replace-analysis-discard");
     board.after_animations();
     assert!(
         !board.pgn().contains("c4"),

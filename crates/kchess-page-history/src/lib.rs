@@ -624,7 +624,7 @@ impl HistoryPage {
         self.load_lichess(cx);
     }
 
-    /// Show the Lichess tab's list (Home's View all).
+    /// Show the Lichess tab's list (Home's Show all).
     pub(crate) fn show_lichess(&mut self, cx: &mut Context<Self>) {
         self.choose_source(Source::Lichess, cx);
     }

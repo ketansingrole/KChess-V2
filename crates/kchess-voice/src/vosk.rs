@@ -98,7 +98,7 @@ impl Vosk {
                 vosk: self,
                 pointer,
             })
-            .ok_or_else(|| "The offline voice model couldn’t load.".to_owned())
+            .ok_or_else(|| "The offline voice model could not load.".to_owned())
     }
 }
 
@@ -130,7 +130,7 @@ impl Model<'_> {
                 grammar.as_ptr(),
             )
         };
-        let pointer = NonNull::new(pointer).ok_or("Speech recognition couldn’t start.")?;
+        let pointer = NonNull::new(pointer).ok_or("Speech recognition could not start.")?;
         // SAFETY: `pointer` is the recognizer just created.
         unsafe { (self.vosk.functions.recognizer_set_words)(pointer.as_ptr(), 1) };
         Ok(Recognizer {

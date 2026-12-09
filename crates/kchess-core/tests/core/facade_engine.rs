@@ -205,7 +205,7 @@ async fn reviews_are_found_by_variant_reported_and_cancelled() {
     let status = core.call("reviewStatus", vec![]).await.unwrap();
     assert_eq!(
         status["failed"]["message"],
-        json!("Stockfish could not be found. Choose an engine in Settings.")
+        json!("Stockfish could not be found. Choose one in Settings › Chess engine.")
     );
     core.close().await;
 }

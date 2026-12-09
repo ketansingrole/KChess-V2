@@ -235,7 +235,7 @@ impl Render for SquareColors {
             .w_full()
             .max_w(PANEL_MAX)
             .child(widgets::caption(
-                "Name each square’s color · 30 seconds",
+                "Name each square's colour · 30 seconds",
                 &palette,
             ))
             .child(

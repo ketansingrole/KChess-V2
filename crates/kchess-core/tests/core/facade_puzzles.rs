@@ -19,7 +19,7 @@ async fn a_failed_puzzle_operation_is_logged_once() {
     assert!(
         refused
             .message
-            .starts_with("Download the puzzle database first")
+            .starts_with("The puzzle database isn't downloaded yet")
     );
     // The lines that report this failure: a loaded runner may also warn of a slow storage call.
     let warned: Vec<String> = host

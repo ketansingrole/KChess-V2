@@ -168,7 +168,7 @@ impl PlayersPage {
                                 .ok();
                         });
                         let text = SharedString::new_static(
-                            "Lichess isn’t sending this player’s FIDE ratings right now",
+                            "Lichess isn't sending this player's FIDE ratings right now",
                         );
                         (Vec::new(), Some((text, retry)))
                     }

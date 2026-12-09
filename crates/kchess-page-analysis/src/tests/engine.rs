@@ -139,11 +139,11 @@ fn without_stockfish_the_panel_says_where_to_set_it_up(cx: &mut gpui_kit::TestAp
     });
     assert_eq!(
         board.read_with(|page, cx| page.engine_text(cx)),
-        "Stockfish not found"
+        "Stockfish isn't set up"
     );
     assert_eq!(board.script.count::<calls::StartAnalysis>(), 0);
     assert_eq!(board.disabled("engine-on"), Some(true));
-    board.click("setup-stockfish");
+    board.click("engine-setup-choose");
     assert!(
         board.opened().contains(&"Settings:Engine".to_string()),
         "{:?}",

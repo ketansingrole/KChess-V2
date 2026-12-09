@@ -407,7 +407,7 @@ impl Failure {
         match self {
             Failure::Checking => "Checking game status",
             Failure::Login => "Sign in again",
-            Failure::Refused => "Lichess won’t open this game here",
+            Failure::Refused => "Lichess won't open this game here",
             Failure::Interrupted => "Connection interrupted",
             Failure::Elsewhere => "Open on another device",
         }

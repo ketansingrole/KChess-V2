@@ -1307,7 +1307,7 @@ fn the_board_reports_on_its_opening(cx: &mut gpui_kit::TestAppContext) {
     app.click_label("Opening report");
     app.click(("opening-best", 0usize));
     // The board's game has a move of its own now: it asks before the game replaces it.
-    app.click_label("Replace");
+    app.click_label("Don't save");
     app.find("tree-e2e4 e7e5 g1f3 b8c6 f1b5 g8f6");
 }
 
@@ -1566,7 +1566,7 @@ fn a_repertoire_is_checked_against_your_games(cx: &mut gpui_kit::TestAppContext)
     app.click_label("Against your games");
     app.click(("repertoire-games-add", 0usize));
     // The board still has the line opened before, not saved anywhere: it asks first.
-    app.click_label("Replace");
+    app.click_label("Don't save");
     app.wait_for_page(crate::pages::Page::Analysis);
     app.find("tree-e2e4 e7e5 b1c3");
     let page = app.with_window(|_, cx| {

@@ -360,9 +360,9 @@ impl GameDbService {
         tokio::task::spawn_blocking(move || {
             let path = PathBuf::from(path);
             let unwritable = |cause| CoreError::caused_by("Could not save the games there.", cause);
-            let folder = path
-                .parent()
-                .ok_or_else(|| CoreError::new("Could not save the games there"))?;
+            let folder = path.parent().ok_or_else(|| {
+                CoreError::new("Could not save the games there. Choose a file in a folder.")
+            })?;
             let real = std::fs::canonicalize(folder).map_err(unwritable)?;
             if let Ok(profile) = std::fs::canonicalize(&profile)
                 && real.starts_with(&profile)

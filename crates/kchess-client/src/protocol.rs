@@ -349,7 +349,7 @@ mod tests {
     fn a_failure_crosses_with_its_cause_written_out() {
         use std::error::Error;
         let sent = CoreError::caused_by(
-            "KChess couldn't read or save its data.",
+            "KChess could not read or save its data.",
             std::io::Error::other("disk I/O error"),
         )
         .with_kind(ErrorKind::Unavailable);
@@ -364,7 +364,7 @@ mod tests {
             json!({
                 "type": "result",
                 "id": 9,
-                "error": "KChess couldn't read or save its data.",
+                "error": "KChess could not read or save its data.",
                 "kind": "unavailable",
                 "detail": "disk I/O error",
             })

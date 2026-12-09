@@ -350,7 +350,7 @@ fn new_starts_an_empty_analysis_board(cx: &mut gpui_kit::TestAppContext) {
     let mut app = analysis(cx);
     import(&mut app, "1. e4 e5 *");
     app.press("secondary-n");
-    app.click_label("Replace");
+    app.click_label("Don't save");
     app.wait_for("the board to be empty", |window, _| {
         window.try_find("tree-e2e4").is_none()
     });
@@ -1317,7 +1317,7 @@ fn a_dropped_pgn_file_opens_on_the_analysis_board(cx: &mut gpui_kit::TestAppCont
     assert!(!app.shows("import-run"));
     // The board now holds unsaved moves: another file asks before replacing them.
     let _file = drop_file(&mut app, "other.PGN", "1. d4 d5 *");
-    app.click("ok");
+    app.click("replace-analysis-discard");
     app.settle();
     app.find("tree-d2d4 d7d5");
     assert!(!app.shows("tree-e2e4"));
@@ -1635,7 +1635,7 @@ fn a_session_that_cannot_be_read_is_not_saved_over(cx: &mut gpui_kit::TestAppCon
     assert_eq!(session_type(&db), "blob", "the session was saved over");
 
     app.press("secondary-n");
-    app.click_label("Replace");
+    app.click_label("Don't save");
     app.wait_gone("tree-e2e4");
     app.wait_for("the new board to be saved", |_, _| {
         session_type(&db) == "text"

@@ -441,6 +441,9 @@ impl LichessActivity {
                     .label("Sync games")
                     .loading(busy)
                     .disabled(!online || busy)
+                    .when(!online, |button| {
+                        button.tooltip("Needs a connection to Lichess")
+                    })
                     .on_click(move |_, window, cx| sync_source.sync(&sync_account, window, cx)),
             )
     }
@@ -584,6 +587,9 @@ impl LichessActivity {
                                     .label("Sync games")
                                     .loading(busy)
                                     .disabled(busy || !online)
+                                    .when(!online, |button| {
+                                        button.tooltip("Needs a connection to Lichess")
+                                    })
                                     .on_click(move |_, window, cx| {
                                         source.sync(&account_name, window, cx)
                                     }),

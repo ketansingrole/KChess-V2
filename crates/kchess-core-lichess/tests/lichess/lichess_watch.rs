@@ -81,7 +81,7 @@ async fn reports_an_initial_http_failure_after_the_start_call_has_returned() {
     // The page offers a retry for an outage, and shows no status.
     assert_eq!(
         last.message.as_deref(),
-        Some("Lichess isn’t working right now. Try again shortly.")
+        Some("Lichess isn't working right now. Try again shortly.")
     );
     assert_eq!(last.kind, Some(kchess_contracts::ErrorKind::Unavailable));
     spectator.stop();
@@ -370,7 +370,7 @@ async fn a_game_feed_that_closes_mid_game_offers_to_reconnect() {
     ])
     .await;
     assert_eq!(last.phase, WatchPhase::Ended);
-    assert!(last.message.unwrap().contains("Retry"));
+    assert!(last.message.unwrap().contains("Try again"));
 }
 
 fn tv_frame(id: &str, fen: &str) -> String {

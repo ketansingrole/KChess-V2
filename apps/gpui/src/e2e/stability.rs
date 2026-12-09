@@ -664,7 +664,7 @@ fn a_page_holds_still_as_it_first_loads_in_a_narrow_window(cx: &mut gpui_kit::Te
 }
 
 /// Teams' messages still loading as Your teams answers, as on a loaded machine: "Your teams"
-/// held two placeholder rows, and turning into "You’re not in a team yet" moved the messages'
+/// held two placeholder rows, and turning into "You're not in a team yet" moved the messages'
 /// placeholder up 42px (Windows Stress, 2026-12-03).
 #[gpui_kit::test]
 fn teams_holds_still_while_its_messages_load(cx: &mut gpui_kit::TestAppContext) {

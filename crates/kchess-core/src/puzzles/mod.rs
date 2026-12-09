@@ -476,15 +476,8 @@ impl PuzzleService {
 
 /// How the database download words its failures.
 const WORDING: crate::download::Wording = crate::download::Wording {
-    network: |error| {
-        if error.is_timeout() {
-            "The puzzle download timed out.".to_string()
-        } else {
-            format!("fetch failed: {error}")
-        }
-    },
-    status: |status| format!("Lichess answered {status} for the puzzle database."),
-    too_large: "The puzzle database download is unexpectedly large.",
+    what: "the puzzle database",
+    from: "Lichess",
 };
 
 struct Progress {
@@ -739,7 +732,7 @@ mod tests {
         let error = puzzles.install(refused).await.unwrap_err();
         assert_eq!(
             error.message,
-            "Lichess answered 404 for the puzzle database."
+            "Could not download the puzzle database: Lichess did not answer as expected. Try again later."
         );
         let failed = host.named("puzzledb:progress").pop().unwrap();
         assert_eq!(failed["phase"], json!("failed"));

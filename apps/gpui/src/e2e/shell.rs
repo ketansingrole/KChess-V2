@@ -534,7 +534,7 @@ fn a_tests_alerts_never_reach_the_desktop(cx: &mut gpui_kit::TestAppContext) {
         crate::notifications::desktop(
             kchess_contracts::types::NotificationKind::GameEvents,
             "Game started",
-            "You are playing Opponent as white.",
+            "You are playing Opponent as White.",
             cx,
         )
     });

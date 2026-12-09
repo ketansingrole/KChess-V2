@@ -449,7 +449,7 @@ impl StudiesPage {
                         window.push_notice(crate::export::saved_notice("PGN saved", path), cx)
                     }
                     Err(cause) => kchess_ui_app::notifications::error(
-                        Some("Couldn't save the PGN"),
+                        Some("Could not save the PGN"),
                         cause,
                         window,
                         cx,

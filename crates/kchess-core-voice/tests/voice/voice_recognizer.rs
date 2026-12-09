@@ -107,7 +107,7 @@ async fn refuses_without_a_helper_a_model_or_a_valid_chunk() {
             .await
             .expect_err("no helper")
             .message,
-        "Voice input isn’t available in this build."
+        "Voice input isn't available in this build."
     );
     let missing = VoiceRecognizer::new(logs, Some(helper()), folder.path().join("absent"));
     assert_eq!(
@@ -116,7 +116,7 @@ async fn refuses_without_a_helper_a_model_or_a_valid_chunk() {
             .await
             .expect_err("no model")
             .message,
-        "The offline voice model isn’t installed. Download it and try again."
+        "The offline voice model isn't installed. Download it and try again."
     );
 
     let (voice, _) = recognizer(folder.path());
@@ -126,7 +126,7 @@ async fn refuses_without_a_helper_a_model_or_a_valid_chunk() {
             .await
             .expect_err("not started")
             .message,
-        "Voice input isn’t listening."
+        "Voice input isn't listening."
     );
     voice.start(&grammar(), 16_000.0).await.expect("start");
     assert_eq!(
@@ -177,7 +177,7 @@ async fn reports_a_helper_that_cannot_load_the_model() {
             .await
             .expect_err("refused")
             .message,
-        "The offline voice model couldn’t load. Try again."
+        "The offline voice model could not load. Try again."
     );
     assert!(
         logs.logs()
@@ -228,7 +228,7 @@ async fn recovers_from_a_crashed_or_hung_helper_with_a_new_one() {
         // The failed helper is gone: further audio needs a new start, which launches a new one.
         assert_eq!(
             voice.accept(&pcm(&[5])).await.expect_err("stopped").message,
-            "Voice input isn’t listening."
+            "Voice input isn't listening."
         );
         fs::write(folder.path().join("mode"), "normal").expect("mode");
         voice.start(&grammar(), 16_000.0).await.expect("restart");
@@ -243,7 +243,7 @@ async fn recovers_from_a_crashed_or_hung_helper_with_a_new_one() {
         voice.stop().await;
         assert_eq!(
             voice.finish().await.expect_err("stopped").message,
-            "Voice input isn’t listening."
+            "Voice input isn't listening."
         );
     }
 }

@@ -42,15 +42,8 @@ const RELEASE_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// How the engine games download words its failures.
 const WORDING: download::Wording = download::Wording {
-    network: |error| {
-        if error.is_timeout() {
-            "The engine games download timed out.".to_string()
-        } else {
-            format!("Could not download the engine games: {error}")
-        }
-    },
-    status: |status| format!("GitHub answered {status} for the engine games."),
-    too_large: "The engine games download is unexpectedly large.",
+    what: "the engine games",
+    from: "GitHub",
 };
 
 /// The part of GitHub's answer about a release that KChess reads.

@@ -715,7 +715,7 @@ impl WatchPage {
             ))
             .when(frame.source == WatchSource::Game, |panel| {
                 panel.child(widgets::hint(
-                    "Moves shown with Lichess’s anti-cheat delay",
+                    "Moves shown with Lichess's anti-cheat delay",
                     palette,
                 ))
             })
@@ -1003,7 +1003,7 @@ pub enum Action {
 /// by its id, a TV game's come once Lichess's delayed export lines up, unless that failed.
 fn moves_placeholder(frame: &WatchFrame) -> SharedString {
     if frame.source != WatchSource::Tv {
-        SharedString::new_static("Lichess does not send this game’s moves")
+        SharedString::new_static("Lichess does not send this game's moves")
     } else if let Some(error) = &frame.moves_error {
         error.clone().into()
     } else {
@@ -1333,7 +1333,7 @@ mod tests {
         );
         assert_eq!(
             moves_placeholder(&frame(json!({}))),
-            "Lichess does not send this game’s moves"
+            "Lichess does not send this game's moves"
         );
     }
 

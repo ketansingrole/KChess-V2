@@ -168,12 +168,13 @@ impl OnlinePage {
                         .loading(busy)
                         .on_click(cx.listener(|_, _, window, cx| {
                             let page = cx.entity().downgrade();
-                            widgets::confirm_danger(
+                            widgets::confirm(
                                 window,
                                 cx,
+                                gpui_kit::component::button::ButtonVariant::Danger,
                                 "Cancel this game link?",
-                                "Nobody can join the game through it after this",
-                                "Cancel link",
+                                "Nobody can join the game through it after this.",
+                                ("Cancel link", "Keep link"),
                                 move |_, cx| {
                                     page.update(cx, |page, cx| page.cancel_game_link(cx)).ok();
                                 },

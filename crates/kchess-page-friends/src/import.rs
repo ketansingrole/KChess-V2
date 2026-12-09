@@ -292,7 +292,7 @@ impl Render for ImportDialog {
                     .text_size(font::BODY)
                     .child(icon("triangle-alert").size(icon_size::SMALL))
                     .child(format!(
-                        "@{}: couldn't read who it follows. {}",
+                        "@{}: could not read who it follows. {}",
                         problem.account, problem.message
                     ))
             }))
@@ -300,7 +300,7 @@ impl Render for ImportDialog {
                 div()
                     .text_size(font::BODY)
                     .text_color(palette.error)
-                    .child(format!("Couldn't reach Lichess: {error}"))
+                    .child(format!("Could not reach Lichess: {error}"))
             }))
             .child(body)
             .child(
