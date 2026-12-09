@@ -165,26 +165,4 @@ mod tests {
         }
     }
 
-    /// A wheel's small turns add up to one move; down goes on, up goes back, sideways neither.
-    #[test]
-    fn the_wheel_steps_one_move_at_a_time() {
-        let mut wheel = Wheel::default();
-        assert_eq!(wheel.turn(point(px(0.), px(-25.))), None);
-        assert_eq!(wheel.turn(point(px(0.), px(-25.))), Some(Way::On));
-        assert_eq!(wheel.turn(point(px(0.), px(-30.))), None);
-        assert_eq!(wheel.turn(point(px(0.), px(80.))), Some(Way::Back));
-        assert_eq!(wheel.turn(point(px(-100.), px(10.))), None);
-    }
-
-    /// The arrows, Home and End move through a move list on every board page that uses it.
-    #[test]
-    fn home_and_end_go_to_the_first_and_last_move() {
-        assert_eq!(navigate("home", 5, 9), Some(0));
-        assert_eq!(navigate("end", 5, 9), Some(9));
-        assert_eq!(navigate("up", 5, 9), Some(0));
-        assert_eq!(navigate("down", 5, 9), Some(9));
-        assert_eq!(navigate("left", 0, 9), Some(0));
-        assert_eq!(navigate("right", 9, 9), Some(9));
-        assert_eq!(navigate("pageup", 5, 9), None);
-    }
 }

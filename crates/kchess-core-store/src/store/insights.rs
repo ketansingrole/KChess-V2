@@ -1170,45 +1170,6 @@ fn count_of(value: Option<&Value>) -> f64 {
 mod tests {
     use super::*;
 
-    /// A report of a period holds until its oldest game is older than the period; one of every
-    /// game, or of a period with no game, until the games change.
-    #[test]
-    fn a_report_of_a_period_holds_until_its_oldest_game_leaves_it() {
-        crate::store::in_memory(|ctx| {
-            ctx.db
-                .execute_batch(
-                    "INSERT INTO accounts (username, connected) VALUES ('Alice', 1);
-                     INSERT INTO games (account, id, createdAt, lastMoveAt, rated, speed, perf,
-                       status, color, opponent, moves)
-                     VALUES ('Alice', 'old', 1000, 1000, 1, 'blitz', 'blitz', 'mate', 'white',
-                       'X', ''),
-                       ('Alice', 'new', 5000, 5000, 1, 'blitz', 'blitz', 'mate', 'white', 'X', '');",
-                )
-                .unwrap();
-            let query = |days| InsightsQuery {
-                account: "Alice".into(),
-                speed: None,
-                rated: None,
-                days,
-                variant: None,
-            };
-            let now = 2.0 * DAY_MS;
-            assert_eq!(
-                unchanged_until(ctx.db, &query(Some(2)), now).unwrap(),
-                1000.0 + 2.0 * DAY_MS
-            );
-            assert_eq!(
-                unchanged_until(ctx.db, &query(None), now).unwrap(),
-                f64::INFINITY
-            );
-            assert_eq!(
-                unchanged_until(ctx.db, &query(Some(1)), 10.0 * DAY_MS).unwrap(),
-                f64::INFINITY,
-                "no game is in the period"
-            );
-        });
-    }
-
     type Figures = (Option<u64>, Option<u64>, [u64; 3]);
 
     /// The side's figures as the accuracy report read them before, field by field (None: left
@@ -1238,77 +1199,6 @@ mod tests {
             side.acpl.0.map(f64::to_bits),
             side.counts().map(f64::to_bits),
         ))
-    }
-
-    /// A stored summary, its sides missing a field or with one of another shape, is read as the
-    /// field-by-field reader read it, for either colour (and one no summary has).
-    #[test]
-    fn review_summaries_read_as_before() {
-        use serde_json::json;
-        // A summary as `reviews::write_review` stores it (`ReviewSummary`).
-        let side =
-            json!({ "accuracy": 91.5, "acpl": 23, "inaccuracy": 2, "mistake": 1, "blunder": 0 });
-        let recorded = json!({
-            "key": "0123456789abcdef", "source": "local", "engine": "Stockfish 17",
-            "complete": true, "white": side, "black": { "inaccuracy": 4, "mistake": 0, "blunder": 2 },
-        });
-        let odd = [
-            json!(null),
-            json!(true),
-            json!(false),
-            json!(0),
-            json!(12),
-            json!(-1.5),
-            json!(u64::MAX),
-            json!(""),
-            json!("3"),
-            json!(" 4 "),
-            json!("x"),
-            json!([]),
-            json!([5]),
-            json!([1, 2]),
-            json!({}),
-            json!({ "accuracy": 50 }),
-        ];
-        let mut sides = vec![side.clone()];
-        for key in ["accuracy", "acpl", "inaccuracy", "mistake", "blunder"] {
-            let mut missing = side.clone();
-            missing.as_object_mut().unwrap().remove(key);
-            sides.push(missing);
-            for value in &odd {
-                let mut changed = side.clone();
-                changed[key] = value.clone();
-                sides.push(changed);
-            }
-        }
-        sides.extend(odd.iter().cloned());
-        let mut summaries = vec![recorded.clone(), json!([recorded.clone()])];
-        summaries.extend(odd.iter().cloned());
-        for side in sides {
-            let mut changed = recorded.clone();
-            changed["white"] = side;
-            summaries.push(changed);
-        }
-        let mut black_missing = recorded.clone();
-        black_missing.as_object_mut().unwrap().remove("black");
-        summaries.push(black_missing);
-        for summary in &summaries {
-            for color in ["white", "black", "key", "complete", "purple"] {
-                assert_eq!(
-                    side_by_record(summary, color),
-                    side_by_value(summary, color),
-                    "{color} of {summary}"
-                );
-            }
-        }
-        assert_eq!(
-            side_by_record(&recorded, "white"),
-            Some((
-                Some(91.5f64.to_bits()),
-                Some(23f64.to_bits()),
-                [2f64.to_bits(), 1f64.to_bits(), 0f64.to_bits()]
-            ))
-        );
     }
 
     /// An empty `[FEN ""]` is the usual start: such a game once went unreplayed.

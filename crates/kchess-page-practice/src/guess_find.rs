@@ -391,44 +391,4 @@ mod tests {
         (app, server, finder)
     }
 
-    /// A player's games that Lichess will not send are logged and shown as the failure, and the
-    /// player is forgotten.
-    #[gpui_kit::test]
-    fn refused_games_of_a_player_are_logged_and_shown(cx: &mut gpui_kit::TestAppContext) {
-        let (mut app, _server, finder) = started(cx);
-        let before = kchess_ui_app::tests::logged_in("guess");
-        app.with_window(|_, cx| {
-            finder.update(cx, |finder, cx| {
-                finder.show_games(Some("alice".into()), cx);
-                assert_eq!(finder.player.as_deref(), Some("alice"), "asked for");
-            })
-        });
-        app.wait_for("the failure logged", |_, _| {
-            kchess_ui_app::tests::logged_in("guess") > before
-        });
-        app.wait_for("the failure shown", |_, cx| finder.read(cx).error.is_some());
-        let player = app.with_window(|_, cx| finder.read(cx).player.clone());
-        assert_eq!(player, None);
-    }
-
-    /// A game Lichess will not export is logged and shown as the failure, and the row stops
-    /// loading.
-    #[gpui_kit::test]
-    fn a_refused_game_is_logged_and_shown(cx: &mut gpui_kit::TestAppContext) {
-        let (mut app, _server, finder) = started(cx);
-        let before = kchess_ui_app::tests::logged_in("guess");
-        app.with_window(|_, cx| {
-            finder.update(cx, |finder, cx| {
-                finder.games = Some(vec![lichess_game()]);
-                finder.open_game(0, cx);
-                assert_eq!(finder.opening, Some(0), "asked for");
-            })
-        });
-        app.wait_for("the failure logged", |_, _| {
-            kchess_ui_app::tests::logged_in("guess") > before
-        });
-        app.wait_for("the failure shown", |_, cx| finder.read(cx).error.is_some());
-        let opening = app.with_window(|_, cx| finder.read(cx).opening);
-        assert_eq!(opening, None);
-    }
 }

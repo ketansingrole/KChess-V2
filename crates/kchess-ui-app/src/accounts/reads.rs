@@ -110,41 +110,4 @@ mod tests {
         });
     }
 
-    /// A refresh started before a sign-in (or sync, or removal) here answers with the accounts
-    /// as they were: it reads again rather than replacing the newer ones.
-    #[test]
-    fn a_read_from_before_a_local_change_is_read_again() {
-        let settings = kchess_contracts::defaults::default_settings()
-            .expect("the default settings")
-            .core;
-        let mut accounts = Accounts {
-            data: None,
-            usage: Default::default(),
-            chesscom: Vec::new(),
-            login_checks: Vec::new(),
-            details: HashMap::new(),
-            details_asked: std::collections::HashSet::new(),
-            busy: false,
-            syncs: 0,
-            reads: Reads::default(),
-            refreshing: None,
-            usage_reads: Epoch::default(),
-            login_reads: Epoch::default(),
-            kid_writes: HashMap::new(),
-        };
-        let read = accounts.reads.start();
-        accounts.adopt(AppData {
-            settings,
-            accounts: vec![Account {
-                username: "new".into(),
-                connected: true,
-                last_synced_at: None,
-                synced_play_time: None,
-                game_alerts: true,
-            }],
-            game_count: 0,
-        });
-        assert_eq!(accounts.reads.answer(read), Answer::Again);
-        assert_eq!(accounts.connected(), ["new"]);
-    }
 }

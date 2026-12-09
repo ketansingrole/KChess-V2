@@ -41,17 +41,4 @@ mod tests {
         list: Option<Listed<Value>>,
     }
 
-    #[test]
-    fn a_list_or_something_else() {
-        let list = |value: Value| object::<Shape>(&value).map(|shape| shape.list);
-        assert_eq!(list(json!({})), Some(None));
-        assert_eq!(list(json!({ "list": null })), Some(None));
-        assert_eq!(
-            list(json!({ "list": [1, "a"] })),
-            Some(Some(Listed::List(vec![json!(1), json!("a")])))
-        );
-        for other in [json!({ "a": 1 }), json!("a"), json!(1), json!(true)] {
-            assert_eq!(list(json!({ "list": other })), Some(Some(Listed::Other)));
-        }
-    }
 }

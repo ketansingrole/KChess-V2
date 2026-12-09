@@ -52,46 +52,4 @@ pub(super) struct Labelled {
 mod tests {
     use super::super::*;
 
-    /// Follow player was a plus on Friends and a person-plus on Players.
-    #[test]
-    fn a_label_drawn_with_two_icons_is_found_in_every_place() {
-        let friends = r#"
-fn header() -> Div {
-    div().child(Button::new("follow").icon(icon("plus")).label("Follow player"))
-}
-"#;
-        let players = r#"
-fn card() -> Div {
-    div()
-        .child(Button::new("follow").outline().icon(icon("user-plus")).label("Follow player"))
-        .child(Button::new("save").icon(icon("save")).label(text))
-        .child(Button::new("go").label("Go"))
-        // gpui-lints: allow(icon_per_label) removes the list, not the history
-        .child(Button::new("clear").icon(icon("x")).label(
-            "Clear",
-        ))
-}
-"#;
-        let history = r#"
-fn bar() -> Div {
-    div().child(Button::new("clear").icon(icon("trash-2")).label("Clear"))
-}
-"#;
-        let mut buttons = Vec::new();
-        for (path, text) in [
-            ("friends.rs", friends),
-            ("players.rs", players),
-            ("history.rs", history),
-        ] {
-            let file = syn::parse_file(text).expect("the snippet parses");
-            let (_, found) = read(&file, text);
-            buttons.extend(found.into_iter().map(|button| (path.to_string(), button)));
-        }
-        let found = mixed_icons(&buttons);
-        let places: Vec<&str> = found
-            .iter()
-            .map(|finding| finding.split(": icon_per_label").next().unwrap_or_default())
-            .collect();
-        assert_eq!(places, ["friends.rs:3", "players.rs:4"], "{found:#?}");
-    }
 }

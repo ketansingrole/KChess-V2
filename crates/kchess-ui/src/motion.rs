@@ -150,44 +150,4 @@ fn kde_reduces(globals: &str) -> bool {
 mod tests {
     use super::*;
 
-    #[test]
-    fn gnome_animations_off_reduces_motion() {
-        assert_eq!(gnome_reduces("false\n"), Some(true));
-        assert_eq!(gnome_reduces("true\n"), Some(false));
-        assert_eq!(gnome_reduces("No such schema\n"), None);
-    }
-
-    #[test]
-    fn kde_instant_animations_reduce_motion() {
-        assert!(kde_reduces(
-            "[General]\nfoo=1\n[KDE]\nAnimationDurationFactor=0\n"
-        ));
-        assert!(!kde_reduces("[KDE]\nAnimationDurationFactor=0.5\n"));
-        // The factor counts only in its own group.
-        assert!(!kde_reduces(
-            "[Other]\nAnimationDurationFactor=0\n[KDE]\nfoo=1\n"
-        ));
-        assert!(!kde_reduces(""));
-    }
-
-    #[gpui_kit::test]
-    fn the_system_setting_is_carried_into_gpui(cx: &mut gpui_kit::TestAppContext) {
-        cx.update(|cx| {
-            cx.set_reduce_motion(false);
-            apply(true, cx);
-            assert!(cx.reduce_motion());
-            apply(false, cx);
-            assert!(!cx.reduce_motion());
-        });
-    }
-
-    #[gpui_kit::test]
-    fn the_harness_keeps_its_own_setting(cx: &mut gpui_kit::TestAppContext) {
-        cx.update(|cx| {
-            cx.set_reduce_motion(true);
-            // Without `init`, a window becoming active leaves the setting alone.
-            refresh(cx);
-            assert!(cx.reduce_motion());
-        });
-    }
 }

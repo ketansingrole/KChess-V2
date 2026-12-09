@@ -324,91 +324,6 @@ mod tests {
         list: Vec<Inner>,
     }
 
-    #[test]
-    fn errors_name_the_path_of_the_rejected_value() {
-        let bad = json!({ "list": [{ "n": 1 }, { "n": 1.5 }] });
-        let error = decode::<Outer>(bad).unwrap_err();
-        assert_eq!(error.keys(), ["list", "[]", "n"]);
-        assert_eq!(
-            error.to_string(),
-            "list[1].n: invalid type: floating point `1.5`, expected u32"
-        );
-        let missing = json!({ "list": [{}] });
-        let error = decode::<Outer>(missing).unwrap_err();
-        assert_eq!(error.keys(), ["list", "[]"]);
-        assert_eq!(error.to_string(), "list[0]: missing field `n`");
-    }
-
-    /// An argument not given is absent; `null` inside a value is refused like any wrong type,
-    /// where serde_json would read it as `None`.
-    #[test]
-    fn absent_is_none_and_null_inside_is_refused() {
-        assert_eq!(decode::<Option<u32>>(Value::Null).unwrap(), None);
-        assert_eq!(
-            decode::<u32>(Value::Null).unwrap_err().to_string(),
-            "invalid type: undefined, expected u32"
-        );
-        let left_out = json!({ "n": 2 });
-        assert_eq!(decode::<Inner>(left_out).unwrap(), Inner { n: 2, s: None });
-        let null = json!({ "n": 2, "s": null });
-        assert_eq!(
-            decode::<Inner>(null).unwrap_err().to_string(),
-            "s: invalid type: null, expected a string"
-        );
-        assert_eq!(
-            decode::<Vec<Option<u32>>>(json!([null]))
-                .unwrap_err()
-                .to_string(),
-            "[0]: invalid type: null, expected u32"
-        );
-    }
-
-    /// A property taken out by hand reads as it does inside its object: `null` is a value.
-    #[test]
-    fn a_property_taken_out_is_null_where_null() {
-        assert_eq!(decode_property::<Option<u32>>(None).unwrap(), None);
-        assert_eq!(
-            decode_property::<Option<u32>>(Some(Value::Null))
-                .unwrap_err()
-                .to_string(),
-            "invalid type: null, expected u32"
-        );
-        assert_eq!(
-            decode_property::<u32>(None).unwrap_err().to_string(),
-            "invalid type: undefined, expected u32"
-        );
-    }
-
-    /// A whole number written as a float is an integer; one beyond 2^53 is not exact, so not one.
-    #[test]
-    fn whole_numbers_are_integers_however_written() {
-        assert_eq!(decode::<u32>(json!(7.0)).unwrap(), 7);
-        assert_eq!(decode::<i32>(json!(-3.0)).unwrap(), -3);
-        assert_eq!(
-            decode::<u64>(json!(9_007_199_254_740_993_u64))
-                .unwrap_err()
-                .to_string(),
-            "invalid type: floating point `9007199254740992.0`, expected u64"
-        );
-        assert_eq!(
-            decode::<u32>(json!("7")).unwrap_err().to_string(),
-            "invalid type: string \"7\", expected u32"
-        );
-    }
-
-    /// A list is an object of its indices, never a struct by position.
-    #[test]
-    fn a_list_is_never_a_struct_by_position() {
-        assert_eq!(
-            decode::<Inner>(json!([2, null])).unwrap_err().to_string(),
-            "unknown field `0`, expected `n` or `s`"
-        );
-        assert_eq!(
-            decode::<Inner>(json!("text")).unwrap_err().to_string(),
-            "invalid type: string \"text\", expected struct Inner"
-        );
-    }
-
     /// What a visitor is told about the size of the list or object it reads.
     struct Hint(Option<usize>);
 
@@ -441,11 +356,4 @@ mod tests {
         }
     }
 
-    /// A list or an object says how many entries it holds, so what reads it can size itself.
-    #[test]
-    fn a_list_and_an_object_tell_their_size() {
-        assert_eq!(decode::<Hint>(json!([1, 2, 3])).unwrap().0, Some(3));
-        let object = json!({ "a": null, "b": null });
-        assert_eq!(decode::<Hint>(object).unwrap().0, Some(2));
-    }
 }

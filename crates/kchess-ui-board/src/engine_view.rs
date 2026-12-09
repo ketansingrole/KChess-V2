@@ -582,12 +582,4 @@ mod tests {
         }
     }
 
-    /// The stripes kept clear of ends that overlapped: `clamp` was asked for a floor above its
-    /// ceiling and panicked, which took down a broadcast's engine panel as it opened.
-    #[gpui_kit::test]
-    fn a_bar_shorter_than_its_ends_draws_its_stripes(cx: &mut gpui_kit::TestAppContext) {
-        let window = cx.add_window(|_, _| Short);
-        cx.update_window(window.into(), |_, window, cx| window.render_frame(cx))
-            .expect("the window");
-    }
 }

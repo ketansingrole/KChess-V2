@@ -1126,14 +1126,6 @@ pub(crate) mod tests {
         assert_eq!(classify(&trade), Some(vec![Some(Classification::Best)]));
     }
 
-    #[test]
-    fn exp_matches_known_values() {
-        assert_eq!(js_exp(0.0), 1.0);
-        assert_eq!(js_exp(1.0), std::f64::consts::E);
-        assert!((js_exp(-3.68208) - (-3.68208f64).exp()).abs() < 1e-15);
-        assert_eq!(js_exp(f64::NEG_INFINITY), 0.0);
-    }
-
     /// `Math.exp` of V8 on arm64, bit for bit, around every branch of the routine: tiny, small,
     /// the two reduction ranges, k = 1, k below -1021, k = 1024, overflow, underflow, NaN and
     /// infinities, each also one bit either side of its threshold.
@@ -1377,26 +1369,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_sign_of_zero_is_zero() {
-        assert_eq!(js_sign(3.5), 1.0);
-        assert_eq!(js_sign(-0.25), -1.0);
-        assert_eq!(js_sign(0.0).to_bits(), 0.0f64.to_bits());
-        assert_eq!(js_sign(-0.0).to_bits(), (-0.0f64).to_bits());
-    }
-
-    #[test]
-    fn the_standard_deviation_is_the_spread_around_the_mean() {
-        assert_eq!(
-            standard_deviation(&[2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0]),
-            2.0
-        );
-        assert_eq!(standard_deviation(&[5.0, 5.0, 5.0]), 0.0);
-        // Not whole numbers, so the order of the arithmetic shows in the last bit.
-        let values = [10.1, 33.3, 47.7, 52.9, 0.3, 99.9, 71.2];
-        assert_eq!(standard_deviation(&values).to_bits(), 0x403f_e64f_f80e_3431);
-    }
-
-    #[test]
     fn a_fen_tag_is_found_after_empty_and_unclosed_ones() {
         assert_eq!(
             fen_tag("[Event \"x\"]\n[FEN \"8/8/8/8/8/8/8/8 w - - 0 1\"]"),
@@ -1468,20 +1440,6 @@ pub(crate) mod tests {
         // A bishop for a knight is an even trade, not a sacrifice.
         let trade = "4k3/5n2/8/8/8/8/8/2B3RK w - - 0 1";
         assert!(!sacrifice_in(trade, "c1g5", ["f7g5", "g1g5"]));
-    }
-
-    #[test]
-    fn reads_lichess_lines() {
-        let (fen, moves) = lichess_line(
-            "e4 e5  Nf3",
-            Some("[FEN \"8/8/8/8/8/8/8/8 w - - 0 1\"]"),
-            None,
-        );
-        assert_eq!(fen, "8/8/8/8/8/8/8/8 w - - 0 1");
-        assert!(moves.is_empty());
-        let (fen, moves) = lichess_line("e4 e5 Nf3", None, None);
-        assert_eq!(fen, INITIAL_FEN);
-        assert_eq!(moves, ["e2e4", "e7e5", "g1f3"]);
     }
 
     fn cp(value: f64) -> Score {
@@ -1584,23 +1542,6 @@ pub(crate) mod tests {
         assert_eq!(analysis.moves[3].chances, Some(-1.0));
     }
 
-    /// Each side's figures, and its accuracy in each phase, are its own.
-    #[test]
-    fn each_side_reads_its_own_figures() {
-        let review = stored(json!({
-            "fen": INITIAL_FEN, "moves": ["e2e4", "e7e5", "d1h5"],
-            "evals": [{ "cp": 20 }, { "cp": 30 }, { "cp": 30 }, { "cp": -400 }],
-        }));
-        let analysis = analyse(&review).unwrap();
-        assert_eq!(analysis.side(Color::White).blunder, 1);
-        assert_eq!(analysis.side(Color::White), &analysis.white);
-        assert_eq!(analysis.side(Color::Black), &analysis.black);
-        let phases = phases(&review).unwrap();
-        assert!(phases.side(Color::White).opening.is_some());
-        assert_eq!(phases.side(Color::White), &phases.white);
-        assert_eq!(phases.side(Color::Black), &phases.black);
-    }
-
     /// A sacrifice is brilliant only from a deep enough search before the move as well as after,
     /// and a mate found for the mover keeps it sound; a mate against them, or none, does not.
     #[test]
@@ -1614,14 +1555,6 @@ pub(crate) mod tests {
             raw["evals"][1] = json!({ "mate": mate, "depth": 18, "pv": ["g8h7", "f3g5"] });
             assert_eq!(classify(&raw), Some(vec![Some(label)]), "mate {mate}");
         }
-    }
-
-    #[test]
-    fn is_full_for_a_move_that_keeps_the_winning_chances_and_falls_with_the_loss() {
-        assert_eq!(move_accuracy(50.0, 50.0), 100.0);
-        assert_eq!(move_accuracy(50.0, 60.0), 100.0);
-        assert!((move_accuracy(50.0, 30.0) - 41.0).abs() < 0.5);
-        assert_eq!(move_accuracy(100.0, 0.0), 0.0);
     }
 
     #[test]

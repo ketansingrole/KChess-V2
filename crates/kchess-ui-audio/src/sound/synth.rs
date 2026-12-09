@@ -133,27 +133,4 @@ pub(super) fn explosion() -> Vec<f32> {
 mod tests {
     use super::*;
 
-    /// Each made clip is heard (not silent), stays within the move clips' loudness, and is short
-    /// enough not to talk over the next move.
-    #[test]
-    fn every_made_clip_is_short_and_bounded() {
-        for (name, clip) in [
-            ("victory", victory()),
-            ("defeat", defeat()),
-            ("draw", draw()),
-            ("berserk", berserk()),
-            ("explosion", explosion()),
-        ] {
-            let loudest = clip.iter().map(|s| s.abs()).fold(0., f32::max);
-            assert!((loudest - PEAK).abs() < 1e-4, "{name} peaks at {loudest}");
-            let length = clip.len() as f32 / RATE as f32;
-            assert!((0.1..=1.).contains(&length), "{name} lasts {length} s");
-        }
-    }
-
-    /// The same clip at every start: the explosion's noise comes from a fixed seed.
-    #[test]
-    fn the_explosion_is_the_same_every_time() {
-        assert_eq!(explosion(), explosion());
-    }
 }

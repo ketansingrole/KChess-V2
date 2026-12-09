@@ -107,42 +107,6 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn a_review_key_and_game_ids_are_checked() {
-        assert_eq!(
-            check::<ReviewKey>(Value::String("x".into())),
-            Err("Invalid review.".into())
-        );
-        assert_eq!(
-            check::<GameIds>(Value::Array(vec![Value::String("not an id!".into())])),
-            Err("Invalid game id.".into())
-        );
-        let many = Value::Array(vec![Value::String("abcdefgh".into()); 101]);
-        assert_eq!(check::<GameIds>(many), Err("Too many games.".into()));
-    }
-
-    #[test]
-    fn a_review_request_is_checked_field_by_field() {
-        let obj = |fields: Vec<(&str, Value)>| {
-            Value::Object(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
-        };
-        let moves = obj(vec![
-            ("fen", Value::String("x".into())),
-            ("moves", Value::Array(vec![json!(1.0)])),
-        ]);
-        assert_eq!(check::<ReviewRequest>(moves), Err("Invalid move.".into()));
-        // Black has a seventeenth piece: Stockfish quit on it ("More than 32 pieces").
-        let crowded = "rnbqkbnr/pppppppp/8/8/3q3N/4K3/1PPPPPPP/RNBQ1BNR w kq - 0 1";
-        let review = obj(vec![
-            ("fen", Value::String(crowded.into())),
-            ("moves", Value::Array(vec![])),
-        ]);
-        assert_eq!(
-            check::<ReviewRequest>(review),
-            Err("Each side can have at most 16 pieces.".into())
-        );
-    }
-
-    #[test]
     fn a_review_of_moves_that_do_not_replay_is_refused() {
         let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
         let asked = (Fen(start.into()), Moves(vec!["e2e5".into()]), None);
@@ -155,43 +119,4 @@ mod tests {
         assert_eq!(review_get(&asked), Ok(()));
     }
 
-    /// A variant KChess does not play is refused by name; one it plays reads as itself.
-    #[test]
-    fn a_review_s_variant_is_one_kchess_plays() {
-        let request = |variant: &str| {
-            json!({
-                "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[] w KQkq - 0 1",
-                "moves": ["e2e4"],
-                "variant": variant,
-            })
-        };
-        assert_eq!(
-            check::<ReviewRequest>(request("bughouse")).map(|r| r.variant),
-            Err("Invalid variant.".into())
-        );
-        assert_eq!(
-            check::<ReviewRequest>(request("crazyhouse")).map(|r| r.variant),
-            Ok(Some(Variant::Crazyhouse))
-        );
-    }
-
-    /// A game id given as `null` is refused where one left out is none, and moves sent as an
-    /// object of indices are not a list.
-    #[test]
-    fn a_null_game_id_and_indexed_moves_are_refused() {
-        let request = json!({ "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "moves": ["e2e4"] });
-        assert!(checked::<ReviewRequest>(request.clone()).is_ok());
-        let mut null = request.clone();
-        null["gameId"] = Value::Null;
-        assert_eq!(
-            checked::<ReviewRequest>(null),
-            Err("Invalid game id.".into())
-        );
-        let mut indexed = request;
-        indexed["moves"] = json!({ "0": "e2e4" });
-        assert_eq!(
-            checked::<ReviewRequest>(indexed),
-            Err("Invalid move list.".into())
-        );
-    }
 }

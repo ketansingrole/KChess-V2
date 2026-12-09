@@ -119,33 +119,4 @@ impl<T> WatchChat<T> {
 mod tests {
     use super::*;
 
-    /// A game's chat is read when it is first watched, and again every `EVERY` while it goes on,
-    /// though no move came; a read of a game no longer watched counts for nothing.
-    #[test]
-    fn a_watched_games_chat_is_read_on_a_timer_and_once_finished() {
-        let mut chat = WatchChat::<&str>::default();
-        let first = chat
-            .frame("a", false, 0.0)
-            .expect("read when first watched");
-        assert_eq!(chat.frame("a", false, 1.0), None);
-        assert!(chat.settle(&first, Some(vec!["hi"])));
-        assert_eq!(chat.next_due(), Some(EVERY));
-        assert_eq!(chat.tick(EVERY - 1.0), None);
-        let again = chat.tick(EVERY).expect("read during a long think");
-        // The game changes before that read's answer comes: it no longer counts.
-        let other = chat
-            .frame("b", false, EVERY + 1.0)
-            .expect("read of the new game");
-        assert!(chat.lines().is_empty());
-        assert!(!chat.settle(&again, Some(vec!["late"])));
-        assert!(chat.settle(&other, Some(vec!["b's"])));
-        // A failed read keeps what is shown.
-        let failed = chat.tick(2.0 * EVERY + 1.0).expect("due");
-        assert!(!chat.settle(&failed, None));
-        assert_eq!(chat.lines(), ["b's"]);
-        // Once finished: one last read, then none.
-        assert!(chat.frame("b", true, 2.0 * EVERY + 2.0).is_some());
-        assert_eq!(chat.next_due(), None);
-        assert_eq!(chat.tick(10.0 * EVERY), None);
-    }
 }

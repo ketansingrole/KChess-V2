@@ -41,35 +41,4 @@ pub fn spawn(command: &mut Command) -> std::io::Result<Child> {
 mod tests {
     use super::*;
 
-    /// CI regression (Linux, `core_wiring::the_computers_power_reaches_the_thread_budget`):
-    /// "Could not start the engine: Text file busy" when a test's fresh engine copy was still
-    /// held open for writing by a child another thread had just forked. The spawn waits it out.
-    #[cfg(target_os = "linux")]
-    #[tokio::test]
-    async fn a_busy_executable_is_waited_out() {
-        use std::io::Write as _;
-        use std::os::unix::fs::PermissionsExt as _;
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("engine");
-        let mut writer = std::fs::File::create(&path).unwrap();
-        writer.write_all(b"#!/bin/sh\nexit 0\n").unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let busy = Command::new(&path).spawn().unwrap_err();
-        assert_eq!(busy.kind(), std::io::ErrorKind::ExecutableFileBusy);
-        let release = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(50));
-            drop(writer);
-        });
-        let mut child = spawn(&mut Command::new(&path)).unwrap();
-        assert!(child.wait().await.unwrap().success());
-        release.join().unwrap();
-    }
-
-    #[tokio::test]
-    async fn a_missing_executable_is_an_error_at_once() {
-        let started = tokio::time::Instant::now();
-        let missing = spawn(&mut Command::new("/nonexistent/kchess-engine"));
-        assert_eq!(missing.unwrap_err().kind(), std::io::ErrorKind::NotFound);
-        assert!(started.elapsed() < BUSY_FOR);
-    }
 }

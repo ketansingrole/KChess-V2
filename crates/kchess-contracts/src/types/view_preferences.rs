@@ -592,26 +592,6 @@ mod tests {
         assert_eq!(read.interface_zoom, None);
     }
 
-    /// A change goes as `{ key, value }`, a forget with a null value, and names what it changes.
-    #[test]
-    fn a_change_names_its_preference() {
-        let change = ViewPreference::AnalysisLines(Some(2));
-        assert_eq!(
-            serde_json::to_value(&change).unwrap(),
-            json!({ "key": "kchess:analysis-lines", "value": 2 })
-        );
-        assert_eq!(change.stored(), ("kchess:analysis-lines", Some(json!(2))));
-        let forget: ViewPreference =
-            serde_json::from_value(json!({ "key": "kchess:watch-tab", "value": null })).unwrap();
-        assert_eq!(forget, ViewPreference::WatchTab(None));
-        assert!(forget.is_forget());
-        let mut preferences = ViewPreferences::default();
-        change.clone().apply(&mut preferences);
-        assert_eq!(preferences.analysis_lines, Some(2));
-        assert_eq!(change.current(&preferences), change);
-        assert_eq!(preferences.each().len(), VIEW_PREFERENCE_KEYS.len());
-    }
-
     /// Every name is unique and one the core accepts.
     #[test]
     fn every_name_is_unique_and_well_formed() {

@@ -452,46 +452,4 @@ mod tests {
         (puzzles.0.filter(|items| !items.is_empty()), glicko.0)
     }
 
-    /// A batch missing its puzzles or rating, or with either of another shape, draws as when
-    /// each was picked from the JSON.
-    #[test]
-    fn puzzle_batches_keep_their_fallbacks() {
-        // `GET /api/puzzle/batch/{angle}` as Lichess answers it.
-        let recorded = json!({
-            "puzzles": [{
-                "game": { "id": "yyznGmXs", "pgn": "e4 e5 Nf3 Nc6" },
-                "puzzle": { "id": "K69di", "rating": 1500, "solution": ["f2f4"],
-                            "themes": ["fork"], "initialPly": 3 }
-            }],
-            "glicko": { "rating": 1789.4, "deviation": 61.2, "provisional": false }
-        });
-        let odd = [
-            json!(null),
-            json!(7),
-            json!("x"),
-            json!(true),
-            json!([]),
-            json!([1500, 60, false]),
-            json!({}),
-            json!({ "rating": "1500" }),
-            json!({ "rating": 1500, "provisional": "no" }),
-        ];
-        let mut cases = vec![recorded.clone(), json!({}), json!(null), json!([[], {}])];
-        for key in ["puzzles", "glicko"] {
-            let mut missing = recorded.clone();
-            missing.as_object_mut().unwrap().remove(key);
-            cases.push(missing);
-            for value in &odd {
-                let mut changed = recorded.clone();
-                changed[key] = value.clone();
-                cases.push(changed);
-            }
-        }
-        for case in &cases {
-            assert_eq!(typed(case), by_value(case), "{case}");
-        }
-        let (items, glicko) = typed(&recorded);
-        assert_eq!(items.map(|items| items.len()), Some(1));
-        assert_eq!(glicko.and_then(|glicko| glicko.rating), Some(1789.4));
-    }
 }

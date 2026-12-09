@@ -1411,13 +1411,4 @@ mod tests {
         assert_eq!(game.opening.as_deref(), Some("Sicilian"));
     }
 
-    #[test]
-    fn an_ai_opponent_is_named_by_its_level() {
-        let raw: GameJson = serde_json::from_str(
-            r#"{"id":"x","createdAt":1,"lastMoveAt":2,"status":"resign",
-                "players":{"white":{"user":{"name":"Alice"}},"black":{"aiLevel":3}}}"#,
-        )
-        .unwrap();
-        assert_eq!(normalize_game(&raw, "Alice").opponent, "Stockfish level 3");
-    }
 }

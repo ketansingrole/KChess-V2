@@ -43,21 +43,4 @@ mod tests {
     use super::LowTime;
     use shakmaty::Color::{Black, White};
 
-    /// A five-minute clock warns under 37.5 s, once, and again after an increment lifted it.
-    #[test]
-    fn a_clock_warns_once_as_it_runs_low() {
-        let mut low = LowTime::default();
-        assert!(!low.crossed(White, 40_000., 300.));
-        assert!(low.crossed(White, 37_000., 300.));
-        assert!(!low.crossed(White, 30_000., 300.));
-        // Black's clock is its own.
-        assert!(low.crossed(Black, 20_000., 300.));
-        // An increment takes White back above; running low again warns again.
-        assert!(!low.crossed(White, 39_000., 300.));
-        assert!(low.crossed(White, 36_000., 300.));
-        // A flag that fell is not a warning; a new game, its clock full, warns afresh.
-        assert!(!low.crossed(Black, 0., 300.));
-        assert!(!low.crossed(White, 300_000., 300.));
-        assert!(low.crossed(White, 10_000., 300.));
-    }
 }

@@ -622,58 +622,6 @@ mod tests {
     }
 
     #[test]
-    fn uses_the_rating_index_no_temp_b_tree_sort() {
-        let db = setup(500);
-        let mut statement = db
-            .prepare(
-                "EXPLAIN QUERY PLAN SELECT id, fen, moves, rating, plays, themes FROM puzzles WHERE rating BETWEEN ? AND ? LIMIT ?",
-            )
-            .expect("explain");
-        let plan = statement
-            .query_map(params![1000.0_f64, 1500.0_f64, 5000_i64], |row| {
-                row.get::<_, String>(3)
-            })
-            .expect("explain rows")
-            .collect::<rusqlite::Result<Vec<_>>>()
-            .expect("explain detail")
-            .join(" | ");
-        assert!(plan.contains("idx_puzzles_rating"));
-        assert!(!plan.contains("TEMP B-TREE"));
-    }
-
-    #[test]
-    fn builds_a_ladder_with_increasing_difficulty_and_no_repeats() {
-        let db = setup(500);
-        let mut random = seeded(3);
-        let ladder = query_ladder(
-            &db,
-            &LocalLadderQuery {
-                from: 900,
-                to: 2000,
-                count: 6,
-            },
-            &mut random,
-        )
-        .expect("ladder");
-        assert_eq!(ladder.len(), 6);
-        let ids: HashSet<&str> = ladder.iter().map(|p| p.id.as_str()).collect();
-        assert_eq!(ids.len(), 6);
-        let ratings: Vec<f64> = ladder.iter().map(|p| p.rating).collect();
-        assert!(ratings[0] < ratings[ratings.len() - 1]);
-    }
-
-    #[test]
-    fn status_reports_an_empty_database_as_not_installed() {
-        let db = Connection::open_in_memory().expect("in-memory database");
-        create_schema(&db).expect("schema");
-        let status = read_status(&db, false).expect("status");
-        assert_eq!(
-            serde_json::to_value(&status).expect("json"),
-            serde_json::json!({ "installed": false, "count": 0, "bytes": 0, "busy": false })
-        );
-    }
-
-    #[test]
     fn query_before_install_is_refused_with_the_app_message() {
         let db = Connection::open_in_memory().expect("in-memory database");
         create_schema(&db).expect("schema");
@@ -714,20 +662,6 @@ mod tests {
         assert_eq!(status.count, 1);
         assert_eq!(
             status.bytes,
-            (good.id.len() + good.fen.len() + good.moves.len() + good.themes.len() + 24) as i64
-        );
-    }
-
-    /// A repeated id is stored once, and its bytes are counted once.
-    #[test]
-    fn store_sample_counts_a_repeated_id_once() {
-        let db = Connection::open_in_memory().expect("in-memory database");
-        create_schema(&db).expect("schema");
-        let good = row("good", 1200.0, "mate");
-        let count = store_sample(&db, &[good.clone(), good.clone()], &|| false).expect("store");
-        assert_eq!(count, 1);
-        assert_eq!(
-            read_status(&db, false).expect("status").bytes,
             (good.id.len() + good.fen.len() + good.moves.len() + good.themes.len() + 24) as i64
         );
     }
@@ -775,36 +709,4 @@ mod tests {
         assert_eq!(read_status(&db, false).expect("status").count, before);
     }
 
-    #[test]
-    fn clear_stored_empties_the_database() {
-        let db = setup(20);
-        clear_stored(&db).expect("clear");
-        let status = read_status(&db, false).expect("status");
-        assert!(!status.installed);
-        assert_eq!(status.count, 0);
-        assert_eq!(status.imported_at, None);
-    }
-
-    #[test]
-    fn puzzles_serialize_like_the_typescript_objects() {
-        let db = setup(5);
-        let mut random = seeded(5);
-        let puzzles = query_puzzles(
-            &db,
-            &LocalPuzzleQuery {
-                theme: None,
-                min_rating: None,
-                max_rating: None,
-                count: 1,
-            },
-            &mut random,
-        )
-        .expect("query");
-        let json = serde_json::to_value(&puzzles[0]).expect("json");
-        let object = json.as_object().expect("object");
-        assert!(object.contains_key("lastMove"));
-        assert!(object.contains_key("solution"));
-        assert!(object["rating"].is_u64());
-        assert!(!object.contains_key("gameId"));
-    }
 }

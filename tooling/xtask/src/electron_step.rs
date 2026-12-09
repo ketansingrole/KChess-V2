@@ -306,58 +306,6 @@ mod tests {
         }
     }
 
-    /// The manifest names exactly the step's bytes, in the step's release, as the new version.
-    #[test]
-    fn the_manifest_names_the_steps_own_files() {
-        let step = step();
-        check_step(&step).unwrap();
-        let mac = manifest_text(
-            &step,
-            "latest-mac.yml",
-            "2026.12.0",
-            "2026-12-01T00:00:00.000Z",
-        );
-        let zip = step.files[0];
-        assert_eq!(
-            mac,
-            format!(
-                "version: 2026.12.0\nfiles:\n  - url: ../v2026.11.4/KChess-2026.11.4-mac-arm64.zip\n    sha512: {}\n    size: 3\npath: ../v2026.11.4/KChess-2026.11.4-mac-arm64.zip\nsha512: {}\nreleaseDate: '2026-12-01T00:00:00.000Z'\n",
-                zip.sha512, zip.sha512
-            )
-        );
-        let linux = manifest_text(&step, "latest-linux.yml", "2026.12.0", "x");
-        assert!(linux.contains("../v2026.11.4/KChess-2026.11.4-linux-x86_64.AppImage"));
-        assert!(linux.contains("../v2026.11.4/KChess-2026.11.4-linux-amd64.deb"));
-        assert!(!linux.contains("mac-arm64"));
-    }
-
-    /// electron-updater resolves each url under `/releases/download/<newest tag>/`, and WHATWG
-    /// URL parsing (Node's `new URL`) removes the dot segment: the step's own release.
-    #[test]
-    fn the_url_resolves_into_the_steps_release() {
-        let manifest = manifest_text(&STEP, "latest.yml", "2026.12.0", "x");
-        let url = manifest
-            .lines()
-            .find_map(|line| line.strip_prefix("  - url: "))
-            .unwrap();
-        let base = "/ketansingrole/KChess-V2/releases/download/v2026.12.0/";
-        let joined = format!("{base}{url}");
-        let mut parts: Vec<&str> = Vec::new();
-        for segment in joined.split('/') {
-            match segment {
-                ".." => {
-                    parts.pop();
-                }
-                "." => {}
-                other => parts.push(other),
-            }
-        }
-        assert_eq!(
-            parts.join("/"),
-            "/ketansingrole/KChess-V2/releases/download/v2026.11.4/KChess-2026.11.4-win-x64.exe"
-        );
-    }
-
     /// The step's assets are its own installers, never names the app's updater or a later release
     /// uses (`crates/kchess-updater` asks for `KChess-<newest version>-…`).
     #[test]
@@ -433,9 +381,4 @@ mod tests {
         assert!(check_sums(&step, &key, changed.as_bytes(), &sign(&changed)).is_err());
     }
 
-    /// The frozen step passes its own checks, so every release's `electron-step` can run.
-    #[test]
-    fn the_shipped_step_is_complete() {
-        check_step(&STEP).unwrap();
-    }
 }

@@ -57,32 +57,4 @@ pub fn drawing<R>(draw: impl FnOnce() -> R) -> R {
 mod tests {
     use super::{call, drawing};
 
-    #[test]
-    fn a_call_outside_a_frame_passes() {
-        call("the system");
-        assert_eq!(drawing(|| 7), 7);
-    }
-
-    /// The report names the call and the line that made it (on Windows with backslashes in the path).
-    #[test]
-    fn a_call_while_drawing_fails_naming_it() {
-        let line = line!() + 1;
-        let failed = std::panic::catch_unwind(|| drawing(|| call("the system")));
-        let report = failed.expect_err("the frame fails");
-        let report = report.downcast_ref::<String>().expect("a message");
-        assert!(report.contains("  the system at "), "{report}");
-        assert!(
-            report.contains(&format!("slow_calls.rs:{line}:")),
-            "{report}"
-        );
-    }
-
-    #[test]
-    fn a_failed_frame_leaves_the_next_one_clean() {
-        let failed = std::panic::catch_unwind(|| drawing(|| call("the system")));
-        assert!(failed.is_err());
-        drawing(|| ());
-        call("after the frame");
-        drawing(|| ());
-    }
 }

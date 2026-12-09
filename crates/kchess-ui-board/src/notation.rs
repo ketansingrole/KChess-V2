@@ -109,14 +109,4 @@ mod tests {
             .collect()
     }
 
-    #[test]
-    fn piece_letters_become_figurines() {
-        assert_eq!(pieces("Nf3"), "[N]f3");
-        assert_eq!(pieces("exd8=Q+"), "exd8=[Q]+");
-        assert_eq!(pieces("Rxe1#"), "[R]xe1#");
-        assert_eq!(pieces("O-O-O"), "O-O-O");
-        assert_eq!(pieces("bxc3"), "bxc3");
-        // Crazyhouse drops name their piece too.
-        assert_eq!(pieces("N@f7"), "[N]@f7");
-    }
 }

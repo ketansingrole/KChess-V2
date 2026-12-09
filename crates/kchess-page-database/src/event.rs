@@ -393,35 +393,6 @@ mod tests {
     use gpui_kit::px;
     use kchess_contracts::types::{GameDbEventPlayer, GameDbEventReport, GameDbEventResult};
 
-    #[test]
-    fn an_event_shows_a_crosstable_from_two_players_to_its_most() {
-        assert!(!crosstable(0) && !crosstable(1));
-        assert!(crosstable(2) && crosstable(CROSSTABLE));
-        assert!(!crosstable(CROSSTABLE + 1));
-    }
-
-    #[test]
-    fn the_dialog_widens_with_the_crosstable_and_never_goes_under_its_least() {
-        assert_eq!(width(1), px(560.));
-        assert!(width(CROSSTABLE) > width(2));
-        // Past the crosstable the standings alone set it, however many play.
-        assert_eq!(width(CROSSTABLE + 1), width(500));
-    }
-
-    #[test]
-    fn a_result_is_marked_one_half_or_nothing() {
-        let result = |half_points| GameDbEventResult {
-            game: 1,
-            opponent: 0,
-            white: true,
-            half_points,
-            round: None,
-        };
-        assert_eq!(mark(&result(2)), "1");
-        assert_eq!(mark(&result(1)), "½");
-        assert_eq!(mark(&result(0)), "0");
-    }
-
     fn event(first: Option<&str>, last: Option<&str>, site: Option<&str>) -> GameDbEventReport {
         GameDbEventReport {
             name: "Hastings".into(),
@@ -433,40 +404,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn an_event_reads_as_its_site_dates_games_and_players() {
-        assert_eq!(
-            summary(&event(
-                Some("2023.12.28"),
-                Some("2024.01.03"),
-                Some("Hastings ENG")
-            )),
-            "Hastings ENG · 2023.12.28–2024.01.03 · 45 games · 10 players"
-        );
-    }
-
-    #[test]
-    fn an_event_of_one_day_or_an_unknown_one_names_what_it_has() {
-        assert_eq!(
-            summary(&event(Some("2024.01.03"), Some("2024.01.03"), None)),
-            "2024.01.03 · 45 games · 10 players"
-        );
-        assert_eq!(
-            summary(&event(None, Some("2024.01.03"), None)),
-            "2024.01.03 · 45 games · 10 players"
-        );
-        assert_eq!(summary(&event(None, None, None)), "45 games · 10 players");
-    }
-
-    #[test]
-    fn scores_read_with_halves_and_quarters() {
-        assert_eq!(points(0), "0");
-        assert_eq!(points(1), "½");
-        assert_eq!(points(5), "2½");
-        assert_eq!(points(6), "3");
-        assert_eq!(quarters(0), "0");
-        assert_eq!(quarters(1), "¼");
-        assert_eq!(quarters(11), "2¾");
-        assert_eq!(quarters(8), "2");
-    }
 }

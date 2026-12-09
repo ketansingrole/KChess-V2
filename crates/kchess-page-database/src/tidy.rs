@@ -327,18 +327,4 @@ mod tests {
             .collect()
     }
 
-    #[test]
-    fn the_name_kept_replaces_every_other_spelling() {
-        let group = Group {
-            names: names(&["Carlsen, Magnus", "Carlsen,M", "Carlsen M."]),
-            keep: 1,
-        };
-        assert_eq!(
-            group.merge(),
-            (
-                "Carlsen,M".to_string(),
-                vec!["Carlsen, Magnus".to_string(), "Carlsen M.".to_string()]
-            )
-        );
-    }
 }

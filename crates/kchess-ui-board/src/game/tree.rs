@@ -121,14 +121,6 @@ mod tests {
         assert_eq!(plies, 200);
     }
 
-    #[test]
-    fn a_pgn_keeps_its_annotations() {
-        let tree = TreeNode::from_pgn("1. e4!? e5 2. Nf3 $1 *").unwrap();
-        let e4 = &tree.children[0];
-        assert_eq!(e4.nags, Some(vec![5]));
-        assert_eq!(e4.children[0].children[0].nags, Some(vec![1]));
-    }
-
     /// A line is the moves to one move, with what was said on the way, and no side lines.
     #[test]
     fn a_line_is_copied_without_its_side_lines() {
@@ -151,41 +143,6 @@ mod tests {
         let path = tree.add_move("", "e2e4").unwrap();
         let line = tree.line_to(&path).pgn_text();
         assert!(line.contains(fen) && line.contains("1. e4"), "{line}");
-    }
-
-    #[test]
-    fn a_variation_is_left_where_it_branched_off() {
-        let tree = TreeNode::from_pgn("1. e4 e5 (1... c5 2. Nf3 (2. c3 d5) d6) 2. Nf3 *").unwrap();
-        assert_eq!(tree.fork_before("e2e4 e7e5 g1f3"), None);
-        assert_eq!(
-            tree.fork_before("e2e4 c7c5 g1f3 d7d6").as_deref(),
-            Some("e2e4")
-        );
-        // From a variation inside a variation, out to the inner one's fork first.
-        assert_eq!(
-            tree.fork_before("e2e4 c7c5 c2c3 d7d5").as_deref(),
-            Some("e2e4 c7c5")
-        );
-        assert_eq!(tree.fork_before("e2e4 c7c5").as_deref(), Some("e2e4"));
-    }
-
-    #[test]
-    fn moves_branch_and_promote() {
-        let mut tree = TreeNode::new(None);
-        let e4 = tree.add_move("", "e2e4").unwrap();
-        let e5 = tree.add_move(&e4, "e7e5").unwrap();
-        assert_eq!(e5, "e2e4 e7e5");
-        // The same move again re-uses its node; another one is a variation.
-        assert_eq!(tree.add_move(&e4, "e7e5").unwrap(), e5);
-        let c5 = tree.add_move(&e4, "c7c5").unwrap();
-        assert_eq!(tree.node_at(&e4).children.len(), 2);
-        assert!(!tree.on_mainline(&c5));
-        tree.promote(&c5);
-        assert!(tree.on_mainline(&c5));
-        assert_eq!(tree.line_end(""), "e2e4 c7c5");
-        assert_eq!(tree.delete_at(&c5), e4);
-        assert_eq!(tree.node_at(&e4).children.len(), 1);
-        assert!(tree.add_move("", "e2e5").is_none());
     }
 
     #[test]

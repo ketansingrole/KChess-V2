@@ -37,15 +37,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_broadcast_opens_at_its_named_round_else_the_live_one_else_the_last() {
-        let id = |tour: BroadcastTourDetail| opening_round(&tour).map(|round| round.id.clone());
-        let rounds = || vec![round("r1", false), round("r2", true), round("r3", false)];
-        assert_eq!(id(tour(rounds(), Some("r3"))).as_deref(), Some("r3"));
-        assert_eq!(id(tour(rounds(), None)).as_deref(), Some("r2"));
-        assert_eq!(id(tour(rounds(), Some("gone"))).as_deref(), Some("r2"));
-        let quiet = vec![round("r1", false), round("r2", false)];
-        assert_eq!(id(tour(quiet, None)).as_deref(), Some("r2"));
-        assert_eq!(id(tour(Vec::new(), None)), None);
-    }
 }

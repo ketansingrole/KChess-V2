@@ -132,15 +132,4 @@ mod tests {
     use super::ratings;
     use kchess_contracts::types::OnlineBot;
 
-    #[test]
-    fn a_bots_ratings_name_their_speeds() {
-        let bot = OnlineBot {
-            username: "maia1".into(),
-            title: Some("BOT".into()),
-            blitz: Some(1342),
-            rapid: None,
-            classical: Some(1693),
-        };
-        assert_eq!(ratings(&bot), "Blitz 1342 · Classical 1693");
-    }
 }

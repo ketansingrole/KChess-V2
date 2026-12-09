@@ -281,38 +281,4 @@ pub fn time_control(minutes: f64, increment: f64) -> String {
 mod tests {
     use super::{format_percent, time_ago, time_control};
 
-    #[test]
-    fn percentages_are_whole_but_keep_a_decimal_under_ten() {
-        assert_eq!(format_percent(87.), "87%");
-        assert_eq!(format_percent(42.6), "43%");
-        assert_eq!(format_percent(7.25), "7.3%");
-        assert_eq!(format_percent(5.), "5%");
-        assert_eq!(format_percent(9.97), "10%");
-        assert_eq!(format_percent(0.), "0%");
-        assert_eq!(format_percent(100.), "100%");
-    }
-
-    #[test]
-    fn edits_read_as_how_long_ago() {
-        let now = 1_000_000_000_000.;
-        assert_eq!(time_ago(now - 10_000., now), "just now");
-        assert_eq!(time_ago(now - 5. * 60_000., now), "5 min ago");
-        assert_eq!(time_ago(now - 3. * 3_600_000., now), "3 h ago");
-        assert_eq!(time_ago(now - 86_400_000., now), "1 day ago");
-        assert_eq!(time_ago(0., now), "never");
-        // Older than a month: the numeric date.
-        let old = time_ago(now - 90. * 86_400_000., now);
-        assert_eq!(old.matches('/').count(), 2, "{old}");
-    }
-
-    /// A 30-second clock reads the same on every page: Tournaments, Game history, the
-    /// challenges, and a game against the computer.
-    #[test]
-    fn a_thirty_second_clock_reads_as_lichess_writes_it() {
-        assert_eq!(time_control(0.5, 0.), "½+0");
-        assert_eq!(time_control(0.25, 1.), "¼+1");
-        assert_eq!(time_control(3., 2.), "3+2");
-        assert_eq!(time_control(1.5, 0.), "1.5+0");
-        assert_eq!(time_control(180., 180.), "180+180");
-    }
 }

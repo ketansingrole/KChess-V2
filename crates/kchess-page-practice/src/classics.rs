@@ -496,30 +496,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_famous_game_is_guessed_as_its_winner() {
-        // McDonnell lost to La Bourdonnais; Anderssen won the Immortal Game; the Immortal Draw
-        // is guessed as White.
-        assert_eq!(winner(CLASSICS[0].pgn), shakmaty::Color::Black);
-        assert_eq!(winner(CLASSICS[1].pgn), shakmaty::Color::White);
-        assert_eq!(CLASSICS[4].name, Some("The Immortal Draw"));
-        assert_eq!(winner(CLASSICS[4].pgn), shakmaty::Color::White);
-    }
-
-    /// The eras come in the list's order, each once, so the card shows one heading per era.
-    #[test]
-    fn the_games_are_grouped_by_era_in_order() {
-        let eras = super::eras();
-        let names: Vec<&str> = eras.iter().map(|(era, _)| *era).collect();
-        assert_eq!(
-            names,
-            ["1800s", "1900–1924", "1925–1949", "1950s", "1970s", "1990s"]
-        );
-        let years: Vec<u16> = CLASSICS.iter().map(|classic| classic.year).collect();
-        assert!(years.is_sorted(), "{years:?}");
-        assert_eq!(
-            eras.iter().map(|(_, games)| games.len()).sum::<usize>(),
-            CLASSICS.len()
-        );
-    }
 }

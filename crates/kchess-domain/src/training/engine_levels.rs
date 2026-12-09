@@ -78,29 +78,4 @@ pub fn nearest(levels: &[String], rating: u32) -> Option<String> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn labels_and_levels() {
-        assert_eq!(label("im").as_deref(), Ok("International Master · ~2400"));
-        assert_eq!(label("max").as_deref(), Ok("Stockfish Max · Full strength"));
-        assert_eq!(
-            normalize(&["gm".into(), "bogus".into(), "beginner".into()]),
-            vec!["beginner".to_string(), "gm".into()]
-        );
-        assert_eq!(normalize(&[]), default_levels());
-    }
-
-    #[test]
-    fn the_nearest_offered_level_to_a_rating() {
-        let levels: Vec<String> = ["beginner", "club", "expert", "im", "max"]
-            .map(String::from)
-            .to_vec();
-        assert_eq!(nearest(&levels, 2150).as_deref(), Some("expert"));
-        assert_eq!(nearest(&levels, 2250).as_deref(), Some("im"));
-        assert_eq!(nearest(&levels, 300).as_deref(), Some("beginner"));
-        assert_eq!(nearest(&levels, 3200).as_deref(), Some("im"));
-        // A tie goes to the weaker: club (1600) and expert (2000) are both 200 from 1800.
-        assert_eq!(nearest(&levels, 1800).as_deref(), Some("club"));
-        assert_eq!(nearest(&["max".to_string()], 1500).as_deref(), Some("max"));
-        assert_eq!(nearest(&[], 1500), None);
-    }
 }

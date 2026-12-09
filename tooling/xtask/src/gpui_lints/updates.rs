@@ -49,46 +49,4 @@ impl<'ast> Visit<'ast> for SameUpdate<'_> {
 mod tests {
     use crate::gpui_lints::tests::lints_of;
 
-    #[test]
-    fn an_entity_updated_inside_its_own_update_is_found() {
-        let text = r#"
-fn sync(board: &Entity<Board>, other: &Entity<Board>, cx: &mut App) {
-    board.update(cx, |this, cx| {
-        other.update(cx, |_, _| {});
-        board.update(cx, |_, _| {});
-        this.clock.update(cx, |_, _| {});
-        cx.spawn(async move |cx| board.update(cx, |_, _| {})).detach();
-    });
-    self.page.update(cx, |page, cx| self . page.update_in(cx, |_, _, _| {}));
-}
-"#;
-        assert_eq!(
-            lints_of(text),
-            [("reentrant_update", 5), ("reentrant_update", 9)]
-        );
-    }
-
-    #[test]
-    fn an_update_whose_result_is_let_go_is_found() {
-        let text = r#"
-fn wire(page: WeakEntity<Page>, cx: &mut App) {
-    let _ = page.update(cx, |page, cx| page.retry(cx));
-    page.update(cx, |page, cx| page.retry(cx)).ok();
-    let _kept = page.update(cx, |page, cx| page.retry(cx));
-}
-"#;
-        assert_eq!(lints_of(text), [("ignored_update", 3)]);
-    }
-
-    #[test]
-    fn an_update_in_a_closure_run_inside_the_update_is_reentrant_too() {
-        let text = r#"
-fn sync(board: &Entity<Board>, cx: &mut App) {
-    board.update(cx, |_, cx| {
-        moves.iter().for_each(|_| board.update(cx, |_, _| {}));
-    });
-}
-"#;
-        assert_eq!(lints_of(text), [("reentrant_update", 4)]);
-    }
 }

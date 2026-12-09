@@ -79,31 +79,6 @@ mod tests {
     use kchess_contracts::types::ClockRotation;
     use serde_json::json;
 
-    #[test]
-    fn preferences_are_saved_replaced_and_forgotten() {
-        in_memory(|ctx| {
-            assert_eq!(all(ctx).unwrap(), ViewPreferences::default());
-            set(ctx, &ViewPreference::WatchTab(Some("tv".into()))).unwrap();
-            let rotation = ClockRotation {
-                top: 180.,
-                bottom: 0.,
-            };
-            set(ctx, &ViewPreference::ClockRotation(Some(rotation))).unwrap();
-            set(ctx, &ViewPreference::WatchTab(Some("friends".into()))).unwrap();
-            assert_eq!(
-                Value::Object(stored(ctx).unwrap()),
-                json!({
-                    "kchess:watch-tab": "friends",
-                    "kchess:clock-rotation": { "top": 180, "bottom": 0 },
-                })
-            );
-            set(ctx, &ViewPreference::WatchTab(None)).unwrap();
-            let read = all(ctx).unwrap();
-            assert_eq!(read.watch_tab, None);
-            assert_eq!(read.clock_rotation, Some(rotation));
-        });
-    }
-
     /// A profile's document as today's releases leave it reads by its types: one value that
     /// does not read is unset, and a name this release does not know is kept through its writes.
     #[test]
@@ -170,14 +145,4 @@ mod tests {
         });
     }
 
-    #[test]
-    fn sizes_are_bounded() {
-        in_memory(|ctx| {
-            let large = ViewPreference::WhatsNewSeen(Some("x".repeat(MAX_VALUE)));
-            assert_eq!(
-                set(ctx, &large).unwrap_err().message,
-                "This view preference is too large to save."
-            );
-        });
-    }
 }

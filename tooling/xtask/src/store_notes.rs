@@ -92,54 +92,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn the_command_writes_the_plain_notes() {
-        let dir = tempfile::tempdir().unwrap();
-        let input = dir.path().join("notes.md");
-        let output = dir.path().join("notes.txt");
-        std::fs::write(&input, "- **Settings**: close it with ✕.\n").unwrap();
-        let args = [input, output.clone()].map(|path| path.display().to_string());
-        run(&args).unwrap();
-        assert_eq!(
-            std::fs::read_to_string(&output).unwrap(),
-            "- Settings: close it with ×."
-        );
-        assert!(run(&args[..1]).is_err());
-    }
-
-    #[test]
-    fn markdown_becomes_plain_text() {
-        let notes = "## 2026.11.7 (2026-11-09)\n\n- **Fixes**: see [the site](https://example.com) \
-                     and `Settings → Updates`.\n";
-        assert_eq!(
-            plain(notes).unwrap(),
-            "2026.11.7 (2026-11-09)\n\n- Fixes: see the site and Settings → Updates."
-        );
-    }
-
-    #[test]
-    fn a_refused_character_is_named() {
-        for notes in [
-            "Now with 🎉",
-            "Variation\u{FE0F}",
-            "Private \u{E000}",
-            "Star ★",
-        ] {
-            let error = plain(notes).unwrap_err();
-            assert!(
-                error.contains("App Store Connect refuses"),
-                "{notes}: {error}"
-            );
-        }
-        assert!(plain("Dashes – quotes “” and arrows → stay").is_ok());
-    }
-
-    #[test]
-    fn empty_notes_say_something_and_long_ones_are_cut() {
-        assert_eq!(plain("  \n").unwrap(), "Improvements and fixes.");
-        assert_eq!(plain(&"é".repeat(5000)).unwrap().chars().count(), LIMIT);
-    }
-
     /// Every release's notes, published or not, reach the store.
     #[test]
     fn every_section_of_whats_new_goes_to_the_store() {

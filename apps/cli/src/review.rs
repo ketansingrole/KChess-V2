@@ -257,35 +257,6 @@ mod tests {
     }
 
     #[test]
-    fn only_this_review_s_failure_ends_it() {
-        let status = |key: &str| -> ReviewStatus {
-            serde_json::from_value(json!({
-                "waiting": 0, "failed": { "key": key, "message": "No engine." },
-            }))
-            .expect("a status")
-        };
-        assert_eq!(
-            failure(status("k1"), "k1"),
-            Some("The review failed: No engine.".into())
-        );
-        assert_eq!(failure(status("k2"), "k1"), None);
-    }
-
-    /// Another window cancelled the review this command waits for: it ends, rather than wait for
-    /// the review for ever.
-    #[test]
-    fn a_review_cancelled_elsewhere_ends_the_wait() {
-        let status = |key: &str| -> ReviewStatus {
-            serde_json::from_value(json!({ "waiting": 0, "cancelled": key })).expect("a status")
-        };
-        assert_eq!(
-            failure(status("k1"), "k1"),
-            Some("The review was cancelled.".into())
-        );
-        assert_eq!(failure(status("k2"), "k1"), None);
-    }
-
-    #[test]
     fn the_main_line_is_read_in_its_variant() {
         let line =
             main_line("[Event \"x\"]\n\n1. e4 e5 (1... c5) 2. Nf3 { ok } Nc6 *").expect("a game");

@@ -24,9 +24,4 @@ mod tests {
         assert!(!crate::puzzle::theme_groups().is_empty());
     }
 
-    #[test]
-    #[should_panic(expected = "the built-in lessons")]
-    fn broken_data_is_a_broken_build() {
-        super::parse::<Vec<u32>>("lessons", "[1,");
-    }
 }

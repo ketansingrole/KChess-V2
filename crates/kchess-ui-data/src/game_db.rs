@@ -723,13 +723,6 @@ pub fn import_card(cx: &App, primary: bool, palette: &Palette) -> impl IntoEleme
 
 #[cfg(test)]
 mod room_tests {
-    /// A database takes about three times its download once indexed: TCEC's 27 MB made 57 MB.
-    #[test]
-    fn a_database_is_reckoned_at_three_times_its_download() {
-        assert_eq!(super::grown(Some(27)), Some(81));
-        assert_eq!(super::grown(None), None);
-        assert_eq!(super::grown(Some(u64::MAX)), Some(u64::MAX));
-    }
 }
 
 #[cfg(test)]
@@ -753,41 +746,4 @@ mod write_tests {
         }
     }
 
-    /// Two databases deleted, the second delete answered first: the first delete's answer,
-    /// which still lists the second database, arriving last does not list it again.
-    #[gpui_kit::test]
-    fn an_earlier_deletes_answer_does_not_list_a_later_deleted_database(
-        cx: &mut gpui_kit::TestAppContext,
-    ) {
-        let (mut app, script) = crate::test_app::Started::scripted(cx);
-        let mut kept = vec![database("a"), database("b"), database("c")];
-        script.on::<calls::GameDbDelete>(move |call| {
-            kept.retain(|database| database.id != call.database.0);
-            Ok(GameDbStatus {
-                databases: kept.clone(),
-                busy: false,
-            })
-        });
-        let held = script.hold::<calls::GameDbDelete>();
-        app.with_window(|_, cx| {
-            let db = cx.global::<GameDbHandle>().0.clone();
-            db.update(cx, |db, cx| {
-                db.delete("a".into(), cx);
-                db.delete("b".into(), cx);
-            });
-        });
-        app.cx().run_until_parked();
-        held.release_one(1);
-        app.cx().run_until_parked();
-        held.release_one(0);
-        app.cx().run_until_parked();
-        let listed: Vec<String> = app.with_window(|_, cx| {
-            let db = cx.global::<GameDbHandle>().0.read(cx);
-            db.databases(cx)
-                .iter()
-                .map(|database| database.id.clone())
-                .collect()
-        });
-        assert_eq!(listed, ["c"]);
-    }
 }

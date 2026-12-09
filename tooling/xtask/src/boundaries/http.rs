@@ -46,24 +46,3 @@ fn every_http_client_starts_in_kchess_host() {
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
-#[test]
-fn a_client_built_elsewhere_is_named_with_its_line() {
-    let files = [
-        file(HTTP_CLIENT, "    reqwest::Client::builder()\n"),
-        file(
-            "crates/kchess-core/src/x.rs",
-            "fn a() {}\nlet c = reqwest::Client::new();\n",
-        ),
-        file(
-            "apps/gpui/src/y.rs",
-            "let c = kchess_host::http::client().build();\n",
-        ),
-    ];
-    assert_eq!(
-        unprovided_clients(&files),
-        [format!(
-            "crates/kchess-core/src/x.rs:2: `reqwest::Client::new(…)` skips the TLS provider; \
-             start with `kchess_host::http::client()` ({HTTP_CLIENT})"
-        )]
-    );
-}

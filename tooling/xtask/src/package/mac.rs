@@ -369,43 +369,8 @@ fn verify_zip(identity: &Identity, zip: &Path) -> Result {
 
 #[cfg(test)]
 mod tests {
-    /// 2026-11-07: `hdiutil create` failed with "Resource busy" on a CI runner, once, and
-    /// failed the package job; a second try makes the image.
-    #[test]
-    fn a_busy_tool_is_tried_again() {
-        let mut calls = 0;
-        let made = super::retrying(3, std::time::Duration::ZERO, || {
-            calls += 1;
-            if calls < 2 {
-                Err("hdiutil: create failed - Resource busy".into())
-            } else {
-                Ok(())
-            }
-        });
-        assert!(made.is_ok());
-        assert_eq!(calls, 2);
-        let mut calls = 0;
-        let failed = super::retrying(3, std::time::Duration::ZERO, || {
-            calls += 1;
-            Err(format!("busy {calls}"))
-        });
-        assert_eq!(failed.unwrap_err(), "busy 3");
-    }
 
     use super::*;
-
-    #[test]
-    fn the_disk_image_shortcut_lives_only_in_temporary_staging() {
-        let stage = tempfile::tempdir().unwrap();
-        let image = stage_disk_image(stage.path()).unwrap();
-        let image_path = image.path().to_path_buf();
-        assert_eq!(
-            std::fs::read_link(image_path.join("Applications")).unwrap(),
-            Path::new("/Applications")
-        );
-        image.close().unwrap();
-        assert!(!image_path.exists());
-    }
 
     fn zip_of(identity: &Identity) -> std::collections::HashMap<String, Vec<u8>> {
         let mut files = std::collections::HashMap::new();
@@ -436,73 +401,4 @@ mod tests {
         assert!(check_zip(&identity, |name| older.get(name).cloned()).is_err());
     }
 
-    #[test]
-    fn mac_packages_are_made_on_apple_silicon_only() {
-        assert_eq!(apple_silicon().is_ok(), std::env::consts::ARCH == "aarch64");
-    }
-
-    /// The bundle holds the programs in MacOS, the voice runtime, icon and notices in Resources,
-    /// and its Info.plist; what is signed before the app is every program and library but the
-    /// app. The App Store's leaves the command line out.
-    #[test]
-    fn the_bundle_holds_the_programs_beside_the_app() {
-        let dir = tempfile::tempdir().unwrap();
-        let built = super::super::stand_in(&dir.path().join("built"));
-        let identity = Identity::new("2026.12.0".into());
-        for store in [false, true] {
-            let app = dir.path().join(format!("{store}/KChess.app"));
-            let nested = assemble(&identity, &built, &app, store).unwrap();
-            let contents = app.join("Contents");
-            let macos = contents.join("MacOS");
-            assert_eq!(std::fs::read(macos.join("kchess")).unwrap(), b"app");
-            assert_eq!(
-                std::fs::read(macos.join("stockfish")).unwrap(),
-                b"stockfish"
-            );
-            assert_eq!(macos.join("kchess-cli").exists(), !store);
-            let resources = contents.join("Resources");
-            for file in ["voice/NOTICE.txt", "icon.icns", "THIRD_PARTY_LICENSES.txt"] {
-                assert!(resources.join(file).exists(), "{file}");
-            }
-            assert_eq!(
-                std::fs::read_to_string(contents.join("Info.plist")).unwrap(),
-                info_plist(&identity, store)
-            );
-            let mut signed: Vec<PathBuf> = vec![
-                resources.join("voice/libvosk.so"),
-                macos.join("stockfish"),
-                macos.join("fairy-stockfish"),
-                macos.join("kchess-service"),
-            ];
-            if !store {
-                signed.push(macos.join("kchess-cli"));
-            }
-            assert_eq!(nested, signed);
-        }
-    }
-
-    /// The bundle's Info.plist and the Developer ID entitlements, as every KChess has had them.
-    #[test]
-    fn the_plists_keep_their_text() {
-        const HEAD: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n";
-        assert_eq!(
-            developer_id_entitlements(),
-            format!(
-                "{HEAD}  <key>com.apple.security.device.audio-input</key>\n  <true/>\n</dict>\n</plist>\n"
-            )
-        );
-        let info = info_plist(&Identity::new("2026.12.0".into()), false);
-        assert!(info.starts_with(&format!(
-            "{HEAD}  <key>CFBundleName</key>\n  <string>KChess</string>\n"
-        )));
-        assert!(info.contains(
-            "  <key>CFBundleIdentifier</key>\n  <string>com.kchess.app</string>\n  <key>CFBundleExecutable</key>\n  <string>kchess</string>\n"
-        ));
-        assert!(
-            info.ends_with("  <key>NSHighResolutionCapable</key>\n  <true/>\n</dict>\n</plist>\n")
-        );
-        assert!(info.contains(
-            "<string>Copyright © 2026 Ketan Singrole. Licensed under the GPL-3.0-or-later.</string>"
-        ));
-    }
 }

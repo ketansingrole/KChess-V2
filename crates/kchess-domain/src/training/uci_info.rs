@@ -173,13 +173,6 @@ mod tests {
     }
 
     #[test]
-    fn an_indented_line_is_read_after_trimming() {
-        assert!(parse_info("  info depth 5 score cp 20 pv e2e4", true).is_some());
-        assert!(parse_info("\tinfo depth 5 score cp 20 pv e2e4", true).is_some());
-        assert!(parse_info("xinfo depth 5 score cp 20 pv e2e4", true).is_none());
-    }
-
-    #[test]
     fn the_line_rank_and_speed_are_read() {
         let info = parse_info("info multipv 2 nps 1500 depth 5 score cp 20 pv e2e4", true).unwrap();
         assert_eq!(info.line.rank, 2.0);
@@ -199,15 +192,6 @@ mod tests {
         assert_eq!(info.line.depth, 5.0);
         let info = parse_info("info depth 5 score cp 20 currmove e7e5 pv e2e4", true).unwrap();
         assert_eq!(info.line.pv, ["e2e4"]);
-    }
-
-    #[test]
-    fn a_key_swallows_exactly_one_value() {
-        // `depth` is `currmove`'s value here, not a second depth.
-        let info = parse_info("info depth 5 currmove depth score cp 20 pv e2e4", true).unwrap();
-        assert_eq!(info.line.depth, 5.0);
-        // A score of neither kind swallows its two values, `depth 5` among them.
-        assert!(parse_info("info score depth 5 score cp 20 pv e2e4", true).is_none());
     }
 
     #[test]

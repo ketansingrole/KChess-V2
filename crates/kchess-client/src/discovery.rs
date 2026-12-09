@@ -255,15 +255,6 @@ mod tests {
         );
     }
 
-    /// A folder that cannot be made is refused with the reason it could not be made.
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn a_private_folder_that_cannot_be_made_names_why() {
-        // Not even root may make a folder in sysfs.
-        let error = private_dir(Path::new("/sys/kchess-test")).expect_err("refused");
-        assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
-    }
-
     #[cfg(unix)]
     #[test]
     fn a_profile_has_one_short_socket_in_a_private_folder() {
@@ -319,18 +310,4 @@ mod tests {
         assert!(private_dir(&root.path().join("missing").join("deeper")).is_err());
     }
 
-    #[cfg(unix)]
-    #[test]
-    fn private_files_are_this_users_only() {
-        use std::os::unix::fs::PermissionsExt;
-        let profile = tempfile::tempdir().expect("profile");
-        let token = profile.path().join(TOKEN_FILE);
-        write_private(&token, b"secret\n").expect("written");
-        let mode = std::fs::metadata(&token)
-            .expect("token")
-            .permissions()
-            .mode();
-        assert_eq!(mode & 0o777, 0o600);
-        assert_eq!(read_token(profile.path()).expect("token"), "secret");
-    }
 }

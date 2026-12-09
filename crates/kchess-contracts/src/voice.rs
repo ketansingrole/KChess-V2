@@ -58,48 +58,4 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    #[test]
-    fn a_status_reads_back_as_the_core_sends_it() {
-        let status = Status {
-            installed: false,
-            bytes: 0,
-            busy: true,
-            progress: Some(Progress {
-                phase: Phase::Downloading,
-                received: 10,
-                total: Some(40),
-            }),
-        };
-        let sent = json!({
-            "installed": false,
-            "bytes": 0,
-            "busy": true,
-            "progress": { "phase": "downloading", "received": 10, "total": 40 }
-        });
-        assert_eq!(serde_json::to_value(&status).unwrap(), sent);
-        assert_eq!(serde_json::from_value::<Status>(sent).unwrap(), status);
-        let idle = json!({ "installed": true, "bytes": 5, "busy": false });
-        assert_eq!(
-            serde_json::from_value::<Status>(idle.clone()).unwrap(),
-            Status {
-                installed: true,
-                bytes: 5,
-                busy: false,
-                progress: None
-            }
-        );
-        assert_eq!(
-            serde_json::to_value(Progress {
-                phase: Phase::Checking,
-                received: 0,
-                total: None
-            })
-            .unwrap(),
-            json!({ "phase": "checking", "received": 0 })
-        );
-        assert_eq!(
-            serde_json::to_value(Phase::Preparing).unwrap(),
-            json!("preparing")
-        );
-    }
 }

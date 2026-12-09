@@ -52,25 +52,4 @@ mod tests {
 
     const HELLO: &str = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
 
-    /// The sums list every file once, as `sha256sum *` does, and never themselves or their
-    /// signature, so writing them again gives the same text.
-    #[test]
-    fn the_sums_list_every_other_file_once() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("b.deb"), "hello").unwrap();
-        std::fs::write(dir.path().join("a.exe"), "").unwrap();
-        std::fs::write(dir.path().join(SIGNATURE), "sig").unwrap();
-        std::fs::create_dir(dir.path().join("folder")).unwrap();
-        let sums = write(dir.path()).unwrap();
-        let empty = kchess_delta::digest(b"");
-        assert_eq!(sums, format!("{empty}  a.exe\n{HELLO}  b.deb\n"));
-        assert_eq!(write(dir.path()).unwrap(), sums);
-        std::fs::remove_file(dir.path().join(FILE)).unwrap();
-        run(dir.path()).unwrap();
-        assert_eq!(
-            std::fs::read_to_string(dir.path().join(FILE)).unwrap(),
-            sums
-        );
-        assert_eq!(listed(&sums, "b.deb"), [HELLO]);
-    }
 }

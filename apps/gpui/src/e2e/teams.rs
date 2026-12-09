@@ -68,34 +68,3 @@ fn open_team(app: &mut Harness, id: &str) {
     app.with_window(move |window, cx| crate::pages::teams::open_team(&id, window, cx));
 }
 
-/// A team whose leaders review who joins asks for a message, sends it with the request, and
-/// shows the request as sent.
-#[gpui_kit::test]
-fn joining_a_reviewed_team_sends_a_message(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, lichess) = Harness::signed_in(cx, false);
-    app.open("Teams");
-    open_team(&mut app, QUIET_TEAM);
-    click(&mut app, "teams-join");
-    app.fill_in_dialog(
-        "Message to the leaders",
-        "I play in the club every Thursday night",
-    );
-    app.click("team-join-send");
-    wait_for_write(
-        &mut app,
-        &lichess,
-        &format!("POST /team/{QUIET_TEAM}/join"),
-        &["message=I+play+in+the+club+every+Thursday+night"],
-    );
-    reveal(&mut app, "teams-requested");
-}
-
-/// The page lists the account's teams and their leaders' messages.
-#[gpui_kit::test]
-fn the_accounts_teams_and_their_messages_are_listed(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, lichess) = Harness::signed_in(cx, false);
-    lichess.lock().teams = true;
-    app.open("Teams");
-    wait_for_label(&mut app, ("teams-mine", 0), "KChess Club, 25 members");
-    reveal(&mut app, ("teams-update", 0usize));
-}

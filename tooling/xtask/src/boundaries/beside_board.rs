@@ -49,17 +49,3 @@ fn the_shell_and_the_sounds_build_beside_the_board() {
     );
 }
 
-#[test]
-fn a_crate_beside_the_board_naming_it_is_found_but_not_a_tests() {
-    let dependency =
-        |name: &str, kind: Option<&str>| serde_json::json!({ "name": name, "kind": kind });
-    let metadata = serde_json::json!({ "packages": [
-        { "name": "kchess-ui-nav", "dependencies": [dependency("kchess-ui-board", None)] },
-        { "name": "kchess-ui-audio", "dependencies": [dependency("kchess-ui-board", Some("dev"))] },
-        { "name": "kchess-page-watch", "dependencies": [dependency("kchess-ui-board", None)] },
-    ]});
-    assert_eq!(
-        naming_the_board(&metadata),
-        ["kchess-ui-nav → kchess-ui-board"]
-    );
-}

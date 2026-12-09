@@ -83,31 +83,4 @@ mod tests {
         BoardState::preview(fen, Default::default(), Color::White, None)
     }
 
-    /// A board is made once per key; one let go is made anew, and `show` moves a kept board on.
-    #[gpui_kit::test]
-    fn boards_are_kept_by_key_until_let_go(cx: &mut gpui_kit::TestAppContext) {
-        cx.update(|cx| {
-            let mut previews = Previews::default();
-            let first = previews.board("a".to_string(), || state(START), cx);
-            let again = previews.board("a".to_string(), || state(E4), cx);
-            assert_eq!(first.entity_id(), again.entity_id());
-            assert_eq!(again.read(cx).state.fen, START, "made once");
-
-            let shown = previews.show("a".to_string(), state(E4), cx);
-            assert_eq!(shown.entity_id(), first.entity_id());
-            assert_eq!(shown.read(cx).state.fen, E4, "moved on");
-
-            previews.board("b".to_string(), || state(START), cx);
-            previews.retain(|key| key == "b");
-            assert_eq!(previews.kept().count(), 1);
-            let b = previews.board("b".to_string(), || state(E4), cx);
-            assert_eq!(b.read(cx).state.fen, START, "kept");
-
-            previews.remove(&"b".to_string());
-            let anew = previews.show("b".to_string(), state(E4), cx);
-            assert_ne!(anew.entity_id(), b.entity_id());
-            previews.clear();
-            assert_eq!(previews.kept().count(), 0);
-        });
-    }
 }

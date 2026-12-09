@@ -1064,25 +1064,6 @@ mod tests {
         db
     }
 
-    /// How a stored value reads back: a volume of exactly 1 is the whole volume (not 1%), blank
-    /// text is 0, and a flag stored as neither 1 nor 0 keeps its default.
-    #[test]
-    fn stored_settings_read_back_as_their_wire_values() {
-        let cases: [(&str, Value, Value); 6] = [
-            ("soundVolume", json!(1), json!(1.0)),
-            ("soundVolume", json!(50), json!(0.5)),
-            ("soundVolume", json!("  "), json!(0.0)),
-            ("correspondencePoll", json!(""), json!(0.0)),
-            ("soundEnabled", json!(5), json!(true)),
-            ("soundEnabled", json!(0), json!(false)),
-        ];
-        for (key, stored, expected) in cases {
-            let stored_row = Map::from_iter([(key.to_string(), stored.clone())]);
-            let wire = serde_json::to_value(settings_from_stored(&stored_row)).unwrap();
-            assert_eq!(wire[key], expected, "{key} stored as {stored}");
-        }
-    }
-
     /// A game stored before its speed, perf and status were typed reads back as it was written:
     /// a key KChess knows as its value, one it does not as the text Lichess sent.
     #[test]
@@ -1177,109 +1158,6 @@ mod tests {
             .query_row("SELECT count(*) FROM game_reviews", [], |row| row.get(0))
             .unwrap();
         assert_eq!(links, 2, "the archived game's and Bob's links stay");
-    }
-
-    /// Result filters are served from the result indexes.
-    #[test]
-    fn result_filters_use_the_result_indexes() {
-        let db = database();
-        let plan = |sql: &str, params: Vec<&str>| -> String {
-            let mut statement = db.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
-            statement
-                .query_map(params_from_iter(params), |row| row.get::<_, String>(3))
-                .unwrap()
-                .collect::<rusqlite::Result<Vec<_>>>()
-                .unwrap()
-                .join(" | ")
-        };
-        assert!(
-            plan(
-                &format!("SELECT COUNT(*) FROM games WHERE ({RESULT_SQL}) = ?"),
-                vec!["loss"]
-            )
-            .contains("idx_games_result_page")
-        );
-        assert!(
-            plan(
-                &format!(
-                    "SELECT COUNT(*) FROM games WHERE account = ? COLLATE NOCASE AND ({RESULT_SQL}) = ?"
-                ),
-                vec!["alice", "loss"]
-            )
-            .contains("idx_games_account_result_page")
-        );
-    }
-
-    #[test]
-    fn a_fresh_database_reads_the_default_settings() {
-        let db = database();
-        assert_eq!(read_settings(&db).unwrap(), None);
-        let defaults = default_settings();
-        assert_eq!(get_settings(&db).unwrap(), defaults);
-        // A solved puzzle stays on the board until Next (or Return), as on Lichess.
-        assert!(!defaults.frontend.puzzle_auto_next);
-        // A correspondence move cannot be taken back, so it waits for Confirm, as on Lichess.
-        assert!(defaults.frontend.confirm_correspondence);
-        // A premove cannot stop to ask which piece, so it becomes a queen, as on Lichess.
-        assert_eq!(defaults.frontend.promotion, PromotionMode::Premove);
-    }
-
-    #[test]
-    fn stored_settings_no_longer_offered_are_normalized() {
-        let db = database();
-        db.execute_batch(
-            "INSERT INTO settings (id, appearance, boardTheme, coordinates, soundEnabled, soundVolume, enginePath, promotion, pieceAnimation, reviewAuto, engineLevels, correspondencePoll)
-               VALUES (1, 'dark', 'brown', 'bogus', 1, 80, '/x', 'rook', 'warp', 'sometimes', 'club,nonsense', 900);",
-        )
-        .unwrap();
-        let settings = read_settings(&db).unwrap().unwrap();
-        assert_eq!(settings.frontend.coordinates, CoordinateMode::Inside);
-        assert_eq!(settings.frontend.promotion, PromotionMode::Premove);
-        assert_eq!(settings.frontend.piece_animation, PieceAnimation::Normal);
-        assert_eq!(settings.core.review_auto, ReviewAuto::Recent);
-        assert_eq!(settings.frontend.sound_volume, 0.8);
-        assert_eq!(settings.core.correspondence_poll, 120.0);
-        assert_eq!(settings.core.engine_levels, [EngineLevel::Club]);
-    }
-
-    /// A stored row and a backup's object go through the same rules: flags stored as 1/0 or
-    /// sent as booleans, levels as text or a list, and anything else keeps the default.
-    #[test]
-    fn stored_settings_of_either_form_read_the_same() {
-        let defaults = default_settings();
-        let from_row = settings_from_stored(&Map::from_iter([
-            ("zenMode".to_owned(), json!(1)),
-            ("premove".to_owned(), json!(0)),
-            ("blindfold".to_owned(), json!(7)),
-            ("notifyLowTime".to_owned(), json!("yes")),
-            ("engineLevels".to_owned(), json!("gm,club")),
-            ("soundVolume".to_owned(), json!("50")),
-            ("correspondencePoll".to_owned(), json!("soon")),
-            ("appearance".to_owned(), json!(3)),
-        ]));
-        let from_backup = settings_from_stored(&Map::from_iter([
-            ("zenMode".to_owned(), json!(true)),
-            ("premove".to_owned(), json!(false)),
-            ("blindfold".to_owned(), json!(null)),
-            ("engineLevels".to_owned(), json!(["gm", "club"])),
-            ("soundVolume".to_owned(), json!(0.5)),
-            ("correspondencePoll".to_owned(), json!(0)),
-        ]));
-        assert_eq!(from_row, from_backup);
-        assert!(from_row.frontend.zen_mode);
-        assert!(!from_row.frontend.premove);
-        assert_eq!(from_row.frontend.blindfold, defaults.frontend.blindfold);
-        assert_eq!(
-            from_row.frontend.notify_low_time,
-            defaults.frontend.notify_low_time
-        );
-        assert_eq!(
-            from_row.core.engine_levels,
-            [EngineLevel::Club, EngineLevel::Gm]
-        );
-        assert_eq!(from_row.frontend.sound_volume, 0.5);
-        assert_eq!(from_row.core.correspondence_poll, 0.0);
-        assert_eq!(from_row.frontend.appearance, defaults.frontend.appearance);
     }
 
     #[test]

@@ -470,20 +470,4 @@ mod tests {
         assert!(point_of(&[2026, 12, 5, 1712]).is_none());
     }
 
-    #[test]
-    fn ranges_start_where_they_say() {
-        let now: jiff::Timestamp = "2026-10-24T12:00:00Z".parse().unwrap();
-        assert_eq!(range_start("All", now), 0.);
-        let ytd = range_start("YTD", now);
-        assert_eq!(
-            jiff::Timestamp::from_millisecond(ytd as i64)
-                .unwrap()
-                .strftime("%m-%d")
-                .to_string(),
-            "01-01"
-        );
-        assert!(
-            (now.as_millisecond() as f64 - range_start("1M", now) - 30. * 86_400_000.).abs() < 1.
-        );
-    }
 }

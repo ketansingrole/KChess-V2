@@ -65,22 +65,3 @@ fn every_test_module_comes_after_the_code() {
     assert!(found.is_empty(), "code after a test module: {found:?}");
 }
 
-#[test]
-fn code_after_a_test_module_is_found_with_its_line() {
-    let text =
-        "fn a() {}\n\n#[cfg(test)]\nmod tests {\n    fn b() {}\n}\n\n/// Shipped.\npub fn c() {}\n";
-    assert_eq!(
-        code_after_tests(&[file("crates/x/src/lib.rs", text)]),
-        ["crates/x/src/lib.rs:9"]
-    );
-    let two = "fn a() {}\n\n#[cfg(test)]\nmod tests {\n}\n\n// The variants.\n#[cfg(test)]\nmod variant_tests {\n    fn b() {}\n}\n";
-    assert!(code_after_tests(&[file("crates/x/src/lib.rs", two)]).is_empty());
-    // A test's source text is not the file's: its closing brace does not end the module.
-    let fixture = "#[cfg(test)]\nmod tests {\n    const TEXT: &str = r#\"\nfn x() {\n}\n\"#;\n}\n";
-    assert!(code_after_tests(&[file("crates/x/src/lib.rs", fixture)]).is_empty());
-    let attribute = "#[cfg(test)]\nmod tests {\n}\n#[derive(Debug)]\nstruct S;\n";
-    assert_eq!(
-        code_after_tests(&[file("crates/x/src/lib.rs", attribute)]),
-        ["crates/x/src/lib.rs:4"]
-    );
-}

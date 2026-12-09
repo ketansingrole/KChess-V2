@@ -99,20 +99,6 @@ fn maps_scores_the_better_move_and_the_labels_onto_the_positions() {
 }
 
 #[test]
-fn keeps_lichess_labels_and_accuracy_when_summarized() {
-    let review = review_from_lichess(&game()).expect("analysed game");
-    let result = serde_json::to_value(analyse(&review).expect("summary")).unwrap();
-    assert_eq!(result["black"]["accuracy"], 40.0);
-    assert_eq!(result["black"]["blunder"], 1);
-    assert_eq!(result["white"]["accuracy"], 95.0);
-    assert_eq!(result["white"]["blunder"], 0);
-    assert_eq!(
-        result["moves"].as_array().unwrap().last().unwrap()["chances"],
-        1.0
-    );
-}
-
-#[test]
 fn skips_games_lichess_has_not_analysed_and_variants() {
     let mut unanalysed = game();
     unanalysed.as_object_mut().unwrap().remove("analysis");

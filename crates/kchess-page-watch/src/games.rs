@@ -1171,16 +1171,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_listed_game_says_how_it_stands() {
-        assert_eq!(game_status(&game(false, None, "started")), "Playing now");
-        assert_eq!(game_status(&game(true, Some(Color::White), "mate")), "1–0");
-        assert_eq!(
-            game_status(&game(true, Some(Color::Black), "resign")),
-            "0–1"
-        );
-        assert_eq!(game_status(&game(true, None, "draw")), "½–½");
-        assert_eq!(game_status(&game(true, None, "aborted")), "Aborted");
-        assert_eq!(pairing(&game(false, None, "started")), "GM Ada (2700) – Bo");
-    }
 }

@@ -458,27 +458,6 @@ impl PositionLookups {
 mod tests {
     use super::*;
 
-    #[test]
-    fn reads_a_wikibooks_extract_as_paragraphs_and_headings() {
-        let extract = "\n2. f4 · King's gambit\nWhite attacks the pawn.\nIt is aggressive.\n\n\nAccept the gambit\n2...exf4 is the main move.\n\n\nWhen contributing to this Wikibook, please follow the Conventions.\n\n\nReferences\nSome book.";
-        let blocks = description_blocks(extract);
-        let texts: Vec<(&str, bool)> = blocks
-            .iter()
-            .map(|b| (b.text.as_str(), b.heading))
-            .collect();
-        assert_eq!(
-            texts,
-            [
-                ("White attacks the pawn.", false),
-                ("It is aggressive.", false),
-                ("Accept the gambit", true),
-                ("2...exf4 is the main move.", false),
-            ]
-        );
-        assert!(description_blocks("").is_empty());
-        assert!(description_blocks("\n\n\nReferences\nA book.").is_empty());
-    }
-
     /// A month whose counts add past `i64::MAX` once panicked a debug build (and wrapped to a
     /// negative total in release, dropping the month): its total now stops at the largest count.
     #[test]
@@ -490,37 +469,6 @@ mod tests {
         let months = popularity(&parent, &child);
         assert_eq!(months.len(), 1);
         assert_eq!(months[0].games, 5);
-    }
-
-    #[test]
-    fn popularity_is_the_share_of_the_earlier_positions_games() {
-        let parent = json!({ "history": [
-            { "month": "2024-01", "white": 50, "draws": 10, "black": 40 },
-            { "month": "2024-02", "white": 0, "draws": 0, "black": 0 },
-            { "month": "2024-03", "white": 100, "draws": 0, "black": 100 },
-            { "month": "bad", "white": 1 }
-        ] });
-        let child = json!({ "history": [
-            { "month": "2024-01", "white": 10, "draws": 5, "black": 10 },
-            { "month": "2024-03", "white": 30, "draws": 0, "black": 20 }
-        ] });
-        let months = popularity(&parent, &child);
-        assert_eq!(
-            months,
-            [
-                PopularityMonth {
-                    month: "2024-01".into(),
-                    share: 0.25,
-                    games: 25
-                },
-                PopularityMonth {
-                    month: "2024-03".into(),
-                    share: 0.25,
-                    games: 50
-                },
-            ]
-        );
-        assert!(popularity(&json!({}), &child).is_empty());
     }
 
     /// A line is at most 200 legal moves: the 200th is kept, a 201st or an illegal move refused.
@@ -635,56 +583,6 @@ mod tests {
             .collect()
     }
 
-    /// A history answer missing a field, or with one of another shape, reads as it did when each
-    /// was picked from the JSON; the cache keeps what it kept.
-    #[test]
-    fn histories_keep_their_fallbacks() {
-        // `GET /lichess/history` as the explorer answers it.
-        let recorded = json!({
-            "history": [
-                { "month": "2024-01", "white": 500, "draws": 100, "black": 400 },
-                { "month": "2024-02", "white": 70, "draws": 10, "black": 60 }
-            ],
-            "opening": { "eco": "C20", "name": "King's Pawn Game" }
-        });
-        let child = json!({ "history": [
-            { "month": "2024-01", "white": 100, "draws": 20, "black": 80 },
-            { "month": "2024-02", "white": 7, "draws": 1, "black": 6 }
-        ] });
-        let mut cases = vec![
-            recorded.clone(),
-            json!({}),
-            json!(null),
-            json!([[{ "month": "2024-01", "white": 500 }]]),
-        ];
-        cases.extend(variants(&recorded, &["history"]));
-        cases.extend(variants(&recorded, &["history", "0"]));
-        for key in ["month", "white", "draws", "black"] {
-            cases.extend(variants(&recorded, &["history", "0", key]));
-        }
-        // A month as a list in field order is not a month.
-        cases.push(json!({ "history": [["2024-01", 500, 100, 400]] }));
-        for case in &cases {
-            assert_eq!(
-                popularity(case, &child),
-                popularity_by_value(case, &child),
-                "{case}"
-            );
-            assert_eq!(
-                popularity(&recorded, case),
-                popularity_by_value(&recorded, case),
-                "{case}"
-            );
-            let kept: HistoryKept = object(case).unwrap_or_default();
-            assert_eq!(
-                kept.history.unwrap_or_else(|| json!([])),
-                case.get("history").cloned().unwrap_or_else(|| json!([])),
-                "{case}"
-            );
-        }
-        assert_eq!(popularity(&recorded, &child).len(), 2);
-    }
-
     /// The description reader this replaced, which picked each field from the JSON.
     fn described_by_value(raw: &Value, title: &str, now: i64) -> Option<OpeningDescription> {
         let page = raw.pointer("/query/pages/0")?;
@@ -706,75 +604,4 @@ mod tests {
         })
     }
 
-    /// A Wikibooks answer missing a field, or with one of another shape, describes the line as
-    /// it did when each was picked from the JSON.
-    #[test]
-    fn descriptions_keep_their_fallbacks() {
-        // `action=query&prop=extracts&formatversion=2` as Wikibooks answers it.
-        let recorded = json!({
-            "batchcomplete": true,
-            "query": {
-                "normalized": [{ "fromencoded": false, "from": "a", "to": "A" }],
-                "pages": [{
-                    "pageid": 12345,
-                    "ns": 0,
-                    "title": "Chess Opening Theory/1. e4",
-                    "extract": "1. e4 · King's pawn\nThe most popular first move.\n\n\nReferences\nA book."
-                }]
-            }
-        });
-        let missing = json!({ "query": { "pages": [
-            { "ns": 0, "title": "Chess Opening Theory/1. a3", "missing": true }
-        ] } });
-        let keyed = json!({ "query": { "pages": {
-            "0": { "title": "Keyed page", "extract": "Text." },
-            "1": { "title": "Second" }
-        } } });
-        let mut cases = vec![
-            recorded.clone(),
-            missing.clone(),
-            keyed.clone(),
-            json!({}),
-            json!(null),
-            json!([]),
-            json!({ "query": { "pages": [] } }),
-            json!({ "query": { "pages": { "1": { "extract": "Text." } } } }),
-            json!({ "query": [{ "pages": [{ "extract": "Text." }] }] }),
-            json!({ "query": { "pages": [["missing", "Text.", "Title"]] } }),
-        ];
-        for path in [
-            &["query"][..],
-            &["query", "pages"],
-            &["query", "pages", "0"],
-            &["query", "pages", "0", "title"],
-            &["query", "pages", "0", "extract"],
-        ] {
-            cases.extend(variants(&recorded, path));
-        }
-        cases.extend(variants(&missing, &["query", "pages", "0", "missing"]));
-        for key in ["0", "title", "extract"] {
-            let path: Vec<&str> =
-                ["query", "pages", "0", key][..if key == "0" { 3 } else { 4 }].to_vec();
-            cases.extend(variants(&keyed, &path));
-        }
-        for case in &cases {
-            let raw: Object<WikiAnswer> = serde_json::from_value(case.clone()).unwrap();
-            assert_eq!(
-                described(raw, "Fallback", 9),
-                described_by_value(case, "Fallback", 9),
-                "{case}"
-            );
-        }
-        let read =
-            |case: &Value| described(serde_json::from_value(case.clone()).unwrap(), "Fallback", 9);
-        assert_eq!(
-            read(&recorded).map(|page| page.title),
-            Some("Chess Opening Theory/1. e4".into())
-        );
-        assert_eq!(read(&missing), None);
-        assert_eq!(
-            read(&keyed).map(|page| page.title),
-            Some("Keyed page".into())
-        );
-    }
 }

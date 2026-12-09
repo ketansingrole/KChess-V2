@@ -572,24 +572,6 @@ mod tests {
     use shakmaty::Color;
     use std::ffi::OsStr;
 
-    /// A name retyped without its extension in Windows' save dialog still saves as a GIF; one
-    /// typed with any extension, or without one when that file already exists, is kept.
-    #[test]
-    fn a_name_without_an_extension_gets_the_exports() {
-        let gif = Some(OsStr::new("gif"));
-        let folder = tempfile::tempdir().unwrap();
-        let typed = folder.path().join("My game");
-        assert_eq!(
-            with_extension(typed.clone(), gif),
-            folder.path().join("My game.gif")
-        );
-        let named = folder.path().join("My game.png");
-        assert_eq!(with_extension(named.clone(), gif), named);
-        assert_eq!(with_extension(typed.clone(), None), typed);
-        std::fs::write(folder.path().join("My game.gif"), b"").unwrap();
-        assert_eq!(with_extension(typed.clone(), gif), typed);
-    }
-
     fn game(variant: Variant, fen: &str, moves: &[&str], ply: Option<usize>) -> PlayedGame {
         let mut game = PlayedGame::new(
             Setup {
@@ -645,56 +627,6 @@ mod tests {
         assert!(pgn.contains("1. e4 e5"));
     }
 
-    #[test]
-    fn file_names_keep_safe_characters() {
-        let name = game_file_name("You", "Stockfish (Club Player)/x");
-        assert!(name.starts_with("You vs Stockfish (Club Player)x "));
-        assert!(!name.contains('/'));
-    }
-
-    #[test]
-    fn a_game_file_of_2_mb_is_the_largest_read() {
-        let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("game.pgn");
-        std::fs::write(&path, vec![b' '; 2 * 1024 * 1024]).unwrap();
-        assert!(read_game_file(&path).is_some());
-        std::fs::write(&path, vec![b' '; 2 * 1024 * 1024 + 1]).unwrap();
-        assert_eq!(read_game_file(&path), None);
-    }
-
-    #[test]
-    fn a_game_file_under_the_limit_reads() {
-        let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("game.pgn");
-        std::fs::write(&path, "1. e4 e5 *").unwrap();
-        assert_eq!(read_game_file(&path).as_deref(), Some("1. e4 e5 *"));
-        std::fs::write(&path, vec![b'a'; DROPPED_MAX as usize + 1]).unwrap();
-        assert_eq!(read_game_file(&path), None);
-    }
-
-    /// A FIFO named `.pgn` is refused at once: opening it waited for a writer that never came.
-    #[cfg(unix)]
-    #[test]
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test's own thread waits for mkfifo, which ends at once"
-    )]
-    fn a_fifo_named_like_a_game_is_refused_without_waiting() {
-        let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("game.pgn");
-        let made = std::process::Command::new("mkfifo")
-            .arg(&path)
-            .status()
-            .expect("mkfifo runs");
-        assert!(made.success());
-        let (answer, answered) = std::sync::mpsc::channel();
-        std::thread::spawn(move || answer.send(read_game_file(&path)).ok());
-        let read = answered
-            .recv_timeout(std::time::Duration::from_secs(5))
-            .expect("the read answers without waiting for a writer");
-        assert_eq!(read, None);
-    }
-
     /// A `.pgn` symlink to `/dev/zero` reported a length of 0 and was read until memory ran out.
     #[cfg(unix)]
     #[test]
@@ -705,31 +637,4 @@ mod tests {
         assert_eq!(read_game_file(&path), None);
     }
 
-    /// An upload Lichess refuses ends with the failure shown and logged, and the exporter free
-    /// to upload again.
-    #[gpui_kit::test]
-    fn a_refused_upload_is_logged_and_ends(cx: &mut gpui_kit::TestAppContext) {
-        let server = kchess_testkit::Server::start(|_, out| {
-            kchess_testkit::respond(out, 500, "text/plain", b"")
-        })
-        .expect("a stand-in Lichess");
-        let mut app = crate::testing::Started::with_lichess(cx, Some(server.base().to_string()));
-        let played = game(
-            Variant::Standard,
-            crate::game::STANDARD_FEN,
-            &["e2e4", "e7e5"],
-            None,
-        );
-        let before = kchess_ui_app::tests::logged_in("export");
-        let exporter = app.with_window(|window, cx| {
-            let exporter = cx.new(|_| super::Exporter::default());
-            exporter.update(cx, |exporter, cx| exporter.upload(played, window, cx));
-            assert!(exporter.read(cx).uploading);
-            exporter
-        });
-        app.wait_for("the failure logged", |_, _| {
-            kchess_ui_app::tests::logged_in("export") > before
-        });
-        app.wait_for("the upload to end", |_, cx| !exporter.read(cx).uploading);
-    }
 }

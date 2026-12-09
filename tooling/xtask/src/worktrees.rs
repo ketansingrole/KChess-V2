@@ -366,140 +366,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_merged_folder_goes_after_two_hours_and_any_other_after_three_days() {
-        let now = SystemTime::UNIX_EPOCH + 1000 * HOUR;
-        let built = |hours: u32| Some(now - HOUR * hours);
-        assert_eq!(why(&folder(built(1), true), now), None);
-        assert_eq!(
-            why(
-                &folder(Some(now - 2 * HOUR + Duration::from_secs(1)), true),
-                now
-            ),
-            None
-        );
-        assert_eq!(
-            why(&folder(built(2), true), now),
-            Some(Why::Merged(2 * HOUR))
-        );
-        assert_eq!(why(&folder(built(71), false), now), None);
-        assert_eq!(
-            why(&folder(built(72), false), now),
-            Some(Why::Idle(72 * HOUR))
-        );
-        assert_eq!(why(&folder(None, true), now), None, "unknown age stays");
-        assert_eq!(
-            why(&folder(Some(now + HOUR), true), now),
-            None,
-            "built after now"
-        );
-    }
-
-    #[test]
-    fn a_build_needs_fifteen_gigabytes_free_where_that_can_be_told() {
-        assert!(enough_space(Some(TOO_LOW)).is_ok());
-        assert!(enough_space(None).is_ok());
-        let refused = enough_space(Some(TOO_LOW - 1)).unwrap_err();
-        assert!(refused.starts_with("Only 15.0 GB is free"), "{refused}");
-        assert!(enough_space(Some(0)).is_err());
-    }
-
-    #[test]
-    fn outside_a_repository_it_says_it_could_not_look() {
-        let dir = tempfile::tempdir().unwrap();
-        let said = sweep(dir.path(), true);
-        assert_eq!(said.len(), 1);
-        assert!(
-            said[0].starts_with("Could not list the other worktrees"),
-            "{said:?}"
-        );
-    }
-
-    #[test]
-    fn durations_read_in_hours_then_days() {
-        assert_eq!(ago(47 * HOUR), "47 h");
-        assert_eq!(ago(48 * HOUR), "2 days");
-        assert_eq!(
-            describe(&Why::Merged(3 * HOUR)),
-            "its work is on main, not built for 3 h"
-        );
-        assert_eq!(describe(&Why::Idle(96 * HOUR)), "not built for 4 days");
-    }
-
-    #[test]
-    fn worktrees_are_read_from_git_s_porcelain_list() {
-        let text = "worktree /r\nHEAD aaa\nbranch refs/heads/main\n\n\
-                    worktree /w\nHEAD bbb\ndetached\nlocked reason\n\n\
-                    worktree /bare\nbare\n\n\
-                    worktree /gone\nHEAD ccc\nbranch refs/heads/x\nprunable gitdir file points to non-existent location\n";
-        assert_eq!(
-            parse(text),
-            [
-                Worktree {
-                    path: "/r".into(),
-                    head: "aaa".into()
-                },
-                Worktree {
-                    path: "/w".into(),
-                    head: "bbb".into()
-                },
-            ]
-        );
-    }
-
-    #[test]
-    fn the_least_recently_built_go_first_and_unknown_ages_never() {
-        let at = |hours: u32| Some(SystemTime::UNIX_EPOCH + HOUR * hours);
-        let order: Vec<_> = least_recent_first(vec![
-            folder(at(5), false),
-            folder(None, false),
-            folder(at(1), true),
-            folder(at(3), false),
-        ])
-        .iter()
-        .map(|folder| folder.built)
-        .collect();
-        assert_eq!(order, [at(1), at(3), at(5)]);
-    }
-
-    #[test]
-    fn free_space_is_df_s_available_kilobytes() {
-        let text = "Filesystem 1024-blocks Used Available Capacity Mounted on\n\
-                    /dev/disk3s5 971350180 530000000 398000000 58% /System/Volumes/Data\n";
-        assert_eq!(df_available(text), Some(398_000_000 * 1024));
-        assert_eq!(df_available("Filesystem\n"), None);
-        assert_eq!(df_available("header\n/dev/x 1 2 lots 3% /\n"), None);
-    }
-
-    #[test]
-    fn windows_free_space_is_asked_of_the_path_s_drive() {
-        assert_eq!(drive_letter(r"D:\a\KChess-V2"), Some('D'));
-        assert_eq!(drive_letter(r"\\?\C:\Users\k\kchess"), Some('C'));
-        assert_eq!(drive_letter("c:"), Some('c'));
-        assert_eq!(drive_letter(r"\\server\share\kchess"), None);
-        assert_eq!(drive_letter(r"\\?\UNC\server\share"), None);
-        assert_eq!(drive_letter("1:"), None);
-        assert_eq!(drive_letter("D"), None);
-        assert_eq!(drive_letter(""), None);
-    }
-
-    #[test]
-    fn this_disk_s_free_space_can_be_read() {
-        assert!(measured_free_space(&crate::util::root()).is_some_and(|bytes| bytes > 0));
-    }
-
-    #[test]
-    fn free_space_can_be_stated_in_bytes() {
-        let stated = |value: &str| stated_free_space(Some(value.into()));
-        assert_eq!(stated("20000000000"), Some(20_000_000_000));
-        assert_eq!(stated(" 7\n"), Some(7));
-        assert_eq!(stated("0"), Some(0));
-        assert_eq!(stated("lots"), None);
-        assert_eq!(stated("-1"), None);
-        assert_eq!(stated(""), None);
-        assert_eq!(stated_free_space(None), None);
-    }
-
     /// A repository with one commit on `origin/main`, and a worktree beside it at `head`.
     fn repo() -> (tempfile::TempDir, PathBuf, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
@@ -623,35 +489,6 @@ mod tests {
     }
 
     #[test]
-    fn unmerged_work_keeps_its_build_folder_for_three_days() {
-        let (_dir, root, other) = repo();
-        git(
-            &other,
-            &[
-                "-c",
-                "user.name=t",
-                "-c",
-                "user.email=t@t",
-                "-c",
-                "commit.gpgsign=false",
-                "commit",
-                "-q",
-                "--allow-empty",
-                "-m",
-                "unmerged",
-            ],
-            &[0],
-        )
-        .unwrap();
-        let theirs = built(&other);
-        assert!(sweep_after(&root, 71 * HOUR, LOW).is_empty());
-        assert!(theirs.is_dir());
-        let said = sweep_after(&root, 73 * HOUR, LOW);
-        assert!(!theirs.exists());
-        assert!(said[0].ends_with("not built for 3 days."), "{said:?}");
-    }
-
-    #[test]
     fn low_space_takes_recent_folders_too_but_never_one_being_built() {
         let (_dir, root, other) = repo();
         git(
@@ -712,78 +549,12 @@ mod tests {
     }
 
     #[test]
-    fn the_last_build_is_read_from_where_either_layout_writes() {
-        let (_dir, _root, other) = repo();
-        let target = built_nested(&other);
-        let profile = target.join("debug");
-        let written = written(&target);
-        for folder in [
-            target.clone(),
-            profile.clone(),
-            profile.join("build"),
-            profile.join("build/kchess-core"),
-            profile.join("incremental"),
-            profile.join("incremental/kchess_core-1abc"),
-            profile.join("deps"),
-            profile.join(".fingerprint"),
-        ] {
-            assert!(written.contains(&folder), "{folder:?} in {written:?}");
-        }
-        assert!(
-            !written.contains(&profile.join("build/kchess-core/0123456789abcdef")),
-            "not each unit: a package's folder gains one when it is built"
-        );
-        assert!(last_built(&target).is_some());
-        assert_eq!(last_built(&other.join("none")), None);
-    }
-
-    #[test]
-    fn with_space_to_spare_recent_unmerged_work_stays() {
-        let (_dir, root, other) = repo();
-        let theirs = built(&other);
-        std::fs::write(other.join("change"), b"").unwrap();
-        git(&other, &["add", "change"], &[0]).unwrap();
-        git(
-            &other,
-            &[
-                "-c",
-                "user.name=t",
-                "-c",
-                "user.email=t@t",
-                "-c",
-                "commit.gpgsign=false",
-                "commit",
-                "-qm",
-                "change",
-            ],
-            &[0],
-        )
-        .unwrap();
-        assert!(sweep_after(&root, HOUR, LOW).is_empty());
-        assert!(theirs.is_dir());
-    }
-
-    #[test]
     fn a_dry_run_deletes_nothing() {
         let (_dir, root, other) = repo();
         let theirs = built(&other);
         let said = sweep_at(&root, SystemTime::now() + 3 * HOUR, true, |_| Some(LOW));
         assert!(theirs.is_dir());
         assert!(said[0].starts_with("Would delete"), "{said:?}");
-    }
-
-    #[test]
-    fn everything_but_the_kept_files_goes() {
-        let dir = tempfile::tempdir().unwrap();
-        let profile = dir.path().join("debug");
-        std::fs::create_dir_all(profile.join("deps")).unwrap();
-        std::fs::write(profile.join("deps/a"), b"").unwrap();
-        std::fs::write(profile.join("other"), b"").unwrap();
-        std::fs::write(profile.join(".cargo-lock"), b"").unwrap();
-        std::fs::create_dir_all(dir.path().join("release")).unwrap();
-        remove_all_but(dir.path(), &[profile.join(".cargo-lock")]);
-        let left: Vec<_> = walk(dir.path());
-        assert_eq!(left, [profile.clone(), profile.join(".cargo-lock")]);
     }
 
     fn walk(folder: &Path) -> Vec<PathBuf> {

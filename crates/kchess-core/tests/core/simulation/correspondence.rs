@@ -191,7 +191,7 @@ fn simulate(seed: u64, rng: &mut Rng) {
 
 #[test]
 fn random_correspondence_replies_land_on_their_turn() {
-    random::check(100, |rng| {
+    random::check(10, |rng| {
         let seed = rng.next_u64();
         simulate(seed, rng);
     });

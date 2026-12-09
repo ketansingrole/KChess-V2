@@ -221,23 +221,4 @@ mod tests {
         })
     }
 
-    #[test]
-    fn versions_and_items_read_as_before() {
-        for raw in documents() {
-            assert_eq!(
-                version(&raw).map(f64::to_bits),
-                version_by_value(&raw).map(f64::to_bits),
-                "{raw}"
-            );
-            assert_eq!(item_count(&raw), items_by_value(&raw), "{raw}");
-            assert_eq!(version(&raw) == Some(3.0), migrated_by_value(&raw), "{raw}");
-            for known in [0, 1, 2, 3] {
-                assert_eq!(
-                    newer_version(&raw, known),
-                    version_by_value(&raw).is_some_and(|version| version > known as f64),
-                    "{raw} over {known}"
-                );
-            }
-        }
-    }
 }

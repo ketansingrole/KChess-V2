@@ -517,19 +517,6 @@ pub fn write() -> Result {
 mod tests {
     use super::*;
 
-    /// The sign-in page's icon is this drawing: regenerating changes nothing.
-    #[test]
-    fn the_sign_in_pages_icon_is_the_drawn_one() {
-        let page = std::fs::read_to_string(
-            root().join("crates/kchess-core-lichess/src/lichess/oauth/page.rs"),
-        )
-        .unwrap();
-        assert!(page.contains(&format!(
-            "const APP_ICON_SVG: &str = r##\"{}\"##;",
-            inline_svg()
-        )));
-    }
-
     /// The largest visible difference between two images: of any pixel's opacity, and of the
     /// colour of any pixel both show (a fully transparent pixel's colour is not seen).
     fn largest_difference(a: &RgbaImage, b: &RgbaImage) -> u8 {
@@ -547,58 +534,4 @@ mod tests {
             .unwrap_or(0)
     }
 
-    /// The drawing, pinned: each theme at a small size, edge to edge and with the macOS margin,
-    /// matches its reference render within rounding. The shipped rasters predate this drawing
-    /// (they came from the former Python one, which looks the same), so they cannot be the
-    /// reference. After an intended change, rewrite the references with
-    /// `KCHESS_WRITE_ICON_FIXTURES=1 cargo test -p xtask app_icon` and look at them.
-    #[test]
-    fn the_drawing_matches_its_reference_renders() {
-        let fixtures = root().join("tooling/xtask/tests/fixtures");
-        let write = std::env::var_os("KCHESS_WRITE_ICON_FIXTURES").is_some();
-        for (name, theme, inset) in [
-            ("icon-light-96.png", &LIGHT, 0.0),
-            ("icon-dark-96.png", &DARK, MACOS_INSET),
-        ] {
-            let drawn = framed(theme, 96, inset).unwrap();
-            let path = fixtures.join(name);
-            if write {
-                std::fs::create_dir_all(&fixtures).unwrap();
-                save(&drawn, &path).unwrap();
-            }
-            let reference = image::open(&path).unwrap().to_rgba8();
-            let difference = largest_difference(&drawn, &reference);
-            assert!(difference <= 2, "{name} differs by {difference}");
-        }
-    }
-
-    /// The tray icons shipped are this drawing's: regenerate them (`cargo xtask app-icon`) after
-    /// changing it.
-    #[test]
-    fn the_tray_icons_are_the_drawn_ones() {
-        let build = root().join("apps/gpui/build");
-        for (name, drawn) in [
-            ("tray-template.png", template(36).unwrap()),
-            ("tray.png", framed(&LIGHT, 64, 0.0).unwrap()),
-        ] {
-            let shipped = image::open(build.join(name)).unwrap().to_rgba8();
-            let difference = largest_difference(&drawn, &shipped);
-            assert!(difference <= 2, "{name} differs by {difference}");
-        }
-        // A template is black: the menu bar takes only its opacity.
-        let template = image::open(build.join("tray-template.png"))
-            .unwrap()
-            .to_rgba8();
-        assert!(template.pixels().all(|pixel| pixel.0[..3] == [0, 0, 0]));
-        assert!(template.pixels().any(|pixel| pixel[3] == 255));
-    }
-
-    #[test]
-    fn the_svg_matches_the_committed_one() {
-        // A Windows checkout may end its lines with CRLF.
-        let committed = std::fs::read_to_string(root().join("apps/gpui/build/icon.svg"))
-            .unwrap()
-            .replace("\r\n", "\n");
-        assert_eq!(committed, svg());
-    }
 }

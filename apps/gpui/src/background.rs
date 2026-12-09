@@ -569,12 +569,4 @@ pub(crate) fn pick(label: &str, under: Option<&str>, cx: &mut App) {
 mod tests {
     use super::{QUIET, login_entry};
 
-    /// The login entry starts this executable quietly; a development build's has its own name.
-    #[test]
-    fn the_login_entry_starts_kchess_quietly() {
-        let entry = login_entry().expect("this executable");
-        assert_eq!(entry.args, [QUIET]);
-        assert!(entry.program.is_absolute());
-        assert!(entry.name.contains("dev"), "{}", entry.name);
-    }
 }

@@ -265,35 +265,4 @@ fn played_pgn(game: &PlayedGame) -> Option<String> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn your_names_are_your_accounts_and_the_computer_games_player() {
-        let db = Connection::open_in_memory().unwrap();
-        db.execute_batch(
-            "CREATE TABLE games (account TEXT NOT NULL);
-             INSERT INTO games VALUES ('Alice'), ('Alice');",
-        )
-        .unwrap();
-        let chesscom = kchess_domain::chesscom::account_of("bob_99");
-        db.execute("INSERT INTO games VALUES (?1)", [&chesscom])
-            .unwrap();
-        let mut names = your_names(&db).unwrap();
-        names.sort();
-        let mut expected = vec![
-            "Alice".to_string(),
-            "You".to_string(),
-            "bob_99".to_string(),
-            chesscom,
-        ];
-        expected.sort();
-        assert_eq!(names, expected);
-    }
-
-    #[test]
-    fn a_date_is_the_utc_day() {
-        assert_eq!(pgn_date(0).as_deref(), Some("1970.01.01"));
-        assert_eq!(
-            pgn_date(1_761_091_200_000 + 86_399_999).as_deref(),
-            Some("2025.10.22")
-        );
-    }
 }

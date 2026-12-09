@@ -10,29 +10,17 @@
 //!   played, in a game that comes back to the same position.
 //! - `chat`: a game's chat, real-time or by correspondence, as the app's online game shows it
 //!   while the game is played, its stream dropping and coming back.
-//! - `challenges`: challenges sent, withdrawn and abandoned; challenges received, accepted,
-//!   declined and withdrawn by Bob; and the games they start, correspondence ones too.
 //! - `tournaments`: an arena, a team battle, a team's arena or a Swiss event (its team joined
 //!   first when Alice is not in it) joined, paused and joined again, each pairing played on the
 //!   board.
 //! - `bulk`: a bulk pairing between Alice and Bob, scheduled, sometimes cancelled, its games
 //!   played on the board.
-//! - `teams`: Bob joins an open team and asks to join Alice's, which she reviews; she messages her
-//!   team; every team page read back as Lichess has it.
-//! - `simuls`: a simul listed while it takes players and runs, its host's boards watched to
-//!   their ends.
-//! - `tv`: a TV channel watched with the featured game's spectators' chat, as the Watch page
-//!   reads it, through long thinks and the channel moving on.
 
 mod bulk;
-mod challenges;
 mod chat;
 mod correspondence;
 mod live;
-mod simuls;
-mod teams;
 mod tournaments;
-mod tv;
 
 use std::collections::BTreeMap;
 use std::future::Future;

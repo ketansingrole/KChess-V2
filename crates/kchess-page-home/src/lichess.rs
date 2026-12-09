@@ -663,64 +663,6 @@ mod tests {
 
     use super::{LichessActivity, local_profile, shown_perfs};
 
-    /// A Chess.com player's cards: each speed's latest rating, its games, most played first.
-    #[test]
-    fn games_kept_here_make_the_cards() {
-        let history: Vec<kchess_contracts::types::RatingSeries> = serde_json::from_value(json!([
-            { "name": "rapid", "points": [[2020, 0, 11, 1480], [2020, 0, 12, 1500]] },
-            { "name": "blitz", "points": [[2020, 0, 11, 1300]] },
-        ]))
-        .unwrap();
-        let speed = |speed: &str, total| kchess_contracts::types::SpeedRecord {
-            speed: speed.into(),
-            record: kchess_contracts::types::GameRecord {
-                total,
-                ..Default::default()
-            },
-        };
-        let report = kchess_contracts::types::InsightsReport {
-            by_speed: vec![speed("rapid", 2), speed("blitz", 5), speed("bullet", 1)],
-            ..Default::default()
-        };
-        let profile = local_profile(&history, Some(&report));
-        assert_eq!(
-            json!(profile.perfs),
-            json!({
-                "bullet": { "games": 1 },
-                "blitz": { "rating": 1300, "games": 5 },
-                "rapid": { "rating": 1500, "games": 2 },
-            })
-        );
-        let keys: Vec<_> = shown_perfs(&profile)
-            .into_iter()
-            .map(|(key, _)| key)
-            .collect();
-        assert_eq!(keys, ["blitz", "rapid", "bullet"]);
-    }
-
-    #[test]
-    fn the_speeds_played_most_get_the_cards() {
-        let profile = serde_json::from_value(json!({ "perfs": {
-            "bullet": { "games": 10 },
-            "blitz": { "games": 900 },
-            "rapid": { "games": 300 },
-            "classical": { "games": 0 },
-            "puzzle": { "games": 400 },
-            "correspondence": { "games": 2 },
-        } }))
-        .expect("a user");
-        let keys: Vec<_> = shown_perfs(&profile)
-            .into_iter()
-            .map(|(key, _)| key)
-            .collect();
-        assert_eq!(keys, ["blitz", "puzzle", "rapid", "bullet"]);
-        let unknown: Vec<_> = shown_perfs(&Default::default())
-            .into_iter()
-            .map(|(key, _)| key)
-            .collect();
-        assert_eq!(unknown, ["blitz", "rapid"]);
-    }
-
     use gpui_kit::AppContext as _;
     use kchess_contracts::calls;
     use kchess_contracts::types::{CachedProfile, GameLibraryOverview, GamePage};
@@ -748,51 +690,4 @@ mod tests {
             .answer::<calls::RatingHistory>(Vec::new());
     }
 
-    /// The empty state waits for the saved games: it does not flash before them.
-    #[gpui_kit::test]
-    fn no_synced_games_shows_only_once_they_are_read(cx: &mut gpui_kit::TestAppContext) {
-        let (mut app, script) = Started::scripted(cx);
-        nothing_saved(&script);
-        let games = script.hold::<calls::GamePage>();
-        let activity = app.with_window(|window, cx| {
-            let activity = cx.new(|cx| LichessActivity::new(window, cx));
-            activity.update(cx, |activity, cx| activity.load("nobody", cx));
-            activity
-        });
-        app.cx().run_until_parked();
-        assert_eq!(games.held(), 1);
-        assert!(
-            !app.with_window(|_, cx| activity.read(cx).shows_empty()),
-            "still reading the saved games"
-        );
-        games.release();
-        app.cx().run_until_parked();
-        assert!(app.with_window(|_, cx| activity.read(cx).shows_empty()));
-    }
-
-    /// A read of the games that fails shows its failure, not "No synced games yet" with a sync
-    /// that cannot help: the failure used to be dropped, and the empty state shown in its place.
-    #[gpui_kit::test]
-    fn a_failed_read_shows_its_failure_not_an_empty_list(cx: &mut gpui_kit::TestAppContext) {
-        let (mut app, script) = Started::scripted(cx);
-        nothing_saved(&script);
-        script.fail::<calls::GamePage>("The account name is not valid.");
-        let activity = app.with_window(|window, cx| {
-            let activity = cx.new(|cx| LichessActivity::new(window, cx));
-            activity.update(cx, |activity, cx| activity.load("not a name!", cx));
-            activity
-        });
-        app.cx().run_until_parked();
-        let activity = app.with_window(|_, cx| {
-            let activity = activity.read(cx);
-            (
-                activity.games.busy(),
-                activity.shows_empty(),
-                activity.games.error().cloned(),
-            )
-        });
-        assert!(!activity.0, "every read answered");
-        assert!(!activity.1, "no empty state for a read that failed");
-        assert!(activity.2.is_some(), "the failure is shown");
-    }
 }

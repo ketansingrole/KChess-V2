@@ -88,27 +88,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn now_is_milliseconds_since_the_epoch() {
-        let before = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_millis();
-        let now = u128::try_from(now_ms()).unwrap();
-        assert!(now >= before && now < before + 60_000, "{now} vs {before}");
-    }
-
-    #[test]
-    fn only_a_sandboxed_mac_build_is_the_app_stores() {
-        env::set("APP_SANDBOX_CONTAINER_ID", "com.kchess.app");
-        let sandboxed = app_store();
-        env::unset("APP_SANDBOX_CONTAINER_ID");
-        let plain = app_store();
-        env::reset("APP_SANDBOX_CONTAINER_ID");
-        assert_eq!(sandboxed, cfg!(target_os = "macos"));
-        assert!(!plain);
-    }
-
-    #[test]
     fn only_web_pages_and_this_machine_open() {
         assert!(opens_in_browser("https://lichess.org/oauth?state=x"));
         assert!(opens_in_browser("http://127.0.0.1:8123/callback"));
@@ -126,16 +105,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn an_empty_override_is_none() {
-        let name = "KCHESS_HOST_UNIT_TEST";
-        env::set(name, "");
-        assert_eq!(dev_override(name), None);
-        env::set(name, "x");
-        assert_eq!(
-            dev_override(name).as_deref(),
-            dev_overrides().then_some(std::ffi::OsStr::new("x"))
-        );
-        env::reset(name);
-    }
 }

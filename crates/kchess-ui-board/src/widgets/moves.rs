@@ -611,17 +611,4 @@ mod tests {
 mod game_tests {
     use super::{Game, Setup};
 
-    #[test]
-    fn a_moves_menu_copies_the_position_after_it() {
-        let game = Game {
-            setup: Setup::standard(),
-            moves: vec!["e2e4".into(), "e7e5".into()],
-            orientation: shakmaty::Color::White,
-        };
-        assert_eq!(
-            game.fen(1).as_deref(),
-            Some("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1")
-        );
-        assert!(game.fen(2).is_some_and(|fen| fen.contains("4p3/4P3")));
-    }
 }

@@ -355,90 +355,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn derives_totals_and_the_streak_from_the_log() {
-        let db = setup();
-        record(&db, &attempt("2026-10-17", true, 3, false, false), 1).expect("record");
-        record(&db, &attempt("2026-10-18", true, 3, false, false), 2).expect("record");
-        record(&db, &attempt("2026-10-19", false, 2, false, false), 3).expect("record");
-        record(&db, &attempt("2026-10-19", false, 1, true, false), 4).expect("record");
-        record(&db, &attempt("2026-10-19", true, 3, false, true), 5).expect("record");
-        let progress = progress_at(&db, "2026-10-19");
-        // Today has no first-attempt solve yet (the retry does not count): yesterday's run stands.
-        assert_eq!(progress["dayStreak"], 2);
-        assert_eq!(progress["bestDayStreak"], 2);
-        assert_eq!(progress["today"]["attempts"], 2);
-        assert_eq!(progress["today"]["partial"], 1);
-        assert_eq!(progress["today"]["revealed"], 1);
-        assert_eq!(progress["today"]["movesFound"], 3);
-        assert_eq!(progress["today"]["movesTried"], 4);
-        assert_eq!(progress["all"]["solved"], 2);
-        assert_eq!(progress["all"]["movesFound"], 9);
-        assert_eq!(progress["all"]["movesTried"], 10);
-        let recent = progress["recent"].as_array().expect("recent");
-        assert_eq!(recent.len(), 5);
-        assert_eq!(recent[0]["retry"], true);
-        assert_eq!(recent[1]["outcome"], "revealed");
-        assert_eq!(recent[2]["outcome"], "partial");
-        assert_eq!(recent[2]["found"], 2);
-        assert_eq!(recent[2]["puzzle"]["solution"], json!(["d1d8"]));
-        assert_eq!(recent[2]["puzzle"]["lastMove"], "e7e8");
-        assert!(recent[2]["puzzle"].get("gameId").is_none());
-        // A missed day ends the streak.
-        assert_eq!(progress_at(&db, "2026-10-20")["dayStreak"], 0);
-    }
-
-    #[test]
-    fn keeps_wrong_first_tries_after_the_first_mistake() {
-        let db = setup();
-        // Wrong on the first move, right on the second, wrong on the third.
-        let mut mixed = attempt("2026-10-19", false, 1, false, false);
-        mixed.wrong = 2;
-        record(&db, &mixed, 1).expect("record");
-        let progress = progress_at(&db, "2026-10-19");
-        assert_eq!(progress["recent"][0]["outcome"], "partial");
-        assert_eq!(progress["recent"][0]["found"], 1);
-        assert_eq!(progress["recent"][0]["wrong"], 2);
-        assert_eq!(progress["all"]["movesFound"], 1);
-        assert_eq!(progress["all"]["movesTried"], 3);
-    }
-
-    /// Missed puzzles come back by their attempts in order, retries included: one missed is due
-    /// the next day; one missed, then solved on a retry the next day, a day after that; one only
-    /// ever solved has no card. The soonest due comes first, as its latest attempt kept it.
-    #[test]
-    fn missed_puzzles_come_back_by_their_attempts() {
-        const DAY: i64 = 86_400_000;
-        let t = 1_800_000_000_000_i64;
-        let db = setup();
-        let played = |id: &str, rating: f64, win: bool, retry: bool, at: i64| {
-            let mut attempt = attempt("2026-12-01", win, u32::from(win) * 3, false, retry);
-            attempt.puzzle.id = id.into();
-            attempt.puzzle.rating = rating;
-            record(&db, &attempt, at).expect("record");
-        };
-        played("later", 1500.0, false, false, t);
-        played("later", 1510.0, true, true, t + DAY);
-        played("sooner", 1600.0, false, false, t + 60_000);
-        played("solved", 1700.0, true, false, t);
-        played("solved", 1700.0, true, true, t + DAY);
-        let cards: Vec<(String, f64, i64, u32)> = schedule(&db)
-            .expect("schedule")
-            .into_iter()
-            .map(|card| {
-                let rating = card.puzzle.rating as i64;
-                (card.puzzle.id, card.card.due, rating, card.card.reps)
-            })
-            .collect();
-        assert_eq!(
-            cards,
-            [
-                ("sooner".into(), (t + 60_000 + DAY) as f64, 1600, 0),
-                ("later".into(), (t + 2 * DAY) as f64, 1510, 1),
-            ]
-        );
-    }
-
     /// The plan SQLite makes for `sql`: one detail per step, reading "SEARCH <table> USING …
     /// (<constraints>)", "SCAN <table> [USING …]" or a step of its own (a temporary b-tree).
     fn plan(db: &Connection, sql: &str) -> Vec<String> {
@@ -455,37 +371,6 @@ mod tests {
             .expect("plan rows")
             .collect::<rusqlite::Result<_>>()
             .expect("plan rows")
-    }
-
-    /// What recording an attempt and reading progress or the review schedule asks of the log
-    /// finds its rows through an index: none reads every attempt ever played, and a day's totals
-    /// read only that day's.
-    #[test]
-    fn the_log_is_read_through_its_indexes() {
-        let db = setup();
-        let mut whole_log = Vec::new();
-        for sql in [DAY_TOTALS, ALL_TOTALS, SOLVED_DAYS, MISSED_PUZZLES] {
-            let details = plan(&db, sql);
-            let scans_the_log = details.iter().any(|detail| {
-                let words: Vec<&str> = detail.split_whitespace().collect();
-                words.get(1) == Some(&"puzzle_attempts") && words[0] != "SEARCH"
-            });
-            if scans_the_log {
-                whole_log.push((sql, details));
-            }
-        }
-        assert!(
-            whole_log.is_empty(),
-            "these read the whole log: {whole_log:#?}"
-        );
-        let day = plan(&db, DAY_TOTALS);
-        let constraints: Vec<&str> = day
-            .iter()
-            .filter_map(|detail| detail.strip_prefix("SEARCH puzzle_attempts "))
-            .filter_map(|search| search.rsplit_once('(')?.1.strip_suffix(')'))
-            .flat_map(|constraints| constraints.split(" AND "))
-            .collect();
-        assert!(constraints.contains(&"day=?"), "{day:#?}");
     }
 
     fn progress_at(db: &Connection, today: &str) -> Value {

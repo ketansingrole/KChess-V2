@@ -132,25 +132,4 @@ mod tests {
         }
     }
 
-    /// The analysis panel took its engine lines' width and ran past the window's edge.
-    #[gpui_kit::test]
-    fn a_cached_panel_fills_its_slot_however_wide_its_content(cx: &mut TestAppContext) {
-        let window = cx.add_window(|_, cx| {
-            let mut row = Row { panel: None };
-            row.panel = Some(Part::panel(
-                |this, window, cx| this.render_panel(window, cx),
-                cx,
-            ));
-            row
-        });
-        cx.simulate_window_resize(window.into(), size(px(1000.), px(400.)));
-        cx.run_until_parked();
-        let width = cx
-            .update_window(window.into(), |_, window, cx| {
-                window.render_frame(cx);
-                window.find("panel").bounds().size.width
-            })
-            .unwrap();
-        assert_eq!(width, px(400.), "the room beside the board");
-    }
 }

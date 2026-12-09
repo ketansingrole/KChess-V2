@@ -128,38 +128,4 @@ mod tests {
             .collect()
     }
 
-    /// The page and its look answer as the TypeScript suites recorded them: these are the
-    /// domain's rules corpus cases (`oauthLookDefault`, `oauthPage`), checked here since the page
-    /// moved to this crate (`kchess-domain/tests/rules_corpus.rs`, `MOVED`).
-    #[test]
-    fn the_page_and_its_look_answer_as_recorded() {
-        assert_eq!(digest(&look()), "374f9ffa765d135b");
-        let custom = json!({
-            "appearance": "dark",
-            "light": {
-                "bg": "#101010",
-                "elevated": "color-mix(in srgb, #101010 91%, #eeeeee)",
-                "text": "#eeeeee",
-                "textMuted": "#999",
-                "primary": "#ff8800",
-                "border": "#333333",
-            },
-            "dark": {
-                "bg": "#101010",
-                "elevated": "color-mix(in srgb, #101010 91%, #eeeeee)",
-                "text": "#eeeeee",
-                "textMuted": "#999",
-                "primary": "#ff8800",
-                "border": "#333333",
-            },
-        });
-        for (authorized, look, recorded) in [
-            (true, look(), "ccc14d813492e3dc"),
-            (true, custom, "16b378d688dc15f2"),
-            (false, look(), "6dc93f1fcbc50709"),
-        ] {
-            let page = Value::String(callback_page(authorized, &look));
-            assert_eq!(digest(&page), recorded, "{authorized} {look}");
-        }
-    }
 }

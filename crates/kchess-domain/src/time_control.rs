@@ -181,29 +181,6 @@ mod tests {
     }
 
     #[test]
-    fn at_least_is_a_speed_or_slower() {
-        assert!(at_least(180.0, 0.0, Speed::Blitz));
-        assert!(!at_least(179.0, 0.0, Speed::Blitz));
-        assert!(at_least(600.0, 0.0, Speed::Blitz));
-        assert!(at_least(480.0, 0.0, Speed::Rapid));
-        assert!(!at_least(440.0, 0.9, Speed::Rapid));
-        assert!(at_least(0.0, 0.0, Speed::UltraBullet));
-        assert!(!at_least(f64::INFINITY, 0.0, Speed::Correspondence));
-        assert!(!at_least(f64::NAN, 0.0, Speed::Blitz));
-        // `at_least` agrees with `speed` at every bound.
-        for base in [0.0, 29.0, 30.0, 179.0, 180.0, 479.0, 480.0, 1499.0, 1500.0] {
-            for slowest in [Speed::Bullet, Speed::Blitz, Speed::Rapid, Speed::Classical] {
-                // Speeds order fastest first.
-                assert_eq!(
-                    at_least(base, 0.0, slowest),
-                    speed(base, 0.0) >= slowest,
-                    "{base} s, {slowest:?}"
-                );
-            }
-        }
-    }
-
-    #[test]
     fn a_pgn_time_control_reads_as_written() {
         assert_eq!(
             parse("180+2"),

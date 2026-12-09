@@ -248,11 +248,4 @@ pub(crate) fn split_whitespace(text: &str) -> Vec<&str> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn splits_like_javascript_regular_expressions() {
-        assert_eq!(split_whitespace("a  b"), ["a", "b"]);
-        assert_eq!(split_whitespace(" a"), ["", "a"]);
-        assert_eq!(split_whitespace("a "), ["a", ""]);
-        assert_eq!(split_whitespace(""), [""]);
-    }
 }

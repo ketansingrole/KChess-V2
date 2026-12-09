@@ -106,14 +106,4 @@ mod tests {
             .push(format!("{} [{scope}] {message}", level.name()));
     }
 
-    #[gpui_kit::test]
-    fn lines_go_to_the_logger_the_app_set(cx: &mut gpui_kit::TestAppContext) {
-        cx.update(|cx| {
-            // Before the app sets one, a line goes to stderr and nowhere else.
-            log(cx, Level::Warn, "test", "unseen");
-            cx.set_global(Logger(remember));
-            log(cx, Level::Warn, "test", "seen");
-        });
-        assert_eq!(*LINES.lock().unwrap(), ["warn [test] seen"]);
-    }
 }

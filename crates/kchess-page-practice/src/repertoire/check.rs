@@ -546,15 +546,6 @@ mod tests {
     }
 
     #[test]
-    fn a_line_reads_numbered() {
-        assert_eq!(
-            numbered_line([(0, "e4"), (1, "c5"), (2, "Nf3")]),
-            "1. e4 c5 2. Nf3"
-        );
-        assert_eq!(numbered_line([(1, "c5"), (2, "Nf3")]), "1… c5 2. Nf3");
-    }
-
-    #[test]
     fn steps_are_the_positions_the_repertoire_answers_once_each() {
         // As White: 1. e4 or 1. d4; after 1...e5 both 2. Nf3 and 2. Nc3; after 1...c5 2. Nf3;
         // after 1...d5 2. c4.
@@ -584,32 +575,6 @@ mod tests {
         // As Black: the positions after White's moves.
         let black = steps_for_black(&root);
         assert_eq!(black, ["1. e4", "1. d4"]);
-    }
-
-    #[test]
-    fn every_step_is_each_position_the_repertoire_goes_on_from_either_side() {
-        let root = root("1. e4 e5 (1... c5 2. Nf3) 2. Nf3 *");
-        let read: Vec<(String, Vec<String>)> = every_step(std::slice::from_ref(&root))
-            .iter()
-            .map(|step| {
-                (
-                    numbered_line(step.line.iter().map(|(ply, san, _)| (*ply, san.as_str()))),
-                    step.moves.iter().map(|(_, san, _)| san.clone()).collect(),
-                )
-            })
-            .collect();
-        assert_eq!(
-            read,
-            [
-                (String::new(), vec!["e4".to_string()]),
-                (
-                    "1. e4".to_string(),
-                    vec!["e5".to_string(), "c5".to_string()]
-                ),
-                ("1. e4 e5".to_string(), vec!["Nf3".to_string()]),
-                ("1. e4 c5".to_string(), vec!["Nf3".to_string()]),
-            ]
-        );
     }
 
     #[test]

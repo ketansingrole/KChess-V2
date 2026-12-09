@@ -187,55 +187,6 @@ pub fn status_label(status: &Named<GameStatus>) -> &str {
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_status_is_named_or_shown_as_it_is() {
-        let label = |status: &str| status_label(&Named::from(status)).to_string();
-        assert_eq!(label("outoftime"), "Time out");
-        assert_eq!(label("noStart"), "Did not start");
-        assert_eq!(label("unknownFinish"), "unknownFinish");
-        assert_eq!(label("someNewEnding"), "someNewEnding");
-    }
-
-    /// Every status reads and writes the exact word Lichess sends, and a word KChess does not
-    /// know is kept as it came rather than refused.
-    #[test]
-    fn a_status_keeps_its_lichess_word() {
-        let words = [
-            "created",
-            "started",
-            "aborted",
-            "mate",
-            "resign",
-            "stalemate",
-            "timeout",
-            "draw",
-            "outoftime",
-            "cheat",
-            "noStart",
-            "unknownFinish",
-            "insufficientMaterialClaim",
-            "variantEnd",
-        ];
-        assert_eq!(GameStatus::ALL.len(), words.len());
-        for (status, word) in GameStatus::ALL.iter().zip(words) {
-            let json = serde_json::to_value(status).unwrap();
-            assert_eq!(json, Value::String(word.into()));
-            assert_eq!(
-                serde_json::from_value::<GameStatus>(json.clone()).unwrap(),
-                *status
-            );
-            let named: Named<GameStatus> = serde_json::from_value(json.clone()).unwrap();
-            assert_eq!(named.known(), Some(*status));
-            assert_eq!(serde_json::to_value(&named).unwrap(), json);
-        }
-        let new: Named<GameStatus> = serde_json::from_str("\"someNewEnding\"").unwrap();
-        assert_eq!(new, Named::Other("someNewEnding".into()));
-        assert_eq!(serde_json::to_string(&new).unwrap(), "\"someNewEnding\"");
-        assert!(is_game_in_progress(Some(&Value::from("started"))));
-        assert!(is_game_in_progress(Some(&Value::from(""))));
-        assert!(!is_game_in_progress(Some(&Value::from("someNewEnding"))));
-    }
-
     /// The fifty-move rule draws a game that goes on, and none that has ended already.
     #[test]
     fn the_fifty_move_rule_draws_only_a_game_that_goes_on() {

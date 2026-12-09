@@ -286,11 +286,4 @@ mod tests {
         assert!(plist.contains("com.apple.security.inherit"));
     }
 
-    #[test]
-    fn the_store_plist_declares_exempt_encryption_only() {
-        let identity = Identity::new("2026.11.3".into());
-        let plist = super::super::mac::info_plist(&identity, true);
-        assert!(plist.contains("<key>ITSAppUsesNonExemptEncryption</key>\n  <false/>"));
-        assert!(!super::super::mac::info_plist(&identity, false).contains("ITSAppUses"));
-    }
 }

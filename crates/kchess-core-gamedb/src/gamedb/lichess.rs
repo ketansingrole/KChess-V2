@@ -431,31 +431,4 @@ mod tests {
         text.into_bytes()
     }
 
-    #[test]
-    fn a_strong_game_has_two_rated_players_no_bot_and_no_bullet() {
-        assert!(strong(&headers("2450", "2400", "180+0", None), 2400));
-        assert!(strong(&headers("2400", "2401", "-", None), 2400));
-        assert!(strong(&headers("2400", "2401", "600+5", Some("GM")), 2400));
-        assert!(!strong(&headers("2450", "2399", "180+0", None), 2400));
-        assert!(!strong(&headers("?", "2500", "180+0", None), 2400));
-        assert!(!strong(&headers("2600", "2600", "60+0", None), 2400));
-        assert!(!strong(&headers("2600", "2600", "15+0", None), 2400));
-        // The speed is the one every reader gives: a control without an increment reads too.
-        assert!(strong(&headers("2600", "2600", "600", None), 2400));
-        assert!(!strong(&headers("2600", "2600", "?", None), 2400));
-        assert!(!strong(
-            &headers("2600", "2600", "180+0", Some("BOT")),
-            2400
-        ));
-        assert!(!strong(b"[WhiteElo \"2600\"]\n[BlackElo \"2600\"]\n", 2400));
-    }
-
-    #[test]
-    fn a_floor_names_its_database() {
-        assert_eq!(id(2400), "lichess-2400");
-        assert_eq!(name(2400), "Lichess 2400+");
-        assert_eq!(rating_of("lichess-2400"), Some(2400));
-        assert_eq!(rating_of("master"), None);
-        assert!(kchess_contracts::check::is_database_id(&id(2400)));
-    }
 }

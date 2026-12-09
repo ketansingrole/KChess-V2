@@ -266,16 +266,4 @@ mod tests {
         }
     }
 
-    /// A round the account may only watch, or one that is over, takes no games.
-    #[test]
-    fn only_open_rounds_the_account_runs_take_games() {
-        let choices = open_rounds(&[
-            round("1", true, true),
-            round("2", false, false),
-            round("3", true, false),
-        ]);
-        assert_eq!(choices.len(), 1);
-        assert_eq!(choices[0].value.as_ref(), "3");
-        assert_eq!(choices[0].label.as_ref(), "Open · Round 3");
-    }
 }

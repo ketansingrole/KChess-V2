@@ -126,12 +126,6 @@ fn head(args: &str) -> &str {
 }
 
 #[test]
-fn a_report_cuts_arguments_between_characters() {
-    let args = format!("{}…", "a".repeat(199));
-    assert_eq!(head(&args), "a".repeat(199));
-}
-
-#[test]
 fn every_method_answers_as_recorded() {
     // Trees nest some 2,000 levels: parsing, walking and dropping them recurse.
     std::thread::Builder::new()

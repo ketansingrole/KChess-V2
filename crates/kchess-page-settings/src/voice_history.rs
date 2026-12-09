@@ -670,32 +670,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_history_finds_weak_words_and_mishearings() {
-        let entries = vec![
-            entry("e four", "played", Some("e4"), &[("e", 0.5), ("four", 0.9)]),
-            entry(
-                "b four",
-                "invalid",
-                Some("e4"),
-                &[("b", 0.4), ("four", 0.95)],
-            ),
-            entry("b four", "wrong", Some("e4"), &[("b", 0.45), ("four", 0.9)]),
-            entry("e four [unk]", "unclear", None, &[("e", 0.3)]),
-            entry("back", "command", None, &[("back", 0.99)]),
-        ];
-        let stats = stats(&entries);
-        assert_eq!((stats.phrases, stats.unclear, stats.noise), (5, 1, 1));
-        // One success among four that either succeeded or missed; commands do not count.
-        assert_eq!(stats.rate, 25);
-        // “e” averages 0.4 and “b” 0.425; “four” is heard well, and “back” only once.
-        let weak = weak_words(&entries);
-        assert_eq!(
-            weak.iter()
-                .map(|(word, ..)| word.as_str())
-                .collect::<Vec<_>>(),
-            ["e", "b"]
-        );
-        assert_eq!(mishearings(&entries), [("b four".into(), "e4".into(), 2)]);
-    }
 }

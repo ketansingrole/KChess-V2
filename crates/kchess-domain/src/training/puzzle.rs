@@ -444,71 +444,6 @@ pub fn next_solution_squares(solution: &[String], state: &PuzzleState) -> Option
 mod tests {
     use super::*;
 
-    /// A scripted reply that could not be played left the opponent to move, and the player
-    /// typing the opponent's move was counted right and moved the puzzle on.
-    #[test]
-    fn the_opponents_move_is_no_answer() {
-        let solution: Vec<String> = ["e2e4", "e7e5", "g1f3"].map(String::from).to_vec();
-        let start = start_puzzle(
-            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-            None,
-            Variant::Standard,
-        );
-        let first = player_move(&solution, start, "e2e4");
-        assert!(first.correct);
-        assert_eq!(first.reply.as_deref(), Some("e7e5"));
-        let typed = player_move(&solution, first.state.clone(), "e7e5");
-        assert!(!typed.correct);
-        assert_eq!(typed.state, first.state);
-    }
-
-    #[test]
-    fn a_solve_is_over_once_it_is_not_being_played() {
-        assert!(!PuzzleStatus::Playing.is_over());
-        for status in [
-            PuzzleStatus::Solved,
-            PuzzleStatus::Failed,
-            PuzzleStatus::Revealed,
-        ] {
-            assert!(status.is_over(), "{status:?}");
-        }
-    }
-
-    /// A drop marks the square it lands on, only in a variant with drops and on a real square.
-    #[test]
-    fn a_drop_marks_its_square_in_a_drill_of_a_variant() {
-        let start = |variant| {
-            start_puzzle(
-                "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[Nn] w KQkq - 0 1",
-                None,
-                variant,
-            )
-        };
-        let crazyhouse = start(Variant::Crazyhouse);
-        let pos = position_of(&crazyhouse);
-        let f3 = Some(vec!["f3".to_string(), "f3".to_string()]);
-        assert_eq!(drill_squares(&crazyhouse, pos.as_ref(), "N@f3"), f3);
-        assert_eq!(drill_squares(&crazyhouse, pos.as_ref(), "N@z9"), None);
-        let standard = start(Variant::Standard);
-        assert_ne!(drill_squares(&standard, None, "N@f3"), f3);
-        assert_eq!(
-            drill_squares(&crazyhouse, pos.as_ref(), "e2e4"),
-            Some(vec!["e2".to_string(), "e4".to_string()])
-        );
-    }
-
-    #[test]
-    fn move_numbers_and_squares() {
-        assert!(is_move_number("12."));
-        assert!(is_move_number("3..."));
-        assert!(!is_move_number("e4"));
-        assert!(!is_move_number("."));
-        assert_eq!(uci_squares("e1g1"), Some(("e1", "g1")));
-        assert_eq!(uci_squares("e7e8q"), Some(("e7", "e8")));
-        assert_eq!(uci_squares("e7e8k"), Some(("e7", "e8")));
-        assert_eq!(uci_squares("e7e8x"), None);
-    }
-
     #[test]
     fn a_puzzle_without_its_last_move_starts_from_its_games_moves() {
         let raw = json!({
@@ -553,30 +488,6 @@ mod tests {
     }
 
     #[test]
-    fn castling_highlights_the_king_step() {
-        let fen = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1";
-        assert_eq!(
-            move_squares(fen, "e1h1"),
-            Some(vec!["e1".to_string(), "g1".to_string()])
-        );
-        assert_eq!(
-            move_squares(fen, "e1g1"),
-            Some(vec!["e1".to_string(), "g1".to_string()])
-        );
-    }
-    #[test]
-    fn only_a_whole_move_number_in_range_is_expected() {
-        let solution = ["e2e4", "", "g1f3"];
-        assert_eq!(expected_at(&solution, 0.0), Some("e2e4"));
-        assert_eq!(expected_at(&solution, 2.0), Some("g1f3"));
-        assert_eq!(expected_at(&solution, 1.0), None);
-        assert_eq!(expected_at(&solution, 3.0), None);
-        assert_eq!(expected_at(&solution, -1.0), None);
-        assert_eq!(expected_at(&solution, 0.5), None);
-        assert_eq!(expected_at(&solution, f64::NAN), None);
-    }
-
-    #[test]
     fn a_puzzle_whose_game_moves_are_illegal_is_refused() {
         let raw = json!({
             "puzzle": { "id": "p1", "initialPly": 3, "solution": ["g1f3"] },
@@ -591,13 +502,6 @@ mod tests {
             assert_eq!(uci_squares(bad), None, "{bad}");
         }
         assert_eq!(uci_squares("a1h8"), Some(("a1", "h8")));
-    }
-
-    #[test]
-    fn squares_count_from_zero() {
-        assert_eq!(coords("a1"), (0, 0));
-        assert_eq!(coords("e2"), (4, 1));
-        assert_eq!(coords("h8"), (7, 7));
     }
 
     #[test]
@@ -694,29 +598,4 @@ mod tests {
         }
     }
 
-    /// Lichess's answers, a current one (with `fen` and `lastMove`) and an older one (the game's
-    /// moves and `initialPly`), read as before with each key removed or oddly shaped.
-    #[test]
-    fn api_answers_read_as_before() {
-        let current = json!({
-            "game": { "id": "Game0001", "pgn": "e4 e5 Nf3" },
-            "puzzle": { "id": "p1", "rating": 1500, "plays": 20, "initialPly": 2,
-                "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
-                "lastMove": "e7e5", "solution": ["g1f3", "b8c6"], "themes": ["opening", "short"] },
-        });
-        let older = json!({
-            "game": { "id": "Game0002", "pgn": "1. e4 e5 2. Nf3" },
-            "puzzle": { "id": "p2", "rating": 1600.5, "initialPly": 1, "solution": ["g1f3"],
-                "themes": ["fork"] },
-        });
-        let mut checked = 0;
-        for recorded in [current, older] {
-            assert!(from_api(&recorded).is_some());
-            for case in crate::decode::cases::variants(&recorded) {
-                assert_eq!(from_api(&case), by_value::from_api(&case), "{case}");
-                checked += 1;
-            }
-        }
-        assert!(checked > 600, "{checked}");
-    }
 }

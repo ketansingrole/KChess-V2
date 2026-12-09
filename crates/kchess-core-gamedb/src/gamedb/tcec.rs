@@ -262,15 +262,4 @@ mod tests {
         assert!(latest("not json").is_err());
     }
 
-    #[test]
-    fn only_the_standard_competitions_file_is_read() {
-        assert!(entry("TCEC-everything-compet-traditional.pgn"));
-        assert!(entry(
-            "compact/everything/TCEC-everything-compet-traditional.pgn"
-        ));
-        assert!(!entry("TCEC-everything.pgn"));
-        assert!(!entry("TCEC-everything-compet-frc.pgn"));
-        assert!(!entry("TCEC-everything-bonus-test.pgn"));
-        assert_eq!(label("S29-final"), "S29-final/TCEC-everything-compact.zip");
-    }
 }

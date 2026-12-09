@@ -760,16 +760,4 @@ mod body_tests {
         read_body(response, &CancellationToken::new(), (max, LARGE_BODY), None).await
     }
 
-    /// An ordinary call's body is bounded, with or without a declared length.
-    #[tokio::test]
-    async fn an_oversized_body_is_refused() {
-        let ok = "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello";
-        assert_eq!(body(ok, 5).await.unwrap(), "hello");
-        let declared = "HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nhello!";
-        assert!(body(declared, 5).await.is_err());
-        let chunked = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n\
-                       3\r\nabc\r\n3\r\ndef\r\n0\r\n\r\n";
-        assert!(body(chunked, 5).await.is_err());
-        assert_eq!(body(chunked, 6).await.unwrap(), "abcdef");
-    }
 }

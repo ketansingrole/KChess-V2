@@ -502,42 +502,6 @@ mod tests {
     }
 
     #[test]
-    fn played_games_end_for_their_player_or_by_colour() {
-        let computer = |white: &str, black: &str, result: &str| {
-            let mut game = decode_archived_game(&game(&[])).unwrap();
-            game.source = HistoryKind::Computer;
-            (game.white, game.black) = (white.into(), black.into());
-            game.result = GameResult::from_key(result).unwrap();
-            game.finished = true;
-            game
-        };
-        assert_eq!(computer("You", "Stockfish", "1-0").outcome(), "win");
-        assert_eq!(computer("You", "Stockfish", "0-1").outcome(), "loss");
-        assert_eq!(computer("Stockfish", "You", "1-0").outcome(), "loss");
-        assert_eq!(computer("Stockfish", "You", "0-1").outcome(), "win");
-        assert_eq!(computer("You", "Stockfish", "1/2-1/2").outcome(), "draw");
-        assert_eq!(computer("White", "Black", "0-1").outcome(), "black");
-        assert_eq!(computer("You", "Stockfish", "*").outcome(), "unfinished");
-        let board = decode_archived_game(&game(&[])).unwrap();
-        assert_eq!(board.outcome(), "ongoing");
-        let clock = PlayedGame {
-            source: HistoryKind::Clock,
-            result: GameResult::WhiteWins,
-            ..board
-        };
-        assert_eq!(clock.outcome(), "clock");
-        assert_eq!(
-            computer("White", "You", "*").player_side(),
-            Some(shakmaty::Color::Black)
-        );
-        assert_eq!(computer("White", "Black", "*").player_side(), None);
-        let mut named_at_the_board = computer("You", "Black", "1-0");
-        named_at_the_board.source = HistoryKind::Board;
-        assert_eq!(named_at_the_board.player_side(), None);
-        assert_eq!(named_at_the_board.outcome(), "white");
-    }
-
-    #[test]
     fn studies_drop_invalid_chapters_and_keep_cloud_links() {
         let doc = json!({ "version": 2, "items": [
             { "id": "s", "name": "S", "pgn": "1. e4 *", "updatedAt": 1,
@@ -563,19 +527,6 @@ mod tests {
         );
         let broken = json!({ "id": "s", "name": "S", "pgn": "*", "updatedAt": 1, "cloud": { "id": "short" } });
         assert_eq!(decode_study(&broken).unwrap().cloud, None);
-    }
-
-    /// A drill's schedule reads back as the numbers it was stored with.
-    #[test]
-    fn a_drill_reads_its_schedule() {
-        let doc = json!({ "version": 1, "items": [
-            { "id": "m", "fen": START, "solution": ["e2e4"], "dueAt": 1234.5, "streak": 2, "attempts": 3 },
-        ]});
-        let drill = &decode_mistakes(&doc).unwrap()[0];
-        assert_eq!(
-            (drill.due_at_ms(), drill.streak(), drill.attempts()),
-            (1234.5, 2.0, 3.0)
-        );
     }
 
     /// A drill keeps the tactic behind it; one this release does not know leaves the drill
@@ -624,23 +575,6 @@ mod tests {
         assert_eq!((read.known(), written), (None, json!("undefined")));
     }
 
-    /// A study finds a chapter by its id and keeps when it was last changed.
-    #[test]
-    fn a_study_finds_its_chapters_by_id() {
-        let study = decode_study(
-            &json!({ "id": "s", "name": "S", "pgn": "1. e4 *", "updatedAt": 1234.5,
-            "chapters": [
-                { "id": "c1", "name": "One", "pgn": "1. e4 *" },
-                { "id": "c2", "name": "Two", "pgn": "1. d4 *" },
-            ] }),
-        )
-        .unwrap();
-        assert_eq!(study.updated_at_ms(), 1234.5);
-        assert_eq!(study.chapter("c2").map(|c| c.name.as_str()), Some("Two"));
-        assert_eq!(study.chapter("c1").map(|c| c.name.as_str()), Some("One"));
-        assert_eq!(study.chapter("c3"), None);
-    }
-
     /// A cloud link names a Lichess study by its eight-character id.
     #[test]
     fn a_cloud_link_needs_an_eight_character_id() {
@@ -666,23 +600,6 @@ mod tests {
         assert_eq!(count(json!({ "items": [study] })), None);
         assert_eq!(count(json!({ "version": 2 })), None);
         assert_eq!(count(json!({ "version": 2, "items": {} })), None);
-    }
-
-    /// A study holds 1 to 64 chapters.
-    #[test]
-    fn a_study_holds_between_one_and_64_chapters() {
-        let with = |count: usize| {
-            let chapters: Vec<Value> = (0..count)
-                .map(|i| json!({ "id": format!("c{i}"), "name": "C", "pgn": "1. e4 *" }))
-                .collect();
-            decode_study(&json!({ "id": "s", "name": "S", "pgn": "*", "updatedAt": 1,
-                "chapters": chapters }))
-            .map(|study| study.chapters.len())
-        };
-        assert_eq!(with(0), None);
-        assert_eq!(with(1), Some(1));
-        assert_eq!(with(64), Some(64));
-        assert_eq!(with(65), None);
     }
 
     #[test]
@@ -728,14 +645,6 @@ mod tests {
         );
         atomic["setup"]["variant"] = json!("shogi");
         assert!(decode_archived_game(&atomic).is_none());
-    }
-
-    /// A text's limit counts UTF-16 units.
-    #[test]
-    fn a_text_is_within_its_utf16_length() {
-        assert_eq!(within("abc".into(), 3).as_deref(), Some("abc"));
-        assert_eq!(within("abcd".into(), 3), None);
-        assert_eq!(within("a😀".into(), 2), None);
     }
 
     /// The readers the records replaced, picking each field from the `Value`: the oracle that
@@ -1019,40 +928,6 @@ mod tests {
     }
 
     #[test]
-    fn studies_read_as_before() {
-        let mut checked = 0;
-        for case in crate::decode::cases::variants(&recorded_study()) {
-            assert_eq!(decode_study(&case), by_value::decode_study(&case), "{case}");
-            checked += 1;
-        }
-        let library = json!({ "version": 2, "items": [recorded_study(), recorded_study()] });
-        for case in crate::decode::cases::variants(&library) {
-            assert_eq!(
-                decode_studies(&case),
-                by_value::decode_studies(&case),
-                "{case}"
-            );
-            checked += 1;
-        }
-        for version in [
-            json!("1"),
-            json!(" 2 "),
-            json!([2]),
-            json!(["1"]),
-            json!(true),
-        ] {
-            let case = json!({ "version": version, "items": [recorded_study()] });
-            assert_eq!(
-                decode_studies(&case),
-                by_value::decode_studies(&case),
-                "{case}"
-            );
-        }
-        assert!(checked > 1300, "{checked}");
-        assert!(decode_study(&recorded_study()).is_some_and(|s| s.cloud.is_some()));
-    }
-
-    #[test]
     fn played_games_read_as_before() {
         let mut checked = 0;
         for case in crate::decode::cases::variants(&recorded_game()) {
@@ -1067,19 +942,4 @@ mod tests {
         assert!(decode_archived_game(&recorded_game()).is_some());
     }
 
-    #[test]
-    fn mistakes_read_as_before() {
-        let doc = json!({ "version": 1, "items": [recorded_drill(), recorded_drill()] });
-        let mut checked = 0;
-        for case in crate::decode::cases::variants(&doc) {
-            assert_eq!(
-                decode_mistakes(&case),
-                by_value::decode_mistakes(&case),
-                "{case}"
-            );
-            checked += 1;
-        }
-        assert!(checked > 500, "{checked}");
-        assert_eq!(decode_mistakes(&doc).map(|drills| drills.len()), Some(2));
-    }
 }

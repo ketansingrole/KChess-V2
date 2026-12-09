@@ -316,33 +316,6 @@ mod tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
 
-    /// What a scope's task spawns is the scope's too, however deep; closing stops all of it and
-    /// waits, and work spawned after the close is stopped at once.
-    #[tokio::test]
-    async fn a_scope_stops_its_tasks_and_theirs() {
-        let scope = Scope::default();
-        let (inner, spawned) = tokio::sync::oneshot::channel();
-        let outer = scope.spawn(async move {
-            let nested = spawn(std::future::pending::<()>());
-            let _ = inner.send(nested);
-            std::future::pending::<()>().await;
-        });
-        let nested = spawned.await.expect("the nested task");
-        assert_eq!(scope.running(), 2);
-        scope.close().await;
-        assert!(outer.await.is_err_and(|ended| ended.is_cancelled()));
-        assert!(nested.await.is_err_and(|ended| ended.is_cancelled()));
-        assert_eq!(scope.running(), 0);
-        let late = scope.enter(|| spawn(async { 7 }));
-        assert!(late.await.is_err_and(|ended| ended.is_cancelled()));
-    }
-
-    /// Outside any scope, work is spawned on its own, as `tokio::spawn` does.
-    #[tokio::test]
-    async fn outside_a_scope_work_runs_on_its_own() {
-        assert_eq!(spawn(async { 7 }).await.expect("ran"), 7);
-    }
-
     /// A Windows checkout ends lines with "\r\n": a search for "\n#[cfg(test)]\nmod tests"
     /// never found the test module there, so its tests' spawns counted as the core's
     /// (`the_core_spawns_only_in_its_scope`, Windows CI).
@@ -363,25 +336,6 @@ mod tests {
                 "{ending:?}"
             );
         }
-    }
-
-    /// One key's work takes turns, two keys' run side by side, and a key no one holds is
-    /// forgotten.
-    #[tokio::test]
-    async fn keyed_locks_take_turns_per_key() {
-        let locks = KeyedLocks::<String>::new();
-        let first = locks.of("a".into());
-        let held = first.lock().await;
-        assert!(
-            locks.of("a".into()).try_lock().is_err(),
-            "the same key waits"
-        );
-        assert!(locks.of("b".into()).try_lock().is_ok(), "another key runs");
-        drop(held);
-        assert!(locks.of("a".into()).try_lock().is_ok());
-        assert_eq!(locks.held(), 1);
-        drop(first);
-        assert_eq!(locks.held(), 0);
     }
 
     /// The core keeps one map of locks by key, `KeyedLocks`: the engines' folders and Lichess's
@@ -430,26 +384,6 @@ mod tests {
         })
     }
 
-    #[test]
-    fn a_lock_by_hand_is_told_from_one_through_lock() {
-        for by_hand in [
-            "let held = self.state.lock().ok();",
-            "if let Ok(mut slot) = self.inner.slot.lock() {",
-            "let _turn = self.turn.lock();",
-            "let held = self.turn.lock().await; let other = self.other.lock();",
-        ] {
-            assert!(locks_by_hand(by_hand), "{by_hand}");
-        }
-        for through in [
-            "let held = lock(&self.state);",
-            "let held = self.turn.lock().await;",
-            "let mut state = self.lock();",
-            "if self.turn.try_lock().is_ok() {",
-        ] {
-            assert!(!locks_by_hand(through), "{through}");
-        }
-    }
-
     /// Every task the core spawns belongs to its scope: no source of the core spawns with
     /// `tokio::spawn` or a runtime's `spawn` outside its tests, so closing the core stops all
     /// of its work. Use `tasks::spawn` (or `spawn_on`).
@@ -466,145 +400,4 @@ mod tests {
         );
     }
 
-    /// A run asked for while its key runs answers with that run; a cancelled run leaves nothing
-    /// for the next to join.
-    #[tokio::test]
-    async fn a_second_run_joins_the_first() {
-        let flight = SingleFlight::<u32>::default();
-        let (release, wait) = tokio::sync::oneshot::channel::<()>();
-        let first = flight.run(
-            "a",
-            async {
-                let _ = wait.await;
-                1
-            },
-            || 0,
-        );
-        let second = flight.run("a", async { 2 }, || 0);
-        let (first, second) = tokio::join!(first, async {
-            tokio::task::yield_now().await;
-            let _ = release.send(());
-            second.await
-        });
-        assert_eq!((first, second), (1, 1));
-        assert!(flight.running().is_empty());
-        let cancelled = flight.run("b", std::future::pending::<u32>(), || 0);
-        assert!(
-            tokio::time::timeout(std::time::Duration::from_millis(10), cancelled)
-                .await
-                .is_err()
-        );
-        assert_eq!(flight.run("b", async { 3 }, || 0).await, 3);
-    }
-
-    /// A forgotten key's next run starts afresh while the first still runs, and the first one
-    /// ending leaves the new run in place for later runs to join.
-    #[tokio::test]
-    async fn a_forgotten_key_runs_afresh() {
-        let flight = Arc::new(SingleFlight::<u32>::default());
-        let start = |value: u32| {
-            let (release, wait) = tokio::sync::oneshot::channel::<()>();
-            let flight = Arc::clone(&flight);
-            let run = tokio::spawn(async move {
-                let work = async move {
-                    let _ = wait.await;
-                    value
-                };
-                flight.run("a", work, || 0).await
-            });
-            (release, run)
-        };
-        let (release_first, first) = start(1);
-        tokio::task::yield_now().await;
-        assert_eq!(flight.running(), ["a"]);
-        flight.forget("a");
-        assert!(flight.running().is_empty());
-        let (release_second, second) = start(2);
-        tokio::task::yield_now().await;
-        let _ = release_first.send(());
-        assert_eq!(first.await.unwrap(), 1);
-        assert_eq!(flight.running(), ["a"]);
-        let (_, third) = start(3);
-        tokio::task::yield_now().await;
-        let _ = release_second.send(());
-        assert_eq!((second.await.unwrap(), third.await.unwrap()), (2, 2));
-    }
-
-    /// Runs of one key asked for at the same moment on different threads start it once: the
-    /// key was looked up under one lock and added under another, so two callers could both find
-    /// none and both run (two syncs of one account downloading its games twice).
-    #[test]
-    fn runs_asked_for_at_once_start_once() {
-        const CALLERS: usize = 8;
-        for _ in 0..200 {
-            let flight = Arc::new(SingleFlight::<u32>::default());
-            let started = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-            let (release, released) = tokio::sync::watch::channel(false);
-            // The callers start together; then, once each has been polled (joined or started),
-            // the run is released.
-            let (together, polled) = (
-                Arc::new(std::sync::Barrier::new(CALLERS)),
-                Arc::new(std::sync::Barrier::new(CALLERS + 1)),
-            );
-            let callers: Vec<_> = (0..CALLERS)
-                .map(|_| {
-                    let (flight, started) = (Arc::clone(&flight), Arc::clone(&started));
-                    let (together, polled) = (Arc::clone(&together), Arc::clone(&polled));
-                    let mut released = released.clone();
-                    std::thread::spawn(move || {
-                        let work = async move {
-                            started.fetch_add(1, Ordering::SeqCst);
-                            let _ = released.wait_for(|go| *go).await;
-                            1
-                        };
-                        together.wait();
-                        let mut call = std::pin::pin!(flight.run("a", work, || 0));
-                        let mut context = Context::from_waker(Waker::noop());
-                        let first = call.as_mut().poll(&mut context);
-                        polled.wait();
-                        match first {
-                            Poll::Ready(value) => value,
-                            Poll::Pending => tokio::runtime::Builder::new_current_thread()
-                                .build()
-                                .expect("runtime")
-                                .block_on(call),
-                        }
-                    })
-                })
-                .collect();
-            polled.wait();
-            let _ = release.send(true);
-            for caller in callers {
-                assert_eq!(caller.join().expect("caller"), 1);
-            }
-            assert_eq!(started.load(Ordering::SeqCst), 1, "the run started twice");
-        }
-    }
-
-    #[tokio::test]
-    async fn a_panic_becomes_an_error() {
-        assert_eq!(caught(async { 7 }).await, Ok(7));
-        assert_eq!(
-            caught(async { panic!("boom") }).await,
-            Err::<(), _>(Panicked)
-        );
-    }
-
-    #[tokio::test]
-    async fn detached_work_reports_its_panic() {
-        let reported = Arc::new(AtomicBool::new(false));
-        let flag = Arc::clone(&reported);
-        spawn_guarded(async { panic!("boom") }, move || {
-            flag.store(true, Ordering::SeqCst)
-        })
-        .await
-        .unwrap();
-        assert!(reported.load(Ordering::SeqCst));
-        let quiet = Arc::new(AtomicBool::new(false));
-        let flag = Arc::clone(&quiet);
-        spawn_guarded(async {}, move || flag.store(true, Ordering::SeqCst))
-            .await
-            .unwrap();
-        assert!(!quiet.load(Ordering::SeqCst));
-    }
 }

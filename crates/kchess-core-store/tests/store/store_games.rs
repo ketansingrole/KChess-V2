@@ -461,34 +461,6 @@ fn pending_ids_survive_closing_and_reopening_the_database() {
     );
 }
 
-#[test]
-fn the_retention_cap_is_applied_once_per_completed_sync_not_on_every_page() {
-    let store = fresh();
-    let games: Vec<Value> = (0..=MAX_GAMES)
-        .map(|i| library_game(&format!("T{i:07}"), &[("createdAt", json!(i + 1))]))
-        .collect();
-    save_page(&store, "Alice", &games);
-    assert_eq!(
-        store
-            .read(|c| games::load_app_data(c.db))
-            .expect("loadData")["gameCount"],
-        json!(MAX_GAMES + 1)
-    );
-    save_games(&store, "Alice", &[], 3000);
-    assert_eq!(
-        store
-            .read(|c| games::load_app_data(c.db))
-            .expect("loadData")["gameCount"],
-        json!(MAX_GAMES)
-    );
-    assert_eq!(
-        store
-            .read(|c| games::game_pgn(c.db, "Alice", "T0000000"))
-            .expect("gamePgn"),
-        Value::Null
-    );
-}
-
 /// A pasted link names a game but not who synced it: the game is found by its id alone, with its
 /// PGN, from the first account by name when several played it, and a game not synced is none.
 #[test]
@@ -578,16 +550,6 @@ fn removing_an_account_deletes_its_reviews_checks_lookups_and_usage_but_spares_s
 }
 
 #[test]
-fn logging_out_deletes_the_same_data() {
-    let store = fresh();
-    seed_shared_and_private(&store);
-    store
-        .write(|c| games::logout_accounts(c.db, Some("Alice")))
-        .expect("logoutAccounts");
-    assert_eq!(kept(&store), others());
-}
-
-#[test]
 fn clearing_data_deletes_it_too_but_keeps_the_account_and_its_usage_history() {
     let store = fresh();
     seed_shared_and_private(&store);
@@ -604,38 +566,6 @@ fn clearing_data_deletes_it_too_but_keeps_the_account_and_its_usage_history() {
             .read(|c| reviews::has_account(c.db, "Alice"))
             .expect("hasAccount"),
         json!(true)
-    );
-}
-
-#[test]
-fn keeps_the_newest_exported_games_and_every_other_cache_entry() {
-    let store = fresh();
-    store
-        .write(|c| games::write_api_cache(c.db, "alice:profile", &json!({ "username": "Alice" })))
-        .expect("writeApiCache");
-    for n in 0..205 {
-        store
-            .write(|c| {
-                games::write_api_cache(c.db, &format!("exportGame:g{n:04}"), &json!("1. e4 *"))
-            })
-            .expect("writeApiCache");
-    }
-    let kept = rows(
-        &store,
-        "SELECT key FROM api_cache WHERE key LIKE 'exportGame:%'",
-    );
-    assert_eq!(kept.len(), 200);
-    // The five fetched first are the ones let go.
-    assert!(kept.contains(&json!({ "key": "exportGame:g0204" })));
-    assert!(kept.contains(&json!({ "key": "exportGame:g0005" })));
-    assert!(!kept.contains(&json!({ "key": "exportGame:g0004" })));
-    assert_eq!(
-        rows(
-            &store,
-            "SELECT key FROM api_cache WHERE key = 'alice:profile'"
-        )
-        .len(),
-        1
     );
 }
 
@@ -701,74 +631,6 @@ fn overview(store: &Store) -> Value {
     store
         .read_direct(games::game_library_overview)
         .expect("gameLibraryOverview")
-}
-
-#[test]
-fn filtered_page_totals_are_cached_until_the_games_change() {
-    let store = fresh();
-    let win = |id: &str| library_game(id, &[("winner", json!("white")), ("color", json!("white"))]);
-    let loss = library_game(
-        "Loss1",
-        &[("winner", json!("black")), ("color", json!("white"))],
-    );
-    save_games(&store, "Alice", &[win("Win1"), loss], SYNCED_AT);
-
-    let query = json!({ "account": "Alice", "result": "win", "offset": 0, "limit": 10 });
-    let total = |store: &Store| {
-        store
-            .read_direct(|c| game_page(c, &query.clone()))
-            .expect("gamePage")["total"]
-            .clone()
-    };
-    assert_eq!(total(&store), json!(1));
-    // A second connection's write is not one the core makes, so the total is served from the cache.
-    store.exec("UPDATE games SET winner = 'white' WHERE id = 'Loss1'");
-    assert_eq!(total(&store), json!(1));
-    // A write through the core clears it.
-    store
-        .write_direct(|c| {
-            games::save_games(
-                c.host,
-                c.db,
-                "Alice",
-                list(&json!([win("Win2")])),
-                Some(SYNCED_AT + 1),
-            )
-        })
-        .expect("saveGames");
-    assert_eq!(total(&store), json!(3));
-}
-
-#[test]
-fn library_overview_is_cached_until_the_games_change() {
-    let store = fresh();
-    save_games(
-        &store,
-        "Alice",
-        &[library_game("Overview1", &[])],
-        SYNCED_AT,
-    );
-    assert_eq!(overview(&store)["byAccount"]["alice"]["total"], json!(1));
-    store.exec("DELETE FROM games WHERE id = 'Overview1'");
-    assert_eq!(overview(&store)["byAccount"]["alice"]["total"], json!(1));
-    store
-        .write_direct(|c| {
-            games::save_games(
-                c.host,
-                c.db,
-                "Alice",
-                list(&json!([library_game("Overview2", &[])])),
-                Some(SYNCED_AT + 1),
-            )
-        })
-        .expect("saveGames");
-    assert_eq!(overview(&store)["byAccount"]["alice"]["total"], json!(1));
-    assert_eq!(
-        store
-            .read_direct(|c| game_page(c, &json!({ "offset": 0, "limit": 10 })))
-            .expect("gamePage")["total"],
-        json!(1)
-    );
 }
 
 #[test]

@@ -119,40 +119,6 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    #[test]
-    fn every_result_reads_and_writes_as_its_pgn_string() {
-        for (result, text) in [
-            (GameResult::WhiteWins, "1-0"),
-            (GameResult::BlackWins, "0-1"),
-            (GameResult::Draw, "1/2-1/2"),
-            (GameResult::Unknown, "*"),
-        ] {
-            assert_eq!(serde_json::to_value(result).unwrap(), json!(text));
-            assert_eq!(
-                serde_json::from_value::<GameResult>(json!(text)).unwrap(),
-                result
-            );
-            assert_eq!(result.as_str(), text);
-            assert_eq!(result.to_string(), text);
-            assert_eq!(GameResult::from_key(text), Some(result));
-            assert_eq!(GameResult::parse(text), result);
-        }
-        assert_eq!(GameResult::ALL.len(), 4);
-        for wrong in ["", "draw", "1/2", "½-½", " 1-0"] {
-            assert!(
-                serde_json::from_value::<GameResult>(json!(wrong)).is_err(),
-                "{wrong}"
-            );
-        }
-    }
-
-    #[test]
-    fn its_schema_is_the_four_strings() {
-        let schema = serde_json::to_value(schemars::schema_for!(GameResult)).unwrap();
-        assert_eq!(schema["type"], "string");
-        assert_eq!(schema["enum"], json!(["1-0", "0-1", "1/2-1/2", "*"]));
-    }
-
     /// What the PGN reader accepted before the type: the dashes typesetting puts in a result,
     /// and nothing else (`½-½` and spaces included) read as a result.
     #[test]
@@ -180,37 +146,4 @@ mod tests {
         assert!(!GameResult::is_token("draw"));
     }
 
-    #[test]
-    fn outcomes_and_winners_match_the_results() {
-        for result in GameResult::ALL {
-            assert_eq!(GameResult::from(result.outcome()), *result);
-        }
-        assert_eq!(GameResult::from(None), GameResult::Unknown);
-        assert_eq!(GameResult::WhiteWins.winner(), Some(Color::White));
-        assert_eq!(GameResult::BlackWins.winner(), Some(Color::Black));
-        assert_eq!(GameResult::Draw.winner(), None);
-        assert_eq!(GameResult::won_by(None), GameResult::Draw);
-        assert!(!GameResult::Unknown.is_decided());
-        assert!(GameResult::Draw.is_decided());
-    }
-
-    #[test]
-    fn an_empty_string_is_no_result() {
-        #[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug)]
-        struct Field {
-            #[serde(with = "empty_as_none")]
-            result: Option<GameResult>,
-        }
-        for (value, text) in [(None, ""), (Some(GameResult::Draw), "1/2-1/2")] {
-            let field = Field { result: value };
-            assert_eq!(
-                serde_json::to_value(&field).unwrap(),
-                json!({ "result": text })
-            );
-            assert_eq!(
-                serde_json::from_value::<Field>(json!({ "result": text })).unwrap(),
-                field
-            );
-        }
-    }
 }

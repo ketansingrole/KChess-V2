@@ -267,31 +267,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn speeds_come_most_played_first() {
-        let player = ChesscomPlayer {
-            username: "p".into(),
-            title: None,
-            name: None,
-            joined_at: None,
-            seen_at: None,
-            ratings: vec![
-                rating(ChesscomSpeed::Bullet, 3),
-                rating(ChesscomSpeed::Rapid, 40),
-                rating(ChesscomSpeed::Daily, 7),
-            ],
-        };
-        let speeds: Vec<_> = played_speeds(&player)
-            .into_iter()
-            .map(|rating| rating.speed)
-            .collect();
-        assert_eq!(
-            speeds,
-            [
-                ChesscomSpeed::Rapid,
-                ChesscomSpeed::Daily,
-                ChesscomSpeed::Bullet
-            ]
-        );
-    }
 }

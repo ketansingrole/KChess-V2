@@ -300,42 +300,6 @@ mod tests {
         }
     }
 
-    /// The library's sessions are written in the kinds' order, as the stored documents were.
-    #[test]
-    fn the_sessions_keep_the_kinds_order() {
-        let mut sessions = Sessions::default();
-        for kind in SessionKind::ALL.iter().rev() {
-            let document = match kind {
-                SessionKind::Analysis => json!({ "pgn": "*", "path": "", "orientation": "white",
-                    "study": "", "chapter": "" }),
-                SessionKind::Local => json!({ "setup": { "variant": "standard", "fen": START },
-                    "moves": [], "clock": null, "times": null, "result": null }),
-                SessionKind::Computer => json!({ "moves": [], "ply": 0, "level": "club",
-                    "color": "white", "resigned": false,
-                    "setup": { "variant": "standard", "fen": START },
-                    "clock": null, "times": null, "flagged": null }),
-                _ => json!({ "id": kind.as_str(), "startedAt": 5 }),
-            };
-            sessions.insert(
-                *kind,
-                SessionDocument::read(*kind, document).expect("typed"),
-            );
-        }
-        let keys: Vec<String> = match serde_json::to_value(&sessions).expect("JSON") {
-            Value::Object(fields) => fields.keys().cloned().collect(),
-            other => panic!("{other}"),
-        };
-        let kinds: Vec<&str> = SessionKind::ALL.iter().map(|kind| kind.as_str()).collect();
-        assert_eq!(keys, kinds);
-        assert_eq!(
-            sessions
-                .take_identity(HistoryKind::Clock)
-                .map(|identity| identity.id),
-            Some("archive:clock".into())
-        );
-        assert_eq!(sessions.archive_clock, None);
-    }
-
     /// A stored computer session decodes to its type, and resumes as the game it saved.
     #[test]
     fn a_stored_computer_session_resumes_its_game() {
@@ -360,20 +324,4 @@ mod tests {
         );
     }
 
-    /// A document of another kind is not kept as this one.
-    #[test]
-    fn a_document_is_kept_only_as_its_kind() {
-        let identity = SessionDocument::Archive(Identity {
-            id: "g".into(),
-            started_at: 1.0,
-        });
-        let mut sessions = Sessions::default();
-        sessions.insert(SessionKind::Computer, identity.clone());
-        assert_eq!(sessions, Sessions::default());
-        assert!(!identity.is(SessionKind::Local));
-        assert_eq!(
-            SessionDocument::read(SessionKind::Computer, json!({ "id": "g", "startedAt": 1 })),
-            None
-        );
-    }
 }

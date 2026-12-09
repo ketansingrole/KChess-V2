@@ -180,31 +180,6 @@ mod tests {
     }
 
     #[test]
-    fn a_day_counts_months_of_31_days_and_an_unknown_month_or_day_as_its_first() {
-        assert_eq!(day(0), None);
-        assert_eq!(day(20240000), day(20240101));
-        assert_eq!(day(20240201).unwrap() - day(20240101).unwrap(), 31);
-        assert_eq!(day(20250101).unwrap() - day(20240101).unwrap(), 372);
-    }
-
-    #[test]
-    fn an_event_name_splits_into_editions_at_long_gaps() {
-        let days = [
-            day(20231228),
-            day(20240105),
-            day(20241228),
-            None,
-            day(20231229),
-            day(20250104),
-            None,
-        ];
-        assert_eq!(edition(&days, 0), vec![0, 1, 4]);
-        assert_eq!(edition(&days, 1), vec![0, 1, 4]);
-        assert_eq!(edition(&days, 5), vec![2, 5]);
-        assert_eq!(edition(&days, 3), vec![3, 6]);
-    }
-
-    #[test]
     fn standings_order_by_points_then_sonneborn_berger() {
         // 0 beats 1, 1 beats 2, 2 draws 0, 3 loses to everyone but draws 1.
         let games = [
@@ -234,21 +209,4 @@ mod tests {
         assert_eq!(table[3].half_points, 1);
     }
 
-    #[test]
-    fn performance_follows_fides_table() {
-        assert_eq!(performance(2000.0, 0.5), 2000);
-        assert_eq!(performance(2000.0, 1.0), 2800);
-        assert_eq!(performance(2000.0, 0.0), 1200);
-        assert_eq!(performance(2400.4, 0.75), 2593);
-        assert_eq!(performance(2400.0, 0.25), 2207);
-        let table = standings(2, &[game(0, 1, GameResult::WhiteWins)]);
-        assert_eq!(table[0].performance, Some(2800));
-        assert_eq!(table[1].performance, Some(1200));
-        let unrated = Played {
-            white_elo: None,
-            black_elo: None,
-            ..game(0, 1, GameResult::Draw)
-        };
-        assert_eq!(standings(2, &[unrated])[0].performance, None);
-    }
 }

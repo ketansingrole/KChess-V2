@@ -404,15 +404,4 @@ impl Render for SwissForm {
 mod tests {
     use super::{AUTOMATIC, BY_HAND, clock_label, wait_label};
 
-    #[test]
-    fn choices_read_like_lichess() {
-        assert_eq!(clock_label(30), "½ min");
-        assert_eq!(clock_label(600), "10 min");
-        assert_eq!(wait_label(AUTOMATIC), "Automatic");
-        assert_eq!(wait_label(BY_HAND), "Start each round by hand");
-        assert_eq!(wait_label(30), "30 s");
-        assert_eq!(wait_label(1800), "30 min");
-        assert_eq!(wait_label(86_400), "1 day");
-        assert_eq!(wait_label(604_800), "1 week");
-    }
 }

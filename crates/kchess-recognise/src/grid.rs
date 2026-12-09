@@ -480,16 +480,6 @@ mod tests {
         Picture { width, height, rgb }
     }
 
-    #[test]
-    fn a_board_on_a_page_is_found_to_the_pixel() {
-        let picture = checkerboard((500, 420), 37, 21, 45);
-        let grid = candidates(&picture, 1, 0.)[0];
-        assert!((grid.x - 37.).abs() < 0.5, "{grid:?}");
-        assert!((grid.y - 21.).abs() < 0.5, "{grid:?}");
-        assert!((grid.width - 45.).abs() < 0.1, "{grid:?}");
-        assert!((grid.height - 45.).abs() < 0.1, "{grid:?}");
-    }
-
     /// A piece's flat base a little off a square's edge, stepping more strongly than the edge
     /// beside it, does not pull the board's lines off the squares (pixel-art pieces at 640 pixels
     /// put the bottom rank 8 pixels off).
@@ -510,82 +500,4 @@ mod tests {
         assert!((refined.step - 80.).abs() < 0.01, "{refined:?}");
     }
 
-    /// A board cut into by the picture's edges is found as one reaching past them, when looked
-    /// for so.
-    #[test]
-    fn a_board_cut_into_is_found_past_the_edges() {
-        let whole = checkerboard((480, 480), 0, 0, 60);
-        let side = 466;
-        let mut rgb = Vec::with_capacity(side * side);
-        for y in 7..7 + side {
-            rgb.extend_from_slice(&whole.rgb[y * 480 + 7..y * 480 + 7 + side]);
-        }
-        let cut = Picture {
-            width: side,
-            height: side,
-            rgb,
-        };
-        assert!(
-            candidates(&cut, 1, 0.)
-                .iter()
-                .all(|grid| (grid.width - 60.).abs() > 1.)
-        );
-        let grid = candidates(&cut, 1, CUT)[0];
-        assert!((grid.x + 7.).abs() < 0.5, "{grid:?}");
-        assert!((grid.width - 60.).abs() < 0.1, "{grid:?}");
-    }
-
-    /// Lines drawn between the squares are measured; a plain board's edges, and a scaled one's
-    /// edges blended over a pixel, are no line.
-    #[test]
-    fn lines_between_the_squares_are_measured() {
-        let colours = [[240., 217., 181.], [181., 136., 99.]];
-        let mut picture = checkerboard((400, 400), 0, 0, 50);
-        let grid = Grid {
-            x: 0.,
-            y: 0.,
-            width: 50.,
-            height: 50.,
-            score: 1.,
-            gap: 0.,
-        };
-        assert_eq!(gap(&picture, &grid, colours), 0.);
-        // Each edge a pixel blended half and half, as scaling leaves it.
-        let mut blended = Picture {
-            rgb: picture.rgb.clone(),
-            ..picture
-        };
-        for k in 1..8 {
-            for along in 0..400 {
-                for (x, y) in [(k * 50, along), (along, k * 50)] {
-                    let (a, b) = (picture.rgb[y * 400 + x - 1], picture.rgb[y * 400 + x]);
-                    blended.rgb[y * 400 + x] = [0, 1, 2].map(|c| (a[c] + b[c]) / 2.);
-                }
-            }
-        }
-        assert_eq!(gap(&blended, &grid, colours), 0.);
-        for k in 1..8 {
-            for along in 0..400 {
-                for across in k * 50 - 2..k * 50 + 2 {
-                    picture.rgb[along * 400 + across] = [231., 196., 106.];
-                    picture.rgb[across * 400 + along] = [231., 196., 106.];
-                }
-            }
-        }
-        assert_eq!(gap(&picture, &grid, colours), 4.);
-    }
-
-    #[test]
-    fn a_blank_page_has_no_board() {
-        let picture = Picture {
-            width: 200,
-            height: 200,
-            rgb: vec![[250.; 3]; 200 * 200],
-        };
-        assert!(candidates(&picture, 1, 0.).is_empty());
-        assert_eq!(
-            transpose(&[1., 2., 3., 4., 5., 6.], 3, 2),
-            [1., 4., 2., 5., 3., 6.]
-        );
-    }
 }

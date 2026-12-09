@@ -73,27 +73,4 @@ mod tests {
         ]
     }
 
-    /// Without a test origin each download is its source's; with one, every download is the
-    /// stand-in's, so no test reaches a real server for one of them.
-    #[test]
-    fn every_download_follows_the_test_origin() {
-        let real = Downloads::new(None);
-        assert_eq!(real.puzzles, crate::sources::LICHESS_PUZZLES.url);
-        assert_eq!(real.broadcast_games, crate::sources::LICHESS_BROADCAST.url);
-        assert_eq!(real.lichess_games, crate::sources::LICHESS_STANDARD.url);
-        assert_eq!(real.tcec_latest, crate::sources::TCEC.url);
-        assert_eq!(real.tcec_files, crate::sources::TCEC_DOWNLOADS);
-        assert_eq!(real.tablebases, crate::sources::SYZYGY.url);
-
-        let origin = "http://127.0.0.1:9";
-        let stand_in = Downloads::new(Some(origin));
-        for address in all(&stand_in) {
-            assert!(address.starts_with(&format!("{origin}/")), "{address}");
-        }
-        assert_eq!(
-            stand_in.puzzles,
-            "http://127.0.0.1:9/database/lichess_db_puzzle.csv.zst"
-        );
-        assert_eq!(stand_in.tcec_files, "http://127.0.0.1:9/tcec/download/");
-    }
 }

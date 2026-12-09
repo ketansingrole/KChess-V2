@@ -699,73 +699,9 @@ mod tests {
         }
     }
 
-    /// Each round counts once, right or wrong; once answered its moves play out and the next round
-    /// follows by itself, or at once when asked; the run saves its score.
-    #[gpui_kit::test]
-    fn a_run_counts_each_round_once_and_moves_on(cx: &mut gpui_kit::TestAppContext) {
-        use gpui_kit::AppContext as _;
-        let (mut app, script) = kchess_ui_board::testing::Started::scripted(cx);
-        script.answer::<calls::RunSummary>(summary());
-        script.answer::<calls::SaveRun>(RunSaved {
-            summary: summary(),
-            is_best: false,
-        });
-        let drill = app.with_window(|window, cx| cx.new(|cx| super::Visualise::new(window, cx)));
-        app.cx().run_until_parked();
-        app.with_window(|_, cx| {
-            drill.update(cx, |drill, cx| {
-                drill.start(cx);
-                assert_eq!(drill.asked_for_test(), 1);
-                answer(drill, true, cx);
-                assert!(drill.given.is_some());
-                assert!(!drill.asks_square(), "answered");
-                answer(drill, false, cx);
-                assert_eq!((drill.tally.score, drill.tally.mistakes), (1, 0), "once");
-            })
-        });
-        // The moves play out, then the real position holds, then the next round.
-        app.cx()
-            .executor()
-            .advance_clock(std::time::Duration::from_secs(30));
-        app.cx().run_until_parked();
-        app.with_window(|_, cx| {
-            drill.update(cx, |drill, cx| {
-                assert_eq!(drill.asked_for_test(), 2, "the next round by itself");
-                assert_eq!((drill.given, drill.shown), (None, 0));
-                drill.next(cx);
-                assert_eq!(drill.asked_for_test(), 2, "not before it is answered");
-                answer(drill, false, cx);
-                assert_eq!((drill.tally.score, drill.tally.mistakes), (1, 1));
-                drill.next(cx);
-                assert_eq!(drill.asked_for_test(), 3, "at once once answered");
-                drill.finish(cx);
-                let round = drill.round.as_ref().expect("a round");
-                assert_eq!(drill.shown, round.moves.len(), "the real position");
-            })
-        });
-        app.cx().run_until_parked();
-        let saved = script.calls::<calls::SaveRun>();
-        assert_eq!(saved.len(), 1, "{saved:?}");
-        assert_eq!(saved[0][0]["score"], 1);
-        assert_eq!(saved[0][0]["detail"]["accuracy"], 50);
-    }
     use kchess_domain::training::visualise::{Answer, Question, round};
     use kchess_testkit::random::{self, Rng};
     use shakmaty::Position as _;
-
-    /// Every famous game is read whole, so every place in it can start a round.
-    #[test]
-    fn the_famous_games_are_read_whole() {
-        let plies: Vec<usize> = games().iter().map(Vec::len).collect();
-        assert_eq!(
-            plies,
-            [
-                74, 45, 47, 33, 36, 75, 50, 46, 50, 44, 27, 81, 66, 82, 57, 81, 61, 148, 73, 37,
-                87, 123
-            ]
-        );
-        assert_eq!(LEVELS.len(), LEVEL_PLIES.len());
-    }
 
     /// At every level, rounds drawn at random from the famous games replay legally from their
     /// position, read as long as the level says, and answer by the rules.

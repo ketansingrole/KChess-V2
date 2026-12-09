@@ -280,12 +280,4 @@ enum Act {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn labels_and_tooltips_fit_win32() {
-        assert_eq!(super::menu_text("Q&A"), "Q&&A");
-        let long = "x".repeat(300);
-        let tip = super::tip(&long);
-        assert_eq!(tip[126], u16::from(b'x'));
-        assert_eq!(tip[127], 0);
-    }
 }

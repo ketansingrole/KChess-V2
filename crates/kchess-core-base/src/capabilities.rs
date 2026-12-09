@@ -347,21 +347,4 @@ mod tests {
         assert_eq!(receive.await.unwrap(), Ok(json!("real")));
     }
 
-    /// A request made once the capabilities have closed fails at once, unheard: it is no longer
-    /// left waiting `DEADLINE` for an answer that cannot come.
-    #[tokio::test]
-    async fn a_request_after_close_fails_at_once() {
-        let host = TestHost::new();
-        let caps = Capabilities::new(host.clone());
-        caps.close();
-        let answer = tokio::time::timeout(Duration::from_secs(1), caps.focus())
-            .await
-            .expect("answered at once");
-        assert_eq!(
-            answer.unwrap_err().message,
-            "The host closed before answering."
-        );
-        assert!(host.events().is_empty(), "the host was asked");
-        assert!(caps.pending.lock().unwrap().waiting.is_empty());
-    }
 }

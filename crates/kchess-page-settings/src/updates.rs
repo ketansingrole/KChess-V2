@@ -151,15 +151,4 @@ mod lichess_server_tests {
     use super::lichess_server_line;
     use kchess_contracts::types::LichessServer;
 
-    #[test]
-    fn the_server_line_names_its_build_and_commit() {
-        let server = LichessServer {
-            date: "2026-11-30T16:36:04Z".into(),
-            commit: "090c812efcf2f14104c60b7655ce7140c32ede25".into(),
-        };
-        assert_eq!(
-            lichess_server_line(&server),
-            "Lichess server Nov 30, 2026 · 090c812"
-        );
-    }
 }

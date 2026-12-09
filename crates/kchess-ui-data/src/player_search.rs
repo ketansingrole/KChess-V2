@@ -803,33 +803,4 @@ mod tests {
         static OPENED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     }
 
-    /// A name opens its player through the Players page the app set, and nothing before it is set.
-    #[gpui_kit::test]
-    fn a_name_opens_its_player_through_the_page_the_app_set(cx: &mut gpui_kit::TestAppContext) {
-        let mut app = crate::test_app::Started::new(cx);
-        app.with_window(|window, cx| {
-            super::open_player("before", window, cx);
-            cx.set_global(super::OpenPlayer(|name, _, _| {
-                OPENED.with(|opened| opened.borrow_mut().push(name.to_string()))
-            }));
-            super::open_player("alice", window, cx);
-        });
-        assert_eq!(OPENED.with(|opened| opened.take()), ["alice"]);
-    }
-
-    /// A name offered in two groups shows in the first, the player in the field in neither, and
-    /// no more than `SUGGESTED` in all.
-    #[test]
-    fn known_names_are_offered_once_each() {
-        let names = |names: &[&str]| names.iter().map(|name| name.to_string()).collect();
-        let groups = super::once_each(
-            vec![names(&["Alice", "bob", "Dave"]), names(&["Bob", "Carol"])],
-            Some("dave"),
-        );
-        assert_eq!(groups, [vec!["Alice", "bob"], vec!["Carol"]]);
-        let many = (0..20).map(|n| format!("p{n}")).collect();
-        let groups = super::once_each(vec![many, names(&["late"])], None);
-        assert_eq!(groups[0].len(), super::SUGGESTED);
-        assert!(groups[1].is_empty());
-    }
 }

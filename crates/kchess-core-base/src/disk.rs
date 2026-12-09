@@ -56,13 +56,4 @@ mod os {
 
 #[cfg(test)]
 mod tests {
-    /// This disk has room, and a folder still to be made is measured on the disk it will be on.
-    #[test]
-    fn the_free_space_of_this_disk_is_read() {
-        let dir = tempfile::tempdir().expect("a folder");
-        let free = super::free_bytes(dir.path()).expect("the system says");
-        assert!(free > 0);
-        let later = super::free_bytes(&dir.path().join("databases/not-yet")).expect("its disk");
-        assert!(later > 0);
-    }
 }

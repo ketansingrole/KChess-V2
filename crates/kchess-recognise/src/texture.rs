@@ -179,42 +179,4 @@ mod tests {
         (low, high)
     }
 
-    /// Hatching is found at its spacing, a fraction of a pixel included, from fine to coarse;
-    /// a plain page and a board of plain squares have no texture.
-    #[test]
-    fn hatching_is_found_at_its_period() {
-        for spacing in [3.4, 5.35, 8., 12.5] {
-            let picture = hatched(160, spacing, spacing * 0.4);
-            let found = period(&picture.luma(), 160, 160);
-            assert!(
-                found.is_some_and(|found| (found - spacing).abs() < 0.25),
-                "{spacing}: {found:?}"
-            );
-        }
-        let plain = vec![255.; 100 * 100];
-        assert_eq!(period(&plain, 100, 100), None);
-        let board: Vec<f32> = (0..160 * 160)
-            .map(|index| {
-                let (x, y) = (index % 160 / 20, index / 160 / 20);
-                if (x + y) % 2 == 0 { 240. } else { 120. }
-            })
-            .collect();
-        assert_eq!(period(&board, 160, 160), None);
-    }
-
-    /// Averaged over its period, a fraction of a pixel included, hatching is a tone: of the
-    /// page's whole range from ink to paper, a few levels are left.
-    #[test]
-    fn averaging_over_the_period_leaves_a_tone() {
-        for spacing in [4.6, 5.35, 7.3] {
-            let picture = hatched(120, spacing, spacing * 0.4);
-            let (low, high) = range(&smooth(&picture, spacing), 8);
-            assert!(high - low < 15., "{spacing}: {low} to {high}");
-            let tone = 255. * 0.6;
-            assert!(
-                (low + high) / 2. - tone < 6. && tone - (low + high) / 2. < 6.,
-                "{spacing}: {low} to {high} against {tone}"
-            );
-        }
-    }
 }

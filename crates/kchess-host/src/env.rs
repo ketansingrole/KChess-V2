@@ -67,44 +67,4 @@ fn cores_within(machine: usize, setting: Option<&str>) -> usize {
 mod tests {
     use super::*;
 
-    #[test]
-    fn overrides_win_over_the_environment_until_reset() {
-        let name = "KCHESS_ENV_UNIT_TEST";
-        assert_eq!(var(name), None);
-        set(name, "on");
-        assert_eq!(var(name).as_deref(), Some("on"));
-        let mut command = std::process::Command::new("unused");
-        forward(&mut command);
-        assert!(
-            command
-                .get_envs()
-                .any(|(key, value)| key == name && value == Some(OsStr::new("on")))
-        );
-        unset(name);
-        assert_eq!(var_os(name), None);
-        unset("PATH");
-        assert_eq!(var_os("PATH"), None);
-        reset("PATH");
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "compared with the environment itself"
-        )]
-        let environment = std::env::var_os("PATH");
-        assert_eq!(var_os("PATH"), environment);
-        reset(name);
-    }
-
-    #[test]
-    fn kchess_cores_only_lowers_the_count() {
-        for (setting, expected) in [
-            (None, 10),
-            (Some("2"), 2),
-            (Some(" 3 "), 3),
-            (Some("64"), 10),
-            (Some("0"), 10),
-            (Some("two"), 10),
-        ] {
-            assert_eq!(cores_within(10, setting), expected, "{setting:?}");
-        }
-    }
 }

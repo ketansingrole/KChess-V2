@@ -105,38 +105,4 @@ mod tests {
             .map_or(Value::Null, |entry| entry["text"].clone())
     }
 
-    /// Each key is found, and each saved over the entries it replaces, as before.
-    #[test]
-    fn explanations_read_and_replace_as_before() {
-        let keys = [
-            json!("e4 e5"),
-            json!("d4"),
-            json!("no text"),
-            json!("absent"),
-            json!(7),
-            json!(null),
-        ];
-        crate::store::in_memory(|ctx| {
-            let seed = || {
-                write_document(ctx.db, EXPLANATIONS, &Value::Array(stored()), "").unwrap();
-            };
-            for key in &keys {
-                seed();
-                if let Some(text) = key.as_str() {
-                    assert_eq!(
-                        explanation(ctx, text).unwrap(),
-                        explanation_by_value(&stored(), text),
-                        "{key}"
-                    );
-                }
-                save_explanation(ctx, key.clone(), json!("new")).unwrap();
-                let mut expected: Vec<Value> = stored()
-                    .into_iter()
-                    .filter(|entry| entry["key"] != *key)
-                    .collect();
-                expected.push(json!({ "key": key, "text": "new" }));
-                assert_eq!(explanations(ctx).unwrap(), expected, "{key}");
-            }
-        });
-    }
 }

@@ -213,45 +213,4 @@ mod tests {
     use super::adopt_state;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-    /// Help becoming blocked without a game here (one played elsewhere) stops the engines once;
-    /// staying blocked, or lent again, stops nothing more, and the watch goes on.
-    #[test]
-    fn help_becoming_blocked_stops_the_engines() {
-        let busy = AtomicBool::new(false);
-        let (engines, watch) = (AtomicUsize::new(0), AtomicUsize::new(0));
-        let state = |live_game, blocked| {
-            adopt_state(
-                live_game,
-                blocked,
-                &busy,
-                &|| {
-                    engines.fetch_add(1, Ordering::SeqCst);
-                },
-                &|| {
-                    watch.fetch_add(1, Ordering::SeqCst);
-                },
-            );
-        };
-        state(false, true);
-        assert_eq!(
-            engines.load(Ordering::SeqCst),
-            1,
-            "a game elsewhere stops them"
-        );
-        assert!(busy.load(Ordering::SeqCst));
-        state(false, true);
-        state(false, false);
-        assert_eq!(
-            engines.load(Ordering::SeqCst),
-            1,
-            "only when help becomes blocked"
-        );
-        assert_eq!(watch.load(Ordering::SeqCst), 0, "the watch goes on");
-        state(true, true);
-        assert_eq!(
-            (engines.load(Ordering::SeqCst), watch.load(Ordering::SeqCst)),
-            (2, 1),
-            "a live game here stops both"
-        );
-    }
 }

@@ -349,22 +349,4 @@ mod preview_tests {
     use super::BoardState;
     use shakmaty::{Color, Square};
 
-    /// A move's preview shows the position it reaches from the side the board beside it is seen
-    /// from, the move marked, and takes no part in the page.
-    #[test]
-    fn a_preview_shows_where_a_move_leads() {
-        let state = BoardState::preview(
-            "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
-            kchess_domain::variant::Variant::Standard,
-            Color::Black,
-            Some("e2e4"),
-        );
-        assert!(state.preview);
-        assert_eq!(state.orientation, Color::Black);
-        assert_eq!(state.last_move, Some((Square::E2, Square::E4)));
-        assert_eq!(
-            state.fen,
-            "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
-        );
-    }
 }

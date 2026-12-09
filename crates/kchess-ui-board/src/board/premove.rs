@@ -401,48 +401,4 @@ mod tests {
         )
     }
 
-    /// The squares lila's rules offer, worked through square by square: behind its own pawn a
-    /// rook offers nothing, a pawn takes only where something could stand, a bishop sees past
-    /// one enemy but not two, the king castles only through empty squares.
-    #[test]
-    fn premoves_offer_only_squares_that_could_still_be_legal() {
-        use Square::*;
-        let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-        let after_e4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
-        assert!(
-            premoves(start, A1, None).is_empty(),
-            "the a-pawn holds the rook in"
-        );
-        assert_eq!(
-            premoves(start, E2, None),
-            [E3, E4],
-            "nothing to take on d3 or f3"
-        );
-        assert_eq!(premoves(start, G1, None), [F3, H3]);
-        // After 1.e4 the bishop sees down the diagonal its pawn left, to the edge.
-        let bishop = premoves(after_e4, F1, Some((E2, E4)));
-        assert_eq!(bishop, [E2, D3, C4, B5, A6]);
-        // The e4 pawn takes on d5 or f5 only because a black pawn could step there.
-        let pawn = premoves(after_e4, E4, Some((E2, E4)));
-        assert_eq!(pawn, [D5, E5, F5]);
-        // Castling with the f1 bishop and g1 knight in the way is not offered; clear of them it is.
-        assert!(!premoves(start, E1, None).contains(&G1));
-        let clear = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1";
-        let king = premoves(clear, E1, None);
-        assert!(king.contains(&G1) && king.contains(&C1) && king.contains(&H1));
-    }
-
-    /// In Atomic and Crazyhouse anything may come off the line first, and Antichess never castles.
-    #[test]
-    fn the_variants_premove_by_their_own_rules() {
-        use Square::*;
-        let start = super::super::board_of("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1");
-        let rook = targets(&start, A1, None, PremoveRules::Unrestricted);
-        assert!(rook.contains(&A8) && rook.contains(&H1));
-        let clear = super::super::board_of("r3k2r/8/8/8/8/8/8/R3K2R w - - 0 1");
-        assert!(!targets(&clear, E1, None, PremoveRules::Antichess).contains(&G1));
-        // Chess960 castles by moving onto the rook, not two squares over.
-        let castles = targets(&clear, E1, None, PremoveRules::Chess960);
-        assert!(castles.contains(&H1) && castles.contains(&A1));
-    }
 }

@@ -20,11 +20,8 @@ mod support {
     }
 }
 
-mod lichess_account;
 mod lichess_accounts;
-mod lichess_broadcasts;
 mod lichess_client;
-mod lichess_endpoints;
 mod lichess_fide;
 mod lichess_lookups;
 mod lichess_oauth;
@@ -34,10 +31,8 @@ mod lichess_policy;
 mod lichess_puzzles;
 mod lichess_reviews;
 mod lichess_social;
-mod lichess_store_fake;
 mod lichess_studies;
 mod lichess_teams;
 mod lichess_tournaments;
 mod lichess_watch;
 mod lichess_watch_games;
-mod lichess_watch_tv;

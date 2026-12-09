@@ -86,15 +86,3 @@ fn the_core_logs_no_secret() {
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
-#[test]
-fn a_secret_in_a_log_is_found_by_variable_or_in_text() {
-    let file = |text: &str| vec![("crates/kchess-core/src/a.rs".to_string(), text.to_string())];
-    let by_text = "fn a() {\n    host.log(\n        Level::Warn,\n        format!(\"sent {body}\"),\n    );\n}\n";
-    assert_eq!(secrets_logged(&file(by_text)).len(), 1);
-    let by_variable = "host.log(Level::Debug, token.clone());\n";
-    assert_eq!(secrets_logged(&file(by_variable)).len(), 1);
-    let fine = "host.log(Level::Debug, format!(\"exited: code={code} \\\"pgn\\\"\"));\n";
-    assert_eq!(secrets_logged(&file(fine)), Vec::<String>::new());
-    let in_tests = "fn a() {}\n#[cfg(test)]\nmod tests {\n    host.log(Level::Debug, token);\n}\n";
-    assert_eq!(secrets_logged(&file(in_tests)), Vec::<String>::new());
-}

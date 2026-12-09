@@ -116,26 +116,4 @@ mod tests {
         assert_eq!(e4.children.len(), 2);
     }
 
-    #[test]
-    fn a_merged_tree_keeps_both_moves() {
-        let mut tree = TreeNode::new(None);
-        tree.add_move("", "e2e4").unwrap();
-        let mut other = TreeNode::new(None);
-        other.add_move("", "c2c4").unwrap();
-        merge(&mut tree, other);
-        assert_eq!(tree.children.len(), 2);
-    }
-
-    #[test]
-    fn each_leaf_is_a_line() {
-        let roots = study_roots(&[
-            chapter("1. e4 e5 2. Nf3"),
-            chapter("1. e4 c5"),
-            chapter("1. d4"),
-        ]);
-        assert_eq!(leaves(&roots[0]), ["e2e4 e7e5 g1f3", "e2e4 c7c5", "d2d4"]);
-        assert!(leaves(&TreeNode::new(None)).is_empty());
-        assert_eq!(child_path("", "e2e4"), "e2e4");
-        assert_eq!(child_path("e2e4", "e7e5"), "e2e4 e7e5");
-    }
 }

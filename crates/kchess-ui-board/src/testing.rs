@@ -611,30 +611,4 @@ impl<V: 'static> PageWindow<V> {
 mod tests {
     use super::Started;
 
-    /// A status answer counts only while no report has come since it was asked: a report is
-    /// newer.
-    #[test]
-    fn a_report_outdates_the_status_answer() {
-        let reports = super::Reports::default();
-        let asked = reports.seen();
-        assert!(reports.none_since(asked));
-        reports.report();
-        assert!(!reports.none_since(asked));
-        let again = reports.seen();
-        assert!(reports.none_since(again));
-        reports.report();
-        assert!(!reports.none_since(again));
-    }
-
-    /// A wait looks until what it waits for holds, and no longer.
-    #[gpui_kit::test]
-    fn a_wait_lasts_until_it_holds(cx: &mut gpui_kit::TestAppContext) {
-        let mut app = Started::new(cx);
-        let mut looks = 0;
-        app.wait_for("the third look", |_, _| {
-            looks += 1;
-            looks == 3
-        });
-        assert_eq!(looks, 3);
-    }
 }

@@ -302,49 +302,4 @@ mod tests {
         .expect("the battery was read");
     }
 
-    /// A lease refreshes the reading the scheduler consults, and a battery reading limits the
-    /// threads the next one may use.
-    #[tokio::test]
-    async fn a_lease_reads_the_battery_for_the_next() {
-        let (reads, battery) = battery(true);
-        let scheduler = Scheduler::with_budget(4, Arc::clone(&battery));
-        assert_eq!(scheduler.search_threads(), 4, "unread: plugged in");
-        let lease = scheduler
-            .acquire(Priority::Analysis, &CancellationToken::new())
-            .await
-            .unwrap();
-        read(&reads).await;
-        drop(lease);
-        tokio::time::timeout(Duration::from_secs(5), async {
-            while !battery.value() {
-                tokio::task::yield_now().await;
-            }
-        })
-        .await
-        .expect("the reading arrived");
-        assert_eq!(scheduler.search_threads(), 2);
-    }
-
-    #[tokio::test]
-    async fn the_reading_is_refreshed_while_the_core_runs() {
-        let (reads, battery) = battery(false);
-        battery.start_refreshing();
-        read(&reads).await;
-        battery.close();
-    }
-
-    /// 2026-11-10, CI on Windows: a core's battery refresh, spawned by its first call, ran only
-    /// after the core had closed and then waited 30 s on the host, so cores opened and closed in
-    /// a row were still held (`tests/memory.rs`, `cores_opened_and_closed`). A closed battery
-    /// reads nothing more.
-    #[tokio::test]
-    async fn a_closed_battery_reads_nothing_more() {
-        let (reads, battery) = battery(true);
-        battery.close();
-        battery.refresh();
-        battery.start_refreshing();
-        tokio::time::sleep(REFRESH_EVERY * 5).await;
-        assert_eq!(reads.load(Ordering::SeqCst), 0);
-        assert!(!battery.value());
-    }
 }

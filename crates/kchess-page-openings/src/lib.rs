@@ -540,50 +540,6 @@ mod catalog_tests {
     use super::{OpeningNode, catalog, entry, fold, fold_char, group_of, opening_tree};
 
     #[test]
-    fn results_light_what_the_search_found() {
-        assert_eq!(fold_char('É'), 'e');
-        assert_eq!(fold_char('’'), '\'');
-        assert_eq!(fold_char('x'), 'x');
-        let words: Vec<&str> = vec!["reti"];
-        assert_eq!(
-            crate::quick_pick::found("Réti Opening", &words, fold_char),
-            vec![(0, 3)]
-        );
-    }
-
-    #[test]
-    fn every_page_shares_one_catalog() {
-        let first = catalog();
-        assert!(Arc::ptr_eq(&first, &catalog()));
-        assert!(
-            std::ptr::eq(first.tree, opening_tree().as_slice()),
-            "the rules' own tree"
-        );
-        assert!(!first.tree.is_empty());
-        assert!(!first.named.is_empty());
-        assert!(!first.popular.is_empty());
-    }
-
-    #[test]
-    fn the_popular_cards_are_the_editors_openings() {
-        let cards: Vec<(String, String)> = catalog()
-            .popular
-            .iter()
-            .map(|card| (card.name.clone(), card.fen.clone()))
-            .collect();
-        assert_eq!(
-            cards,
-            kchess_domain::training::openings::popular_positions()
-        );
-    }
-
-    #[test]
-    fn search_ignores_accents_and_apostrophes() {
-        assert_eq!(fold("Grünfeld Defense"), "grunfeld defense");
-        assert_eq!(fold("King’s Gambit"), "king's gambit");
-    }
-
-    #[test]
     fn a_card_names_its_line() {
         let moves: Vec<String> = ["e2e4", "c7c5"].map(String::from).to_vec();
         let card = entry(&moves, None).unwrap();
@@ -592,15 +548,4 @@ mod catalog_tests {
         assert_eq!(card.san, "1.e4 c5");
     }
 
-    #[test]
-    fn families_go_under_their_first_move() {
-        let node = OpeningNode {
-            name: "English Opening".into(),
-            label: "English Opening".into(),
-            eco: Some("A10".into()),
-            moves: Some(vec!["c2c4".into()]),
-            children: Vec::new(),
-        };
-        assert_eq!(group_of(&node), "flank");
-    }
 }

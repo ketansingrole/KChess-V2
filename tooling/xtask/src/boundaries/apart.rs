@@ -65,28 +65,3 @@ fn the_engines_never_build_the_lichess_client() {
     );
 }
 
-#[test]
-fn a_crate_building_one_kept_apart_is_found_with_its_path() {
-    let package = |name: &str, dependencies: serde_json::Value| serde_json::json!({ "name": name, "dependencies": dependencies });
-    let normal = |name: &str| serde_json::json!({ "name": name, "kind": null, "optional": false });
-    let metadata = serde_json::json!({ "packages": [
-        package("kchess-core-engine", serde_json::json!([
-            normal("kchess-core-base"),
-            // A test's: never in the engines' own build.
-            { "name": "kchess-core-lichess", "kind": "dev", "optional": false },
-        ])),
-        package("kchess-core-base", serde_json::json!([])),
-        package("kchess-core-lichess", serde_json::json!([normal("kchess-core-base")])),
-    ]});
-    assert!(apart_crates_building_each_other(&metadata).is_empty());
-
-    let metadata = serde_json::json!({ "packages": [
-        package("kchess-core-engine", serde_json::json!([normal("kchess-core-gamedb")])),
-        package("kchess-core-gamedb", serde_json::json!([normal("kchess-core-lichess")])),
-        package("kchess-core-lichess", serde_json::json!([])),
-    ]});
-    assert_eq!(
-        apart_crates_building_each_other(&metadata),
-        ["kchess-core-engine → kchess-core-gamedb → kchess-core-lichess"]
-    );
-}

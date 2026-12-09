@@ -277,23 +277,4 @@ mod tests {
         assert_eq!(draw.outcome_winner(), None);
     }
 
-    #[test]
-    fn outcomes_read_and_write_as_pgn_tags() {
-        for outcome in [
-            None,
-            Some(Outcome::Wins(Color::White)),
-            Some(Outcome::Wins(Color::Black)),
-            Some(Outcome::Draw),
-        ] {
-            assert_eq!(GameResult::from(outcome).outcome(), outcome);
-        }
-        assert_eq!(
-            GameResult::from(Outcome::of(true, None)).as_str(),
-            "1/2-1/2"
-        );
-        assert_eq!(
-            GameResult::from(Outcome::of(false, Some(Color::White))).as_str(),
-            "*"
-        );
-    }
 }

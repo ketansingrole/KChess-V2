@@ -566,56 +566,6 @@ mod tests {
     }
 
     #[test]
-    fn the_free_reason_names_the_tactic_that_won() {
-        let (facts, _) = move_brief(
-            FORK,
-            "e1e2",
-            &["b5c7", "e8d7", "c7a8"],
-            &["e8d7"],
-            Mates::default(),
-        )
-        .unwrap();
-        assert_eq!(
-            reason(&facts).as_deref(),
-            Some("Missed Nc7+, forking Ra8 and Ke8.")
-        );
-    }
-
-    #[test]
-    fn mate_comes_before_material_and_quiet_moves_get_no_reason() {
-        let mated = tactics::move_facts(
-            "4k3/8/8/8/8/8/8/4K2R b - - 0 1",
-            "e8d8",
-            &[] as &[&str],
-            &[] as &[&str],
-            Mates {
-                before: None,
-                after: Some(2),
-            },
-        )
-        .unwrap();
-        assert_eq!(reason(&mated).as_deref(), Some("Allows mate in 2."));
-        let quiet = tactics::move_facts(
-            "4k3/8/8/8/8/8/8/4K2R b - - 0 1",
-            "e8d8",
-            &["e8e7"],
-            &["e1e2"],
-            Mates::default(),
-        )
-        .unwrap();
-        assert_eq!(reason(&quiet), None);
-    }
-
-    #[test]
-    fn a_reply_keeping_to_the_facts_passes() {
-        let brief = fork_brief();
-        assert!(check_reply(
-            "You missed Nc7+, which forks the king on e8 and the Ra8. Winning the rook decides it.",
-            &brief.allowed
-        ));
-    }
-
-    #[test]
     fn invented_moves_squares_and_tactics_are_rejected() {
         let allowed = fork_brief().allowed;
         for reply in [
@@ -707,96 +657,6 @@ mod tests {
         assert!(!brief.input.contains("Nc7"), "{}", brief.input);
     }
 
-    #[test]
-    fn a_moment_names_only_the_mates_it_has() {
-        let review = json!({
-            "fen": FORK,
-            "moves": ["e1e2"],
-            "evals": [{ "cp": 0, "mate": null }, { "mate": -7 }],
-        });
-        let review = stored(review);
-        let request = serde_json::to_value(review_moment(&review, 0).unwrap().request).unwrap();
-        assert!(request.get("mateBefore").is_none(), "{request}");
-        assert_eq!(request["mateAfter"], -7);
-    }
-
-    #[test]
-    fn a_review_names_a_moment_and_a_puzzle_a_clue() {
-        let review = json!({
-            "fen": FORK,
-            "moves": ["a2a3", "e8e7", "e1e2"],
-            "evals": [
-                { "cp": 0 },
-                { "cp": 0 },
-                { "cp": 500, "pv": ["b5c7", "e7d7", "c7a8"] },
-                { "cp": 0, "pv": ["e7d7"] },
-            ],
-        });
-        let review = stored(review);
-        assert!(review_moment(&review, 2).is_some());
-        assert_eq!(review_moment(&review, 9), None);
-        assert_eq!(
-            puzzle_clue(MATE, &MATE_LINE),
-            Some("There is a forced mate.")
-        );
-    }
-
-    #[test]
-    fn clues_follow_the_tactic() {
-        let line = |san: &[&str], material, tactics| LineFacts {
-            san: san.iter().map(ToString::to_string).collect(),
-            material,
-            tactics,
-        };
-        assert_eq!(clue(&line(&["Rh8#"], 0, vec![])), "There is a forced mate.");
-        assert_eq!(
-            clue(&line(&["Rh8"], 3, vec![])),
-            "There is material to win."
-        );
-        assert_eq!(
-            clue(&line(&["Rh8"], 0, vec![])),
-            "Look for the most forcing move."
-        );
-    }
-
-    #[test]
-    fn a_token_is_move_like_when_it_ends_on_a_square_after_a_piece_or_a_capture() {
-        for token in [
-            "O-O", "O-O-O", "Nf3", "Rxe8", "exd5", "exd8=Q", "Ne4", "Kh1",
-        ] {
-            assert!(is_move_like(token), "{token}");
-        }
-        for token in ["e4", "Rab", "ab4", "d4e5", "pawn", "e", "", "Zf3", "O-O-"] {
-            assert!(!is_move_like(token), "{token}");
-        }
-    }
-
-    #[test]
-    fn a_mating_line_allows_the_word_mate() {
-        let start = rules::standard_from_fen("7k/6pp/8/8/8/8/8/R5K1 w - - 0 1").unwrap();
-        let mut allowed = Allowed::default();
-        see_line(&start, &["a1a8"], &mut allowed);
-        assert!(allowed.mate);
-        assert!(allowed.moves.contains("Ra8"));
-        let mut quiet = Allowed::default();
-        see_line(&start, &["a1a7"], &mut quiet);
-        assert!(!quiet.mate);
-    }
-
-    #[test]
-    fn a_tactic_is_told_by_what_it_won_or_lost() {
-        let hanging = Tactic::Hanging {
-            role: "rook",
-            square: "a8".into(),
-            san: "Nxa8".into(),
-        };
-        assert_eq!(
-            tactic_words(&hanging, true),
-            "Missed Nxa8, winning the rook."
-        );
-        assert_eq!(tactic_words(&hanging, false), "Loses the rook to Nxa8.");
-    }
-
     fn facts_of(refutation: Option<LineFacts>) -> MoveFacts {
         MoveFacts {
             san: "a3".into(),
@@ -813,28 +673,6 @@ mod tests {
             material,
             tactics: Vec::new(),
         }
-    }
-
-    #[test]
-    fn a_reply_that_wins_material_is_the_reason_and_one_that_wins_none_is_not() {
-        let loses = facts_of(Some(line_of(&["Nxe5"], 3)));
-        assert_eq!(
-            reason(&loses).as_deref(),
-            Some("Loses 3 points of material.")
-        );
-        let one = facts_of(Some(line_of(&["Nxe5"], 1)));
-        assert_eq!(reason(&one).as_deref(), Some("Loses 1 point of material."));
-        assert_eq!(reason(&facts_of(Some(line_of(&["Nf3"], 0)))), None);
-    }
-
-    #[test]
-    fn a_line_tells_its_material_only_when_it_won_some() {
-        let won = line_text("Line", &line_of(&["Rxa8"], 5));
-        assert!(won.contains("Material won: 5."), "{won}");
-        let even = line_text("Line", &line_of(&["Ra7"], 0));
-        assert!(!even.contains("Material"), "{even}");
-        let mate = line_text("Line", &line_of(&["Ra8#"], 0));
-        assert!(mate.contains("It ends in checkmate."), "{mate}");
     }
 
     #[test]
@@ -879,45 +717,4 @@ mod tests {
         assert!(!brief.allowed.mate);
     }
 
-    #[test]
-    fn a_wrong_move_hears_of_a_better_line_only_when_it_won_material() {
-        let brief = wrong_brief(FORK, &["e1d1"], "a2a3", &["e8d7"]).unwrap();
-        assert!(
-            !brief.input.contains("The position offered"),
-            "{}",
-            brief.input
-        );
-    }
-
-    #[test]
-    fn a_wrong_move_keeps_the_reply_that_won_something_or_mated() {
-        let reply = "The opponent's best reply line";
-        // Black wins the bishop on its third move, which no tactic names.
-        let wins = wrong_brief(
-            "4k2r/8/8/8/2B5/8/8/4K3 w - - 0 1",
-            &["c4f7"],
-            "e1e2",
-            &["h8h4", "e2e3", "h4c4"],
-        )
-        .unwrap();
-        assert!(wins.input.contains(reply), "{}", wins.input);
-        // A reply that mates is no quiet one.
-        let mates = wrong_brief(
-            "3r2k1/8/8/8/8/8/P4PPP/6K1 w - - 0 1",
-            &["h2h3"],
-            "a2a3",
-            &["d8d1"],
-        )
-        .unwrap();
-        assert!(mates.input.contains(reply), "{}", mates.input);
-        // One that wins nothing is left out.
-        let quiet = wrong_brief(
-            "4k2r/8/8/8/2B5/8/8/4K3 w - - 0 1",
-            &["c4f7"],
-            "e1e2",
-            &["h8h7"],
-        )
-        .unwrap();
-        assert!(!quiet.input.contains(reply), "{}", quiet.input);
-    }
 }

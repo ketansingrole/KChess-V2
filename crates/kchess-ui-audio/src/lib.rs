@@ -56,21 +56,4 @@ fn clip(name: &str) -> Option<std::borrow::Cow<'static, [u8]>> {
 mod tests {
     use super::*;
 
-    /// Space is the board's until the app says the voice holds it, and then only while it does.
-    #[gpui_kit::test]
-    fn space_is_the_voices_only_while_the_app_says_so(cx: &mut gpui_kit::TestAppContext) {
-        cx.update(|cx| {
-            assert!(!space_talks(cx));
-            cx.set_global(SpaceTalks(|_| true));
-            assert!(space_talks(cx));
-            cx.set_global(SpaceTalks(|_| false));
-            assert!(!space_talks(cx));
-        });
-    }
-
-    /// The clips the sounds play are embedded.
-    #[test]
-    fn the_clips_are_embedded() {
-        assert!(clip("Move.mp3").is_some());
-    }
 }

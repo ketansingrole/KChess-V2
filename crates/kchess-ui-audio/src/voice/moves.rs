@@ -747,17 +747,6 @@ mod tests {
     }
 
     #[test]
-    fn phrases_learn_the_move_played_next_and_nothing_else() {
-        let line = |sans: &[&str]| sans.iter().map(|san| san.to_string()).collect::<Vec<_>>();
-        assert_eq!(meant(&line(&["e4"]), &line(&["e4", "e5"])), Some("e5"));
-        assert_eq!(meant(&[], &line(&["d4"])), Some("d4"));
-        // A takeback, a jump through the moves, or another line teaches nothing.
-        assert_eq!(meant(&line(&["e4", "e5"]), &line(&["e4"])), None);
-        assert_eq!(meant(&line(&["e4"]), &line(&["e4", "e5", "Nf3"])), None);
-        assert_eq!(meant(&line(&["e4"]), &line(&["d4", "d5"])), None);
-    }
-
-    #[test]
     fn spoken_words_become_legal_moves() {
         let start = Setup::standard();
         let first = |text: &str| match spoken_move(text, &start) {

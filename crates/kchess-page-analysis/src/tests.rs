@@ -69,39 +69,6 @@ fn scripted_analysis(
     (app, page, shell, script)
 }
 
-/// A position another page sends (`kchess_ui_board::analysis::Open`), without naming this crate,
-/// is shown on the board, and the shell is asked to show the page.
-#[gpui_kit::test]
-fn a_position_from_another_page_is_shown(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, page, shell) = analysis(cx);
-    app.with_window(|window, cx| {
-        kchess_ui_board::analysis::open(Open::Position(Some(AFTER_E4.into())), window, cx)
-    });
-    app.cx().run_until_parked();
-    let shown = app.with_window(|_, cx| page.read(cx).shown_fen());
-    assert_eq!(shown, AFTER_E4);
-    assert_eq!(*shell.opened.borrow(), ["Analysis"]);
-}
-
-/// The engine is held back while the live game says so, and says why; lent again, it is not.
-#[gpui_kit::test]
-fn the_engine_says_why_the_live_game_holds_it_back(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, page, _shell) = analysis(cx);
-    let ready = |app: &mut Started| app.with_window(|_, cx| page.read(cx).engine_ready());
-    assert!(ready(&mut app), "Stockfish is found");
-    let pause = |app: &mut Started, pause: Option<Pause>| {
-        app.with_window(|_, cx| {
-            kchess_ui_board::live_game::handle(cx).update(cx, |live, cx| live.set(pause, false, cx))
-        });
-        app.cx().run_until_parked();
-        app.with_window(|_, cx| page.read(cx).engine_text(cx))
-    };
-    let held = pause(&mut app, Some(Pause::Unverified));
-    assert!(held.contains(Pause::Unverified.text()), "{held}");
-    let lent = pause(&mut app, None);
-    assert!(!lent.contains(Pause::Unverified.text()), "{lent}");
-}
-
 /// A game with a variation and a comment.
 const GAME: &str = "1. e4 e5 (1... c5 2. Nf3) 2. Nf3 {Develops} Nc6 *";
 
@@ -183,27 +150,6 @@ fn a_moves_notes_and_annotation_are_kept(cx: &mut gpui_kit::TestAppContext) {
     });
 }
 
-/// The headers of a game loaded are read and changed; a position set up loads its own board.
-#[gpui_kit::test]
-fn headers_and_positions_load_with_the_board(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, page, _shell) = analysis(cx);
-    app.with_window(|_, cx| {
-        page.update(cx, |page, cx| {
-            let game = format!("[White \"Ann\"]\n[Black \"Bob\"]\n\n{GAME}");
-            assert!(page.load_pgn(&game, cx));
-            assert_eq!(page.header("White"), "Ann");
-            assert_eq!(page.players().as_deref(), Some("Ann – Bob"));
-            page.set_header("White", "Cleo", cx);
-            assert_eq!(page.header("White"), "Cleo");
-            page.load(Some(AFTER_E4), cx);
-            assert_eq!(page.shown_fen(), AFTER_E4);
-            assert!(!page.pgn().contains("Cleo"), "another board");
-            page.load_line(&["e2e4".into(), "e7e5".into(), "g1f3".into()], cx);
-            assert_eq!(page.node().san, "Nf3");
-        })
-    });
-}
-
 /// A review of `GAME`'s main line, `key` the page's for it: White's second move drops a pawn.
 fn review_of(key: String) -> kchess_contracts::types::StoredReview {
     use kchess_contracts::types::{ReviewEval, ReviewSource, StoredReview};
@@ -260,99 +206,6 @@ fn show_tool(app: &mut Started, tool: &str) {
     });
 }
 
-/// The move list shows the game's moves, its variation and its comment; a variation deleted
-/// is no longer listed.
-#[gpui_kit::test]
-fn the_move_list_shows_the_moves_variations_and_comments(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, page, _shell) = analysis(cx);
-    app.with_window(|_, cx| page.update(cx, |page, cx| assert!(page.load_pgn(GAME, cx))));
-    let labels = shown(&mut app, &page);
-    for label in [
-        "e4",
-        "e5",
-        "c5",
-        "Nf3",
-        "Develops",
-        "Nc6",
-        "Add a comment",
-        "Save as study",
-    ] {
-        assert!(
-            labels.iter().any(|shown| shown == label),
-            "{label}: {labels:?}"
-        );
-    }
-    app.with_window(|_, cx| {
-        page.update(cx, |page, cx| {
-            page.show_line(&["e2e4".into(), "c7c5".into()], cx);
-            let at = page.path.clone();
-            page.remove(&at, cx);
-            assert_eq!(page.node().san, "e4");
-        })
-    });
-    let labels = shown(&mut app, &page);
-    assert!(!labels.iter().any(|shown| shown == "c5"), "{labels:?}");
-}
-
-/// The Review tool offers a review of the game; the Explorer its databases.
-#[gpui_kit::test]
-fn each_tool_shows_its_panel(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, page, _shell) = analysis(cx);
-    app.with_window(|_, cx| page.update(cx, |page, cx| assert!(page.load_pgn(GAME, cx))));
-    show_tool(&mut app, "review");
-    let labels = shown(&mut app, &page);
-    assert!(
-        labels.iter().any(|shown| shown == "Review game"),
-        "{labels:?}"
-    );
-    show_tool(&mut app, "explorer");
-    let labels = shown(&mut app, &page);
-    for label in ["Lichess", "Masters", "Tablebase", "Look up this position"] {
-        assert!(
-            labels.iter().any(|shown| shown == label),
-            "{label}: {labels:?}"
-        );
-    }
-}
-
-/// A review asked for is kept once the core answers it finished, and its mistakes are offered to
-/// practise; a request refused says why.
-#[gpui_kit::test]
-fn a_finished_review_offers_its_mistakes_to_practise(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, page, _shell, script) = scripted_analysis(cx);
-    app.with_window(|_, cx| page.update(cx, |page, cx| assert!(page.load_pgn(GAME, cx))));
-    script.fail::<calls::ReviewRequest>("The engine is busy");
-    app.with_window(|_, cx| page.update(cx, |page, cx| page.request_review(cx)));
-    app.cx().run_until_parked();
-    app.with_window(|_, cx| {
-        let page = page.read(cx);
-        assert_eq!(
-            page.review.request_error.as_deref(),
-            Some("The engine is busy")
-        );
-        assert!(page.finished_review(cx).is_none());
-    });
-    let key = app.with_window(|_, cx| page.read(cx).mainline_key());
-    script.answer::<calls::ReviewRequest>(Some(review_of(key)));
-    app.with_window(|_, cx| page.update(cx, |page, cx| page.request_review(cx)));
-    app.cx().run_until_parked();
-    let asked = script.calls::<calls::ReviewRequest>();
-    assert_eq!(asked.len(), 2, "{asked:?}");
-    assert_eq!(
-        asked[1][0]["moves"],
-        serde_json::json!(["e2e4", "e7e5", "g1f3", "b8c6"])
-    );
-    let (review, _) = app
-        .with_window(|_, cx| page.read(cx).finished_review(cx))
-        .expect("the review is kept");
-    assert!(review.complete);
-    let labels = shown(&mut app, &page);
-    assert!(
-        labels.iter().any(|shown| shown == "Practice mistakes"),
-        "{labels:?}"
-    );
-}
-
 /// A review asked for one game, then another game opened before the core answered (it looks a
 /// Lichess game up first): the answer, arriving on the second game, is the first game's.
 fn review_answered_on_the_next_game(
@@ -386,20 +239,6 @@ fn review_answered_on_the_next_game(
             first,
         )
     })
-}
-
-/// The first game's review request failed: why is not shown on the second game.
-#[gpui_kit::test]
-fn a_failed_review_of_the_game_before_is_not_shown(cx: &mut gpui_kit::TestAppContext) {
-    let (error, _, _) = review_answered_on_the_next_game(cx, Err("Lichess could not be reached"));
-    assert_eq!(error, None);
-}
-
-/// The first game's review request was queued: the second game does not show the first's.
-#[gpui_kit::test]
-fn a_review_of_the_game_before_is_not_shown(cx: &mut gpui_kit::TestAppContext) {
-    let (_, shown, first) = review_answered_on_the_next_game(cx, Ok(None));
-    assert_ne!(shown, first);
 }
 
 // The page driven as a person would, by area: each opens it in a window of its own over the

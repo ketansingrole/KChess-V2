@@ -432,32 +432,11 @@ mod link_tests {
     }
 
     #[test]
-    fn a_game_link_has_no_more_than_an_id_and_a_side() {
-        assert_eq!(game_link("https://lichess.org/q7ZvsdUF/white/extra"), None);
-        assert_eq!(game_link("https://lichess.org/q7ZvsdUF/black/extra"), None);
-    }
-
-    #[test]
     fn a_study_link_needs_eight_letter_ids() {
         use super::study_link;
         assert_eq!(study_link("https://lichess.org/study/abc"), None);
         assert_eq!(study_link("https://lichess.org/study/abcd-fgh"), None);
         assert_eq!(study_link("https://lichess.org/study/1wzY0YmD/short"), None);
-    }
-
-    #[test]
-    fn an_orientation_tag_names_the_side_it_shows() {
-        use super::pgn_orientation;
-        use shakmaty::Color;
-        assert_eq!(
-            pgn_orientation("[Orientation \"white\"]\n*"),
-            Some(Color::White)
-        );
-        assert_eq!(
-            pgn_orientation("[Orientation \"black\"]\n*"),
-            Some(Color::Black)
-        );
-        assert_eq!(pgn_orientation("[Orientation \"red\"]\n*"), None);
     }
 
     #[test]

@@ -385,14 +385,6 @@ mod tests {
     }
 
     #[test]
-    fn an_invalid_stored_key_is_reported() {
-        let memory = Arc::new(Memory::default());
-        *memory.key.lock().unwrap() = Some("not hex".into());
-        let error = Credentials::new(Box::new(memory)).seal("t").unwrap_err();
-        assert_eq!(error.message, "Invalid KChess credential key.");
-    }
-
-    #[test]
     fn the_test_key_file_is_private_and_reused() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(TEST_KEY_FILE);

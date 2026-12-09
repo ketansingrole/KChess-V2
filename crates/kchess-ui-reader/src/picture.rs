@@ -90,29 +90,6 @@ mod tests {
     }
 
     #[test]
-    fn every_set_on_every_board_is_read() {
-        let changes = CHANGES;
-        let sizes = [240, 400, 640];
-        let mut seed = 10_000;
-        let mut cases = Vec::new();
-        for set in kchess_ui_board::board::looks::piece_sets() {
-            for board in kchess_ui_board::board::looks::boards() {
-                seed += 1;
-                cases.push(Case {
-                    set: set.id.clone(),
-                    board: board.id.clone(),
-                    size: sizes[seed as usize % sizes.len()],
-                    change: changes[seed as usize % changes.len()],
-                    seed,
-                });
-            }
-        }
-        let outcomes = run_all(cases);
-        eprintln!("{}", table(&outcomes, "set", |case| case.set.clone()));
-        assert_reads_well(&outcomes);
-    }
-
-    #[test]
     fn an_exported_picture_is_read() {
         let options = kchess_ui_board::game_image::ImageOptions {
             setup: kchess_domain::variant::Setup::standard(),

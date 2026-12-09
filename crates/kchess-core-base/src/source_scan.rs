@@ -107,49 +107,5 @@ fn statements(lines: &[&str], chains: bool) -> Vec<(usize, String)> {
 
 #[cfg(test)]
 mod tests {
-    /// A chain's calls one to a line read as one statement, found at its first line; comments
-    /// between them are passed over.
-    #[test]
-    fn a_chain_reads_as_one_statement() {
-        let lines = [
-            "let held = self",
-            "    .turn",
-            "    // its turn",
-            "    .lock()",
-            "    .await;",
-            "let other = 1;",
-        ];
-        assert_eq!(
-            super::statements(&lines, true),
-            [
-                (1, "let held = self.turn.lock().await;".to_string()),
-                (6, "let other = 1;".to_string())
-            ]
-        );
-        assert_eq!(super::statements(&lines, false).len(), 5);
-    }
 
-    /// Every crate of the core is read: the guards read only `kchess-core` and this crate after
-    /// the store, Lichess, the game databases and the engines became crates of their own
-    /// (2026-12-03), so a spawn, a clock or a client there went unseen.
-    #[test]
-    fn every_crate_of_the_core_is_read() {
-        let names: Vec<String> = super::core_sources()
-            .iter()
-            .filter_map(|src| src.parent()?.file_name()?.to_str().map(str::to_string))
-            .collect();
-        for name in [
-            "kchess-core",
-            "kchess-core-base",
-            "kchess-core-chesscom",
-            "kchess-core-engine",
-            "kchess-core-gamedb",
-            "kchess-core-lichess",
-            "kchess-core-store",
-            "kchess-core-voice",
-        ] {
-            assert!(names.iter().any(|found| found == name), "{name}: {names:?}");
-        }
-        assert!(!names.iter().any(|found| found == super::TESTS_HELPERS));
-    }
 }

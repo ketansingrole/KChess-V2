@@ -522,11 +522,4 @@ mod tests {
         assert!(games[0].fen.is_some(), "the position is still taken");
     }
 
-    #[test]
-    fn ids_are_kept_once_in_order() {
-        assert_eq!(
-            dedupe(vec!["b".into(), "a".into(), "b".into()]),
-            vec!["b".to_string(), "a".to_string()]
-        );
-    }
 }

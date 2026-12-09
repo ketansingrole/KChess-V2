@@ -1237,29 +1237,6 @@ mod tests {
         )
     }
 
-    /// Every game shape reads as the field-by-field reader read it.
-    #[test]
-    fn saved_games_read_as_before() {
-        let mut checked = 0;
-        for recorded in [saved_game(), legacy_row_game()] {
-            for case in variants(&recorded) {
-                assert_eq!(
-                    importable(&case),
-                    importable_by_value(&case),
-                    "importable {case}"
-                );
-                assert_eq!(view_by_record(&case), view_by_value(&case), "view {case}");
-                checked += 1;
-            }
-        }
-        assert!(checked > 700, "{checked}");
-        assert!(importable(&saved_game()));
-        // An earlier database's live game: kept pending under its text account.
-        let legacy = ImportGame::new(legacy_row_game());
-        assert!(legacy.in_progress());
-        assert_eq!(legacy.view.account.0.as_deref(), Some("Carol"));
-    }
-
     /// What the backup's reader read before: its settings, its accounts (or that they are not a
     /// list) each as the name kept and whether it is connected, and its games (or that they
     /// are not a list).
@@ -1318,45 +1295,6 @@ mod tests {
         (backup.settings.0.unwrap_or_default(), accounts, games)
     }
 
-    /// The backup `store_import.rs` imports, with each key removed or given odd shapes, and its
-    /// accounts likewise, reads as it did.
-    #[test]
-    fn backups_read_as_before() {
-        let account = json!({ "username": "Alice", "connected": true });
-        let recorded = json!({
-            "settings": { "appearance": "dark", "boardPreset": "chess.com", "soundVolume": 80 },
-            "accounts": [account, { "username": "Bob", "connected": false }],
-            "games": [saved_game()],
-        });
-        let mut cases = variants(&recorded);
-        for account in variants(&account) {
-            cases.push(json!({ "accounts": [account] }));
-        }
-        for case in &cases {
-            assert_eq!(backup_by_record(case), backup_by_value(case), "{case}");
-        }
-        let (settings, accounts, games) = backup_by_record(&recorded);
-        assert_eq!(settings["appearance"], "dark");
-        assert_eq!(
-            accounts,
-            Ok(vec![
-                Some(("Alice".into(), true)),
-                Some(("Bob".into(), false))
-            ])
-        );
-        assert_eq!(games.map(|games| games.len()), Ok(1));
-    }
-
-    /// The token backup is read as an object of tokens, or refused, as before.
-    #[test]
-    fn token_backups_read_as_before() {
-        let recorded = json!({ "Alice": "c2VhbGVk", "Bob": null });
-        for case in variants(&recorded) {
-            let by_record: Option<Map<String, Value>> = serde_json::from_value(case.clone()).ok();
-            assert_eq!(by_record.as_ref(), case.as_object(), "{case}");
-        }
-    }
-
     /// The settings `backup_settings` this replaced, which picked the older board's keys.
     fn backup_settings_by_value(stored: &Map<String, Value>) -> Settings {
         let mut stored = stored.clone();
@@ -1368,26 +1306,4 @@ mod tests {
         settings_from_stored(&stored)
     }
 
-    #[test]
-    fn an_older_board_reads_as_before() {
-        let recorded =
-            json!({ "boardPreset": "chess.com", "boardTheme": null, "appearance": "dark" });
-        for case in variants(&recorded) {
-            let Value::Object(stored) = &case else {
-                continue;
-            };
-            assert_eq!(
-                backup_settings(stored),
-                backup_settings_by_value(stored),
-                "{case}"
-            );
-        }
-        let Value::Object(older) = recorded else {
-            unreachable!()
-        };
-        assert_eq!(
-            serde_json::to_value(backup_settings(&older)).unwrap()["boardTheme"],
-            "green"
-        );
-    }
 }

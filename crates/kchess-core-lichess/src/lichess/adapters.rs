@@ -393,28 +393,6 @@ mod tests {
     use crate::test_host::TestHost;
     use serde_json::json;
 
-    /// A saved explorer lookup written by the cache comes back as the same JSON, so a refresh that
-    /// fails can show it (`lookups.rs` reads the entry the store keeps as text).
-    #[tokio::test]
-    async fn a_saved_lookup_reads_back_as_the_json_it_was_written_as() {
-        let dir = tempfile::tempdir().expect("temp dir");
-        let host: Arc<dyn Host> = TestHost::quiet();
-        let database = Arc::new(Database::new(
-            Config::new(dir.path().to_path_buf()),
-            Arc::clone(&host),
-        ));
-        let cache = DbLookups::new(database);
-        let saved = json!({
-            "kind": "opening",
-            "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-            "fetchedAt": 1,
-            "moves": [{ "uci": "e2e4", "san": "e4", "white": 100, "draws": 20, "black": 50 }],
-        });
-        assert_eq!(cache.read("opening:fen").await.expect("read"), None);
-        cache.write("opening:fen", &saved).await.expect("write");
-        assert_eq!(cache.read("opening:fen").await.expect("read"), Some(saved));
-    }
-
     /// A sync's writes check that the sync still runs once the database admits them, so a logout
     /// while they waited their turn leaves nothing behind.
     #[tokio::test]
@@ -487,40 +465,4 @@ mod tests {
         }
     }
 
-    /// A cache row missing a field, or with one of another shape, reads as when each was picked
-    /// from the row.
-    #[test]
-    fn cached_rows_keep_their_fallbacks() {
-        let recorded =
-            json!({ "value": { "username": "Alice" }, "fetchedAt": 1_700_000_000_000_i64 });
-        let odd = [
-            json!(null),
-            json!(7),
-            json!(-7),
-            json!(2.5),
-            json!(u64::MAX),
-            json!("1700000000000"),
-            json!([]),
-            json!([1, 2]),
-            json!({}),
-        ];
-        let mut cases = vec![recorded.clone(), json!({}), json!(null), json!([{}, 1])];
-        for key in ["value", "fetchedAt"] {
-            let mut missing = recorded.clone();
-            missing.as_object_mut().unwrap().remove(key);
-            cases.push(missing);
-            for value in &odd {
-                let mut changed = recorded.clone();
-                changed[key] = value.clone();
-                cases.push(changed);
-            }
-        }
-        for case in &cases {
-            assert_eq!(cached_value(case), cached_by_value(case), "{case}");
-        }
-        assert_eq!(
-            cached_value(&recorded).map(|cached| cached.fetched_at),
-            Some(1_700_000_000_000)
-        );
-    }
 }

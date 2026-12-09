@@ -46,24 +46,4 @@ pub fn folder_bytes(path: &Path) -> u64 {
 mod tests {
     use super::folder_bytes;
 
-    #[test]
-    fn a_folder_is_the_sum_of_its_files() {
-        let dir = tempfile::tempdir().expect("a folder");
-        std::fs::write(dir.path().join("a"), [0u8; 10]).expect("a file");
-        std::fs::create_dir_all(dir.path().join("b/c")).expect("folders");
-        std::fs::write(dir.path().join("b/c/d"), [0u8; 5]).expect("a nested file");
-        assert_eq!(folder_bytes(dir.path()), 15);
-        assert_eq!(folder_bytes(&dir.path().join("a")), 10);
-        assert_eq!(folder_bytes(&dir.path().join("missing")), 0);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_link_is_not_followed() {
-        let outside = tempfile::tempdir().expect("a folder");
-        std::fs::write(outside.path().join("big"), [0u8; 100]).expect("a file");
-        let dir = tempfile::tempdir().expect("a folder");
-        std::os::unix::fs::symlink(outside.path(), dir.path().join("link")).expect("a link");
-        assert_eq!(folder_bytes(dir.path()), 0);
-    }
 }

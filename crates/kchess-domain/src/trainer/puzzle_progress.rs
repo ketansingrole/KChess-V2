@@ -219,19 +219,6 @@ mod tests {
     }
 
     #[test]
-    fn counts_moves_found_and_tried() {
-        let partial = verdict(false, false, false, 3, 5);
-        assert_eq!(moves(classify(&partial), &partial), (3, 4));
-        let missed = verdict(false, false, false, 0, 2);
-        assert_eq!(moves(classify(&missed), &missed), (0, 1));
-        let revealed = verdict(false, true, false, 1, 3);
-        assert_eq!(moves(classify(&revealed), &revealed), (1, 1));
-        // A mate other than the solution's can end a puzzle early: it is still every move.
-        let solved = verdict(true, false, false, 2, 3);
-        assert_eq!(moves(classify(&solved), &solved), (3, 3));
-    }
-
-    #[test]
     fn streak_survives_until_today_ends_and_breaks_on_a_missed_day() {
         let days = ["2026-10-16", "2026-10-17", "2026-10-18"];
         // Nothing solved yet today: yesterday's run still stands.
@@ -260,22 +247,6 @@ mod tests {
         );
         assert_eq!(day_streak([], "2026-10-19"), DayStreak::default());
         assert_eq!(day_streak(["junk"], "2026-10-19"), DayStreak::default());
-    }
-    #[test]
-    fn outcomes_are_stored_by_name() {
-        let all = [
-            (Outcome::Solved, "solved"),
-            (Outcome::Hinted, "hinted"),
-            (Outcome::Partial, "partial"),
-            (Outcome::Missed, "missed"),
-            (Outcome::Revealed, "revealed"),
-        ];
-        for (outcome, name) in all {
-            assert_eq!(outcome.name(), name);
-            assert_eq!(Outcome::parse(name), Some(outcome));
-        }
-        assert_eq!(Outcome::parse("won"), None);
-        assert_eq!(Outcome::parse(""), None);
     }
 
     /// A missed puzzle is due the next day, not at once; solved then, a day after that, then

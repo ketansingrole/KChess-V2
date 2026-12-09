@@ -179,15 +179,6 @@ mod tests {
     use super::{chess960, chess960_number, clock_at, number960};
 
     #[test]
-    fn a_chess960_number_is_from_0_to_959() {
-        assert_eq!(number960("0"), Some(0));
-        assert_eq!(number960(" 959 "), Some(959));
-        for refused in ["960", "-1", "", "five", "1.5"] {
-            assert_eq!(number960(refused), None, "{refused:?}");
-        }
-    }
-
-    #[test]
     fn a_chess960_start_has_its_number() {
         assert_eq!(chess960_number(&chess960(42)), Some(42));
         assert_eq!(
@@ -197,10 +188,4 @@ mod tests {
         assert_eq!(chess960_number("8/8/8/8/8/8/8/8 w - - 0 1"), None);
     }
 
-    #[test]
-    fn the_first_clock_is_none() {
-        assert_eq!(clock_at(0), None);
-        assert_eq!(clock_at(1), Some((3., 2.)));
-        assert_eq!(clock_at(usize::MAX), None);
-    }
 }

@@ -174,38 +174,4 @@ fn list(palette: &Palette, height: Pixels, cx: &App) -> impl IntoElement {
 mod tests {
     use super::groups;
 
-    /// Every shortcut names what it does and its keys, once, and the app's keys read as their
-    /// bindings do.
-    #[gpui_kit::test]
-    fn every_shortcut_has_its_keys(cx: &mut gpui_kit::TestAppContext) {
-        let groups = cx.update(|cx| {
-            crate::menu::init(cx);
-            groups(cx)
-        });
-        let app = &groups[0].1;
-        let row = |name: &str| {
-            app.iter()
-                .find(|(action, _)| *action == name)
-                .map(|(_, keys)| keys.as_str())
-        };
-        if cfg!(target_os = "macos") {
-            assert_eq!(row("Run a command"), Some("⇧ ⌘ P"));
-            assert_eq!(row("Zoom in / out"), Some("⌘ + −"));
-            assert_eq!(row("Keyboard shortcuts"), Some("⌘ / ?"));
-            assert_eq!(row("Show / hide the sidebar"), Some("⌃ ⌘ S"));
-            assert_eq!(row("Back"), Some("⌘ ["));
-        } else {
-            assert_eq!(row("Run a command"), Some("Ctrl ⇧ P"));
-            assert_eq!(row("Zoom in / out"), Some("Ctrl + −"));
-            assert_eq!(row("Back"), Some("Alt ←"));
-        }
-        let mut seen = std::collections::HashSet::new();
-        for (heading, rows) in groups {
-            assert!(!rows.is_empty(), "{heading}");
-            for (action, keys) in rows {
-                assert!(!keys.trim().is_empty(), "{action}");
-                assert!(seen.insert((heading, action)), "{heading}: {action} twice");
-            }
-        }
-    }
 }

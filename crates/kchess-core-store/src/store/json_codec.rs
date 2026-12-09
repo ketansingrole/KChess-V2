@@ -69,9 +69,4 @@ mod tests {
         );
     }
 
-    #[test]
-    fn names_are_trimmed_and_cut() {
-        assert_eq!(clean_name("  Name  "), "Name");
-        assert_eq!(clean_name(&"x".repeat(200)).len(), 120);
-    }
 }

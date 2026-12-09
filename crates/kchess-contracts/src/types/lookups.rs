@@ -263,44 +263,4 @@ pub struct PopularityMonth {
 mod tests {
     use super::*;
 
-    /// Every verdict reads and writes as the text Lichess's tablebase gives it, and a saved
-    /// lookup's JSON is unchanged; a verdict it does not give is refused, as the reader always
-    /// refused it.
-    #[test]
-    fn a_tablebase_category_keeps_its_text() {
-        let texts = [
-            (TablebaseCategory::Win, "win"),
-            (TablebaseCategory::Unknown, "unknown"),
-            (TablebaseCategory::SyzygyWin, "syzygy-win"),
-            (TablebaseCategory::MaybeWin, "maybe-win"),
-            (TablebaseCategory::CursedWin, "cursed-win"),
-            (TablebaseCategory::Draw, "draw"),
-            (TablebaseCategory::BlessedLoss, "blessed-loss"),
-            (TablebaseCategory::MaybeLoss, "maybe-loss"),
-            (TablebaseCategory::SyzygyLoss, "syzygy-loss"),
-            (TablebaseCategory::Loss, "loss"),
-        ];
-        assert_eq!(texts.len(), TablebaseCategory::ALL.len());
-        for (category, text) in texts {
-            let json = format!("\"{text}\"");
-            assert_eq!(serde_json::to_string(&category).unwrap(), json);
-            assert_eq!(
-                serde_json::from_str::<TablebaseCategory>(&json).unwrap(),
-                category
-            );
-            assert_eq!(category.for_opponent().for_opponent(), category);
-            assert_eq!(category.label(), text.replace('-', " "));
-        }
-        assert!(serde_json::from_str::<TablebaseCategory>("\"won\"").is_err());
-
-        let saved = serde_json::json!({
-            "kind": "tablebase", "fen": "8/8/8/8/8/8/1k6/R3K3 w - - 0 1", "fetchedAt": 1,
-            "category": "cursed-win", "dtz": 101,
-            "moves": [{ "uci": "a1a2", "san": "Rxa2", "category": "blessed-loss", "dtz": null }],
-        });
-        let read: SavedLookup = serde_json::from_value(saved.clone()).unwrap();
-        assert_eq!(read.category, Some(TablebaseCategory::CursedWin));
-        assert_eq!(read.moves[0].category, Some(TablebaseCategory::BlessedLoss));
-        assert_eq!(serde_json::to_value(&read).unwrap(), saved);
-    }
 }

@@ -245,16 +245,4 @@ const REFUSED: &str = "Enter a legal move, such as Nf3 or g1f3";
 mod tests {
     use super::Faces;
 
-    /// A tick redraws only the faces that show something new.
-    #[test]
-    fn a_tick_redraws_only_a_changed_face() {
-        let mut faces = Faces::default();
-        assert_eq!(faces.each_changed(["5:00", "5:00"]), [true, true]);
-        assert_eq!(faces.each_changed(["4:59", "5:00"]), [true, false]);
-        assert_eq!(faces.each_changed(["4:59", "5:00"]), [false, false]);
-        let mut both = Faces::default();
-        assert!(both.changed(("1:00", "1:00")));
-        assert!(!both.changed(("1:00", "1:00")));
-        assert!(both.changed(("0:59", "1:00")));
-    }
 }

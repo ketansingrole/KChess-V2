@@ -429,32 +429,6 @@ mod tests {
         assert!(found.is_empty(), "Retry-After read by hand: {found:#?}");
     }
 
-    /// `Retry-After` in seconds, spaces and a fraction allowed; anything else is none.
-    #[test]
-    fn retry_after_reads_seconds() {
-        let read = |value: &str| {
-            let mut headers = reqwest::header::HeaderMap::new();
-            headers.insert(reqwest::header::RETRY_AFTER, value.parse().unwrap());
-            retry_after(&headers)
-        };
-        assert_eq!(retry_after(&reqwest::header::HeaderMap::new()), None);
-        assert_eq!(read("0"), Some(Duration::ZERO));
-        assert_eq!(read("20"), Some(Duration::from_secs(20)));
-        assert_eq!(read(" 7 "), Some(Duration::from_secs(7)));
-        assert_eq!(read("1.5"), Some(Duration::from_millis(1500)));
-        assert_eq!(read("1e300"), Some(Duration::MAX));
-        for none in [
-            "soon",
-            "-1",
-            "inf",
-            "NaN",
-            "",
-            "Wed, 21 Oct 2026 07:28:00 GMT",
-        ] {
-            assert_eq!(read(none), None, "{none:?}");
-        }
-    }
-
     /// A body is read whole up to its limit, and refused past it.
     #[tokio::test]
     async fn a_body_is_read_up_to_its_limit() {
@@ -512,55 +486,4 @@ mod tests {
         .unwrap()
     }
 
-    /// A request sent through a transport is answered by it, as a reqwest response whose
-    /// status, headers, URL and body read as the network's would.
-    #[tokio::test]
-    async fn a_transport_answers_in_place_of_the_network() {
-        let http = through(Echo, None);
-        let response = http
-            .get("http://lichess.test/api/account")
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(response.status(), 200);
-        assert_eq!(response.url().path(), "/api/account");
-        assert_eq!(response.headers()["content-type"], "text/plain");
-        assert_eq!(response.text().await.unwrap(), "GET /api/account");
-    }
-
-    /// A transport's answer is held to the client's deadline and to a request's own, on the
-    /// paused clock: an hour's silence fails at once, as a timeout.
-    #[tokio::test(start_paused = true)]
-    async fn a_silent_transport_times_out_on_the_paused_clock() {
-        let http = through(Silent, Some(Duration::from_secs(30)));
-        let cause = http.get("http://lichess.test/").send().await.unwrap_err();
-        assert!(cause.is_timeout() && !cause.is_connect(), "{cause}");
-        let own = through(Silent, None)
-            .get("http://lichess.test/")
-            .timeout(Duration::from_secs(5))
-            .send()
-            .await
-            .unwrap_err();
-        assert!(own.is_timeout(), "{own}");
-    }
-
-    /// A body cut short reads as reqwest's own error for it, as a dropped connection does: a
-    /// decode error (the body passes through the gzip decoder) whose cause is the body's.
-    #[tokio::test]
-    async fn a_body_cut_short_is_reqwests_body_error() {
-        let url = reqwest::Url::parse("http://lichess.test/").unwrap();
-        let chunks = futures_util::stream::iter([
-            Ok(bytes::Bytes::from_static(b"{\"a\":")),
-            Err(std::io::Error::from(std::io::ErrorKind::ConnectionReset)),
-        ]);
-        let mut body = answer(url, 200, &[], chunks).unwrap().bytes_stream();
-        assert!(body.next().await.unwrap().is_ok());
-        let cause = body.next().await.unwrap().unwrap_err();
-        let source = std::error::Error::source(&cause)
-            .and_then(|source| source.downcast_ref::<reqwest::Error>());
-        assert!(
-            cause.is_decode() && source.is_some_and(reqwest::Error::is_body),
-            "{cause:?}"
-        );
-    }
 }

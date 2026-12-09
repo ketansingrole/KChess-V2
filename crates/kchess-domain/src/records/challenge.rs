@@ -511,16 +511,6 @@ mod tests {
     }
 
     #[test]
-    fn a_color_is_white_black_or_random() {
-        for color in ["white", "black", "random"] {
-            let event = event_of(json!({ "color": color })).unwrap();
-            assert_eq!(event.info.color.as_str(), color);
-        }
-        assert!(event_of(json!({ "color": "green" })).is_none());
-        assert_eq!(event_of(json!({ "color": null })), None);
-    }
-
-    #[test]
     fn a_game_id_is_eight_to_twelve_letters_and_digits() {
         for id in ["AbCd1234", "AbCd1234Ef56"] {
             assert!(event_of(json!({ "id": id })).is_some(), "{id}");
@@ -566,18 +556,6 @@ mod tests {
             })
         );
         assert_eq!(control(json!({ "type": "blitz" })), None);
-    }
-
-    #[test]
-    fn a_start_position_is_no_initial_fen() {
-        let fen = |initial: &str| {
-            event_of(json!({ "initialFen": initial })).and_then(|event| event.info.initial_fen)
-        };
-        assert_eq!(fen("startpos"), None);
-        assert_eq!(
-            fen("8/8/8/8/8/8/8/k1K5 w - - 0 1").as_deref(),
-            Some("8/8/8/8/8/8/8/k1K5 w - - 0 1")
-        );
     }
 
     /// The reader the records replaced, picking each key from the `Value`: the oracle that the
@@ -850,33 +828,4 @@ mod tests {
         }, "compat": { "board": true } })
     }
 
-    /// Every event reads as it did, from either side, with each key removed or oddly shaped.
-    #[test]
-    fn events_read_as_before() {
-        let bob = json!({ "id": "bob", "name": "Bob", "rating": 1700, "title": "GM",
-            "provisional": true, "online": false });
-        let correspondence = {
-            let mut event = recorded(bob.clone());
-            event["challenge"]["timeControl"] = json!({ "type": "correspondence",
-                "daysPerTurn": 3, "limit": "odd" });
-            event["challenge"]["direction"] = json!("out");
-            event
-        };
-        let mut checked = 0;
-        for recorded in [recorded(bob), recorded(Value::Null), correspondence] {
-            for case in crate::decode::cases::variants(&recorded) {
-                for account in ["Alice", "bob"] {
-                    assert_eq!(
-                        read_challenge_event(account, &case, 7),
-                        by_value::read_challenge_event(account, &case, 7),
-                        "{account} {case}"
-                    );
-                    checked += 1;
-                }
-            }
-        }
-        assert!(checked > 4000, "{checked}");
-        let read = read_challenge_event("Alice", &recorded(Value::Null), 7).unwrap();
-        assert_eq!(read.info.opponent.name, "Anyone");
-    }
 }

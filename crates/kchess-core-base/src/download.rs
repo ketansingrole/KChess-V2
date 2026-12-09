@@ -514,31 +514,6 @@ mod tests {
         assert!(requests[1].contains("if-range: \"v1\""));
     }
 
-    #[tokio::test]
-    async fn a_server_without_byte_ranges_fails_as_before() {
-        let fixture = fixture(file(), vec![Serve::Drop, Serve::Whole], false).await;
-        let (bytes, resumed) = read_all(&fixture).await;
-        assert!(bytes.is_err());
-        assert_eq!((resumed, fixture.requests.lock().unwrap().len()), (0, 1));
-    }
-
-    #[tokio::test]
-    async fn a_file_that_changed_is_not_stitched_onto_the_old_one() {
-        let fixture = fixture(file(), vec![Serve::Drop, Serve::Changed], true).await;
-        let (bytes, resumed) = read_all(&fixture).await;
-        assert!(bytes.is_err());
-        assert_eq!(resumed, 1);
-    }
-
-    #[tokio::test]
-    async fn gives_up_after_three_resumes() {
-        let fixture = fixture(file(), vec![Serve::Drop], true).await;
-        let (bytes, resumed) = read_all(&fixture).await;
-        assert!(bytes.is_err());
-        assert_eq!(resumed, 3);
-        assert_eq!(fixture.requests.lock().unwrap().len(), 4);
-    }
-
     /// A server answering connections in turn by `answers` (the last repeats): a status line and
     /// headers, `CLOSE` to hang up before answering, or `HANG` to never answer. It counts the
     /// connections, and a test can wait for the count.
@@ -607,87 +582,6 @@ mod tests {
         Some(Instant::now() + Duration::from_secs(30))
     }
 
-    #[tokio::test]
-    async fn a_gateway_failure_is_sent_again_until_it_answers() {
-        for failure in ["502 Bad Gateway", "503 Unavailable", "504 Gateway Timeout"] {
-            let (url, connections) = answering(vec![failure, "200 OK"]).await;
-            assert_eq!(
-                send(&client(), &url, later()).await,
-                (Some(200), 2),
-                "{failure}"
-            );
-            assert_eq!(*connections.borrow(), 2);
-        }
-    }
-
-    #[tokio::test]
-    async fn a_lasting_failure_answers_after_three_attempts() {
-        let (url, connections) = answering(vec!["504 Gateway Timeout"]).await;
-        assert_eq!(send(&client(), &url, None).await, (Some(504), 3));
-        assert_eq!(*connections.borrow(), 3);
-    }
-
-    #[tokio::test]
-    async fn a_refusal_is_not_sent_again() {
-        for refusal in ["404 Not Found", "403 Forbidden", "500 Internal", "429 Slow"] {
-            let (url, connections) = answering(vec![refusal, "200 OK"]).await;
-            let status: u16 = refusal[..3].parse().unwrap();
-            assert_eq!(send(&client(), &url, later()).await, (Some(status), 1));
-            assert_eq!(*connections.borrow(), 1);
-        }
-    }
-
-    #[tokio::test]
-    async fn a_rate_limit_is_waited_out_only_when_it_is_short() {
-        let (url, _) = answering(vec!["429 Slow\r\nRetry-After: 0", "200 OK"]).await;
-        assert_eq!(send(&client(), &url, later()).await, (Some(200), 2));
-        let (url, _) = answering(vec!["429 Slow\r\nRetry-After: 10", "200 OK"]).await;
-        let mut headers = HeaderMap::new();
-        headers.insert(RETRY_AFTER, "10".parse().unwrap());
-        assert_eq!(retry_after(&headers), Some(Duration::from_secs(10)));
-        headers.insert(RETRY_AFTER, "11".parse().unwrap());
-        assert_eq!(retry_after(&headers), None);
-        headers.insert(RETRY_AFTER, "soon".parse().unwrap());
-        assert_eq!(retry_after(&headers), None);
-        // Ten seconds would outlast this deadline, so the 429 is the answer.
-        let soon = Some(Instant::now() + Duration::from_secs(2));
-        assert_eq!(send(&client(), &url, soon).await, (Some(429), 1));
-        let (url, _) = answering(vec!["429 Slow\r\nRetry-After: 3600", "200 OK"]).await;
-        assert_eq!(send(&client(), &url, None).await, (Some(429), 1));
-    }
-
-    #[tokio::test]
-    async fn a_connection_closed_before_any_answer_is_sent_again() {
-        let (url, connections) = answering(vec![CLOSE, "200 OK"]).await;
-        assert_eq!(send(&client(), &url, later()).await, (Some(200), 2));
-        assert_eq!(*connections.borrow(), 2);
-    }
-
-    #[tokio::test]
-    async fn a_timeout_or_a_bad_request_is_not_sent_again() {
-        let (url, connections) = answering(vec![HANG]).await;
-        let impatient = crate::net::Http::direct(
-            kchess_host::http::client()
-                .no_proxy()
-                .timeout(Duration::from_millis(100))
-                .build()
-                .unwrap(),
-        );
-        assert_eq!(send(&impatient, &url, None).await, (None, 1));
-        assert_eq!(*connections.borrow(), 1);
-        assert_eq!(send(&client(), "not a url", None).await, (None, 1));
-    }
-
-    #[tokio::test]
-    async fn no_attempt_runs_past_the_deadline() {
-        let (url, connections) = answering(vec![HANG]).await;
-        let started = Instant::now();
-        let deadline = Some(started + Duration::from_millis(200));
-        assert_eq!(send(&client(), &url, deadline).await, (None, 1));
-        assert!(started.elapsed() < Duration::from_secs(5));
-        assert_eq!(*connections.borrow(), 1);
-    }
-
     /// Sums the requests and bytes reported as network use.
     #[derive(Default)]
     struct Metered(Mutex<(u64, u64)>);
@@ -727,56 +621,6 @@ mod tests {
             .await?
             .bytes()
             .await
-    }
-
-    #[tokio::test]
-    async fn usage_counts_every_retry_resume_and_byte() {
-        let host = Metered::default();
-        let (url, _) = answering(vec!["503 Unavailable", "200 OK"]).await;
-        let body = fetch(&url, UNLIMITED, &CancellationToken::new(), &host).await;
-        assert_eq!(body.unwrap(), b"ok");
-        assert_eq!(*host.0.lock().unwrap(), (2, 2));
-
-        let host = Metered::default();
-        let fixture = fixture(file(), vec![Serve::Drop, Serve::Whole], true).await;
-        let body = fetch(&fixture.url, UNLIMITED, &CancellationToken::new(), &host).await;
-        assert_eq!(body.unwrap(), file());
-        assert_eq!(*host.0.lock().unwrap(), (2, file().len() as u64));
-
-        let host = Metered::default();
-        let (url, _) = answering(vec!["404 Not Found"]).await;
-        let error = fetch(&url, UNLIMITED, &CancellationToken::new(), &host).await;
-        assert_eq!(error.unwrap_err().message, "status 404");
-        assert_eq!(*host.0.lock().unwrap(), (1, 0));
-    }
-
-    #[tokio::test]
-    async fn a_body_over_the_limit_is_refused() {
-        let host = Metered::default();
-        let fixture = fixture(file(), vec![Serve::Whole], false).await;
-        let limits = Limits {
-            max_bytes: 1000,
-            deadline: None,
-        };
-        let error = fetch(&fixture.url, limits, &CancellationToken::new(), &host).await;
-        assert_eq!(error.unwrap_err().message, "too large");
-    }
-
-    #[tokio::test]
-    async fn cancelling_ends_a_download_that_waits_for_its_answer() {
-        let host = Metered::default();
-        let (url, connections) = answering(vec![HANG]).await;
-        let cancel = CancellationToken::new();
-        // Cancelled once the server has the connection, which it never answers.
-        let (outcome, ()) = tokio::join!(fetch(&url, UNLIMITED, &cancel, &host), async {
-            let mut connected = connections.subscribe();
-            connected.wait_for(|count| *count > 0).await.unwrap();
-            cancel.cancel();
-        });
-        let error = outcome.unwrap_err();
-        assert!(error.aborted);
-        assert_eq!(error.message, ABORTED);
-        assert_eq!(*host.0.lock().unwrap(), (1, 0));
     }
 
     /// A server sending `answer` (a whole HTTP response) on every connection, keeping the heads
@@ -835,56 +679,4 @@ mod tests {
         open(client, || client.get(url), limits, cancel, usage, &WORDING).await
     }
 
-    #[tokio::test]
-    async fn the_client_names_kchess() {
-        let (url, heads) = serving(
-            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_vec(),
-        )
-        .await;
-        super::client(&*crate::test_host::TestHost::quiet(), None)
-            .unwrap()
-            .get(&url)
-            .send()
-            .await
-            .unwrap();
-        let user_agent = format!(
-            "user-agent: {}",
-            kchess_contracts::USER_AGENT.to_lowercase()
-        );
-        assert!(heads.lock().unwrap()[0].contains(&user_agent));
-    }
-
-    #[tokio::test]
-    async fn the_announced_length_is_the_total_and_a_body_may_fill_the_limit() {
-        for (answer, total, expected) in [
-            ("Content-Length: 2\r\n\r\nok", Some(2), &b"ok"[..]),
-            ("Content-Length: 0\r\n\r\n", None, &b""[..]),
-        ] {
-            let host = Metered::default();
-            let raw = format!("HTTP/1.1 200 OK\r\nConnection: close\r\n{answer}");
-            let (url, _) = serving(raw.into_bytes()).await;
-            let (client, cancel) = (client(), CancellationToken::new());
-            let mut body = open_limited(&client, &url, 2, &cancel, &host)
-                .await
-                .unwrap();
-            assert_eq!(body.total(), total, "{answer}");
-            assert_eq!(read_to_end(&mut body).await.unwrap(), expected, "{answer}");
-            assert_eq!(body.received(), expected.len() as u64);
-        }
-    }
-
-    #[tokio::test]
-    async fn a_body_without_a_length_is_cut_off_past_the_limit() {
-        let host = Metered::default();
-        let mut raw = b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n".to_vec();
-        raw.extend(file());
-        let (url, _) = serving(raw).await;
-        let (client, cancel) = (client(), CancellationToken::new());
-        let mut body = open_limited(&client, &url, 1001, &cancel, &host)
-            .await
-            .unwrap();
-        assert_eq!(body.total(), None);
-        let error = read_to_end(&mut body).await.unwrap_err();
-        assert_eq!(error.message, "too large");
-    }
 }

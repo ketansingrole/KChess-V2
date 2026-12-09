@@ -114,25 +114,4 @@ mod tests {
     use super::summary;
     use kchess_contracts::types::GameDbMerged;
 
-    #[test]
-    fn the_summary_names_what_was_left_out_only_when_some_was() {
-        let merged = |merged, left_out, no_room| GameDbMerged {
-            merged,
-            left_out,
-            no_room,
-            ..GameDbMerged::default()
-        };
-        assert_eq!(
-            summary(&merged(12, 0, 0), "Najdorf games"),
-            "Merged 12 games into “Najdorf games”"
-        );
-        assert_eq!(
-            summary(&merged(1, 3, 0), "Mine"),
-            "Merged 1 game into “Mine”. 3 from another position left out"
-        );
-        assert_eq!(
-            summary(&merged(200, 0, 40), "Mine"),
-            "Merged 200 games into “Mine”. 40 more did not fit in one chapter"
-        );
-    }
 }

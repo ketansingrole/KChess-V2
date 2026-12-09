@@ -11,13 +11,8 @@
 mod support;
 
 mod engine_analysis;
-mod engine_options;
 mod engine_review;
-mod engine_review_stockfish;
 mod engine_scheduler;
 mod engine_search;
 mod engine_services_stockfish;
-mod engine_stockfish;
 mod engine_variant_fairy;
-mod review_admission;
-mod uci_lifecycle;

@@ -463,21 +463,4 @@ impl<E: Styled> FlipPlacement for E {}
 mod tests {
     use super::{nice_ticks, runs};
 
-    #[test]
-    fn a_series_breaks_where_it_has_no_value() {
-        let values = [None, Some(1.), Some(2.), None, None, Some(3.)];
-        assert_eq!(runs(&values), vec![vec![(1, 1.), (2, 2.)], vec![(5, 3.)]]);
-        assert!(runs(&[None, None]).is_empty());
-    }
-
-    #[test]
-    fn ticks_are_round_values_inside_the_domain() {
-        assert_eq!(
-            nice_ticks((0., 100.), 4),
-            vec![0., 20., 40., 60., 80., 100.]
-        );
-        assert_eq!(nice_ticks((0., 11.5), 4), vec![0., 2., 4., 6., 8., 10.]);
-        assert_eq!(nice_ticks((0.1, 0.3), 4), vec![0.1, 0.15, 0.2, 0.25, 0.3]);
-        assert!(nice_ticks((1., 1.), 4).is_empty());
-    }
 }

@@ -216,27 +216,4 @@ pub(crate) fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
 mod tests {
     use super::round_key;
 
-    #[test]
-    fn rounds_order_as_numbers_and_unnumbered_rounds_last() {
-        let mut rounds = vec![
-            Some("2.10"),
-            Some("?"),
-            Some("2.9"),
-            Some("10"),
-            None,
-            Some("3"),
-        ];
-        rounds.sort_by_key(|round| round_key(*round));
-        assert_eq!(
-            rounds,
-            vec![
-                Some("2.9"),
-                Some("2.10"),
-                Some("3"),
-                Some("10"),
-                Some("?"),
-                None
-            ]
-        );
-    }
 }

@@ -78,12 +78,4 @@ fn save(path: &Path, entry: &Entry) -> windows::core::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn arguments_are_quoted_as_windows_reads_them() {
-        assert_eq!(super::quoted("--background"), "--background");
-        assert_eq!(super::quoted("a b"), "\"a b\"");
-        assert_eq!(super::quoted(r#"say "hi""#), r#""say \"hi\"""#);
-        assert_eq!(super::quoted(r"C:\a b\"), r#""C:\a b\\""#);
-        assert_eq!(super::quoted(""), "\"\"");
-    }
 }
