@@ -33,7 +33,7 @@ fn diagnostics_note(settings: &mut Settings) -> Option<String> {
     settings
         .app
         .cx()
-        .update(|cx| page.read(cx).diagnostics_note.clone())
+        .update(|cx| page.read(cx).exports.diagnostics_note.clone())
         .map(|note| note.to_string())
 }
 
@@ -216,7 +216,7 @@ fn settings_are_backed_up_and_restored_from_files_chosen(cx: &mut gpui_kit::Test
     settings.drawn(|_, _| ());
     let note = settings.app.cx().update({
         let page = settings.page.clone();
-        move |cx| page.read(cx).backup_note.clone()
+        move |cx| page.read(cx).exports.backup_note.clone()
     });
     assert_eq!(
         note.as_deref(),

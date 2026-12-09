@@ -321,10 +321,7 @@ pub struct SettingsPage {
     leftovers_error: Option<SharedString>,
     /// Storage: what clearing the scores and exporting diagnostics said.
     runs_note: Option<SharedString>,
-    diagnostics_note: Option<SharedString>,
-    backup_note: Option<SharedString>,
-    backup_task: Option<Task<()>>,
-    exporting: bool,
+    exports: data::Exports,
     voice_history: Option<Entity<voice_history::VoiceHistory>>,
     /// The offline speech model, and whether this page is downloading it.
     voice_model: Option<kchess_contracts::voice::Status>,
@@ -663,10 +660,7 @@ impl SettingsPage {
             leftovers_busy: false,
             leftovers_error: None,
             runs_note: None,
-            diagnostics_note: None,
-            backup_note: None,
-            backup_task: None,
-            exporting: false,
+            exports: data::Exports::default(),
             voice_history: None,
             voice_model: None,
             voice_model_error: None,

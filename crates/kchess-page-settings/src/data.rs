@@ -251,8 +251,8 @@ impl SettingsPage {
 
     /// The redacted logs and this build's facts, saved where the player chooses (`Diagnostics`).
     fn export_diagnostics(&mut self, cx: &mut Context<Self>) {
-        self.exporting = true;
-        self.diagnostics_note = None;
+        self.exports.exporting = true;
+        self.exports.diagnostics_note = None;
         let report = Diagnostics {
             generated_at: crate::dates::rfc3339_millis(jiff::Timestamp::now()),
             session_id: crate::log::session_id(),
@@ -272,8 +272,8 @@ impl SettingsPage {
         cx.spawn(async move |this, cx| {
             let saved = saving.await;
             this.update(cx, |this, cx| {
-                this.exporting = false;
-                this.diagnostics_note = match saved {
+                this.exports.exporting = false;
+                this.exports.diagnostics_note = match saved {
                     Some(Ok(_)) => Some("Diagnostics exported".into()),
                     Some(Err(cause)) => {
                         crate::log::write(
@@ -297,7 +297,7 @@ impl SettingsPage {
         let name = format!("kchess-settings-{}.json", crate::dates::today("%Y-%m-%d"));
         let chosen = crate::export::choose_new_path(&name, cx);
         let flushed = kchess_ui_app::settings::flush(cx);
-        self.backup_task = Some(cx.spawn_in(window, async move |this, cx| {
+        self.exports.backup_task = Some(cx.spawn_in(window, async move |this, cx| {
             let path = match chosen.await {
                 Some(Ok(path)) => path,
                 Some(Err(cause)) => {
@@ -323,7 +323,7 @@ impl SettingsPage {
                 .map_err(|cause| crate::loading::failure("settings", &cause));
             this.update_in(cx, |this, window, cx| match outcome {
                 Ok(path) => {
-                    this.backup_note = None;
+                    this.exports.backup_note = None;
                     window.push_notification(
                         crate::export::saved_notice("Settings backed up", path),
                         cx,
@@ -337,7 +337,7 @@ impl SettingsPage {
     }
 
     fn backed_up(&mut self, outcome: Result<(), String>, cx: &mut Context<Self>) {
-        self.backup_note = outcome.err().map(SharedString::from);
+        self.exports.backup_note = outcome.err().map(SharedString::from);
         cx.notify();
     }
 
@@ -348,7 +348,7 @@ impl SettingsPage {
             multiple: false,
             prompt: Some("Restore".into()),
         });
-        self.backup_task = Some(cx.spawn_in(window, async move |this, cx| {
+        self.exports.backup_task = Some(cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = chosen.await else {
                 return;
             };
@@ -368,7 +368,7 @@ impl SettingsPage {
             let outcome = import.await;
             this.update_in(cx, |this, window, cx| match outcome {
                 Ok(_) => {
-                    this.backup_note = None;
+                    this.exports.backup_note = None;
                     let handle = cx
                         .global::<kchess_ui_app::settings::SettingsHandle>()
                         .0
@@ -465,7 +465,7 @@ impl SettingsPage {
             )
             .row(
                 "Settings backup",
-                self.backup_note.clone(),
+                self.exports.backup_note.clone(),
                 h_flex()
                     .gap(px(8.))
                     .child(
@@ -495,7 +495,7 @@ impl SettingsPage {
             )
             .row(
                 "Diagnostics",
-                Some(self.diagnostics_note.clone().unwrap_or_else(|| {
+                Some(self.exports.diagnostics_note.clone().unwrap_or_else(|| {
                     "Exports logs without tokens, games or account databases".into()
                 })),
                 h_flex().child(
@@ -503,7 +503,7 @@ impl SettingsPage {
                         .outline()
                         .icon(icon("download"))
                         .label("Export diagnostics")
-                        .loading(self.exporting)
+                        .loading(self.exports.exporting)
                         .on_click(cx.listener(|this, _, _, cx| this.export_diagnostics(cx))),
                 ),
                 None,
@@ -511,6 +511,14 @@ impl SettingsPage {
             )
             .card(palette)
     }
+}
+
+#[derive(Default)]
+pub(crate) struct Exports {
+    pub(crate) diagnostics_note: Option<SharedString>,
+    pub(crate) backup_note: Option<SharedString>,
+    backup_task: Option<Task<()>>,
+    exporting: bool,
 }
 
 /// The diagnostics file: this build's facts and the redacted logs.
