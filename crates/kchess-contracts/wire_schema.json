@@ -19429,6 +19429,25 @@
           "properties": {
             "key": {
               "type": "string",
+              "const": "kchess:settings-section"
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "key",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
               "const": "kchess:puzzle-history-unsolved"
             },
             "value": {
@@ -20398,6 +20417,12 @@
           ]
         },
         "kchess:history-filter": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kchess:settings-section": {
           "type": [
             "string",
             "null"
@@ -23440,6 +23465,12 @@
             ]
           },
           "kchess:history-filter": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kchess:settings-section": {
             "type": [
               "string",
               "null"

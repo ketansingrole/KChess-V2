@@ -177,6 +177,8 @@ view_preferences! {
     /// Your games' tab (`Computer`, `Lichess`…) and its filter (`Win`…), by name.
     history_source HistorySource: String = "kchess:history-source";
     history_filter HistoryFilter: String = "kchess:history-filter";
+    /// Settings' category last shown, by its label (`Sound`).
+    settings_section SettingsSection: String = "kchess:settings-section";
     puzzle_history_unsolved PuzzleHistoryUnsolved: bool = "kchess:puzzle-history-unsolved";
     puzzle_dashboard_days PuzzleDashboardDays: u32 = "kchess:puzzle-dashboard-days";
 
