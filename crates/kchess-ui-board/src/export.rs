@@ -4,6 +4,7 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::check::{OptionalAccount, PgnText};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::future::Future;
 use std::path::PathBuf;

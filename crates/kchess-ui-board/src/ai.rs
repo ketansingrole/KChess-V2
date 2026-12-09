@@ -12,6 +12,7 @@ use kchess_contracts::check::AiModelName;
 use kchess_contracts::types::{
     AiConnection, AiEffort, AiExplanation, AiModelList, AiProblem, AiRequest,
 };
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 use shakmaty::Color;

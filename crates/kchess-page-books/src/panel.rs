@@ -7,6 +7,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::variant::{Setup, Variant};
 use kchess_ui::icon;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_nav::link::Link;
 use shakmaty::variant::VariantPosition;

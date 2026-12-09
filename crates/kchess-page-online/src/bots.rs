@@ -6,6 +6,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::OnlineBot;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_app::loading::Loading;
 

@@ -10,6 +10,7 @@ use kchess_contracts::types::{
 };
 use kchess_domain::tree::pv_san;
 use kchess_domain::variant::Variant;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// What the report's result bar is given: a move's counts as the explorer draws them.

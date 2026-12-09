@@ -2,6 +2,7 @@
 //! list's message.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// The page's top row: where the games come from.

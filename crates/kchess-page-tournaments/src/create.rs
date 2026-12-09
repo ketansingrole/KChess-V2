@@ -11,6 +11,7 @@ use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{TournamentId, Username};
 use kchess_contracts::types::{NewArena, TournamentDetail, TournamentStatus};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use super::TournamentsPage;

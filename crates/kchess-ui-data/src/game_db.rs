@@ -1,6 +1,7 @@
 //! The game databases on this computer: their list as the core reports it (`gameDbStatus`,
 //! `gamedb:progress`), importing a PGN file into a new one, and the import's progress.
 
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::path::PathBuf;
 

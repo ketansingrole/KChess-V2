@@ -1,6 +1,7 @@
 //! Drawing the page: its tabs, what went wrong, and the body of the tab shown.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 impl WatchPage {

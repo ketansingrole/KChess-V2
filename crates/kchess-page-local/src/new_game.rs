@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::game::new_game::{self, Choices, number960};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// Starts the game the form chose, from its setup and clock.

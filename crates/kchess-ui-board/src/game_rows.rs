@@ -8,6 +8,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{LichessGame, PlayedGame, ReviewSide};
 use kchess_domain::variant::Variant;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use serde_json::Number;
 use shakmaty::Color;

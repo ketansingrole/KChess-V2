@@ -1,6 +1,7 @@
 //! What a page says about its state: the status banner, spinners and retry lines.
 
 use super::*;
+use crate::space;
 use crate::theme::font;
 use gpui_kit::component::animation::{EffectTransition, cubic_bezier};
 

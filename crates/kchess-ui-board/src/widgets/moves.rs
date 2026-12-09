@@ -3,6 +3,7 @@
 use super::*;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use kchess_domain::variant::Setup;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// A move of a list: its number and whether Black plays it.

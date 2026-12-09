@@ -3,6 +3,7 @@
 use super::*;
 use kchess_contracts::check::NoteText;
 use kchess_contracts::types::PlayerNote;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 impl PlayersPage {

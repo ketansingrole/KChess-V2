@@ -1,6 +1,7 @@
 //! What waits on a player above the moves: offers, a move to confirm and a rematch.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// An offer or a notice above the moves.

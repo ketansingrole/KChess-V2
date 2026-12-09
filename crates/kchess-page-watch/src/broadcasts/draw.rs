@@ -18,6 +18,7 @@ use gpui_kit::*;
 use kchess_contracts::types::BroadcastGame;
 use kchess_domain::training::clock::format_clock;
 use kchess_ui::icon;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_board::analysis::Opening;
 use kchess_ui_nav::play_layout::{LAYOUT_GAP, PANEL_MAX, PANEL_MIN, side_padding};

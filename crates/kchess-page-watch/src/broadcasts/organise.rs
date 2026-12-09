@@ -12,6 +12,7 @@ use kchess_contracts::types::{
     BroadcastScope, BroadcastSource, BroadcastSourceKind, BroadcastVisibility, MyBroadcastRound,
     Reply,
 };
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_data::game_db::GameDbHandle;
 use std::collections::HashSet;

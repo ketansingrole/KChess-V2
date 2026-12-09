@@ -1,6 +1,7 @@
 //! Choice and study cards.
 
 use super::*;
+use crate::space;
 use crate::theme::font;
 
 /// A select's entry, known by its value: two entries may share a label (a study and an opening).

@@ -3,6 +3,7 @@
 //! the area under it; several as lines in their own colours, each with
 //! gaps where it has no value.
 
+use crate::space;
 use crate::theme::font;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;

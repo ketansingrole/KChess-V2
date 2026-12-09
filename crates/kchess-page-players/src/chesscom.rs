@@ -6,6 +6,7 @@ use super::cards::{detail_rows, player_heading};
 use super::*;
 use kchess_contracts::check::{ChesscomUsername, Validate as _};
 use kchess_contracts::types::{ChesscomPlayer, ChesscomRating, ChesscomSpeed};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// The sites a player is looked up on, in the order offered.

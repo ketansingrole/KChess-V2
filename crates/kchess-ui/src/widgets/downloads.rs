@@ -3,6 +3,7 @@
 //! reads the same way there, whichever page also offers it.
 
 use super::*;
+use crate::space;
 use crate::theme::font;
 
 #[derive(IntoElement)]

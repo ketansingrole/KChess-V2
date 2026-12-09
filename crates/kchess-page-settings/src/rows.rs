@@ -3,6 +3,7 @@
 
 use super::*;
 use gpui_kit::component::animation::cubic_bezier;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// How long a revealed row stays lit.

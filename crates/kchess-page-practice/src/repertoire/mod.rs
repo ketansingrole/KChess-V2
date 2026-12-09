@@ -8,6 +8,7 @@
 
 use crate::prefs::ViewPreference;
 use kchess_contracts::types::{Keyed, RepertoireMisses, RepertoireSchedule, Study};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::time::Duration;
 

@@ -14,6 +14,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::LichessId;
 use kchess_contracts::types::{BroadcastAlert, BroadcastTourDetail};
 use kchess_ui::icon;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 impl Broadcasts {

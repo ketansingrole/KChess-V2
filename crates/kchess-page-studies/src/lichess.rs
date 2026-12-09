@@ -5,6 +5,7 @@
 use kchess_contracts::calls;
 use kchess_contracts::check::{ChapterName, LichessId, PgnText, StudyId, Username};
 use kchess_contracts::types::{LichessStudy, RemoteStudy, Reply, Study, StudyCommand};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::collections::HashMap;
 

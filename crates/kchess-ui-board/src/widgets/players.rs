@@ -4,6 +4,8 @@ use super::*;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 
+const CAPTURED_OVERLAP: Pixels = px(5.);
+
 /// What the move box's row under a board takes in the board's column: the gap and its line.
 pub const MOVE_BOX_ROW: Pixels = px(8. + 36.);
 

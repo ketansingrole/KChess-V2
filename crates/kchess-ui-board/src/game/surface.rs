@@ -8,6 +8,7 @@
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use shakmaty::Color;
 use shakmaty::variant::VariantPosition;

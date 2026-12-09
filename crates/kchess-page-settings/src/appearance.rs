@@ -2,6 +2,7 @@
 //! preview to pick.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// The width of the picture in an option of `width`, inside its border and padding.

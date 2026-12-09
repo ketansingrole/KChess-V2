@@ -3,6 +3,7 @@
 //! each move.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// What a move's menu needs to know of it.

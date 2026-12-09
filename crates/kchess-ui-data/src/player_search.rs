@@ -10,6 +10,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{FideQuery, Username};
 use kchess_contracts::types::{FidePlayer, GameSite, PlayerSuggestion};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 use kchess_ui_app::prefs::ViewPreference;

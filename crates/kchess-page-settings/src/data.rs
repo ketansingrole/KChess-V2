@@ -7,6 +7,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::{Account, UsageCell, UsageReport};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use super::SettingsPage;

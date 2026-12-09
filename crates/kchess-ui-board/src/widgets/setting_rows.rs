@@ -1,6 +1,7 @@
 //! Rows of a settings section: a label, its hint and its control.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// A switch with its label beside it: the switch is a 24 px target (WCAG 2.5.8) named by the

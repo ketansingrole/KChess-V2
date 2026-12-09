@@ -1,6 +1,7 @@
 //! `Import a study`: its dialog, and the chapters and name read from the PGN pasted in it.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// Why an import was refused.

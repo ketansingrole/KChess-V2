@@ -3,6 +3,7 @@
 //! and the best scores the core keeps for each drill (`kchess_ui_app::runs::Records`).
 
 use kchess_contracts::types::{RunInput, RunKind};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::time::{Duration, Instant};
 

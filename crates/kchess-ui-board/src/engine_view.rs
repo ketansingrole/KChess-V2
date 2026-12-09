@@ -1,6 +1,7 @@
 //! The engine's evaluation as the analysis board and the broadcast board show it: the bar beside
 //! the board and the lines under the score.
 
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::rc::Rc;
 

@@ -3,6 +3,7 @@
 use super::actions::flip;
 use super::connection::{Failure, connection, connection_failure};
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 impl Steps for OnlinePage {

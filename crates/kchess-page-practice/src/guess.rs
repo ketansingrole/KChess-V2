@@ -6,6 +6,7 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::types::{AnalysisRequest, AnalysisUpdate, EngineLine};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::time::Duration;
 

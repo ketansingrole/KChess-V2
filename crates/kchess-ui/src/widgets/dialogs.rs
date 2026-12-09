@@ -1,6 +1,7 @@
 //! Opening dialogs and alert dialogs the way every page does, and their row of buttons.
 
 use super::*;
+use crate::space;
 use crate::theme::font;
 
 /// How a dialog appears: at once when a key opened it (a shortcut, Enter on a focused button, a

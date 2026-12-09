@@ -9,6 +9,7 @@ use gpui_kit::component::{Disableable as _, IndexPath, WindowExt as _, h_flex};
 use gpui_kit::*;
 use kchess_domain::variant::Variant;
 use kchess_ui::icon;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use super::{CLOCKS, chess960, drawn};

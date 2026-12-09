@@ -2,6 +2,7 @@
 //! faces.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// The row above the page that holds the mode tabs, and its gap to the board: the board is

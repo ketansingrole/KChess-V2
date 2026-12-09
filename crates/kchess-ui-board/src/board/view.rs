@@ -2,6 +2,7 @@
 //! picker, and `Render`.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 impl ChessBoard {

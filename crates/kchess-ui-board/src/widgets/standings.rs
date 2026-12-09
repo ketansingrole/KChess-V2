@@ -6,6 +6,7 @@ use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::icon;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use crate::theme::{Palette, radii, tint};

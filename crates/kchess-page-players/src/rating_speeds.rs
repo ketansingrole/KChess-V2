@@ -3,6 +3,7 @@
 //! range. Lichess's history comes first; speeds it has no points for are filled from games. A
 //! FIDE card draws its standard, rapid and blitz ratings the same way (`RatingSpeeds::fide`).
 
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::collections::HashSet;
 

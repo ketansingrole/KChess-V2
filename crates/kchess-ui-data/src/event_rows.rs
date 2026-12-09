@@ -6,6 +6,7 @@ use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::{TournamentClock, TournamentStatus, TournamentSummary};
 use kchess_ui::icon;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use crate::widgets::{self, KeyboardFocus as _};

@@ -1,6 +1,7 @@
 //! Writing to a player: the message dialog.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// The message dialog: a private message from the active account.

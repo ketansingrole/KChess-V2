@@ -3,6 +3,7 @@ use crate::figures::{balance, best_and_weakest, columns, record, result_parts};
 use crate::sections::{
     endgame_parts, openings_card, result_rows, section, structure_parts, tactic_parts, time_use,
 };
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 pub(crate) fn figure(label: &str, value: String, sub: Option<String>, palette: &Palette) -> Div {

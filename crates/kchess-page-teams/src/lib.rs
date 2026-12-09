@@ -10,6 +10,7 @@
 )]
 
 use kchess_hack as _;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use kchess_ui::theme;
