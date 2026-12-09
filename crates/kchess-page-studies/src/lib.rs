@@ -441,7 +441,7 @@ impl StudiesPage {
                 let note = match saved.await {
                     Some(Ok(path)) => crate::export::saved_notice("PGN saved", path),
                     Some(Err(cause)) => {
-                        Notification::error(format!("Couldn't save the PGN: {cause}"))
+                        Notification::error(format!("Could not save the PGN: {cause}"))
                     }
                     None => return,
                 };

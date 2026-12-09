@@ -1125,9 +1125,10 @@ fn the_lichess_tab_says_when_there_is_nothing_or_why(cx: &mut gpui_kit::TestAppC
     page.script
         .answer::<calls::LichessStudies>(Reply::NeedsReconnect);
     page.click("lichess-studies-refresh");
-    assert_eq!(
-        page.status().as_deref(),
-        Some("Connect @alice again in Settings → My accounts to allow study access")
+    assert_eq!(page.status(), None);
+    assert!(
+        page.shows("lichess-studies-reconnect"),
+        "a refused login offers Reconnect in place of a path to Settings"
     );
 
     page.script

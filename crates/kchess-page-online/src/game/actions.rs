@@ -125,7 +125,7 @@ fn ask_resign(window: &mut Window, cx: &mut App) {
         window,
         cx,
         "Resign this game?",
-        "Your opponent will be awarded the win",
+        "Your opponent will be awarded the win.",
         "Resign",
         |_, cx| {
             crate::state::handle(cx)
@@ -140,7 +140,7 @@ fn ask_draw(window: &mut Window, cx: &mut App) {
         cx,
         gpui_kit::component::button::ButtonVariant::Primary,
         "Offer a draw?",
-        "Your opponent can accept or decline it",
+        "Your opponent can accept or decline it.",
         ("Offer draw", "Cancel"),
         |_, cx| {
             crate::state::handle(cx)

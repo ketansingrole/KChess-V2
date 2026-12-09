@@ -84,7 +84,7 @@ impl PuzzlesPage {
     fn render_failed(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
         widgets::empty_state(
             icon("triangle-alert"),
-            String::from("Couldn’t get a puzzle"),
+            String::from("Could not get a puzzle"),
             Some(SharedString::from(self.session.state().train_error.clone())),
             palette,
         )
@@ -132,6 +132,9 @@ impl PuzzlesPage {
             widgets::connect_lichess(id, cx)
                 .label(label)
                 .disabled(!online || busy)
+                .when(!online, |button| {
+                    button.tooltip("Needs a connection to Lichess")
+                })
         };
         let actions = |id, label, cx: &mut Context<Self>| {
             h_flex()

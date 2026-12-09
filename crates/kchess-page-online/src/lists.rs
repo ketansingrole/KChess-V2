@@ -116,7 +116,23 @@ impl OnlinePage {
             .child(
                 v_flex()
                     .child(widgets::heading("Challenges", palette))
-                    .child(div().text_size(px(12.)).text_color(tone).child(status)),
+                    .child(div().text_size(px(12.)).text_color(tone).child(status))
+                    .when(!receive, |heading| {
+                        heading.child(
+                            Button::new("online-receive-challenges")
+                                .link()
+                                .small()
+                                .label("Turn on in Settings")
+                                .on_click(|_, window, cx| {
+                                    kchess_ui_nav::shell::open_settings_at(
+                                        kchess_ui_nav::sections::Section::Online,
+                                        "Receive challenges",
+                                        window,
+                                        cx,
+                                    )
+                                }),
+                        )
+                    }),
             )
             .when(challenges.is_empty(), |card| {
                 card.child(widgets::hint("No open challenges", palette))
@@ -197,7 +213,7 @@ impl OnlinePage {
 fn lobby_status(lobby: Option<&LobbyState>, receive: bool, palette: &Palette) -> (String, Hsla) {
     match lobby {
         _ if !receive => (
-            "Not listening for challenges (Settings → Online play)".to_string(),
+            "Not listening for challenges".to_string(),
             palette.text_muted,
         ),
         None => (
@@ -210,10 +226,9 @@ fn lobby_status(lobby: Option<&LobbyState>, receive: bool, palette: &Palette) ->
                 palette.success,
             ),
             OnlinePhase::AuthRequired => (
-                lobby
-                    .message
-                    .clone()
-                    .unwrap_or_else(|| "Sign in to Lichess again in Settings".into()),
+                lobby.message.clone().unwrap_or_else(|| {
+                    format!("Connect @{} again to receive challenges", lobby.account)
+                }),
                 palette.error,
             ),
             OnlinePhase::Disconnected => (

@@ -498,12 +498,13 @@ impl BulkPairings {
                         .disabled(busy)
                         .on_click(move |_, window, cx| {
                             let (page, id) = (page.clone(), cancel_id.clone());
-                            widgets::confirm_danger(
+                            widgets::confirm(
                                 window,
                                 cx,
+                                gpui_kit::component::button::ButtonVariant::Danger,
                                 "Cancel this bulk pairing?",
                                 "Its games will not be created.",
-                                "Cancel pairing",
+                                ("Cancel pairing", "Keep pairing"),
                                 move |window, cx| {
                                     let id = id.clone();
                                     page.update(cx, |this, cx| this.cancel(id, window, cx)).ok();
