@@ -755,9 +755,11 @@ impl Render for HomePage {
         let mut games = self.with_recent(cx, <[PlayedGame]>::to_vec);
         let now = self.now_card(games.first(), stacked, &palette, cx);
         games.truncate(RECENT);
-        // Before the first game there is nothing to list: the board's card already starts one.
-        let has_games = !games.is_empty();
-        let recent = recent_card(games, &palette);
+        let recent = if games.is_empty() {
+            no_recent_games(&palette)
+        } else {
+            recent_card(games, &palette)
+        };
         let today = (!self.today.is_empty()).then(|| today_card(&self.today, &palette));
         // A connected account's (or Chess.com player's) activity follows; until then, one line to
         // connect it.
@@ -769,7 +771,7 @@ impl Render for HomePage {
             .gap(px(16.))
             .child(tiles)
             .children(today)
-            .when(has_games, |starts| starts.child(recent));
+            .child(recent);
         // The connect card is one more card in the grid; a connected account's section, with its
         // own heading, stands further off.
         let section_gap = match (connect.is_some(), stacked) {
@@ -1046,6 +1048,26 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
                                 .child(short_date(game.started_at)),
                         )
                 })),
+        )
+}
+
+fn no_recent_games(palette: &Palette) -> Div {
+    widgets::card(palette)
+        .flex_1()
+        .min_w_0()
+        .gap(px(4.))
+        .child(widgets::heading("Recent games", palette))
+        .child(
+            v_flex()
+                .flex_1()
+                .justify_center()
+                .py(px(24.))
+                .child(widgets::empty_state(
+                    icon("history"),
+                    "No games yet",
+                    Some("The games you play here are listed with their results".into()),
+                    palette,
+                )),
         )
 }
 

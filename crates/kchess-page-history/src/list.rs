@@ -42,13 +42,14 @@ pub(super) fn source_tabs(
 pub(super) fn empty(
     glyph: Icon,
     title: &'static str,
+    description: &'static str,
     action: Button,
     palette: &Palette,
 ) -> impl IntoElement {
     widgets::card(palette)
         .items_center()
         .py(px(28.))
-        .child(widgets::empty_state(glyph, title, None, palette).child(action))
+        .child(widgets::empty_state(glyph, title, Some(description.into()), palette).child(action))
 }
 
 impl HistoryPage {
@@ -135,14 +136,23 @@ impl HistoryPage {
     pub(super) fn render_list(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         let games = self.games(cx);
         if games.is_empty() && self.all_games(cx).is_empty() {
-            let (label, page) = if self.source == Source::Computer {
-                ("Play the computer", Page::Computer)
+            let (label, page, description) = if self.source == Source::Computer {
+                (
+                    "Play the computer",
+                    Page::Computer,
+                    "Every game against the computer is kept here",
+                )
             } else {
-                ("Play over the board", Page::Local)
+                (
+                    "Play over the board",
+                    Page::Local,
+                    "Every game over the board is kept here",
+                )
             };
             return empty(
                 icon("history"),
                 "No saved games yet",
+                description,
                 Button::new("history-play")
                     .primary()
                     .label(label)
