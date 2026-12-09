@@ -25,7 +25,7 @@ pub fn save_text(
     name: &str,
     text: String,
     cx: &mut App,
-) -> impl Future<Output = Option<Result<(), String>>> + 'static + use<> {
+) -> impl Future<Output = Option<Result<PathBuf, String>>> + 'static + use<> {
     save_bytes(name, text.into_bytes(), cx)
 }
 
@@ -34,14 +34,27 @@ pub(crate) fn save_bytes(
     name: &str,
     data: Vec<u8>,
     cx: &mut App,
-) -> impl Future<Output = Option<Result<(), String>>> + 'static + use<> {
+) -> impl Future<Output = Option<Result<PathBuf, String>>> + 'static + use<> {
     let chosen = choose_new_path(name, cx);
     async move {
         match chosen.await? {
-            Ok(path) => Some(std::fs::write(&path, data).map_err(|cause| cause.to_string())),
+            Ok(path) => Some(
+                std::fs::write(&path, data)
+                    .map(|()| path)
+                    .map_err(|cause| cause.to_string()),
+            ),
             Err(cause) => Some(Err(cause)),
         }
     }
+}
+
+pub fn saved_notice(title: impl Into<SharedString>, path: PathBuf) -> Notification {
+    crate::widgets::action_notification(
+        Notification::new().title(title),
+        "show-in-folder",
+        "Show in folder",
+        move |_, cx| cx.reveal_path(&path),
+    )
 }
 
 /// Ask where to save a file named `name`, starting in Downloads; the place, with the name's
@@ -342,8 +355,8 @@ impl Exporter {
                     this.finish(cx);
                 }
                 match outcome {
-                    Some(Ok(())) => window.push_notification(
-                        SharedString::from(format!("Saved the {}", kind.name().to_uppercase())),
+                    Some(Ok(path)) => window.push_notification(
+                        saved_notice(format!("Saved the {}", kind.name().to_uppercase()), path),
                         cx,
                     ),
                     Some(Err(cause)) => window.push_notification(

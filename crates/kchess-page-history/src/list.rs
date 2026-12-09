@@ -210,7 +210,9 @@ impl HistoryPage {
                             .label("Export")
                             .tooltip("Save the games listed as one PGN file")
                             .disabled(nothing_to_export)
-                            .on_click(cx.listener(|this, _, _, cx| this.export_shown(cx))),
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.export_shown(window, cx)),
+                            ),
                     ),
             )
             .child(list)

@@ -724,17 +724,10 @@ impl HistoryPage {
         };
         let name = format!("kchess-{}.pgn", game.id.as_str());
         let saved = crate::export::save_text(&name, pgn, cx);
-        cx.spawn(async move |this, cx| {
-            let message: Option<SharedString> = match saved.await {
-                Some(Ok(())) => Some("Saved the PGN".into()),
-                Some(Err(cause)) => Some(format!("Export failed: {cause}").into()),
-                None => None,
-            };
-            this.update(cx, |this, cx| {
-                if message.is_some() {
-                    this.message = message;
-                    cx.notify();
-                }
+        cx.spawn_in(window, async move |this, cx| {
+            let saved = saved.await;
+            this.update_in(cx, |this, window, cx| {
+                this.saved("Saved the PGN".into(), saved, window, cx)
             })
             .ok();
         })
@@ -743,7 +736,7 @@ impl HistoryPage {
 
     /// Save the games listed (filter and search applied) as one PGN file where the player picks.
     /// Clock sessions have no moves to save and are left out.
-    fn export_shown(&mut self, cx: &mut Context<Self>) {
+    fn export_shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let pgns: Vec<String> = self
             .listed(cx)
             .into_iter()
@@ -764,27 +757,37 @@ impl HistoryPage {
             crate::dates::today("%Y-%m-%d")
         );
         let saved = crate::export::save_text(&name, pgns.join("\n\n"), cx);
-        cx.spawn(async move |this, cx| {
-            let message: Option<SharedString> = match saved.await {
-                Some(Ok(())) => Some(
-                    format!(
-                        "Saved {}",
-                        widgets::format_counted(count as f64, "game", "games")
-                    )
-                    .into(),
-                ),
-                Some(Err(cause)) => Some(format!("Export failed: {cause}").into()),
-                None => None,
-            };
-            this.update(cx, |this, cx| {
-                if message.is_some() {
-                    this.message = message;
-                    cx.notify();
-                }
+        let title = format!(
+            "Saved {}",
+            widgets::format_counted(count as f64, "game", "games")
+        );
+        cx.spawn_in(window, async move |this, cx| {
+            let saved = saved.await;
+            this.update_in(cx, |this, window, cx| {
+                this.saved(title.into(), saved, window, cx)
             })
             .ok();
         })
         .detach();
+    }
+
+    fn saved(
+        &mut self,
+        title: SharedString,
+        saved: Option<Result<std::path::PathBuf, String>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match saved {
+            Some(Ok(path)) => {
+                window.push_notification(crate::export::saved_notice(title, path), cx)
+            }
+            Some(Err(cause)) => {
+                self.message = Some(format!("Export failed: {cause}").into());
+                cx.notify();
+            }
+            None => {}
+        }
     }
 
     /// Delete a game at once; its notice's Undo puts it back where it was.
