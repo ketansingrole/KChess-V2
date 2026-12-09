@@ -1,6 +1,7 @@
 //! Opening dialogs and alert dialogs the way every page does, and their row of buttons.
 
 use super::*;
+use crate::theme::font;
 
 /// How a dialog appears: at once when a key opened it (a shortcut, Enter on a focused button, a
 /// command from the palette), as a command repeated many times a day should; after a click, a
@@ -124,7 +125,7 @@ pub fn dialog_footer(
                 .test_support()
                 .aria_label(error.clone())
                 .relative()
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .text_color(palette.error)
                 .child(live_region(
                     SharedString::from(format!("{id}-spoken")),

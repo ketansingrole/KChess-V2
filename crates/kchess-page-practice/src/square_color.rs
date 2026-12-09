@@ -1,6 +1,7 @@
 //! Square colours: is this square light or dark? Answer with the buttons
 //! L and D, or by voice, for thirty seconds; the best score stays on this computer.
 
+use kchess_ui::theme::font;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -288,7 +289,7 @@ impl SquareColors {
         match self.run.stage {
             Stage::Running => vec![
                 div()
-                    .text_size(px(18.))
+                    .text_size(font::HEADING)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(if self.run.clock.low() {
                         palette.loss
@@ -301,7 +302,7 @@ impl SquareColors {
                     .id("square-prompt")
                     .test_support()
                     .aria_label(self.square.clone())
-                    .text_size(px(72.))
+                    .text_size(font::GIANT)
                     .font_weight(FontWeight::MEDIUM)
                     .line_height(relative(1.))
                     .child(self.square.clone())
@@ -314,7 +315,7 @@ impl SquareColors {
             ],
             Stage::Over => vec![
                 div()
-                    .text_size(px(36.))
+                    .text_size(font::HERO)
                     .font_weight(FontWeight::MEDIUM)
                     .child(format!("{} correct", self.tally.score))
                     .into_any_element(),
@@ -334,7 +335,7 @@ impl SquareColors {
             ],
             Stage::Idle => vec![
                 div()
-                    .text_size(px(36.))
+                    .text_size(font::HERO)
                     .font_weight(FontWeight::MEDIUM)
                     .child("Ready?")
                     .into_any_element(),
@@ -356,7 +357,7 @@ fn shortcut_key(key: &'static str, palette: &Palette) -> Div {
         .rounded(radii::SMALL)
         .border_1()
         .border_color(palette.border_accented)
-        .text_size(px(11.))
+        .text_size(font::CAPTION)
         .child(key)
 }
 
@@ -389,7 +390,7 @@ fn answer(
         .border_color(if light { palette.border_accented } else { bg })
         .bg(bg)
         .text_color(fg)
-        .text_size(px(16.))
+        .text_size(font::TITLE)
         .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
         .pressable_fade(0.9)

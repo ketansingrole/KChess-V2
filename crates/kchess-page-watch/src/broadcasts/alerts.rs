@@ -14,6 +14,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::LichessId;
 use kchess_contracts::types::{BroadcastAlert, BroadcastTourDetail};
 use kchess_ui::icon;
+use kchess_ui::theme::font;
 
 impl Broadcasts {
     /// The alerts as last read.
@@ -204,14 +205,14 @@ impl WatchPage {
                             .min_w_0()
                             .child(
                                 div()
-                                    .text_size(px(13.))
+                                    .text_size(font::BODY)
                                     .font_weight(FontWeight::MEDIUM)
                                     .truncate()
                                     .child(alert.tour_name.clone()),
                             )
                             .child(
                                 div()
-                                    .text_size(px(12.))
+                                    .text_size(font::SMALL)
                                     .text_color(palette.text_muted)
                                     .truncate()
                                     .child(

@@ -1,6 +1,7 @@
 //! The game databases on this computer: their list as the core reports it (`gameDbStatus`,
 //! `gamedb:progress`), importing a PGN file into a new one, and the import's progress.
 
+use kchess_ui::theme::font;
 use std::path::PathBuf;
 
 use futures::FutureExt as _;
@@ -715,7 +716,7 @@ pub fn import_card(cx: &App, primary: bool, palette: &Palette) -> impl IntoEleme
         .child(body)
         .children(this.error(cx).map(|error| {
             div()
-                .text_size(px(12.))
+                .text_size(font::SMALL)
                 .text_color(palette.error)
                 .child(error)
         }))

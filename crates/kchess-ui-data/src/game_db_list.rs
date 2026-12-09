@@ -7,6 +7,7 @@ use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::GameDbRow;
+use kchess_ui::theme::font;
 
 use crate::theme::{Palette, radii};
 use crate::widgets::{KeyboardFocus as _, Pressable as _};
@@ -24,7 +25,7 @@ pub fn head(narrow: bool, palette: &Palette) -> Div {
         .px(px(12.))
         .pb(px(8.))
         .gap(px(12.))
-        .text_size(px(11.))
+        .text_size(font::CAPTION)
         .font_weight(FontWeight::MEDIUM)
         .text_color(palette.text_muted)
         .child(div().flex_1().child("WHITE"))
@@ -60,7 +61,7 @@ pub fn row(
             .children(elo.map(|elo| {
                 div()
                     .flex_none()
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(muted)
                     .child(elo.to_string())
             }))
@@ -75,7 +76,7 @@ pub fn row(
         .py(px(8.))
         .gap(px(12.))
         .rounded(radii::BOX)
-        .text_size(px(13.))
+        .text_size(font::BODY)
         .cursor_pointer()
         .pressable(palette)
         .on_click(on_click)

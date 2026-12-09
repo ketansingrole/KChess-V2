@@ -1,6 +1,7 @@
 //! The engine's evaluation as the analysis board and the broadcast board show it: the bar beside
 //! the board and the lines under the score.
 
+use kchess_ui::theme::font;
 use std::rc::Rc;
 
 use gpui_kit::base::TestSupportExt as _;
@@ -429,7 +430,7 @@ impl RenderOnce for LinesView {
             .child(
                 v_flex()
                     .id("engine-lines")
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .border_1()
                     .border_color(palette.border)
                     .rounded(radii::BOX)
@@ -504,7 +505,7 @@ pub fn engine_head(head: EngineHead, palette: &Palette) -> Div {
                 .line_height(relative(1.25))
                 .child(
                     div()
-                        .text_size(px(12.))
+                        .text_size(font::SMALL)
                         .font_weight(FontWeight::MEDIUM)
                         // In line with the status under it, past the spinner's place.
                         .pl(SPINNER_SLOT + SPINNER_GAP)
@@ -515,7 +516,7 @@ pub fn engine_head(head: EngineHead, palette: &Palette) -> Div {
                     h_flex()
                         .gap(SPINNER_GAP)
                         .min_w_0()
-                        .text_size(px(11.))
+                        .text_size(font::CAPTION)
                         .text_color(if head.failed {
                             palette.error
                         } else {
@@ -548,7 +549,7 @@ pub fn engine_head(head: EngineHead, palette: &Palette) -> Div {
                 // Wide enough for "−12.45": a longer score grows into it, so the box holds still.
                 .min_w(px(72.))
                 .text_right()
-                .text_size(px(20.))
+                .text_size(font::HEADING)
                 .font_weight(FontWeight::MEDIUM)
                 .font_features(crate::widgets::tabular())
                 .text_color(if head.live {

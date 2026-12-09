@@ -16,6 +16,7 @@ use kchess_contracts::types::{
     RatingSeries, UserPerf,
 };
 use kchess_contracts::{CoreError, calls};
+use kchess_ui::theme::font;
 
 use crate::core::AppCore;
 use crate::rating_history::RatingHistory;
@@ -404,7 +405,7 @@ impl LichessActivity {
             .items_baseline()
             .gap_x(px(10.))
             .gap_y(px(2.))
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .text_color(palette.text_muted)
             .child(format!("@{}", self.handle()))
             .when(games > 0., |line| {
@@ -427,7 +428,7 @@ impl LichessActivity {
                 v_flex()
                     .min_w_0()
                     .gap(px(2.))
-                    .child(widgets::heading(self.source.heading(), palette).text_size(px(16.)))
+                    .child(widgets::heading(self.source.heading(), palette).text_size(font::TITLE))
                     .child(account_line),
             )
             .child(
@@ -488,7 +489,7 @@ impl LichessActivity {
             })
             .child(
                 div()
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child(label),
             )
@@ -498,7 +499,7 @@ impl LichessActivity {
                     .gap(px(8.))
                     .child(
                         div()
-                            .text_size(px(26.))
+                            .text_size(font::DISPLAY)
                             .line_height(px(36.))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.highlighted)
@@ -506,7 +507,7 @@ impl LichessActivity {
                     )
                     .children(progress.map(|prog| {
                         div()
-                            .text_size(px(13.))
+                            .text_size(font::BODY)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(if prog > 0 { palette.win } else { palette.loss })
                             .child(format!(
@@ -565,7 +566,7 @@ impl LichessActivity {
                     .id("home-lichess-error")
                     .test_support()
                     .py(px(24.))
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error)
             }))

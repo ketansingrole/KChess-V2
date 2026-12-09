@@ -2,6 +2,7 @@
 //! picker, and `Render`.
 
 use super::*;
+use kchess_ui::theme::font;
 
 impl ChessBoard {
     /// The squares for a screen reader, in ranks from the viewer's top: each named for what
@@ -89,7 +90,7 @@ impl ChessBoard {
                     .justify_end()
                     .pt(relative(0.06 / 8.))
                     .pr(relative(0.04 / 8.))
-                    .text_size(px(11.))
+                    .text_size(font::CAPTION)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(if square.is_light() {
                         crate::theme::hex(&look.coord_black)

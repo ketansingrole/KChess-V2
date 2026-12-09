@@ -18,6 +18,7 @@
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::theme::font;
 
 use kchess_ui::{dates, theme};
 use kchess_ui_app::live::Live;
@@ -253,7 +254,7 @@ fn about(
         .children(detail.map(|detail| {
             div()
                 .mt(px(2.))
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child(detail)
         }))
@@ -736,7 +737,7 @@ fn tile(
             div()
                 .min_w_0()
                 .truncate()
-                .text_size(px(14.))
+                .text_size(font::LARGE)
                 .font_weight(FontWeight::MEDIUM)
                 .child(label),
         )
@@ -886,7 +887,7 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
             .px(px(12.))
             .py(px(8.))
             .rounded(radii::BOX)
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .cursor_pointer()
             .pressable(palette)
             .on_click(move |_, window, cx| open(window, cx))
@@ -1004,7 +1005,7 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
                         .px(px(12.))
                         .py(px(8.))
                         .rounded(radii::BOX)
-                        .text_size(px(13.))
+                        .text_size(font::BODY)
                         .cursor_pointer()
                         .pressable(palette)
                         .on_click(move |_, window, cx| {
@@ -1073,7 +1074,7 @@ fn connect_card(cx: &App, palette: &Palette) -> Div {
                     .child(widgets::heading("Lichess", palette))
                     .child(
                         div()
-                            .text_size(px(13.))
+                            .text_size(font::BODY)
                             .text_color(palette.text_muted)
                             .child("Your ratings and games"),
                     ),

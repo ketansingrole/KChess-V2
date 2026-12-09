@@ -1,6 +1,7 @@
 //! The game's connection: its quality, the panels a hover shows, and what helps when it is lost.
 
 use super::*;
+use kchess_ui::theme::font;
 
 /// The game's connection is gone for good: what happened, and the one action that helps. Asked
 /// over the game's page only, once per loss: when the loss arrives while the page is shown, or
@@ -109,7 +110,7 @@ fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
         .id("own-connection-panel")
         .w(px(240.))
         .gap(px(8.))
-        .text_size(px(12.))
+        .text_size(font::SMALL)
         .aria_label("Your connection")
         .child(
             h_flex()
@@ -120,7 +121,7 @@ fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
                         .gap(px(2.))
                         .child(
                             div()
-                                .text_size(px(18.))
+                                .text_size(font::HEADING)
                                 .font_weight(FontWeight::MEDIUM)
                                 .child(format!("{}", current.round())),
                         )
@@ -230,7 +231,7 @@ fn opponent_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
         .id("opponent-connection-panel")
         .w(px(220.))
         .gap(px(8.))
-        .text_size(px(12.))
+        .text_size(font::SMALL)
         .aria_label(format!("{name}'s connection"))
         .child(div().font_weight(FontWeight::MEDIUM).child(name))
         .child(connection_row("Status", status, palette))
@@ -300,7 +301,7 @@ pub(super) fn connection(
         .trigger(
             h_flex()
                 .gap(px(8.))
-                .text_size(px(12.))
+                .text_size(font::SMALL)
                 .font_weight(FontWeight::NORMAL)
                 .text_color(color)
                 .child(div().size(px(8.)).rounded_full().bg(color))

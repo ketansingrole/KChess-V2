@@ -1,6 +1,7 @@
 //! Choice and study cards.
 
 use super::*;
+use crate::theme::font;
 
 /// A select's entry, known by its value: two entries may share a label (a study and an opening).
 #[derive(Clone)]
@@ -92,7 +93,7 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
     let row = |text: Option<StyledText>| {
         div()
             .h(px(15.))
-            .text_size(px(12.))
+            .text_size(font::SMALL)
             .text_color(palette.text_muted)
             .truncate()
             .children(text)
@@ -168,7 +169,7 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
                                 .flex_1()
                                 .min_w_0()
                                 .min_h(px(44.))
-                                .text_size(px(16.))
+                                .text_size(font::TITLE)
                                 .font_weight(FontWeight::MEDIUM)
                                 .line_height(relative(1.4))
                                 // `-webkit-line-clamp: 2`: a longer name ends in "…".
@@ -218,7 +219,7 @@ pub fn add_card(
         .child(icon("plus").size(px(24.)))
         .child(
             div()
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .font_weight(FontWeight::MEDIUM)
                 .child(label),
         )

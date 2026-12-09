@@ -9,6 +9,7 @@ use gpui_kit::component::{Disableable as _, IndexPath, WindowExt as _, h_flex};
 use gpui_kit::*;
 use kchess_domain::variant::Variant;
 use kchess_ui::icon;
+use kchess_ui::theme::font;
 
 use super::{CLOCKS, chess960, drawn};
 use crate::theme::Palette;
@@ -101,7 +102,7 @@ pub fn variant_field(variant: &Choices, hint: Option<String>, palette: &Palette)
     )
     .children(hint.map(|hint| {
         div()
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .text_color(palette.text_muted)
             .child(hint)
     }))

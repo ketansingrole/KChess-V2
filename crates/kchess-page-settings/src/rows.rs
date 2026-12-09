@@ -3,6 +3,7 @@
 
 use super::*;
 use gpui_kit::component::animation::cubic_bezier;
+use kchess_ui::theme::font;
 
 /// How long a revealed row stays lit.
 pub(crate) const REVEAL_LIT: std::time::Duration = std::time::Duration::from_millis(2000);
@@ -371,7 +372,7 @@ pub(super) fn option(
         .pb(px(5.))
         .rounded(radii::BOX)
         .bg(palette.bg)
-        .text_size(px(11.))
+        .text_size(font::CAPTION)
         .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
         .when(chosen, |option| {
@@ -406,7 +407,7 @@ pub(super) fn option(
         .child(name)
         .children(tag.map(|tag| {
             div()
-                .text_size(px(11.))
+                .text_size(font::CAPTION)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.primary)
                 .child(tag)

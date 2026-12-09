@@ -10,6 +10,7 @@
 )]
 
 use kchess_hack as _;
+use kchess_ui::theme::font;
 
 use kchess_contracts::calls;
 use kchess_contracts::check::{FriendList, PresenceUsers, Username};
@@ -548,7 +549,7 @@ impl FriendsPage {
             .py(px(8.))
             .border_t_1()
             .border_color(palette.border)
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .child(self.render_identity(&name, index, palette))
             .child(
                 cell(60.)
@@ -634,7 +635,7 @@ impl FriendsPage {
                     .child(
                         h_flex()
                             .gap(px(8.))
-                            .text_size(px(12.))
+                            .text_size(font::SMALL)
                             .text_color(palette.text_muted)
                             .child(div().size(px(7.)).rounded_full().bg(dot))
                             .child(label)
@@ -869,7 +870,7 @@ impl FriendsPage {
             .child(
                 h_flex()
                     .gap(px(8.))
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child(format!(
                         "{} {} · {online_count} online · {} on this computer · {} downloaded",
@@ -892,7 +893,7 @@ impl FriendsPage {
                             .gap(px(12.))
                             .px(px(12.))
                             .py(px(8.))
-                            .text_size(px(12.))
+                            .text_size(font::SMALL)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.text_muted)
                             .border_b_1()

@@ -1,6 +1,7 @@
 //! The player line above and below a board: names, avatars, clocks and material.
 
 use super::*;
+use kchess_ui::theme::font;
 
 /// What the move box's row under a board takes in the board's column: the gap and its line.
 pub const MOVE_BOX_ROW: Pixels = px(8. + 36.);
@@ -82,7 +83,7 @@ pub fn clock(text: SharedString, active: bool, palette: &Palette) -> Div {
         // Centred in its 72px: a short time ("5:00") right-aligned left a gap on its left. Its
         // tabular digits keep it still as it counts down.
         .text_center()
-        .text_size(px(16.))
+        .text_size(font::TITLE)
         .font_weight(FontWeight::MEDIUM)
         .font_features(tabular())
         .bg(match (active, low) {
@@ -109,7 +110,7 @@ pub fn player_line(
         .flex_none()
         .gap(px(12.))
         .justify_between()
-        .text_size(px(14.))
+        .text_size(font::LARGE)
         .font_weight(FontWeight::MEDIUM)
         .child(h_flex().min_w_0().gap(px(8.)).child(identity))
         .child(div().flex_1().min_w_0().children(middle))
@@ -136,7 +137,7 @@ pub fn material(fen: &str, white: bool, set: &str, palette: &Palette) -> Option<
         h_flex()
             .flex_none()
             .gap(px(4.))
-            .text_size(px(12.))
+            .text_size(font::SMALL)
             .font_weight(FontWeight::MEDIUM)
             .text_color(palette.toned)
             .children(groups.into_iter().map(|(role, count)| {

@@ -2,6 +2,7 @@
 //! The Daily tab shows it too.
 
 use super::*;
+use kchess_ui::theme::font;
 
 /// What the status panel's Next button does.
 pub(crate) type NextPuzzle = Box<dyn Fn(&mut Window, &mut App)>;
@@ -9,7 +10,7 @@ pub(crate) type NextPuzzle = Box<dyn Fn(&mut Window, &mut App)>;
 /// The puzzle's idea, shown with the hint.
 fn clue(puzzle: &Puzzle) -> Option<AnyElement> {
     let clue = kchess_domain::coach::puzzle_clue(&puzzle.fen, &puzzle.solution)?;
-    Some(div().text_size(px(13.)).child(clue).into_any_element())
+    Some(div().text_size(font::BODY).child(clue).into_any_element())
 }
 
 /// Whether a coach may speak: outside help on a puzzle that counts for a rating is cheating, so a
@@ -219,7 +220,7 @@ fn status_look(shown: &PuzzleBoard, player: Color) -> (Tone, Icon, String) {
 fn puzzle_facts(puzzle: &Puzzle, themes: &[Theme], palette: &Palette) -> Div {
     v_flex()
         .gap(px(8.))
-        .text_size(px(13.))
+        .text_size(font::BODY)
         .child(
             h_flex()
                 .gap(px(8.))
@@ -273,7 +274,7 @@ fn theme_pill(
         .border_1()
         .border_color(palette.border_accented)
         .bg(palette.elevated)
-        .text_size(px(12.))
+        .text_size(font::SMALL)
         .when(trainable, |pill| {
             pill.role(gpui_kit::Role::Button)
                 .aria_label(format!("Train {name}"))

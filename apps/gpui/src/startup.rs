@@ -2,6 +2,7 @@
 //! the core reads from the profile; when the core cannot read them, starting with defaults would
 //! write them over the profile at the next save, so the window says why instead, with Try again.
 
+use crate::theme::font;
 use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::{CustomThemeReport, Library, Settings};
@@ -152,7 +153,7 @@ impl Render for StartupScreen {
             .child(img("icon-splash.png").size(px(72.)))
             .child(
                 div()
-                    .text_size(px(18.))
+                    .text_size(font::HEADING)
                     .font_weight(FontWeight::MEDIUM)
                     .child("KChess couldn't start"),
             )
@@ -160,7 +161,7 @@ impl Render for StartupScreen {
                 div()
                     .max_w(px(420.))
                     .text_center()
-                    .text_size(px(14.))
+                    .text_size(font::LARGE)
                     .text_color(theme.muted_foreground)
                     .child(self.error.clone()),
             )

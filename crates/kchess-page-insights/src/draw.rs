@@ -3,6 +3,7 @@ use crate::figures::{balance, best_and_weakest, columns, record, result_parts};
 use crate::sections::{
     endgame_parts, openings_card, result_rows, section, structure_parts, tactic_parts, time_use,
 };
+use kchess_ui::theme::font;
 
 pub(crate) fn figure(label: &str, value: String, sub: Option<String>, palette: &Palette) -> Div {
     widgets::stat_tile(
@@ -166,7 +167,7 @@ impl Render for InsightsPage {
                 .gap(px(12.))
                 .child(
                     div()
-                        .text_size(px(13.))
+                        .text_size(font::BODY)
                         .text_color(palette.error)
                         .child(error),
                 )

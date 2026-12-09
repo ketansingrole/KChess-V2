@@ -1,6 +1,7 @@
 //! The window's frame: a sidebar that collapses
 //! to icons, a top bar, and the current page.
 
+use crate::theme::font;
 use gpui_kit::component::animation::{EffectTransition, ease_out_cubic};
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::sidebar::{SidebarItem, SidebarMenu, SidebarMenuItem};
@@ -349,7 +350,7 @@ fn drop_zone(palette: &Palette) -> impl IntoElement {
                 .child(icon("download").size(px(28.)))
                 .child(
                     div()
-                        .text_size(px(15.))
+                        .text_size(font::TITLE)
                         .font_weight(FontWeight::MEDIUM)
                         .child("Open"),
                 ),
@@ -843,7 +844,7 @@ impl Workspace {
                     h_flex()
                         .id("offline")
                         .gap(px(4.))
-                        .text_size(px(14.))
+                        .text_size(font::LARGE)
                         .text_color(cx.theme().muted_foreground)
                         .tooltip(|window, cx| {
                             gpui_kit::component::tooltip::Tooltip::new(
@@ -860,7 +861,7 @@ impl Workspace {
                 bar.child(
                     h_flex()
                         .gap(px(8.))
-                        .text_size(px(14.))
+                        .text_size(font::LARGE)
                         .text_color(cx.theme().muted_foreground)
                         .child(crate::widgets::spinner(px(16.)))
                         .child("Working…"),

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::game::new_game::{self, Choices, number960};
+use kchess_ui::theme::font;
 
 /// Starts the game the form chose, from its setup and clock.
 type StartGame = Box<dyn Fn(Setup, Option<LocalClock>, &mut Window, &mut App)>;
@@ -236,7 +237,7 @@ impl NewGame {
                 )
                 .child(
                     div()
-                        .text_size(px(13.))
+                        .text_size(font::BODY)
                         .text_color(palette.text_muted)
                         .child("Leave empty for equal time"),
                 )

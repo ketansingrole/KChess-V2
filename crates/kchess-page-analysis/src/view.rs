@@ -4,6 +4,7 @@
 use super::position::{game_over, result_of};
 use super::*;
 use crate::prefs::ViewPreference;
+use kchess_ui::theme::font;
 use kchess_ui_nav::link::{Link, follow};
 
 impl AnalysisPage {
@@ -37,7 +38,7 @@ impl AnalysisPage {
                     .px(px(8.))
                     .py(px(4.))
                     .rounded(radii::BOX)
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .font_weight(FontWeight::MEDIUM)
                     .cursor_pointer()
                     .when(chosen, |tab| {
@@ -63,7 +64,7 @@ impl AnalysisPage {
         if self.root.children.is_empty() {
             return div()
                 .p(px(16.))
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .text_center()
                 .text_color(palette.text_muted)
                 .child("Make a move on the board, or import a game")
@@ -94,7 +95,7 @@ impl AnalysisPage {
                         .py(px(4.))
                         .border_b_1()
                         .border_color(palette.border)
-                        .text_size(px(12.))
+                        .text_size(font::SMALL)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.text_muted)
                         .truncate()
@@ -479,7 +480,7 @@ impl AnalysisPage {
             div()
                 .px(px(8.))
                 .py(px(24.))
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .text_center()
                 .text_color(palette.text_muted)
                 .child(text)
@@ -515,7 +516,7 @@ impl AnalysisPage {
                     .flex_1()
                     .px(px(8.))
                     .py(px(24.))
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .text_center()
                     .text_color(palette.text_muted)
                     .child(if self.computer.is_some() {
@@ -674,7 +675,7 @@ impl AnalysisPage {
                             .id(("analysis-problem", ix))
                             .test_support()
                             .aria_label(error.clone())
-                            .text_size(px(12.))
+                            .text_size(font::SMALL)
                             .text_color(palette.error)
                             .child(error)
                     }),

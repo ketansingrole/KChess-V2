@@ -3,6 +3,7 @@
 
 use kchess_contracts::types::{ReviewCurrent, ReviewSource, StoredReview};
 use kchess_domain::review::{Classification, GameAnalysis, PhaseAccuracy};
+use kchess_ui::theme::font;
 use std::collections::HashMap;
 
 use gpui_kit::base::TestSupportExt as _;
@@ -195,7 +196,7 @@ impl AnalysisPage {
         Some(
             v_flex()
                 .gap(px(6.))
-                .children(reason.map(|reason| div().text_size(px(13.)).child(reason)))
+                .children(reason.map(|reason| div().text_size(font::BODY).child(reason)))
                 .children(crate::ai::explain_block(
                     "review",
                     "Explain",
@@ -262,7 +263,7 @@ impl AnalysisPage {
                             div()
                                 .max_w_full()
                                 .truncate()
-                                .text_size(px(13.))
+                                .text_size(font::BODY)
                                 .child(self.player_name(color)),
                         )
                         .into_any_element(),
@@ -335,7 +336,7 @@ fn review_head(
         .min_h(px(24.))
         .child(
             div()
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .font_weight(FontWeight::MEDIUM)
                 .child("Game review"),
         )
@@ -372,7 +373,7 @@ fn review_head(
 /// A line of the review's state, in the error colour when it went wrong.
 fn review_note(text: String, error: bool, palette: &Palette) -> Div {
     div()
-        .text_size(px(12.))
+        .text_size(font::SMALL)
         .text_color(if error {
             palette.error
         } else {
@@ -387,7 +388,7 @@ fn progress_row(current: &ReviewCurrent, palette: &Palette) -> Div {
     let total = (current.total as f64).max(1.);
     h_flex()
         .gap(px(8.))
-        .text_size(px(11.))
+        .text_size(font::CAPTION)
         .text_color(palette.text_muted)
         .child("Reviewing…")
         .child(
@@ -429,7 +430,7 @@ fn table_label(text: String, color: Option<Hsla>, palette: &Palette) -> Div {
     div()
         .flex_1()
         .min_w_0()
-        .text_size(px(13.))
+        .text_size(font::BODY)
         .font_weight(FontWeight::MEDIUM)
         .text_color(color.unwrap_or(palette.text_muted))
         .child(text)
@@ -441,7 +442,7 @@ fn table_cell(content: AnyElement) -> Div {
         .w(relative(0.33))
         .flex()
         .justify_center()
-        .text_size(px(13.))
+        .text_size(font::BODY)
         .font_weight(FontWeight::MEDIUM)
         .child(content)
 }
@@ -454,7 +455,7 @@ fn accuracy_row(analysis: &GameAnalysis, palette: &Palette) -> Div {
         .children(SIDES.map(|color| {
             table_cell(
                 div()
-                    .text_size(px(16.))
+                    .text_size(font::TITLE)
                     .font_weight(FontWeight::MEDIUM)
                     .child(percent(
                         analysis
