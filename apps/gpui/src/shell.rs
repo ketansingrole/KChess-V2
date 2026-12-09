@@ -728,7 +728,7 @@ impl Workspace {
         }
         if page == Page::Settings && current != Page::Settings {
             self.back = current;
-            self.sections.to_top();
+            self.sections.open_at_list();
         }
         self.pages.choose(page, window, cx);
         self.watch_page(cx);
