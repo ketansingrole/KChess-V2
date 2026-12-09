@@ -442,3 +442,25 @@ fn the_panel_is_as_wide_as_its_width_says(cx: &mut TestAppContext) {
         }
     }
 }
+
+#[gpui_kit::test]
+fn the_top_bar_reads_the_shown_page_and_hears_it_change(cx: &mut TestAppContext) {
+    set_registry(&REGISTRY);
+    let window = cx.add_window(|_, _| Blank);
+    let heard = Rc::new(Cell::new(0));
+    let (shown, listening) = cx
+        .update_window(window.into(), |_, window, cx| {
+            assert_eq!(Tab::location(cx).as_deref(), Some("one"));
+            let pages = crate::page::Pages::new(window, cx);
+            assert_eq!(pages.location(cx), None);
+            let counted = Rc::clone(&heard);
+            let listening = pages.observe_current(move |_| counted.set(counted.get() + 1), cx);
+            (pages.get::<Stand<0>>(), listening)
+        })
+        .unwrap();
+    assert!(listening.is_some());
+    let shown = shown.expect("home");
+    cx.update(|cx| shown.update(cx, |_, cx| cx.notify()));
+    cx.run_until_parked();
+    assert_eq!(heard.get(), 1);
+}
