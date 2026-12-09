@@ -233,7 +233,7 @@ fn open_with(cx: &mut gpui_kit::TestAppContext, change: impl FnOnce(&Script)) ->
     let (mut app, script) = Started::scripted(cx);
     script_core(&script);
     change(&script);
-    let (window, page) = app.with_window(|_, cx| {
+    let options = app.with_window(|_, cx| {
         // What the app starts beside its pages that this page reads.
         kchess_ui_app::reviews::init(cx);
         kchess_ui_app::lichess_engines::init(cx);
@@ -253,19 +253,17 @@ fn open_with(cx: &mut gpui_kit::TestAppContext, change: impl FnOnce(&Script)) ->
             gpui_kit::size(gpui_kit::px(1000.), gpui_kit::px(4000.)),
             cx,
         );
-        let options = gpui_kit::WindowOptions {
+        gpui_kit::WindowOptions {
             window_bounds: Some(gpui_kit::WindowBounds::Windowed(bounds)),
             ..Default::default()
-        };
-        let (window, page) = gpui_kit::open_window(options, cx, |window, cx| {
-            cx.new(|cx| SettingsPage::new(window, cx))
-        })
-        .expect("a window");
-        let window = window
-            .downcast::<gpui_kit::base::Root>()
-            .expect("the window's root");
-        (window, page)
+        }
     });
+    let (window, page) = app.open_window(options, |window, cx| {
+        cx.new(|cx| SettingsPage::new(window, cx))
+    });
+    let window = window
+        .downcast::<gpui_kit::base::Root>()
+        .expect("the window's root");
     let shell = Rc::new(OnlyPage::of(page.clone()));
     app.with_window(|_, cx| cx.set_global(kchess_ui_nav::shell::Navigator(shell.clone())));
     app.cx().run_until_parked();

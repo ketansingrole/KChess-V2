@@ -87,7 +87,7 @@ kchess-page-watch.workspace = true
 kchess-background.workspace = true
 # Pinned: a newer gpui-kit requires a newer gpui-pre than the patched copy in vendor/gpui-pre
 # (Cargo.toml [patch.crates-io]); rebase that patch before moving it.
-gpui-kit = "=0.12.0"
+gpui-kit = "=0.13.0"
 serde_json.workspace = true
 shakmaty.workspace = true
 # The runtime the core's client runs on (`kchess_client::core_runtime`).
@@ -199,7 +199,7 @@ kchess-page-tournaments = { workspace = true, features = ["test-support"] }
 # The Watch page's channels and broadcasts, which the end-to-end tests read.
 kchess-page-watch = { workspace = true, features = ["test-support"] }
 # Headless windows for the rendering regressions (`#[gpui_kit::test]`).
-gpui-kit = { version = "=0.12.0", features = ["test-support"] }
+gpui-kit = { version = "=0.13.0", features = ["test-support"] }
 # A fresh profile per end-to-end test (`src/e2e`).
 tempfile = "3"
 # The stand-in Lichess the end-to-end tests talk to (`kchess_standin::lichess`), and the
@@ -213,14 +213,14 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 # Real text shaping for the offscreen screenshots (`src/e2e/screens.rs`), without the Mac platform
 # that only the main thread may create; already in Cargo.lock under gpui-kit.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
-gpui-pre-apple = "0.3.15"
+gpui-pre-apple = "0.3.16"
 
 # The same screenshots on Linux: Cosmic Text shaping and the wgpu renderer on Vulkan (Mesa's
 # software Vulkan without a GPU), as the Linux app draws; already in Cargo.lock under gpui-kit.
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-gpui-pre-wgpu = { version = "0.3.15", features = ["test-support"] }
+gpui-pre-wgpu = { version = "0.3.16", features = ["test-support"] }
 
-# And on Windows: DirectWrite and the app's own DirectX renderer drawing offscreen (WARP without a
-# GPU), which vendor/gpui-pre-windows adds; already in Cargo.lock under gpui-kit.
+# And on Windows: DirectWrite and the app's own Direct3D 11 renderer drawing offscreen (WARP
+# without a GPU), which vendor/gpui-pre-d3d11 adds; already in Cargo.lock under gpui-kit.
 [target.'cfg(windows)'.dev-dependencies]
-gpui-pre-windows = { version = "0.3.15", default-features = false, features = ["test-support"] }
+gpui-pre-windows = { version = "0.3.16", default-features = false, features = ["test-support", "d3d11"] }

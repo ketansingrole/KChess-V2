@@ -53,11 +53,7 @@ pub(super) fn accounts_holding(
     data.accounts = accounts;
     cx.run_until_parked();
     cx.update(|cx| super::handle(cx).update(cx, |this, _| this.adopt(data)));
-    let window = cx.update(|cx| {
-        gpui_kit::open_window(Default::default(), cx, |_, cx| cx.new(|_| Shown))
-            .expect("a window")
-            .0
-    });
+    let window = crate::tests::open_window(cx, Default::default(), |_, cx| cx.new(|_| Shown)).0;
     cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx))
         .expect("the window");
     (core, window)
@@ -113,12 +109,9 @@ pub(super) fn with_player(
             game_count: 0,
         })
     });
-    let window = cx.update(|cx| {
-        let reading = accounts.clone();
-        gpui_kit::open_window(Default::default(), cx, |_, cx| cx.new(|_| Reading(reading)))
-            .expect("a window")
-            .0
-    });
+    let reading = accounts.clone();
+    let window =
+        crate::tests::open_window(cx, Default::default(), |_, cx| cx.new(|_| Reading(reading))).0;
     cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx))
         .expect("the window");
     (accounts, window)

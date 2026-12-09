@@ -156,14 +156,20 @@ fn bind_keys(cx: &mut App) {
     if !cfg!(target_os = "macos") {
         cx.bind_keys([bind("ctrl-y", Redo, cx)]);
     }
+    // macOS's own, on macOS alone: elsewhere `cmd` is the Windows or Super key, and Windows
+    // has no Hide Others (GPUI's Windows backend panics on it).
+    if cfg!(target_os = "macos") {
+        cx.bind_keys([
+            bind("cmd-h", Hide, cx),
+            bind("alt-cmd-h", HideOthers, cx),
+            bind("cmd-m", Minimize, cx),
+            bind("ctrl-cmd-f", ToggleFullScreen, cx),
+        ]);
+    }
     let bindings = [
-        // Cmd on macOS and Ctrl elsewhere; the others are macOS's own.
+        // Cmd on macOS and Ctrl elsewhere.
         bind("secondary-q", Quit, cx),
-        bind("cmd-h", Hide, cx),
-        bind("alt-cmd-h", HideOthers, cx),
         bind("secondary-w", CloseWindow, cx),
-        bind("cmd-m", Minimize, cx),
-        bind("ctrl-cmd-f", ToggleFullScreen, cx),
         bind("secondary-k", Search, cx),
         bind("secondary-f", Find, cx),
         bind("secondary-n", New, cx),
@@ -255,9 +261,12 @@ fn handle_actions(cx: &mut App) {
             crate::quit::prepare_quit(cx, "Quit without saving", crate::quit::quit_saved, |_| {});
         });
     });
-    cx.on_action(|_: &Hide, cx| cx.hide());
-    cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
-    cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
+    // The KChess menu's, which only macOS has.
+    if cfg!(target_os = "macos") {
+        cx.on_action(|_: &Hide, cx| cx.hide());
+        cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
+        cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
+    }
     cx.on_action(|_: &CloseWindow, cx| {
         cx.defer(|cx| {
             if let Some(window) = cx.active_window() {

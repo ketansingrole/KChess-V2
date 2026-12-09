@@ -327,12 +327,9 @@ mod tests {
         };
         let mut app =
             kchess_ui_board::testing::Started::with_lichess(cx, Some(server.base().to_string()));
-        let (window, daily) = app.with_window(|_, cx| {
-            kchess_ui_board::ai::init(cx);
-            gpui_kit::open_window(Default::default(), cx, |window, cx| {
-                cx.new(|cx| super::DailyPuzzle::new(Vec::new(), window, cx))
-            })
-            .expect("a window")
+        app.with_window(|_, cx| kchess_ui_board::ai::init(cx));
+        let (window, daily) = app.open_window(Default::default(), |window, cx| {
+            cx.new(|cx| super::DailyPuzzle::new(Vec::new(), window, cx))
         });
         app.wait_for("the puzzle of the day", |_, cx| {
             daily.read(cx).puzzle.is_some()

@@ -225,7 +225,7 @@ fn explain_and_quit(message: String, cx: &mut App) {
         window_bounds: Some(WindowBounds::centered(None, size(px(420.), px(160.)), cx)),
         ..WindowOptions::default()
     };
-    let opened = gpui_kit::open_window(options, cx, |window, cx| {
+    let opened = gpui_kit::open_window(options, cx, move |window, cx| {
         let answer = window.prompt(
             PromptLevel::Warning,
             "KChess cannot open this profile",
@@ -240,9 +240,44 @@ fn explain_and_quit(message: String, cx: &mut App) {
         .detach();
         cx.new(|_| Blank)
     });
-    if opened.is_err() {
-        cx.quit();
-    }
+    when_open(opened, cx, |opened, cx| {
+        if opened.is_err() {
+            cx.quit();
+        }
+    });
+}
+
+/// Hands `done` the window `opening` opens, or why it could not: GPUI opens a window on a later
+/// turn of the loop.
+fn when_open<V: 'static>(
+    opening: Task<Result<(AnyWindowHandle, Entity<V>)>>,
+    cx: &mut App,
+    done: impl FnOnce(Result<(AnyWindowHandle, Entity<V>)>, &mut App) + 'static,
+) {
+    cx.spawn(async move |cx| {
+        let opened = opening.await;
+        cx.update(|cx| done(opened, cx));
+    })
+    .detach();
+}
+
+/// `when_open`, writing to the log, under `what`, a window that could not open.
+fn log_unless_open<V: 'static>(
+    opening: Task<Result<(AnyWindowHandle, Entity<V>)>>,
+    what: &'static str,
+    cx: &mut App,
+    failed: impl FnOnce(&mut App) + 'static,
+) {
+    when_open(opening, cx, move |opened, cx| {
+        if let Err(cause) = opened {
+            log::write(
+                Level::Error,
+                "app",
+                &format!("{what} could not open: {cause}"),
+            );
+            failed(cx);
+        }
+    });
 }
 
 /// The window, where and as it was left.
@@ -271,6 +306,11 @@ fn main_window_options(cx: &mut App) -> WindowOptions {
 }
 
 fn open_main_window(cx: &mut App) {
+    open_main_window_then(cx, |_, _| {});
+}
+
+/// `open_main_window`, running `then` in the window once it is open.
+fn open_main_window_then(cx: &mut App, then: impl FnOnce(AnyWindowHandle, &mut App) + 'static) {
     let options = main_window_options(cx);
     let opened = gpui_kit::open_window(options, cx, |window, cx| {
         // The window's own close button saves first too (`menu::close_window`).
@@ -281,16 +321,19 @@ fn open_main_window(cx: &mut App) {
         });
         cx.new(|cx| shell::Workspace::new(window, cx))
     });
-    #[cfg(feature = "bench")]
-    if let Ok(window) = &opened {
-        bench::start(window.0, cx);
-    }
-    if let Err(cause) = opened {
-        log::write(
-            Level::Error,
-            "app",
-            &format!("The window could not open: {cause}"),
-        );
-        cx.quit();
-    }
+    when_open(opened, cx, |opened, cx| match opened {
+        Ok((window, _)) => {
+            #[cfg(feature = "bench")]
+            bench::start(window, cx);
+            then(window, cx);
+        }
+        Err(cause) => {
+            log::write(
+                Level::Error,
+                "app",
+                &format!("The window could not open: {cause}"),
+            );
+            cx.quit();
+        }
+    });
 }
