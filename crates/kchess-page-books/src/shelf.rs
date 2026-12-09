@@ -1,6 +1,7 @@
 //! The shelf: the books opened before, each a card with its cover and where it was left, kept
 //! in the view preferences; and choosing a book's file, or finding one that moved.
 
+use kchess_ui::space;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -235,8 +236,8 @@ impl BooksPage {
                 .size_full()
                 .items_center()
                 .justify_center()
-                .gap(px(12.))
-                .p(px(24.))
+                .gap(space::M)
+                .p(space::XXL)
                 .child(widgets::empty_state(
                     icon("book-open"),
                     "Open a chess book",
@@ -263,15 +264,15 @@ impl BooksPage {
             .id("books-shelf")
             .size_full()
             .overflow_y_scroll()
-            .p(px(24.))
-            .gap(px(16.))
+            .p(space::XXL)
+            .gap(space::L)
             .child(widgets::heading("Your books", palette))
             .child(
                 // Stretched, so the last card is as tall as the books beside it.
                 h_flex()
                     .flex_wrap()
                     .items_stretch()
-                    .gap(px(12.))
+                    .gap(space::M)
                     .children(cards)
                     .child(add),
             )

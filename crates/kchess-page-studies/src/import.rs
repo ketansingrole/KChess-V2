@@ -1,6 +1,8 @@
 //! `Import a study`: its dialog, and the chapters and name read from the PGN pasted in it.
 
 use super::*;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 /// Why an import was refused.
 pub(super) const INVALID_IMPORT: &str = "Paste valid PGN with up to 64 chapters";
@@ -185,10 +187,10 @@ impl Render for ImportStudy {
         let palette = *cx.global::<Palette>();
         let empty = self.text.read(cx).value().trim().is_empty();
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(
                 div()
-                    .text_size(px(14.))
+                    .text_size(type_scale::HEADLINE)
                     .text_color(palette.text_muted)
                     .child("Paste PGN chapters"),
             )

@@ -10,6 +10,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::{EngineStatus, ReviewAuto, ReviewPause, ReviewStatus, Settings};
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 use super::{SettingsPage, choice, info};
 use crate::core::AppCore;
@@ -336,13 +338,13 @@ impl SettingsPage {
     ) -> AnyElement {
         let head = v_flex()
             .min_w_0()
-            .gap(px(4.))
+            .gap(space::XS)
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         div()
-                            .text_size(px(14.))
+                            .text_size(type_scale::HEADLINE)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.highlighted)
                             .truncate()
@@ -354,10 +356,10 @@ impl SettingsPage {
             )
             .child(widgets::caption(description, palette));
         // The buttons wrap rather than run past a narrow window.
-        let controls = h_flex().flex_wrap().gap(px(8.)).children(buttons);
+        let controls = h_flex().flex_wrap().gap(space::S).children(buttons);
         if self.narrow() {
             v_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(head)
                 .child(controls)
                 .into_any_element()
@@ -568,7 +570,7 @@ impl SettingsPage {
         }
         // `#settings-review`: one card, its title and status above the rows.
         v_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .child(rows.card(palette))
             .children(self.lichess_engines(cx, palette))
             .child(self.review_card(settings, palette, cx))

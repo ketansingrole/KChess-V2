@@ -3,6 +3,8 @@
 use super::*;
 use kchess_contracts::check::NoteText;
 use kchess_contracts::types::PlayerNote;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 impl PlayersPage {
     /// The active account's notes about the open player.
@@ -50,7 +52,7 @@ impl PlayersPage {
         {
             return None;
         }
-        let card = widgets::card(palette).gap(px(8.)).child(
+        let card = widgets::card(palette).gap(space::S).child(
             h_flex()
                 .justify_between()
                 .items_center()
@@ -97,11 +99,11 @@ impl PlayersPage {
                 .id(("players-note", index))
                 .test_support()
                 .aria_label(SharedString::from(note.text.clone()))
-                .gap(px(2.))
-                .py(px(4.))
+                .gap(space::XXS)
+                .py(space::XS)
                 .border_t_1()
                 .border_color(palette.border)
-                .child(div().text_size(px(13.)).child(note.text.clone()))
+                .child(div().text_size(type_scale::BODY).child(note.text.clone()))
                 .child(widgets::caption(
                     widgets::time_ago(note.date as f64, now),
                     palette,
@@ -203,7 +205,7 @@ impl Render for NoteDialog {
         let palette = *cx.global::<Palette>();
         let empty = self.text.read(cx).value().trim().is_empty();
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .when(self.saving.needs_reconnect(), |dialog| {
                 dialog.child(widgets::reconnect_banner(
                     "players-note-reconnect",

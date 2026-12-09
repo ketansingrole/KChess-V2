@@ -2,6 +2,8 @@
 //! walk or solve, against scripted replies or Stockfish. A finished chapter is saved as a
 //! `lesson` run.
 
+use kchess_ui::space;
+use kchess_ui::type_scale;
 use std::time::Duration;
 
 use gpui_kit::base::TestSupportExt as _;
@@ -684,15 +686,15 @@ impl Lesson {
             })
             .collect();
         v_flex()
-            .gap(px(8.))
-            .p(px(12.))
+            .gap(space::S)
+            .p(space::M)
             .border_1()
             .border_color(palette.border)
             .rounded(radii::BOX)
             .bg(palette.elevated)
             .child(
                 h_flex()
-                    .gap(px(4.))
+                    .gap(space::XS)
                     .min_w_0()
                     .child(
                         Button::new("lesson-back")
@@ -801,7 +803,7 @@ impl Lesson {
         let chapters = self.course.chapters.len();
         h_flex()
             .flex_wrap()
-            .gap(px(8.))
+            .gap(space::S)
             .when(playable, |actions| {
                 actions
                     .child(
@@ -885,7 +887,7 @@ impl Lesson {
                 h_flex()
                     .items_start()
                     .justify_between()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         v_flex()
                             .min_w_0()
@@ -901,8 +903,8 @@ impl Lesson {
             )
             .child(
                 v_flex()
-                    .gap(px(8.))
-                    .text_size(px(14.))
+                    .gap(space::S)
+                    .text_size(type_scale::HEADLINE)
                     .line_height(relative(1.5))
                     .children(
                         step.text

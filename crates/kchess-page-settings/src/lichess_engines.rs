@@ -7,6 +7,8 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 use super::{SettingsPage, info};
 use crate::name_dialog::NameDialog;
@@ -179,14 +181,14 @@ impl SettingsPage {
             None
         };
         let header = v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(
                 h_flex()
                     .justify_between()
-                    .gap(px(12.))
+                    .gap(space::M)
                     .flex_wrap()
                     .child(info("Lichess engines", status, palette))
-                    .child(h_flex().gap(px(8.)).flex_wrap().children(registers)),
+                    .child(h_flex().gap(space::S).flex_wrap().children(registers)),
             )
             .children(reconnect.iter().map(|account| {
                 widgets::reconnect_banner(
@@ -198,7 +200,7 @@ impl SettingsPage {
             .when_some(error, |header, error| {
                 header.child(
                     div()
-                        .text_size(px(12.))
+                        .text_size(type_scale::CALLOUT)
                         .text_color(palette.error)
                         .child(error),
                 )

@@ -3,6 +3,8 @@
 //! it back in ten minutes), and the games they come from.
 
 use kchess_contracts::calls;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 use kchess_ui_app::log::ResultExt as _;
 use std::time::Duration;
 
@@ -506,14 +508,14 @@ impl Mistakes {
             )
             .children(self.loading.error().cloned().map(|error| {
                 div()
-                    .text_size(px(14.))
+                    .text_size(type_scale::HEADLINE)
                     .text_color(palette.error)
                     .child(error)
             }))
             .when(self.done, |panel| {
                 panel.child(
                     div()
-                        .text_size(px(14.))
+                        .text_size(type_scale::HEADLINE)
                         .child("Position completed. Your next revisit has been scheduled."),
                 )
             })
@@ -521,7 +523,7 @@ impl Mistakes {
                 panel.child(
                     h_flex()
                         .flex_wrap()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .child(
                             Button::new("mistake-hint")
                                 .when(hinted, |button| button.primary())
@@ -544,7 +546,7 @@ impl Mistakes {
             .child(
                 h_flex()
                     .flex_wrap()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         Button::new("mistake-next")
                             .primary()
@@ -595,7 +597,7 @@ impl Mistakes {
                 .child(
                     h_flex()
                         .justify_between()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .child(widgets::heading("Games", palette))
                         .when(self.has_accounts, |head| {
                             head.child(
@@ -610,7 +612,7 @@ impl Mistakes {
                             )
                         }),
                 )
-                .child(v_flex().mt(px(8.)).children(rows))
+                .child(v_flex().mt(space::S).children(rows))
                 .when(self.games.len() > GAMES_SHOWN && !self.show_all, |card| {
                     card.child(
                         h_flex().child(
@@ -657,8 +659,8 @@ impl Mistakes {
         );
         let side = game.player;
         h_flex()
-            .gap(px(8.))
-            .py(px(8.))
+            .gap(space::S)
+            .py(space::S)
             .when(index > 0, |row| {
                 row.border_t_1().border_color(palette.border)
             })
@@ -674,7 +676,7 @@ impl Mistakes {
                     .child(
                         div()
                             .truncate()
-                            .text_size(px(14.))
+                            .text_size(type_scale::HEADLINE)
                             .font_weight(FontWeight::MEDIUM)
                             .child(title(game)),
                     )
@@ -684,9 +686,9 @@ impl Mistakes {
                 h_flex()
                     .flex_wrap()
                     .justify_end()
-                    .gap_x(px(8.))
-                    .gap_y(px(2.))
-                    .text_size(px(12.))
+                    .gap_x(space::S)
+                    .gap_y(space::XXS)
+                    .text_size(type_scale::CALLOUT)
                     .font_weight(FontWeight::MEDIUM)
                     .children(judgment_counts(&items).into_iter().map(|(judgment, text)| {
                         div()
@@ -728,15 +730,15 @@ impl Mistakes {
     ) -> E {
         card.child(
             h_flex()
-                .mt(px(12.))
+                .mt(space::M)
                 .max_w(px(420.))
-                .gap(px(12.))
+                .gap(space::M)
                 .child(stat("Due now", due, palette))
                 .child(stat("Learning", pool - learned, palette))
                 .child(stat("Learned", learned, palette)),
         )
         .when(due == 0, |card| {
-            card.child(div().mt(px(12.)).child(widgets::hint(
+            card.child(div().mt(space::M).child(widgets::hint(
                 if pool == 0 && !self.loading.busy() {
                     "No positions of this kind to practise"
                 } else {
@@ -747,8 +749,8 @@ impl Mistakes {
         })
         .child(
             h_flex()
-                .mt(px(12.))
-                .gap(px(8.))
+                .mt(space::M)
+                .gap(space::S)
                 .child(
                     Button::new("practice-due")
                         .primary()
@@ -781,7 +783,7 @@ impl Mistakes {
             .child(
                 h_flex()
                     .justify_between()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(widgets::heading(self.heading(), palette))
                     .when(self.tactic.is_some(), |head| {
                         head.child(
@@ -795,7 +797,7 @@ impl Mistakes {
             )
             .children(self.loading.error().cloned().map(|error| {
                 div()
-                    .text_size(px(14.))
+                    .text_size(type_scale::HEADLINE)
                     .text_color(palette.error)
                     .child(error)
             }))
@@ -809,7 +811,7 @@ impl Mistakes {
                         ),
                         palette,
                     )
-                    .py(px(24.))
+                    .py(space::XXL)
                     .child(
                         Button::new("review-a-game")
                             .primary()
@@ -830,7 +832,7 @@ impl Mistakes {
             .overflow_y_scroll()
             .child(
                 v_flex()
-                    .gap(px(14.))
+                    .gap(space::M)
                     .px(side_padding(window))
                     .pt(kchess_ui_nav::play_layout::PAGE_TOP)
                     .pb(kchess_ui_nav::play_layout::PAGE_BOTTOM)

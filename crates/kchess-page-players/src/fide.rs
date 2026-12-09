@@ -5,6 +5,8 @@
 use super::*;
 use kchess_contracts::check::FideId;
 use kchess_contracts::types::{FidePlayer, FideRatingHistory, FideRatingPoint, RatingSeries};
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 /// FIDE's ratings as the chart draws a rating history: a line per time control, each rating from
 /// the first of its month.
@@ -204,14 +206,14 @@ impl PlayersPage {
         widgets::card(palette)
             .id("players-fide-card")
             .test_support()
-            .gap(px(12.))
+            .gap(space::M)
             .child(
                 v_flex()
-                    .gap(px(2.))
+                    .gap(space::XXS)
                     .child(
                         h_flex()
-                            .gap(px(8.))
-                            .text_size(px(16.))
+                            .gap(space::S)
+                            .text_size(type_scale::TITLE3)
                             .font_weight(FontWeight::MEDIUM)
                             .children(
                                 player
@@ -229,7 +231,7 @@ impl PlayersPage {
             .child(
                 h_flex()
                     .flex_wrap()
-                    .gap(px(24.))
+                    .gap(space::XXL)
                     .children(ratings.into_iter().map(|(label, rating)| {
                         v_flex()
                             .id(SharedString::from(format!(
@@ -244,7 +246,7 @@ impl PlayersPage {
                             .child(widgets::caption(label, palette))
                             .child(
                                 div()
-                                    .text_size(px(16.))
+                                    .text_size(type_scale::TITLE3)
                                     .font_weight(FontWeight::MEDIUM)
                                     .font_features(widgets::tabular())
                                     .child(rating.map_or("–".to_string(), |r| r.to_string())),

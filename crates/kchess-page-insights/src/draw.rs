@@ -3,6 +3,8 @@ use crate::figures::{balance, best_and_weakest, columns, record, result_parts};
 use crate::sections::{
     endgame_parts, openings_card, result_rows, section, structure_parts, tactic_parts, time_use,
 };
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 pub(crate) fn figure(label: &str, value: String, sub: Option<String>, palette: &Palette) -> Div {
     widgets::stat_tile(
@@ -58,7 +60,7 @@ fn headline(report: &InsightsReport, palette: &Palette) -> Div {
         h_flex()
             .flex_wrap()
             .items_start()
-            .gap(px(32.))
+            .gap(space::XXXL)
             .child(figure(
                 "Games",
                 widgets::format_count(total),
@@ -98,8 +100,8 @@ fn no_games(palette: &Palette) -> AnyElement {
             .child(
                 h_flex()
                     .justify_center()
-                    .gap(px(8.))
-                    .mt(px(8.))
+                    .gap(space::S)
+                    .mt(space::S)
                     .child(
                         Button::new("insights-follow")
                             .primary()
@@ -132,7 +134,7 @@ fn no_match(palette: &Palette) -> AnyElement {
                 palette,
             )
             .child(
-                h_flex().justify_center().mt(px(8.)).child(
+                h_flex().justify_center().mt(space::S).child(
                     Button::new("insights-history")
                         .outline()
                         .label("Open history")
@@ -151,7 +153,7 @@ impl Render for InsightsPage {
         let report = self.report.clone();
         let total = report.as_ref().map_or(0., |report| report.total as f64);
         let header = v_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .when(offered > 0, |header| header.child(filters))
             .children(
                 report
@@ -163,10 +165,10 @@ impl Render for InsightsPage {
             no_games(&palette)
         } else if let Some(error) = self.loading.error().cloned() {
             widgets::card(&palette)
-                .gap(px(12.))
+                .gap(space::M)
                 .child(
                     div()
-                        .text_size(px(13.))
+                        .text_size(type_scale::BODY)
                         .text_color(palette.error)
                         .child(error),
                 )
@@ -227,7 +229,7 @@ impl Render for InsightsPage {
             .overflow_y_scroll()
             .child(
                 v_flex()
-                    .gap(px(16.))
+                    .gap(space::L)
                     .px(side_padding(window))
                     .pt(PAGE_TOP)
                     .pb(PAGE_BOTTOM)
@@ -240,7 +242,7 @@ impl Render for InsightsPage {
 impl InsightsPage {
     fn render_filters(&self, offered: usize) -> Div {
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .flex_wrap()
             .when(offered > 1, |row| {
                 row.child(
@@ -314,7 +316,7 @@ impl InsightsPage {
         let column_list: Vec<Div> = starts
             .windows(2)
             .map(|range| {
-                v_flex().flex_1().min_w_0().gap(px(16.)).children(
+                v_flex().flex_1().min_w_0().gap(space::L).children(
                     parts
                         .by_ref()
                         .take(range[1] - range[0])
@@ -323,8 +325,8 @@ impl InsightsPage {
             })
             .collect();
         v_flex()
-            .gap(px(16.))
-            .child(h_flex().items_start().gap(px(16.)).children(column_list))
+            .gap(space::L)
+            .child(h_flex().items_start().gap(space::L).children(column_list))
             .children(time_use(report.time_use.as_ref(), theirs, palette))
             .child(openings_card(openings, best, palette))
     }

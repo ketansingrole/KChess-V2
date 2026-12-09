@@ -1,6 +1,8 @@
 use super::*;
 use crate::draw::figure;
 use crate::figures::{Rows, blunder_rate, record, seconds};
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 pub(crate) fn time_use(
     time: Option<&TimeUseReport>,
@@ -48,9 +50,9 @@ pub(crate) fn time_use(
         }
         h_flex()
             .justify_between()
-            .gap(px(12.))
-            .py(px(4.))
-            .text_size(px(13.))
+            .gap(space::M)
+            .py(space::XS)
+            .text_size(type_scale::BODY)
             .child(div().child(name))
             .child(
                 div()
@@ -63,7 +65,7 @@ pub(crate) fn time_use(
         widgets::card(palette)
             .id("insights-time-use")
             .test_support()
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::heading("Time use", palette))
             .child(widgets::hint(
                 widgets::format_counted(games, "game with clocks", "games with clocks"),
@@ -73,8 +75,8 @@ pub(crate) fn time_use(
                 h_flex()
                     .flex_wrap()
                     .items_start()
-                    .gap(px(32.))
-                    .py(px(4.))
+                    .gap(space::XXXL)
+                    .py(space::XS)
                     .children(clock_at)
                     .children(blunders),
             )
@@ -92,8 +94,8 @@ pub(crate) fn result_rows(rows: Rows, palette: &Palette) -> Vec<AnyElement> {
 pub(crate) fn section(title: &'static str, rows: Vec<AnyElement>, palette: &Palette) -> Div {
     widgets::card(palette)
         .w_full()
-        .gap(px(8.))
-        .child(div().mb(px(4.)).child(widgets::heading(title, palette)))
+        .gap(space::S)
+        .child(div().mb(space::XS).child(widgets::heading(title, palette)))
         .children(rows)
 }
 
@@ -110,8 +112,8 @@ fn opening_row(
         .role(Role::Button)
         .keyboard_focus(palette.primary)
         .aria_label(label)
-        .px(px(6.))
-        .mx(px(-6.))
+        .px(space::S_NUDGE)
+        .mx(-space::S_NUDGE)
         .rounded(theme::radii::BOX)
         .cursor_pointer()
         .pressable(palette)
@@ -286,7 +288,7 @@ pub(crate) fn openings_card(
     palette: &Palette,
 ) -> Div {
     widgets::card(palette)
-        .gap(px(8.))
+        .gap(space::S)
         .child(widgets::heading("Openings", palette))
         .children(best.map(|(top, bottom)| {
             widgets::hint(
@@ -303,7 +305,7 @@ pub(crate) fn openings_card(
         .child(
             h_flex()
                 .flex_wrap()
-                .gap_x(px(40.))
+                .gap_x(space::XXXXL)
                 .children(openings.iter().map(|entry| {
                     div().flex_1().min_w(px(360.)).child(widgets::result_row(
                         entry.name.clone(),

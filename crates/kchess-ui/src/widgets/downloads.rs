@@ -3,6 +3,8 @@
 //! reads the same way there, whichever page also offers it.
 
 use super::*;
+use crate::space;
+use crate::type_scale;
 
 #[derive(IntoElement)]
 pub struct DownloadRow {
@@ -71,8 +73,8 @@ impl RenderOnce for DownloadRow {
             .test_support()
             .aria_label(label)
             .w_full()
-            .gap(px(12.))
-            .py(px(10.))
+            .gap(space::M)
+            .py(space::M_NUDGE)
             .child(
                 div()
                     .flex()
@@ -94,15 +96,16 @@ impl RenderOnce for DownloadRow {
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(2.))
+                    .gap(space::XXS)
                     .child(
                         div()
-                            .text_size(px(14.))
+                            .text_size(type_scale::HEADLINE)
                             .font_weight(FontWeight::MEDIUM)
                             .child(self.title),
                     )
                     .when_some(self.progress, |column, share| {
-                        column.child(progress_bar("download-progress", share, &palette).my(px(4.)))
+                        column
+                            .child(progress_bar("download-progress", share, &palette).my(space::XS))
                     })
                     .child(caption(self.detail, &palette))
                     .children(self.error.map(|(id, error)| {
@@ -111,11 +114,16 @@ impl RenderOnce for DownloadRow {
                             .test_support()
                             .role(Role::Status)
                             .aria_label(error.clone())
-                            .text_size(px(12.))
+                            .text_size(type_scale::CALLOUT)
                             .text_color(palette.error)
                             .child(error)
                     })),
             )
-            .child(h_flex().flex_shrink_0().gap(px(4.)).children(self.actions))
+            .child(
+                h_flex()
+                    .flex_shrink_0()
+                    .gap(space::XS)
+                    .children(self.actions),
+            )
     }
 }

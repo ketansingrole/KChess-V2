@@ -7,6 +7,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::variant::{Setup, Variant};
 use kchess_ui::icon;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 use kchess_ui_nav::link::Link;
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Color, Position as _};
@@ -60,7 +62,7 @@ impl BooksPage {
         };
         h_flex()
             .flex_wrap()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 Button::new("books-side")
                     .small()
@@ -122,7 +124,7 @@ impl BooksPage {
     /// Taking a move back, or all of them.
     fn render_move_actions(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 Button::new("books-take-back")
                     .small()
@@ -204,8 +206,8 @@ impl BooksPage {
             .id("books-panel")
             .size_full()
             .min_w_0()
-            .p(px(16.))
-            .gap(px(12.))
+            .p(space::L)
+            .gap(space::M)
             .overflow_y_scroll()
             // The position first, as it is the board's; then the engine on it.
             .child(position_row)
@@ -217,7 +219,7 @@ impl BooksPage {
             .when_some(moves, |panel, moves| {
                 panel.child(
                     v_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .child(div().w_full().child(moves))
                         .child(self.render_move_actions(cx)),
                 )
@@ -227,7 +229,7 @@ impl BooksPage {
                     div()
                         .id("books-problem")
                         .test_support()
-                        .text_size(px(13.))
+                        .text_size(type_scale::BODY)
                         .text_color(palette.error)
                         .child(problem),
                 )

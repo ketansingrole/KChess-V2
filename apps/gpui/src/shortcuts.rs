@@ -3,6 +3,8 @@
 
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 use crate::theme::Palette;
 
@@ -148,13 +150,13 @@ fn list(palette: &Palette, height: Pixels, cx: &App) -> impl IntoElement {
         .test_support()
         .max_h(height)
         .overflow_y_scroll()
-        .gap(px(12.))
+        .gap(space::M)
         .children(groups(cx).into_iter().map(|(heading, rows)| {
             v_flex()
-                .gap(px(4.))
+                .gap(space::XS)
                 .child(
                     div()
-                        .text_size(px(12.))
+                        .text_size(type_scale::CALLOUT)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.text_muted)
                         .child(heading),
@@ -162,8 +164,8 @@ fn list(palette: &Palette, height: Pixels, cx: &App) -> impl IntoElement {
                 .children(rows.into_iter().map(|(action, keys)| {
                     h_flex()
                         .justify_between()
-                        .gap(px(12.))
-                        .text_size(px(13.))
+                        .gap(space::M)
+                        .text_size(type_scale::BODY)
                         .child(action)
                         .child(crate::palette::kbd(&keys, palette))
                 }))

@@ -8,6 +8,8 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, Username};
 use kchess_contracts::types::{GameSite, LichessGame};
+use kchess_ui::space;
+use kchess_ui::type_scale;
 use shakmaty::Color;
 
 use super::classics::{CLASSICS, eras, winner};
@@ -209,7 +211,7 @@ impl GameFinder {
         );
         let finder = cx.entity().downgrade();
         let games: Option<Div> = self.player.as_ref().map(|player| {
-            let list = v_flex().gap(px(2.));
+            let list = v_flex().gap(space::XXS);
             match &self.games {
                 None => list.child(widgets::loading("Loading…", palette)),
                 Some(games) if games.is_empty() => {
@@ -239,7 +241,7 @@ impl GameFinder {
             }
         });
         widgets::card(palette)
-            .gap(px(12.))
+            .gap(space::M)
             .child(widgets::heading("A player's games", palette))
             // Centred, as Players' and Following's searches are.
             .child(player_search::centred_search(search, None))
@@ -251,7 +253,7 @@ impl GameFinder {
                     .test_support()
                     .aria_label(error.clone())
                     .relative()
-                    .text_size(px(13.))
+                    .text_size(type_scale::BODY)
                     .text_color(palette.error)
                     .child(widgets::live_region(
                         "guess-find-error-spoken",
@@ -285,10 +287,10 @@ pub(crate) fn famous_games(
                 .aria_label(label)
                 .keyboard_focus(palette.primary)
                 .h(px(28.))
-                .px(px(8.))
-                .gap(px(8.))
+                .px(space::S)
+                .gap(space::S)
                 .rounded(radii::BOX)
-                .text_size(px(13.))
+                .text_size(type_scale::BODY)
                 .cursor_pointer()
                 .pressable(palette)
                 .on_click({
@@ -302,7 +304,7 @@ pub(crate) fn famous_games(
                     h_flex()
                         .flex_1()
                         .min_w_0()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .child(div().flex_none().child(title))
                         .children(classic.name.map(|_| {
                             div()
@@ -323,12 +325,12 @@ pub(crate) fn famous_games(
         v_flex()
             .flex_1()
             .min_w(px(300.))
-            .gap(px(2.))
+            .gap(space::XXS)
             .child(
                 div()
-                    .px(px(8.))
-                    .pb(px(2.))
-                    .text_size(px(12.))
+                    .px(space::S)
+                    .pb(space::XXS)
+                    .text_size(type_scale::CALLOUT)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(muted)
                     .child(era),
@@ -336,14 +338,14 @@ pub(crate) fn famous_games(
             .children(rows)
     });
     widgets::card(palette)
-        .gap(px(12.))
+        .gap(space::M)
         .child(widgets::heading("Famous games", palette))
         .child(
             h_flex()
                 .flex_wrap()
                 .items_start()
-                .gap_x(px(24.))
-                .gap_y(px(16.))
+                .gap_x(space::XXL)
+                .gap_y(space::L)
                 .children(eras),
         )
 }
@@ -352,7 +354,7 @@ impl Render for GameFinder {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         v_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .child(self.player_card(cx, &palette))
             .child(self.databases.clone())
     }

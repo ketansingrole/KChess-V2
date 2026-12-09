@@ -5,6 +5,8 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::sidebar::{SidebarItem as _, SidebarMenu};
 use gpui_kit::component::{ActiveTheme as _, Collapsible as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 use super::{NavBlock, TOPBAR_HEIGHT, Workspace, nav_item, page_style};
 use crate::assets::icon;
@@ -101,14 +103,14 @@ impl Workspace {
         h_flex()
             .flex_none()
             .h(px(52.))
-            .px(px(20.))
-            .gap(px(8.))
+            .px(space::XL)
+            .gap(space::S)
             .border_b_1()
             .border_color(palette.border)
             .child(
                 div()
                     .flex_1()
-                    .text_size(px(16.))
+                    .text_size(type_scale::TITLE3)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.highlighted)
                     .child("Settings"),

@@ -2,6 +2,8 @@
 //! preview to pick.
 
 use super::*;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 /// The width of the picture in an option of `width`, inside its border and padding.
 pub(super) fn picture_width(width: Pixels) -> Pixels {
@@ -66,7 +68,7 @@ fn theme_preview(theme: &str, custom: &[AppTheme], dark: bool, width: Pixels) ->
         .w(width)
         .h(width * 10. / 16.)
         .items_end()
-        .p(px(6.))
+        .p(space::S_NUDGE)
         .rounded(radii::SMALL)
         .border_1()
         .border_color(color("--ui-border"))
@@ -74,8 +76,8 @@ fn theme_preview(theme: &str, custom: &[AppTheme], dark: bool, width: Pixels) ->
         .child(
             v_flex()
                 .w(card_width)
-                .gap(px(4.))
-                .p(px(4.))
+                .gap(space::XS)
+                .p(space::XS)
                 .rounded(px(2.))
                 .bg(color("--ui-bg-elevated"))
                 .child(
@@ -274,10 +276,10 @@ fn theme_picker(
 fn own_themes(dir: &str, problems: &[String], palette: &Palette) -> Div {
     let dir = dir.to_string();
     v_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .child(
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .flex_wrap()
                 .child(
                     Button::new("open-themes")
@@ -302,7 +304,7 @@ fn own_themes(dir: &str, problems: &[String], palette: &Palette) -> Div {
         )
         .children(problems.iter().map(|problem| {
             div()
-                .text_size(px(12.))
+                .text_size(type_scale::CALLOUT)
                 .text_color(palette.warning)
                 .child(format!("• {problem}"))
         }))

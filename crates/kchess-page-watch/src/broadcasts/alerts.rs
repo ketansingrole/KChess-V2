@@ -14,6 +14,8 @@ use kchess_contracts::calls;
 use kchess_contracts::check::LichessId;
 use kchess_contracts::types::{BroadcastAlert, BroadcastTourDetail};
 use kchess_ui::icon;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 impl Broadcasts {
     /// The alerts as last read.
@@ -179,10 +181,10 @@ impl WatchPage {
                     .aria_label(alert.tour_name.clone())
                     .w(row_width)
                     .flex_none()
-                    .gap(px(12.))
-                    .py(px(6.))
-                    .pl(px(12.))
-                    .pr(px(6.))
+                    .gap(space::M)
+                    .py(space::S_NUDGE)
+                    .pl(space::M)
+                    .pr(space::S_NUDGE)
                     .rounded(radii::BOX)
                     .border_1()
                     .border_color(palette.border)
@@ -204,14 +206,14 @@ impl WatchPage {
                             .min_w_0()
                             .child(
                                 div()
-                                    .text_size(px(13.))
+                                    .text_size(type_scale::BODY)
                                     .font_weight(FontWeight::MEDIUM)
                                     .truncate()
                                     .child(alert.tour_name.clone()),
                             )
                             .child(
                                 div()
-                                    .text_size(px(12.))
+                                    .text_size(type_scale::CALLOUT)
                                     .text_color(palette.text_muted)
                                     .truncate()
                                     .child(
@@ -246,7 +248,7 @@ impl WatchPage {
             lines.push(h_flex().gap(ROW_GAP).children(rows.by_ref().take(count)));
         }
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(widgets::heading("Alerts", palette))
             .child(v_flex().gap(ROW_GAP).children(lines))
             .into_any_element()

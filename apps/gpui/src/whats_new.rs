@@ -19,6 +19,8 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 use crate::assets::icon;
 use crate::theme::Palette;
@@ -193,7 +195,7 @@ pub(crate) fn open_after_update(releases: Vec<Release>, window: &mut Window, cx:
         let (width, room) = room(window, px(240.));
         let footer = h_flex()
             .w_full()
-            .gap(px(8.))
+            .gap(space::S)
             .child(skip_box(cx))
             .child(div().flex_1())
             .child(
@@ -230,7 +232,7 @@ pub(crate) fn open_before_update(
         let (install, version) = (install.clone(), version.clone());
         let footer = h_flex()
             .w_full()
-            .gap(px(8.))
+            .gap(space::S)
             .child(skip_box(cx))
             .child(div().flex_1())
             .child(
@@ -257,14 +259,14 @@ pub(crate) fn open_before_update(
             .w(width)
             .child(
                 v_flex()
-                    .gap(px(12.))
+                    .gap(space::M)
                     .child(list(&releases, &palette, room))
                     .children(cost.map(|cost| {
                         div()
                             .id("whats-new-cost")
                             .test_support()
                             .aria_label(cost)
-                            .text_size(px(13.))
+                            .text_size(type_scale::BODY)
                             .text_color(palette.warning)
                             .child(cost)
                     })),
@@ -315,7 +317,7 @@ fn item_text(item: &Item) -> StyledText {
 fn release_block(index: usize, release: &Release, palette: &Palette) -> impl IntoElement + use<> {
     let text = |child: AnyElement| {
         div()
-            .text_size(px(13.))
+            .text_size(type_scale::BODY)
             .line_height(relative(1.5))
             .text_color(palette.text)
             .child(child)
@@ -329,10 +331,10 @@ fn release_block(index: usize, release: &Release, palette: &Palette) -> impl Int
         (!items.is_empty()).then(|| {
             let (name, color) = look(kind, palette);
             v_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(
                     div()
-                        .text_size(px(12.))
+                        .text_size(type_scale::CALLOUT)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.text_muted)
                         .child(kind.heading()),
@@ -340,11 +342,11 @@ fn release_block(index: usize, release: &Release, palette: &Palette) -> impl Int
                 .children(items.into_iter().map(move |item| {
                     h_flex()
                         .items_start()
-                        .gap(px(10.))
+                        .gap(space::M_NUDGE)
                         .child(
                             div()
                                 .flex_none()
-                                .pt(px(2.))
+                                .pt(space::XXS)
                                 .child(icon(name).size(px(16.)).text_color(color)),
                         )
                         .child(text(item_text(item).into_any_element()).flex_1().min_w_0())
@@ -361,17 +363,20 @@ fn release_block(index: usize, release: &Release, palette: &Palette) -> impl Int
         .id(("whats-new-release", index))
         .test_support()
         .aria_label(name.clone())
-        .gap(px(14.))
+        .gap(space::M)
         .when(index > 0, |block| {
-            block.pt(px(20.)).border_t_1().border_color(palette.border)
+            block
+                .pt(space::XL)
+                .border_t_1()
+                .border_color(palette.border)
         })
         .child(
             h_flex()
                 .items_baseline()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(
                     div()
-                        .text_size(px(15.))
+                        .text_size(type_scale::TITLE3)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(palette.highlighted)
                         .child(name),
@@ -399,11 +404,11 @@ fn list(releases: &[Release], palette: &Palette, height: Pixels) -> impl IntoEle
         .id("whats-new")
         .max_h(height)
         .overflow_y_scroll()
-        .gap(px(20.))
+        .gap(space::XL)
         .when(releases.is_empty(), |list| {
             list.child(
                 div()
-                    .text_size(px(13.))
+                    .text_size(type_scale::BODY)
                     .text_color(palette.text_muted)
                     .child("No release notes in this build"),
             )

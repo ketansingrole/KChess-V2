@@ -3,6 +3,8 @@
 
 use super::*;
 use gpui_kit::component::animation::cubic_bezier;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 /// How long a revealed row stays lit.
 pub(crate) const REVEAL_LIT: std::time::Duration = std::time::Duration::from_millis(2000);
@@ -122,8 +124,8 @@ impl RowMark {
             .id("revealed-row")
             .test_support()
             .relative()
-            .m(px(-8.))
-            .p(px(8.))
+            .m(-space::S)
+            .p(space::S)
             .rounded(radii::BOX)
             .bg(crate::theme::tint(primary, 12.))
             .child(row)
@@ -209,10 +211,10 @@ impl Rows {
         let reset = self.reset(title, reset);
         let row = if self.narrow {
             v_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(
                     h_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .child(info.flex_1())
                         .child(widgets::setting_reset(reset)),
                 )
@@ -270,10 +272,10 @@ impl Rows {
     ) -> Rows {
         let reset = self.reset(title, reset);
         let row = v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(info(title, hint.map(SharedString::from), palette).flex_1())
                     .child(widgets::setting_reset(reset)),
             )
@@ -291,12 +293,14 @@ impl Rows {
     pub(super) fn card_under(self, header: Option<AnyElement>, palette: &Palette) -> Div {
         // 4px above and below: the rows bring their own padding.
         widgets::card(palette)
-            .py(px(4.))
-            .children(header.map(|header| div().pt(px(14.)).pb(px(4.)).px(px(4.)).child(header)))
+            .py(space::XS)
+            .children(
+                header.map(|header| div().pt(space::M).pb(space::XS).px(space::XS).child(header)),
+            )
             .children(self.rows.into_iter().enumerate().map(|(index, row)| {
                 div()
-                    .py(px(18.))
-                    .px(px(4.))
+                    .py(space::L)
+                    .px(space::XS)
                     .when(index > 0, |row| {
                         row.border_t_1().border_color(palette.border)
                     })
@@ -363,15 +367,15 @@ pub(super) fn option(
         .aria_selected(chosen)
         .w(width)
         .items_center()
-        .gap(px(4.))
+        .gap(space::XS)
         // The picture sits `OPTION_INSET` in from the option's top and sides, its corner the
         // option's less that, so the two stay concentric.
         .pt(OPTION_INSET - px(1.))
         .px(OPTION_INSET - px(1.))
-        .pb(px(5.))
+        .pb(space::XS)
         .rounded(radii::BOX)
         .bg(palette.bg)
-        .text_size(px(11.))
+        .text_size(type_scale::CAPTION)
         .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
         .when(chosen, |option| {
@@ -383,7 +387,7 @@ pub(super) fn option(
                 .border_color(palette.primary)
                 .pt(OPTION_INSET - px(2.))
                 .px(OPTION_INSET - px(2.))
-                .pb(px(4.))
+                .pb(space::XS)
                 .text_color(palette.highlighted)
         })
         .when(!chosen, |option| {
@@ -406,7 +410,7 @@ pub(super) fn option(
         .child(name)
         .children(tag.map(|tag| {
             div()
-                .text_size(px(11.))
+                .text_size(type_scale::CAPTION)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.primary)
                 .child(tag)

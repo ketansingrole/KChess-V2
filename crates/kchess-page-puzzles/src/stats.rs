@@ -14,6 +14,8 @@ use kchess_contracts::check::{Days, Username};
 use kchess_contracts::types::{
     LichessUser, PuzzleDashboard, RatingSeries, Reply, StormDashboard, StormHighs,
 };
+use kchess_ui::space;
+use kchess_ui::type_scale;
 use kchess_ui_app::log::ResultExt as _;
 
 use super::{Theme, ViewPreference, theme_name};
@@ -374,7 +376,7 @@ pub(crate) fn storm_card(storm: &StormDashboard, profile: &LichessUser, palette:
         )
         .min_w(px(110.))
     };
-    let highs = h_flex().flex_wrap().gap(px(16.)).children(
+    let highs = h_flex().flex_wrap().gap(space::L).children(
         [
             (
                 "Today",
@@ -398,11 +400,11 @@ pub(crate) fn storm_card(storm: &StormDashboard, profile: &LichessUser, palette:
     let days = &storm.days[..storm.days.len().min(8)];
     let table = storm_days(days, palette);
     widgets::card(palette)
-        .gap(px(12.))
+        .gap(space::M)
         .child(widgets::heading("Your results on Lichess", palette))
         .child(
             div()
-                .text_size(px(12.))
+                .text_size(type_scale::CALLOUT)
                 .text_color(palette.text_muted)
                 .child("Storm high scores"),
         )
@@ -410,7 +412,7 @@ pub(crate) fn storm_card(storm: &StormDashboard, profile: &LichessUser, palette:
         .child(
             h_flex()
                 .flex_wrap()
-                .gap(px(16.))
+                .gap(space::L)
                 .child(best("Storm best", "storm"))
                 .child(best("Streak best", "streak")),
         )
@@ -424,11 +426,11 @@ fn storm_days(days: &[kchess_contracts::types::StormDay], palette: &Palette) -> 
     } else {
         let cell = |text: String, width: f32| div().w(px(width)).child(text);
         v_flex()
-            .text_size(px(13.))
+            .text_size(type_scale::BODY)
             .child(
                 h_flex()
-                    .pb(px(6.))
-                    .text_size(px(11.))
+                    .pb(space::S_NUDGE)
+                    .text_size(type_scale::CAPTION)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.text_muted)
                     .child(cell("DAY".into(), 110.))
@@ -445,7 +447,7 @@ fn storm_days(days: &[kchess_contracts::types::StormDay], palette: &Palette) -> 
                     0.
                 };
                 h_flex()
-                    .py(px(4.))
+                    .py(space::XS)
                     .border_t_1()
                     .border_color(palette.border)
                     .child(cell(day.id.replace('/', "-"), 110.))
@@ -469,9 +471,9 @@ impl Render for PuzzleStats {
                 .overflow_y_scroll()
                 .child(
                     v_flex()
-                        .gap(px(16.))
+                        .gap(space::L)
                         .px(kchess_ui_nav::play_layout::side_padding(window))
-                        .pt(px(20.))
+                        .pt(space::XL)
                         .pb(kchess_ui_nav::play_layout::PAGE_BOTTOM)
                         .child(content),
                 )
@@ -479,7 +481,7 @@ impl Render for PuzzleStats {
         if self.account.is_empty() {
             return page(
                 widgets::card(&palette)
-                    .py(px(30.))
+                    .py(space::XXXL)
                     .child(
                         widgets::empty_state(
                             icon("user-plus"),
@@ -489,7 +491,7 @@ impl Render for PuzzleStats {
                         )
                         .child(
                             h_flex()
-                                .mt(px(12.))
+                                .mt(space::M)
                                 .child(widgets::connect_lichess("stats-connect", cx)),
                         ),
                     )
@@ -504,11 +506,11 @@ impl Render for PuzzleStats {
         let themes_card = widgets::card(&palette)
             .flex_1()
             .min_w(px(300.))
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 h_flex()
                     .justify_between()
-                    .gap(px(8.))
+                    .gap(space::S)
                     // The hint wraps beside the select, which keeps its width.
                     .child(
                         v_flex()
@@ -532,7 +534,7 @@ impl Render for PuzzleStats {
         let stacked = window.viewport_size().width < px(900.);
         page(
             v_flex()
-                .gap(px(16.))
+                .gap(space::L)
                 .child(controls)
                 .child(stats)
                 .child(
@@ -541,7 +543,7 @@ impl Render for PuzzleStats {
                     } else {
                         h_flex().items_start()
                     }
-                    .gap(px(16.))
+                    .gap(space::L)
                     .child(chart_card)
                     .child(themes_card),
                 )
@@ -555,7 +557,7 @@ impl PuzzleStats {
     fn render_controls(&self, cx: &Context<Self>) -> Div {
         h_flex()
             .justify_end()
-            .gap(px(8.))
+            .gap(space::S)
             .when(self.accounts.len() > 1, |row| {
                 row.child(
                     div().w(px(160.)).child(
@@ -605,7 +607,7 @@ impl PuzzleStats {
         h_flex()
             .flex_wrap()
             .items_stretch()
-            .gap(px(12.))
+            .gap(space::M)
             .child(stat(
                 0,
                 "Puzzle rating",
@@ -664,7 +666,7 @@ impl PuzzleStats {
         widgets::card(palette)
             .flex_1()
             .min_w(px(300.))
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::heading("Puzzle rating history", palette))
             // The chart's place keeps its height while the history loads and without one: the
             // card grew by the chart as it came and pushed the themes under it down.
@@ -708,7 +710,7 @@ impl PuzzleStats {
                 palette,
             )
             .child(
-                h_flex().mt(px(8.)).child(
+                h_flex().mt(space::S).child(
                     Button::new("stats-reconnect")
                         .primary()
                         .icon(icon("log-in"))
@@ -719,7 +721,7 @@ impl PuzzleStats {
             .into_any_element()
         } else if let Some(error) = self.loading.error() {
             div()
-                .text_size(px(13.))
+                .text_size(type_scale::BODY)
                 .text_color(palette.error)
                 .child(error.clone())
                 .into_any_element()
@@ -737,11 +739,11 @@ impl PuzzleStats {
         } else {
             let cell = |width: f32| div().w(px(width)).text_right();
             v_flex()
-                .text_size(px(13.))
+                .text_size(type_scale::BODY)
                 .child(
                     h_flex()
-                        .pb(px(6.))
-                        .text_size(px(11.))
+                        .pb(space::S_NUDGE)
+                        .text_size(type_scale::CAPTION)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.text_muted)
                         .child(div().flex_1().child("THEME"))
@@ -788,7 +790,7 @@ impl PuzzleStats {
                 }))
         });
         h_flex()
-            .py(px(4.))
+            .py(space::XS)
             .border_t_1()
             .border_color(palette.border)
             .child(
@@ -826,7 +828,7 @@ impl PuzzleStats {
         let this = stats.read(cx);
         if this.account.is_empty() {
             return widgets::card(palette)
-                .gap(px(12.))
+                .gap(space::M)
                 .child(widgets::heading("Your results on Lichess", palette))
                 .child(
                     widgets::empty_state(
@@ -837,7 +839,7 @@ impl PuzzleStats {
                     )
                     .child(
                         h_flex()
-                            .mt(px(8.))
+                            .mt(space::S)
                             .child(widgets::connect_lichess("storm-connect", cx)),
                     ),
                 )
@@ -845,7 +847,7 @@ impl PuzzleStats {
         }
         if this.loading.busy() && this.storm.is_none() {
             return widgets::card(palette)
-                .gap(px(12.))
+                .gap(space::M)
                 .child(widgets::heading("Your results on Lichess", palette))
                 .child(crate::widgets::loading("Loading from Lichess…", palette))
                 .into_any_element();

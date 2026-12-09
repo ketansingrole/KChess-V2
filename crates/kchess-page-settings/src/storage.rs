@@ -13,6 +13,8 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 use super::SettingsPage;
 use crate::core::AppCore;
@@ -140,18 +142,18 @@ fn kept_list(headline: String, kept: Vec<(u64, (Kind, DownloadRow))>, palette: &
         .map(|(_, (kind, row))| row.tint(kind.color(palette)))
         .collect();
     widgets::card(palette)
-        .gap(px(4.))
+        .gap(space::XS)
         .child(
             div()
                 .id("storage-total")
                 .test_support()
                 .aria_label(headline.clone())
-                .pb(px(4.))
-                .text_size(px(20.))
+                .pb(space::XS)
+                .text_size(type_scale::TITLE2)
                 .font_weight(FontWeight::MEDIUM)
                 .child(headline),
         )
-        .child(div().pb(px(4.)).child(bar))
+        .child(div().pb(space::XS).child(bar))
         .children(separated(rows, palette))
 }
 
@@ -328,17 +330,17 @@ impl SettingsPage {
             .map(|free| format!("{} free on this disk", format_bytes(free as f64)));
         (!offered.is_empty()).then(|| {
             widgets::card(palette)
-                .gap(px(4.))
+                .gap(space::XS)
                 .child(
                     v_flex()
-                        .gap(px(2.))
+                        .gap(space::XXS)
                         .child(widgets::heading("Downloads", palette))
                         .children(free.map(|free| {
                             div()
                                 .id("storage-free")
                                 .test_support()
                                 .aria_label(free.clone())
-                                .text_size(px(12.))
+                                .text_size(type_scale::CALLOUT)
                                 .text_color(palette.text_muted)
                                 .child(free)
                         })),
@@ -545,7 +547,7 @@ impl SettingsPage {
     pub(super) fn storage(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let (list, downloads) = self.storage_lists(cx, palette);
         v_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .child(list)
             .children(downloads)
             .child(self.accounts_card(cx, palette))

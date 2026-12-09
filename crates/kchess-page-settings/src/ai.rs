@@ -4,6 +4,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::Select;
 use gpui_kit::component::{Disableable as _, IndexPath, Sizable as _, h_flex};
 use gpui_kit::*;
+use kchess_ui::space;
 
 use super::SettingsPage;
 use crate::theme::Palette;
@@ -86,7 +87,7 @@ impl SettingsPage {
         let disconnect = handle.clone();
         let account = if connected {
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .justify_end()
                 .child(
                     Button::new("ai-usage")

@@ -8,6 +8,8 @@
 
 use crate::prefs::ViewPreference;
 use kchess_contracts::types::{Keyed, RepertoireMisses, RepertoireSchedule, Study};
+use kchess_ui::space;
+use kchess_ui::type_scale;
 use std::time::Duration;
 
 use gpui_kit::base::TestSupportExt as _;
@@ -347,7 +349,7 @@ impl Render for Repertoire {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(14.))
+            .gap(space::M)
             .child(panel_head(help, &palette, cx))
             .child(run::field(
                 "Lines from",
@@ -381,13 +383,13 @@ impl Render for Repertoire {
                     .filter(|_| self.at.is_some())
                     .map(feedback_banner),
             )
-            .child(div().text_size(px(14.)).child(self.tally()))
+            .child(div().text_size(type_scale::HEADLINE).child(self.tally()))
             .children(schedule.map(|text| {
                 div()
                     .id("repertoire-due")
                     .test_support()
                     .aria_label(SharedString::from(text.clone()))
-                    .text_size(px(14.))
+                    .text_size(type_scale::HEADLINE)
                     .text_color(palette.text_muted)
                     .child(text)
             }))

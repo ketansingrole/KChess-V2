@@ -1,6 +1,8 @@
 //! The side panel's building blocks: headings, hints, cards, columns and empty states.
 
 use super::*;
+use crate::space;
+use crate::type_scale;
 
 /// The panel beside a board.
 pub fn side_panel(palette: &Palette) -> Div {
@@ -8,8 +10,8 @@ pub fn side_panel(palette: &Palette) -> Div {
         .min_w_0()
         .min_h_0()
         .overflow_hidden()
-        .p(px(16.))
-        .gap(px(12.))
+        .p(space::L)
+        .gap(space::M)
         .border_1()
         .border_color(palette.border)
         .rounded(radii::BOX)
@@ -19,7 +21,7 @@ pub fn side_panel(palette: &Palette) -> Div {
 /// A panel's or section's heading.
 pub fn heading(text: impl Into<SharedString>, palette: &Palette) -> Div {
     div()
-        .text_size(px(14.))
+        .text_size(type_scale::HEADLINE)
         .font_weight(FontWeight::MEDIUM)
         .text_color(palette.highlighted)
         .child(text.into())
@@ -28,7 +30,7 @@ pub fn heading(text: impl Into<SharedString>, palette: &Palette) -> Div {
 /// A short muted line under a heading.
 pub fn hint(text: impl Into<SharedString>, palette: &Palette) -> Div {
     div()
-        .text_size(px(12.))
+        .text_size(type_scale::CALLOUT)
         .line_height(relative(1.5))
         .text_color(palette.text_muted)
         .child(text.into())
@@ -37,7 +39,7 @@ pub fn hint(text: impl Into<SharedString>, palette: &Palette) -> Div {
 /// Small muted text: a detail, a count, a note beside what it is about.
 pub fn caption(text: impl IntoElement, palette: &Palette) -> Div {
     div()
-        .text_size(px(12.))
+        .text_size(type_scale::CALLOUT)
         .text_color(palette.text_muted)
         .child(text)
 }
@@ -63,7 +65,7 @@ pub fn text_button(id: impl Into<ElementId>) -> Button {
 pub fn trailing_icon(button: Button, label: &'static str, glyph: &'static str) -> Button {
     button.accessibility_label(label).child(
         h_flex()
-            .gap(px(6.))
+            .gap(space::S_NUDGE)
             .child(label)
             .child(icon(glyph).size(px(14.))),
     )
@@ -86,8 +88,8 @@ pub fn retry_line(
 ) -> Div {
     h_flex()
         .flex_wrap()
-        .gap(px(8.))
-        .text_size(px(13.))
+        .gap(space::S)
+        .text_size(type_scale::BODY)
         .text_color(color)
         .child(message.into())
         .child(
@@ -124,8 +126,8 @@ pub fn loaded_list<T>(
 /// Something loading: the turning spinner and a muted line ("Loading…"), as a hint reads.
 pub fn loading(text: impl Into<SharedString>, palette: &Palette) -> Div {
     h_flex()
-        .gap(px(8.))
-        .text_size(px(12.))
+        .gap(space::S)
+        .text_size(type_scale::CALLOUT)
         .line_height(relative(1.5))
         .text_color(palette.text_muted)
         .child(spinner(px(12.)))
@@ -149,7 +151,7 @@ fn placeholder_rows(rows: usize, palette: &Palette) -> impl Iterator<Item = Div>
     let bar = placeholder_color(palette);
     (0..rows).map(move |row| {
         v_flex()
-            .gap(px(6.))
+            .gap(space::S_NUDGE)
             .child(
                 Skeleton::new()
                     .bg(bar)
@@ -180,7 +182,7 @@ pub fn loading_rows(
         .role(Role::Status)
         .aria_label(text.into())
         .w_full()
-        .gap(px(12.))
+        .gap(space::M)
         .children(placeholder_rows(rows, palette))
 }
 
@@ -200,14 +202,14 @@ pub fn loading_cards(
     let card = |rows: usize| {
         card(palette)
             .w_full()
-            .gap(px(12.))
+            .gap(space::M)
             .child(
                 Skeleton::new()
                     .bg(placeholder_color(palette))
                     .w(px(120.))
                     .h(px(14.))
                     .rounded(radii::BOX)
-                    .mb(px(4.)),
+                    .mb(space::XS),
             )
             .children(placeholder_rows(rows, palette))
     };
@@ -217,12 +219,12 @@ pub fn loading_cards(
         .role(Role::Status)
         .aria_label(text.into())
         .items_start()
-        .gap(px(16.))
+        .gap(space::L)
         .children((0..columns).map(|column| {
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .gap(px(16.))
+                .gap(space::L)
                 .children((0..2).map(|n| card(ROWS[(column * 2 + n) % ROWS.len()])))
         }))
 }
@@ -251,11 +253,11 @@ pub fn section_title(
     h_flex()
         .items_baseline()
         .justify_between()
-        .gap(px(8.))
+        .gap(space::S)
         .child(
             div()
                 .flex_none()
-                .text_size(px(14.))
+                .text_size(type_scale::HEADLINE)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
                 .child(title),
@@ -263,7 +265,7 @@ pub fn section_title(
         .children(count.map(|count| {
             div()
                 .min_w_0()
-                .text_size(px(12.))
+                .text_size(type_scale::CALLOUT)
                 .text_color(palette.text_muted)
                 .overflow_hidden()
                 .whitespace_nowrap()
@@ -291,7 +293,7 @@ pub fn bar_segment(segment: Div, (first, last): (bool, bool), radius: Pixels) ->
 /// A bordered, raised box with the page's standard padding.
 pub fn card(palette: &Palette) -> Div {
     v_flex()
-        .p(px(20.))
+        .p(space::XL)
         .rounded(radii::BOX)
         .border_1()
         .border_color(palette.border)
@@ -319,20 +321,24 @@ pub fn stat_tile(
         .gap(px(if headline { 4. } else { 2. }))
         .child(
             div()
-                .text_size(px(12.))
+                .text_size(type_scale::CALLOUT)
                 .text_color(palette.text_muted)
                 .child(label.into()),
         )
         .child(
             div()
-                .text_size(px(if headline { 28. } else { 20. }))
+                .text_size(if headline {
+                    type_scale::TITLE1
+                } else {
+                    type_scale::TITLE2
+                })
                 .font_weight(FontWeight::MEDIUM)
                 .when(headline, |value| value.text_color(palette.highlighted))
                 .child(value.into()),
         )
         .children(sub.map(|sub| {
             div()
-                .text_size(px(12.))
+                .text_size(type_scale::CALLOUT)
                 .text_color(palette.text_muted)
                 .child(sub)
         }))
@@ -347,11 +353,11 @@ pub fn empty_state(
 ) -> Div {
     v_flex()
         .items_center()
-        .gap(px(8.))
+        .gap(space::S)
         .child(glyph.size(px(24.)).text_color(palette.text_muted))
         .child(
             div()
-                .text_size(px(16.))
+                .text_size(type_scale::TITLE3)
                 .text_center()
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
@@ -359,7 +365,7 @@ pub fn empty_state(
         )
         .children(description.map(|description| {
             div()
-                .text_size(px(14.))
+                .text_size(type_scale::HEADLINE)
                 .text_center()
                 .text_color(palette.text_muted)
                 .child(description)
@@ -385,14 +391,14 @@ pub fn chat_log(
         .id(id)
         .h(height)
         .overflow_y_scroll()
-        .gap(px(4.))
-        .text_size(px(13.))
+        .gap(space::XS)
+        .text_size(type_scale::BODY)
         .when(rows.is_empty(), |log| {
             log.child(hint("No messages", palette))
         })
         .children(rows.into_iter().map(|row| {
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .when(row.muted, |line| line.text_color(palette.text_muted))
                 .child(div().font_weight(FontWeight::MEDIUM).child(row.user))
                 .child(row.text)

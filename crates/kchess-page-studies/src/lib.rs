@@ -17,6 +17,8 @@
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 use kchess_ui::theme;
 use kchess_ui_app::{accounts, core, log, prefs, studies, timer};
@@ -553,7 +555,7 @@ impl StudiesPage {
 
     fn header_actions() -> impl IntoElement {
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 Button::new("import-pgn")
                     .outline()
@@ -768,8 +770,8 @@ impl StudiesPage {
                 .test_support()
                 .aria_label(error.clone())
                 .relative()
-                .mb(px(12.))
-                .text_size(px(14.))
+                .mb(space::M)
+                .text_size(type_scale::HEADLINE)
                 .text_color(palette.error)
                 .child(widgets::live_region("studies-error-spoken", error.clone()))
                 .child(error)
@@ -791,8 +793,8 @@ impl StudiesPage {
         sort_studies(&mut studies, by_name);
         let toolbar = h_flex()
             .flex_wrap()
-            .gap(px(8.))
-            .mb(px(16.))
+            .gap(space::S)
+            .mb(space::L)
             .child(
                 div()
                     .flex_1()
@@ -810,7 +812,7 @@ impl StudiesPage {
             ));
         let body = if studies.is_empty() {
             div()
-                .py(px(40.))
+                .py(space::XXXXL)
                 .text_center()
                 .text_color(palette.text_muted)
                 .child(format!(
@@ -835,8 +837,8 @@ fn no_studies(palette: &Palette) -> impl IntoElement + use<> {
         widgets::empty_state(icon("library-big"), "No studies yet", None, palette).child(
             h_flex()
                 .justify_center()
-                .gap(px(8.))
-                .mt(px(8.))
+                .gap(space::S)
+                .mt(space::S)
                 .child(
                     Button::new("empty-new-study")
                         .primary()
@@ -942,7 +944,7 @@ impl Render for StudiesPage {
                     .pt(PAGE_TOP)
                     .pb(PAGE_BOTTOM)
                     .when(connected, |page| {
-                        page.child(div().mb(px(20.)).child(widgets::header_pills(
+                        page.child(div().mb(space::XL).child(widgets::header_pills(
                             "studies-tabs",
                             vec![
                                 Pill {
@@ -987,7 +989,7 @@ impl Render for StudiesPage {
                         page.child(
                             h_flex()
                                 .justify_end()
-                                .mb(px(20.))
+                                .mb(space::XL)
                                 .child(Self::header_actions()),
                         )
                     })

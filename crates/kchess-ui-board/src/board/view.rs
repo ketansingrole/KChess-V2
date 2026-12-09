@@ -2,6 +2,8 @@
 //! picker, and `Render`.
 
 use super::*;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 impl ChessBoard {
     /// The squares for a screen reader, in ranks from the viewer's top: each named for what
@@ -89,7 +91,7 @@ impl ChessBoard {
                     .justify_end()
                     .pt(relative(0.06 / 8.))
                     .pr(relative(0.04 / 8.))
-                    .text_size(px(11.))
+                    .text_size(type_scale::CAPTION)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(if square.is_light() {
                         crate::theme::hex(&look.coord_black)
@@ -144,7 +146,9 @@ impl ChessBoard {
                 div()
                     .absolute()
                     .top(relative(row as f32 / 8.))
-                    .when(inside, |label| label.right_0().w(size * 0.8).mt(px(1.)))
+                    .when(inside, |label| {
+                        label.right_0().w(size * 0.8).mt(space::HAIRLINE)
+                    })
                     .when(!inside, |label| {
                         label
                             .right(-OUTSIDE_GUTTER)
@@ -174,7 +178,7 @@ impl ChessBoard {
                             .h(size * 1.4)
                             .flex()
                             .items_center()
-                            .pl(px(4.))
+                            .pl(space::XS)
                     })
                     .when(!inside, |label| {
                         label

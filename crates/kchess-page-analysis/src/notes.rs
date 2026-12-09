@@ -9,6 +9,8 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::training::clock::format_clock;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 use super::AnalysisPage;
 use crate::board::Drawn;
@@ -163,19 +165,19 @@ impl AnalysisPage {
         let open = self.notes.editing || !self.shown_comment().is_empty();
         let glyphs = (!self.path.is_empty()).then(|| {
             h_flex()
-                .gap(px(2.))
+                .gap(space::XXS)
                 .children(MOVE_GLYPHS.map(|(nag, glyph, label)| {
                     self.glyph_button((nag, glyph, label), current == Some(nag), palette, cx)
                 }))
         });
         let head = h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .min_h(px(28.))
             .child(
                 h_flex()
                     .flex_1()
                     .min_w_0()
-                    .text_size(px(12.))
+                    .text_size(type_scale::CALLOUT)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.text_muted)
                     .child(div().truncate().child(if self.path.is_empty() {
@@ -185,7 +187,7 @@ impl AnalysisPage {
                     }))
                     .children(clock.filter(|clock| !clock.is_empty()).map(|clock| {
                         div()
-                            .ml(px(4.))
+                            .ml(space::XS)
                             .font_weight(FontWeight::NORMAL)
                             .child(format!("· {clock}"))
                     })),
@@ -199,7 +201,7 @@ impl AnalysisPage {
             add_comment_button(palette, cx).into_any_element()
         };
         v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(head)
             .child(body)
             .into_any_element()
@@ -222,13 +224,13 @@ impl AnalysisPage {
             .aria_toggled(if on { Toggled::True } else { Toggled::False })
             .min_w(px(26.))
             .h(px(24.))
-            .px(px(4.))
+            .px(space::XS)
             .flex()
             .items_center()
             .justify_center()
             .border_1()
             .rounded(radii::BOX)
-            .text_size(px(12.))
+            .text_size(type_scale::CALLOUT)
             .font_weight(FontWeight::MEDIUM)
             .cursor_pointer()
             .when(on, |button| {
@@ -266,14 +268,14 @@ fn add_comment_button(palette: &Palette, cx: &Context<AnalysisPage>) -> impl Int
         .keyboard_focus(palette.primary)
         .aria_label("Add a comment")
         .w_full()
-        .gap(px(8.))
-        .px(px(12.))
-        .py(px(8.))
+        .gap(space::S)
+        .px(space::M)
+        .py(space::S)
         .border_1()
         .border_dashed()
         .border_color(palette.border_accented)
         .rounded(radii::BOX)
-        .text_size(px(13.))
+        .text_size(type_scale::BODY)
         .text_color(palette.text_muted)
         .cursor_text()
         .press(
@@ -290,11 +292,11 @@ fn add_comment_button(palette: &Palette, cx: &Context<AnalysisPage>) -> impl Int
         .child(div().flex_1())
         .child(
             div()
-                .px(px(4.))
+                .px(space::XS)
                 .rounded(radii::SMALL)
                 .border_1()
                 .border_color(palette.border_accented)
-                .text_size(px(11.))
+                .text_size(type_scale::CAPTION)
                 .child("C"),
         )
 }

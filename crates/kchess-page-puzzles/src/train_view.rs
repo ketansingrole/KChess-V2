@@ -1,6 +1,8 @@
 //! The Train tab drawn: its choices, the board or what stands in for it, and the status panel.
 
 use super::*;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 impl PuzzlesPage {
     /// No puzzles left at this difficulty: the ways to find more.
@@ -72,7 +74,7 @@ impl PuzzlesPage {
         )
         .child(
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .flex_wrap()
                 .justify_center()
                 .children(actions),
@@ -90,7 +92,7 @@ impl PuzzlesPage {
         )
         .child(
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(
                     crate::widgets::try_again("try-again")
                         .on_click(cx.listener(|this, _, _, cx| this.load_next(cx))),
@@ -135,7 +137,7 @@ impl PuzzlesPage {
         };
         let actions = |id, label, cx: &mut Context<Self>| {
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(connect(id, label, cx))
                 .child(other(cx))
         };
@@ -171,7 +173,7 @@ impl PuzzlesPage {
             Phase::Exhausted => self.render_exhausted(palette, cx),
             Phase::Error => self.render_failed(palette, cx),
             Phase::Idle | Phase::Loading | Phase::Ready => h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .text_color(palette.text_muted)
                 .child(crate::widgets::spinner(px(16.)))
                 .child("Finding a puzzle…")
@@ -203,8 +205,8 @@ impl PuzzlesPage {
                 .aria_label(SharedString::from(format!(
                     "Replaying {theme} mistakes{left}"
                 )))
-                .gap(px(8.))
-                .text_size(px(13.))
+                .gap(space::S)
+                .text_size(type_scale::BODY)
                 .child(icon("rotate-ccw").size(px(14.)).text_color(palette.primary))
                 .child(
                     div()
@@ -240,15 +242,15 @@ impl PuzzlesPage {
         let day_streak = f64::from(self.progress.day_streak);
         let mut line = h_flex()
             .flex_wrap()
-            .gap_x(px(12.))
-            .gap_y(px(4.))
-            .text_size(px(13.))
+            .gap_x(space::M)
+            .gap_y(space::XS)
+            .text_size(type_scale::BODY)
             .text_color(palette.text_muted);
         for (value, label, tone, always) in parts {
             if always || value > 0. {
                 line = line.child(
                     h_flex()
-                        .gap(px(4.))
+                        .gap(space::XS)
                         .child(
                             div()
                                 .font_weight(FontWeight::MEDIUM)
@@ -285,11 +287,11 @@ impl PuzzlesPage {
         line = line.child(
             h_flex()
                 .ml_auto()
-                .gap(px(8.))
+                .gap(space::S)
                 .when(day_streak >= 2., |row| {
                     row.child(
                         h_flex()
-                            .gap(px(2.))
+                            .gap(space::XXS)
                             .text_color(palette.warning)
                             .child(icon("flame").size(px(14.)))
                             .child(
@@ -373,7 +375,7 @@ impl PuzzlesPage {
         // The latest attempts, oldest first, so the newest sits at the end of the strip.
         let recent: Vec<PuzzleAttempt> = self.progress.recent.iter().rev().cloned().collect();
         let strip = (!recent.is_empty()).then(|| {
-            h_flex().flex_wrap().gap(px(4.)).mt(px(8.)).children(
+            h_flex().flex_wrap().gap(space::XS).mt(space::S).children(
                 recent
                     .into_iter()
                     .enumerate()
@@ -404,7 +406,7 @@ impl PuzzlesPage {
                 .flex_none()
                 .items_center()
                 .justify_center()
-                .p(px(24.))
+                .p(space::XXL)
                 .border_1()
                 .border_color(palette.border)
                 .rounded(radii::BOX)
@@ -437,7 +439,7 @@ impl PuzzlesPage {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(14.))
+            .gap(space::M)
             .child(field("Mode", mode_tabs.into_any_element(), palette))
             .child(widgets::caption(
                 match &source {
@@ -470,7 +472,7 @@ impl PuzzlesPage {
             ))
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         div().flex_1().child(field(
                             "Difficulty",
@@ -523,10 +525,10 @@ impl PuzzlesPage {
 /// A setting's title over its control.
 fn field(label: &'static str, control: AnyElement, palette: &Palette) -> Div {
     v_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .child(
             div()
-                .text_size(px(14.))
+                .text_size(type_scale::HEADLINE)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
                 .child(label),
@@ -659,7 +661,7 @@ fn rated_line(text: String, failed: bool, palette: &Palette) -> impl IntoElement
         .test_support()
         .role(gpui_kit::Role::Status)
         .aria_label(SharedString::from(text.clone()))
-        .text_size(px(12.))
+        .text_size(type_scale::CALLOUT)
         .text_color(if failed {
             palette.error
         } else {

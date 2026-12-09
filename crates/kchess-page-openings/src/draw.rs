@@ -1,4 +1,6 @@
 use super::*;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 impl OpeningsPage {
     pub(super) fn render_card(
@@ -71,7 +73,7 @@ impl OpeningsPage {
             )
         };
         let row = h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .min_h(px(28.))
             .when(!node.children.is_empty(), |row| {
                 row.child(
@@ -130,8 +132,8 @@ impl OpeningsPage {
             .when(open, |entry| {
                 entry.child(
                     v_flex()
-                        .ml(px(14.))
-                        .pl(px(12.))
+                        .ml(space::M)
+                        .pl(space::M)
                         .border_l_1()
                         .border_color(palette.border)
                         .children(
@@ -169,7 +171,7 @@ impl OpeningsPage {
         let folded = fold(&self.query);
         let words: Vec<&str> = folded.split_whitespace().collect();
         let mut body = v_flex()
-            .gap(px(24.))
+            .gap(space::XXL)
             .w_full()
             .max_w(BROWSER_MAX)
             .child(widgets::search_input(&self.search, "Search openings"));
@@ -193,12 +195,12 @@ impl OpeningsPage {
                 .collect();
             let mut items = items.into_iter().peekable();
             while items.peek().is_some() {
-                rows.push(h_flex().gap(px(8.)).children(items.by_ref().take(count)));
+                rows.push(h_flex().gap(space::S).children(items.by_ref().take(count)));
             }
             body = body.child(
                 v_flex()
                     .child(section_title("Recent", palette))
-                    .child(v_flex().gap(px(8.)).children(rows)),
+                    .child(v_flex().gap(space::S).children(rows)),
             );
         }
         let (count, card_width) = widgets::columns(width, CARD_MIN, CARD_GAP);
@@ -245,8 +247,8 @@ impl OpeningsPage {
                     .role(Role::Link)
                     .aria_label(name.clone())
                     .justify_between()
-                    .gap(px(12.))
-                    .py(px(4.))
+                    .gap(space::M)
+                    .py(space::XS)
                     .child(
                         div()
                             .id(SharedString::from(format!("result-name-{name}")))
@@ -270,7 +272,7 @@ impl OpeningsPage {
             .when(total == 0, |card| {
                 card.child(
                     div()
-                        .text_size(px(14.))
+                        .text_size(type_scale::HEADLINE)
                         .text_color(palette.text_muted)
                         .child("No openings found"),
                 )
@@ -279,8 +281,8 @@ impl OpeningsPage {
             .when(total > LIMIT, |card| {
                 card.child(
                     div()
-                        .mt(px(8.))
-                        .text_size(px(12.))
+                        .mt(space::S)
+                        .text_size(type_scale::CALLOUT)
                         .text_color(palette.text_muted)
                         .child(format!("{LIMIT} of {total} openings")),
                 )
@@ -303,10 +305,10 @@ impl OpeningsPage {
             .keyboard_focus(palette.primary)
             .aria_label(recent.name.clone())
             .w(item)
-            .gap(px(8.))
-            .pl(px(6.))
-            .pr(px(12.))
-            .py(px(6.))
+            .gap(space::S)
+            .pl(space::S_NUDGE)
+            .pr(space::M)
+            .py(space::S_NUDGE)
             .border_1()
             .border_color(palette.border)
             .rounded(radii::BOX)
@@ -352,7 +354,7 @@ impl OpeningsPage {
         v_flex()
             .child(section_title("All openings", palette))
             .child(
-                div().mb(px(12.)).child(widgets::header_pills(
+                div().mb(space::M).child(widgets::header_pills(
                     "openings-group",
                     GROUPS
                         .iter()
@@ -407,7 +409,7 @@ impl OpeningsPage {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(14.))
+            .gap(space::M)
             .child(detail_head(cx))
             .child(
                 v_flex()
@@ -416,14 +418,14 @@ impl OpeningsPage {
                             .id("opening-title")
                             .test_support()
                             .aria_label(title.clone())
-                            .text_size(px(14.))
+                            .text_size(type_scale::HEADLINE)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.highlighted)
                             .child(title),
                     )
                     .children(opening.as_ref().map(|(_, eco)| {
                         div()
-                            .text_size(px(14.))
+                            .text_size(type_scale::HEADLINE)
                             .text_color(palette.text_muted)
                             .child(eco.clone())
                     })),
@@ -435,7 +437,7 @@ impl OpeningsPage {
                     .id("opening-more")
                     .flex_1()
                     .min_h_0()
-                    .gap(px(14.))
+                    .gap(space::M)
                     .overflow_y_scroll()
                     .child(self.explorer.clone())
                     .when(self.popularity_months > 0, |more| {
@@ -443,7 +445,7 @@ impl OpeningsPage {
                     })
                     .children(description.map(|description| {
                         div()
-                            .pt(px(14.))
+                            .pt(space::M)
                             .border_t_1()
                             .border_color(palette.border)
                             .child(description)
@@ -464,14 +466,14 @@ impl OpeningsPage {
         let figurine = crate::notation::figurine(cx);
         h_flex()
             .flex_wrap()
-            .gap_x(px(8.))
-            .gap_y(px(2.))
-            .text_size(px(14.))
+            .gap_x(space::S)
+            .gap_y(space::XXS)
+            .text_size(type_scale::HEADLINE)
             .children(steps.iter().enumerate().map(|(index, (_, san, _))| {
                 let upto = line[..=index].to_vec();
                 let current = index + 1 == steps.len();
                 h_flex()
-                    .gap(px(4.))
+                    .gap(space::XS)
                     .when(index % 2 == 0, |row| {
                         row.child(
                             div()
@@ -486,7 +488,7 @@ impl OpeningsPage {
                             .role(Role::Button)
                             .keyboard_focus(palette.primary)
                             .aria_label(san.clone())
-                            .px(px(4.))
+                            .px(space::XS)
                             .rounded(radii::SMALL)
                             .cursor_pointer()
                             .when(current, |chip| chip.font_weight(FontWeight::MEDIUM))
@@ -516,10 +518,10 @@ impl OpeningsPage {
         let url = page.url;
         Some(
             v_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .children(shown.into_iter().map(|block| {
                     div()
-                        .text_size(px(14.))
+                        .text_size(type_scale::HEADLINE)
                         .when(block.heading, |text| text.font_weight(FontWeight::MEDIUM))
                         .child(block.text)
                 }))
@@ -543,8 +545,8 @@ impl OpeningsPage {
                 })
                 .child(
                     h_flex()
-                        .gap(px(4.))
-                        .text_size(px(12.))
+                        .gap(space::XS)
+                        .text_size(type_scale::CALLOUT)
                         .text_color(palette.text_muted)
                         .child("Excerpt from")
                         .child(
@@ -578,14 +580,14 @@ impl OpeningsPage {
 
     fn render_popularity(&self, palette: &Palette) -> Div {
         v_flex()
-            .pt(px(14.))
+            .pt(space::M)
             .border_t_1()
             .border_color(palette.border)
-            .gap(px(4.))
+            .gap(space::XS)
             .child(
                 h_flex()
-                    .gap(px(4.))
-                    .text_size(px(12.))
+                    .gap(space::XS)
+                    .text_size(type_scale::CALLOUT)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.text_muted)
                     .child(format!("Popularity of {}", self.popularity_san))
@@ -609,7 +611,7 @@ impl OpeningsPage {
 
 fn detail_head(cx: &Context<OpeningsPage>) -> Div {
     h_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .child(
             Button::new("all-openings")
                 .ghost()
@@ -643,7 +645,7 @@ fn detail_actions(
     let analyse_line = line.to_vec();
     h_flex()
         .flex_wrap()
-        .gap(px(8.))
+        .gap(space::S)
         .child(
             Button::new("train-line")
                 .primary()
@@ -680,8 +682,8 @@ fn detail_actions(
 
 fn section_title(title: &'static str, palette: &Palette) -> Div {
     div()
-        .mb(px(8.))
-        .text_size(px(14.))
+        .mb(space::S)
+        .text_size(type_scale::HEADLINE)
         .font_weight(FontWeight::MEDIUM)
         .text_color(palette.highlighted)
         .child(title)

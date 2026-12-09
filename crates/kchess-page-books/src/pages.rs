@@ -1,6 +1,8 @@
 //! The book open: opened, its pages drawn as they scroll near and let go as they leave, its
 //! diagrams outlined on them, and its toolbar and pager.
 
+use kchess_ui::space;
+use kchess_ui::type_scale;
 use std::path::PathBuf;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -326,8 +328,8 @@ impl BooksPage {
         h_flex()
             .h(TOOLBAR)
             .flex_none()
-            .px(px(12.))
-            .gap(px(8.))
+            .px(space::M)
+            .gap(space::S)
             .border_b_1()
             .border_color(palette.border)
             // Back to the shelf, which opens another book from its last card.
@@ -343,7 +345,7 @@ impl BooksPage {
                 div()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(14.))
+                    .text_size(type_scale::HEADLINE)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.highlighted)
                     .child(title)
@@ -365,8 +367,8 @@ impl BooksPage {
                     .id("books-pager")
                     .test_support()
                     .occlude()
-                    .gap(px(4.))
-                    .p(px(4.))
+                    .gap(space::XS)
+                    .p(space::XS)
                     .rounded(radii::BOX)
                     .border_1()
                     .border_color(palette.border)
@@ -387,8 +389,8 @@ impl BooksPage {
                     )
                     .child(
                         div()
-                            .px(px(4.))
-                            .text_size(px(13.))
+                            .px(space::XS)
+                            .text_size(type_scale::BODY)
                             .text_color(palette.text_muted)
                             .child(format!("Page {} of {count}", self.page + 1)),
                     )

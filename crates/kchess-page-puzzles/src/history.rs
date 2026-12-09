@@ -15,6 +15,8 @@ use kchess_contracts::types::{
     Puzzle, PuzzleActivityEntry, PuzzleAttempt, PuzzleProgress, PuzzleProgressQuery,
     PuzzleWrongMove, Reply,
 };
+use kchess_ui::space;
+use kchess_ui::type_scale;
 use kchess_ui_app::log::ResultExt as _;
 
 use super::{Theme, ViewPreference, theme_name};
@@ -334,7 +336,7 @@ impl PuzzleHistory {
         Some(
             h_flex()
                 .flex_wrap()
-                .gap(px(12.))
+                .gap(space::M)
                 .child(card(
                     "Today",
                     widgets::format_count(today.attempts as f64),
@@ -387,7 +389,7 @@ impl Render for PuzzleHistory {
             return page.child(
                 div()
                     .px(kchess_ui_nav::play_layout::side_padding(window))
-                    .pt(px(20.))
+                    .pt(space::XL)
                     .child(crate::widgets::loading_rows(
                         "puzzles-history-loading",
                         "Loading puzzles…",
@@ -428,21 +430,21 @@ impl Render for PuzzleHistory {
             .into_any_element()
         } else if any && rows.is_empty() && unsolved_only && shown_count > 0 {
             div()
-                .text_size(px(13.))
+                .text_size(type_scale::BODY)
                 .text_color(palette.text_muted)
                 .child("Every one solved")
                 .into_any_element()
         } else if any && rows.is_empty() {
             let label = mode_look(if filter == "all" { "practice" } else { &filter }).0;
             div()
-                .text_size(px(13.))
+                .text_size(type_scale::BODY)
                 .text_color(palette.text_muted)
                 .child(format!("No {label} puzzles yet"))
                 .into_any_element()
         } else if rows.is_empty() {
             widgets::empty_state(icon("puzzle"), "No puzzles yet", None, &palette)
                 .child(
-                    h_flex().mt(px(8.)).child(
+                    h_flex().mt(space::S).child(
                         Button::new("puzzle-history-train")
                             .primary()
                             .icon(icon("puzzle"))
@@ -457,9 +459,9 @@ impl Render for PuzzleHistory {
         let notes = self.render_notes(has_account, &palette, cx);
         page.child(
             v_flex()
-                .gap(px(16.))
+                .gap(space::L)
                 .px(kchess_ui_nav::play_layout::side_padding(window))
-                .pt(px(20.))
+                .pt(space::XL)
                 .pb(kchess_ui_nav::play_layout::PAGE_BOTTOM)
                 .children(self.summary(&palette))
                 .child(
@@ -484,10 +486,10 @@ impl PuzzleHistory {
     ) -> Div {
         h_flex()
             .justify_between()
-            .mb(px(8.))
+            .mb(space::S)
             .child(
                 h_flex()
-                    .gap(px(12.))
+                    .gap(space::M)
                     .flex_wrap()
                     .child(div().w(px(160.)).when(pills.is_some(), |slot| {
                         slot.child(Select::new(&self.filter).accessibility_label("Puzzle mode"))
@@ -516,10 +518,10 @@ impl PuzzleHistory {
         let compact = compact(self.area.size().width);
         let head = (!compact).then(|| {
             h_flex()
-                .px(px(12.))
-                .pb(px(8.))
-                .gap(px(12.))
-                .text_size(px(11.))
+                .px(space::M)
+                .pb(space::S)
+                .gap(space::M)
+                .text_size(type_scale::CAPTION)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(muted)
                 .child(div().w(px(96.)).child("RESULT"))
@@ -565,7 +567,7 @@ impl PuzzleHistory {
         let mode = h_flex()
             .id(("puzzle-mode", index))
             .flex_none()
-            .gap(px(8.))
+            .gap(space::S)
             .text_color(muted)
             .tooltip(move |window, cx| {
                 let tip = if compact {
@@ -581,11 +583,11 @@ impl PuzzleHistory {
         let actions = row_actions(index, &row, cx);
         let line = h_flex()
             .id(("puzzle-attempt", index))
-            .px(px(12.))
-            .py(px(8.))
-            .gap(px(12.))
+            .px(space::M)
+            .py(space::S)
+            .gap(space::M)
             .rounded(radii::BOX)
-            .text_size(px(13.))
+            .text_size(type_scale::BODY)
             .hover(|row| row.bg(palette.accented))
             .child(badge)
             .child(mode);
@@ -603,7 +605,7 @@ impl PuzzleHistory {
                     .child(
                         div()
                             .truncate()
-                            .text_size(px(12.))
+                            .text_size(type_scale::CALLOUT)
                             .text_color(muted)
                             .child(details),
                     ),
@@ -638,11 +640,11 @@ impl PuzzleHistory {
             Some(
                 h_flex()
                     .justify_between()
-                    .gap(px(12.))
-                    .mb(px(8.))
+                    .gap(space::M)
+                    .mb(space::S)
                     .child(
                         div()
-                            .text_size(px(13.))
+                            .text_size(type_scale::BODY)
                             .text_color(palette.text_muted)
                             .child("Lichess needs your permission to show its puzzle history"),
                     )
@@ -663,8 +665,8 @@ impl PuzzleHistory {
                 .filter(|_| has_account)
                 .map(|error| {
                     div()
-                        .mb(px(8.))
-                        .text_size(px(13.))
+                        .mb(space::S)
+                        .text_size(type_scale::BODY)
                         .text_color(palette.error)
                         .child(error)
                         .into_any_element()
@@ -679,7 +681,7 @@ fn row_actions(index: usize, row: &Row, cx: &Context<PuzzleHistory>) -> Div {
     h_flex()
         .w(px(120.))
         .flex_none()
-        .gap(px(4.))
+        .gap(space::XS)
         .child(
             Button::new(("puzzle-retry", index))
                 .outline()

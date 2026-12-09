@@ -3,6 +3,8 @@
 //! each move.
 
 use super::*;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 /// What a move's menu needs to know of it.
 #[derive(Clone)]
@@ -183,7 +185,7 @@ impl TreeView<'_> {
             .child(crate::notation::shown(&node.san, &self.figurine))
             .children(glyph.map(|(glyph, _)| {
                 div()
-                    .ml(px(1.))
+                    .ml(space::HAIRLINE)
                     .font_weight(FontWeight::MEDIUM)
                     .child(glyph)
             }))
@@ -204,7 +206,7 @@ impl TreeView<'_> {
                                 .id(SharedString::from(format!("label-{path}")))
                                 .test_support()
                                 .aria_label(label.clone())
-                                .ml(px(1.))
+                                .ml(space::HAIRLINE)
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(color)
                                 .tooltip(move |window, cx| {
@@ -221,7 +223,7 @@ impl TreeView<'_> {
                     .id(SharedString::from(format!("novelty-{path}")))
                     .test_support()
                     .aria_label(said.clone())
-                    .ml(px(2.))
+                    .ml(space::XXS)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(palette.info)
                     .tooltip(move |window, cx| {
@@ -272,14 +274,14 @@ impl TreeView<'_> {
         let palette = &self.palette;
         let active = path == self.current;
         let shell = widgets::move_button(Self::id(path), self.label(node, path), active, palette)
-            .px(px(4.))
-            .py(px(2.))
-            .mx(px(1.))
+            .px(space::XS)
+            .py(space::XXS)
+            .mx(space::HAIRLINE)
             .when(!active, |chip| chip.text_color(palette.toned))
             .when(!number.is_empty(), |chip| {
                 chip.child(
                     div()
-                        .mr(px(2.))
+                        .mr(space::XXS)
                         .font_weight(FontWeight::NORMAL)
                         .text_color(palette.dimmed)
                         .child(number),
@@ -297,7 +299,7 @@ impl TreeView<'_> {
             .role(Role::Button)
             .keyboard_focus(palette.primary)
             .aria_label(text.clone())
-            .text_size(px(13.))
+            .text_size(type_scale::BODY)
             .line_height(relative(1.5))
             .text_color(palette.text_muted)
             .cursor_pointer()
@@ -307,14 +309,14 @@ impl TreeView<'_> {
             .when(block, |comment| {
                 comment
                     .w_full()
-                    .px(px(8.))
-                    .py(px(4.))
+                    .px(space::S)
+                    .py(space::XS)
                     .border_l_2()
                     .border_color(tint(palette.primary, 50.))
                     .rounded_r(radii::BOX)
                     .bg(palette.elevated)
             })
-            .when(!block, |comment| comment.mx(px(4.)))
+            .when(!block, |comment| comment.mx(space::XS))
             .child(text)
             .into_any_element()
     }
@@ -414,9 +416,9 @@ impl TreeView<'_> {
             .collect();
         v_flex()
             .w_full()
-            .gap(px(4.))
-            .px(px(8.))
-            .py(px(4.))
+            .gap(space::XS)
+            .px(space::S)
+            .py(space::XS)
             .border_b_1()
             .border_color(palette.border)
             .bg(palette.elevated)
@@ -426,8 +428,8 @@ impl TreeView<'_> {
             .when(!lines.is_empty(), |block| {
                 block.child(
                     v_flex()
-                        .ml(px(8.))
-                        .pl(px(8.))
+                        .ml(space::S)
+                        .pl(space::S)
                         .border_l_2()
                         .border_color(palette.border)
                         .children(lines),

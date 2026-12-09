@@ -16,6 +16,8 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 // The app's services, the design system, the board and the shell, under the names this page's
 // modules use.
@@ -254,10 +256,10 @@ fn paused_note(pause: Pause, palette: &Palette) -> AnyElement {
     v_flex()
         .flex_1()
         .items_center()
-        .gap(px(4.))
-        .px(px(8.))
-        .py(px(24.))
-        .text_size(px(13.))
+        .gap(space::XS)
+        .px(space::S)
+        .py(space::XXL)
+        .text_size(type_scale::BODY)
         .text_center()
         .text_color(palette.text_muted)
         .child(pause.text())

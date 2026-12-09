@@ -3,6 +3,7 @@
 //! next puzzle) to its page: Puzzles' Train tab and Practice's mistakes.
 
 use crate::loading::Epoch;
+use kchess_ui::space;
 use std::time::Duration;
 
 use gpui_kit::base::TestSupportExt as _;
@@ -21,6 +22,9 @@ use crate::voice::moves::{
 };
 use crate::widgets;
 use kchess_domain::voice::PuzzleCommand;
+
+/// The wrong-move frame's width: as wide as `border_3`, hugging the board from outside.
+const WRONG_MOVE_FRAME: Pixels = px(3.);
 
 /// Before the opponent replies, and the solution's pace when it plays itself.
 const REPLY_DELAY: Duration = Duration::from_millis(350);
@@ -701,27 +705,27 @@ impl Render for PuzzleBoard {
         );
         // The wrong-move frame hugs the board, its corners concentric with the board's.
         let board = div()
-            .rounded(radii::BOARD + px(3.))
+            .rounded(radii::BOARD + WRONG_MOVE_FRAME)
             .border_3()
             .border_color(if self.flash {
                 tint(palette.loss, 55.)
             } else {
                 gpui_kit::transparent_black()
             })
-            .m(px(-3.))
+            .m(-WRONG_MOVE_FRAME)
             .child(crate::board::resizable(&self.board));
         // Crazyhouse drills (a mistake from a Crazyhouse game) show the pockets to drop from.
         let [top_pocket, bottom_pocket] =
             [!orientation, orientation].map(|color| crate::board::pocket(&self.board, color, cx));
         let board = v_flex()
-            .gap(px(4.))
+            .gap(space::XS)
             .children(top_pocket)
             .child(board)
             .children(bottom_pocket);
         let material = |white: bool| widgets::material(&fen, white, &set, &palette);
         let column = if self.material {
             v_flex()
-                .gap(px(4.))
+                .gap(space::XS)
                 .child(
                     h_flex()
                         .h(px(18.))
@@ -731,7 +735,7 @@ impl Render for PuzzleBoard {
                 .child(
                     h_flex()
                         .h(px(36.))
-                        .gap(px(12.))
+                        .gap(space::M)
                         .children(material(orientation == Color::White))
                         .child(widgets::move_row(entry, voice)),
                 )

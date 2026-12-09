@@ -2,6 +2,8 @@
 //! boards, and the games from the position.
 
 use super::*;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 /// What every tile of the moves' grid shares: the position, its games and the tiles' width.
 #[derive(Clone, Copy)]
@@ -77,7 +79,7 @@ pub fn result_bar(entry: &LookupMove, min_label: u64, palette: &Palette) -> impl
         .overflow_hidden()
         .border_1()
         .border_color(palette.border)
-        .text_size(px(11.))
+        .text_size(type_scale::CAPTION)
         .line_height(px(14.))
         .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
         .children(percents.into_iter().zip(looks).enumerate().map(
@@ -101,41 +103,38 @@ impl PositionExplorer {
         let toggle =
             |id: SharedString, label: String, on: bool| widgets::toggle_button(id, label, on);
         v_flex()
-            .gap(px(8.))
-            .text_size(px(12.))
+            .gap(space::S)
+            .text_size(type_scale::CALLOUT)
             .when(
                 !matches!(
                     prefs.kind,
                     PositionLookupKind::Masters | PositionLookupKind::Database
                 ),
                 |filters| {
-                    filters.child(
-                        h_flex()
-                            .flex_wrap()
-                            .gap(px(4.))
-                            .children(Speed::ALL.iter().map(|&speed| {
-                                toggle(
-                                    SharedString::from(format!("speed-{}", speed.as_str())),
-                                    widgets::speed_label(speed).into(),
-                                    prefs.speeds.contains(&speed),
-                                )
-                                .on_click(cx.listener(
-                                    move |this, _, _, cx| {
-                                        this.update_prefs(cx, |prefs| {
-                                            prefs.speeds = toggled(&prefs.speeds, &speed)
-                                        });
-                                        this.filters_changed(cx);
-                                    },
-                                ))
-                            })),
-                    )
+                    filters.child(h_flex().flex_wrap().gap(space::XS).children(
+                        Speed::ALL.iter().map(|&speed| {
+                            toggle(
+                                SharedString::from(format!("speed-{}", speed.as_str())),
+                                widgets::speed_label(speed).into(),
+                                prefs.speeds.contains(&speed),
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    this.update_prefs(cx, |prefs| {
+                                        prefs.speeds = toggled(&prefs.speeds, &speed)
+                                    });
+                                    this.filters_changed(cx);
+                                },
+                            ))
+                        }),
+                    ))
                 },
             )
             .when(prefs.kind == PositionLookupKind::Database, |filters| {
                 filters.child(
                     h_flex()
                         .flex_wrap()
-                        .gap(px(4.))
+                        .gap(space::XS)
                         .children(MIN_ELOS.map(|elo| {
                             let label = match elo {
                                 0 => "Any rating".to_string(),
@@ -159,7 +158,7 @@ impl PositionExplorer {
                 filters.child(
                     h_flex()
                         .flex_wrap()
-                        .gap(px(4.))
+                        .gap(space::XS)
                         .children(EXPLORER_RATINGS.map(|rating| {
                             toggle(
                                 SharedString::from(format!("rating-{rating}")),
@@ -183,7 +182,7 @@ impl PositionExplorer {
                 )
             })
             .child(
-                h_flex().gap(px(8.)).child("Since").child(
+                h_flex().gap(space::S).child("Since").child(
                     div()
                         .w(px(96.))
                         .child(Input::new(&self.since).xsmall().aria_label("Since")),
@@ -199,7 +198,7 @@ impl PositionExplorer {
             .unwrap_or_default();
         h_flex()
             .flex_wrap()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 div()
                     .w(px(144.))
@@ -273,12 +272,12 @@ impl PositionExplorer {
             disabled: false,
         };
         v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .when(count > 0, |column| {
                 column.child(
                     h_flex()
                         .flex_wrap()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .when(count > 1, |row| {
                             row.child(div().w(px(160.)).child(
                                 Select::new(&self.databases).accessibility_label("Game database"),
@@ -332,7 +331,7 @@ impl PositionExplorer {
         let figurine = crate::notation::figurine(cx);
         let (fen, variant) = (&result.saved.fen, self.variant.unwrap_or_default());
         v_flex()
-            .gap(px(4.))
+            .gap(space::XS)
             .children(moves.iter().enumerate().map(|(index, entry)| {
                 let (uci, san) = (entry.uci.clone(), entry.san.clone());
                 // The position the move reaches, on hover, as the grid's tiles show it.
@@ -347,7 +346,7 @@ impl PositionExplorer {
                     crate::board::preview_tip(next, uci.clone(), variant, Color::White)
                 });
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         div()
                             .id(("explorer-move", index))
@@ -356,7 +355,7 @@ impl PositionExplorer {
                             .keyboard_focus(palette.primary)
                             .aria_label(format!("Play {san}"))
                             .w(px(56.))
-                            .text_size(px(13.))
+                            .text_size(type_scale::BODY)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.primary)
                             .cursor_pointer()
@@ -372,14 +371,14 @@ impl PositionExplorer {
                             div()
                                 .w(px(64.))
                                 .text_right()
-                                .text_size(px(12.))
+                                .text_size(type_scale::CALLOUT)
                                 .text_color(palette.text_muted)
                                 .child(widgets::format_count(games(entry) as f64)),
                         )
                         .child(result_bar(entry, 12, palette))
                     })
                     .when(tablebase, |row| {
-                        row.child(div().text_size(px(12.)).child(format!(
+                        row.child(div().text_size(type_scale::CALLOUT).child(format!(
                             "{} for the current player",
                             category(entry.category, true)
                         )))
@@ -472,12 +471,12 @@ impl PositionExplorer {
             .role(Role::Button)
             .keyboard_focus(palette.primary)
             .w(tile)
-            .gap(px(4.))
-            .p(px(6.))
+            .gap(space::XS)
+            .p(space::S_NUDGE)
             .border_1()
             .border_color(palette.border)
             .rounded(radii::BOX)
-            .text_size(px(13.))
+            .text_size(type_scale::BODY)
             .cursor_pointer()
             .pressable(palette)
             .aria_label(label)
@@ -487,7 +486,7 @@ impl PositionExplorer {
                 h_flex()
                     .justify_between()
                     .items_baseline()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         div()
                             .font_weight(FontWeight::MEDIUM)
@@ -497,7 +496,7 @@ impl PositionExplorer {
             )
             .children(opening.map(|name| {
                 div()
-                    .text_size(px(12.))
+                    .text_size(type_scale::CALLOUT)
                     .text_color(palette.text_muted)
                     .truncate()
                     .child(name)
@@ -525,10 +524,10 @@ impl PositionExplorer {
         let title = if masters { "Top games" } else { "Recent games" };
         Some(
             v_flex()
-                .gap(px(2.))
+                .gap(space::XXS)
                 .child(
                     div()
-                        .text_size(px(12.))
+                        .text_size(type_scale::CALLOUT)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.text_muted)
                         .child(title),
@@ -557,11 +556,11 @@ impl PositionExplorer {
                         .keyboard_focus(palette.primary)
                         .aria_label("Open game")
                         .justify_between()
-                        .gap(px(8.))
-                        .px(px(4.))
-                        .py(px(2.))
+                        .gap(space::S)
+                        .px(space::XS)
+                        .py(space::XXS)
                         .rounded(radii::BOX)
-                        .text_size(px(12.))
+                        .text_size(type_scale::CALLOUT)
                         .cursor_pointer()
                         .pressable(palette)
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -570,7 +569,7 @@ impl PositionExplorer {
                         .child(
                             h_flex()
                                 .min_w_0()
-                                .gap(px(4.))
+                                .gap(space::XS)
                                 .overflow_hidden()
                                 .child(game.white.clone())
                                 .child(div().text_color(muted).child(rating(game.white_rating)))
@@ -586,7 +585,7 @@ impl PositionExplorer {
                         );
                     // A master game can be guessed through, move by move, on Practice.
                     h_flex()
-                        .gap(px(2.))
+                        .gap(space::XXS)
                         .child(row.flex_1().min_w_0())
                         .when(masters, |line| {
                             line.child(
@@ -639,7 +638,7 @@ impl PositionExplorer {
         };
         h_flex()
             .flex_wrap()
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::pills(
                 "explorer-kind",
                 kinds
@@ -701,11 +700,11 @@ impl PositionExplorer {
         let fetched = crate::dates::local_format(result.saved.fetched_at as f64, "%b %-d, %Y");
         let empty = result.saved.moves.is_empty();
         v_flex()
-            .gap(px(8.))
-            .text_size(px(13.))
+            .gap(space::S)
+            .text_size(type_scale::BODY)
             .child(
                 h_flex()
-                    .gap(px(4.))
+                    .gap(space::XS)
                     .child(self.heading(result, cx))
                     .children(total.map(|total| {
                         div()
@@ -722,7 +721,7 @@ impl PositionExplorer {
                 body.child(
                     div()
                         .id("tablebase-dtz")
-                        .text_size(px(12.))
+                        .text_size(type_scale::CALLOUT)
                         .text_color(palette.text_muted)
                         .underline()
                         .tooltip(|window, cx| {
@@ -753,8 +752,8 @@ impl PositionExplorer {
     fn render_lookup_bar(&self, prefs: &Prefs, disabled: bool, cx: &mut Context<Self>) -> Div {
         h_flex()
             .flex_wrap()
-            .gap(px(12.))
-            .text_size(px(13.))
+            .gap(space::M)
+            .text_size(type_scale::BODY)
             .child(
                 Button::new("explorer-lookup")
                     .xsmall()
@@ -805,8 +804,8 @@ impl PositionExplorer {
             return h_flex()
                 .id("explorer-signed-out")
                 .flex_wrap()
-                .gap(px(8.))
-                .text_size(px(13.))
+                .gap(space::S)
+                .text_size(type_scale::BODY)
                 .text_color(palette.text_muted)
                 .child("No Lichess account connected")
                 .child(widgets::connect_lichess("explorer-connect", cx).small())
@@ -815,7 +814,7 @@ impl PositionExplorer {
         // The list has its own Look up beside the switch; the grid only this.
         if self.layout == Layout::List {
             return div()
-                .text_size(px(13.))
+                .text_size(type_scale::BODY)
                 .text_color(palette.error)
                 .child(failure.message.clone())
                 .into_any_element();
@@ -856,7 +855,7 @@ impl Render for PositionExplorer {
         v_flex()
             .relative()
             .w_full()
-            .gap(px(8.))
+            .gap(space::S)
             .child(self.area.probe(cx))
             .child(head)
             .when(prefs.kind == PositionLookupKind::Player, |explorer| {

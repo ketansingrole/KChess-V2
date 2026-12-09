@@ -1,6 +1,8 @@
 //! What a page says about its state: the status banner, spinners and retry lines.
 
 use super::*;
+use crate::space;
+use crate::type_scale;
 use gpui_kit::component::animation::{EffectTransition, cubic_bezier};
 
 /// Something under way: the loader turning, at `size`, in the text's color unless given one.
@@ -277,11 +279,13 @@ impl RenderOnce for StatusBanner {
                 banner.aria_description(detail)
             })
             .items_center()
-            .gap(px(8.))
+            .gap(space::S)
             // Its own height in a full panel too: squeezed there, a plain line lost 4 px to a
             // turn's text that a Back to game button kept, and the moves under it jumped.
             .flex_none()
-            .when(plain, |banner| banner.h(px(24.)).text_size(px(14.)))
+            .when(plain, |banner| {
+                banner.h(px(24.)).text_size(type_scale::HEADLINE)
+            })
             .when(!plain, |banner| {
                 banner
                     // Its actions go under the text where the two do not fit side by side:
@@ -289,10 +293,10 @@ impl RenderOnce for StatusBanner {
                     // high, and pushed its own buttons out of the panel.
                     .flex_wrap()
                     .min_h(px(56.))
-                    .px(px(12.))
-                    .py(px(8.))
+                    .px(space::M)
+                    .py(space::S)
                     .rounded(radii::BOX)
-                    .text_size(px(13.))
+                    .text_size(type_scale::BODY)
                     .bg(background)
             })
             .when(self.announce, |banner| {
@@ -316,7 +320,7 @@ impl RenderOnce for StatusBanner {
                 div()
                     .flex()
                     .flex_1()
-                    .when(plain, |text| text.min_w_0().items_baseline().gap(px(8.)))
+                    .when(plain, |text| text.min_w_0().items_baseline().gap(space::S))
                     .when(!plain, |text| text.min_w(px(160.)).flex_col())
                     .child(
                         div()
@@ -331,7 +335,7 @@ impl RenderOnce for StatusBanner {
                     .children(self.detail.map(|detail| {
                         div()
                             .line_height(px(18.))
-                            .text_size(px(12.))
+                            .text_size(type_scale::CALLOUT)
                             .text_color(palette.toned)
                             .child(detail)
                     })),

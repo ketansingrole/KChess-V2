@@ -5,6 +5,8 @@
 
 use crate::loading::Epoch;
 use crate::prefs::{ViewPreference, ViewPreferences};
+use kchess_ui::space;
+use kchess_ui::type_scale;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -556,7 +558,7 @@ impl Coordinates {
                 page.update(cx, |this, cx| this.redraw(cx)).ok();
             },
         )
-        .text_size(px(14.))
+        .text_size(type_scale::HEADLINE)
     }
 
     fn file_rank_row(
@@ -568,7 +570,7 @@ impl Coordinates {
         disabled: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        h_flex().gap(px(4.)).children(items.iter().map(|item| {
+        h_flex().gap(space::XS).children(items.iter().map(|item| {
             let on = chosen.iter().any(|entry| entry == item);
             let chosen = chosen.clone();
             Button::new(SharedString::from(format!("{id}-{item}")))
@@ -657,19 +659,19 @@ impl Render for Coordinates {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(12.))
+            .gap(space::M)
             .when(running, |panel| {
                 panel.child(drill).child(div().h(px(1.)).bg(palette.border))
             })
             .child(
                 v_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         h_flex()
                             .justify_between()
                             .child(
                                 div()
-                                    .text_size(px(14.))
+                                    .text_size(type_scale::HEADLINE)
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(palette.highlighted)
                                     .child("Mode"),
@@ -847,7 +849,7 @@ impl Coordinates {
 
     /// The run under way: its clock and score, the answer buttons, and End run.
     fn render_drill(&self, palette: &Palette, cx: &Context<Self>) -> Div {
-        let mut drill = v_flex().gap(px(12.));
+        let mut drill = v_flex().gap(space::M);
         drill = drill.child(run::hud(
             &self.run.clock,
             f64::from(self.tally.score),
@@ -858,8 +860,8 @@ impl Coordinates {
             let pending = self.pending_file.clone();
             drill = drill.child(
                 v_flex()
-                    .gap(px(8.))
-                    .child(h_flex().gap(px(4.)).children(FILES.iter().map(|file| {
+                    .gap(space::S)
+                    .child(h_flex().gap(space::XS).children(FILES.iter().map(|file| {
                         let chosen = pending.as_deref() == Some(*file);
                         Button::new(SharedString::from(format!("answer-{file}")))
                             .small()
@@ -869,7 +871,7 @@ impl Coordinates {
                             .label(*file)
                             .on_click(cx.listener(move |this, _, _, cx| this.press(file, cx)))
                     })))
-                    .child(h_flex().gap(px(4.)).children(RANKS.iter().map(|rank| {
+                    .child(h_flex().gap(space::XS).children(RANKS.iter().map(|rank| {
                         Button::new(SharedString::from(format!("answer-{rank}")))
                             .small()
                             .flex_1()
@@ -912,7 +914,7 @@ impl Coordinates {
             .when(limited, |panel| {
                 panel.child(
                     v_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .child(self.file_rank_row(
                             &FILES,
                             Self::files(cx),
@@ -1006,11 +1008,11 @@ impl Coordinates {
                 let name = if color == "white" { "White" } else { "Black" };
                 panel = panel.child(
                     v_flex()
-                        .gap(px(4.))
+                        .gap(space::XS)
                         .child(
                             h_flex()
-                                .gap(px(4.))
-                                .text_size(px(14.))
+                                .gap(space::XS)
+                                .text_size(type_scale::HEADLINE)
                                 .child(format!("Average as {name}:"))
                                 .child(
                                     div()

@@ -15,6 +15,8 @@ use kchess_contracts::types::{
     GamePageQuery, GameResultFilter, Keyed, LichessGame, ReviewSide, ReviewSummary,
 };
 use kchess_domain::variant::Setup;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 use kchess_ui_app::log::ResultExt as _;
 use serde_json::Number;
 use shakmaty::Color;
@@ -450,7 +452,7 @@ impl HistoryPage {
             .child(
                 h_flex()
                     .flex_wrap()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .px(kchess_ui_nav::play_layout::side_padding(window))
                     .pt(kchess_ui_nav::play_layout::PAGE_TOP)
                     .child(
@@ -492,8 +494,8 @@ impl HistoryPage {
                     .child(kchess_ui_board::game_rows::badge(outcome, None, palette))
                     .child(
                         h_flex()
-                            .gap(px(4.))
-                            .text_size(px(14.))
+                            .gap(space::XS)
+                            .text_size(type_scale::HEADLINE)
                             .child(div().font_weight(FontWeight::MEDIUM).child(account))
                             .child("vs")
                             .child(div().font_weight(FontWeight::MEDIUM).child(opponent))
@@ -504,7 +506,7 @@ impl HistoryPage {
                     )
                     .children(review_line.filter(|line| !line.is_empty()).map(|line| {
                         div()
-                            .text_size(px(13.))
+                            .text_size(type_scale::BODY)
                             .text_color(palette.text_muted)
                             .child(line)
                     }))
@@ -551,7 +553,7 @@ impl HistoryPage {
         if count == 0 {
             let body = lichess_empty(has_accounts, sync, palette);
             return widgets::card(palette)
-                .py(px(30.))
+                .py(space::XXXL)
                 .child(body)
                 .into_any_element();
         }
@@ -562,7 +564,7 @@ impl HistoryPage {
         let paged = !tab.loading_first_page() && tab.loading.error().is_none();
         let body = self.render_lichess_games(cx, palette);
         let pages = tab.total.div_ceil(tab.page_size).max(1);
-        let pager = div().pt(px(12.)).child(
+        let pager = div().pt(space::M).child(
             widgets::pager(
                 "lichess",
                 tab.page,
@@ -576,11 +578,11 @@ impl HistoryPage {
             .page_size(&tab.size_select),
         );
         v_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .child(toolbar)
             .child(
                 widgets::card(palette)
-                    .p(px(12.))
+                    .p(space::M)
                     .child(body)
                     .when(paged, |card| card.child(pager)),
             )
@@ -623,7 +625,7 @@ impl HistoryPage {
         let several = accounts.read(cx).with_chesscom().len() > 1;
         h_flex()
             .flex_wrap()
-            .gap(px(8.))
+            .gap(space::S)
             .when(several, |row| {
                 row.child(
                     div()
@@ -661,7 +663,7 @@ impl HistoryPage {
         let tab = &self.lichess;
         if tab.loading_first_page() {
             div()
-                .p(px(24.))
+                .p(space::XXL)
                 .child(widgets::loading_rows(
                     "history-games-loading",
                     "Loading games…",
@@ -671,7 +673,7 @@ impl HistoryPage {
                 .into_any_element()
         } else if let Some(error) = tab.loading.error() {
             div()
-                .p(px(24.))
+                .p(space::XXL)
                 .text_color(palette.error)
                 .child(error.clone())
                 .into_any_element()
@@ -683,7 +685,7 @@ impl HistoryPage {
                 palette,
             )
             .child(
-                h_flex().mt(px(8.)).child(
+                h_flex().mt(space::S).child(
                     Button::new("lichess-clear-empty")
                         .outline()
                         .label("Clear filters")
@@ -695,10 +697,10 @@ impl HistoryPage {
             .into_any_element()
         } else {
             let head = h_flex()
-                .px(px(14.))
-                .pb(px(8.))
-                .gap(px(12.))
-                .text_size(px(11.))
+                .px(space::M)
+                .pb(space::S)
+                .gap(space::M)
+                .text_size(type_scale::CAPTION)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.text_muted)
                 .child(div().w(px(64.)).child("RESULT"))
@@ -743,7 +745,7 @@ fn lichess_empty(has_accounts: bool, sync: Button, palette: &Palette) -> Div {
             Some("Sync games to get started".into()),
             palette,
         )
-        .child(h_flex().mt(px(12.)).child(sync))
+        .child(h_flex().mt(space::M).child(sync))
     } else {
         widgets::empty_state(
             icon("history"),
@@ -753,8 +755,8 @@ fn lichess_empty(has_accounts: bool, sync: Button, palette: &Palette) -> Div {
         )
         .child(
             h_flex()
-                .mt(px(12.))
-                .gap(px(8.))
+                .mt(space::M)
+                .gap(space::S)
                 .child(
                     Button::new("lichess-follow")
                         .primary()

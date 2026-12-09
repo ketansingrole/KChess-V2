@@ -2,6 +2,8 @@
 //! faces.
 
 use super::*;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 /// The row above the page that holds the mode tabs, and its gap to the board: the board is
 /// sized to leave room for it.
@@ -76,7 +78,7 @@ impl Render for LocalPage {
                 let active = live && display_turn == color;
                 widgets::player_line(
                     h_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .child(widgets::avatar(
                             icon("user"),
                             if color == Color::White {
@@ -116,7 +118,7 @@ impl Render for LocalPage {
             .children(self.moves.message(&palette))
             .children(self.saver.problems(cx).into_iter().map(|error| {
                 div()
-                    .text_size(px(12.))
+                    .text_size(type_scale::CALLOUT)
                     .text_color(palette.error)
                     .child(error)
             }));
@@ -250,8 +252,8 @@ impl LocalPage {
         let in_progress = !over && !moves.is_empty();
         h_flex()
             .flex_wrap()
-            .gap(px(8.))
-            .pt(px(14.))
+            .gap(space::S)
+            .pt(space::M)
             .border_t_1()
             .border_color(palette.border)
             .child(
@@ -314,9 +316,9 @@ impl LocalPage {
         let palette = *cx.global::<Palette>();
         let auto_flip = self.auto_flip(cx);
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .flex_wrap()
-            .text_size(px(12.))
+            .text_size(type_scale::CALLOUT)
             .text_color(palette.text_muted)
             .children(
                 crate::game::setup_label(self.setup())
@@ -335,7 +337,7 @@ impl LocalPage {
                         page.update(cx, |this, cx| this.set_auto_flip(*on, cx)).ok();
                     },
                 )
-                .text_size(px(12.))
+                .text_size(type_scale::CALLOUT)
             })
             .child(widgets::view_toggles(cx))
     }

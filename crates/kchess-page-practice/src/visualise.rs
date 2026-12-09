@@ -3,6 +3,8 @@
 //! played out on the board and the next round starts; a timed run keeps a best per level and
 //! length, untimed practice none.
 
+use kchess_ui::space;
+use kchess_ui::type_scale;
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -374,9 +376,9 @@ impl Visualise {
             .test_support()
             .aria_label(text)
             .flex_wrap()
-            .gap_x(px(6.))
-            .gap_y(px(2.))
-            .text_size(px(20.))
+            .gap_x(space::S_NUDGE)
+            .gap_y(space::XXS)
+            .text_size(type_scale::TITLE2)
             .font_weight(FontWeight::MEDIUM)
             .children(
                 round
@@ -386,7 +388,7 @@ impl Visualise {
                     .map(|(index, (number, san))| {
                         let played = index < self.shown;
                         h_flex()
-                            .gap(px(4.))
+                            .gap(space::XS)
                             .children(
                                 number.map(|number| {
                                     div().text_color(palette.text_muted).child(number)
@@ -429,9 +431,12 @@ impl Visualise {
                 .on_click(cx.listener(move |this, _, _, cx| this.answer(choice, cx)))
         });
         if yes_no {
-            h_flex().gap(px(8.)).children(buttons).into_any_element()
+            h_flex().gap(space::S).children(buttons).into_any_element()
         } else {
-            v_flex().gap(px(6.)).children(buttons).into_any_element()
+            v_flex()
+                .gap(space::S_NUDGE)
+                .children(buttons)
+                .into_any_element()
         }
     }
 }
@@ -482,7 +487,7 @@ impl Render for Visualise {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(14.));
+            .gap(space::M);
         let panel = if running && let Some(round) = &self.round {
             self.with_round(panel, round, &palette, cx)
         } else {
@@ -528,7 +533,7 @@ impl Visualise {
                     .id("visualise-question")
                     .test_support()
                     .aria_label(prompt.clone())
-                    .text_size(px(16.))
+                    .text_size(type_scale::TITLE3)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.highlighted)
                     .child(prompt),

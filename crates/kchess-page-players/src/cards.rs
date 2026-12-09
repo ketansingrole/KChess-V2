@@ -2,6 +2,8 @@
 //! the days played and the recent games.
 
 use super::*;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 impl PlayersPage {
     /// The names to pick before one is typed: the players looked up lately, and those followed
@@ -149,7 +151,7 @@ impl PlayersPage {
         let site_pills = self.site_pills(palette, cx);
         v_flex()
             .w_full()
-            .gap(px(8.))
+            .gap(space::S)
             .child(h_flex().justify_center().child(site_pills))
             .child(player_search::centred_search(
                 search,
@@ -166,8 +168,8 @@ impl PlayersPage {
                             .id("players-error")
                             .test_support()
                             .aria_label(error.clone())
-                            .gap(px(6.))
-                            .text_size(px(13.))
+                            .gap(space::S_NUDGE)
+                            .text_size(type_scale::BODY)
                             .text_color(palette.error)
                             .child(icon("circle-alert").size(px(14.)))
                             .child(error)
@@ -197,7 +199,7 @@ impl PlayersPage {
         );
         h_flex()
             .flex_wrap()
-            .gap(px(8.))
+            .gap(space::S)
             .when(!followed, |row| {
                 row.child(
                     Button::new("players-follow")
@@ -324,13 +326,13 @@ impl PlayersPage {
         }
         let score = self.score_line(me.as_deref(), &username);
         widgets::card(palette)
-            .gap(px(12.))
+            .gap(space::M)
             .child(
                 h_flex()
                     .justify_between()
                     .items_start()
                     .flex_wrap()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(player_heading(
                         title,
                         username.clone(),
@@ -364,16 +366,16 @@ impl PlayersPage {
                     .profile
                     .as_ref()
                     .and_then(|profile| profile.bio.clone())
-                    .map(|bio| div().text_size(px(13.)).child(bio)),
+                    .map(|bio| div().text_size(type_scale::BODY).child(bio)),
             )
             .children(score.map(|score| {
                 h_flex()
-                    .gap(px(8.))
-                    .px(px(12.))
-                    .py(px(8.))
+                    .gap(space::S)
+                    .px(space::M)
+                    .py(space::S)
                     .rounded(radii::BOX)
                     .bg(palette.elevated)
-                    .text_size(px(13.))
+                    .text_size(type_scale::BODY)
                     .child(icon("scale").size(px(16.)))
                     .child(score)
             }))
@@ -387,11 +389,11 @@ impl PlayersPage {
         rating: Option<(String, Vec<String>)>,
         palette: &Palette,
     ) -> Div {
-        widgets::card(palette).gap(px(8.)).child(
+        widgets::card(palette).gap(space::S).child(
             h_flex()
                 .justify_between()
                 .items_start()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(
                     v_flex()
                         .flex_1()
@@ -400,16 +402,16 @@ impl PlayersPage {
                         .children(rating.map(|(rating, parts)| {
                             h_flex()
                                 .flex_wrap()
-                                .gap(px(8.))
+                                .gap(space::S)
                                 .items_baseline()
-                                .text_size(px(12.))
+                                .text_size(type_scale::CALLOUT)
                                 .text_color(palette.text_muted)
                                 .child(
                                     div()
                                         .id("players-rating")
                                         .test_support()
                                         .aria_label(rating.clone())
-                                        .text_size(px(16.))
+                                        .text_size(type_scale::TITLE3)
                                         .font_weight(FontWeight::MEDIUM)
                                         .text_color(palette.highlighted)
                                         .child(rating),
@@ -476,8 +478,8 @@ impl PlayersPage {
             h_flex()
                 .flex_wrap()
                 .items_start()
-                .gap(px(16.))
-                .mt(px(8.))
+                .gap(space::L)
+                .mt(space::S)
                 .child(opponent_list(
                     "Best rated wins",
                     &stats.best_wins,
@@ -501,13 +503,13 @@ impl PlayersPage {
         // On a narrow window the filters drop under the heading.
         h_flex()
             .flex_wrap()
-            .gap(px(8.))
+            .gap(space::S)
             .justify_between()
             .items_center()
             .child(widgets::heading("Leaderboard", palette))
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         div().w(px(144.)).child(
                             Select::new(&self.title_select)
@@ -528,7 +530,7 @@ impl PlayersPage {
 
     pub(super) fn board_card(&self, palette: &Palette, cx: &mut Context<Self>) -> Div {
         let card = widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(self.board_head(palette));
         if let Some(error) = self.board_loading.error() {
             return card.child(widgets::retry_line(
@@ -562,7 +564,7 @@ impl PlayersPage {
             };
             return card.child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .items_center()
                     .child(widgets::hint(none, palette))
                     .child(
@@ -579,7 +581,7 @@ impl PlayersPage {
                 v_flex().id("players-board").max_h(px(512.)),
                 &self.list_scroll,
             )
-            .text_size(px(13.))
+            .text_size(type_scale::BODY)
             .children(
                 shown
                     .into_iter()
@@ -599,8 +601,8 @@ impl PlayersPage {
             .test_support()
             .flex_wrap()
             .items_start()
-            .gap(px(16.))
-            .text_size(px(13.))
+            .gap(space::L)
+            .text_size(type_scale::BODY)
             .children(tops.iter().enumerate().map(|(list, top)| {
                 let key = top.perf.as_str().to_string();
                 let label = kchess_domain::records::ratings::perf_label(&key)
@@ -608,7 +610,7 @@ impl PlayersPage {
                     .to_string();
                 v_flex()
                     .w(px(220.))
-                    .gap(px(2.))
+                    .gap(space::XXS)
                     .child(
                         widgets::text_button(("players-tops-category", list))
                             .label(label)
@@ -626,7 +628,7 @@ impl PlayersPage {
                                 entry.username,
                                 entry.rating.round()
                             )))
-                            .gap(px(8.))
+                            .gap(space::S)
                             .child(
                                 div()
                                     .w(px(20.))
@@ -658,7 +660,7 @@ impl PlayersPage {
 
     pub(super) fn days_card(&self, narrow: bool, palette: &Palette) -> Div {
         let card = widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::heading("Activity", palette));
         if self.days_error {
             return card.child(widgets::hint(
@@ -687,7 +689,7 @@ impl PlayersPage {
 
     pub(super) fn games_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let card = widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::heading("Recent games", palette));
         if self.games_error {
             return card.child(widgets::retry_line(
@@ -731,11 +733,11 @@ pub(super) fn player_heading(
     palette: &Palette,
 ) -> Div {
     v_flex()
-        .gap(px(2.))
+        .gap(space::XXS)
         .child(
             h_flex()
-                .gap(px(8.))
-                .text_size(px(16.))
+                .gap(space::S)
+                .text_size(type_scale::TITLE3)
                 .font_weight(FontWeight::MEDIUM)
                 .children(
                     title.map(|title| widgets::badge(title.to_string(), Look::Primary, palette)),
@@ -800,8 +802,8 @@ fn opponent_list(
     v_flex()
         .flex_1()
         .min_w(px(160.))
-        .gap(px(4.))
-        .text_size(px(13.))
+        .gap(space::XS)
+        .text_size(type_scale::BODY)
         .child(div().font_weight(FontWeight::MEDIUM).child(title))
         .when(entries.is_empty(), |list| {
             list.child(div().text_color(palette.text_muted).child(none))
@@ -810,7 +812,7 @@ fn opponent_list(
             let name = entry.opponent.clone();
             h_flex()
                 .justify_between()
-                .gap(px(12.))
+                .gap(space::M)
                 .child(player_link((id, index), name, palette.primary))
                 .child(
                     div()
@@ -839,8 +841,8 @@ fn board_row(index: usize, entry: &LeaderboardEntry, palette: &Palette) -> AnyEl
     h_flex()
         .id(("players-board-row", index))
         .test_support()
-        .gap(px(12.))
-        .py(px(4.))
+        .gap(space::M)
+        .py(space::XS)
         .border_t_1()
         .border_color(palette.border)
         .child(
@@ -881,7 +883,7 @@ fn board_row(index: usize, entry: &LeaderboardEntry, palette: &Palette) -> AnyEl
                     )
                     .build(window, cx)
                 })
-                .text_size(px(12.))
+                .text_size(type_scale::CALLOUT)
                 .text_color(if progress > 0. {
                     palette.success
                 } else if progress < 0. {
@@ -906,11 +908,11 @@ pub(super) fn detail_rows(
     v_flex().children(rows.into_iter().map(|(label, value)| {
         h_flex()
             .justify_between()
-            .gap(px(16.))
-            .py(px(8.))
+            .gap(space::L)
+            .py(space::S)
             .border_t_1()
             .border_color(palette.border)
-            .text_size(px(13.))
+            .text_size(type_scale::BODY)
             .child(div().text_color(palette.text_muted).child(label))
             .child(value)
     }))

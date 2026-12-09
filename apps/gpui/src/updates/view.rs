@@ -8,6 +8,8 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::Settings;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 use super::{Phase, Updates, UpdatesHandle};
 use crate::assets::icon;
@@ -266,13 +268,13 @@ pub(crate) fn card(about: Div, settings: &Settings, palette: &Palette, cx: &App)
     let head = update_head(updates, &line, target.is_some(), (primary, check), palette);
     let target_block = target.map(|version| target_block(updates, version, palette));
     widgets::card(palette)
-        .gap(px(14.))
+        .gap(space::M)
         .child(head)
         .children(target_block)
         .children(updates.error.clone().map(|error| {
             h_flex()
-                .gap(px(8.))
-                .text_size(px(13.))
+                .gap(space::S)
+                .text_size(type_scale::BODY)
                 .text_color(palette.error)
                 .child(icon("circle-alert").size(px(14.)))
                 .child(error)
@@ -377,7 +379,7 @@ fn update_head(
     palette: &Palette,
 ) -> Div {
     h_flex()
-        .gap(px(16.))
+        .gap(space::L)
         .flex_wrap()
         .child(img("icon.png").size(px(52.)).flex_none())
         .child(
@@ -386,16 +388,16 @@ fn update_head(
             v_flex()
                 .flex_auto()
                 .min_w(px(200.))
-                .gap(px(4.))
+                .gap(space::XS)
                 .child(
                     // On a narrow window the badge goes under the version.
                     h_flex()
                         .flex_wrap()
-                        .gap(px(8.))
-                        .gap_y(px(4.))
+                        .gap(space::S)
+                        .gap_y(space::XS)
                         .child(
                             div()
-                                .text_size(px(18.))
+                                .text_size(type_scale::TITLE2)
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(palette.highlighted)
                                 .child(format!(
@@ -413,15 +415,15 @@ fn update_head(
                 )
                 .child(
                     h_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .flex_wrap()
-                        .text_size(px(13.))
+                        .text_size(type_scale::BODY)
                         .text_color(palette.text_muted)
                         .when(!line.is_empty(), |row| row.child(line.to_string()))
                         .when(!has_target, |row| row.child(whats_new(palette))),
                 ),
         )
-        .child(h_flex().gap(px(8.)).children(primary).children(check))
+        .child(h_flex().gap(space::S).children(primary).children(check))
 }
 
 /// The version an update brings, when it was released, and its download's progress.
@@ -431,14 +433,14 @@ fn target_block(updates: &Updates, version: String, palette: &Palette) -> Div {
         .filter(|(_, total)| *total > 0)
         .map(|(received, total)| (received as f32 / total as f32).min(1.));
     v_flex()
-        .gap(px(8.))
-        .pt(px(14.))
+        .gap(space::S)
+        .pt(space::M)
         .border_t_1()
         .border_color(palette.border)
         .child(
             h_flex()
-                .gap(px(8.))
-                .text_size(px(13.))
+                .gap(space::S)
+                .text_size(type_scale::BODY)
                 .child(widgets::badge(
                     updates.current.clone(),
                     Look::NeutralSoft,
@@ -449,8 +451,8 @@ fn target_block(updates: &Updates, version: String, palette: &Palette) -> Div {
         )
         .child(
             h_flex()
-                .gap(px(8.))
-                .text_size(px(12.))
+                .gap(space::S)
+                .text_size(type_scale::CALLOUT)
                 .text_color(palette.text_muted)
                 .children(updates.released.as_ref().and_then(|date| {
                     crate::dates::written_date(date)

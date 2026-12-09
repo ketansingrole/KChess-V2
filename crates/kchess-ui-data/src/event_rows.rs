@@ -6,6 +6,8 @@ use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::{TournamentClock, TournamentStatus, TournamentSummary};
 use kchess_ui::icon;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 use crate::widgets::{self, KeyboardFocus as _};
 use kchess_ui::theme::{Palette, radii};
@@ -97,9 +99,9 @@ pub fn event_row(
         .role(Role::Button)
         .keyboard_focus(palette.primary)
         .aria_label(describe(event))
-        .gap(px(10.))
-        .px(px(8.))
-        .py(px(6.))
+        .gap(space::M_NUDGE)
+        .px(space::S)
+        .py(space::S_NUDGE)
         .rounded(radii::BOX)
         .cursor_pointer()
         .hover(|row| row.bg(palette.elevated))
@@ -111,14 +113,14 @@ pub fn event_row(
                 .min_w_0()
                 .child(
                     div()
-                        .text_size(px(14.))
+                        .text_size(type_scale::HEADLINE)
                         .font_weight(FontWeight::MEDIUM)
                         .truncate()
                         .child(event.name.clone()),
                 )
                 .child(
                     div()
-                        .text_size(px(12.))
+                        .text_size(type_scale::CALLOUT)
                         .text_color(palette.text_muted)
                         .truncate()
                         .child(sub),
@@ -127,7 +129,7 @@ pub fn event_row(
         .children(detail.map(|detail| {
             div()
                 .flex_none()
-                .text_size(px(13.))
+                .text_size(type_scale::BODY)
                 .text_color(palette.text_muted)
                 .child(detail)
         }))

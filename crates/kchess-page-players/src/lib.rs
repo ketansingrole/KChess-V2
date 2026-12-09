@@ -20,6 +20,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::space;
 
 mod cards;
 mod chesscom;
@@ -1003,7 +1004,7 @@ impl Render for PlayersPage {
             let days = self.days_card(narrow, &palette);
             if narrow {
                 v_flex()
-                    .gap(px(16.))
+                    .gap(space::L)
                     .child(profile_card)
                     .child(record)
                     .children(notes)
@@ -1013,16 +1014,16 @@ impl Render for PlayersPage {
             } else {
                 // Record is a sidebar beside the profile and the games; activity runs under both.
                 v_flex()
-                    .gap(px(16.))
+                    .gap(space::L)
                     .child(
                         h_flex()
                             .items_start()
-                            .gap(px(16.))
+                            .gap(space::L)
                             .child(
                                 v_flex()
                                     .flex_1()
                                     .min_w_0()
-                                    .gap(px(16.))
+                                    .gap(space::L)
                                     .child(profile_card)
                                     .child(games),
                             )
@@ -1030,7 +1031,7 @@ impl Render for PlayersPage {
                                 v_flex()
                                     .w(px(380.))
                                     .flex_none()
-                                    .gap(px(16.))
+                                    .gap(space::L)
                                     .child(record)
                                     .child(events)
                                     .children(notes),
@@ -1044,11 +1045,11 @@ impl Render for PlayersPage {
             let profile_card = self.chesscom_profile_card(player, &palette);
             let record = self.chesscom_record_card(player, &palette);
             Some(if narrow {
-                v_flex().gap(px(16.)).child(profile_card).child(record)
+                v_flex().gap(space::L).child(profile_card).child(record)
             } else {
                 h_flex()
                     .items_start()
-                    .gap(px(16.))
+                    .gap(space::L)
                     .child(div().flex_1().min_w_0().child(profile_card))
                     .child(div().w(px(380.)).flex_none().child(record))
             })
@@ -1063,7 +1064,7 @@ impl Render for PlayersPage {
             .overflow_y_scroll()
             .child(
                 v_flex()
-                    .gap(px(16.))
+                    .gap(space::L)
                     .px(side_padding(window))
                     .pt(PAGE_TOP)
                     .pb(PAGE_BOTTOM)

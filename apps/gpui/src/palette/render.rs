@@ -4,6 +4,8 @@ use gpui_kit::component::input::Input;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 use super::command::Command;
 use super::view::CommandPalette;
@@ -29,10 +31,10 @@ impl Render for CommandPalette {
                 .map(|(at_group, group)| {
                     let heading = group.label.map(|label| {
                         div()
-                            .px(px(12.))
-                            .pt(px(6.))
-                            .pb(px(4.))
-                            .text_size(px(11.))
+                            .px(space::M)
+                            .pt(space::S_NUDGE)
+                            .pb(space::XS)
+                            .text_size(type_scale::CAPTION)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.text_muted)
                             .child(label)
@@ -48,7 +50,7 @@ impl Render for CommandPalette {
                         .collect();
                     // A rule between groups.
                     v_flex()
-                        .py(px(4.))
+                        .py(space::XS)
                         .when(at_group > 0, |group| {
                             group.border_t_1().border_color(palette.border)
                         })
@@ -140,11 +142,11 @@ impl CommandPalette {
             .role(Role::Button)
             .aria_label(command.label.clone())
             .aria_selected(chosen)
-            .gap(px(8.))
-            .px(px(12.))
-            .py(px(6.))
+            .gap(space::S)
+            .px(space::M)
+            .py(space::S_NUDGE)
             .rounded(radii::BOX)
-            .text_size(px(13.))
+            .text_size(type_scale::BODY)
             .when(chosen, |row| {
                 row.bg(crate::theme::tint(palette.primary, 12.))
             })
@@ -172,7 +174,7 @@ impl CommandPalette {
                 h_flex()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(div().flex_none().child(widgets::highlighted(
                         command.label.clone(),
                         ranges,
@@ -180,7 +182,7 @@ impl CommandPalette {
                     )))
                     .children(command.detail.map(|detail| {
                         div()
-                            .text_size(px(12.))
+                            .text_size(type_scale::CALLOUT)
                             .text_color(palette.dimmed)
                             .truncate()
                             .child(detail)
@@ -188,7 +190,7 @@ impl CommandPalette {
             )
             .children(command.hint.map(|hint| {
                 div()
-                    .text_size(px(12.))
+                    .text_size(type_scale::CALLOUT)
                     .text_color(palette.dimmed)
                     .child(hint)
             }))
@@ -208,8 +210,8 @@ impl CommandPalette {
         h_flex()
             .flex_none()
             .h(px(32.))
-            .px(px(12.))
-            .gap(px(8.))
+            .px(space::M)
+            .gap(space::S)
             .when(!open, |field| field.cursor_pointer())
             // A picture pasted here, which the box cannot hold: its board opens in the editor.
             .capture_action(cx.listener(
@@ -248,7 +250,7 @@ impl CommandPalette {
                     .flex_1()
                     .h(px(32.))
                     .px_0()
-                    .text_size(px(13.))
+                    .text_size(type_scale::BODY)
                     .aria_label("Search pages and commands"),
             )
             .when_some(
@@ -268,15 +270,15 @@ fn results_list(sections: Vec<AnyElement>, text: &str, palette: &Palette) -> Sta
         .min_h_0()
         .flex_shrink_1()
         .overflow_y_scroll()
-        .px(px(4.))
+        .px(space::XS)
         .border_t_1()
         .border_color(palette.border)
         .when(empty, |list| {
             list.child(
                 div()
-                    .py(px(24.))
+                    .py(space::XXL)
                     .text_center()
-                    .text_size(px(13.))
+                    .text_size(type_scale::BODY)
                     .text_color(palette.text_muted)
                     .child(format!("No results for “{text}”")),
             )
@@ -287,18 +289,21 @@ fn results_list(sections: Vec<AnyElement>, text: &str, palette: &Palette) -> Sta
 /// The keys that move through the results, and the modes' prefixes.
 fn palette_footer(palette: &Palette) -> Div {
     let hint = |keys: &'static str, label: &'static str| {
-        h_flex().gap(px(4.)).child(kbd(keys, palette)).child(label)
+        h_flex()
+            .gap(space::XS)
+            .child(kbd(keys, palette))
+            .child(label)
     };
     h_flex()
         .flex_none()
         .flex_wrap()
-        .gap_x(px(14.))
-        .gap_y(px(4.))
-        .px(px(12.))
-        .py(px(6.))
+        .gap_x(space::M)
+        .gap_y(space::XS)
+        .px(space::M)
+        .py(space::S_NUDGE)
         .border_t_1()
         .border_color(palette.border)
-        .text_size(px(11.))
+        .text_size(type_scale::CAPTION)
         .text_color(palette.text_muted)
         .child(hint("↑ ↓", "navigate"))
         .child(hint("↵", "open"))
@@ -306,7 +311,7 @@ fn palette_footer(palette: &Palette) -> Div {
         .child(
             h_flex()
                 .ml_auto()
-                .gap(px(4.))
+                .gap(space::XS)
                 .child(kbd(">", palette))
                 .child("commands")
                 .child(kbd("@", palette))
@@ -320,18 +325,18 @@ fn palette_footer(palette: &Palette) -> Div {
 pub(crate) fn kbd(keys: &str, palette: &Palette) -> impl IntoElement {
     h_flex()
         .flex_none()
-        .gap(px(2.))
+        .gap(space::XXS)
         .children(keys.split(' ').map(|key| {
             h_flex()
                 .h(px(20.))
                 .min_w(px(20.))
-                .px(px(4.))
+                .px(space::XS)
                 .justify_center()
                 .rounded(radii::SMALL)
                 .border_1()
                 .border_color(palette.border_accented)
                 .bg(palette.bg)
-                .text_size(px(11.))
+                .text_size(type_scale::CAPTION)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
                 .child(key.to_uppercase())

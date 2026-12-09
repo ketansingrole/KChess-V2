@@ -4,6 +4,8 @@
 use super::position::{game_over, result_of};
 use super::*;
 use crate::prefs::ViewPreference;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 use kchess_ui_nav::link::{Link, follow};
 
 impl AnalysisPage {
@@ -16,8 +18,8 @@ impl AnalysisPage {
         ];
         h_flex()
             .flex_none()
-            .gap(px(4.))
-            .p(px(2.))
+            .gap(space::XS)
+            .p(space::XXS)
             .rounded(radii::BOX)
             .border_1()
             .border_color(palette.border)
@@ -33,11 +35,11 @@ impl AnalysisPage {
                     .aria_selected(chosen)
                     .flex_1()
                     .justify_center()
-                    .gap(px(8.))
-                    .px(px(8.))
-                    .py(px(4.))
+                    .gap(space::S)
+                    .px(space::S)
+                    .py(space::XS)
                     .rounded(radii::BOX)
-                    .text_size(px(13.))
+                    .text_size(type_scale::BODY)
                     .font_weight(FontWeight::MEDIUM)
                     .cursor_pointer()
                     .when(chosen, |tab| {
@@ -62,8 +64,8 @@ impl AnalysisPage {
     fn render_moves(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         if self.root.children.is_empty() {
             return div()
-                .p(px(16.))
-                .text_size(px(13.))
+                .p(space::L)
+                .text_size(type_scale::BODY)
                 .text_center()
                 .text_color(palette.text_muted)
                 .child("Make a move on the board, or import a game")
@@ -90,11 +92,11 @@ impl AnalysisPage {
                     div()
                         .id("analysis-opening")
                         .test_support()
-                        .px(px(8.))
-                        .py(px(4.))
+                        .px(space::S)
+                        .py(space::XS)
                         .border_b_1()
                         .border_color(palette.border)
-                        .text_size(px(12.))
+                        .text_size(type_scale::CALLOUT)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.text_muted)
                         .truncate()
@@ -175,7 +177,7 @@ impl AnalysisPage {
         h_flex()
             .flex_none()
             .justify_center()
-            .gap(px(4.))
+            .gap(space::XS)
             .child(
                 step("analysis-start", "skip-back", "Go to start", at_start)
                     .on_click(cx.listener(|this, _, _, cx| this.go_to_start(cx))),
@@ -427,7 +429,7 @@ impl AnalysisPage {
         // Never shorter than its list's minimum (`.moves-tool { min-height: auto }`).
         v_flex()
             .flex_1()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 div()
                     .id("analysis-moves")
@@ -477,9 +479,9 @@ impl AnalysisPage {
     ) -> AnyElement {
         let note = |text: &'static str| {
             div()
-                .px(px(8.))
-                .py(px(24.))
-                .text_size(px(13.))
+                .px(space::S)
+                .py(space::XXL)
+                .text_size(type_scale::BODY)
                 .text_center()
                 .text_color(palette.text_muted)
                 .child(text)
@@ -513,9 +515,9 @@ impl AnalysisPage {
             Some(
                 div()
                     .flex_1()
-                    .px(px(8.))
-                    .py(px(24.))
-                    .text_size(px(13.))
+                    .px(space::S)
+                    .py(space::XXL)
+                    .text_size(type_scale::BODY)
                     .text_center()
                     .text_color(palette.text_muted)
                     .child(if self.computer.is_some() {
@@ -583,7 +585,7 @@ impl AnalysisPage {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(12.))
+            .gap(space::M)
             .when(self.computer.is_some(), |panel| {
                 panel.child(self.render_computer_practice(cx, &palette))
             })
@@ -654,11 +656,11 @@ impl AnalysisPage {
     ) -> Div {
         v_flex()
             .pl(EVAL_BAR + EVAL_GAP)
-            .gap(px(4.))
+            .gap(space::XS)
             .child(
                 h_flex()
                     .h(px(36.))
-                    .gap(px(12.))
+                    .gap(space::M)
                     .children(material)
                     .child(widgets::move_row(entry, voice)),
             )
@@ -674,7 +676,7 @@ impl AnalysisPage {
                             .id(("analysis-problem", ix))
                             .test_support()
                             .aria_label(error.clone())
-                            .text_size(px(12.))
+                            .text_size(type_scale::CALLOUT)
                             .text_color(palette.error)
                             .child(error)
                     }),

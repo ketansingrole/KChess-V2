@@ -7,6 +7,8 @@ use kchess_contracts::calls;
 use kchess_contracts::types::{
     AnalysisRequest, AnalysisUpdate, BroadcastGame, EngineLine, GameResult,
 };
+use kchess_ui::space;
+use kchess_ui::type_scale;
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -465,7 +467,7 @@ impl WatchPage {
     ) -> Div {
         let error = self.broadcasts.engine.engine.error.is_some();
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 Switch::new("broadcast-engine")
                     .large()
@@ -480,7 +482,7 @@ impl WatchPage {
             .child(
                 div()
                     .min_w(px(60.))
-                    .text_size(px(20.))
+                    .text_size(type_scale::TITLE2)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(if active { palette.text } else { palette.dimmed })
                     .child(score),
@@ -491,13 +493,13 @@ impl WatchPage {
                     .min_w_0()
                     .child(
                         div()
-                            .text_size(px(12.))
+                            .text_size(type_scale::CALLOUT)
                             .font_weight(FontWeight::MEDIUM)
                             .child("Stockfish"),
                     )
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .text_size(type_scale::CAPTION)
                             .truncate()
                             .text_color(if error {
                                 palette.error
@@ -538,7 +540,7 @@ impl WatchPage {
         v_flex()
             .id("broadcast-engine")
             .flex_none()
-            .gap(px(8.))
+            .gap(space::S)
             .aria_label("Broadcast engine analysis")
             .child(head)
             .when(error && active, |panel| {
@@ -617,12 +619,12 @@ fn engine_settings(
         .content(move |_, _, cx| {
             v_flex()
                 .w(px(240.))
-                .gap(px(12.))
-                .p(px(4.))
+                .gap(space::M)
+                .p(space::XS)
                 .child(
                     h_flex()
                         .justify_between()
-                        .child(div().text_size(px(14.)).child("Lines"))
+                        .child(div().text_size(type_scale::HEADLINE).child("Lines"))
                         .child(
                             div().w(px(96.)).child(
                                 Select::new(&lines_select)
@@ -682,5 +684,5 @@ fn engine_toggle(
             page.update(cx, |page, cx| page.engine_changed(cx)).ok();
         },
     )
-    .text_size(px(14.))
+    .text_size(type_scale::HEADLINE)
 }

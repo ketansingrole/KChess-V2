@@ -4,6 +4,8 @@
 use super::*;
 use kchess_contracts::check::LichessId;
 use kchess_contracts::types::UploadedGame;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 /// A list read from Lichess as the active account: the games once read, or why they are not.
 pub(crate) struct AccountGames<T> {
@@ -209,7 +211,7 @@ impl HistoryPage {
                     let (chosen, removed) = (game.clone(), game.clone());
                     let busy = self.bookmarking.contains(&game.id);
                     h_flex()
-                        .gap(px(4.))
+                        .gap(space::XS)
                         .child(div().flex_1().min_w_0().child(
                             kchess_ui_board::game_rows::game_row(
                                 ("history-bookmark", index),
@@ -289,9 +291,13 @@ impl HistoryPage {
             .read(cx)
             .active(cx)
             .unwrap_or_default();
-        let card = widgets::card(palette).gap(px(8.));
-        let note =
-            |text: String, color: Hsla| div().text_size(px(13.)).text_color(color).child(text);
+        let card = widgets::card(palette).gap(space::S);
+        let note = |text: String, color: Hsla| {
+            div()
+                .text_size(type_scale::BODY)
+                .text_color(color)
+                .child(text)
+        };
         if !crate::network::online(cx) {
             return card
                 .child(note(
@@ -325,7 +331,7 @@ impl HistoryPage {
                 .into_any_element(),
             Some(rows) if rows.is_empty() => card
                 .items_center()
-                .py(px(28.))
+                .py(space::XXXL)
                 .child(widgets::empty_state(
                     glyph,
                     format!("{none} on @{account}"),
@@ -354,11 +360,11 @@ fn imported_row(index: usize, game: &UploadedGame, palette: &Palette) -> AnyElem
         .role(Role::Button)
         .keyboard_focus(palette.primary)
         .aria_label(SharedString::from(players.clone()))
-        .px(px(12.))
-        .py(px(8.))
-        .gap(px(12.))
+        .px(space::M)
+        .py(space::S)
+        .gap(space::M)
         .rounded(crate::theme::radii::BOX)
-        .text_size(px(13.))
+        .text_size(type_scale::BODY)
         .cursor_pointer()
         .pressable(palette)
         .on_click(move |_, window, cx| {
@@ -376,7 +382,7 @@ fn imported_row(index: usize, game: &UploadedGame, palette: &Palette) -> AnyElem
                 .when(!place.is_empty(), |column| {
                     column.child(
                         div()
-                            .text_size(px(12.))
+                            .text_size(type_scale::CALLOUT)
                             .text_color(palette.text_muted)
                             .truncate()
                             .child(place.join(" · ")),

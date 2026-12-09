@@ -8,6 +8,8 @@ use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource};
 use kchess_ui::icon;
 use kchess_ui::name_dialog::NameDialog;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 use kchess_ui_board::widgets;
 use kchess_ui_data::game_db::{GameDbHandle, total_bytes};
 
@@ -164,21 +166,24 @@ impl Render for ManageDatabases {
             .into_iter()
             .enumerate()
             .map(|(index, info)| row(index, info, busy, &palette));
-        v_flex().gap(px(4.)).child(v_flex().children(rows)).child(
-            h_flex()
-                .id("manage-total")
-                .test_support()
-                .aria_label(format!("Total {}", widgets::format_bytes(total as f64)))
-                .pt(px(8.))
-                .justify_between()
-                .text_size(px(13.))
-                .child(div().text_color(palette.text_muted).child("Total"))
-                .child(
-                    div()
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(widgets::format_bytes(total as f64)),
-                ),
-        )
+        v_flex()
+            .gap(space::XS)
+            .child(v_flex().children(rows))
+            .child(
+                h_flex()
+                    .id("manage-total")
+                    .test_support()
+                    .aria_label(format!("Total {}", widgets::format_bytes(total as f64)))
+                    .pt(space::S)
+                    .justify_between()
+                    .text_size(type_scale::BODY)
+                    .child(div().text_color(palette.text_muted).child("Total"))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(widgets::format_bytes(total as f64)),
+                    ),
+            )
     }
 }
 
@@ -220,8 +225,8 @@ fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl 
         .id(("manage-database", index))
         .test_support()
         .aria_label(format!("{}, {}", info.name, detail(&info)))
-        .gap(px(12.))
-        .py(px(8.))
+        .gap(space::M)
+        .py(space::S)
         .border_b_1()
         .border_color(palette.border)
         .child(
@@ -231,14 +236,14 @@ fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl 
                 .child(
                     div()
                         .truncate()
-                        .text_size(px(14.))
+                        .text_size(type_scale::HEADLINE)
                         .font_weight(FontWeight::MEDIUM)
                         .child(info.name.clone()),
                 )
                 .child(
                     div()
                         .truncate()
-                        .text_size(px(12.))
+                        .text_size(type_scale::CALLOUT)
                         .text_color(palette.text_muted)
                         .child(detail(&info)),
                 ),

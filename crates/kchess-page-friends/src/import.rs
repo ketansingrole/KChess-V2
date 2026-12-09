@@ -1,4 +1,6 @@
 use super::*;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 pub(crate) struct ImportDialog {
     list_scroll: widgets::NestedScroll,
@@ -93,10 +95,10 @@ impl ImportDialog {
                 .all(|user| self.selected.contains(&user.username));
         let several = accounts::handle(cx).read(cx).connected().len() > 1;
         v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         div()
                             .flex_1()
@@ -155,8 +157,8 @@ impl ImportDialog {
             })
             .child(
                 h_flex()
-                    .gap(px(4.))
-                    .text_size(px(12.))
+                    .gap(space::XS)
+                    .text_size(type_scale::CALLOUT)
                     .text_color(palette.text_muted)
                     .child(format!("{already} already added"))
                     .when(removed > 0, |row| {
@@ -190,8 +192,8 @@ impl ImportDialog {
             .collect();
         let toggled = name.clone();
         h_flex()
-            .gap(px(8.))
-            .py(px(6.))
+            .gap(space::S)
+            .py(space::S_NUDGE)
             .child(
                 Checkbox::new(("import-user", index))
                     .checked(checked)
@@ -267,7 +269,7 @@ impl Render for ImportDialog {
         let count = self.selected.len();
         let body: AnyElement = if self.loading.busy() {
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .text_color(palette.text_muted)
                 .child(widgets::spinner(px(14.)))
                 .child("Asking Lichess…")
@@ -278,18 +280,18 @@ impl Render for ImportDialog {
             div().into_any_element()
         };
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(widgets::hint(
                 "Players your connected accounts follow on Lichess",
                 &palette,
             ))
             .children(problems.iter().map(|problem| {
                 h_flex()
-                    .gap(px(8.))
-                    .p(px(12.))
+                    .gap(space::S)
+                    .p(space::M)
                     .rounded(radii::BOX)
                     .bg(kchess_ui::theme::tint(palette.warning, 12.))
-                    .text_size(px(13.))
+                    .text_size(type_scale::BODY)
                     .child(icon("triangle-alert").size(px(14.)))
                     .child(format!(
                         "@{}: couldn't read who it follows. {}",
@@ -298,7 +300,7 @@ impl Render for ImportDialog {
             }))
             .children(self.loading.error().map(|error| {
                 div()
-                    .text_size(px(13.))
+                    .text_size(type_scale::BODY)
                     .text_color(palette.error)
                     .child(format!("Couldn't reach Lichess: {error}"))
             }))
@@ -306,7 +308,7 @@ impl Render for ImportDialog {
             .child(
                 h_flex()
                     .justify_between()
-                    .pt(px(8.))
+                    .pt(space::S)
                     .child(widgets::caption(format!("{count} selected"), &palette))
                     .child(
                         Button::new("import-add")

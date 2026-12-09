@@ -2,6 +2,8 @@
 //! The Daily tab shows it too.
 
 use super::*;
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 /// What the status panel's Next button does.
 pub(crate) type NextPuzzle = Box<dyn Fn(&mut Window, &mut App)>;
@@ -9,7 +11,12 @@ pub(crate) type NextPuzzle = Box<dyn Fn(&mut Window, &mut App)>;
 /// The puzzle's idea, shown with the hint.
 fn clue(puzzle: &Puzzle) -> Option<AnyElement> {
     let clue = kchess_domain::coach::puzzle_clue(&puzzle.fen, &puzzle.solution)?;
-    Some(div().text_size(px(13.)).child(clue).into_any_element())
+    Some(
+        div()
+            .text_size(type_scale::BODY)
+            .child(clue)
+            .into_any_element(),
+    )
 }
 
 /// Whether a coach may speak: outside help on a puzzle that counts for a rating is cheating, so a
@@ -113,7 +120,7 @@ pub(crate) fn status_panel(
     let finished = status.is_over();
     let facts = finished.then(|| puzzle_facts(&puzzle, themes, palette));
     v_flex()
-        .gap(px(12.))
+        .gap(space::M)
         .child(widgets::StatusBanner::new(tone, glyph, title.into()).announce())
         .children(hinted.then(|| clue(&puzzle)).flatten())
         .when(rated && playing && shown.hint_used(), |panel| {
@@ -218,11 +225,11 @@ fn status_look(shown: &PuzzleBoard, player: Color) -> (Tone, Icon, String) {
 /// The finished puzzle's rating and themes.
 fn puzzle_facts(puzzle: &Puzzle, themes: &[Theme], palette: &Palette) -> Div {
     v_flex()
-        .gap(px(8.))
-        .text_size(px(13.))
+        .gap(space::S)
+        .text_size(type_scale::BODY)
         .child(
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(
                     div()
                         .w(px(64.))
@@ -234,7 +241,7 @@ fn puzzle_facts(puzzle: &Puzzle, themes: &[Theme], palette: &Palette) -> Div {
         .child(
             h_flex()
                 .items_start()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(
                     div()
                         .w(px(64.))
@@ -242,7 +249,7 @@ fn puzzle_facts(puzzle: &Puzzle, themes: &[Theme], palette: &Palette) -> Div {
                         .child("Themes"),
                 )
                 .child(
-                    h_flex().flex_1().flex_wrap().gap(px(4.)).children(
+                    h_flex().flex_1().flex_wrap().gap(space::XS).children(
                         puzzle
                             .themes
                             .iter()
@@ -267,13 +274,13 @@ fn theme_pill(
     div()
         .id(("puzzle-theme", index))
         .test_support()
-        .px(px(6.))
-        .py(px(1.))
+        .px(space::S_NUDGE)
+        .py(space::HAIRLINE)
         .rounded(radii::BOX)
         .border_1()
         .border_color(palette.border_accented)
         .bg(palette.elevated)
-        .text_size(px(12.))
+        .text_size(type_scale::CALLOUT)
         .when(trainable, |pill| {
             pill.role(gpui_kit::Role::Button)
                 .aria_label(format!("Train {name}"))

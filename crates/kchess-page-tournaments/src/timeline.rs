@@ -8,6 +8,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Speed;
 use kchess_contracts::types::{TournamentStatus, TournamentSummary};
+use kchess_ui::space;
+use kchess_ui::type_scale;
 
 use super::{TournamentsPage, control};
 use kchess_ui::icon;
@@ -200,12 +202,12 @@ pub(crate) fn legend(palette: &Palette) -> impl IntoElement {
         .id("tournaments-legend")
         .test_support()
         .flex_wrap()
-        .gap(px(16.))
-        .text_size(px(12.))
+        .gap(space::L)
+        .text_size(type_scale::CALLOUT)
         .text_color(palette.text_muted)
         .children(CATEGORIES.iter().map(|(_, label, color)| {
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(div().size(px(10.)).rounded(radii::SMALL).bg(rgb(*color)))
                 .child(*label)
         }))
@@ -252,7 +254,7 @@ impl TournamentsPage {
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> AnyElement {
-        let mut body = v_flex().gap(px(12.));
+        let mut body = v_flex().gap(space::M);
         // With nothing listed, the failure takes the list's place, with the way to ask again.
         if let (None, Some(error)) = (&self.list, self.loading.error()) {
             return self.schedule_error(error.clone(), cx, palette);
@@ -260,7 +262,7 @@ impl TournamentsPage {
         if let Some(error) = self.loading.error() {
             body = body.child(
                 div()
-                    .text_size(px(13.))
+                    .text_size(type_scale::BODY)
                     .text_color(palette.error)
                     .child(error.clone()),
             );
@@ -340,7 +342,7 @@ impl TournamentsPage {
             .test_support()
             .child(
                 widgets::empty_state(icon("triangle-alert"), error, None, palette).child(
-                    h_flex().justify_center().mt(px(8.)).child(
+                    h_flex().justify_center().mt(space::S).child(
                         widgets::try_again("tournaments-try-again")
                             .loading(self.loading.busy())
                             .disabled(self.loading.busy())
@@ -412,8 +414,8 @@ impl TournamentsPage {
             .w(px((right - left).max(1.)))
             .h(px(ROW))
             .pl(px(8. + pinned))
-            .pr(px(12.))
-            .gap(px(8.))
+            .pr(space::M)
+            .gap(space::S)
             .overflow_hidden()
             .rounded(radii::BOX)
             .border_1()
@@ -439,15 +441,15 @@ impl TournamentsPage {
                     .min_w_0()
                     .child(
                         div()
-                            .text_size(px(14.))
+                            .text_size(type_scale::HEADLINE)
                             .font_weight(FontWeight::MEDIUM)
                             .truncate()
                             .child(arena.name.clone()),
                     )
                     .child(
                         h_flex()
-                            .gap(px(4.))
-                            .text_size(px(13.))
+                            .gap(space::XS)
+                            .text_size(type_scale::BODY)
                             .opacity(0.9)
                             .child(div().truncate().child(sub))
                             // "· 👤 23": the count after its icon.
@@ -481,7 +483,7 @@ impl TournamentsPage {
         let page = cx.entity().downgrade();
         Some(
             widgets::card(palette)
-                .gap(px(4.))
+                .gap(space::XS)
                 .child(widgets::heading("Swiss", palette))
                 .children(events.into_iter().enumerate().map(|(index, event)| {
                     let id = event.id.clone();
@@ -551,15 +553,15 @@ fn schedule_canvas(
                         .left(px(at))
                         .top_0()
                         .h(px(height))
-                        .pl(px(6.))
-                        .pt(px(8.))
+                        .pl(space::S_NUDGE)
+                        .pt(space::S)
                         .border_l_1()
                         .border_color(if hour {
                             palette.border_accented
                         } else {
                             palette.border
                         })
-                        .text_size(px(12.))
+                        .text_size(type_scale::CALLOUT)
                         .text_color(if hour {
                             palette.highlighted
                         } else {
