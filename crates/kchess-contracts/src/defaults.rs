@@ -82,6 +82,7 @@ pub fn default_settings() -> Result<Settings, String> {
             highlight_moves: true,
             premove_queue: false,
             reduce_motion: false,
+            confirm_every_move: false,
         },
     })
 }

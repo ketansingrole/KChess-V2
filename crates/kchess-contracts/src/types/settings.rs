@@ -199,6 +199,7 @@ pub struct FrontendPreferences {
     /// as on Lichess.
     pub premove_queue: bool,
     pub reduce_motion: bool,
+    pub confirm_every_move: bool,
 }
 
 /// Every setting: the core's preferences and the desktop's.

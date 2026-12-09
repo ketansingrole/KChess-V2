@@ -4761,6 +4761,34 @@
         "$ref": "#/$defs/CoreSettings"
       }
     },
+    "settingsExport": {
+      "params": [
+        {
+          "name": "path",
+          "optional": false,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "answer": {
+        "type": "null"
+      }
+    },
+    "settingsImport": {
+      "params": [
+        {
+          "name": "path",
+          "optional": false,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "answer": {
+        "$ref": "#/$defs/Settings"
+      }
+    },
     "showChallenge": {
       "params": [
         {
@@ -15956,6 +15984,9 @@
         },
         "reduceMotion": {
           "type": "boolean"
+        },
+        "confirmEveryMove": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -16009,7 +16040,8 @@
         "updateShowNotes",
         "highlightMoves",
         "premoveQueue",
-        "reduceMotion"
+        "reduceMotion",
+        "confirmEveryMove"
       ]
     },
     "Setup": {
