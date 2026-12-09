@@ -2,12 +2,16 @@
 //! the installer and the shell that reopens the app), read from fixtures of their output and
 //! run as stand-ins, so every platform's path runs on any.
 
+#[cfg(unix)]
+use super::super::Install;
 use super::super::{
-    Install, Package, Signer, Tools, authenticode, codesign_details, codesign_verify,
-    developer_requirement, downloads_in, meets_requirement, signer, swap_file,
+    Package, Signer, Tools, authenticode, codesign_details, codesign_verify, developer_requirement,
+    downloads_in, meets_requirement, signer, swap_file,
 };
 use super::{processes, scratch};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
 
 /// `codesign --display --verbose=2` of a Developer ID build, as macOS prints it on stderr.
 const DEVELOPER_ID: &str = "Executable=/Applications/KChess.app/Contents/MacOS/KChess

@@ -90,7 +90,7 @@ mod os {
 
 /// Linux's power supplies (`/sys/class/power_supply`, one folder each): on battery when no
 /// charger (a supply that is not a battery) is online and a battery is discharging.
-#[cfg(any(target_os = "linux", test))]
+#[cfg(target_os = "linux")]
 fn supplies_on_battery(dir: &std::path::Path) -> bool {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return false;

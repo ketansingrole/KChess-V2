@@ -120,7 +120,7 @@ fn system_reduces_motion() -> bool {
 }
 
 /// `gsettings get … enable-animations` printed `false`; `None` when it printed neither.
-#[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn gnome_reduces(printed: &str) -> Option<bool> {
     match printed.trim() {
         "false" => Some(true),
@@ -130,7 +130,7 @@ fn gnome_reduces(printed: &str) -> Option<bool> {
 }
 
 /// `kdeglobals` sets `AnimationDurationFactor=0` under `[KDE]`.
-#[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn kde_reduces(globals: &str) -> bool {
     let mut in_kde = false;
     for line in globals.lines().map(str::trim) {
