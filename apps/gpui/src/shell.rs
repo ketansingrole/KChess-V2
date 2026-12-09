@@ -82,7 +82,7 @@ fn drag_area(id: &'static str) -> Stateful<Div> {
 /// moves the window, a double click zooms it. Only one element may answer a press there, or
 /// one double click zooms and restores the window again (the top bar and its `TitleBar` both
 /// did, and so did the sidebar's name over this header).
-fn title_bar(id: &'static str) -> Stateful<Div> {
+pub(crate) fn title_bar(id: &'static str) -> Stateful<Div> {
     drag_area(id).on_mouse_down(MouseButton::Left, |event, window, _| {
         if event.click_count == 2 {
             window.titlebar_double_click();

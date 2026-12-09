@@ -36,6 +36,7 @@ mod gallery;
 #[cfg(test)]
 mod gpui_patches;
 mod help;
+mod launch;
 mod links;
 mod menu;
 mod notifications;
@@ -72,6 +73,7 @@ use kchess_ui_nav::{interface_zoom, part, swipe};
 use pages::online::state as online;
 
 fn main() {
+    launch::mark_start();
     pages::register_pages();
     let data_dir = match profile::data_dir() {
         Ok(dir) => dir,
@@ -105,8 +107,8 @@ fn main() {
         if cx.windows().is_empty() {
             if cx.has_global::<startup::Started>() {
                 open_main_window(cx);
-            } else if cx.has_global::<core::AppCore>() {
-                startup::start(cx);
+            } else {
+                launch::reopen(cx);
             }
         }
         cx.activate(true);
@@ -119,21 +121,15 @@ fn main() {
         menu::init(cx);
         help::init(cx);
         notifications::init(cx);
-        if let Err(message) = core::start(data_dir.clone(), cx) {
-            log::write(Level::Error, "app", &message);
-            explain_and_quit(message, cx);
-            return;
-        }
-        // From here on a quit removes the mark: an exit before it is not a crash.
-        kchess_ui_app::crashes::watch(&data_dir, &updates::current_version());
-        cx.on_app_quit(quit::quit).detach();
-        dock_icon::apply(cx);
-        startup::start(cx);
-        // Started at login in the background, KChess stays out of the way.
-        if !cx.windows().is_empty() {
-            cx.activate(true);
-        }
+        launch::begin(data_dir.clone(), cx);
     });
+}
+
+fn core_ready(data_dir: &std::path::Path, cx: &mut App) {
+    kchess_ui_app::crashes::watch(data_dir, &updates::current_version());
+    cx.on_app_quit(quit::quit).detach();
+    dock_icon::apply(cx);
+    startup::start(cx);
 }
 
 /// The models, from the profile the core has read (its settings and library read once for
@@ -225,6 +221,25 @@ impl Render for Blank {
 /// The core could not open the profile (another KChess release has it open, naming the app to
 /// update; `docs/shared-core.md`): say so in a dialog, then quit.
 fn explain_and_quit(message: String, cx: &mut App) {
+    if let Some(window) = launch::current(cx) {
+        let asked = window.update(cx, |_, window, cx| {
+            let answer = window.prompt(
+                PromptLevel::Warning,
+                "KChess cannot open this profile",
+                Some(&message),
+                &["Quit"],
+                cx,
+            );
+            cx.spawn(async move |cx| {
+                let _ = answer.await;
+                cx.update(|cx| cx.quit());
+            })
+            .detach();
+        });
+        if asked.is_ok() {
+            return;
+        }
+    }
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::centered(None, size(px(420.), px(160.)), cx)),
         ..WindowOptions::default()
@@ -286,7 +301,10 @@ fn log_unless_open<V: 'static>(
 
 /// The window, where and as it was left.
 fn main_window_options(cx: &mut App) -> WindowOptions {
-    let (window_bounds, _) = window_state::bounds(cx);
+    main_window_options_at(window_state::bounds(cx).0)
+}
+
+fn main_window_options_at(window_bounds: Option<WindowBounds>) -> WindowOptions {
     WindowOptions {
         titlebar: Some(TitlebarOptions {
             title: Some(profile::APP_NAME.into()),
@@ -315,29 +333,15 @@ fn open_main_window(cx: &mut App) {
 
 /// `open_main_window`, running `then` in the window once it is open.
 fn open_main_window_then(cx: &mut App, then: impl FnOnce(AnyWindowHandle, &mut App) + 'static) {
-    let options = main_window_options(cx);
-    let opened = gpui_kit::open_window(options, cx, |window, cx| {
-        // The window's own close button saves first too (`menu::close_window`).
-        window.on_window_should_close(cx, |window, cx| {
-            let handle = window.window_handle();
-            cx.defer(move |cx| menu::close_window(handle, cx));
-            false
-        });
-        cx.new(|cx| shell::Workspace::new(window, cx))
-    });
-    when_open(opened, cx, |opened, cx| match opened {
-        Ok((window, _)) => {
+    launch::present(
+        cx,
+        main_window_options,
+        |window, cx| cx.new(|cx| shell::Workspace::new(window, cx)),
+        move |window, cx| {
+            launch::finish(window, cx);
             #[cfg(feature = "bench")]
             bench::start(window, cx);
             then(window, cx);
-        }
-        Err(cause) => {
-            log::write(
-                Level::Error,
-                "app",
-                &format!("The window could not open: {cause}"),
-            );
-            cx.quit();
-        }
-    });
+        },
+    );
 }
