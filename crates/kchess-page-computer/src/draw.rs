@@ -470,9 +470,16 @@ impl Render for ComputerPage {
             .on_action(
                 cx.listener(|this, _: &Undo, window, cx| this.act(Action::TakeBack, window, cx)),
             )
-            .on_action(
-                cx.listener(|this, _: &Redo, window, cx| this.act(Action::Redo, window, cx)),
-            );
+            .on_action(cx.listener(|this, _: &Redo, window, cx| this.act(Action::Redo, window, cx)))
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                let keys = event.keystroke.key.as_str() == "s"
+                    && !event.keystroke.modifiers.modified()
+                    && crate::board::page_has_keys(&this.focus, window, cx);
+                if keys && this.actions(cx).contains(&Action::SwitchSides) {
+                    this.act(Action::SwitchSides, window, cx);
+                    cx.stop_propagation();
+                }
+            }));
         surface::keys(page, &self.focus, cx)
     }
 }

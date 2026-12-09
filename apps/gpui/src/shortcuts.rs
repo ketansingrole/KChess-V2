@@ -69,6 +69,7 @@ pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>
                     "Take back, against the computer or over the board",
                     keys(&Undo),
                 ),
+                ("Switch sides against the computer", "S".to_string()),
                 ("Zen mode", keys(&ToggleZen)),
                 ("Game sounds off / on", keys(&ToggleSound)),
                 (
