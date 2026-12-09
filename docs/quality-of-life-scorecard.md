@@ -13,7 +13,7 @@ Home, History, Database, `kchess-ui`, `kchess-ui-nav`).
 | Area | Baseline | Now | Target |
 | --- | --- | --- | --- |
 | Board interaction | 8.5 | 8.5 | 9.5 |
-| Moves and navigation | 8 | 9 | 9.5 |
+| Moves and navigation | 8 | 9.5 | 9.5 |
 | Keyboard coverage | 7 | 9.5 | 9.5 |
 | Undo and recovery | 8 | 9 | 9.5 |
 | Remembering where you were | 7 | 9.5 | 9.5 |
@@ -53,11 +53,11 @@ Largest gain first in each row.
   always).
 - No coordinates on every square.
 
-### Moves and navigation (9)
+### Moves and navigation (9.5)
 
-- The analysis board has Make main line but not Promote variation one level.
 - Done: right-click a move in Computer, Over the board, Online or a replayed game to copy the
-  position after it or analyse from there; Puzzles step with ↑ ↓ too.
+  position after it or analyse from there; Puzzles step with ↑ ↓ too;
+  the analysis board's Promote variation moves a line up one level.
 
 ### Keyboard coverage (9.5)
 
