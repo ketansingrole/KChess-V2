@@ -875,6 +875,63 @@ impl HistoryPage {
         );
     }
 
+    fn ask_delete_listed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let ids: Vec<String> = self
+            .listed(cx)
+            .into_iter()
+            .filter(|game| game.finished)
+            .map(|game| game.id.clone())
+            .collect();
+        if ids.is_empty() {
+            return;
+        }
+        let page = cx.entity().downgrade();
+        let count = widgets::format_counted(ids.len() as f64, "game", "games");
+        widgets::confirm_danger(
+            window,
+            cx,
+            format!("Delete {count}?"),
+            "Every finished game listed is removed from History.",
+            "Delete",
+            move |window, cx| {
+                let ids = ids.clone();
+                page.update(cx, |page, cx| page.delete_all(&ids, window, cx))
+                    .ok();
+            },
+        );
+    }
+
+    fn delete_all(&mut self, ids: &[String], window: &mut Window, cx: &mut Context<Self>) {
+        let played = cx.global::<PlayedHandle>().0.clone();
+        let removed: Vec<(usize, PlayedGame)> =
+            played.update(cx, |played: &mut PlayedGames, cx| {
+                ids.iter().filter_map(|id| played.remove(id, cx)).collect()
+            });
+        if removed.is_empty() {
+            return;
+        }
+        let title = format!(
+            "{} deleted",
+            widgets::format_counted(removed.len() as f64, "game", "games")
+        );
+        window.push_notification(
+            widgets::action_notification(
+                Notification::new().title(title),
+                "undo-delete-games",
+                "Undo",
+                move |_, cx| {
+                    let removed = removed.clone();
+                    played.update(cx, |played: &mut PlayedGames, cx| {
+                        for (index, game) in removed.into_iter().rev() {
+                            played.restore(index, game, cx);
+                        }
+                    });
+                },
+            ),
+            cx,
+        );
+    }
+
     pub(crate) fn step(
         &mut self,
         direction: kchess_ui_nav::swipe::Direction,

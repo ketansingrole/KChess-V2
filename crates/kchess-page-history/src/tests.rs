@@ -1627,3 +1627,19 @@ fn the_list_turns_oldest_first_and_keeps_to_a_period(cx: &mut gpui_kit::TestAppC
     page.click_label("Any time");
     assert_eq!(page.listed().len(), 6);
 }
+
+#[gpui_kit::test]
+fn the_games_listed_are_deleted_together_and_undone(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open(cx, computer_games(), Vec::new(), Vec::new());
+    page.click(("history-filter", 4usize));
+    page.click("history-delete-listed");
+    page.click("ok");
+    page.after_animations();
+    assert_eq!(
+        page.played_ids(),
+        ["won", "lost", "drawn", "on"],
+        "the game still on stays"
+    );
+    page.click("undo-delete-games");
+    assert_eq!(page.played_ids(), ["won", "lost", "drawn", "left", "on"]);
+}
