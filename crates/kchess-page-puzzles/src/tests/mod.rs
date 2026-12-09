@@ -299,13 +299,12 @@ fn a_tab_is_shown_as_it_is_chosen_and_leaving_rush_ends_its_run(cx: &mut gpui_ki
     let mut app =
         kchess_ui_board::testing::Started::with_lichess(cx, Some(server.base().to_string()));
     app.with_account("alice", true);
-    let (window, page) = app.with_window(|_, cx| {
+    app.with_window(|_, cx| {
         crate::puzzle_db::init(cx);
         Tab::Train.store(cx);
-        gpui_kit::open_window(Default::default(), cx, |window, cx| {
-            cx.new(|cx| super::PuzzlesPage::new(window, cx))
-        })
-        .expect("a window")
+    });
+    let (window, page) = app.open_window(Default::default(), |window, cx| {
+        cx.new(|cx| super::PuzzlesPage::new(window, cx))
     });
     let choose = |tab: Tab, app: &mut kchess_ui_board::testing::Started| {
         app.with_window(|_, cx| tab.store(cx));

@@ -185,17 +185,24 @@ impl Started {
 
     /// The window the page's views go in, over the core started already.
     fn open(cx: &mut gpui_kit::TestAppContext, core: Option<Box<dyn std::any::Any>>) -> Started {
-        let window = cx.update(|cx| {
-            gpui_kit::open_window(Default::default(), cx, |_, cx| cx.new(|_| Blank))
-                .expect("a window")
-                .0
-        });
+        let window =
+            kchess_ui_app::tests::open_window(cx, Default::default(), |_, cx| cx.new(|_| Blank)).0;
         Started {
             cx: cx.clone(),
             window,
             _core: core,
             _assistance: None,
         }
+    }
+
+    /// Open a window holding the view `build` makes, as the app opens one, and return it once
+    /// open.
+    pub fn open_window<V: Render>(
+        &mut self,
+        options: WindowOptions,
+        build: impl FnOnce(&mut Window, &mut App) -> Entity<V> + 'static,
+    ) -> (gpui_kit::AnyWindowHandle, Entity<V>) {
+        kchess_ui_app::tests::open_window(&mut self.cx, options, build)
     }
 
     /// Work in the window, as a page's views are made and changed.
@@ -213,12 +220,7 @@ impl Started {
         read: impl FnOnce(&mut Window) -> R,
     ) -> R {
         let shown = view.clone();
-        let window = self.cx.update(|cx| {
-            gpui_kit::open_window(Default::default(), cx, move |_, _| shown)
-                .expect("a window")
-                .0
-        });
-        self.cx.run_until_parked();
+        let window = self.open_window(Default::default(), move |_, _| shown).0;
         self.cx
             .update_window(window, |_, window, cx| {
                 window.draw(cx).clear(cx);
@@ -323,22 +325,18 @@ pub struct PageWindow<V: 'static> {
 fn page_window<V: Render>(
     app: &mut Started,
     size: Option<Size<Pixels>>,
-    make: impl FnOnce(&mut Window, &mut Context<V>) -> V,
+    make: impl FnOnce(&mut Window, &mut Context<V>) -> V + 'static,
 ) -> (WindowHandle<gpui_kit::base::Root>, Entity<V>) {
-    app.with_window(|_, cx| {
-        let options = WindowOptions {
-            window_bounds: size
-                .map(|size| WindowBounds::Windowed(gpui_kit::Bounds::centered(None, size, cx))),
-            ..Default::default()
-        };
-        let (window, page) =
-            gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| make(window, cx)))
-                .expect("a window");
-        let window = window
-            .downcast::<gpui_kit::base::Root>()
-            .expect("the window's root");
-        (window, page)
-    })
+    let options = app.with_window(|_, cx| WindowOptions {
+        window_bounds: size
+            .map(|size| WindowBounds::Windowed(gpui_kit::Bounds::centered(None, size, cx))),
+        ..Default::default()
+    });
+    let (window, page) = app.open_window(options, |window, cx| cx.new(|cx| make(window, cx)));
+    let window = window
+        .downcast::<gpui_kit::base::Root>()
+        .expect("the window's root");
+    (window, page)
 }
 
 impl<V: PageView> PageWindow<V> {
@@ -348,7 +346,7 @@ impl<V: PageView> PageWindow<V> {
         mut app: Started,
         script: kchess_ui_app::scripted::Script,
         size: Size<Pixels>,
-        make: impl FnOnce(&mut Window, &mut Context<V>) -> V,
+        make: impl FnOnce(&mut Window, &mut Context<V>) -> V + 'static,
     ) -> PageWindow<V> {
         let (window, page) = page_window(&mut app, Some(size), make);
         let mut opened = PageWindow {
@@ -368,7 +366,7 @@ impl<V: PageView> PageWindow<V> {
     pub fn reopen(
         &mut self,
         size: Option<Size<Pixels>>,
-        make: impl FnOnce(&mut Window, &mut Context<V>) -> V,
+        make: impl FnOnce(&mut Window, &mut Context<V>) -> V + 'static,
     ) {
         let (window, page) = page_window(&mut self.app, size, make);
         self.window = window;

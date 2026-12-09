@@ -194,12 +194,8 @@ fn a_change_is_saved_through_the_core_and_shown_again(cx: &mut gpui_kit::TestApp
 /// The page opened again in a window of its own, over the same app, at `section`: whether its
 /// switch `id` is on.
 fn reopened_checked(settings: &mut Settings, section: Section, id: &'static str) -> Option<bool> {
-    let (window, page) = settings.app.with_window(|_, cx| {
-        let (window, page) = gpui_kit::open_window(Default::default(), cx, |window, cx| {
-            cx.new(|cx| SettingsPage::new(window, cx))
-        })
-        .expect("a window");
-        (window, page)
+    let (window, page) = settings.app.open_window(Default::default(), |window, cx| {
+        cx.new(|cx| SettingsPage::new(window, cx))
     });
     settings
         .app

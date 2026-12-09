@@ -8,6 +8,7 @@ mod move_reply;
 #[cfg(all(windows, not(test)))]
 mod windows_shortcuts;
 
+use crate::background::in_window;
 #[cfg(target_os = "macos")]
 use crate::log::ResultExt as _;
 use gpui_kit::App;
@@ -159,24 +160,6 @@ fn open_broadcast_round(place: &str, cx: &mut App) {
         };
         crate::pages::watch::open_broadcast(link, window, cx);
     });
-}
-
-/// KChess comes forward and runs `open` in its window, opening one when it had none (in the
-/// background, in the tray or menu bar).
-fn in_window(cx: &mut App, open: impl FnOnce(&mut gpui_kit::Window, &mut App) + 'static) {
-    cx.activate(true);
-    if cx.windows().is_empty() && cx.has_global::<crate::startup::Started>() {
-        crate::open_main_window(cx);
-    }
-    if let Some(window) = cx.windows().into_iter().next() {
-        // A window closing meanwhile leaves nothing to open it in.
-        window
-            .update(cx, |_, window, cx| {
-                window.activate_window();
-                open(window, cx);
-            })
-            .ok();
-    }
 }
 
 /// A Following alert's tag: this, then the game's id.

@@ -1,6 +1,6 @@
-# gpui-pre-windows 0.3.15, patched for KChess
+# gpui-pre-windows 0.3.16, patched for KChess
 
-This is the published `gpui-pre-windows` 0.3.15 crate (Zed's `gpui_windows`, Apache-2.0, see `LICENSE-APACHE`), used
+This is the published `gpui-pre-windows` 0.3.16 crate (Zed's `gpui_windows`, Apache-2.0, see `LICENSE-APACHE`), used
 through `[patch.crates-io]` in the workspace `Cargo.toml`. Everything is unchanged except for the
 lines marked `KChess patch`.
 
@@ -25,17 +25,13 @@ release's crate and apply them again, unless it has learned typed replies of its
 
 ## What the patch does: drawing offscreen for screenshots
 
-GPUI renders offscreen for tests through a `PlatformHeadlessRenderer`, and has one for macOS
-(Metal) and Linux (wgpu) but none for Windows, so the app's offscreen screenshot tests
-(`apps/gpui/src/e2e/screens.rs`) could not run there. With the `test-support` feature:
+GPUI has no headless renderer for Windows, so the app's offscreen screenshot tests
+(`apps/gpui/src/e2e/screens.rs`) draw with the Direct3D 11 renderer its windows use, offscreen:
+`vendor/gpui-pre-d3d11` adds it (its own `KCHESS-PATCH.md`). With the `test-support` feature:
 
-- `DirectXHeadlessRenderer` (`src/directx_renderer.rs`) is the renderer the app draws its windows
-  with, created without a window: `DirectXResources::swap_chain` is an `Option`, and without one
-  the render target is a texture of the swap chain's format, made again on resize. Each scene is
-  drawn and read back with the existing `render_to_image`; there is nothing to present. It takes
-  the first adapter with Direct3D 11, as windows do, which is WARP (software) on a machine without
-  a GPU, such as CI's runners.
-- `direct_write_text_system()` (`src/gpui_windows.rs`) gives the tests the DirectWrite text system
-  the app shapes with, which a headless platform replaces with a no-op one.
+- `headless_renderer()` (`src/gpui_windows.rs`) makes it, with the text settings a window is given
+  (`system_font_rendering_params`).
+- `direct_write_text_system()` gives the tests the DirectWrite text system the app shapes with,
+  which a headless platform replaces with a no-op one.
 
-Windowed drawing is unchanged: a window always has its swap chain.
+Until 0.3.15 the renderer, and this patch's part of it, lived here in `src/directx_renderer.rs`.
