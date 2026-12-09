@@ -112,5 +112,5 @@ Largest gain first in each row.
 | Pull request | Rows it raises |
 | --- | --- |
 | #963: one type scale and the `raw_text_size` lint; wrapped tab rows shared evenly | Typography, Component consistency |
-| Empty states for Analysis's tabs, a line under every first-use empty state, Home's Recent games from the start | Visual hierarchy, Layout and use of space, Component consistency, Empty, loading and error states |
+| #968: empty states for Analysis's tabs, a line under every first-use empty state, Home's Recent games from the start | Visual hierarchy, Layout and use of space, Component consistency, Empty, loading and error states |
 | One icon scale and the `raw_icon_size` lint, chess colors named once, labels in full | Iconography, Color and theming, Board and game visuals, Fit at every window size |

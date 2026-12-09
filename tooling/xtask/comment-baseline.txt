@@ -578,7 +578,7 @@ crates/kchess-domain/tests/corpus/trainer.rs 12
 crates/kchess-domain/tests/corpus/training.rs 15
 crates/kchess-domain/tests/corpus/voice.rs 1
 crates/kchess-domain/tests/random_tree.rs 14
-crates/kchess-domain/tests/rules_corpus.rs 27
+crates/kchess-domain/tests/rules_corpus.rs 23
 crates/kchess-page-analysis/src/computer_practice.rs 38
 crates/kchess-page-analysis/src/document.rs 25
 crates/kchess-page-analysis/src/edits.rs 18
