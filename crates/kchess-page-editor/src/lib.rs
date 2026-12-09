@@ -503,6 +503,43 @@ impl EditorPage {
         });
     }
 
+    pub(crate) fn tool_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let modifiers = &event.keystroke.modifiers;
+        if !kchess_ui_board::board::page_has_keys(&self.focus, window, cx)
+            || modifiers.control
+            || modifiers.platform
+            || modifiers.alt
+        {
+            return;
+        }
+        let tool = match event.keystroke.key.as_str() {
+            "escape" if self.tool != EditTool::Pointer => EditTool::Pointer,
+            "x" => EditTool::Trash,
+            key => {
+                let mut chars = key.chars();
+                let (Some(letter), None) = (chars.next(), chars.next()) else {
+                    return;
+                };
+                let Some(role) = Role::from_char(letter) else {
+                    return;
+                };
+                let color = if modifiers.shift {
+                    Color::Black
+                } else {
+                    Color::White
+                };
+                EditTool::Place(shakmaty::Piece { color, role })
+            }
+        };
+        self.choose_tool(tool, cx);
+        cx.stop_propagation();
+    }
+
     fn choose_tool(&mut self, tool: EditTool, cx: &mut Context<Self>) {
         self.tool = tool;
         self.redraw(cx);

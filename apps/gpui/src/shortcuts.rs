@@ -109,6 +109,18 @@ pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>
             "Chess clock",
             rows(crate::pages::local::CLOCK_KEYS).collect(),
         ),
+        (
+            "Board editor",
+            vec![
+                (
+                    "White's king, queen, rook, bishop, knight or pawn",
+                    "K Q R B N P".to_string(),
+                ),
+                ("Black's", "⇧K … ⇧P".to_string()),
+                ("Eraser", "X".to_string()),
+                ("Pointer", "Esc".to_string()),
+            ],
+        ),
     ]
 }
 
