@@ -62,14 +62,20 @@ impl SystemApi for Core {
             self.host.log(
                 Level::Warn,
                 "privacy",
-                &format!("Signing out before deleting all data failed: {}", cause.message),
+                &format!(
+                    "Signing out before deleting all data failed: {}",
+                    cause.message
+                ),
             );
         }
         if let Err(cause) = self.ai_disconnect().await {
             self.host.log(
                 Level::Warn,
                 "privacy",
-                &format!("Disconnecting ChatGPT before deleting all data failed: {}", cause.message),
+                &format!(
+                    "Disconnecting ChatGPT before deleting all data failed: {}",
+                    cause.message
+                ),
             );
         }
         self.capabilities.forget_credentials().await

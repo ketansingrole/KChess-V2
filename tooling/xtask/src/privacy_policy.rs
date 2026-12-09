@@ -153,6 +153,9 @@ mod tests {
     fn the_runner_is_the_owner_before_its_details() {
         assert_eq!(runner(&sources::CHESSCOM), "Chess.com");
         assert_eq!(runner(&sources::LICHESS), "Lichess");
-        assert_eq!(sources::host_of("https://api.github.com/repos/x"), "api.github.com");
+        assert_eq!(
+            sources::host_of("https://api.github.com/repos/x"),
+            "api.github.com"
+        );
     }
 }

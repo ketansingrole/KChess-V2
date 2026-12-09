@@ -234,7 +234,7 @@ impl SettingsPage {
             "Delete all of KChess's data?",
             DELETE_ALL_DATA,
             "Delete all data",
-            |window, cx| Self::delete_all_data(window, cx),
+            Self::delete_all_data,
         );
     }
 
@@ -256,7 +256,7 @@ impl SettingsPage {
                     }
                     Err(cause) => kchess_ui_app::notifications::error(
                         Some("Could not delete all data"),
-                        cause.message,
+                        crate::loading::failure("privacy", &cause),
                         window,
                         cx,
                     ),

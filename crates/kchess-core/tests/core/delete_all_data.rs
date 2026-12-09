@@ -32,7 +32,10 @@ async fn deleting_all_data_leaves_an_empty_profile_once_the_core_closes() {
     core.call("deleteAllData", Vec::new())
         .await
         .expect("deleted");
-    assert!(dir.path().join("logs/app.log").exists(), "kept until the core closes");
+    assert!(
+        dir.path().join("logs/app.log").exists(),
+        "kept until the core closes"
+    );
     core.close().await;
     assert_eq!(left_in(dir.path()), ["profile.lock"]);
 

@@ -71,13 +71,11 @@ fn lichess_image(url: &str) -> bool {
     reqwest::Url::parse(url).is_ok_and(|url| {
         url.scheme() == "https"
             && url.port().is_none()
-            && url
-                .host_str()
-                .is_some_and(|host| {
-                    IMAGE_HOSTS
-                        .iter()
-                        .any(|source| crate::sources::host_of(source.url) == host)
-                })
+            && url.host_str().is_some_and(|host| {
+                IMAGE_HOSTS
+                    .iter()
+                    .any(|source| crate::sources::host_of(source.url) == host)
+            })
     })
 }
 

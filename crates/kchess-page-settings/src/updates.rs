@@ -49,11 +49,7 @@ impl SettingsPage {
 
     /// The links About gives: the website, the source, reporting a problem, and the Lichess
     /// server running now.
-    fn about_row(
-        &self,
-        open_privacy: Option<fn(&mut Window, &mut App)>,
-        palette: &Palette,
-    ) -> Div {
+    fn about_row(&self, open_privacy: Option<fn(&mut Window, &mut App)>, palette: &Palette) -> Div {
         h_flex()
             .gap(space::L)
             .flex_wrap()

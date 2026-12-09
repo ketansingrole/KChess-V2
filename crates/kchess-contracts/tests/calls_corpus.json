@@ -855,6 +855,11 @@
     "answer": null
   },
   {
+    "method": "deleteAllData",
+    "args": [],
+    "answer": null
+  },
+  {
     "method": "deleteCloudChapter",
     "args": [
       "2dd2f288-78fd-40ea-9182-bfc24532c667",
