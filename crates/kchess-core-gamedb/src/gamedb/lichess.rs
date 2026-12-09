@@ -145,15 +145,8 @@ impl import::Watch for Quiet {
 
 /// How the Lichess games download words its failures.
 const WORDING: download::Wording = download::Wording {
-    network: |error| {
-        if error.is_timeout() {
-            "The Lichess games download timed out.".to_string()
-        } else {
-            format!("Could not download the Lichess games: {error}")
-        }
-    },
-    status: |status| format!("Lichess answered {status} for its games."),
-    too_large: "The Lichess games download is unexpectedly large.",
+    what: "the Lichess games",
+    from: "Lichess",
 };
 
 impl GameDbService {
@@ -203,12 +196,12 @@ impl GameDbService {
         let url = format!("{archive}{}", file_of(month));
         let sent = client.head(&url).timeout(SIZE_TIMEOUT).send().await;
         meter.count("", UsageKind::Database, 1, 0);
-        let response = sent.map_err(|cause| CoreError::new((WORDING.network)(&cause)))?;
+        let response = sent.map_err(|cause| WORDING.network(&cause))?;
         if response.status() == reqwest::StatusCode::NOT_FOUND {
             return Err(CoreError::new(format!("Lichess has no games for {month}.")));
         }
         if !response.status().is_success() {
-            return Err(CoreError::new((WORDING.status)(response.status().as_u16())));
+            return Err(WORDING.status(response.status().as_u16()));
         }
         // A HEAD's body is empty: the length is the file's, from its header.
         Ok(response

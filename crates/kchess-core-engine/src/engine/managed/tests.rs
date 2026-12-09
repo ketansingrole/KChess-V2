@@ -695,7 +695,10 @@ async fn refuses_an_oversized_release_before_downloading() {
     let error = install_managed_engine(&host, &location(dir.path(), &base))
         .await
         .unwrap_err();
-    assert_eq!(error.message, "Stockfish download is unexpectedly large.");
+    assert_eq!(
+        error.message,
+        "Could not download Stockfish: it is larger than expected. Try again later."
+    );
     assert_eq!(*hits.lock().unwrap(), ["/release"]);
 }
 
@@ -722,7 +725,10 @@ async fn reports_a_failed_download_status() {
     let error = install_managed_engine(&host, &location(dir.path(), &base))
         .await
         .unwrap_err();
-    assert_eq!(error.message, "Stockfish download failed (404).");
+    assert_eq!(
+        error.message,
+        "Could not download Stockfish: GitHub did not answer as expected. Try again later."
+    );
     // A missing file stays missing: it is asked for once.
     assert_eq!(*hits.lock().unwrap(), ["/release", "/asset"]);
 }
@@ -776,7 +782,11 @@ async fn a_lasting_github_failure_still_fails_the_install() {
     let error = install_managed_engine(&host, &location(dir.path(), &base))
         .await
         .unwrap_err();
-    assert_eq!(error.message, "Could not check Stockfish releases (504).");
+    assert_eq!(
+        error.message,
+        "Could not download the list of Stockfish releases: GitHub is having trouble. Try again \
+         later."
+    );
     assert_eq!(*hits.lock().unwrap(), ["/release"; 3]);
 
     let (base, hits) = serve_failing(vec![("/asset", vec![504; 3])], |base| {
@@ -798,7 +808,10 @@ async fn a_lasting_github_failure_still_fails_the_install() {
     let error = install_managed_engine(&host, &location(dir.path(), &base))
         .await
         .unwrap_err();
-    assert_eq!(error.message, "Stockfish download failed (504).");
+    assert_eq!(
+        error.message,
+        "Could not download Stockfish: GitHub is having trouble. Try again later."
+    );
     assert_eq!(
         *hits.lock().unwrap(),
         ["/release", "/asset", "/asset", "/asset"]

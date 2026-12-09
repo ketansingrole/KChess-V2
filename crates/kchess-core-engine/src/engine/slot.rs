@@ -14,7 +14,8 @@ use crate::tasks::{aborted, lock};
 use kchess_contracts::error::{CoreError, ErrorKind, Result};
 
 /// The message when no engine is configured or found.
-pub(crate) const NO_ENGINE: &str = "Stockfish could not be found. Choose an engine in Settings.";
+pub(crate) const NO_ENGINE: &str =
+    "Stockfish could not be found. Choose one in Settings › Chess engine.";
 /// The message when the bundled variant engine is missing.
 pub(crate) const NO_VARIANT_ENGINE: &str = "Fairy-Stockfish, which plays this variant, is missing.";
 

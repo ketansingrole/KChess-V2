@@ -461,7 +461,7 @@ async fn rejects_a_bad_checksum_without_publishing_a_cache_then_permits_retry() 
     let error = cache.ensure(None).await.expect_err("checksum");
     assert_eq!(
         error.message,
-        "Couldn’t prepare voice input. Voice model checksum mismatch. Try downloading it again."
+        "Voice input isn't ready. Voice model checksum mismatch. Try downloading it again."
     );
     assert!(entries(directory.path()).is_empty());
     assert!(logs.logged("preparation failed"));
@@ -513,16 +513,18 @@ async fn cleans_up_failed_and_interrupted_responses_and_allows_another_attempt()
     let failed = cache.ensure(None).await.expect_err("503");
     assert_eq!(
         failed.message,
-        "Couldn’t prepare voice input. Voice model download failed: HTTP 503."
+        "Voice input isn't ready. Could not download the voice model: Alpha Cephei is having \
+         trouble. Try again later."
     );
     // A lost connection is the one failure the connection advice is for.
     let interrupted = cache.ensure(None).await.expect_err("interrupted");
     assert!(
-        interrupted.message.starts_with(
-            "Couldn’t prepare voice input. Voice model download failed (network error)"
-        ) && interrupted
+        interrupted
             .message
-            .ends_with(" Connect to the internet and try again."),
+            .starts_with("Voice input isn't ready. Could not download")
+            && interrupted
+                .message
+                .ends_with(" Check your connection, then try again."),
         "{}",
         interrupted.message
     );
@@ -539,7 +541,8 @@ async fn refuses_a_download_declared_larger_than_the_limit() {
     let error = cache.ensure(None).await.expect_err("too large");
     assert_eq!(
         error.message,
-        "Couldn’t prepare voice input. Voice model download is too large."
+        "Voice input isn't ready. Could not download the voice model: it is larger than \
+         expected. Try again later."
     );
     assert!(entries(directory.path()).is_empty());
 }

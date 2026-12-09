@@ -36,7 +36,7 @@ pub(crate) fn failure(cause: rusqlite::Error) -> CoreError {
         Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => {
             "KChess's data is in use. Try again in a moment."
         }
-        Some(ErrorCode::DiskFull) => "The disk is full, so KChess couldn't save.",
+        Some(ErrorCode::DiskFull) => "The disk is full, so KChess could not save.",
         Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase) => {
             "KChess's data file is damaged."
         }
@@ -45,8 +45,8 @@ pub(crate) fn failure(cause: rusqlite::Error) -> CoreError {
             | ErrorCode::CannotOpen
             | ErrorCode::PermissionDenied
             | ErrorCode::SystemIoFailure,
-        ) => "KChess couldn't read or write its data file.",
-        _ => "KChess couldn't read or save its data.",
+        ) => "KChess could not read or write its data file.",
+        _ => "KChess could not read or save its data.",
     };
     CoreError::caused_by(message, cause)
 }
@@ -435,7 +435,7 @@ mod tests {
             .unwrap();
 
         let missing = db.execute("DELETE FROM moves", []).sql().unwrap_err();
-        assert_eq!(missing.message, "KChess couldn't read or save its data.");
+        assert_eq!(missing.message, "KChess could not read or save its data.");
         assert!(
             missing
                 .detail
@@ -474,7 +474,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             refused.message,
-            "KChess couldn't read or write its data file."
+            "KChess could not read or write its data file."
         );
         for error in [&missing, &busy, &damaged, &refused] {
             assert!(!error.aborted);

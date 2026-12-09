@@ -8,7 +8,7 @@ use kchess_domain::misc::patterns;
 use super::*;
 use crate::types::{AppTheme, ThemePalette};
 
-const HEX: &str = "Colors must be hex, like #1a2b3c.";
+const HEX: &str = "Colours must be hex, like #1a2b3c.";
 const NAME: &str = "A theme needs a \"name\".";
 
 /// The file as read: every field checked for its own message.

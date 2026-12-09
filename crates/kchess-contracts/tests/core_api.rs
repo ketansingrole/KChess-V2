@@ -390,14 +390,14 @@ fn the_dispatch_gates_assistance_before_and_after_and_reports_writes() {
 fn the_dispatch_reports_a_failed_call_to_the_core() {
     let api = recorder::Api::default();
     *api.0.failing.lock().unwrap() =
-        Some(CoreError::new("KChess couldn't save its data.").with_detail("disk I/O error"));
+        Some(CoreError::new("KChess could not save its data.").with_detail("disk I/O error"));
     let failed = futures_lite_block_on(dispatch(&api, "removeArchivedGame", vec![json!("game-1")]));
     let failed = failed.unwrap_err();
-    assert_eq!(failed.message, "KChess couldn't save its data.");
+    assert_eq!(failed.message, "KChess could not save its data.");
     assert_eq!(failed.detail.as_deref(), Some("disk I/O error"));
     assert_eq!(
         api.0.failed.lock().unwrap().as_slice(),
-        ["removeArchivedGame: KChess couldn't save its data."]
+        ["removeArchivedGame: KChess could not save its data."]
     );
     assert!(api.0.changed.lock().unwrap().is_empty());
 
