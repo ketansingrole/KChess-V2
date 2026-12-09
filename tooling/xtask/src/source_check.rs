@@ -19,7 +19,7 @@ use crate::util::{Result, civil_date, say, unix_now};
 // core downloads from. The services are there for their owners; nothing here fetches them.
 #[allow(dead_code)]
 #[path = "../../../crates/kchess-core-base/src/sources.rs"]
-mod sources;
+pub(crate) mod sources;
 
 use sources::Source;
 
@@ -814,8 +814,8 @@ c136acdf343293c45252906fee91e3b561fb26a936979f52dbe04bb649a2fd86  lichess_db_sta
         let declared = text.matches(": Source = Source {").count();
         assert_eq!(
             declared,
-            sources::DOWNLOADS.len() + sources::SERVICES.len(),
-            "each Source in sources.rs is in DOWNLOADS or SERVICES"
+            sources::EVERY_SOURCE.iter().map(|list| list.len()).sum::<usize>(),
+            "each Source in sources.rs is in DOWNLOADS, SERVICES or OTHER_ADDRESSES"
         );
     }
 

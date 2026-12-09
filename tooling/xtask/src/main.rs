@@ -30,6 +30,7 @@ mod members;
 mod package;
 mod pinned;
 mod pins;
+mod privacy_policy;
 mod release;
 mod review_guard;
 mod runner_retry;
@@ -317,6 +318,15 @@ const COMMANDS: &[Command] = &[
              (tooling/xtask/comment-baseline.txt), after removing comments",
         )],
         run: comments::write_baseline,
+    },
+    Command {
+        name: "privacy-policy",
+        forms: &[(
+            "",
+            "Write again the privacy policy's list of the addresses KChess connects to, from the \
+             core's sources (apps/gpui/help/privacy-hosts.md and site/privacy.html)",
+        )],
+        run: |_| privacy_policy::write(),
     },
     Command {
         name: "wire-schema",
