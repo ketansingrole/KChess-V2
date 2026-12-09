@@ -2,6 +2,7 @@
 //! writes them, and figures of one width.
 
 use super::*;
+use crate::space;
 use crate::theme::font;
 use crate::theme::icon_size;
 
@@ -137,9 +138,9 @@ fn badge_box(look: Look, palette: &Palette) -> Div {
     };
     h_flex()
         .flex_none()
-        .gap(px(8.))
-        .px(px(8.))
-        .py(px(4.))
+        .gap(space::S)
+        .px(space::S)
+        .py(space::XS)
         .rounded(radii::BOX)
         .bg(bg)
         .text_color(fg)
@@ -178,12 +179,12 @@ pub fn result_row(
         (loss, palette.loss),
     ];
     v_flex()
-        .gap(px(4.))
-        .py(px(4.))
+        .gap(space::XS)
+        .py(space::XS)
         .text_size(font::BODY)
         .child(
             h_flex()
-                .gap(px(12.))
+                .gap(space::M)
                 .child(
                     h_flex()
                         .flex_1()
@@ -199,7 +200,7 @@ pub fn result_row(
                 .child(
                     // The score at the row's weight, its unit 12px and muted.
                     h_flex()
-                        .gap(px(4.))
+                        .gap(space::XS)
                         .items_baseline()
                         .child(if total > 0. {
                             format!("{score}%")

@@ -6,6 +6,7 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::types::{AnalysisRequest, AnalysisUpdate, EngineLine};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::time::Duration;
 
@@ -876,8 +877,8 @@ impl GuessMoves {
             .child(widgets::heading("Your own game", palette))
             .child(
                 v_flex()
-                    .mt(px(12.))
-                    .gap(px(16.))
+                    .mt(space::M)
+                    .gap(space::M)
                     .max_w(px(560.))
                     .child(run::field(
                         "Game",
@@ -902,7 +903,7 @@ impl GuessMoves {
                     }))
                     .child(
                         h_flex()
-                            .gap(px(8.))
+                            .gap(space::S)
                             .child(
                                 Button::new("guess-start")
                                     .primary()
@@ -932,7 +933,7 @@ impl GuessMoves {
                     .px(side_padding(window))
                     .pt(kchess_ui_nav::play_layout::PAGE_TOP)
                     .pb(kchess_ui_nav::play_layout::PAGE_BOTTOM)
-                    .gap(px(16.))
+                    .gap(space::L)
                     .child(self.finder.clone())
                     .child(card)
                     // Last: a long list, under the cards that take a game of your own.
@@ -1164,7 +1165,7 @@ impl GuessMoves {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(16.))
+            .gap(space::M)
             .child(
                 v_flex()
                     .child(widgets::heading(
@@ -1210,8 +1211,8 @@ impl GuessMoves {
 fn guess_actions(finished: bool, palette: &Palette, cx: &Context<GuessMoves>) -> Div {
     h_flex()
         .flex_wrap()
-        .gap(px(8.))
-        .pt(px(16.))
+        .gap(space::S)
+        .pt(space::M)
         .border_t_1()
         .border_color(palette.border)
         .child(

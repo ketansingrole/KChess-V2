@@ -9,6 +9,7 @@ use kchess_contracts::types::{
     ChatLine, FEATURED_CHANNEL, GameStatus, GamesUpdate, LiveGame, LiveStreamer, Named, Simul,
 };
 use kchess_domain::watch_chat::{self, WatchChat};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use kchess_ui_app::loading::Loading;
@@ -84,8 +85,8 @@ pub(super) fn game_card(
     palette: &Palette,
 ) -> Div {
     v_flex()
-        .gap(px(4.))
-        .p(px(8.))
+        .gap(space::XS)
+        .p(space::S)
         .w(width)
         .flex_none()
         .rounded(radii::BOX)
@@ -564,7 +565,7 @@ impl WatchPage {
             .collect();
         Some(
             v_flex()
-                .gap(px(4.))
+                .gap(space::XS)
                 .child(widgets::heading("Chat", palette))
                 .child(widgets::chat_log("watch-chat", rows, px(96.), palette).test_support())
                 .into_any_element(),
@@ -611,8 +612,8 @@ impl WatchPage {
                 h_flex()
                     .id(("watch-following-game", index))
                     .test_support()
-                    .gap(px(8.))
-                    .p(px(8.))
+                    .gap(space::S)
+                    .p(space::S)
                     .child(
                         icon("swords")
                             .size(icon_size::MEDIUM)
@@ -656,8 +657,8 @@ impl WatchPage {
             let watched = name.clone();
             rows.push(
                 h_flex()
-                    .gap(px(8.))
-                    .p(px(8.))
+                    .gap(space::S)
+                    .p(space::S)
                     .child(
                         icon("swords")
                             .size(icon_size::MEDIUM)
@@ -715,7 +716,7 @@ impl WatchPage {
         let disabled = Self::playing_own_game(cx);
         let header = h_flex()
             .justify_between()
-            .px(px(8.))
+            .px(space::S)
             .child(widgets::heading(heading, palette))
             .child(
                 Button::new(refresh.0)
@@ -730,7 +731,7 @@ impl WatchPage {
             .child(header)
             .children(load.error().cloned().map(|error| {
                 div()
-                    .px(px(8.))
+                    .px(space::S)
                     .text_size(font::SMALL)
                     .text_color(palette.error)
                     .child(error)
@@ -740,14 +741,14 @@ impl WatchPage {
                     div()
                         .id(empty.0)
                         .test_support()
-                        .px(px(8.))
+                        .px(space::S)
                         .child(widgets::hint(empty.1, palette)),
                 )
             })
             .child(
                 v_flex()
                     .id(SharedString::from(format!("{}-list", rows_id(refresh.0))))
-                    .gap(px(2.))
+                    .gap(space::XXS)
                     .overflow_y_scroll()
                     .children(rows.into_iter().enumerate().map(|(index, row)| {
                         let WatchRow {
@@ -771,8 +772,8 @@ impl WatchPage {
                                     None => shown.clone(),
                                 })
                             })
-                            .gap(px(12.))
-                            .p(px(8.))
+                            .gap(space::M)
+                            .p(space::S)
                             .rounded(radii::BOX)
                             .when(disabled && watch.is_some(), |row| row.opacity(0.6))
                             .when_some(watch.filter(|_| enabled), |row, watch| {
@@ -945,9 +946,9 @@ impl WatchPage {
             .collect();
         Some(
             v_flex()
-                .gap(px(12.))
+                .gap(space::M)
                 .child(widgets::heading("More games", palette))
-                .child(h_flex().flex_wrap().gap(px(16.)).children(cells))
+                .child(h_flex().flex_wrap().gap(space::M).children(cells))
                 .into_any_element(),
         )
     }
@@ -1042,7 +1043,7 @@ impl WatchPage {
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> AnyElement {
-        let mut body = v_flex().gap(px(12.));
+        let mut body = v_flex().gap(space::M);
         if let Some(error) = self.games.boards_error.clone() {
             body = body.child(
                 widgets::retry_line(

@@ -1,6 +1,7 @@
 //! Square colours: is this square light or dark? Answer with the buttons
 //! L and D, or by voice, for thirty seconds; the best score stays on this computer.
 
+use kchess_ui::space;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 use std::time::Duration;
@@ -209,7 +210,7 @@ impl Render for SquareColors {
         let stage = self.render_stage(&palette);
         let answers = if self.run.running() {
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(answer(("answer-light", "Light", "L"), true, &palette, cx))
                 .child(answer(("answer-dark", "Dark", "D"), false, &palette, cx))
         } else {
@@ -241,9 +242,9 @@ impl Render for SquareColors {
                 v_flex()
                     .items_center()
                     .justify_center()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .min_h(px(220.))
-                    .my(px(16.))
+                    .my(space::L)
                     .rounded(radii::BOX)
                     .when(self.flash == Some(true), |stage| {
                         stage.bg(tint(palette.win, 22.))
@@ -254,7 +255,7 @@ impl Render for SquareColors {
                     .children(stage),
             )
             .child(answers)
-            .child(div().mt(px(16.)).child(self.voice.bar(
+            .child(div().mt(space::L).child(self.voice.bar(
                 cx.entity().downgrade(),
                 |this: &mut Self| &mut this.voice,
                 BarSpec {
@@ -353,8 +354,8 @@ impl SquareColors {
 /// A key that answers, beside its answer.
 fn shortcut_key(key: &'static str, palette: &Palette) -> Div {
     div()
-        .ml(px(6.))
-        .px(px(4.))
+        .ml(space::S_NUDGE)
+        .px(space::XS)
         .rounded(radii::SMALL)
         .border_1()
         .border_color(palette.border_accented)
@@ -388,7 +389,7 @@ fn answer(
         .flex_1()
         .h(px(44.))
         .justify_center()
-        .gap(px(8.))
+        .gap(space::S)
         .rounded(radii::BOX)
         .border_1()
         .border_color(if light { palette.border_accented } else { bg })

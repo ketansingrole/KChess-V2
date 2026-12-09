@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::game::new_game::{self, Choices, number960};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// Starts the game the form chose, from its setup and clock.
@@ -215,7 +216,7 @@ impl NewGame {
     /// The clock, and Black's minutes for odds (none without a clock).
     fn render_clock_fields(&self, no_clock: bool, palette: &Palette) -> Div {
         h_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .items_start()
             .child(
                 widgets::field(
@@ -258,7 +259,7 @@ impl Render for NewGame {
             .selected_index(cx)
             .is_none_or(|index| index.row == 0);
         v_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .child(new_game::variant_field(&self.variant, hint, &palette))
             .when(variant == Variant::Chess960, |form| {
                 form.child(self.render_chess960(cx, &palette))

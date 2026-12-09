@@ -66,11 +66,9 @@ Largest gain first in each row.
 
 ### Spacing and alignment (9.5)
 
-- Kept: 2 and 6 px inside small controls (a badge, a chip, an icon beside its label), the half
-  steps of the 4 px grid; 18 and 5 px around Settings' rows and options, since a chosen option's
-  thicker border takes from them.
-- Done: sections are 12 or 16 px apart, where they were 12, 14 or 16; paddings of 3, 10, 14, 22
-  and 30 px are 4, 12, 16, 24 and 32, on the 4 px grid.
+- Done (#967): every padding, margin and gap is a step of one spacing scale (`kchess_ui::space`:
+  1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 32 and 40 px), and the `literal_spacing` lint keeps it so;
+  sections are 12 or 16 px apart where they were 12, 14 or 16.
 
 ### Component consistency (9.5)
 
@@ -120,4 +118,4 @@ Largest gain first in each row.
 | #968: empty states for Analysis's tabs, a line under every first-use empty state, Home's Recent games from the start | Visual hierarchy, Layout and use of space, Component consistency, Empty, loading and error states |
 | #971: one icon scale and the `raw_icon_size` lint, chess colors named once, labels in full | Iconography, Color and theming, Board and game visuals, Fit at every window size |
 | Section titles at the title size; what stays as it is, and why | Typography, Visual hierarchy, Layout and use of space, Component consistency, Motion and feedback |
-| Spacing on the 4 px grid | Spacing and alignment |
+| #967: one spacing scale and the `literal_spacing` lint | Spacing and alignment |

@@ -6,6 +6,7 @@ use gpui_kit::component::input::Input;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::space;
 
 use super::command::Command;
 use super::view::CommandPalette;
@@ -31,9 +32,9 @@ impl Render for CommandPalette {
                 .map(|(at_group, group)| {
                     let heading = group.label.map(|label| {
                         div()
-                            .px(px(12.))
-                            .pt(px(6.))
-                            .pb(px(4.))
+                            .px(space::M)
+                            .pt(space::S_NUDGE)
+                            .pb(space::XS)
                             .text_size(font::CAPTION)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.text_muted)
@@ -50,7 +51,7 @@ impl Render for CommandPalette {
                         .collect();
                     // A rule between groups.
                     v_flex()
-                        .py(px(4.))
+                        .py(space::XS)
                         .when(at_group > 0, |group| {
                             group.border_t_1().border_color(palette.border)
                         })
@@ -142,9 +143,9 @@ impl CommandPalette {
             .role(Role::Button)
             .aria_label(command.label.clone())
             .aria_selected(chosen)
-            .gap(px(8.))
-            .px(px(12.))
-            .py(px(6.))
+            .gap(space::S)
+            .px(space::M)
+            .py(space::S_NUDGE)
             .rounded(radii::BOX)
             .text_size(font::BODY)
             .when(chosen, |row| {
@@ -174,7 +175,7 @@ impl CommandPalette {
                 h_flex()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(div().flex_none().child(widgets::highlighted(
                         command.label.clone(),
                         ranges,
@@ -210,8 +211,8 @@ impl CommandPalette {
         h_flex()
             .flex_none()
             .h(px(32.))
-            .px(px(12.))
-            .gap(px(8.))
+            .px(space::M)
+            .gap(space::S)
             .when(!open, |field| field.cursor_pointer())
             // A picture pasted here, which the box cannot hold: its board opens in the editor.
             .capture_action(cx.listener(
@@ -270,13 +271,13 @@ fn results_list(sections: Vec<AnyElement>, text: &str, palette: &Palette) -> Sta
         .min_h_0()
         .flex_shrink_1()
         .overflow_y_scroll()
-        .px(px(4.))
+        .px(space::XS)
         .border_t_1()
         .border_color(palette.border)
         .when(empty, |list| {
             list.child(
                 div()
-                    .py(px(24.))
+                    .py(space::XXL)
                     .text_center()
                     .text_size(font::BODY)
                     .text_color(palette.text_muted)
@@ -289,15 +290,18 @@ fn results_list(sections: Vec<AnyElement>, text: &str, palette: &Palette) -> Sta
 /// The keys that move through the results, and the modes' prefixes.
 fn palette_footer(palette: &Palette) -> Div {
     let hint = |keys: &'static str, label: &'static str| {
-        h_flex().gap(px(4.)).child(kbd(keys, palette)).child(label)
+        h_flex()
+            .gap(space::XS)
+            .child(kbd(keys, palette))
+            .child(label)
     };
     h_flex()
         .flex_none()
         .flex_wrap()
-        .gap_x(px(16.))
-        .gap_y(px(4.))
-        .px(px(12.))
-        .py(px(6.))
+        .gap_x(space::M)
+        .gap_y(space::XS)
+        .px(space::M)
+        .py(space::S_NUDGE)
         .border_t_1()
         .border_color(palette.border)
         .text_size(font::CAPTION)
@@ -308,7 +312,7 @@ fn palette_footer(palette: &Palette) -> Div {
         .child(
             h_flex()
                 .ml_auto()
-                .gap(px(4.))
+                .gap(space::XS)
                 .child(kbd(">", palette))
                 .child("commands")
                 .child(kbd("@", palette))
@@ -322,12 +326,12 @@ fn palette_footer(palette: &Palette) -> Div {
 pub(crate) fn kbd(keys: &str, palette: &Palette) -> impl IntoElement {
     h_flex()
         .flex_none()
-        .gap(px(2.))
+        .gap(space::XXS)
         .children(keys.split(' ').map(|key| {
             h_flex()
                 .h(px(20.))
                 .min_w(px(20.))
-                .px(px(4.))
+                .px(space::XS)
                 .justify_center()
                 .rounded(radii::SMALL)
                 .border_1()

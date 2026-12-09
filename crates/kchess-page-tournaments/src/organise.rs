@@ -11,6 +11,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, TeamIds, TournamentId, Username};
 use kchess_contracts::types::{Reply, TournamentDetail, TournamentStatus, TournamentSystem};
+use kchess_ui::space;
 
 use super::{Action, TournamentsPage};
 use kchess_ui::icon;
@@ -76,7 +77,7 @@ impl TournamentsPage {
         let downloading = cx.global::<GameDbHandle>().0.read(cx).busy(cx);
         Some(
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .flex_wrap()
                 .children(actions.into_iter().map(|action| {
                     let (id, label, glyph) = match action {
@@ -395,7 +396,7 @@ impl Render for TeamBattleForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         v_flex()
-            .gap(px(16.))
+            .gap(space::M)
             .child(widgets::field(
                 "Team ids",
                 Textarea::new(&self.teams).aria_label("Team ids"),
@@ -545,7 +546,7 @@ impl Render for NextRound {
             .then_some(SharedString::new_static("Pick a time in the future"));
         let invalid = problem.is_some();
         v_flex()
-            .gap(px(16.))
+            .gap(space::M)
             .child(widgets::field(
                 "Starts",
                 Input::new(&self.at).aria_label("Next round starts"),

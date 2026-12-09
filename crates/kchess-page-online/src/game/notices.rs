@@ -1,16 +1,17 @@
 //! What waits on a player above the moves: offers, a move to confirm and a rematch.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
 /// An offer or a notice above the moves.
 fn offer(glyph: &'static str, text: String, buttons: Vec<AnyElement>, palette: &Palette) -> Div {
     h_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .flex_wrap()
-        .px(px(12.))
-        .py(px(8.))
+        .px(space::M)
+        .py(space::S)
         .rounded(radii::BOX)
         .border_1()
         .border_color(palette.border)

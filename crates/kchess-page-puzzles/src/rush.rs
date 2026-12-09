@@ -4,6 +4,7 @@
 
 use crate::loading::{Epoch, Turn};
 use kchess_contracts::calls;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use std::collections::BTreeMap;
@@ -503,9 +504,9 @@ impl PuzzleRush {
             .aria_selected(chosen)
             .min_w(px(150.))
             .flex_1()
-            .gap(px(2.))
-            .px(px(12.))
-            .py(px(8.))
+            .gap(space::XXS)
+            .px(space::M)
+            .py(space::S)
             .rounded(radii::BOX)
             .border_1()
             .text_size(font::BODY)
@@ -544,8 +545,8 @@ impl PuzzleRush {
         (!recent.is_empty()).then(|| {
             let cell = |text: String, width: f32| div().w(px(width)).child(text);
             v_flex()
-                .gap(px(4.))
-                .mt(px(16.))
+                .gap(space::XS)
+                .mt(space::M)
                 .child(widgets::heading(
                     format!("Your recent {mode} runs"),
                     palette,
@@ -567,7 +568,7 @@ impl PuzzleRush {
                     // Saved by KChess under its config's variant; any other word is shown as is.
                     let standard = RushVariant::from_key(variant) == Some(RushVariant::Standard);
                     h_flex()
-                        .py(px(4.))
+                        .py(space::XS)
                         .text_size(font::BODY)
                         .border_t_1()
                         .border_color(palette.border)
@@ -615,7 +616,7 @@ impl PuzzleRush {
             }))
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .items_baseline()
                     .child(
                         div()
@@ -628,7 +629,7 @@ impl PuzzleRush {
         let combo = combo_on.then(|| {
             let progress = combo_progress(state.combo);
             v_flex()
-                .gap(px(4.))
+                .gap(space::XS)
                 .child(
                     h_flex()
                         .justify_between()
@@ -667,7 +668,7 @@ impl PuzzleRush {
             ))
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .when(config.is_some_and(|config| config.skips > 0.), |row| {
                         row.child(
                             Button::new("rush-skip")
@@ -735,7 +736,7 @@ impl PuzzleRush {
                 .child(
                     h_flex()
                         .flex_wrap()
-                        .gap(px(16.))
+                        .gap(space::M)
                         .child(result_figure("Score", state.score.to_string(), palette))
                         .child(result_figure("Moves", state.moves.to_string(), palette))
                         .child(result_figure("Accuracy", format!("{accuracy}%"), palette))
@@ -763,7 +764,7 @@ impl PuzzleRush {
                 )
                 .child(
                     h_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .child(
                             Button::new("rush-again")
                                 .primary()
@@ -791,7 +792,7 @@ impl PuzzleRush {
             .0
             .read(cx)
             .installed(cx);
-        let choices = h_flex().flex_wrap().gap(px(8.)).children(
+        let choices = h_flex().flex_wrap().gap(space::S).children(
             self.choices
                 .iter()
                 .map(|key| self.render_choice(*key, palette, cx)),
@@ -804,7 +805,7 @@ impl PuzzleRush {
         let play = widgets::card(palette)
             .flex_1()
             .min_w(px(320.))
-            .gap(px(12.))
+            .gap(space::M)
             .child(widgets::heading("Play a run", palette))
             .child(choices)
             .child(
@@ -852,9 +853,9 @@ impl PuzzleRush {
                 } else {
                     h_flex().items_start()
                 }
-                .gap(px(20.))
+                .gap(space::XL)
                 .px(kchess_ui_nav::play_layout::side_padding(window))
-                .pt(px(20.))
+                .pt(space::XL)
                 .pb(kchess_ui_nav::play_layout::PAGE_BOTTOM)
                 .child(play)
                 .child(div().flex_1().min_w(px(300.)).child(storm)),
@@ -882,8 +883,8 @@ impl PuzzleRush {
                     .absolute()
                     .top(px(12.))
                     .right(px(12.))
-                    .px(px(12.))
-                    .py(px(4.))
+                    .px(space::M)
+                    .py(space::XS)
                     .rounded_full()
                     .bg(palette.primary)
                     .text_color(palette.inverted)
@@ -900,7 +901,7 @@ impl PuzzleRush {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(16.))
+            .gap(space::M)
             .child(widgets::heading(title, palette));
         let panel = if self.stage == Stage::Running {
             self.with_running(panel, palette, cx)
@@ -982,7 +983,7 @@ impl PuzzleRush {
 fn strikes_row(strikes: f64, mistakes: f64, palette: &Palette) -> Div {
     let (strikes, used) = (strikes as u64, mistakes as u64);
     h_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .children((0..strikes).map(|slot| {
             if slot < used {
                 icon("circle-x")

@@ -10,6 +10,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::Puzzle;
+use kchess_ui::space;
 
 use super::{Theme, status_panel};
 use crate::core::AppCore;
@@ -213,8 +214,8 @@ impl Render for DailyPuzzle {
                 )
                 .child(
                     gpui_kit::component::h_flex()
-                        .mt(px(12.))
-                        .gap(px(8.))
+                        .mt(space::M)
+                        .gap(space::S)
                         .child(
                             Button::new("daily-downloaded")
                                 .outline()
@@ -230,7 +231,7 @@ impl Render for DailyPuzzle {
                 )
                 .into_any_element(),
                 None => gpui_kit::component::h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .text_color(palette.text_muted)
                     .child(crate::widgets::spinner(px(16.)))
                     .child(if self.linked.is_some() {
@@ -246,7 +247,7 @@ impl Render for DailyPuzzle {
                 .flex_none()
                 .items_center()
                 .justify_center()
-                .p(px(24.))
+                .p(space::XXL)
                 .border_1()
                 .border_color(palette.border)
                 .rounded(radii::BOX)
@@ -261,7 +262,7 @@ impl Render for DailyPuzzle {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(12.))
+            .gap(space::M)
             .when(self.linked.is_some(), |panel| {
                 panel.child(
                     Button::new("daily-today")

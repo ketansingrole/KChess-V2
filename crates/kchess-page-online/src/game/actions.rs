@@ -2,6 +2,7 @@
 //! game once it is over.
 
 use super::*;
+use kchess_ui::space;
 
 /// What the live game's buttons do, for Quick Pick to offer the same.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -173,7 +174,7 @@ impl OnlinePage {
             h_flex()
                 .flex_wrap()
                 .justify_center()
-                .gap(px(8.))
+                .gap(space::S)
                 .when(live.contains(&LiveAction::Rematch), |row| {
                     row.child(
                         action_button("online-rematch")
@@ -299,7 +300,7 @@ fn live_row(online: &OnlineState, live: &[LiveAction]) -> Div {
     h_flex()
         .flex_wrap()
         .justify_center()
-        .gap(px(8.))
+        .gap(space::S)
         .when(live.contains(&LiveAction::Berserk), |row| {
             row.child(
                 action_button("online-berserk")

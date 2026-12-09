@@ -1,5 +1,5 @@
 //! KChess's design system over GPUI Kit: what every page paints with and nothing app-specific.
-//! The theme and its colors (`theme`), the system's reduced motion (`motion`), the line chart
+//! The theme and its colors (`theme`), the space between things (`space`), the system's reduced motion (`motion`), the line chart
 //! (`chart`), the generic widgets (`widgets`), dates as the app shows them (`dates`) and the keys
 //! bound to an action (`keys`),
 //! Quick Pick's search (`quick_pick`), the dialog that asks for a name (`name_dialog`) and every
@@ -28,6 +28,7 @@ pub mod keys;
 pub mod motion;
 pub mod name_dialog;
 pub mod quick_pick;
+pub mod space;
 pub mod theme;
 pub mod widgets;
 

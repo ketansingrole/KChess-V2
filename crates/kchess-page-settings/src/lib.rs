@@ -17,6 +17,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::space;
 
 // The app's services, the design system and the board, under the names this page's modules use.
 use kchess_ui::{dates, name_dialog, theme};
@@ -864,47 +865,46 @@ impl SettingsPage {
         let levels = settings.core.engine_levels.clone();
         let ladder_ids: Vec<EngineLevel> = self.ladder.iter().map(|rung| rung.id).collect();
         let (count, width) = columns(self.inner_width(window), px(192.), px(24.));
-        let checkboxes =
-            h_flex()
-                .flex_wrap()
-                .gap_x(px(24.))
-                .gap_y(px(12.))
-                .children(self.ladder.iter().map(|rung| {
-                    let on = levels.contains(&rung.id);
-                    let id = rung.id;
-                    let ladder_ids = ladder_ids.clone();
-                    Checkbox::new(SharedString::from(format!("level-{}", rung.label)))
-                        .w(width - px(0.01) * count as f32)
-                        .checked(on)
-                        .disabled(on && levels.len() == 1)
-                        .label(rung.label.clone())
-                        .child(widgets::caption(
-                            match rung.elo {
-                                Some(elo) if elo != 0. => format!("~{elo}"),
-                                _ => "Full strength".into(),
-                            },
-                            palette,
-                        ))
-                        .on_click(move |checked, _, cx| {
-                            let checked = *checked;
-                            let ladder_ids = ladder_ids.clone();
-                            crate::settings::change(cx, move |s| {
-                                // Keep ladder order and at least one level.
-                                let mut next = s.core.engine_levels.clone();
-                                next.retain(|level| *level != id);
-                                if checked {
-                                    next.push(id);
-                                }
-                                if !next.is_empty() {
-                                    s.core.engine_levels = ladder_ids
-                                        .iter()
-                                        .copied()
-                                        .filter(|level| next.contains(level))
-                                        .collect();
-                                }
-                            });
-                        })
-                }));
+        let checkboxes = h_flex()
+            .flex_wrap()
+            .gap_x(space::XXL)
+            .gap_y(space::M)
+            .children(self.ladder.iter().map(|rung| {
+                let on = levels.contains(&rung.id);
+                let id = rung.id;
+                let ladder_ids = ladder_ids.clone();
+                Checkbox::new(SharedString::from(format!("level-{}", rung.label)))
+                    .w(width - px(0.01) * count as f32)
+                    .checked(on)
+                    .disabled(on && levels.len() == 1)
+                    .label(rung.label.clone())
+                    .child(widgets::caption(
+                        match rung.elo {
+                            Some(elo) if elo != 0. => format!("~{elo}"),
+                            _ => "Full strength".into(),
+                        },
+                        palette,
+                    ))
+                    .on_click(move |checked, _, cx| {
+                        let checked = *checked;
+                        let ladder_ids = ladder_ids.clone();
+                        crate::settings::change(cx, move |s| {
+                            // Keep ladder order and at least one level.
+                            let mut next = s.core.engine_levels.clone();
+                            next.retain(|level| *level != id);
+                            if checked {
+                                next.push(id);
+                            }
+                            if !next.is_empty() {
+                                s.core.engine_levels = ladder_ids
+                                    .iter()
+                                    .copied()
+                                    .filter(|level| next.contains(level))
+                                    .collect();
+                            }
+                        });
+                    })
+            }));
         let mut rows = self
             .rows()
             .switch("legal-moves", settings, true, palette)
@@ -1134,7 +1134,7 @@ impl SettingsPage {
                     .unwrap_or_else(|| "Sends a sample in 5 seconds".into()),
             ),
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(
                     Button::new("notify-system")
                         .ghost()
@@ -1198,13 +1198,13 @@ impl Render for SettingsPage {
             Section::Ai => self.ai_section(cx, &palette),
             Section::Sound => self.sound(&settings, &palette),
             Section::Notifications => v_flex()
-                .gap(px(16.))
+                .gap(space::L)
                 .child(self.notifications(&settings, &palette, cx))
                 .child(self.background(&settings, &palette, cx)),
             Section::Engine => self.engine(&settings, cx, &palette),
             Section::Updates => self.updates(&settings, cx, &palette),
             Section::Accounts => v_flex()
-                .gap(px(16.))
+                .gap(space::L)
                 .child(self.accounts(cx, &palette))
                 .child(self.chesscom_accounts(cx, &palette)),
             Section::Voice => self.voice(&settings, cx, &palette),

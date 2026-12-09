@@ -13,6 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource, Study};
 use kchess_domain::library::MAX_CHAPTERS;
+use kchess_ui::space;
 
 use crate::widgets::Choice;
 use kchess_ui::theme::Palette;
@@ -187,7 +188,7 @@ impl Render for TargetDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(Select::new(&self.target).accessibility_label(self.ask.kind))
             .when(self.into.is_none(), |dialog| {
                 dialog.child(Input::new(&self.name).aria_label("Name"))

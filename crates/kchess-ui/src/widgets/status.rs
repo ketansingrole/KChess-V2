@@ -1,6 +1,7 @@
 //! What a page says about its state: the status banner, spinners and retry lines.
 
 use super::*;
+use crate::space;
 use crate::theme::font;
 use crate::theme::icon_size;
 use gpui_kit::component::animation::{EffectTransition, cubic_bezier};
@@ -279,7 +280,7 @@ impl RenderOnce for StatusBanner {
                 banner.aria_description(detail)
             })
             .items_center()
-            .gap(px(8.))
+            .gap(space::S)
             // Its own height in a full panel too: squeezed there, a plain line lost 4 px to a
             // turn's text that a Back to game button kept, and the moves under it jumped.
             .flex_none()
@@ -291,8 +292,8 @@ impl RenderOnce for StatusBanner {
                     // high, and pushed its own buttons out of the panel.
                     .flex_wrap()
                     .min_h(px(56.))
-                    .px(px(12.))
-                    .py(px(8.))
+                    .px(space::M)
+                    .py(space::S)
                     .rounded(radii::BOX)
                     .text_size(font::BODY)
                     .bg(background)
@@ -318,7 +319,7 @@ impl RenderOnce for StatusBanner {
                 div()
                     .flex()
                     .flex_1()
-                    .when(plain, |text| text.min_w_0().items_baseline().gap(px(8.)))
+                    .when(plain, |text| text.min_w_0().items_baseline().gap(space::S))
                     .when(!plain, |text| text.min_w(px(160.)).flex_col())
                     .child(
                         div()

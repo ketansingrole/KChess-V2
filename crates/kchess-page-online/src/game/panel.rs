@@ -3,6 +3,7 @@
 use super::actions::flip;
 use super::connection::{Failure, connection, connection_failure};
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 impl Steps for OnlinePage {
@@ -113,7 +114,7 @@ impl OnlinePage {
                 let running = playing && live_turn == side;
                 widgets::player_line(
                     h_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .child(widgets::avatar(
                             icon("user"),
                             if side == Color::White {
@@ -255,7 +256,7 @@ impl OnlinePage {
             ))
             .child(
                 div()
-                    .pt(px(16.))
+                    .pt(space::M)
                     .border_t_1()
                     .border_color(palette.border)
                     .child(actions),

@@ -6,6 +6,7 @@ use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::{TournamentClock, TournamentStatus, TournamentSummary};
 use kchess_ui::icon;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -99,9 +100,9 @@ pub fn event_row(
         .role(Role::Button)
         .keyboard_focus(palette.primary)
         .aria_label(describe(event))
-        .gap(px(12.))
-        .px(px(8.))
-        .py(px(6.))
+        .gap(space::M_NUDGE)
+        .px(space::S)
+        .py(space::S_NUDGE)
         .rounded(radii::BOX)
         .cursor_pointer()
         .hover(|row| row.bg(palette.elevated))

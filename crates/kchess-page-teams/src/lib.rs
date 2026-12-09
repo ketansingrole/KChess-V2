@@ -10,6 +10,7 @@
 )]
 
 use kchess_hack as _;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -81,9 +82,9 @@ fn team_row(
         .role(Role::Button)
         .keyboard_focus(palette.primary)
         .aria_label(format!("{}, {count}", team.name))
-        .gap(px(12.))
-        .px(px(8.))
-        .py(px(6.))
+        .gap(space::M_NUDGE)
+        .px(space::S)
+        .py(space::S_NUDGE)
         .rounded(radii::BOX)
         .cursor_pointer()
         .hover(|row| row.bg(palette.elevated))
@@ -119,8 +120,8 @@ fn update_row(id: impl Into<ElementId>, update: &TeamUpdate, palette: &Palette) 
         .id(id)
         .test_support()
         .aria_label(format!("{}: {}", about.join(", "), update.text))
-        .gap(px(2.))
-        .py(px(6.))
+        .gap(space::XXS)
+        .py(space::S_NUDGE)
         .child(
             div()
                 .text_size(font::SMALL)
@@ -286,7 +287,7 @@ impl TeamsPage {
     fn mine_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Option<Div> {
         Self::account(cx)?;
         let card = widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::heading("Your teams", palette));
         let page = cx.entity().downgrade();
         let open = move |id: &str| {
@@ -326,7 +327,7 @@ impl TeamsPage {
     fn updates_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Option<Div> {
         let account = Self::account(cx)?;
         let card = widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::heading("Messages", palette));
         if self.updates_loading.needs_reconnect() {
             return Some(card.child(crate::widgets::reconnect_banner(
@@ -369,7 +370,7 @@ impl TeamsPage {
     }
 
     fn found_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
-        let card = widgets::card(palette).gap(px(8.)).child(widgets::heading(
+        let card = widgets::card(palette).gap(space::S).child(widgets::heading(
             if self.searched.is_empty() {
                 "Popular teams"
             } else {
@@ -424,7 +425,7 @@ impl Render for TeamsPage {
         } else {
             let search = widgets::search_input(&self.search, "Search teams");
             v_flex()
-                .gap(px(16.))
+                .gap(space::L)
                 .child(kchess_ui_data::player_search::centred_search(search, None))
                 .children(self.mine_card(cx, &palette))
                 .children(self.updates_card(cx, &palette))
@@ -448,7 +449,7 @@ impl Render for TeamsPage {
             .overflow_y_scroll()
             .child(
                 v_flex()
-                    .gap(px(16.))
+                    .gap(space::L)
                     .px(side_padding(window))
                     .pt(PAGE_TOP)
                     .pb(PAGE_BOTTOM)

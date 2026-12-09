@@ -10,6 +10,7 @@ use kchess_contracts::types::{
 };
 use kchess_domain::tree::pv_san;
 use kchess_domain::variant::Variant;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// What the report's result bar is given: a move's counts as the explorer draws them.
@@ -102,9 +103,9 @@ impl OpeningReport {
             .role(Role::Button)
             .keyboard_focus(palette.primary)
             .aria_label(format!("Play {text}"))
-            .gap(px(12.))
-            .px(px(8.))
-            .py(px(6.))
+            .gap(space::M)
+            .px(space::S)
+            .py(space::S_NUDGE)
             .rounded(radii::BOX)
             .text_size(font::BODY)
             .cursor_pointer()
@@ -163,9 +164,9 @@ impl OpeningReport {
                 "{} against {}, {}",
                 game.white, game.black, game.result
             ))
-            .gap(px(12.))
-            .px(px(8.))
-            .py(px(6.))
+            .gap(space::M)
+            .px(space::S)
+            .py(space::S_NUDGE)
             .rounded(radii::BOX)
             .text_size(font::SMALL)
             .cursor_pointer()
@@ -234,10 +235,10 @@ impl Render for OpeningReport {
             .map(|(index, found)| Self::game_row(index, found, &palette).into_any_element())
             .collect();
         v_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .child(
                 h_flex()
-                    .gap(px(12.))
+                    .gap(space::M)
                     .child(
                         div()
                             .id("opening-games")
@@ -255,14 +256,14 @@ impl Render for OpeningReport {
             )
             .child(
                 v_flex()
-                    .gap(px(2.))
+                    .gap(space::XXS)
                     .child(widgets::heading("Main lines", &palette))
                     .children(lines),
             )
             .when(!best.is_empty(), |body| {
                 body.child(
                     v_flex()
-                        .gap(px(2.))
+                        .gap(space::XXS)
                         .child(widgets::heading("Strongest games", &palette))
                         .children(best),
                 )

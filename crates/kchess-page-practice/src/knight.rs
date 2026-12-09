@@ -2,6 +2,7 @@
 //! shortest path is worked out by the rules and told up front; a timed run keeps a best per
 //! difficulty and length, untimed practice none.
 
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::time::Duration;
 
@@ -427,11 +428,11 @@ impl Render for KnightPaths {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(16.))
+            .gap(space::M)
             .child(
                 h_flex()
                     .justify_between()
-                    .gap(px(8.))
+                    .gap(space::S)
                     // The line wraps rather than push the toggles past a narrow panel's edge.
                     .child(
                         div()
@@ -517,7 +518,7 @@ impl KnightPaths {
                 h_flex()
                     .items_baseline()
                     .justify_between()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .text_size(font::HEADING)
                     .child(
                         div()

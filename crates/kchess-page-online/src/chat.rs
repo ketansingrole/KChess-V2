@@ -8,6 +8,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::online_game::model::ChatEntry;
+use kchess_ui::space;
 use kchess_ui::theme::icon_size;
 
 use super::OnlinePage;
@@ -142,9 +143,9 @@ impl OnlinePage {
             .keyboard_focus(palette.primary)
             .aria_label("Chat")
             .aria_expanded(open)
-            .gap(px(8.))
-            .px(px(12.))
-            .py(px(8.))
+            .gap(space::S)
+            .px(space::M)
+            .py(space::S)
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| {
                 crate::prefs::set(cx, ViewPreference::ChatOpen(Some(!open)));
@@ -197,9 +198,9 @@ impl OnlinePage {
     ) -> Div {
         let typed = !self.chat_input.read(cx).value().trim().is_empty();
         v_flex()
-            .gap(px(8.))
-            .px(px(12.))
-            .pb(px(12.))
+            .gap(space::S)
+            .px(space::M)
+            .pb(space::M)
             .child(widgets::chat_log(
                 "chat-log",
                 lines
@@ -214,7 +215,7 @@ impl OnlinePage {
                 palette,
             ))
             .when(presets, |body| {
-                body.child(h_flex().flex_wrap().gap(px(4.)).children(
+                body.child(h_flex().flex_wrap().gap(space::XS).children(
                     PRESETS.iter().enumerate().map(|(index, preset)| {
                         Button::new(("chat-preset", index))
                             .small()
@@ -228,7 +229,7 @@ impl OnlinePage {
             })
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         div().flex_1().child(
                             Input::new(&self.chat_input)

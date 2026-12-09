@@ -3,6 +3,7 @@
 //! and the best scores the core keeps for each drill (`kchess_ui_app::runs::Records`).
 
 use kchess_contracts::types::{RunInput, RunKind};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::time::{Duration, Instant};
 
@@ -244,7 +245,7 @@ pub(crate) fn field(
     palette: &Palette,
 ) -> impl IntoElement {
     v_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .child(
             div()
                 .text_size(font::LARGE)
@@ -297,7 +298,7 @@ pub(crate) fn hud(
     h_flex()
         .items_end()
         .justify_between()
-        .gap(px(12.))
+        .gap(space::M)
         .child(
             crate::widgets::timer(clock.text(), px(40.)).text_color(if clock.low() {
                 palette.loss
@@ -339,10 +340,10 @@ pub(crate) fn training_list(
     palette: &Palette,
 ) -> impl IntoElement {
     v_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .children(groups.into_iter().map(|(label, items)| {
             v_flex()
-                .gap(px(4.))
+                .gap(space::XS)
                 .children(label.map(|label| {
                     div()
                         .text_size(font::LARGE)
@@ -361,9 +362,9 @@ pub(crate) fn training_list(
                         .keyboard_focus(palette.primary)
                         .aria_label(item.title.clone())
                         .aria_selected(current)
-                        .gap(px(8.))
-                        .px(px(12.))
-                        .py(px(8.))
+                        .gap(space::S)
+                        .px(space::M)
+                        .py(space::S)
                         .border_1()
                         .rounded(radii::BOX)
                         .text_size(font::BODY)

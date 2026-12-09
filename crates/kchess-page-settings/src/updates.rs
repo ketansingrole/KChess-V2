@@ -4,6 +4,7 @@
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::Settings;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -28,7 +29,7 @@ impl SettingsPage {
         let about = self.about_row(palette);
         let status = match updater {
             Some(updater) => (updater.card)(about, settings, palette, cx),
-            None => widgets::card(palette).gap(px(16.)).child(about),
+            None => widgets::card(palette).gap(space::M).child(about),
         };
         let mut rows = self.rows();
         if updater.is_some_and(|updater| (updater.can_check)(cx)) {
@@ -41,7 +42,7 @@ impl SettingsPage {
         // switch stays where the updater's own are hidden.
         let rows = rows.switch("update-show-notes", settings, true, palette);
         v_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .child(status)
             .child(rows.card(palette))
     }
@@ -50,9 +51,9 @@ impl SettingsPage {
     /// server running now.
     fn about_row(&self, palette: &Palette) -> Div {
         h_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .flex_wrap()
-            .pt(px(16.))
+            .pt(space::M)
             .border_t_1()
             .border_color(palette.border)
             .child(external_link(
@@ -97,7 +98,7 @@ pub fn link(id: &'static str, label: &'static str, palette: &Palette) -> Statefu
         .items_center()
         // A 24 px target, as every control's.
         .min_h(px(24.))
-        .gap(px(2.))
+        .gap(space::XXS)
         .text_size(font::SMALL)
         .text_color(palette.text_muted)
         .cursor_pointer()

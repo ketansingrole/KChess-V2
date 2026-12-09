@@ -1,6 +1,7 @@
 //! The game databases on this computer: their list as the core reports it (`gameDbStatus`,
 //! `gamedb:progress`), importing a PGN file into a new one, and the import's progress.
 
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::path::PathBuf;
 
@@ -675,7 +676,7 @@ pub fn import_card(cx: &App, primary: bool, palette: &Palette) -> impl IntoEleme
         };
         let cancel = handle.downgrade();
         v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::progress_bar("game-db-progress", share, palette))
             .child(
                 div()
@@ -712,7 +713,7 @@ pub fn import_card(cx: &App, primary: bool, palette: &Palette) -> impl IntoEleme
             .into_any_element()
     };
     v_flex()
-        .gap(px(4.))
+        .gap(space::XS)
         .child(body)
         .children(this.error(cx).map(|error| {
             div()

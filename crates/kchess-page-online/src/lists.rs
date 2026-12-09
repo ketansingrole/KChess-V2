@@ -7,6 +7,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{ChallengeInfo, DeclineReason, LobbyState, OngoingGame, OnlinePhase};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use serde_json::Number;
@@ -82,7 +83,7 @@ impl OnlinePage {
         v_flex()
             .w(px(380.))
             .flex_none()
-            .gap(px(20.))
+            .gap(space::XL)
             .child(self.challenge_list(cx, palette))
             .child(self.game_link_card(cx, palette))
             .child(self.ongoing_list(cx, palette))
@@ -114,7 +115,7 @@ impl OnlinePage {
         let busy = online.busy_challenge.clone();
         let challenges = online.challenges.clone();
         widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 v_flex()
                     .child(widgets::heading("Challenges", palette))
@@ -165,7 +166,7 @@ impl OnlinePage {
             })
             .collect();
         widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 h_flex()
                     .justify_between()
@@ -233,8 +234,8 @@ fn lobby_status(lobby: Option<&LobbyState>, receive: bool, palette: &Palette) ->
 /// A challenge's row, after its icon.
 fn challenge_row(glyph: &'static str, palette: &Palette) -> Div {
     h_flex()
-        .gap(px(8.))
-        .py(px(8.))
+        .gap(space::S)
+        .py(space::S)
         .border_t_1()
         .border_color(palette.border)
         .text_size(font::BODY)
@@ -279,7 +280,7 @@ fn incoming_row(
             .min_w_0()
             .child(
                 h_flex()
-                    .gap(px(4.))
+                    .gap(space::XS)
                     .font_weight(FontWeight::MEDIUM)
                     .children(opponent.title.clone())
                     .child(player_link(
@@ -364,7 +365,7 @@ fn outgoing_row(index: usize, challenge: &ChallengeInfo, busy: &str, palette: &P
                 .min_w_0()
                 .child(
                     h_flex()
-                        .gap(px(4.))
+                        .gap(space::XS)
                         .font_weight(FontWeight::MEDIUM)
                         .child("To")
                         .child(player_link(
@@ -433,8 +434,8 @@ fn ongoing_row(
     let open_now = current == Some(id.as_str());
     let account = game.account.clone();
     h_flex()
-        .gap(px(8.))
-        .py(px(8.))
+        .gap(space::S)
+        .py(space::S)
         .border_t_1()
         .border_color(palette.border)
         .text_size(font::BODY)
@@ -445,7 +446,7 @@ fn ongoing_row(
                 .min_w_0()
                 .child(
                     h_flex()
-                        .gap(px(4.))
+                        .gap(space::XS)
                         .font_weight(FontWeight::MEDIUM)
                         .child(player_link(
                             ("ongoing-opponent", index),

@@ -7,6 +7,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, Username};
 use kchess_contracts::types::{ChallengeColor, GameLinks, OnlineOptions, Reply};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_app::loading::Loading;
 
@@ -103,10 +104,10 @@ impl OnlinePage {
         let busy = link.request.busy();
         // Without a link, its button alone, as Tournaments' is.
         let mut card = if link.links.is_none() {
-            v_flex().gap(px(8.))
+            v_flex().gap(space::S)
         } else {
             widgets::card(palette)
-                .gap(px(8.))
+                .gap(space::S)
                 .child(widgets::heading("Game link", palette))
         };
         match &link.links {
@@ -131,7 +132,7 @@ impl OnlinePage {
                     let copied = url.clone();
                     card = card.child(
                         h_flex()
-                            .gap(px(8.))
+                            .gap(space::S)
                             .text_size(font::BODY)
                             .child(
                                 div()

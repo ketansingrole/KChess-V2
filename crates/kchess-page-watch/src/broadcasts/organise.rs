@@ -12,6 +12,7 @@ use kchess_contracts::types::{
     BroadcastScope, BroadcastSource, BroadcastSourceKind, BroadcastVisibility, MyBroadcastRound,
     Reply,
 };
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_data::game_db::GameDbHandle;
 use std::collections::HashSet;
@@ -793,10 +794,10 @@ impl Render for EventDialog {
         let field = |label: &'static str, state: &Entity<InputState>| {
             widgets::field(label, Input::new(state).aria_label(label), None, &palette)
         };
-        let pair = |a: Div, b: Div| h_flex().gap(px(16.)).child(a.flex_1()).child(b.flex_1());
+        let pair = |a: Div, b: Div| h_flex().gap(space::L).child(a.flex_1()).child(b.flex_1());
         let editing = self.editing.is_some();
         v_flex()
-            .gap(px(16.))
+            .gap(space::M)
             .child(field("Name", &self.name))
             .child(pair(
                 field("Format", &self.format),
@@ -1066,9 +1067,9 @@ impl Render for RoundDialog {
             _ => None,
         };
         let editing = self.editing.is_some();
-        let pair = |a: Div, b: Div| h_flex().gap(px(16.)).child(a.flex_1()).child(b.flex_1());
+        let pair = |a: Div, b: Div| h_flex().gap(space::L).child(a.flex_1()).child(b.flex_1());
         v_flex()
-            .gap(px(16.))
+            .gap(space::M)
             .child(widgets::field(
                 "Name",
                 Input::new(&self.name).aria_label("Name"),

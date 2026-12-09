@@ -3,6 +3,7 @@
 
 use kchess_contracts::types::{ReviewCurrent, ReviewSource, StoredReview};
 use kchess_domain::review::{Classification, GameAnalysis, PhaseAccuracy};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::collections::HashMap;
 
@@ -42,7 +43,7 @@ impl AnalysisPage {
                 .is_some_and(|(analysis, _)| self.mistakes_to_practice(&key, analysis));
         let chart = self.render_eval_chart(review.as_deref(), cx, palette);
         v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(head)
             .children(progress_row)
             .children(status_note(&status, palette))
@@ -195,7 +196,7 @@ impl AnalysisPage {
         };
         Some(
             v_flex()
-                .gap(px(6.))
+                .gap(space::S_NUDGE)
                 .children(reason.map(|reason| div().text_size(font::BODY).child(reason)))
                 .children(crate::ai::explain_block(
                     "review",
@@ -225,14 +226,14 @@ impl AnalysisPage {
         let phase_rows = phase_rows(review, palette);
         let group = |rows: Vec<AnyElement>| {
             v_flex()
-                .pt(px(6.))
-                .gap(px(4.))
+                .pt(space::S_NUDGE)
+                .gap(space::XS)
                 .border_t_1()
                 .border_color(palette.border)
                 .children(rows)
         };
         v_flex()
-            .gap(px(4.))
+            .gap(space::XS)
             .child(names)
             .child(accuracy)
             .child(group(
@@ -256,7 +257,7 @@ impl AnalysisPage {
                 table_cell(
                     v_flex()
                         .items_center()
-                        .gap(px(4.))
+                        .gap(space::XS)
                         .max_w_full()
                         .child(widgets::side_dot(color))
                         .child(
@@ -332,7 +333,7 @@ fn review_head(
     cx: &Context<AnalysisPage>,
 ) -> Div {
     h_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .min_h(px(24.))
         .child(
             div()
@@ -387,7 +388,7 @@ fn progress_row(current: &ReviewCurrent, palette: &Palette) -> Div {
     let done = current.done as f64;
     let total = (current.total as f64).max(1.);
     h_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .text_size(font::CAPTION)
         .text_color(palette.text_muted)
         .child("Reviewing…")
@@ -450,7 +451,7 @@ fn table_cell(content: AnyElement) -> Div {
 /// Each side's accuracy over the game.
 fn accuracy_row(analysis: &GameAnalysis, palette: &Palette) -> Div {
     h_flex()
-        .pb(px(6.))
+        .pb(space::S_NUDGE)
         .child(table_label("Accuracy".into(), Some(palette.text), palette))
         .children(SIDES.map(|color| {
             table_cell(
@@ -472,7 +473,7 @@ fn accuracy_row(analysis: &GameAnalysis, palette: &Palette) -> Div {
 /// Each side's average centipawn loss.
 fn acpl_row(analysis: &GameAnalysis, palette: &Palette) -> Div {
     h_flex()
-        .pb(px(6.))
+        .pb(space::S_NUDGE)
         .child(table_label("Avg. centipawn loss".into(), None, palette))
         .children(SIDES.map(|color| {
             table_cell(
@@ -533,8 +534,8 @@ fn count_rows(
                         .keyboard_focus(palette.primary)
                         .aria_label(format!("Next {title}: {count}"))
                         .min_w(px(30.))
-                        .px(px(6.))
-                        .py(px(1.))
+                        .px(space::S_NUDGE)
+                        .py(space::HAIRLINE)
                         .rounded(radii::SMALL)
                         .flex()
                         .justify_center()

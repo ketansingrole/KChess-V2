@@ -14,6 +14,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::icon;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_nav::page::Page;
 use shakmaty::Color;
@@ -89,7 +90,7 @@ impl Repertoire {
 
     fn empty_actions(extra: Option<AnyElement>) -> impl IntoElement {
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .flex_wrap()
             .justify_center()
             .child(
@@ -123,7 +124,7 @@ impl Repertoire {
             description.map(SharedString::from),
             palette,
         )
-        .py(px(32.))
+        .py(space::XXXL)
         .child(Self::empty_actions(extra))
     }
 
@@ -180,7 +181,7 @@ impl Repertoire {
         div()
             .size_full()
             .px(kchess_ui_nav::play_layout::side_padding(window))
-            .pt(px(20.))
+            .pt(space::XL)
             .child(widgets::card(palette).child(Self::empty(
                 "Nothing to drill yet",
                 Some("Drill an opening, or lines you saved as a study"),
@@ -247,8 +248,8 @@ impl Repertoire {
         let (databases, yours, players) = self.sources.clone();
         h_flex()
             .flex_wrap()
-            .gap(px(8.))
-            .pt(px(16.))
+            .gap(space::S)
+            .pt(space::M)
             .border_t_1()
             .border_color(palette.border)
             .child(
@@ -319,7 +320,7 @@ pub(super) fn panel_head(help: Popover, palette: &Palette, cx: &mut Context<Repe
     h_flex()
         .items_start()
         .justify_between()
-        .gap(px(8.))
+        .gap(space::S)
         .child(
             div()
                 .text_size(font::LARGE)
@@ -329,7 +330,7 @@ pub(super) fn panel_head(help: Popover, palette: &Palette, cx: &mut Context<Repe
         )
         .child(
             h_flex()
-                .gap(px(4.))
+                .gap(space::XS)
                 .child(help)
                 .child(widgets::view_toggles(cx)),
         )
@@ -338,8 +339,8 @@ pub(super) fn panel_head(help: Popover, palette: &Palette, cx: &mut Context<Repe
 /// The study's note on this position: below the controls, however long it is.
 pub(super) fn comment_note(text: String, palette: &Palette) -> Div {
     div()
-        .px(px(12.))
-        .py(px(6.))
+        .px(space::M)
+        .py(space::S_NUDGE)
         .border_l_2()
         .border_color(crate::theme::tint(palette.primary, 50.))
         .rounded_r(radii::BOX)
@@ -368,7 +369,7 @@ pub(super) fn help_popover(drills_opening: bool) -> Popover {
         .content(move |_, _, _| {
             div()
                 .max_w(px(288.))
-                .p(px(12.))
+                .p(space::M)
                 .text_size(font::LARGE)
                 .child(how)
         })

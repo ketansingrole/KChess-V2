@@ -18,6 +18,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::space;
 
 use kchess_ui::{icon, theme};
 use kchess_ui_app::prefs::{self, ViewPreference};
@@ -280,14 +281,14 @@ impl Render for DatabasePage {
         // Import is the page's main action; the downloads share one menu beside it, their sizes
         // in their names, so the row keeps three weights rather than five equal buttons.
         let downloads = self.render_downloads(busy, cx, &palette);
-        let header = v_flex().gap(px(12.)).child(downloads).children(chosen);
+        let header = v_flex().gap(space::M).child(downloads).children(chosen);
         let body = if databases == 0 {
             // Drawn as the place a file goes, which is what it asks for.
             v_flex()
                 .id("database-empty")
                 .test_support()
-                .py(px(32.))
-                .px(px(20.))
+                .py(space::XXXL)
+                .px(space::XL)
                 .rounded(radii::BOX)
                 .border_2()
                 .border_dashed()
@@ -309,7 +310,7 @@ impl Render for DatabasePage {
             .overflow_y_scroll()
             .child(
                 v_flex()
-                    .gap(px(16.))
+                    .gap(space::L)
                     .pt(PAGE_TOP)
                     .pb(PAGE_BOTTOM)
                     .px(side_padding(window))

@@ -16,6 +16,7 @@ use kchess_contracts::types::{
     RatingSeries, UserPerf,
 };
 use kchess_contracts::{CoreError, calls};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use crate::core::AppCore;
@@ -394,7 +395,7 @@ impl LichessActivity {
         let tally = |value: f64, letter: &'static str, color: Hsla| {
             h_flex()
                 .items_baseline()
-                .gap(px(2.))
+                .gap(space::XXS)
                 .child(div().text_color(color).child(widgets::format_count(value)))
                 .child(div().text_color(palette.text_muted).child(letter))
         };
@@ -403,8 +404,8 @@ impl LichessActivity {
         let account_line = h_flex()
             .flex_wrap()
             .items_baseline()
-            .gap_x(px(12.))
-            .gap_y(px(2.))
+            .gap_x(space::M_NUDGE)
+            .gap_y(space::XXS)
             .text_size(font::BODY)
             .text_color(palette.text_muted)
             .child(format!("@{}", self.handle()))
@@ -414,7 +415,7 @@ impl LichessActivity {
                         h_flex()
                             .id("home-record")
                             .test_support()
-                            .gap(px(8.))
+                            .gap(space::S)
                             .child(tally(wins, "W", palette.win))
                             .child(tally(losses, "L", palette.loss))
                             .child(tally(draws, "D", palette.text)),
@@ -423,11 +424,11 @@ impl LichessActivity {
         h_flex()
             .items_start()
             .justify_between()
-            .gap(px(12.))
+            .gap(space::M)
             .child(
                 v_flex()
                     .min_w_0()
-                    .gap(px(2.))
+                    .gap(space::XXS)
                     .child(widgets::heading(self.source.heading(), palette).text_size(font::TITLE))
                     .child(account_line),
             )
@@ -471,9 +472,9 @@ impl LichessActivity {
             .flex_1()
             .flex_basis(px(150.))
             .min_w(px(140.))
-            .gap(px(2.))
-            .px(px(16.))
-            .py(px(16.))
+            .gap(space::XXS)
+            .px(space::L)
+            .py(space::M)
             .rounded(radii::BOX)
             .border_1()
             .bg(palette.elevated)
@@ -496,7 +497,7 @@ impl LichessActivity {
             .child(
                 h_flex()
                     .items_baseline()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         div()
                             .text_size(font::DISPLAY)
@@ -540,11 +541,11 @@ impl LichessActivity {
         widgets::card(palette)
             .flex_1()
             .min_w(px(300.))
-            .gap(px(4.))
+            .gap(space::XS)
             .child(
                 h_flex()
                     .justify_between()
-                    .mb(px(4.))
+                    .mb(space::XS)
                     .child(widgets::heading("Games", palette))
                     .when(!self.recent.is_empty(), |header| {
                         header.child(crate::view_all("home-lichess-all").on_click(
@@ -565,7 +566,7 @@ impl LichessActivity {
                 div()
                     .id("home-lichess-error")
                     .test_support()
-                    .py(px(24.))
+                    .py(space::XXL)
                     .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error)
@@ -573,9 +574,9 @@ impl LichessActivity {
             .when(self.shows_empty(), |card| {
                 card.child(
                     widgets::empty_state(icon("history"), "No synced games yet", None, palette)
-                        .py(px(24.))
+                        .py(space::XXL)
                         .child(
-                            h_flex().mt(px(8.)).child(
+                            h_flex().mt(space::S).child(
                                 Button::new("home-lichess-sync")
                                     .outline()
                                     .small()
@@ -592,7 +593,7 @@ impl LichessActivity {
             })
             .child(
                 v_flex()
-                    .mx(px(-12.))
+                    .mx(-space::M)
                     .children(self.recent.iter().enumerate().map(|(index, game)| {
                         let chosen = game.clone();
                         game_row(
@@ -633,7 +634,7 @@ impl Render for LichessActivity {
             .aria_label("Ratings")
             .flex_wrap()
             .items_stretch()
-            .gap(px(12.))
+            .gap(space::M)
             .children(
                 shown_perfs(&self.profile)
                     .into_iter()
@@ -645,13 +646,13 @@ impl Render for LichessActivity {
             .child(self.history.clone());
         let recent_card = self.render_recent(busy, online, &palette);
         let stacked = window.viewport_size().width < px(900.);
-        v_flex().gap(px(16.)).child(header).child(cards).child(
+        v_flex().gap(space::L).child(header).child(cards).child(
             if stacked {
                 v_flex()
             } else {
                 h_flex().items_stretch()
             }
-            .gap(px(16.))
+            .gap(space::L)
             .child(chart_card)
             .child(recent_card),
         )

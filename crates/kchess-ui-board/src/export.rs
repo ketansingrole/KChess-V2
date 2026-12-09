@@ -4,6 +4,7 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::check::{OptionalAccount, PgnText};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::future::Future;
 use std::path::PathBuf;
@@ -426,7 +427,7 @@ pub fn export_menu(
         .active(cx)
         .filter(|_| crate::network::online(cx) && !game.moves.is_empty());
     h_flex()
-        .gap(px(4.))
+        .gap(space::XS)
         .when(busy, |row| cancelling(row, id, progress, target.clone()))
         .child(
             Button::new(id)
