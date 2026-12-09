@@ -47,7 +47,11 @@ pub fn cases() -> io::Result<Vec<Case>> {
     let mut text = String::new();
     GzDecoder::new(File::open(path())?).read_to_string(&mut text)?;
     text.lines()
-        .map(|line| serde_json::from_str(line).map(Case).map_err(io::Error::other))
+        .map(|line| {
+            serde_json::from_str(line)
+                .map(Case)
+                .map_err(io::Error::other)
+        })
         .collect()
 }
 
