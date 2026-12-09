@@ -169,7 +169,6 @@ impl DatabasePage {
         }
     }
 
-    /// The filters to keep for the next start: each field typed in and each choice made.
     fn kept_filters(&self, cx: &App) -> std::collections::BTreeMap<String, String> {
         let typed_in = [
             ("player", &self.player_input),
@@ -202,7 +201,6 @@ impl DatabasePage {
             .collect()
     }
 
-    /// Set the filters kept from the last start (`kept_filters`).
     pub(super) fn restore_filters(
         &mut self,
         kept: &std::collections::BTreeMap<String, String>,

@@ -267,8 +267,6 @@ pub struct ComputerGame {
     state: State,
     runtime: Runtime,
     board: Board,
-    /// The line a takeback left, which Redo plays back along while the game still follows it;
-    /// a new game forgets it.
     taken_back: Vec<String>,
 }
 
@@ -724,8 +722,6 @@ impl ComputerGame {
         fx
     }
 
-    /// Whether moves taken back can be played again: the game still follows the line they
-    /// were taken back from.
     pub fn can_redo(&self) -> bool {
         !self.runtime.disposed
             && !self.over()
@@ -733,8 +729,6 @@ impl ComputerGame {
             && self.taken_back.starts_with(&self.state.moves)
     }
 
-    /// Play the moves of the latest takeback again, up to the player's next turn; the clocks
-    /// stay as the takeback left them. The computer is asked again if it is its turn.
     pub fn redo(&mut self, host: &Host) -> Vec<Effect> {
         let mut fx = Vec::new();
         if !self.can_redo() {
@@ -1120,8 +1114,6 @@ mod tests {
         }
     }
 
-    /// Redo plays a takeback's moves again, to the player's next turn each time, while the
-    /// game follows the line taken back; a new move leaves it.
     #[test]
     fn a_takeback_is_redone_along_its_line() {
         let mut game = game_of(&["e2e4", "e7e5", "g1f3", "b8c6"], Color::White);

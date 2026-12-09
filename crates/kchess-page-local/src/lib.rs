@@ -99,7 +99,6 @@ use kchess_domain::variant::{Setup, Variant};
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
     TakeBack,
-    /// The move taken back, played again.
     Redo,
     Pause,
     Resume,

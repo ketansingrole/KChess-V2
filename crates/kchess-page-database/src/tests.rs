@@ -1390,7 +1390,6 @@ fn only_the_game_guessed_last_opens(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
-/// The filters set are kept: the page opens next time searching as it was left.
 #[gpui_kit::test]
 fn the_filters_are_kept(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx, vec![tata()]);

@@ -931,7 +931,6 @@ fn try_it_counts_down_then_says_how_the_alert_went(cx: &mut gpui_kit::TestAppCon
     assert_eq!(settings.script.count::<calls::RecordNotification>(), 1);
 }
 
-/// The category shown is the one the page opens on next time.
 #[gpui_kit::test]
 fn the_category_shown_is_kept(cx: &mut gpui_kit::TestAppContext) {
     let mut settings = open(cx);

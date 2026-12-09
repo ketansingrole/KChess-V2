@@ -118,7 +118,6 @@ view_preferences! {
     /// The release whose notes were last shown.
     whats_new_seen WhatsNewSeen: String = "kchess:whats-new-seen";
     window_state WindowState: WindowState = "kchess:window-state";
-    /// The page last open, by name (`Analysis`): the next start opens on it.
     last_page LastPage: String = "kchess:last-page";
     online_account OnlineAccount: String = "kchess:online-account";
 
@@ -174,10 +173,8 @@ view_preferences! {
     /// The opening an opening page asked for puzzles of.
     puzzle_opening PuzzleOpening: PuzzleOpening = "kchess:puzzle-opening";
     puzzle_history_filter PuzzleHistoryFilter: String = "kchess:puzzle-history-filter";
-    /// Your games' tab (`Computer`, `Lichess`…) and its filter (`Win`…), by name.
     history_source HistorySource: String = "kchess:history-source";
     history_filter HistoryFilter: String = "kchess:history-filter";
-    /// Settings' category last shown, by its label (`Sound`).
     settings_section SettingsSection: String = "kchess:settings-section";
     puzzle_history_unsolved PuzzleHistoryUnsolved: bool = "kchess:puzzle-history-unsolved";
     puzzle_dashboard_days PuzzleDashboardDays: u32 = "kchess:puzzle-dashboard-days";
@@ -293,8 +290,6 @@ pub struct DatabasePreferences {
     pub sort: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub page_size: Option<usize>,
-    /// The search's filters as last set, by field (`player`, `side`, `speed`…): what is typed,
-    /// or the choice's value.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub filters: std::collections::BTreeMap<String, String>,
 }

@@ -2,7 +2,6 @@
 //! it (the spinner stands still, dialogs, popovers and tooltips appear at rest) and so does the
 //! app's own motion (the board's slides, the sidebar's easing). Read at start and again whenever
 //! a window becomes active, since changing it means leaving KChess for the system's settings.
-//! Settings' own Reduce motion keeps it on whatever the system says (`choose`).
 
 use gpui_kit::{App, Global};
 
@@ -12,7 +11,6 @@ struct FollowSystem;
 
 impl Global for FollowSystem {}
 
-/// The person's own Reduce motion, on whatever the system says (`FrontendPreferences`).
 struct Chosen;
 
 impl Global for Chosen {}
@@ -23,7 +21,6 @@ pub fn init(cx: &mut App) {
     refresh(cx);
 }
 
-/// Reduce motion always (`on`), or follow the system again; the app's setting.
 pub fn choose(on: bool, cx: &mut App) {
     if on == cx.has_global::<Chosen>() {
         return;

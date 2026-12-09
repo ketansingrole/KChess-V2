@@ -672,8 +672,6 @@ mod tests {
         }
     }
 
-    /// The high-contrast theme's text and muted text meet WCAG's AAA 7:1 on its
-    /// background in both modes, for people who need more than the other themes give.
     #[test]
     fn high_contrast_meets_aaa() {
         let modes: Vec<_> = palettes()

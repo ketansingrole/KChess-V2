@@ -183,7 +183,6 @@ pub enum Action {
     Hint,
     Solution,
     Flip,
-    /// The position shown, as a FEN.
     CopyFen,
     /// A finished puzzle on the analysis board.
     Analyse,
@@ -192,8 +191,6 @@ pub enum Action {
     Rush(RushAction),
 }
 
-/// The puzzle board's own keys, which the shortcuts list shows; each runs its button, while it
-/// is there.
 pub const KEYS: &[kchess_ui_nav::page::PageKey<Action>] = &[
     kchess_ui_nav::page::PageKey {
         action: Action::Hint,
@@ -797,7 +794,6 @@ impl PuzzlesPage {
         if !crate::board::page_has_keys(&self.focus, window, cx) {
             return;
         }
-        // Hint, Solution and Analyse, as their buttons, while they are there.
         if let Some(action) = kchess_ui_nav::page::page_key(KEYS, &event.keystroke.key)
             && self.actions(cx).contains(&action)
         {

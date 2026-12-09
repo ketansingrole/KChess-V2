@@ -19,7 +19,6 @@ pub enum LiveAction {
     NewGame,
     CancelSeek,
     Flip,
-    /// A finished game's PGN on the clipboard.
     CopyPgn,
 }
 
@@ -229,7 +228,6 @@ impl OnlinePage {
     }
 }
 
-/// The game as it is exported and copied: from the player's side, at the move looked at.
 fn game_export(online: &OnlineState) -> PlayedGame {
     let model = online.model();
     let setup = online.setup();

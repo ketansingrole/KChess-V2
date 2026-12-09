@@ -193,7 +193,6 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
             header.child(
                 crate::widgets::text_button("notifications-clear")
                     .label("Clear all")
-                    // Every notification goes for good, so it asks first.
                     .on_click(|_, window, cx| {
                         crate::widgets::confirm_danger(
                             window,

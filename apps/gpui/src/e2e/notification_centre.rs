@@ -80,13 +80,11 @@ fn a_missed_notification_waits_under_the_bell(cx: &mut gpui_kit::TestAppContext)
     app.wait_gone("notifications-panel");
     assert!(entries(&mut app).iter().all(|entry| entry.read));
 
-    // Another, then Clear all, once confirmed: the panel says there are none.
     missed(&mut app, "Your opponent left");
     wait_for_entries(&mut app, 2);
     app.find("notifications-unread");
     app.click("notifications-button");
     app.click("notifications-clear");
-    // It asks first, as they cannot be brought back; the question closes the panel.
     app.click("ok");
     wait_for_entries(&mut app, 0);
     app.wait_gone("notifications-unread");

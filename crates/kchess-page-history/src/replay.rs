@@ -128,7 +128,6 @@ impl Steps for GameReplay {
 }
 
 impl GameReplay {
-    /// The game's moves, each with its menu.
     fn moves_list(
         &self,
         select: impl Fn(usize, &mut Window, &mut App) + Clone + 'static,

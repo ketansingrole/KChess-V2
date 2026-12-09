@@ -197,8 +197,6 @@ pub struct FrontendPreferences {
     /// Premoves line up, each played as its turn comes, instead of a new one replacing the last
     /// as on Lichess.
     pub premove_queue: bool,
-    /// Keep motion to a minimum (the board's slides, panels sliding in) whatever the system says;
-    /// off, KChess follows the system's own setting.
     pub reduce_motion: bool,
 }
 

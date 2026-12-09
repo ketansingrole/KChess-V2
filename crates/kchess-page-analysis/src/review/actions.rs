@@ -242,8 +242,6 @@ impl AnalysisPage {
         }
     }
 
-    /// Jump to the next (or, `back`, the previous) inaccuracy, mistake or blunder of the side
-    /// the board is turned to, wrapping round; N and ⇧N. Whether the review has one.
     pub(crate) fn step_errors(&mut self, back: bool, cx: &mut Context<Self>) -> bool {
         const ERRORS: [Classification; 3] = [
             Classification::Inaccuracy,

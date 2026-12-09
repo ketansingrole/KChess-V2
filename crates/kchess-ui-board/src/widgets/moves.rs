@@ -183,8 +183,6 @@ pub fn moves_list(
     }
 }
 
-/// The game a list's moves were played in, so each move's menu copies the position after it or
-/// opens it on the analysis board.
 struct Game {
     setup: Setup,
     moves: Vec<String>,
@@ -192,7 +190,6 @@ struct Game {
 }
 
 impl Game {
-    /// The FEN after the `ply`th move.
     fn fen(&self, ply: usize) -> Option<String> {
         crate::game::view::position_at(&self.setup, &self.moves, ply)
             .map(|position| kchess_domain::rules::make_fen(&position))
@@ -230,8 +227,6 @@ impl Game {
 }
 
 impl MovesList {
-    /// Give each move a menu that copies the position after it or analyses from there: the game's
-    /// `setup` and `moves` (UCI), which the list's moves are, and the board's `orientation`.
     pub fn game(mut self, setup: &Setup, moves: &[String], orientation: shakmaty::Color) -> Self {
         self.game = Some(std::rc::Rc::new(Game {
             setup: setup.clone(),

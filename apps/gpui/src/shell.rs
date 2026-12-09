@@ -414,8 +414,6 @@ fn window_title(page: Page) -> String {
     }
 }
 
-/// The page the person last had open, which a start opens on; Home when none was kept or it was
-/// Settings (an earlier release could not keep it).
 fn left_on(cx: &App) -> Option<Page> {
     let name = crate::prefs::get(cx).last_page.as_deref()?;
     Page::named(name).filter(|page| !matches!(page, Page::Dashboard | Page::Settings))
@@ -623,7 +621,6 @@ impl Workspace {
 
     fn choose(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         page.remember();
-        // Settings is a detour, not where the person was: the next start opens on the page under it.
         if page != Page::Settings {
             crate::prefs::keep(cx, ViewPreference::LastPage(Some(format!("{page:?}"))));
         }

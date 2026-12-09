@@ -131,7 +131,6 @@ impl Render for LocalPage {
             .on_action(
                 cx.listener(|this, _: &Undo, window, cx| this.act(Action::TakeBack, window, cx)),
             )
-            // ⇧⌘Z plays it again.
             .on_action(
                 cx.listener(|this, _: &Redo, window, cx| this.act(Action::Redo, window, cx)),
             );

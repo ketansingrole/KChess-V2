@@ -149,7 +149,6 @@ fn zoom_hint(cx: &App) -> String {
 
 /// The titles of a category's rows, as they are drawn (a test checks every drawn title is here,
 /// so a new row is found too): ⌘K finds the category by each, and opens it at that row.
-/// The category Settings last showed, other than the first.
 fn kept_section(cx: &App) -> Option<Section> {
     let label = crate::prefs::get(cx).settings_section.clone()?;
     SectionGroup::ALL

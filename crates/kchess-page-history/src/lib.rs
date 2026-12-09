@@ -83,7 +83,6 @@ impl Source {
         Source::Imported,
     ];
 
-    /// The tab chosen last, as `history_source` keeps it by name.
     fn kept(cx: &App) -> Option<Source> {
         let name = kchess_ui_app::prefs::get(cx).history_source.clone()?;
         Source::ALL
@@ -104,7 +103,6 @@ enum Filter {
 }
 
 impl Filter {
-    /// The filter chosen last on `source`'s tab, when that tab offers it.
     fn kept(source: Source, cx: &App) -> Option<Filter> {
         let name = kchess_ui_app::prefs::get(cx).history_filter.clone()?;
         filters(source)
@@ -401,7 +399,6 @@ impl HistoryPage {
             _subscriptions: subscriptions,
         };
         page.sync_account_choices(window, cx);
-        // The tab and filter left last time; a Lichess tab only while an account is connected.
         let connected = !crate::accounts::handle(cx).read(cx).connected().is_empty();
         if let Some(source) = Source::kept(cx).filter(|source| {
             *source != Source::Computer

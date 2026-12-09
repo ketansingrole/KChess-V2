@@ -101,7 +101,6 @@ type Deferred = Box<dyn FnOnce(&mut ComputerPage, &mut Window, &mut Context<Comp
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
     TakeBack,
-    /// The moves taken back, played again.
     Redo,
     Resign,
     NewGame,

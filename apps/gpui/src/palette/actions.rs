@@ -184,7 +184,6 @@ pub(super) fn app_commands(cx: &App) -> Vec<Command> {
     list
 }
 
-/// The window's own: interface size, full screen, notifications and game sounds.
 fn window_commands(cx: &App) -> Vec<Command> {
     let mut list = vec![
         Command::new(
@@ -244,7 +243,6 @@ fn window_commands(cx: &App) -> Vec<Command> {
         .keywords("mute audio")
         .kbds(crate::menu::keys(&crate::menu::ToggleSound, cx)),
     ];
-    // Unread notifications, marked read in one go.
     if crate::notifications::centre::unread(cx) > 0 {
         list.push(
             Command::new(

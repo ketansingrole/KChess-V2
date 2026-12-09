@@ -1,5 +1,4 @@
 //! The app's menus and their shortcuts: on macOS
-//! the KChess menu (Services, Hide, Quit), then File, Edit, View, Go, Window and Help.
 
 use gpui_kit::component::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
 use gpui_kit::*;
@@ -65,7 +64,6 @@ fn on_window(cx: &mut App, change: impl FnOnce(&mut Window, &mut App) + 'static)
     });
 }
 
-/// The sidebar's first nine pages, in its order, as ⌘1…⌘9 (Ctrl elsewhere) reach them.
 pub(crate) fn numbered_pages() -> impl Iterator<Item = (crate::pages::Page, Box<dyn Action>)> {
     let actions: [Box<dyn Action>; 9] = [
         Box::new(GoToPage1),
@@ -81,7 +79,6 @@ pub(crate) fn numbered_pages() -> impl Iterator<Item = (crate::pages::Page, Box<
     crate::pages::Page::in_sidebar().zip(actions)
 }
 
-/// Open the sidebar's `index`th page (from 0), after the key's dispatch.
 fn go_to_page(index: usize, cx: &mut App) {
     if let Some((page, _)) = numbered_pages().nth(index) {
         on_window(cx, move |window, cx| crate::shell::open(page, window, cx));
@@ -226,7 +223,6 @@ fn bind_keys(cx: &mut App) {
         bind("secondary-c", Copy, cx),
     ];
     cx.bind_keys(bindings);
-    // A page by its place in the sidebar, as a browser's tabs.
     for (number, (_, action)) in (1..).zip(numbered_pages()) {
         cx.bind_keys([KeyBinding::load(
             &format!("secondary-{number}"),
@@ -254,9 +250,6 @@ fn bind_keys(cx: &mut App) {
     } else {
         bind("ctrl-b", ToggleSidebar, cx)
     }]);
-    // ? lists the shortcuts as on Lichess, Z turns zen mode on or off on a game page, F turns
-    // the board and M turns game sounds off or on, but only outside a text field, where they are
-    // typed.
     cx.bind_keys([
         KeyBinding::new("?", ShowShortcuts, Some("!Input")),
         KeyBinding::new("z", ToggleZen, Some("!Input")),
@@ -269,7 +262,6 @@ fn bind_keys(cx: &mut App) {
 fn handle_actions(cx: &mut App) {
     cx.on_action(|_: &ShowShortcuts, cx| on_window(cx, crate::shortcuts::open));
     cx.on_action(|_: &ShowWhatsNew, cx| on_window(cx, crate::whats_new::open));
-    // Game sounds off or on from anywhere; its notice says which, with Undo.
     cx.on_action(|_: &ToggleSound, cx| {
         crate::settings::change(cx, |settings| {
             settings.frontend.sound_enabled = !settings.frontend.sound_enabled

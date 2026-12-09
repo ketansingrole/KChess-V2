@@ -121,7 +121,6 @@ fn a_page_made_ahead_opens_with_its_game(cx: &mut gpui_kit::TestAppContext) {
     use crate::pages::local::LocalPage;
     let mut app = board(cx);
     type_moves(&mut app, &["e4", "c5", "Nf3"]);
-    // Left on Home, the next start opens there, with the page not shown.
     app.open("Home");
     let mut app = app.restart();
     let made = |app: &mut Harness| {
@@ -145,8 +144,6 @@ fn a_page_made_ahead_opens_with_its_game(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
-/// The next start opens on the page left, its game on the board; Settings is not where the
-/// person was, so it opens on the page under it.
 #[gpui_kit::test]
 fn a_start_opens_on_the_page_left(cx: &mut gpui_kit::TestAppContext) {
     let mut app = board(cx);

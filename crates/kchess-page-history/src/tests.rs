@@ -447,8 +447,6 @@ fn board_games_filter_by_colour_and_clock_sessions_do_not_open(cx: &mut gpui_kit
     assert_eq!(page.listed().len(), 5);
 }
 
-/// The tab and filter chosen are kept for the next time the page opens; another tab forgets the
-/// filter, which belonged to the one before.
 #[gpui_kit::test]
 fn the_tab_and_filter_are_kept(cx: &mut gpui_kit::TestAppContext) {
     let mut games = board_games();

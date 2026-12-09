@@ -88,8 +88,6 @@ pub struct LocalGame {
     state: State,
     runtime: Runtime,
     board: Board,
-    /// The moves taken back, latest last, that Redo plays again; a new game, or a move other
-    /// than the next of them, forgets them.
     undone: Vec<String>,
 }
 
@@ -242,7 +240,6 @@ impl LocalGame {
         self.runtime.turn_started = at;
         self.state.paused = false;
         self.set_board(board);
-        // The move taken back, played again, keeps the ones after it to redo.
         if self.undone.last().map(String::as_str) == self.state.moves.last().map(String::as_str) {
             self.undone.pop();
         } else {
@@ -274,13 +271,10 @@ impl LocalGame {
         self.runtime.turn_started = now;
     }
 
-    /// Whether a move taken back can be played again.
     pub fn can_redo(&self) -> bool {
         !self.undone.is_empty() && !self.over()
     }
 
-    /// Play the latest move taken back again, as it was; the clocks stay as the takeback left
-    /// them. Whether there was one.
     pub fn redo(&mut self, now: f64) -> bool {
         if !self.can_redo() {
             return false;
@@ -448,8 +442,6 @@ mod tests {
         assert_eq!(game.moves(), ["e2e4", "e7e5"]);
     }
 
-    /// Moves taken back are played again by Redo, latest first; the next of them played by hand
-    /// keeps the rest, any other move or a new game forgets them.
     #[test]
     fn a_takeback_is_redone_until_another_move_is_played() {
         let mut game = LocalGame::resume(None, 0.).unwrap();
