@@ -56,7 +56,7 @@ pub fn open_alert_dialog(
 }
 
 /// Asks before something that cannot be undone: `title`, what it does, and the danger button
-/// `ok` beside Cancel, which runs `act`.
+/// `ok` beside Cancel, which runs `act`. Return cancels: a danger button is never the default.
 pub fn confirm_danger(
     window: &mut Window,
     cx: &mut App,
@@ -87,26 +87,109 @@ pub fn confirm(
     (ok, cancel): (impl Into<SharedString>, &'static str),
     act: impl Fn(&mut Window, &mut App) + 'static,
 ) {
-    let (title, description, ok) = (title.into(), description.into(), ok.into());
-    let act = std::rc::Rc::new(act);
-    open_alert_dialog(window, cx, move |dialog, _, _| {
-        let act = act.clone();
+    ask(
+        window,
+        cx,
+        Question {
+            title: title.into(),
+            description: description.into(),
+            ok: ok.into(),
+            variant,
+            cancel: cancel.into(),
+        },
+        act,
+        |_, _| {},
+    );
+}
+
+pub struct Question {
+    pub title: SharedString,
+    pub description: SharedString,
+    pub ok: SharedString,
+    pub variant: gpui_kit::component::button::ButtonVariant,
+    pub cancel: SharedString,
+}
+
+pub fn return_confirms(variant: gpui_kit::component::button::ButtonVariant) -> bool {
+    !matches!(variant, gpui_kit::component::button::ButtonVariant::Danger)
+}
+
+pub fn ask(
+    window: &mut Window,
+    cx: &mut App,
+    question: Question,
+    on_ok: impl Fn(&mut Window, &mut App) + 'static,
+    on_cancel: impl Fn(&mut Window, &mut App) + 'static,
+) {
+    use gpui_kit::component::WindowExt as _;
+    use gpui_kit::component::dialog::DialogFooter;
+    let (on_ok, on_cancel) = (std::rc::Rc::new(on_ok), std::rc::Rc::new(on_cancel));
+    let question = std::rc::Rc::new(question);
+    open_alert_dialog(window, cx, move |dialog, _, cx| {
+        let palette = *cx.global::<Palette>();
+        let confirms = return_confirms(question.variant);
+        let cancel_button = Button::new("cancel")
+            .label(question.cancel.clone())
+            .on_click({
+                let on_cancel = on_cancel.clone();
+                move |_, window, cx| {
+                    window.close_dialog(cx);
+                    on_cancel(window, cx);
+                }
+            });
+        let ok_button = Button::new("ok")
+            .label(question.ok.clone())
+            .with_variant(question.variant)
+            .on_click({
+                let on_ok = on_ok.clone();
+                move |_, window, cx| {
+                    window.close_dialog(cx);
+                    on_ok(window, cx);
+                }
+            });
         dialog
-            .title(title.clone())
-            .description(description.clone())
-            .ok_text(ok.clone())
-            .ok_variant(variant)
-            .cancel_text(cancel)
-            .show_cancel(true)
-            .on_ok(move |_, window, cx| {
-                act(window, cx);
-                true
+            .title(question.title.clone())
+            .description(question.description.clone())
+            .footer(DialogFooter::new().child(dialog_footer(
+                None,
+                None,
+                [
+                    cancel_button.into_any_element(),
+                    ok_button.into_any_element(),
+                ],
+                &palette,
+            )))
+            .on_ok({
+                let (on_ok, on_cancel) = (on_ok.clone(), on_cancel.clone());
+                move |_, window, cx| {
+                    if confirms {
+                        on_ok(window, cx);
+                    } else {
+                        on_cancel(window, cx);
+                    }
+                    true
+                }
+            })
+            .on_cancel({
+                let on_cancel = on_cancel.clone();
+                move |_, window, cx| {
+                    on_cancel(window, cx);
+                    true
+                }
             })
     });
 }
 
-/// A dialog's last row: its buttons on the right, anything `leading` on the left, and what went
-/// wrong between them, spoken as it appears. A line of its own above the buttons grew the dialog,
+pub fn platform_order<T>(buttons: impl IntoIterator<Item = T>) -> Vec<T> {
+    let mut buttons: Vec<T> = buttons.into_iter().collect();
+    if cfg!(target_os = "windows") {
+        buttons.reverse();
+    }
+    buttons
+}
+
+/// A dialog's last row: its buttons on the right in the platform's order (`platform_order`), and what
+/// went wrong between them, spoken as it appears. A line of its own above the buttons grew the dialog,
 /// which the kit keeps centred, so the button just pressed moved under the pointer as the error
 /// came; beside them, an error of one line moves nothing.
 pub fn dialog_footer(
@@ -134,5 +217,5 @@ pub fn dialog_footer(
                 ))
                 .child(error)
         })))
-        .children(buttons)
+        .children(platform_order(buttons))
 }

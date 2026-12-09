@@ -20,6 +20,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 
 use kchess_contracts::calls::{self, CoreCall};
@@ -38,7 +39,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::{Disableable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -107,6 +108,20 @@ fn needs_battle_team(detail: &TournamentDetail) -> bool {
 fn battle_team(detail: &TournamentDetail, chosen: usize) -> Option<String> {
     let teams = &detail.team_battle.as_ref()?.join_with;
     teams.get(chosen).or(teams.first()).cloned()
+}
+
+fn system_about(system: TournamentSystem) -> &'static str {
+    match system {
+        TournamentSystem::Arena => {
+            "Arena: play as many games as you can before the clock runs out. You are paired again \
+             as soon as a game ends. A win scores 2, a draw 1, and two wins in a row start a \
+             streak that doubles them."
+        }
+        TournamentSystem::Swiss => {
+            "Swiss: a set number of rounds. Each round everyone plays one game, against someone \
+             on a similar score. A win scores 1, a draw half a point."
+        }
+    }
 }
 
 /// The pairing system Lichess names `name` ("arena", "swiss").
@@ -248,8 +263,8 @@ impl TournamentsPage {
                         added,
                     } = event
                     {
-                        window.push_notification(
-                            gpui_kit::component::notification::Notification::success(format!(
+                        window.push_notice(
+                            kchess_ui::notice::Notice::success(format!(
                                 "{} saved to {}",
                                 widgets::format_counted(*added as f64, "game", "games"),
                                 database.name
@@ -693,7 +708,7 @@ impl TournamentsPage {
                         this.password
                             .update(cx, |input, cx| input.set_value("", window, cx));
                         if let Some(done) = done {
-                            window.push_notification(done, cx);
+                            window.push_notice(done, cx);
                         }
                         this.reload_joined(cx);
                         this.load_event(cx);
@@ -704,7 +719,7 @@ impl TournamentsPage {
                     // says it.
                     Err(_) => {
                         if let Some(error) = this.acting.error() {
-                            window.push_notification(error.to_string(), cx);
+                            window.push_notice(error.to_string(), cx);
                         }
                     }
                 }
@@ -720,7 +735,7 @@ impl TournamentsPage {
             window,
             cx,
             "Connect Lichess to join",
-            "Connect your Lichess account to join or create tournaments",
+            "Connect your Lichess account to join or create tournaments.",
             ("Connect Lichess", "Keep browsing"),
         );
     }
@@ -817,14 +832,14 @@ impl TournamentsPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        window.push_notification(format!("Created {}", created.name), cx);
+        window.push_notice(format!("Created {}", created.name), cx);
         self.refresh(cx);
         self.show_event(created.system.as_str(), &created.id, cx);
     }
 
     /// The open event's settings were saved: read it again.
     fn edited(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        window.push_notification("Saved", cx);
+        window.push_notice("Saved", cx);
         self.load_event(cx);
     }
 
@@ -1058,6 +1073,11 @@ impl PageView for TournamentsPage {
 
     fn hidden(this: &Entity<Self>, _window: &mut Window, cx: &mut App) {
         this.update(cx, |tournaments, _| tournaments.hidden());
+    }
+
+    fn location(&self, _cx: &App) -> Option<SharedString> {
+        let detail = self.open.as_ref()?.detail.as_ref()?;
+        Some(detail.summary.name.clone().into())
     }
 
     /// A tournament another page links to (a team's events on Teams, a game's on Play on

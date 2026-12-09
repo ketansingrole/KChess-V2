@@ -245,6 +245,27 @@ fn the_board_is_saved_as_a_study_and_kept_saved(cx: &mut gpui_kit::TestAppContex
     assert!(kept.contains("Bb5"), "{kept}");
 }
 
+#[gpui_kit::test]
+fn unsaved_moves_are_saved_as_a_study_before_they_are_replaced(cx: &mut gpui_kit::TestAppContext) {
+    let (mut board, shelf) = shelved(cx, Vec::new());
+    board.drag_square("d2", "d4", true);
+    board.in_window(|window, cx| {
+        let open = Open::Pgn {
+            pgn: "1. c4 *".into(),
+            opening: Default::default(),
+            unreadable: true,
+        };
+        kchess_ui_board::analysis::open(open, window, cx)
+    });
+    board.after_animations();
+    assert!(board.dialog_open(), "asked first");
+    board.click("replace-analysis-save");
+    board.after_animations();
+    let saved = shelf.studies.lock().expect("the studies").clone();
+    assert_eq!(saved.len(), 1, "the moves were kept as a study");
+    assert!(saved[0].chapters[0].pgn.contains("d4"), "{:?}", saved[0]);
+    assert!(board.pgn().contains("1. c4"), "{}", board.pgn());
+}
 /// A chapter another window changed refuses the board's save: the board keeps its moves as an
 /// unsaved copy instead of overwriting the other window's, and says so; a save that fails for
 /// another reason keeps the study and says why.

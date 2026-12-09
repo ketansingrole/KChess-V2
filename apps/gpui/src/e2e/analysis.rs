@@ -165,7 +165,7 @@ fn a_session_that_cannot_be_read_is_not_saved_over(cx: &mut gpui_kit::TestAppCon
     assert_eq!(session_type(&db), "blob", "the session was saved over");
 
     app.press("secondary-n");
-    app.click_label("Replace");
+    app.click_label("Don't save");
     app.wait_gone("tree-e2e4");
     app.wait_for("the new board to be saved", |_, _| {
         session_type(&db) == "text"

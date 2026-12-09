@@ -22,11 +22,13 @@
 use kchess_hack as _;
 
 pub mod chart;
+pub mod contrast;
 pub mod dates;
 pub mod gallery;
 pub mod keys;
 pub mod motion;
 pub mod name_dialog;
+pub mod notice;
 pub mod quick_pick;
 pub mod space;
 pub mod theme;

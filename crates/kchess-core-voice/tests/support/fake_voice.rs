@@ -51,7 +51,7 @@ fn main() {
     };
     if mode == "refuse" {
         say(Answer::Error(
-            "The offline voice model couldn’t load.".into(),
+            "The offline voice model could not load.".into(),
         ));
         std::process::exit(1);
     }

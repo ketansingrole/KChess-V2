@@ -20,6 +20,7 @@ pub(crate) fn eval_chart(
 ) -> impl IntoElement {
     let (primary, dark) = (palette.primary, palette.dark);
     let count = points.len();
+    let summary = summary(&judgments);
     let bounds_cell = std::rc::Rc::new(std::cell::Cell::new(Bounds::<Pixels>::default()));
     let measured = bounds_cell.clone();
     div()
@@ -27,6 +28,7 @@ pub(crate) fn eval_chart(
         .test_support()
         .role(Role::Image)
         .aria_label("Evaluation chart")
+        .aria_description(summary)
         .w_full()
         .h(px(64.))
         .rounded(radii::BOX)
@@ -111,20 +113,61 @@ fn paint_eval_chart(
             continue;
         };
         let center = point(x(move_index + 1), y(*chances));
-        let radius = px(3.2);
-        window.paint_quad(
-            fill(
-                Bounds::new(
-                    point(center.x - radius, center.y - radius),
-                    size(radius * 2., radius * 2.),
-                ),
-                judgment_color(judgment.as_str(), dark),
-            )
-            .corner_radii(radius)
-            .border_widths(px(1.))
-            .border_color(rgb(chess::EVAL_BLACK)),
-        );
+        paint_judgment(window, center, *judgment, dark);
     }
+}
+
+fn paint_judgment(window: &mut Window, center: Point<Pixels>, judgment: Judgment, dark: bool) {
+    let color = judgment_color(judgment.as_str(), dark);
+    let ring = rgb(chess::EVAL_BLACK);
+    match judgment {
+        Judgment::Blunder => {
+            for (reach, color) in [(px(5.6), Hsla::from(ring)), (px(4.3), color)] {
+                let mut shape = PathBuilder::fill();
+                shape.move_to(point(center.x, center.y - reach));
+                shape.line_to(point(center.x + reach, center.y + reach * 0.8));
+                shape.line_to(point(center.x - reach, center.y + reach * 0.8));
+                shape.close();
+                if let Ok(path) = shape.build() {
+                    window.paint_path(path, color);
+                }
+            }
+        }
+        Judgment::Inaccuracy | Judgment::Mistake => {
+            let radius = px(3.2);
+            let corners = if judgment == Judgment::Inaccuracy {
+                radius
+            } else {
+                px(0.)
+            };
+            window.paint_quad(
+                fill(
+                    Bounds::new(
+                        point(center.x - radius, center.y - radius),
+                        size(radius * 2., radius * 2.),
+                    ),
+                    color,
+                )
+                .corner_radii(corners)
+                .border_widths(px(1.))
+                .border_color(ring),
+            );
+        }
+    }
+}
+
+fn summary(judgments: &[Option<Judgment>]) -> String {
+    let count = |kind: Judgment| judgments.iter().flatten().filter(|j| **j == kind).count();
+    let counted = |kind: Judgment, one: &str, many: &str| match count(kind) {
+        1 => format!("1 {one}"),
+        n => format!("{n} {many}"),
+    };
+    format!(
+        "{}, {}, {}",
+        counted(Judgment::Inaccuracy, "inaccuracy", "inaccuracies"),
+        counted(Judgment::Mistake, "mistake", "mistakes"),
+        counted(Judgment::Blunder, "blunder", "blunders"),
+    )
 }
 
 /// White's area of the evaluation chart, one shape per run of known positions.
@@ -173,5 +216,22 @@ fn paint_white_area(
         if let Ok(path) = area.build() {
             window.paint_path(path, rgb(chess::EVAL_WHITE));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Judgment, summary};
+
+    #[test]
+    fn the_chart_counts_its_labels() {
+        let judgments = [
+            None,
+            Some(Judgment::Blunder),
+            Some(Judgment::Inaccuracy),
+            Some(Judgment::Inaccuracy),
+            None,
+        ];
+        assert_eq!(summary(&judgments), "2 inaccuracies, 0 mistakes, 1 blunder");
     }
 }

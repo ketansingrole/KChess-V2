@@ -17,6 +17,7 @@
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::notice::PushNotice as _;
 
 use kchess_ui::{dates, theme};
 use kchess_ui_app::{log, played, prefs, quit, settings, timer};
@@ -798,7 +799,7 @@ impl LocalPage {
             cx,
             ButtonVariant::Primary,
             "Start a new game?",
-            "The game on the board is still in progress and will be lost",
+            "The game on the board is still in progress and will be lost.",
             ("New game", "Cancel"),
             move |_, cx| {
                 let (setup, clock) = (chosen.0.clone(), chosen.1);
@@ -851,9 +852,9 @@ impl LocalPage {
         match crate::game::setup_pgn(self.setup(), &self.moves(), &headers) {
             Some(pgn) => {
                 cx.write_to_clipboard(ClipboardItem::new_string(pgn));
-                window.push_notification("PGN copied", cx);
+                window.push_notice("PGN copied", cx);
             }
-            _ => window.push_notification("Could not copy the PGN", cx),
+            _ => window.push_notice("Could not copy the PGN", cx),
         }
     }
 }

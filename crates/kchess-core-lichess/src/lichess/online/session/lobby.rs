@@ -81,7 +81,7 @@ impl OnlineSession {
             self.lobby_state(
                 &account,
                 OnlinePhase::AuthRequired,
-                Some("Its Lichess login is unavailable. Reconnect it in Settings."),
+                Some("Its Lichess login is unavailable. Reconnect it in Settings › Accounts."),
             );
             return;
         };

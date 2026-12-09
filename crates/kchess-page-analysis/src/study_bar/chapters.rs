@@ -2,8 +2,9 @@
 //! deleting them, here or on Lichess.
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::*;
+use kchess_ui::notice::Notice;
+use kchess_ui::notice::PushNotice as _;
 
 use super::StudyBar;
 use crate::AnalysisPage;
@@ -373,14 +374,14 @@ impl StudyBar {
             .read(cx)
             .study(&id)
             .is_some_and(|study| study.cloud.is_some());
-        let note = Notification::new().title(format!("Deleted “{name}”"));
+        let note = Notice::new().title(format!("Deleted “{name}”"));
         let note = if cloud {
             note.message("The Lichess copy is unchanged")
         } else {
             note
         };
         let (library, analysis) = (library.clone(), analysis.clone());
-        window.push_notification(
+        window.push_notice(
             crate::widgets::action_notification(
                 note,
                 "undo-delete-chapter",
@@ -407,11 +408,13 @@ impl StudyBar {
                                         analysis.open_study(&id, chapter.as_deref(), cx)
                                     });
                                     if let Err(cause) = opened {
-                                        window.push_notification(Notification::error(cause), cx);
+                                        kchess_ui_app::notifications::error(
+                                            None, cause, window, cx,
+                                        );
                                     }
                                 }
                                 Err(cause) => {
-                                    window.push_notification(Notification::error(cause), cx)
+                                    kchess_ui_app::notifications::error(None, cause, window, cx)
                                 }
                             })
                             .ok();

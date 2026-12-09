@@ -2,7 +2,7 @@
 
 use gpui_kit::*;
 
-use super::actions::{app_commands, play_commands, player_commands};
+use super::actions::{app_commands, help_commands, play_commands, player_commands};
 use super::command::{Command, Group, Kind, group, once_each, searched};
 use super::pages::{go, modes, page_commands, page_id, places, resume};
 use super::settings::settings_commands;
@@ -139,7 +139,20 @@ pub(super) fn make(query: &str, pasted: &mut Pasted, cx: &App) -> Made {
     MADE.set((MADE.get().0 + 1, MADE.get().1));
     let (mode, text) = quick_pick::parse(query);
     match mode {
-        Mode::Help => Made::Plain(group(None, modes(true, cx)).into_iter().collect()),
+        Mode::Help if text.is_empty() => Made::Plain(
+            [
+                group(None, modes(true, cx)),
+                group(Some("Help"), help_commands(false)),
+            ]
+            .into_iter()
+            .flatten()
+            .collect(),
+        ),
+        Mode::Help => Made::Plain(
+            searched("Help", text, help_commands(true), 14)
+                .into_iter()
+                .collect(),
+        ),
         Mode::Commands if text.is_empty() => Made::PageThen(
             [
                 group(
@@ -203,6 +216,7 @@ pub(super) fn make(query: &str, pasted: &mut Pasted, cx: &App) -> Made {
                 searched("Commands", text, app_commands(cx), 8).map(|g| g.at(3)),
                 searched("Settings", text, settings_commands(cx), 8).map(|g| g.at(4)),
                 searched("Following", text, player_commands(cx), 8).map(|g| g.at(5)),
+                searched("Help", text, help_commands(false), 3).map(|g| g.at(6)),
             ]
             .into_iter()
             .flatten()
@@ -266,6 +280,7 @@ fn home_made(cx: &App) -> Made {
             app_commands(cx),
             settings_commands(cx),
             player_commands(cx),
+            help_commands(false),
         ]
         .concat(),
         pages,

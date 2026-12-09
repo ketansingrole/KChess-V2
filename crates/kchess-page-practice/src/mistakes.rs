@@ -55,9 +55,9 @@ fn title(game: &MistakeGame) -> String {
         game.white.as_deref().unwrap_or_default(),
         game.black.as_deref().unwrap_or_default(),
     );
-    match game.player.map(|player| player.fold_wb("white", "black")) {
+    match game.player.map(|player| player.fold_wb("White", "Black")) {
         Some(player) => {
-            let opponent = if player == "white" { black } else { white };
+            let opponent = if player == "White" { black } else { white };
             if opponent.is_empty() {
                 format!("You as {player}")
             } else {
@@ -806,9 +806,7 @@ impl Mistakes {
                     widgets::empty_state(
                         icon("book-alert"),
                         "No mistakes yet",
-                        Some(
-                            "When you review one of your games, its mistakes are added here".into(),
-                        ),
+                        "When you review one of your games, its mistakes are added here",
                         palette,
                     )
                     .py(space::XXL)

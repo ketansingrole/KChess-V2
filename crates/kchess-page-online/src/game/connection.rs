@@ -21,35 +21,35 @@ pub(crate) fn connection_lost(window: &mut Window, cx: &mut App) {
     let failure = connection_failure(online);
     let status = online.model().online_status.clone();
     let id = online.id().to_string();
-    crate::widgets::open_alert_dialog(window, cx, move |dialog: AlertDialog, _, _| {
-        let ok = match failure {
-            Failure::Login => "Account settings",
-            Failure::Refused => "Watch",
-            Failure::Interrupted | Failure::Checking | Failure::Elsewhere => "Reconnect",
-        };
-        let id = id.clone();
-        dialog
-            .title(failure.title())
-            .description(status.clone())
-            .ok_text(ok)
-            .cancel_text("Close")
-            .show_cancel(true)
-            .on_ok(move |_, window, cx| {
-                match failure {
-                    Failure::Login => kchess_ui_nav::shell::open_settings(
-                        kchess_ui_nav::sections::Section::Accounts,
-                        window,
-                        cx,
-                    ),
-                    Failure::Refused => {
-                        crate::state::handle(cx).update(cx, |online, cx| online.stop(cx));
-                        follow(Link::WatchGame(id.clone()), window, cx)
-                    }
-                    _ => crate::state::handle(cx).update(cx, |online, cx| online.reconnect(cx)),
-                }
-                true
-            })
-    });
+    let ok = match failure {
+        Failure::Login => "Account settings",
+        Failure::Refused => "Watch",
+        Failure::Interrupted | Failure::Checking | Failure::Elsewhere => "Reconnect",
+    };
+    crate::widgets::ask(
+        window,
+        cx,
+        crate::widgets::Question {
+            title: failure.title().into(),
+            description: status.into(),
+            ok: ok.into(),
+            variant: gpui_kit::component::button::ButtonVariant::Primary,
+            cancel: "Close".into(),
+        },
+        move |window, cx| match failure {
+            Failure::Login => kchess_ui_nav::shell::open_settings(
+                kchess_ui_nav::sections::Section::Accounts,
+                window,
+                cx,
+            ),
+            Failure::Refused => {
+                crate::state::handle(cx).update(cx, |online, cx| online.stop(cx));
+                follow(Link::WatchGame(id.clone()), window, cx)
+            }
+            _ => crate::state::handle(cx).update(cx, |online, cx| online.reconnect(cx)),
+        },
+        |_, _| {},
+    );
 }
 
 /// Connection quality from a round trip, in the bands Lichess uses for its signal bars.
@@ -407,7 +407,7 @@ impl Failure {
         match self {
             Failure::Checking => "Checking game status",
             Failure::Login => "Sign in again",
-            Failure::Refused => "Lichess won’t open this game here",
+            Failure::Refused => "Lichess won't open this game here",
             Failure::Interrupted => "Connection interrupted",
             Failure::Elsewhere => "Open on another device",
         }

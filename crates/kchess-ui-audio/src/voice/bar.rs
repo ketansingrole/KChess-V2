@@ -145,7 +145,7 @@ pub(crate) fn voice_bar(
             .when(!enabled, |button| button.ghost())
             // The speech model loading: a spinner turns, and the button still turns voice off.
             .map(|button| match state {
-                State::Loading => button.icon(crate::widgets::spinner(px(14.))),
+                State::Loading => crate::widgets::spinner(px(14.)).on(button, cx),
                 State::Error => button.icon(icon("mic-off")),
                 _ => button.icon(icon("mic")),
             })

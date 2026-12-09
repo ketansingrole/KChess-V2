@@ -130,8 +130,7 @@ const KEYS: &[(&str, &str)] = &[
     ("warning.foreground", "--ui-text-inverted"),
     ("info.background", "--ui-info"),
     ("info.foreground", "--ui-text-inverted"),
-    // A focused control's line: neutral, so it shows on a primary button or a switch that is on.
-    ("ring", "--ui-text-muted"),
+    ("ring", "--ui-text"),
     ("link", "--ui-primary"),
     ("caret", "--ui-primary"),
     ("popover.background", "--ui-bg"),
@@ -323,16 +322,20 @@ pub struct ThemeChoice {
 /// Paint the app with the chosen theme for the window's appearance.
 pub fn apply(window: &mut Window, cx: &mut App, choice: &ThemeChoice) {
     let dark = is_dark(choice.appearance, window);
-    let chosen = if dark { &choice.dark } else { &choice.light };
+    let chosen = if crate::contrast::high(cx) {
+        crate::contrast::HIGH_CONTRAST_THEME
+    } else if dark {
+        &choice.dark
+    } else {
+        &choice.light
+    };
     let resolved = colors(chosen, &choice.custom, dark);
     cx.set_global(Palette::of(&resolved, dark));
     match kit_config(&resolved, dark) {
         Ok(config) => {
             let theme = Theme::global_mut(cx);
             theme.apply_config(&Rc::new(config));
-            // A focused control takes a 1 px line, a text field its border, rather than the
-            // kit's 3 px glow around it: the caret already shows where typing goes.
-            theme.focus_ring = false;
+            theme.focus_ring = true;
             window.refresh();
         }
         Err(error) => crate::log(
@@ -368,4 +371,45 @@ fn kit_config(resolved: &Colors, dark: bool) -> serde_json::Result<ThemeConfig> 
         "shadow": false,
         "colors": colors,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Blank;
+
+    impl gpui_kit::Render for Blank {
+        fn render(
+            &mut self,
+            _: &mut gpui_kit::Window,
+            _: &mut gpui_kit::Context<Self>,
+        ) -> impl gpui_kit::IntoElement {
+            gpui_kit::div()
+        }
+    }
+
+    #[gpui_kit::test]
+    fn focus_is_a_neutral_ring(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+        cx.update(gpui_kit::init);
+        let window = cx.add_window(|_, _| Blank);
+        for appearance in [Appearance::Light, Appearance::Dark] {
+            let choice = ThemeChoice {
+                appearance,
+                light: "kchess".into(),
+                dark: "kchess".into(),
+                custom: Vec::new(),
+            };
+            cx.update_window(window.into(), |_, window, cx| apply(window, cx, &choice))
+                .unwrap();
+            let (glow, ring, palette) = cx.read(|cx| {
+                let theme = Theme::global(cx);
+                (theme.focus_ring, theme.ring, *cx.global::<Palette>())
+            });
+            assert!(glow, "{appearance:?}: a ring around a focused control");
+            assert_eq!(ring, palette.text, "{appearance:?}");
+            assert_ne!(ring, palette.primary, "{appearance:?}");
+        }
+    }
 }

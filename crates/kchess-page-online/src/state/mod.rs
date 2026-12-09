@@ -7,11 +7,11 @@
 use crate::loading::{Epoch, Loading};
 use kchess_contracts::calls;
 use kchess_contracts::check::OptionalAccount;
+use kchess_ui::notice::PushNotice as _;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use futures::FutureExt as _;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
 use kchess_contracts::check::{GameId, PresenceUsers, Uci, Username, Validate};
 use kchess_contracts::types::{Assistance, Lane, OnlineConnection, OnlinePhase};
@@ -105,7 +105,7 @@ pub fn notice(cx: &mut App, text: impl Into<gpui_kit::SharedString>) {
     cx.defer(move |cx| {
         if let Some(window) = cx.active_window().or_else(|| cx.windows().first().copied()) {
             window
-                .update(cx, |_, window, cx| window.push_notification(text, cx))
+                .update(cx, |_, window, cx| window.push_notice(text, cx))
                 .ok();
         }
     });

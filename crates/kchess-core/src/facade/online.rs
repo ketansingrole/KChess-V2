@@ -154,7 +154,9 @@ impl OnlineApi for Core {
                 .await?
                 .into_iter()
                 .next()
-                .ok_or_else(|| CoreError::new("Connect your Lichess account in Settings first."))?,
+                .ok_or_else(|| {
+                    CoreError::new("Connect your Lichess account in Settings › Accounts first.")
+                })?,
         };
         let lichess = self.services.lichess();
         lichess.create_game_link(&account, &options).await

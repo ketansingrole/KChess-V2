@@ -414,7 +414,7 @@ impl Voice {
                         cx,
                     ),
                     None => this.fail(
-                        "The voice model couldn’t download. Connect to the internet and try again."
+                        "The voice model could not download. Connect to the internet and try again."
                             .into(),
                         ErrorKind::Model,
                         cx,

@@ -2,8 +2,9 @@
 //! place it came from; renaming, closing and deleting the study, and its game details.
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::*;
+use kchess_ui::notice::Notice;
+use kchess_ui::notice::PushNotice as _;
 
 use super::StudyBar;
 use super::details::GameDetails;
@@ -40,8 +41,10 @@ impl StudyBar {
                 Err(cause) => {
                     this.name
                         .update(cx, |input, cx| input.set_value(current, window, cx));
-                    window.push_notification(
-                        Notification::error(cause).title("Could not rename the study"),
+                    kchess_ui_app::notifications::error(
+                        Some("Could not rename the study"),
+                        cause,
+                        window,
                         cx,
                     );
                 }
@@ -114,8 +117,8 @@ impl StudyBar {
                         cx.update(|window, cx| match saved {
                             Ok(_) => {
                                 window.close_dialog(cx);
-                                window.push_notification(
-                                    Notification::success(
+                                window.push_notice(
+                                    Notice::success(
                                         "Changes on the board are now saved to it automatically",
                                     )
                                     .title("Study saved"),
@@ -143,14 +146,16 @@ impl StudyBar {
                 let saved = saved.await;
                 cx.update(|window, cx| {
                     // The board now edits the copy; say so, since the original stops changing.
-                    let note = match saved {
-                        Ok(_) => Notification::success(format!(
-                            "Now editing “{copy}”. The original is unchanged."
-                        ))
-                        .title("Saved a copy"),
-                        Err(cause) => Notification::error(cause),
-                    };
-                    window.push_notification(note, cx);
+                    match saved {
+                        Ok(_) => window.push_notice(
+                            Notice::success(format!(
+                                "Now editing “{copy}”. The original is unchanged."
+                            ))
+                            .title("Saved a copy"),
+                            cx,
+                        ),
+                        Err(cause) => kchess_ui_app::notifications::error(None, cause, window, cx),
+                    }
                 })
                 .ok();
             })
@@ -190,7 +195,7 @@ impl StudyBar {
                             result.removed
                         }
                         Err(cause) => {
-                            window.push_notification(Notification::error(cause), cx);
+                            kchess_ui_app::notifications::error(None, cause, window, cx);
                             return;
                         }
                     };
@@ -200,9 +205,9 @@ impl StudyBar {
                     let name = removed.name.clone();
                     let (library, analysis) = (library.clone(), analysis.clone());
                     let (id, chapter) = (id.clone(), chapter.clone());
-                    window.push_notification(
+                    window.push_notice(
                         crate::widgets::action_notification(
-                            Notification::new()
+                            Notice::new()
                                 .title(format!("Deleted “{name}”"))
                                 .message("The board keeps its moves"),
                             "undo-delete-study",
@@ -266,7 +271,7 @@ fn restore(
                         analysis.relink(id, chapter, navigation, cx)
                     });
                 }
-                Err(cause) => window.push_notification(Notification::error(cause), cx),
+                Err(cause) => kchess_ui_app::notifications::error(None, cause, window, cx),
             })
             .ok();
         })
@@ -297,24 +302,28 @@ pub fn save_game(
     window
         .spawn(cx, async move |cx| {
             let saved = save.await;
-            cx.update(|window, cx| {
-                let notification = match saved {
-                    Ok(saved) => {
-                        let game = DatabaseGame {
-                            database: saved.database.id.clone(),
-                            game: saved.game,
-                        };
-                        analysis
-                            .update(cx, |analysis, cx| {
-                                analysis.saved_to_database(game, navigation, cx)
-                            })
-                            .ok();
-                        Notification::success(format!("Saved to {}", saved.database.name))
-                    }
-                    Err(cause) => Notification::error(crate::loading::failure("game-db", &cause))
-                        .title("Could not save the game"),
-                };
-                window.push_notification(notification, cx);
+            cx.update(|window, cx| match saved {
+                Ok(saved) => {
+                    let game = DatabaseGame {
+                        database: saved.database.id.clone(),
+                        game: saved.game,
+                    };
+                    analysis
+                        .update(cx, |analysis, cx| {
+                            analysis.saved_to_database(game, navigation, cx)
+                        })
+                        .ok();
+                    window.push_notice(
+                        Notice::success(format!("Saved to {}", saved.database.name)),
+                        cx,
+                    );
+                }
+                Err(cause) => kchess_ui_app::notifications::error(
+                    Some("Could not save the game"),
+                    crate::loading::failure("game-db", &cause),
+                    window,
+                    cx,
+                ),
             })
             .ok();
         })

@@ -4,12 +4,12 @@
 
 use crate::log::ResultExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::notification::Notification;
-use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::{EngineStatus, ReviewAuto, ReviewPause, ReviewStatus, Settings};
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
@@ -148,7 +148,7 @@ impl SettingsPage {
                 let ready = status.as_ref().is_some_and(|status| status.ready);
                 this.engine = status;
                 if chosen && !ready {
-                    window.push_notification(
+                    window.push_notice(
                         "That file did not start as a chess engine. Choose a UCI engine such as \
                          Stockfish.",
                         cx,
@@ -231,9 +231,10 @@ impl SettingsPage {
                 let result = match result {
                     Ok(result) => result,
                     Err(cause) => {
-                        window.push_notification(
-                            Notification::error(kchess_ui_app::loading::failure("engine", &cause))
-                                .title("Could not download Stockfish"),
+                        kchess_ui_app::notifications::error(
+                            Some("Could not download Stockfish"),
+                            kchess_ui_app::loading::failure("engine", &cause),
+                            window,
                             cx,
                         );
                         cx.notify();
@@ -242,7 +243,7 @@ impl SettingsPage {
                 };
                 let version = result.version;
                 if !result.updated {
-                    window.push_notification(
+                    window.push_notice(
                         SharedString::from(format!(
                             "You already have the latest Stockfish ({version})"
                         )),
@@ -250,13 +251,13 @@ impl SettingsPage {
                     );
                     this.refresh_engine(cx);
                 } else if had_download {
-                    window.push_notification(
+                    window.push_notice(
                         SharedString::from(format!("Stockfish updated to {version}")),
                         cx,
                     );
                     this.refresh_engine(cx);
                 } else {
-                    window.push_notification(
+                    window.push_notice(
                         SharedString::from(format!("Stockfish {version} downloaded")),
                         cx,
                     );
@@ -300,9 +301,10 @@ impl SettingsPage {
             this.update_in(cx, |this, window, cx| {
                 this.engine_busy = false;
                 if let Err(cause) = result {
-                    window.push_notification(
-                        Notification::error(kchess_ui_app::loading::failure("engine", &cause))
-                            .title("Could not delete Stockfish"),
+                    kchess_ui_app::notifications::error(
+                        Some("Could not delete Stockfish"),
+                        kchess_ui_app::loading::failure("engine", &cause),
+                        window,
                         cx,
                     );
                     cx.notify();
@@ -321,7 +323,7 @@ impl SettingsPage {
                 } else {
                     this.refresh_engine(cx);
                 }
-                window.push_notification("Downloaded Stockfish deleted", cx);
+                window.push_notice("Downloaded Stockfish deleted", cx);
             })
             .ok();
         })
