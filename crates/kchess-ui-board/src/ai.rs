@@ -5,13 +5,14 @@
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::dialog::AlertDialog;
-use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::AiModelName;
 use kchess_contracts::types::{
     AiConnection, AiEffort, AiExplanation, AiModelList, AiProblem, AiRequest,
 };
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui_app::log::ResultExt as _;
 use shakmaty::Color;
 
@@ -147,7 +148,7 @@ impl Ai {
                         }
                     }
                     Err(cause) => {
-                        window.push_notification(kchess_ui_app::loading::failure("ai", &cause), cx)
+                        window.push_notice(kchess_ui_app::loading::failure("ai", &cause), cx)
                     }
                 }
             })

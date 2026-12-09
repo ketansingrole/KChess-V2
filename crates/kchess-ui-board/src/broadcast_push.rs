@@ -11,6 +11,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{LichessId, PgnText, Username};
 use kchess_contracts::types::{MyBroadcastRound, Reply};
 use kchess_ui::icon;
+use kchess_ui::notice::PushNotice as _;
 
 use crate::core::AppCore;
 use crate::loading::Loading;
@@ -163,7 +164,7 @@ impl PushDialog {
                 match answer {
                     Ok(Reply::Done(pushed)) if pushed.errors.is_empty() => {
                         window.close_dialog(cx);
-                        window.push_notification(format!("{} sent", games(pushed.games)), cx);
+                        window.push_notice(format!("{} sent", games(pushed.games)), cx);
                     }
                     Ok(Reply::Done(pushed)) => this.sending.show_error(format!(
                         "{} sent; Lichess refused: {}",

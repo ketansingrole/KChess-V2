@@ -2,11 +2,12 @@
 //! account and keeps on this computer, clearing the local scores, and the diagnostics export.
 
 use gpui_kit::component::button::{Button, ButtonVariant};
-use gpui_kit::component::{Disableable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::{Account, UsageCell, UsageReport};
+use kchess_ui::notice::PushNotice as _;
 
 use super::SettingsPage;
 use crate::core::AppCore;
@@ -324,10 +325,7 @@ impl SettingsPage {
             this.update_in(cx, |this, window, cx| match outcome {
                 Ok(path) => {
                     this.exports.backup_note = None;
-                    window.push_notification(
-                        crate::export::saved_notice("Settings backed up", path),
-                        cx,
-                    );
+                    window.push_notice(crate::export::saved_notice("Settings backed up", path), cx);
                     cx.notify();
                 }
                 Err(cause) => this.backed_up(Err(cause), cx),
@@ -374,7 +372,7 @@ impl SettingsPage {
                         .0
                         .clone();
                     kchess_ui_app::settings::reload(&handle, cx);
-                    window.push_notification("Settings restored", cx);
+                    window.push_notice("Settings restored", cx);
                     cx.notify();
                 }
                 Err(cause) => this.backed_up(Err(crate::loading::failure("settings", &cause)), cx),

@@ -38,13 +38,37 @@ pub fn result_score(result: GameResult) -> &'static str {
     }
 }
 
+pub fn eval_said(line: Option<&EngineLine>, result: Option<GameResult>) -> String {
+    if let Some(result) = result {
+        return format!("Game over, {}", result_score(result));
+    }
+    let Some(line) = line else {
+        return "Waiting for the engine".into();
+    };
+    let score = format_eval(Some(line));
+    if let Some(moves) = score.strip_prefix("#−") {
+        return format!("Black mates in {moves}");
+    }
+    if let Some(moves) = score.strip_prefix('#') {
+        return format!("White mates in {moves}");
+    }
+    let chances = winning_chances(Some(line));
+    let leader = if chances > 0.05 {
+        "White is better"
+    } else if chances < -0.05 {
+        "Black is better"
+    } else {
+        "equal"
+    };
+    format!("{score}, {leader}")
+}
+
 /// The evaluation bar: White's share fills from White's side of the board; stripes until there is
-/// something to show.
 pub fn eval_bar(
     line: Option<&EngineLine>,
     orientation: Color,
     result: Option<GameResult>,
-) -> Canvas<()> {
+) -> Stateful<Div> {
     let known = line.is_some() || result.is_some();
     let white = match result {
         Some(GameResult::WhiteWins) => 1.,
@@ -52,7 +76,20 @@ pub fn eval_bar(
         Some(_) => 0.5,
         None => 0.5 + 0.5 * winning_chances(line),
     };
-    canvas(
+    let meter = div()
+        .id("eval-bar")
+        .role(Role::Meter)
+        .aria_label("Evaluation")
+        .aria_value(eval_said(line, result))
+        .aria_min_numeric_value(0.)
+        .aria_max_numeric_value(100.)
+        .when(known, |meter| {
+            meter.aria_numeric_value((f64::from(white) * 100.).round())
+        })
+        .w(EVAL_BAR)
+        .h_full()
+        .flex_none();
+    let bar = canvas(
         |_, _, _| {},
         move |bounds, (), window, _| {
             let dark = rgb(0x403d39);
@@ -118,9 +155,8 @@ pub fn eval_bar(
             window.paint_quad(fill(middle, rgba(0xd64f008c)));
         },
     )
-    .w(EVAL_BAR)
-    .h_full()
-    .flex_none()
+    .size_full();
+    meter.child(bar)
 }
 
 /// What the engine panel lists (`engine_lines`): the `lines` searched from `fen` in `variant`, how
@@ -589,5 +625,28 @@ mod tests {
         let window = cx.add_window(|_, _| Short);
         cx.update_window(window.into(), |_, window, cx| window.render_frame(cx))
             .expect("the window");
+    }
+
+    #[test]
+    fn the_bar_says_its_score_and_whom_it_favours() {
+        use kchess_contracts::types::{EngineLine, GameResult};
+        let line = |cp: Option<f64>, mate: Option<f64>| EngineLine {
+            rank: 1,
+            depth: 20.,
+            cp,
+            mate,
+            pv: Vec::new(),
+        };
+        let said = |line: &EngineLine| super::eval_said(Some(line), None);
+        assert_eq!(said(&line(Some(40.), None)), "+0.4, White is better");
+        assert_eq!(said(&line(Some(-150.), None)), "−1.5, Black is better");
+        assert_eq!(said(&line(Some(0.), None)), "0.0, equal");
+        assert_eq!(said(&line(None, Some(3.))), "White mates in 3");
+        assert_eq!(said(&line(None, Some(-2.))), "Black mates in 2");
+        assert_eq!(super::eval_said(None, None), "Waiting for the engine");
+        assert_eq!(
+            super::eval_said(None, Some(GameResult::Draw)),
+            "Game over, ½-½"
+        );
     }
 }

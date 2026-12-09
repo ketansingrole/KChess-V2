@@ -520,14 +520,14 @@ impl AnalysisPage {
                     .unwrap_or_default();
                 h_flex()
                     .gap(px(4.))
-                    .child(format!(
+                    .child(widgets::spoken(format!(
                         "Lichess cloud: {} at depth {} ·",
                         format_eval(Some(best)),
                         self.cloud
                             .as_ref()
                             .map(|cloud| cloud.depth)
                             .unwrap_or_default()
-                    ))
+                    )))
                     .child(
                         div()
                             .id("cloud-play")
@@ -544,15 +544,14 @@ impl AnalysisPage {
                     )
                     .into_any_element()
             }
-            None => div()
-                .child(if self.cloud_busy {
-                    "Asking Lichess cloud…".to_string()
-                } else {
-                    self.cloud_error.clone().unwrap_or_else(|| {
-                        "Lichess cloud has no evaluation of this position".into()
-                    })
-                })
-                .into_any_element(),
+            None => widgets::spoken(if self.cloud_busy {
+                "Asking Lichess cloud…".to_string()
+            } else {
+                self.cloud_error
+                    .clone()
+                    .unwrap_or_else(|| "Lichess cloud has no evaluation of this position".into())
+            })
+            .into_any_element(),
         };
         h_flex()
             .gap(px(4.))

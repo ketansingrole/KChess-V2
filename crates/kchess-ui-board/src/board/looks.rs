@@ -186,6 +186,8 @@ pub(crate) fn animation_ms(choice: &str) -> f64 {
     LOOKS.animation_ms.get(choice).copied().unwrap_or(250.)
 }
 
+pub const CURSOR_TONES: [u32; 2] = [0x000000, 0xffffff];
+
 /// Every board look, in the order Settings shows them.
 pub fn boards() -> &'static [BoardLook] {
     &LOOKS.boards
@@ -408,6 +410,35 @@ mod tests {
     use super::*;
 
     struct Board;
+
+    #[test]
+    fn the_cursor_shows_on_every_square() {
+        use kchess_domain::theme::Rgb;
+        let rgb = |color: u32| {
+            Rgb(
+                f64::from((color >> 16) & 0xff),
+                f64::from((color >> 8) & 0xff),
+                f64::from(color & 0xff),
+            )
+        };
+        let tones = CURSOR_TONES.map(rgb);
+        for board in boards() {
+            let mut squares: Vec<u32> = [&board.coord_white, &board.coord_black]
+                .iter()
+                .map(|hex| u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap())
+                .collect();
+            if let Surface::Colors { light, dark } = board.surface {
+                squares.extend([light, dark]);
+            }
+            for square in squares {
+                let best = tones
+                    .iter()
+                    .map(|tone| tone.contrast(rgb(square)))
+                    .fold(0., f64::max);
+                assert!(best >= 4.5, "{}: {square:06x} {best:.2}", board.id);
+            }
+        }
+    }
 
     fn width(image: &RenderImage) -> i32 {
         image.size(0).width.0

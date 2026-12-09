@@ -5,13 +5,14 @@
 use super::*;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{Textarea, TextareaState};
-use gpui_kit::component::notification::Notification;
 use kchess_contracts::check::Username;
 use kchess_contracts::types::{
     BroadcastForm, BroadcastInfo, BroadcastPage, BroadcastRoundForm, BroadcastRoundRef,
     BroadcastScope, BroadcastSource, BroadcastSourceKind, BroadcastVisibility, MyBroadcastRound,
     Reply,
 };
+use kchess_ui::notice::Notice;
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui_data::game_db::GameDbHandle;
 use std::collections::HashSet;
 
@@ -516,24 +517,22 @@ impl WatchPage {
                         let answer = reset.await;
                         cx.update(|window, cx| match answer {
                             Ok(Reply::Done(_)) => {
-                                window.push_notification("Round reset", cx);
+                                window.push_notice("Round reset", cx);
                                 page.update(cx, |this, cx| {
                                     this.open_tour_at(tour, Some(round), String::new(), window, cx)
                                 })
                                 .ok();
                             }
-                            Ok(Reply::NeedsReconnect) => window.push_notification(
-                                Notification::error(format!(
+                            Ok(Reply::NeedsReconnect) => window.push_notice(
+                                Notice::error(format!(
                                     "Connect @{account} again to allow running broadcasts"
                                 ))
                                 .title("Lichess needs a new permission"),
                                 cx,
                             ),
-                            Err(cause) => window.push_notification(
-                                Notification::error(kchess_ui_app::loading::failure(
-                                    "watch", &cause,
-                                ))
-                                .title("Could not reset the round"),
+                            Err(cause) => window.push_notice(
+                                Notice::error(kchess_ui_app::loading::failure("watch", &cause))
+                                    .title("Could not reset the round"),
                                 cx,
                             ),
                         })

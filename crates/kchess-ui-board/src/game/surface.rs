@@ -135,6 +135,7 @@ pub fn board_options(state: &mut BoardState, live: bool, premove: Option<Color>,
 pub struct MoveBox {
     pub input: Entity<InputState>,
     message: Option<SharedString>,
+    refusals: u64,
     /// The page showing the box, redrawn when what the box says changes.
     page: EntityId,
 }
@@ -156,6 +157,7 @@ impl MoveBox {
             MoveBox {
                 input,
                 message: None,
+                refusals: 0,
                 page: cx.entity_id(),
             },
             subscription,
@@ -186,7 +188,10 @@ impl MoveBox {
                 self.input
                     .update(cx, |input, cx| input.set_value("", window, cx));
             }
-            None => self.message = Some(SharedString::new_static(REFUSED)),
+            None => {
+                self.message = Some(SharedString::new_static(REFUSED));
+                self.refusals += 1;
+            }
         }
         cx.notify(self.page);
         uci
@@ -207,9 +212,9 @@ impl MoveBox {
         self.message = None;
     }
 
-    /// What the box says under the board, if anything, spoken as it appears.
-    pub fn message(&self, palette: &Palette) -> Option<AnyElement> {
-        self.message.clone().map(|message| {
+    pub fn message(&self, palette: &Palette) -> Vec<AnyElement> {
+        let live = widgets::live_region("move-box-live", self.spoken()).into_any_element();
+        let shown = self.message.clone().map(|message| {
             div()
                 .id("move-box-message")
                 .test_support()
@@ -219,7 +224,12 @@ impl MoveBox {
                 .text_color(palette.text_muted)
                 .child(message)
                 .into_any_element()
-        })
+        });
+        std::iter::once(live).chain(shown).collect()
+    }
+
+    fn spoken(&self) -> SharedString {
+        spoken_message(self.message.as_ref(), self.refusals)
     }
 
     /// The box on a line of its own under the board, `enabled` when a move may be typed, with
@@ -241,9 +251,29 @@ impl MoveBox {
 /// What the move box says of a move it cannot play.
 const REFUSED: &str = "Enter a legal move, such as Nf3 or g1f3";
 
+fn spoken_message(message: Option<&SharedString>, refusals: u64) -> SharedString {
+    match message {
+        Some(message) if refusals % 2 == 1 => format!("{message}\u{200b}").into(),
+        Some(message) => message.clone(),
+        None => SharedString::default(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::Faces;
+
+    #[test]
+    fn each_refusal_is_new_text_to_speak() {
+        use super::{REFUSED, spoken_message};
+        let refused = gpui_kit::SharedString::new_static(REFUSED);
+        let first = spoken_message(Some(&refused), 1);
+        let second = spoken_message(Some(&refused), 2);
+        assert_ne!(first, second);
+        assert_eq!(first.trim_end_matches('\u{200b}'), REFUSED);
+        assert_eq!(second, REFUSED);
+        assert_eq!(spoken_message(None, 2), "");
+    }
 
     /// A tick redraws only the faces that show something new.
     #[test]

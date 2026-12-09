@@ -14,6 +14,14 @@ pub(super) fn nav_item(label: impl Into<SharedString>, glyph: Icon) -> SidebarMe
         .gap_x(px(8.))
 }
 
+fn current_mark(item: SidebarMenuItem, color: Hsla) -> SidebarMenuItem {
+    item.border_l(CURRENT_MARK)
+        .border_color(color)
+        .pl(NAV_INSET - CURRENT_MARK)
+}
+
+const CURRENT_MARK: Pixels = px(3.);
+
 /// The sidebar's pages in their groups, in order.
 pub(crate) fn nav_groups() -> Vec<(NavGroup, Vec<Page>)> {
     let mut groups: Vec<(NavGroup, Vec<Page>)> = Vec::new();
@@ -172,6 +180,7 @@ impl Workspace {
     /// The pages in their groups, the one under Settings marked while its dialog is open.
     fn nav_blocks(&self, open: bool, cx: &mut Context<Self>) -> Vec<NavBlock> {
         let current = self.shown_page();
+        let marker = cx.global::<Palette>().primary;
         nav_groups()
             .into_iter()
             .map(|(group, pages)| {
@@ -193,6 +202,7 @@ impl Workspace {
                                 nav_item(shown, icon(info.icon))
                                     .accessibility_label(label)
                                     .active(current == page)
+                                    .when(current == page, |item| current_mark(item, marker))
                                     .when_some(marked, |item, mark| {
                                         item.accessibility_label(match mark {
                                             GameMark::Turn => format!("{label}, your move"),
@@ -334,7 +344,7 @@ impl Workspace {
             return frame.w(width).into_any_element();
         }
         EffectTransition::new(SIDEBAR_EASE)
-            .ease(ease_out_cubic)
+            .ease(kchess_ui::motion::standard)
             .width(from, width)
             .apply(
                 frame,

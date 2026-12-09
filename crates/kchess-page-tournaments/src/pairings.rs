@@ -13,6 +13,7 @@ use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseName, GameId, LichessId, Username};
 use kchess_contracts::types::{BulkClock, BulkPair, BulkPairing, BulkRule, NewBulkPairing, Reply};
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui_nav::link::{Link, follow};
 
 use super::create::{CLOCKS, INCREMENTS};
@@ -195,7 +196,7 @@ impl BulkPairings {
             });
         self.act(
             request,
-            |_, _, window, cx| window.push_notification("Clocks started", cx),
+            |_, _, window, cx| window.push_notice("Clocks started", cx),
             window,
             cx,
         );
@@ -216,7 +217,7 @@ impl BulkPairings {
         });
         self.act(
             request,
-            |_, _, window, cx| window.push_notification("Clocks started", cx),
+            |_, _, window, cx| window.push_notice("Clocks started", cx),
             window,
             cx,
         );
@@ -243,7 +244,7 @@ impl BulkPairings {
         self.act(
             request,
             |_, saved, window, cx| {
-                window.push_notification(format!("Saved the games to {}", saved.database.name), cx)
+                window.push_notice(format!("Saved the games to {}", saved.database.name), cx)
             },
             window,
             cx,
@@ -425,7 +426,7 @@ impl BulkPairings {
             request,
             |this, created, window, cx| {
                 this.form = None;
-                window.push_notification(
+                window.push_notice(
                     format!("Scheduled {} games", created.games.len().max(1)),
                     cx,
                 );

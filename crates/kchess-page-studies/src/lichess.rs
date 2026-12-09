@@ -5,14 +5,15 @@
 use kchess_contracts::calls;
 use kchess_contracts::check::{ChapterName, LichessId, PgnText, StudyId, Username};
 use kchess_contracts::types::{LichessStudy, RemoteStudy, Reply, Study, StudyCommand};
+use kchess_ui::notice::PushNotice as _;
 use std::collections::HashMap;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::notice::Notice;
 
 use super::{CARD_GAP, CARD_MIN, StudiesPage, summary};
 use crate::core::AppCore;
@@ -563,8 +564,8 @@ impl StudiesPage {
                         };
                         this.load_lichess(true, window, cx);
                     }
-                    Err(cause) => window.push_notification(
-                        Notification::error(kchess_ui_app::loading::failure("studies", &cause))
+                    Err(cause) => window.push_notice(
+                        Notice::error(kchess_ui_app::loading::failure("studies", &cause))
                             .title("Could not send to Lichess"),
                         cx,
                     ),

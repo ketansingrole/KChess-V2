@@ -20,6 +20,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::notice::PushNotice as _;
 
 use kchess_contracts::calls::{self, CoreCall};
 use kchess_contracts::check::{
@@ -37,7 +38,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::{Disableable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -247,8 +248,8 @@ impl TournamentsPage {
                         added,
                     } = event
                     {
-                        window.push_notification(
-                            gpui_kit::component::notification::Notification::success(format!(
+                        window.push_notice(
+                            kchess_ui::notice::Notice::success(format!(
                                 "{} saved to {}",
                                 widgets::format_counted(*added as f64, "game", "games"),
                                 database.name
@@ -692,7 +693,7 @@ impl TournamentsPage {
                         this.password
                             .update(cx, |input, cx| input.set_value("", window, cx));
                         if let Some(done) = done {
-                            window.push_notification(done, cx);
+                            window.push_notice(done, cx);
                         }
                         this.reload_joined(cx);
                         this.load_event(cx);
@@ -703,7 +704,7 @@ impl TournamentsPage {
                     // says it.
                     Err(_) => {
                         if let Some(error) = this.acting.error() {
-                            window.push_notification(error.to_string(), cx);
+                            window.push_notice(error.to_string(), cx);
                         }
                     }
                 }
@@ -816,14 +817,14 @@ impl TournamentsPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        window.push_notification(format!("Created {}", created.name), cx);
+        window.push_notice(format!("Created {}", created.name), cx);
         self.refresh(cx);
         self.show_event(created.system.as_str(), &created.id, cx);
     }
 
     /// The open event's settings were saved: read it again.
     fn edited(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        window.push_notification("Saved", cx);
+        window.push_notice("Saved", cx);
         self.load_event(cx);
     }
 

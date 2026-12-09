@@ -2,6 +2,7 @@
 //! pasted picture of a board, and dropped files. Paste outside a text field, Quick Pick and a
 //! dropped file all read it here, so they agree on what each one is and where it opens.
 
+use kchess_ui::notice::PushNotice as _;
 use std::rc::Rc;
 
 use gpui_kit::component::WindowExt as _;
@@ -231,7 +232,7 @@ pub(crate) fn open_pasted(window: &mut Window, cx: &mut App) {
     } else if let Some(bytes) = item.as_ref().and_then(clipboard_picture) {
         open_picture(bytes, window, cx);
     } else {
-        window.push_notification(
+        window.push_notice(
             "Copy a PGN, a FEN, a Lichess or Chess.com link or a picture of a board to open it",
             cx,
         );
@@ -286,8 +287,8 @@ fn show_picture(
                 "picture",
                 &format!("a board picture was not read: {refusal}"),
             );
-            window.push_notification(
-                gpui_kit::component::notification::Notification::error(refusal.to_string())
+            window.push_notice(
+                kchess_ui::notice::Notice::error(refusal.to_string())
                     .title("Could not set up that position"),
                 cx,
             );
@@ -358,11 +359,9 @@ pub(crate) fn open_dropped(paths: &ExternalPaths, window: &mut Window, cx: &mut 
 /// What `open_dropped` read: opened as a game, a position or a study, or refused.
 fn open_dropped_text(text: Option<String>, window: &mut Window, cx: &mut App) {
     let Some(text) = text else {
-        window.push_notification(
-            gpui_kit::component::notification::Notification::error(
-                "Drop a PGN or FEN file under 2 MB",
-            )
-            .title("Could not open that file"),
+        window.push_notice(
+            kchess_ui::notice::Notice::error("Drop a PGN or FEN file under 2 MB")
+                .title("Could not open that file"),
             cx,
         );
         return;

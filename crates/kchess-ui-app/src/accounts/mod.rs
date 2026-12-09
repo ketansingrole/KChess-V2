@@ -18,9 +18,9 @@ mod usage;
 pub use online::set_active_account;
 pub use picker::{account_choices, account_label, fill_account_select};
 
+use kchess_ui::notice::PushNotice as _;
 use std::collections::HashMap;
 
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Entity, Global, SharedString, Window};
 use kchess_contracts::types::{
     Account, AppData, ChesscomAccount, LoginCheck, ProfileArea, UsageReport,
@@ -121,7 +121,7 @@ pub fn handle(cx: &App) -> Entity<Accounts> {
 
 /// Notifications from code that has no window at hand.
 fn say(window: &mut Window, cx: &mut App, message: impl Into<SharedString>) {
-    window.push_notification(message.into(), cx);
+    window.push_notice(message.into(), cx);
 }
 
 impl Accounts {

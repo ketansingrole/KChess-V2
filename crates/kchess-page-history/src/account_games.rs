@@ -164,7 +164,7 @@ impl HistoryPage {
                     Ok(_) => {}
                     Err(cause) => {
                         let message = crate::loading::failure("history", &cause);
-                        window.push_notification(Notification::error(message), cx);
+                        window.push_notice(Notice::error(message), cx);
                     }
                 }
                 cx.notify();

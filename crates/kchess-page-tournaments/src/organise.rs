@@ -3,7 +3,6 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::select::{Select, SelectState};
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -11,6 +10,8 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, TeamIds, TournamentId, Username};
 use kchess_contracts::types::{Reply, TournamentDetail, TournamentStatus, TournamentSystem};
+use kchess_ui::notice::Notice;
+use kchess_ui::notice::PushNotice as _;
 
 use super::{Action, TournamentsPage};
 use kchess_ui::icon;
@@ -171,14 +172,13 @@ impl TournamentsPage {
             this.update_in(cx, |this, window, cx| {
                 this.saving_trf = false;
                 match saved {
-                    Some(Ok(path)) => window.push_notification(
+                    Some(Ok(path)) => window.push_notice(
                         kchess_ui_board::export::saved_notice("Saved the TRF", path),
                         cx,
                     ),
-                    Some(Err(cause)) => window.push_notification(
-                        Notification::error(cause).title("Could not save the TRF"),
-                        cx,
-                    ),
+                    Some(Err(cause)) => {
+                        window.push_notice(Notice::error(cause).title("Could not save the TRF"), cx)
+                    }
                     None => {}
                 }
                 cx.notify();

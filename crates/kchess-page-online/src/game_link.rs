@@ -2,11 +2,12 @@
 //! link as that colour. It takes the form's clock, variant and rating, and can be withdrawn.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, Username};
 use kchess_contracts::types::{ChallengeColor, GameLinks, OnlineOptions, Reply};
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui_app::loading::Loading;
 
 use super::OnlinePage;
@@ -150,7 +151,7 @@ impl OnlinePage {
                                         cx.write_to_clipboard(ClipboardItem::new_string(
                                             copied.clone(),
                                         ));
-                                        window.push_notification("Link copied", cx);
+                                        window.push_notice("Link copied", cx);
                                     }),
                             ),
                     );

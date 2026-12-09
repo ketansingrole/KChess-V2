@@ -3,21 +3,13 @@
 
 use super::*;
 
-/// A notification with one action (Undo, Open) that closes it when used.
 pub fn action_notification(
-    note: gpui_kit::component::notification::Notification,
+    note: crate::notice::Notice,
     id: &'static str,
     label: &'static str,
     run: impl Fn(&mut Window, &mut App) + 'static,
-) -> gpui_kit::component::notification::Notification {
-    let run = std::rc::Rc::new(run);
-    note.action(move |_, _, cx| {
-        let (run, note) = (run.clone(), cx.entity().downgrade());
-        Button::new(id).label(label).on_click(move |_, window, cx| {
-            run(window, cx);
-            note.update(cx, |note, cx| note.dismiss(window, cx)).ok();
-        })
-    })
+) -> crate::notice::Notice {
+    note.action(id, label, run)
 }
 
 /// "100,000".

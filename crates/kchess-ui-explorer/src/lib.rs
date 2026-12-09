@@ -21,6 +21,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::notice::PushNotice as _;
 
 // The app's services, the design system, the board and the layout, under the names this crate's
 // modules use.
@@ -43,15 +44,13 @@ use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{
-    Disableable as _, Selectable as _, Sizable as _, WindowExt as _, h_flex, v_flex,
-};
+use gpui_kit::component::{Disableable as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::{CoreError, ErrorKind, Level};
+use kchess_ui::notice::Notice;
 use shakmaty::Color;
 
 use crate::board::{BoardState, ChessBoard};
@@ -696,11 +695,9 @@ impl PositionExplorer {
                 let pgn = match outcome {
                     Ok(pgn) => pgn,
                     Err(cause) => {
-                        window.push_notification(
-                            Notification::error(kchess_ui_app::loading::failure(
-                                "explorer", &cause,
-                            ))
-                            .title("Could not open the game"),
+                        window.push_notice(
+                            Notice::error(kchess_ui_app::loading::failure("explorer", &cause))
+                                .title("Could not open the game"),
                             cx,
                         );
                         return;
@@ -749,8 +746,8 @@ impl PositionExplorer {
                     window,
                     cx,
                 ),
-                Err(cause) => window.push_notification(
-                    Notification::error(kchess_ui_app::loading::failure("explorer", &cause))
+                Err(cause) => window.push_notice(
+                    Notice::error(kchess_ui_app::loading::failure("explorer", &cause))
                         .title("Could not open the game"),
                     cx,
                 ),

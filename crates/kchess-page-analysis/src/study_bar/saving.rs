@@ -2,8 +2,9 @@
 //! place it came from; renaming, closing and deleting the study, and its game details.
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::*;
+use kchess_ui::notice::Notice;
+use kchess_ui::notice::PushNotice as _;
 
 use super::StudyBar;
 use super::details::GameDetails;
@@ -40,10 +41,8 @@ impl StudyBar {
                 Err(cause) => {
                     this.name
                         .update(cx, |input, cx| input.set_value(current, window, cx));
-                    window.push_notification(
-                        Notification::error(cause).title("Could not rename the study"),
-                        cx,
-                    );
+                    window
+                        .push_notice(Notice::error(cause).title("Could not rename the study"), cx);
                 }
             })
             .ok();
@@ -114,8 +113,8 @@ impl StudyBar {
                         cx.update(|window, cx| match saved {
                             Ok(_) => {
                                 window.close_dialog(cx);
-                                window.push_notification(
-                                    Notification::success(
+                                window.push_notice(
+                                    Notice::success(
                                         "Changes on the board are now saved to it automatically",
                                     )
                                     .title("Study saved"),
@@ -144,13 +143,13 @@ impl StudyBar {
                 cx.update(|window, cx| {
                     // The board now edits the copy; say so, since the original stops changing.
                     let note = match saved {
-                        Ok(_) => Notification::success(format!(
+                        Ok(_) => Notice::success(format!(
                             "Now editing “{copy}”. The original is unchanged."
                         ))
                         .title("Saved a copy"),
-                        Err(cause) => Notification::error(cause),
+                        Err(cause) => Notice::error(cause),
                     };
-                    window.push_notification(note, cx);
+                    window.push_notice(note, cx);
                 })
                 .ok();
             })
@@ -190,7 +189,7 @@ impl StudyBar {
                             result.removed
                         }
                         Err(cause) => {
-                            window.push_notification(Notification::error(cause), cx);
+                            window.push_notice(Notice::error(cause), cx);
                             return;
                         }
                     };
@@ -200,9 +199,9 @@ impl StudyBar {
                     let name = removed.name.clone();
                     let (library, analysis) = (library.clone(), analysis.clone());
                     let (id, chapter) = (id.clone(), chapter.clone());
-                    window.push_notification(
+                    window.push_notice(
                         crate::widgets::action_notification(
-                            Notification::new()
+                            Notice::new()
                                 .title(format!("Deleted “{name}”"))
                                 .message("The board keeps its moves"),
                             "undo-delete-study",
@@ -266,7 +265,7 @@ fn restore(
                         analysis.relink(id, chapter, navigation, cx)
                     });
                 }
-                Err(cause) => window.push_notification(Notification::error(cause), cx),
+                Err(cause) => window.push_notice(Notice::error(cause), cx),
             })
             .ok();
         })
@@ -309,12 +308,12 @@ pub fn save_game(
                                 analysis.saved_to_database(game, navigation, cx)
                             })
                             .ok();
-                        Notification::success(format!("Saved to {}", saved.database.name))
+                        Notice::success(format!("Saved to {}", saved.database.name))
                     }
-                    Err(cause) => Notification::error(crate::loading::failure("game-db", &cause))
+                    Err(cause) => Notice::error(crate::loading::failure("game-db", &cause))
                         .title("Could not save the game"),
                 };
-                window.push_notification(notification, cx);
+                window.push_notice(notification, cx);
             })
             .ok();
         })

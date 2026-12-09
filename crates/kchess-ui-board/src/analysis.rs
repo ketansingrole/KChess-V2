@@ -3,6 +3,7 @@
 //! asking first when that would replace unsaved analysis. Also what a page may ask of the board:
 //! what it shows, and to save the study it shows now.
 
+use kchess_ui::notice::PushNotice as _;
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
@@ -204,10 +205,9 @@ pub fn open_database_game(
     window: &mut Window,
     cx: &mut App,
 ) {
-    use gpui_kit::component::WindowExt as _;
-    use gpui_kit::component::notification::Notification;
     use kchess_contracts::calls;
     use kchess_contracts::check::{DatabaseId, GameDbGameId};
+    use kchess_ui::notice::Notice;
 
     use crate::game::played::DatabaseGame;
 
@@ -243,8 +243,8 @@ pub fn open_database_game(
                 window,
                 cx,
             ),
-            Err(cause) => window.push_notification(
-                Notification::error(kchess_ui_app::loading::failure("database", &cause))
+            Err(cause) => window.push_notice(
+                Notice::error(kchess_ui_app::loading::failure("database", &cause))
                     .title("Could not open the game"),
                 cx,
             ),

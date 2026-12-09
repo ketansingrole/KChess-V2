@@ -1,6 +1,7 @@
 //! Writing to a player: the message dialog.
 
 use super::*;
+use kchess_ui::notice::PushNotice as _;
 
 /// The message dialog: a private message from the active account.
 pub(crate) struct MessageDialog {
@@ -57,7 +58,7 @@ impl MessageDialog {
                 }
                 if let Ok(Reply::Done(_)) = answer {
                     window.close_dialog(cx);
-                    window.push_notification(format!("Message sent to {}", this.username), cx);
+                    window.push_notice(format!("Message sent to {}", this.username), cx);
                 }
                 cx.notify();
             })

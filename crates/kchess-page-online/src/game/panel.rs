@@ -137,6 +137,7 @@ impl OnlinePage {
                     connection(online, mine, &palette),
                     has_clock.then(|| {
                         widgets::clock(
+                            side,
                             online.clock_text(kchess_domain::color::name(side)).into(),
                             running,
                             &palette,
@@ -291,7 +292,7 @@ fn player_name(
             .child(name)
             .into_any_element()
     } else {
-        div().child(name).into_any_element()
+        widgets::spoken(name).into_any_element()
     }
 }
 

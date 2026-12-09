@@ -3,7 +3,22 @@
 //! app's own motion (the board's slides, the sidebar's easing). Read at start and again whenever
 //! a window becomes active, since changing it means leaving KChess for the system's settings.
 
+use std::time::Duration;
+
+use gpui_kit::component::animation::cubic_bezier;
 use gpui_kit::{App, Global};
+
+pub const SHORT: Duration = Duration::from_millis(150);
+pub const MEDIUM: Duration = Duration::from_millis(250);
+pub const LONG: Duration = Duration::from_millis(400);
+
+pub fn decelerate(t: f32) -> f32 {
+    cubic_bezier(0.05, 0.7, 0.1, 1.)(t)
+}
+
+pub fn standard(t: f32) -> f32 {
+    cubic_bezier(0.2, 0., 0., 1.)(t)
+}
 
 /// Set by the app itself: the end-to-end harness fixes `reduce_motion` and must not have the
 /// test machine's setting replace it.
@@ -149,6 +164,16 @@ fn kde_reduces(globals: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_curves_start_at_rest_and_end_there() {
+        for curve in [decelerate, standard] {
+            assert!(curve(0.).abs() < 1e-3);
+            assert!((curve(1.) - 1.).abs() < 1e-3);
+            assert!(curve(0.5) > 0.5, "both front-load their movement");
+        }
+        assert!(SHORT < MEDIUM && MEDIUM < LONG);
+    }
 
     #[test]
     fn gnome_animations_off_reduces_motion() {

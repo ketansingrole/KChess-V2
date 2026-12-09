@@ -1,7 +1,7 @@
 //! The window's frame: a sidebar that collapses
 //! to icons, a top bar, and the current page.
 
-use gpui_kit::component::animation::{EffectTransition, ease_out_cubic};
+use gpui_kit::component::animation::EffectTransition;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::sidebar::{SidebarItem, SidebarMenu, SidebarMenuItem};
 use gpui_kit::component::{
@@ -30,7 +30,7 @@ use sidebar::*;
 /// The sidebar's width while open.
 pub(crate) const SIDEBAR_WIDTH: Pixels = px(256.);
 /// How long the sidebar's width eases when it opens or closes.
-const SIDEBAR_EASE: Duration = Duration::from_millis(200);
+const SIDEBAR_EASE: Duration = kchess_ui::motion::MEDIUM;
 const SIDEBAR_RAIL: Pixels = px(64.);
 /// The sidebar's padding either side of its rows; on the right, less its 1px edge, which takes
 /// room from them, so the rail's rows stay centred on it.
@@ -488,7 +488,11 @@ impl Workspace {
                     .focus(window.is_window_active());
                 if window.is_window_active() {
                     crate::motion::refresh(cx);
+                    kchess_ui::contrast::refresh(cx);
                 }
+            }),
+            cx.observe_global_in::<kchess_ui::contrast::SystemContrast>(window, |_, window, cx| {
+                crate::theme::apply(window, cx);
             }),
             cx.subscribe_in(settings, window, |_, _, _: &SettingsChanged, window, cx| {
                 crate::theme::apply(window, cx);
@@ -885,6 +889,10 @@ impl Render for Workspace {
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .when(!zen, |shell| shell.child(self.sidebar_element(window, cx)))
+            .child(kchess_ui::widgets::live_region(
+                "notice-live",
+                kchess_ui::notice::spoken(cx),
+            ))
             .child(
                 v_flex()
                     .flex_1()
@@ -901,6 +909,11 @@ impl Render for Workspace {
                             // Measured every frame, shown page or not, so a page opens laid out
                             // for the area it opens in.
                             .child(kchess_ui_nav::play_layout::page_area_probe())
+                            .child(kchess_ui::widgets::unseen_heading(
+                                "page-title",
+                                self.shown_page().info().label,
+                                1,
+                            ))
                             .on_scroll(cx.listener(Self::scrolled))
                             // A PGN or FEN file dropped here opens: on the analysis board, or
                             // as a study when it holds several games.

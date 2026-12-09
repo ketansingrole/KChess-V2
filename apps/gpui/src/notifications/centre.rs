@@ -14,6 +14,7 @@ use kchess_contracts::types::{NotificationEntry, NotificationLink};
 use crate::assets::icon;
 use crate::pages::Page;
 use crate::theme::Palette;
+use crate::widgets::KeyboardFocus as _;
 
 pub(crate) use kchess_ui_app::notifications::{clear, handle, mark_read, record, unread};
 
@@ -279,9 +280,22 @@ fn row(
     let when = crate::widgets::time_ago(entry.at, now);
     let hovered = cx.theme().accent;
     let detail = detail(&entry.body, expired);
+    let name = [
+        (!entry.read).then_some("Unread"),
+        Some(entry.title.as_ref()),
+        (!detail.is_empty()).then_some(detail.as_ref()),
+        Some(when.as_str()),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(", ");
     h_flex()
         .id(SharedString::from(format!("notification-{}", entry.id)))
         .test_support()
+        .role(Role::Button)
+        .aria_label(name)
+        .keyboard_focus(palette.text)
         .group("notification")
         .items_start()
         .gap(px(10.))

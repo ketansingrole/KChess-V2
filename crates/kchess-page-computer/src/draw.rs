@@ -155,7 +155,7 @@ impl ComputerPage {
                 live && turn != user && untimed,
                 palette,
             ))
-            .child(self.opponent_name())
+            .child(widgets::spoken(self.opponent_name()))
             // Whether the moves still come from their games, or Stockfish took over.
             .children(self.out_of_their_games().map(|out| {
                 div()
@@ -320,7 +320,7 @@ impl ComputerPage {
             self.render_opponent_identity(turn, &fen, palette, cx),
             None,
             self.clock_text(!user).map(|text| {
-                widgets::clock(text, self.clock_lit(!user), palette).into_any_element()
+                widgets::clock(!user, text, self.clock_lit(!user), palette).into_any_element()
             }),
         );
         let entry = widgets::move_entry(&self.moves.input, interactive, palette);
@@ -350,7 +350,7 @@ impl ComputerPage {
                     live && turn == user && untimed,
                     palette,
                 ))
-                .child("You")
+                .child(widgets::spoken("You"))
                 .children(widgets::material(
                     &fen,
                     user == Color::White,
@@ -358,8 +358,9 @@ impl ComputerPage {
                     palette,
                 )),
             Some(widgets::move_row(entry, voice)),
-            self.clock_text(user)
-                .map(|text| widgets::clock(text, self.clock_lit(user), palette).into_any_element()),
+            self.clock_text(user).map(|text| {
+                widgets::clock(user, text, self.clock_lit(user), palette).into_any_element()
+            }),
         );
         // The lines stay with their sides when the board turns.
         let (top, bottom) = if self.flipped {

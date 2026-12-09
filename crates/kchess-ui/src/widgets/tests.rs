@@ -35,6 +35,17 @@ fn only_the_last_ten_seconds_are_low() {
     assert!(!super::low_time("2d 4h"));
 }
 
+#[test]
+fn a_clock_is_spoken_in_minutes_and_seconds() {
+    use super::spoken_time;
+    assert_eq!(spoken_time("4:12"), "4 minutes 12 seconds");
+    assert_eq!(spoken_time("1:00"), "1 minute");
+    assert_eq!(spoken_time("0:09.4"), "9.4 seconds");
+    assert_eq!(spoken_time("0:00.0"), "0 seconds");
+    assert_eq!(spoken_time("1:00:05"), "1 hour 5 seconds");
+    assert_eq!(spoken_time("2d 4h"), "2d 4h");
+}
+
 /// A list of one page shows that page alone, with no gaps.
 #[test]
 fn a_single_page_shows_only_itself() {
@@ -236,6 +247,14 @@ mod motion {
         assert_near(banner_top(entering, cx), rest, "arrived");
         cx.executor().advance_clock(BANNER_ENTER);
         assert_near(banner_top(entering, cx), rest, "stays");
+    }
+
+    #[gpui_kit::test]
+    fn with_motion_reduced_the_spinner_is_an_hourglass(cx: &mut TestAppContext) {
+        start(cx, true);
+        assert!(!cx.update(|cx| super::super::Busy::turns(cx)));
+        start(cx, false);
+        assert!(cx.update(|cx| super::super::Busy::turns(cx)));
     }
 
     /// With motion reduced, a result banner is at rest from its first frame.

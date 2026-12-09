@@ -752,7 +752,7 @@ impl WatchPage {
         let shown = self.live.clock(color, connected);
         match shown {
             Some((text, running)) => {
-                widgets::clock(text.into(), running, &palette).into_any_element()
+                widgets::clock(color, text.into(), running, &palette).into_any_element()
             }
             None => div().into_any_element(),
         }
@@ -1220,7 +1220,7 @@ fn player_name(index: usize, name: &str, shown: String, palette: &Palette) -> An
             .child(shown)
             .into_any_element()
     } else {
-        div().child(shown).into_any_element()
+        widgets::spoken_as(("watch-player-name", index), shown).into_any_element()
     }
 }
 
