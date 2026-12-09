@@ -879,6 +879,41 @@ fn working(cx: &App) -> bool {
     crate::accounts::handle(cx).read(cx).working() || crate::online::handle(cx).read(cx).busy
 }
 
+impl Workspace {
+    fn toggle_zen(
+        &mut self,
+        _: &crate::menu::ToggleZen,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.pages.zen_key(cx) && self.pages.page_focused(window, cx) {
+            crate::settings::change(cx, |settings| {
+                settings.frontend.zen_mode = !settings.frontend.zen_mode
+            });
+        } else {
+            cx.propagate();
+        }
+    }
+
+    fn flip_board(
+        &mut self,
+        _: &crate::menu::FlipBoard,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match self.pages.current_handle() {
+            Some(page)
+                if self.pages.page_focused(window, cx) && page.has_role(ActionRole::Flip, cx) =>
+            {
+                cx.defer_in(window, move |_, window, cx| {
+                    page.run_role(ActionRole::Flip, window, cx)
+                });
+            }
+            _ => cx.propagate(),
+        }
+    }
+}
+
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Zen mode on a game page leaves the board and its panel.
@@ -921,35 +956,9 @@ impl Render for Workspace {
                                 crate::links::open_dropped(paths, window, cx)
                             })
                             // Z on a page zen mode applies to, while no text field has the keys.
-                            .on_action(cx.listener(
-                                |this, _: &crate::menu::ToggleZen, window, cx| {
-                                    if this.pages.zen_key(cx) && this.pages.page_focused(window, cx)
-                                    {
-                                        crate::settings::change(cx, |settings| {
-                                            settings.frontend.zen_mode = !settings.frontend.zen_mode
-                                        });
-                                    } else {
-                                        cx.propagate();
-                                    }
-                                },
-                            ))
+                            .on_action(cx.listener(Self::toggle_zen))
                             // F turns the page's board, while no text field has the keys.
-                            .on_action(cx.listener(
-                                |this, _: &crate::menu::FlipBoard, window, cx| {
-                                    let page = this.pages.current_handle();
-                                    match page {
-                                        Some(page)
-                                            if this.pages.page_focused(window, cx)
-                                                && page.has_role(ActionRole::Flip, cx) =>
-                                        {
-                                            cx.defer_in(window, move |_, window, cx| {
-                                                page.run_role(ActionRole::Flip, window, cx)
-                                            });
-                                        }
-                                        _ => cx.propagate(),
-                                    }
-                                },
-                            ))
+                            .on_action(cx.listener(Self::flip_board))
                             // A mouse's back and forward buttons go as a swipe does.
                             .on_mouse_down(
                                 MouseButton::Navigate(NavigationDirection::Back),
