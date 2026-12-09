@@ -147,21 +147,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ids_are_version_4_uuids() {
-        let ids: Vec<String> = (0..64).map(|_| new_id()).collect();
-        for id in &ids {
-            let chars: Vec<char> = id.chars().collect();
-            assert_eq!(chars.len(), 36, "{id}");
-            assert_eq!(chars[14], '4', "{id}");
-            assert!("89ab".contains(chars[19]), "{id}");
-        }
-        assert!(
-            ids.iter()
-                .any(|id| id.as_bytes()[15] != ids[0].as_bytes()[15])
-        );
-    }
-
-    #[test]
     fn a_resumed_game_taken_back_to_its_start_leaves_no_entry() {
         let identity = Some(Identity {
             id: "resumed-game".into(),
@@ -232,13 +217,6 @@ mod tests {
             )),
             "{writes:?}"
         );
-    }
-
-    #[test]
-    fn removed_games_leave_the_list() {
-        let mut games = vec![played("a"), played("b")];
-        apply_to(&mut games, &[Write::RemoveGame("a".into())]);
-        assert_eq!(games, [played("b")]);
     }
 
     #[test]

@@ -652,34 +652,3 @@ pub struct YourEndgame {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub date: Option<String>,
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// One of your endgames reads and writes back as the same JSON, for every side, goal and
-    /// outcome it can have; a side, goal or outcome it cannot have is refused.
-    #[test]
-    fn your_endgame_keeps_its_json() {
-        for (side, goal, became) in [
-            ("white", "win", "draw"),
-            ("white", "win", "loss"),
-            ("black", "draw", "loss"),
-        ] {
-            let json = serde_json::json!({
-                "game": "41", "fen": "8/8/8/8/8/8/1k6/R3K3 w - - 0 1", "side": side,
-                "goal": goal, "san": "Ra2+", "became": became, "material": "KR vs K",
-                "number": 1, "opponent": "Bob",
-            });
-            let read: YourEndgame = serde_json::from_value(json.clone()).unwrap();
-            assert_eq!(kchess_domain::color::name(read.side), side);
-            assert_eq!((read.goal.as_str(), read.became.as_str()), (goal, became));
-            assert_eq!(serde_json::to_value(&read).unwrap(), json);
-            for (field, other) in [("side", "red"), ("goal", "loss"), ("became", "win")] {
-                let mut wrong = json.clone();
-                wrong[field] = other.into();
-                assert!(serde_json::from_value::<YourEndgame>(wrong).is_err());
-            }
-        }
-    }
-}

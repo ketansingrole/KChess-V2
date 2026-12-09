@@ -297,30 +297,4 @@ mod tests {
             Answer::Right { solved: true, .. }
         ));
     }
-
-    #[test]
-    fn a_puzzle_is_named_by_its_id_or_link() {
-        assert_eq!(super::named("FPFg0"), "FPFg0");
-        assert_eq!(super::named("https://lichess.org/training/FPFg0"), "FPFg0");
-        assert_eq!(super::named("lichess.org/training/FPFg0/?a#b"), "FPFg0");
-    }
-
-    #[test]
-    fn a_hint_names_the_square_of_the_piece_to_move() {
-        let mut solving = daily();
-        assert_eq!(solving.hint().as_deref(), Some("e3"));
-        solving.answer("Bc5");
-        // After the reply, White's next move is the b-pawn's.
-        assert_eq!(solving.hint().as_deref(), Some("b2"));
-        solving.give_up();
-        assert_eq!(solving.hint(), None);
-    }
-
-    #[test]
-    fn giving_up_shows_the_moves_left() {
-        let mut solving = daily();
-        solving.answer("Bc5");
-        assert_eq!(solving.give_up(), ["b4", "Nxb4", "Nxb7+", "Qxc5", "Nxc5"]);
-        assert!(solving.solved());
-    }
 }

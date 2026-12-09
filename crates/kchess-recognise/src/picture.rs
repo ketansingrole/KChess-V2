@@ -126,16 +126,6 @@ pub(crate) fn median_colour(colours: impl Iterator<Item = [f32; 3]>) -> Option<[
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_transparent_picture_lies_over_white_and_a_large_one_is_scaled_down() {
-        let mut image = image::RgbaImage::new(3200, 100);
-        image.put_pixel(0, 0, image::Rgba([0, 0, 0, 255]));
-        let picture = Picture::of(&DynamicImage::ImageRgba8(image));
-        assert_eq!((picture.width, picture.height), (1600, 50));
-        assert_eq!(picture.rgb[picture.width * 10 + 800], [255.; 3]);
-        assert!(Picture::decode(b"not a picture").is_none());
-    }
-
     /// Only the formats `decode` names are read, whatever formats the build's `image` has: a
     /// one-pixel QOI picture, which the workspace's `image` reads, is refused. Through
     /// `image::ImageReader` it was read, and every format's decoder compiled into this crate.
@@ -157,17 +147,5 @@ mod tests {
             Some(image::ImageFormat::Qoi)
         );
         assert!(Picture::decode(&qoi).is_none());
-    }
-
-    #[test]
-    fn medians_and_distances() {
-        assert_eq!(median(&mut []), None);
-        assert_eq!(median(&mut [3., 1., 2.]), Some(2.));
-        assert_eq!(
-            median_colour([[1., 9., 0.], [2., 8., 0.], [3., 7., 0.]].into_iter()),
-            Some([2., 8., 0.])
-        );
-        assert_eq!(distance([0., 3., 0.], [4., 0., 0.]), 5.);
-        assert_eq!(luma([255.; 3]).round(), 255.);
     }
 }

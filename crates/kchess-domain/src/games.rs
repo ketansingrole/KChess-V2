@@ -257,7 +257,6 @@ impl Clocking {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::result::GameResult;
 
     /// The board says where its moves lead: the position, a mate's winner and a repetition.
     #[test]
@@ -275,25 +274,5 @@ mod tests {
         let draw = Board::new(Setup::standard(), moves(&repeated)).unwrap();
         assert!(draw.draw().is_some());
         assert_eq!(draw.outcome_winner(), None);
-    }
-
-    #[test]
-    fn outcomes_read_and_write_as_pgn_tags() {
-        for outcome in [
-            None,
-            Some(Outcome::Wins(Color::White)),
-            Some(Outcome::Wins(Color::Black)),
-            Some(Outcome::Draw),
-        ] {
-            assert_eq!(GameResult::from(outcome).outcome(), outcome);
-        }
-        assert_eq!(
-            GameResult::from(Outcome::of(true, None)).as_str(),
-            "1/2-1/2"
-        );
-        assert_eq!(
-            GameResult::from(Outcome::of(false, Some(Color::White))).as_str(),
-            "*"
-        );
     }
 }

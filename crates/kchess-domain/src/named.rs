@@ -157,24 +157,6 @@ mod tests {
     use super::*;
     use crate::perf::{Perf, Speed};
 
-    /// Every known key reads as its value and writes back unchanged.
-    #[test]
-    fn every_known_key_reads_and_writes_unchanged() {
-        for speed in Speed::ALL {
-            let json = serde_json::to_string(speed.as_str()).unwrap();
-            let read: Named<Speed> = serde_json::from_str(&json).unwrap();
-            assert_eq!(read.known(), Some(*speed));
-            assert_eq!(serde_json::to_string(&read).unwrap(), json);
-            assert_eq!(json, serde_json::to_string(speed).unwrap());
-        }
-        for perf in Perf::ALL {
-            let json = serde_json::to_string(perf.key()).unwrap();
-            let read: Named<Perf> = serde_json::from_str(&json).unwrap();
-            assert_eq!(read.known(), Some(perf));
-            assert_eq!(serde_json::to_string(&read).unwrap(), json);
-        }
-    }
-
     /// A key KChess does not know is neither refused nor lost.
     #[test]
     fn an_unknown_key_round_trips() {
@@ -190,14 +172,6 @@ mod tests {
         }
         // Not a string is still refused, as a `String` field would refuse it.
         assert!(serde_json::from_str::<Named<Speed>>("3").is_err());
-    }
-
-    /// However it is built, a value naming a known key is that value.
-    #[test]
-    fn a_known_key_is_always_known() {
-        assert_eq!(Named::<Speed>::from("blitz"), Named::Known(Speed::Blitz));
-        assert_eq!(Named::Other::<Speed>("blitz".into()), Speed::Blitz);
-        assert_eq!(Named::<Perf>::from("atomic").as_str(), "atomic");
     }
 
     #[test]

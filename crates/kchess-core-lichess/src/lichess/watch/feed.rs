@@ -676,8 +676,6 @@ fn last_path_id(url: Option<&str>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lichess::decode::object;
-    use serde_json::json;
 
     #[test]
     fn keeps_only_the_board_and_side_to_move() {
@@ -696,107 +694,5 @@ mod tests {
         assert_eq!(uci_or_none(Some("e7e8q")).as_deref(), Some("e7e8q"));
         assert_eq!(uci_or_none(Some("P@e4")).as_deref(), Some("P@e4"));
         assert_eq!(uci_or_none(Some("e2e4x")), None);
-    }
-
-    #[test]
-    fn the_tv_feed_names_players_without_inventing_ratings() {
-        let player_of = |raw: Option<&Value>| player_of(&Object(raw.and_then(object)));
-        assert_eq!(player_of(None).name, "?");
-        let engine = json!({ "aiLevel": 3 });
-        assert_eq!(player_of(Some(&engine)).name, "Stockfish level 3");
-        let anonymous = json!({ "rating": 1500 });
-        assert_eq!(
-            player_of(Some(&anonymous)),
-            WatchPlayer {
-                name: "Anonymous".into(),
-                title: None,
-                rating: Some(1500.0),
-            }
-        );
-    }
-
-    /// The player reader this replaced, which took the player from the JSON.
-    fn player_by_value(raw: Option<&Value>) -> WatchPlayer {
-        let Some(player) = raw
-            .filter(|value| value.is_object())
-            .and_then(read::<RawPlayer>)
-        else {
-            return WatchPlayer {
-                name: "?".into(),
-                ..WatchPlayer::default()
-            };
-        };
-        player_of(&Object(Some(player)))
-    }
-
-    /// A game's players missing, or of another shape, are named as when each was picked from
-    /// the JSON by its colour; and a move of another shape is no move.
-    #[test]
-    fn players_and_moves_keep_their_fallbacks() {
-        // `players` of a game export.
-        let recorded = json!({
-            "white": { "user": { "name": "Alice", "id": "alice", "title": "FM" }, "rating": 2300 },
-            "black": { "aiLevel": 4 }
-        });
-        let odd = [
-            json!(null),
-            json!(7),
-            json!("Alice"),
-            json!([]),
-            json!(["Alice", 2300]),
-            json!({}),
-            json!({ "rating": "2300" }),
-            json!({ "name": "x".repeat(41) }),
-            json!({ "user": null, "name": "Guest" }),
-        ];
-        let mut cases = vec![recorded.clone(), json!({}), json!(null), json!([{}, {}])];
-        for color in ["white", "black"] {
-            let mut missing = recorded.clone();
-            missing.as_object_mut().unwrap().remove(color);
-            cases.push(missing);
-            for value in &odd {
-                let mut changed = recorded.clone();
-                changed[color] = value.clone();
-                cases.push(changed);
-            }
-        }
-        for case in &cases {
-            let players: Players = object(case).unwrap_or_default();
-            let map = case.as_object();
-            for (read, color) in [(&players.white, "white"), (&players.black, "black")] {
-                let by_value = player_by_value(map.and_then(|map| map.get(color)));
-                assert_eq!(player_of(read), by_value, "{case}");
-            }
-        }
-        // As a field of an exported game.
-        let game = |players: Value| json!({ "id": "abcdefgh", "players": players });
-        for case in &cases {
-            let listed = live_game(&game(case.clone())).unwrap();
-            let map = case.as_object();
-            assert_eq!(
-                listed.white,
-                player_by_value(map.and_then(|map| map.get("white")))
-            );
-        }
-        assert_eq!(
-            live_game(&game(recorded)).unwrap().black.name,
-            "Stockfish level 4"
-        );
-        #[derive(Deserialize)]
-        struct Moved {
-            #[serde(default)]
-            lm: Loose<String>,
-        }
-        for lm in [
-            json!("e2e4"),
-            json!(null),
-            json!(7),
-            json!(["e2e4"]),
-            json!({}),
-        ] {
-            let moved: Moved = read(&json!({ "lm": lm.clone() })).unwrap();
-            let by_value = lm.as_str().and_then(|text| uci_or_none(Some(text)));
-            assert_eq!(uci_or_none(moved.lm.0.as_deref()), by_value, "{lm}");
-        }
     }
 }

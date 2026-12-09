@@ -482,13 +482,6 @@ impl GameDbService {
         own::start(&self.inner, database, quiet);
     }
 
-    /// Every import from now on stays open, at its first report of games read, until it is
-    /// cancelled: a test acts while one runs however fast the import would be.
-    #[cfg(test)]
-    fn hold_imports(&self) {
-        self.inner.hold_imports.store(true, Ordering::SeqCst);
-    }
-
     /// What the keeper of "Your games" has done, as it does it.
     #[cfg(test)]
     fn own_report(&self) -> tokio::sync::watch::Receiver<own::Report> {

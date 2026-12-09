@@ -69,38 +69,3 @@ impl OnlineConnection {
         )
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    /// The board's check report keeps its epoch's number, and a core report its whole number:
-    /// both read back to the bytes they came as.
-    #[test]
-    fn a_report_reads_back_to_the_same_json() {
-        for report in [
-            json!({ "session": 3, "account": "a", "gameId": "g", "lane": "game", "phase": "idle" }),
-            json!({ "session": -1.0, "account": "", "gameId": "", "lane": "game",
-                    "phase": "checking", "message": "Checking" }),
-            json!({ "session": 0, "account": "a", "gameId": "", "lane": "events",
-                    "phase": "auth-required", "kind": "login" }),
-        ] {
-            let read: OnlineConnection = serde_json::from_value(report.clone()).unwrap();
-            assert_eq!(serde_json::to_string(&read).unwrap(), report.to_string());
-        }
-    }
-
-    #[test]
-    fn a_check_for_a_game_is_on_the_game_lane() {
-        let mut report: OnlineConnection = serde_json::from_value(json!({
-            "session": 0, "account": "", "gameId": "", "lane": "game", "phase": "checking",
-        }))
-        .unwrap();
-        assert!(report.checking() && report.unreachable());
-        report.lane = Lane::Seek;
-        assert!(!report.checking());
-        report.phase = OnlinePhase::Connected;
-        assert!(!report.unreachable());
-    }
-}

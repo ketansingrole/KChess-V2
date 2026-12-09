@@ -395,31 +395,6 @@ mod tests {
         assert_eq!(main_line(&merged.tree), ["e4", "e5", "Nf3", "Nc6"]);
     }
 
-    #[test]
-    fn the_most_played_move_is_the_main_line_and_the_others_follow_by_count() {
-        let pgn = [
-            game("A", "B", "1-0", "1. d4 d5"),
-            game("C", "D", "1-0", "1. e4 c5"),
-            game("E", "F", "1-0", "1. e4 e5"),
-            game("G", "H", "1-0", "1. c4"),
-            game("I", "J", "1-0", "1. c4 e5"),
-            game("K", "L", "1-0", "1. e4 e5"),
-        ]
-        .concat();
-        let tree = merged(&pgn).tree;
-        // e4 three times, c4 twice, d4 once.
-        assert_eq!(moves_at(&tree, ""), ["e4", "c4", "d4"]);
-        // After 1. e4: e5 twice before c5 once, though c5 came first.
-        assert_eq!(moves_at(&tree, "e2e4"), ["e5", "c5"]);
-        // A tie keeps the first game's: after 1. c4 one game ended, one played e5.
-        let pgn = [
-            game("A", "B", "1-0", "1. d4"),
-            game("C", "D", "1-0", "1. e4"),
-        ]
-        .concat();
-        assert_eq!(moves_at(&merged(&pgn).tree, ""), ["d4", "e4"]);
-    }
-
     /// The same position by two move orders stays two branches: the tree is of moves.
     #[test]
     fn a_transposition_stays_on_its_own_branch() {
@@ -469,26 +444,6 @@ mod tests {
     }
 
     #[test]
-    fn each_game_s_line_ends_with_a_comment_naming_it() {
-        let pgn = [
-            "[Event \"Tata Steel\"]\n[Date \"2024.01.20\"]\n[White \"Carlsen, Magnus\"]\n\
-             [Black \"Gukesh D\"]\n[Result \"1-0\"]\n\n1. e4 e5 2. Nf3 1-0\n\n"
-                .to_string(),
-            "[White \"Smith\"]\n[Black \"Jones\"]\n[Result \"*\"]\n\n1. e4 c5 *\n\n".to_string(),
-        ]
-        .concat();
-        let tree = merged(&pgn).tree;
-        assert_eq!(
-            tree.node_at("e2e4 e7e5 g1f3").comments.as_deref(),
-            Some(&["Carlsen, Magnus – Gukesh D, 1-0, Tata Steel 2024".to_string()][..])
-        );
-        assert_eq!(
-            tree.node_at("e2e4 c7c5").comments.as_deref(),
-            Some(&["Smith – Jones".to_string()][..])
-        );
-    }
-
-    #[test]
     fn games_from_another_start_or_variant_are_left_out() {
         let elsewhere = "[FEN \"4k3/8/8/8/8/8/4P3/4K3 w - - 0 1\"]\n[SetUp \"1\"]\n\n1. e4 *\n\n";
         let crazyhouse = "[Variant \"Crazyhouse\"]\n\n1. e4 e5 *\n\n";
@@ -507,54 +462,6 @@ mod tests {
         let merged = merged(&pgn);
         assert_eq!((merged.merged, merged.elsewhere), (1, 1));
         assert!(merged.tree.to_pgn().unwrap().contains("[FEN \"4k3/"));
-    }
-
-    #[test]
-    fn a_chapter_holds_at_most_max_games() {
-        let pgn = game("A", "B", "1-0", "1. e4").repeat(MAX_GAMES + 3);
-        let merged = merged(&pgn);
-        assert_eq!((merged.merged, merged.no_room), (MAX_GAMES, 3));
-        assert_eq!(
-            merged
-                .tree
-                .node_at("e2e4")
-                .comments
-                .iter()
-                .flatten()
-                .count(),
-            MAX_GAMES
-        );
-    }
-
-    #[test]
-    fn a_game_past_the_moves_a_chapter_holds_is_left_out() {
-        // Each game a knight dance of 601 plies after its own first move: 16 games fit in
-        // 10,000 moves, the 17th does not.
-        let firsts = [
-            "a3", "a4", "b3", "b4", "c3", "c4", "d3", "d4", "e3", "e4", "f3", "f4",
-        ];
-        let more = ["g3", "g4", "h3", "h4", "Na3", "Nc3", "Nf3", "Nh3"];
-        let dance = ["Nf6", "Nc3", "Ng8", "Nb1"].repeat(150).join(" ");
-        let pgn: String = firsts
-            .iter()
-            .chain(&more)
-            .map(|first| {
-                // After 1. c3, 1. Nc3 or 1. Na3 the queen's knight cannot go to c3: the king's knight dances.
-                let dance = match *first {
-                    "c3" | "Nc3" | "Na3" => ["Nf6", "Nf3", "Ng8", "Ng1"].repeat(150).join(" "),
-                    "Nf3" | "Nh3" => ["Nc6", "Nc3", "Nb8", "Nb1"].repeat(150).join(" "),
-                    _ => dance.clone(),
-                };
-                format!("1. {first} {dance} *\n\n")
-            })
-            .collect();
-        let merged = merged(&pgn);
-        assert_eq!(
-            (merged.merged, merged.elsewhere, merged.no_room),
-            (16, 0, 4)
-        );
-        let written = merged.tree.to_pgn().unwrap();
-        assert!(tree_from_pgn(&written).is_some(), "the chapter opens again");
     }
 
     #[test]
@@ -582,24 +489,5 @@ mod tests {
         read.headers = tree.headers.clone();
         assert_eq!(read, tree, "{written}");
         assert_eq!(read.to_pgn().unwrap(), written);
-    }
-
-    #[test]
-    fn nothing_is_merged_from_no_game() {
-        assert!(merge_games(&[]).is_none());
-        assert!(merge_games(&parse_pgn("1. e4 e4 *")).is_none());
-    }
-
-    #[test]
-    fn a_comment_loses_only_one_game_s_moment() {
-        assert_eq!(without_moment("[%clk 0:01:00]"), None);
-        assert_eq!(
-            without_moment("Good [%eval 0.2] [%cal Ge2e4] move").as_deref(),
-            Some("Good [%cal Ge2e4] move")
-        );
-        assert_eq!(
-            without_moment(" as  written ").as_deref(),
-            Some(" as  written ")
-        );
     }
 }

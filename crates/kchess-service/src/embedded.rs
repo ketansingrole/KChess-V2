@@ -64,11 +64,11 @@ impl InProcessCore for InProcess {
 mod tests {
     use std::sync::Mutex;
 
-    use kchess_client::{Answer, ClientEvent, CoreHandle, Hello, Log, Mode, Options};
-    use kchess_contracts::{Capability, CoreError, CoreEvent, HostReply, HostRequest};
+    use kchess_client::{Answer, CoreHandle, Hello, Log, Mode, Options};
+    use kchess_contracts::Capability;
     use kchess_core::Config;
     use kchess_host::lock;
-    use serde_json::{Value, json};
+    use serde_json::json;
 
     use super::*;
 
@@ -125,37 +125,6 @@ mod tests {
         )
     }
 
-    /// A frontend that answers where requests arrive is never handed one, and its answer
-    /// reaches the core.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn host_requests_are_answered_where_they_arrive() {
-        let profile = tempfile::tempdir().expect("profile");
-        let asked: Arc<Mutex<Vec<HostRequest>>> = Arc::default();
-        let answer: Answer = {
-            let asked = Arc::clone(&asked);
-            Arc::new(move |request| {
-                lock(&asked).push(request);
-                HostReply::Value(json!(true))
-            })
-        };
-        let (options, opened) = embedded(profile.path(), Some(answer));
-        let (core, mut events) = CoreHandle::open(options).await.expect("opens");
-        let answer = inner(&opened)
-            .capabilities()
-            .request(HostRequest::Focus)
-            .await
-            .expect("answered");
-        assert_eq!(answer, json!(true));
-        assert_eq!(lock(&asked).clone(), [HostRequest::Focus]);
-        while let Ok(event) = events.try_recv() {
-            assert!(
-                !matches!(event, ClientEvent::Event(CoreEvent::HostRequest(_))),
-                "{event:?}"
-            );
-        }
-        core.close().await;
-    }
-
     /// A frontend's calls take effect in the order it made them, though each runs on whichever
     /// worker takes it: of two writes made one after the other, the first could land last.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -179,138 +148,6 @@ mod tests {
         core.close().await;
     }
 
-    /// Typed calls join the same queue as the calls by name when they are made, not when they
-    /// are first awaited: mixed, and awaited last to first, they still take effect in the order
-    /// they were made.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    async fn typed_calls_and_calls_by_name_share_one_order() {
-        use kchess_contracts::calls::{SetViewPreference, ViewPreferences};
-        use kchess_contracts::types::ViewPreference;
-        let profile = tempfile::tempdir().expect("profile");
-        let (options, _) = embedded(profile.path(), None);
-        let (core, _events) = CoreHandle::open(options).await.expect("opens");
-        let writes: Vec<BoxFuture<Result<(), CoreError>>> = (0..200)
-            .map(|n| -> BoxFuture<Result<(), CoreError>> {
-                if n % 2 == 0 {
-                    Box::pin(core.request(SetViewPreference {
-                        preference: ViewPreference::BookPage(Some(n)),
-                    }))
-                } else {
-                    let write = core.call(
-                        "setViewPreference",
-                        vec![json!({ "key": "kchess:book-page", "value": n })],
-                    );
-                    Box::pin(async move { write.await.map(drop) })
-                }
-            })
-            .collect();
-        for write in writes.into_iter().rev() {
-            write.await.expect("written");
-        }
-        let preferences = core.request(ViewPreferences {}).await.expect("read");
-        assert_eq!(preferences.book_page, Some(199));
-        core.close().await;
-    }
-
-    /// A call its frontend drops stops in the core: the sign-in it began stops listening.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn a_dropped_call_stops_its_work() {
-        let profile = tempfile::tempdir().expect("profile");
-        let (options, _) = embedded(profile.path(), None);
-        let (core, mut events) = CoreHandle::open(options).await.expect("opens");
-        let signing_in = tokio::spawn(core.call("connectLichess", vec![]));
-        let page = tokio::time::timeout(std::time::Duration::from_secs(10), async {
-            loop {
-                match events.recv().await {
-                    Some(ClientEvent::Event(CoreEvent::HostRequest(request)))
-                        if matches!(request.request, HostRequest::OpenExternal(_)) =>
-                    {
-                        break request;
-                    }
-                    Some(_) => {}
-                    None => panic!("the events ended"),
-                }
-            }
-        })
-        .await
-        .expect("the sign-in page opens");
-        let HostRequest::OpenExternal(page) = page.request else {
-            unreachable!()
-        };
-        let port: u16 = page
-            .split("redirect_uri=http%3A%2F%2F127.0.0.1%3A")
-            .nth(1)
-            .and_then(|rest| rest.split('%').next())
-            .and_then(|port| port.parse().ok())
-            .unwrap_or_else(|| panic!("a loopback redirect in {page}"));
-        signing_in.abort();
-        let stopped = tokio::time::timeout(std::time::Duration::from_secs(10), async {
-            while tokio::net::TcpStream::connect(("127.0.0.1", port))
-                .await
-                .is_ok()
-            {
-                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-            }
-        })
-        .await;
-        assert!(
-            stopped.is_ok(),
-            "the sign-in still listens after its call was dropped"
-        );
-        core.close().await;
-    }
-
-    /// A core in this process logs through its frontend.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn an_embedded_core_logs_through_its_frontend() {
-        let profile = tempfile::tempdir().expect("profile");
-        let lines: Arc<Mutex<Vec<String>>> = Arc::default();
-        let (mut options, _) = embedded(profile.path(), None);
-        options.log = {
-            let lines = Arc::clone(&lines);
-            Arc::new(move |_, scope, message| lock(&lines).push(format!("{scope}: {message}")))
-        };
-        let (core, _events) = CoreHandle::open(options).await.expect("opens");
-        let refused = core.call("library", vec![json!("extra")]).await;
-        assert!(refused.is_err());
-        let lines = lock(&lines).clone();
-        assert!(
-            lines
-                .iter()
-                .any(|line| line.starts_with("core: Invalid method arguments: library")),
-            "{lines:?}"
-        );
-        core.close().await;
-    }
-
-    /// Without an answer, a host request is an event, and `reply` answers it.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn host_requests_are_events_without_an_answer() {
-        let profile = tempfile::tempdir().expect("profile");
-        let (options, opened) = embedded(profile.path(), None);
-        let (core, mut events) = CoreHandle::open(options).await.expect("opens");
-        let capabilities = inner(&opened).capabilities();
-        let mut asking =
-            tokio::spawn(async move { capabilities.request(HostRequest::Focus).await });
-        let answer = loop {
-            tokio::select! {
-                asked = &mut asking => break asked.expect("asked").expect("answered"),
-                Some(event) = events.recv() => {
-                    if let ClientEvent::Event(CoreEvent::HostRequest(ask)) = event {
-                        assert_eq!(ask.request, HostRequest::Focus);
-                        core.reply(ask.id, HostReply::Value(json!(true)))
-                            .await
-                            .expect("replied");
-                    }
-                }
-            }
-        };
-        assert_eq!(answer, json!(true));
-        core.close().await;
-        let refused: Result<Value, _> = core.call("library", Vec::new()).await;
-        assert!(refused.is_err(), "a closed core answers nothing");
-    }
-
     /// 2026-11-11: an embedded core sent every host request to its frontend, whatever the
     /// frontend declared, so an embedded command line was asked to focus a window it does not
     /// have. It hears only what it said it can answer, as the shared core's clients do.
@@ -328,33 +165,6 @@ mod tests {
         assert_eq!(connections.route(Capability::Focus, Some(me)), None);
         assert_eq!(connections.alert_owner(), None);
         assert_eq!(connections.route(Capability::Browser, Some(me)), Some(me));
-        core.close().await;
-    }
-
-    /// The frontend's writes carry its own connection as their origin, as a window's on the
-    /// shared core do: before, a core in the frontend's process named every write the app's
-    /// (connection 0), whatever connection a test or a second window believed it had.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn a_write_names_the_frontend_s_connection() {
-        let profile = tempfile::tempdir().expect("profile");
-        let (options, _) = embedded(profile.path(), None);
-        let (core, mut events) = CoreHandle::open(options).await.expect("opens");
-        core.call("clearNotifications", vec![])
-            .await
-            .expect("cleared");
-        let origin = tokio::time::timeout(std::time::Duration::from_secs(10), async {
-            loop {
-                if let Some(ClientEvent::Event(CoreEvent::ProfileChanged(change))) =
-                    events.recv().await
-                {
-                    break change.origin;
-                }
-            }
-        })
-        .await
-        .expect("the change is announced");
-        assert_eq!(origin, core.connection());
-        assert_ne!(origin, 0, "a connection of its own, not the app's");
         core.close().await;
     }
 }

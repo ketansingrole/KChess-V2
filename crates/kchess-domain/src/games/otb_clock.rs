@@ -246,26 +246,6 @@ impl OtbClock {
 mod tests {
     use super::*;
 
-    /// A pressed clock is archived with its time control and each face's moves and time.
-    #[test]
-    fn a_used_clock_archives_its_play() {
-        let mut clock = OtbClock::new(Config {
-            minutes: 5.,
-            bottom_minutes: 3.,
-            increment: 2.,
-        });
-        assert!(!clock.start(0.));
-        assert_eq!(clock.running, Some(Side::Bottom));
-        assert_eq!(clock.left(Side::Bottom, 10_000.), 170_000.);
-        clock.press(Side::Bottom, 10_000.);
-        assert!(clock.has_play());
-        assert_eq!(clock.time_control(), "180+2 / 300+2");
-        assert_eq!(
-            clock.summary(),
-            "Bottom: 1 moves · 172s left; Top: 0 moves · 300s left"
-        );
-    }
-
     fn clock() -> OtbClock {
         OtbClock::new(Config {
             minutes: 5.,

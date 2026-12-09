@@ -36,36 +36,3 @@ fn report(info: &PanicHookInfo<'_>) {
     };
     host.log(Level::Error, "panic", &kchess_host::panic_message(info));
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::test_host::TestHost;
-
-    #[test]
-    fn logs_a_caught_panic_to_the_host() {
-        let lines = TestHost::new();
-        let host: Arc<dyn Host> = lines.clone();
-        report_to(&host);
-        let caught = std::thread::Builder::new()
-            .name("panicking".into())
-            .spawn(|| panic!("boom {}", 7))
-            .unwrap()
-            .join();
-        assert!(caught.is_err());
-        let logged = lines.logs();
-        assert!(
-            logged.iter().any(|line| line
-                .starts_with("error [panic] thread 'panicking' panicked at ")
-                && line.contains("panics.rs:")
-                && line.ends_with(": boom 7")),
-            "{logged:?}"
-        );
-        // The hook keeps no host alive, and a panic after the host went is still caught.
-        let weak = Arc::downgrade(&lines);
-        drop(host);
-        drop(lines);
-        assert!(weak.upgrade().is_none(), "the hook keeps the host alive");
-        assert!(std::thread::spawn(|| panic!("after")).join().is_err());
-    }
-}

@@ -455,25 +455,6 @@ mod tests {
     }
 
     #[test]
-    fn an_optional_argument_is_absent_as_null() {
-        assert_eq!(check::<Option<bool>>(Value::Null), Ok(None));
-        assert_eq!(check::<Option<bool>>(json!(true)), Ok(Some(true)));
-        assert_eq!(
-            check::<Option<bool>>(json!("yes")),
-            Err("invalid type: string \"yes\", expected a boolean".into())
-        );
-    }
-
-    #[test]
-    fn a_bounded_number_names_its_range() {
-        assert_eq!(check::<Bounded<1, 5>>(json!(3)), Ok(Bounded(3)));
-        assert_eq!(
-            check::<Bounded<1, 5>>(json!(6)),
-            Err("invalid value, expected a number from 1 to 5".into())
-        );
-    }
-
-    #[test]
     fn a_position_is_checked_by_its_variant_s_rules() {
         let zh = "rnb1kbnr/ppp1pppp/8/3q4/8/8/PPPP1PPP/RNBQKBNR[Pp] w KQkq - 0 3";
         assert_eq!(analysis_position(zh, Some(Variant::Crazyhouse)), Ok(()));

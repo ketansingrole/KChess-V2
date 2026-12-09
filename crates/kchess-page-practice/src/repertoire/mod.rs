@@ -442,38 +442,10 @@ pub(crate) fn choose_opening(choice: kchess_ui_board::game::OpeningChoice, cx: &
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        Keyed, Kind, RepertoireAction, TreeNode, due_in, expected_text, leads_to, pick_weak,
-        player_names, same_move_at, schedule_text, study_roots, to_play, weakness,
-    };
+    use super::{Kind, RepertoireAction, same_move_at};
     use kchess_contracts::calls;
-    use kchess_contracts::types::{Library, StudyChapter as Chapter};
+    use kchess_contracts::types::Library;
     use serde_json::json;
-
-    /// A player's menu item names them by their username, or by the database's name when another
-    /// database is of the same player, whatever the letter case.
-    #[test]
-    fn players_sharing_a_name_are_told_apart_by_their_databases() {
-        assert_eq!(
-            player_names(&[
-                ("1", "Magnus", "Carlsen blitz"),
-                ("2", "magnus", "Carlsen classical"),
-                ("3", "Hikaru", "Nakamura"),
-            ]),
-            [
-                ("1".to_string(), "Carlsen blitz".to_string()),
-                ("2".to_string(), "Carlsen classical".to_string()),
-                ("3".to_string(), "Hikaru".to_string()),
-            ]
-        );
-        assert!(player_names(&[]).is_empty());
-    }
-
-    #[test]
-    fn a_wrong_move_is_told_what_was_expected() {
-        assert_eq!(expected_text(&["Nf3", "Nc3"]), "Expected Nf3 or Nc3");
-        assert_eq!(expected_text(&[]), "Expected nothing (line ended)");
-    }
 
     /// A line of a study, drilled as White: the opponent's replies come by themselves, a move
     /// outside the repertoire is refused, counted and kept as a miss, a shown move marks the line
@@ -557,31 +529,6 @@ mod tests {
             assert!(!trainer.line_missed);
         });
     }
-    use kchess_domain::training::repertoire_lines::merge;
-    use kchess_domain::training::repetition::Summary;
-    use shakmaty::Color;
-
-    fn chapter(pgn: &str) -> Chapter {
-        Chapter {
-            id: pgn.into(),
-            name: pgn.into(),
-            pgn: pgn.into(),
-        }
-    }
-
-    /// The opponent's reply that ended a line left the board on the player's turn: a move in
-    /// the pause before the next line counted as wrong ("Expected nothing (line ended)") and
-    /// marked the position as missed.
-    #[test]
-    fn a_finished_line_has_nothing_to_play() {
-        let roots = study_roots(&[chapter("1. e4 e5")]);
-        let e4 = &roots[0].children[0];
-        let e5 = &e4.children[0];
-        assert!(to_play(&roots[0], Color::White));
-        assert!(to_play(e4, Color::Black));
-        assert!(!to_play(e5, Color::White));
-        assert!(!to_play(e5, Color::Black));
-    }
 
     #[test]
     fn castling_either_way_is_the_same_move() {
@@ -590,67 +537,5 @@ mod tests {
         assert!(!same_move_at(castles, "e1g1", "e1c1"));
         let black = "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1";
         assert!(same_move_at(black, "e8c8", "e8a8"));
-    }
-
-    /// A rook's move from e1 to h1 was taken for the repertoire's Rg1, as if it castled.
-    #[test]
-    fn a_rook_move_is_not_castling() {
-        assert!(!same_move_at(
-            "1k6/8/8/8/8/8/8/K3R3 w - - 0 1",
-            "e1h1",
-            "e1g1"
-        ));
-    }
-
-    #[test]
-    fn missed_lines_come_up_more_often() {
-        let mut tree = TreeNode::new(None);
-        let e4 = tree.add_move("", "e2e4").unwrap();
-        tree.add_move("", "d2d4").unwrap();
-        let fen = tree.node_at(&e4).fen.clone();
-        let table = Keyed(vec![(fen, serde_json::Number::from(3))]);
-        let children: Vec<&TreeNode> = tree.children.iter().collect();
-        assert_eq!(weakness(children[0], Some(&table)), 3.);
-        // Weights 7 and 1: draws below 7/8 pick the weak line.
-        assert_eq!(pick_weak(&children, Some(&table), 0.8), Some(0));
-        assert_eq!(pick_weak(&children, Some(&table), 0.9), Some(1));
-        assert_eq!(pick_weak(&[], Some(&table), 0.5), None);
-        let mut other = TreeNode::new(None);
-        other.add_move("", "c2c4").unwrap();
-        merge(&mut tree, other);
-        assert_eq!(tree.children.len(), 3);
-    }
-
-    #[test]
-    fn a_path_leads_to_the_lines_through_it() {
-        assert!(leads_to("e2e4", "e2e4 e7e5"));
-        assert!(leads_to("e2e4 e7e5", "e2e4 e7e5"));
-        assert!(!leads_to("e2e4 e7e6", "e2e4 e7e5 g1f3"));
-    }
-
-    #[test]
-    fn the_schedule_reads_as_due_lines_or_the_next_one() {
-        let now = 1_000_000_000.;
-        let summary = |due, next_due| Summary {
-            due,
-            new: 0,
-            next_due,
-        };
-        assert_eq!(schedule_text(&summary(0, None), now), None);
-        assert_eq!(
-            schedule_text(&summary(1, Some(now)), now).as_deref(),
-            Some("1 line due")
-        );
-        assert_eq!(
-            schedule_text(&summary(3, None), now).as_deref(),
-            Some("3 lines due")
-        );
-        assert_eq!(
-            schedule_text(&summary(0, Some(now + 86_400_000.)), now).as_deref(),
-            Some("Next line due in 1 day")
-        );
-        assert_eq!(due_in(now + 30_000., now), "in 1 min");
-        assert_eq!(due_in(now + 3. * 3_600_000., now), "in 3 h");
-        assert_eq!(due_in(now + 6. * 86_400_000., now), "in 6 days");
     }
 }

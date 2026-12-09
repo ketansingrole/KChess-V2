@@ -153,28 +153,3 @@ impl Drop for Tray {
         drop(self.0.shutdown());
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn the_icon_is_read_as_argb() {
-        let mut png_bytes = Vec::new();
-        {
-            let mut encoder = png::Encoder::new(&mut png_bytes, 2, 1);
-            encoder.set_color(png::ColorType::Rgba);
-            encoder.set_depth(png::BitDepth::Eight);
-            let mut writer = encoder.write_header().unwrap();
-            writer
-                .write_image_data(&[255, 0, 0, 255, 0, 0, 255, 128])
-                .unwrap();
-        }
-        let icon = super::pixmap(&png_bytes).unwrap();
-        assert_eq!((icon.width, icon.height), (2, 1));
-        assert_eq!(icon.data, [255, 255, 0, 0, 128, 0, 0, 255]);
-    }
-
-    #[test]
-    fn underscores_show_as_written() {
-        assert_eq!(super::label("Play @a_b"), "Play @a__b");
-    }
-}

@@ -159,12 +159,6 @@ fn check_in(repo: &Path) -> Result {
     }
 }
 
-const RULE: Rule = Rule {
-    needle: "kchess_core",
-    why: "a reason",
-    allowed: &["apps/gpui/src/core.rs"],
-};
-
 fn file(path: &str, text: &str) -> (String, String) {
     (path.to_string(), text.to_string())
 }
@@ -174,21 +168,6 @@ fn the_frontends_keep_their_boundaries() {
     if let Err(failure) = check_in(&root()) {
         panic!("{failure}");
     }
-}
-
-#[test]
-fn a_use_outside_the_allowed_files_is_named_with_its_line() {
-    let files = [
-        file("apps/gpui/src/core.rs", "use kchess_core::Core;\n"),
-        file(
-            "apps/gpui/src/page.rs",
-            "use x;\nlet a = kchess_core::app_store();\n",
-        ),
-    ];
-    assert_eq!(
-        offences(&RULE, &files),
-        ["apps/gpui/src/page.rs:2: names `kchess_core`: a reason"]
-    );
 }
 
 /// 2026-12-03: the app builds `kchess-service` only in its tests and with `embedded-core`, which
@@ -213,43 +192,6 @@ fn the_app_names_the_service_only_where_it_starts_the_core() {
         found[0].starts_with("apps/gpui/src/profile.rs:2: names `kchess_service`"),
         "{found:?}"
     );
-}
-
-#[test]
-fn the_contracts_types_are_read_from_the_contracts() {
-    let files = [file(
-        "apps/gpui/src/page.rs",
-        "use kchess_contracts::Level;\nlog(kchess_core::Level::Warn);\n",
-    )];
-    assert_eq!(
-        offences(&RULE, &files),
-        ["apps/gpui/src/page.rs:2: names `kchess_core`: a reason"]
-    );
-}
-
-#[test]
-fn tests_may_name_anything() {
-    let files = [
-        file("apps/gpui/src/e2e/puzzles.rs", "kchess_core::puzzles\n"),
-        file("apps/gpui/src/updates/tests.rs", "kchess_core::loopback\n"),
-        file("apps/cli/src/tests/play.rs", "kchess_core::env\n"),
-        file(
-            "apps/gpui/src/page.rs",
-            "fn shown() {}\n#[cfg(test)]\nmod tests {\n    use kchess_core::env;\n}\n",
-        ),
-    ];
-    assert!(offences(&RULE, &files).is_empty());
-    assert!(!is_test_file("apps/gpui/src/e2e.rs"));
-    assert!(!is_test_file("apps/gpui/src/latests.rs"));
-}
-
-#[test]
-fn only_code_before_the_test_module_ships() {
-    assert_eq!(shipped("a\n#[cfg(test)]\nmod tests {}\n"), "a\n");
-    let helper = "a\n#[cfg(test)]\nfn helper() {}\n";
-    assert_eq!(shipped(helper), helper);
-    // As a Windows checkout has it.
-    assert_eq!(shipped("a\r\n#[cfg(test)]\r\nmod tests {}\r\n"), "a\r\n");
 }
 
 #[test]

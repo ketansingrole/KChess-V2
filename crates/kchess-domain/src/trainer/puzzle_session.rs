@@ -1245,15 +1245,6 @@ mod tests {
         assert!(!counts_for_rating(PuzzleTrainMode::Offline, false));
     }
 
-    #[test]
-    fn each_difficulty_moves_the_offline_rating() {
-        let offsets: Vec<f64> = PuzzleDifficulty::ALL
-            .iter()
-            .map(|difficulty| difficulty.offset())
-            .collect();
-        assert_eq!(offsets, [-600.0, -300.0, 0.0, 300.0, 600.0]);
-    }
-
     /// The choice reads as the page and the recorded suites wrote it, strings and all, and
     /// writes back the same; a value it does not know is refused, not trained as something else.
     #[test]

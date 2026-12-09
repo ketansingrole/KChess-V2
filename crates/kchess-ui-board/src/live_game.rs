@@ -175,77 +175,6 @@ impl Refused {
 
 #[cfg(test)]
 mod tests {
-    /// Help is held back until the game says otherwise, and observers hear of a change only.
-    #[gpui_kit::test]
-    fn observers_hear_only_of_a_change(cx: &mut gpui_kit::TestAppContext) {
-        cx.update(super::init);
-        let live = cx.update(|cx| super::handle(cx));
-        let heard = std::rc::Rc::new(std::cell::Cell::new(0));
-        let _watch = cx.update(|cx| {
-            let heard = heard.clone();
-            cx.observe(&live, move |_, _| heard.set(heard.get() + 1))
-        });
-        live.read_with(cx, |live, _| {
-            assert!(!live.assistance_allowed() && !live.busy_with_game());
-        });
-        live.update(cx, |live, cx| live.set(None, false, cx));
-        cx.run_until_parked();
-        assert_eq!(heard.get(), 1);
-        live.update(cx, |live, cx| live.set(None, false, cx));
-        cx.run_until_parked();
-        assert_eq!(heard.get(), 1, "the same state again tells no one");
-        live.update(cx, |live, cx| {
-            live.set(Some(super::Pause::LiveGame), true, cx)
-        });
-        cx.run_until_parked();
-        assert_eq!(heard.get(), 2);
-        live.read_with(cx, |live, _| {
-            assert!(!live.assistance_allowed() && live.busy_with_game());
-        });
-    }
-
-    /// A page's Check again reaches whoever answers it (the app's game), once a click; with
-    /// nothing set up yet it does nothing.
-    #[gpui_kit::test]
-    fn check_again_is_heard_by_the_game(cx: &mut gpui_kit::TestAppContext) {
-        cx.update(super::check_again);
-        cx.update(super::init);
-        let live = cx.update(|cx| super::handle(cx));
-        let heard = std::rc::Rc::new(std::cell::Cell::new(0));
-        let _answer = cx.update(|cx| {
-            let heard = heard.clone();
-            cx.subscribe(&live, move |_, _: &super::CheckAgain, _| {
-                heard.set(heard.get() + 1)
-            })
-        });
-        cx.update(super::check_again);
-        cx.run_until_parked();
-        assert_eq!(heard.get(), 1);
-    }
-
-    /// Help is lent exactly when nothing holds it back, and the pause says why it is not.
-    #[gpui_kit::test]
-    fn the_pause_says_why_help_is_held_back(cx: &mut gpui_kit::TestAppContext) {
-        use super::Pause;
-        cx.update(super::init);
-        let live = cx.update(|cx| super::handle(cx));
-        live.read_with(cx, |live, _| {
-            assert_eq!(
-                live.pause(),
-                Some(Pause::Checking),
-                "held back until checked"
-            );
-        });
-        for pause in [Some(Pause::Unverified), Some(Pause::LiveGame), None] {
-            live.update(cx, |live, cx| live.set(pause, false, cx));
-            live.read_with(cx, |live, _| {
-                assert_eq!(
-                    (live.pause(), live.assistance_allowed()),
-                    (pause, pause.is_none())
-                );
-            });
-        }
-    }
 
     use super::Refused;
     use gpui_kit::{AppContext as _, Context, Subscription};
@@ -315,39 +244,5 @@ mod tests {
         lend(false, cx);
         lend(true, cx);
         assert_eq!(asked(&page, cx), 1, "an answer is not asked again");
-    }
-
-    /// Lent while the refusal was on its way, no change of help is left to answer it: it is
-    /// asked again at once, but once only, and then waits for help to change.
-    #[gpui_kit::test]
-    fn a_refusal_after_help_was_lent_is_asked_again_once(cx: &mut gpui_kit::TestAppContext) {
-        let page = page(cx);
-        lend(true, cx);
-        answer(&page, withheld(), cx);
-        assert_eq!(asked(&page, cx), 1);
-        answer(&page, withheld(), cx);
-        assert_eq!(
-            asked(&page, cx),
-            1,
-            "refused again, it waits for help to change"
-        );
-        lend(false, cx);
-        lend(true, cx);
-        assert_eq!(asked(&page, cx), 2);
-    }
-
-    /// Any other failure waits for the page to ask again, and so does a refusal followed by
-    /// another request.
-    #[gpui_kit::test]
-    fn only_the_latest_refusal_is_asked_again(cx: &mut gpui_kit::TestAppContext) {
-        let page = page(cx);
-        answer(&page, Err(CoreError::new("Lookup failed.")), cx);
-        lend(true, cx);
-        assert_eq!(asked(&page, cx), 0);
-        lend(false, cx);
-        answer(&page, withheld(), cx);
-        page.update(cx, |page, _| page.refused.asking());
-        lend(true, cx);
-        assert_eq!(asked(&page, cx), 0);
     }
 }

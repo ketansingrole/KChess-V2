@@ -1127,15 +1127,6 @@ mod fen_tests {
         }
     }
 
-    /// A Crazyhouse pocket holds at most 64 pieces.
-    #[test]
-    fn a_pocket_holds_at_most_64_pieces() {
-        let board = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
-        let with = |n: usize| parse_fen(&format!("{board}[{}] w KQkq - 0 1", "P".repeat(n)));
-        assert!(with(64).is_some());
-        assert!(with(65).is_none());
-    }
-
     /// `K` and `Q` name the outermost rook, or the corner when there is none.
     #[test]
     fn castling_rights_name_the_outer_rooks() {

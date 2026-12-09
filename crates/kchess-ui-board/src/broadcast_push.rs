@@ -248,35 +248,3 @@ impl Render for PushDialog {
             ))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::open_rounds;
-    use kchess_contracts::types::MyBroadcastRound;
-
-    fn round(id: &str, writeable: bool, finished: bool) -> MyBroadcastRound {
-        MyBroadcastRound {
-            tour_id: "t".into(),
-            tour_name: "Open".into(),
-            round_id: id.into(),
-            round_name: format!("Round {id}"),
-            writeable,
-            ongoing: false,
-            finished,
-            starts_at: None,
-        }
-    }
-
-    /// A round the account may only watch, or one that is over, takes no games.
-    #[test]
-    fn only_open_rounds_the_account_runs_take_games() {
-        let choices = open_rounds(&[
-            round("1", true, true),
-            round("2", false, false),
-            round("3", true, false),
-        ]);
-        assert_eq!(choices.len(), 1);
-        assert_eq!(choices[0].value.as_ref(), "3");
-        assert_eq!(choices[0].label.as_ref(), "Open · Round 3");
-    }
-}

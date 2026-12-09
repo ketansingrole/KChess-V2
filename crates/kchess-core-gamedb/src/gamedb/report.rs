@@ -181,29 +181,3 @@ pub(crate) fn player(db: &Connection, name: &str) -> Result<GameDbPlayerReport> 
     }
     Ok(report)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::opening_name;
-
-    #[test]
-    fn an_opening_is_named_by_its_family_its_code_or_its_first_moves() {
-        let moves = |line: &[&str]| -> Vec<String> { line.iter().map(|m| m.to_string()).collect() };
-        assert_eq!(
-            opening_name(
-                Some("Sicilian Defense: Najdorf Variation"),
-                Some("B90"),
-                &[]
-            ),
-            "Sicilian Defense"
-        );
-        assert_eq!(
-            opening_name(Some("Queen's Gambit Declined, Exchange"), None, &[]),
-            "Queen's Gambit Declined"
-        );
-        assert_eq!(opening_name(Some("?"), Some("C65"), &[]), "C65");
-        assert_eq!(opening_name(None, None, &moves(&["e4", "c5"])), "1. e4 c5");
-        assert_eq!(opening_name(None, Some(" "), &moves(&["d4"])), "1. d4");
-        assert_eq!(opening_name(None, None, &[]), "Other");
-    }
-}

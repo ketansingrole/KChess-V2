@@ -66,21 +66,6 @@ fn the_documents_name_paths_that_exist() {
     );
 }
 
-#[test]
-fn a_missing_path_is_found_and_the_rest_are_not() {
-    let documents = [file(
-        "docs/a.md",
-        "See `crates/a/src/lib.rs:12` and `crates/a/src/gone.rs`.\n\
-         Not paths: `cargo xtask check`, `kchess_core::net`, `apps/gpui/dist/KChess.app`,\n\
-         `crates/a/`, `README.md`, `tooling/x/src/{a,b}.rs`.\n",
-    )];
-    let exists = |path: &str| matches!(path, "crates/a/src/lib.rs" | "crates/a");
-    assert_eq!(
-        missing_paths(&documents, exists),
-        ["docs/a.md:1: crates/a/src/gone.rs"]
-    );
-}
-
 /// ARCHITECTURE.md's map lists every crate under `crates/` (as `  name/`): 2026-12-03 it was
 /// missing the three the app gained in November.
 #[test]

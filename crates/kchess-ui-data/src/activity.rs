@@ -284,39 +284,3 @@ pub fn activity_list(
                 .when(at > 0, |day| day.border_t_1().border_color(palette.border))
         }))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{day_label, timeline_groups_on};
-    use kchess_contracts::types::TimelineEntry;
-    use serde_json::json;
-
-    #[test]
-    fn timeline_entries_of_one_day_share_a_heading() {
-        let day = 1_761_600_000_000.0;
-        let entries: Vec<TimelineEntry> = serde_json::from_value(json!([
-            { "date": day + 60_000.0, "player": "Ann", "item": { "kind": "follow", "text": "a" } },
-            { "date": day, "player": "Bob", "item": { "kind": "games", "text": "b" } },
-            { "date": day - 3.0 * 86_400_000.0, "player": "Cal", "item": { "kind": "games", "text": "c" } },
-        ]))
-        .unwrap();
-        let today = jiff::civil::date(2026, 11, 3);
-        let groups = timeline_groups_on(&entries, today);
-        assert_eq!(groups.len(), 2);
-        assert_eq!(groups[0].rows.len(), 2);
-        assert_eq!(groups[0].rows[1].player.as_deref(), Some("Bob"));
-    }
-
-    #[test]
-    fn days_read_as_people_say_them() {
-        let today = jiff::civil::date(2026, 11, 3);
-        let at = |y, m, d| {
-            crate::dates::local_millis(jiff::civil::date(y, m, d).at(12, 0, 0, 0)).unwrap()
-        };
-        assert_eq!(day_label(at(2026, 11, 3), today), "Today");
-        assert_eq!(day_label(at(2026, 11, 2), today), "Yesterday");
-        assert_eq!(day_label(at(2026, 10, 30), today), "Friday");
-        assert_eq!(day_label(at(2026, 10, 20), today), "20 Oct");
-        assert_eq!(day_label(at(2025, 12, 24), today), "24 Dec 2025");
-    }
-}

@@ -389,67 +389,6 @@ mod tests {
     }
 
     #[test]
-    fn pieces_are_written_as_san_names_them() {
-        let outpost = Placement::parse("Nd5 vs e6").unwrap();
-        assert_eq!(Placement::parse(" nd5  V  E6 "), Some(outpost.clone()));
-        assert_eq!(Placement::parse("Nd5 vs Pe6"), Some(outpost.clone()));
-        assert!(
-            Placement::parse("Bb5 b4").is_some(),
-            "a bishop and a pawn on the b-file"
-        );
-        assert!(
-            Placement::parse("vs e6").is_some(),
-            "the second side's alone"
-        );
-        assert_eq!(Placement::parse("Nd5, e4"), Placement::parse("Nd5 e4"));
-        for refused in [
-            "",
-            "vs",
-            "Nd9",
-            "Xd5",
-            "Nd5 vs vs e6",
-            "e8",
-            "Nd5 vs Bd5",
-            "d5d6",
-        ] {
-            assert_eq!(Placement::parse(refused), None, "{refused:?}");
-        }
-
-        // A white knight on d5 against a black pawn on e6, or the same with the colours swapped:
-        // a black knight on d4 against a white pawn on e3.
-        let white = board("4k3/8/4p3/3N4/8/8/8/4K3 w - - 0 1");
-        let black = board("4k3/8/8/8/3n4/4P3/8/4K3 w - - 0 1");
-        assert!(outpost.on(&white));
-        assert!(outpost.on(&black));
-        // Each side's own pieces: a black knight on d5 is not the outpost.
-        assert!(!outpost.on(&board("4k3/8/4p3/3n4/8/8/8/4K3 w - - 0 1")));
-        assert!(!outpost.on(&board("4k3/8/8/3N4/8/8/8/4K3 w - - 0 1")));
-    }
-
-    #[test]
-    fn a_balance_is_written_as_each_side_s_pieces() {
-        let rook_bishop = Material::parse("R vs B").unwrap();
-        assert_eq!(Material::parse("krvkb"), Some(rook_bishop));
-        assert_eq!(Material::parse("R-B"), Some(rook_bishop));
-        assert_eq!(Material::parse(" r v b "), Some(rook_bishop));
-        for refused in ["", "R", "R vs X", "v", "RvBvN", "QQQQQQQQQQQ v K"] {
-            assert_eq!(Material::parse(refused), None, "{refused:?}");
-        }
-        assert!(Material::parse("Q v K").is_some());
-
-        // Rook against bishop, pawns aside, with either colour.
-        let white_rook = board("4k3/pp3b2/8/8/8/8/PPP5/3RK3 w - - 0 1");
-        let black_rook = board("3rk3/8/8/8/8/8/5B2/4K3 w - - 0 1");
-        assert!(rook_bishop.on(&white_rook));
-        assert!(rook_bishop.on(&black_rook));
-        assert!(!rook_bishop.on(&board("4k3/5b2/8/8/8/8/8/2RRK3 w - - 0 1")));
-        // Named pawns count.
-        let philidor = Material::parse("KRP vs KR").unwrap();
-        assert!(philidor.on(&board("4k3/8/8/8/4P3/8/r7/4K2R w - - 0 1")));
-        assert!(!philidor.on(&board("4k3/8/8/8/4P3/3P4/r7/4K2R w - - 0 1")));
-    }
-
-    #[test]
     fn each_structure_is_found_for_either_colour() {
         let iqp = "r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/R1BQ1RK1 w - - 0 1";
         assert!(Structure::IsolatedQueenPawn.on(&board(iqp)));

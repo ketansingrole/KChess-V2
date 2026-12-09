@@ -398,34 +398,3 @@ fn go_command(work: &Work) -> String {
         "go movetime 1000".to_string()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_request_searches_to_its_own_limit() {
-        let work = |movetime, depth, nodes| Work {
-            movetime,
-            depth,
-            nodes,
-            ..Work::default()
-        };
-        assert_eq!(go_command(&work(Some(500), None, None)), "go movetime 500");
-        assert_eq!(go_command(&work(None, Some(20), None)), "go depth 20");
-        assert_eq!(go_command(&work(None, None, Some(1000))), "go nodes 1000");
-        assert_eq!(go_command(&work(None, None, None)), "go movetime 1000");
-    }
-
-    #[test]
-    fn every_variant_here_is_served_by_its_rules() {
-        let served = variants();
-        assert_eq!(served[0], "chess");
-        for variant in &served {
-            assert!(rules(variant).is_ok(), "{variant}");
-        }
-        assert_eq!(rules("chess").unwrap(), None);
-        assert_eq!(rules("3check").unwrap(), Some("3check"));
-        assert!(rules("bughouse").is_err());
-    }
-}

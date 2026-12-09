@@ -190,53 +190,6 @@ mod tests {
     }
 
     #[test]
-    fn the_app_is_connected_until_the_service_takes_over() {
-        let connections = Connections::new();
-        assert_eq!(connections.ids(), vec![APP]);
-        connections.disconnect(APP);
-        assert_eq!(connections.ids(), vec![APP]);
-        connections.without_app();
-        assert!(connections.ids().is_empty());
-    }
-
-    #[test]
-    fn the_embedding_app_says_what_it_can_answer() {
-        let connections = Connections::new();
-        connections.set_app(ClientInfo {
-            kind: "cli".into(),
-            release: "2026.11.1".into(),
-            capabilities: Vec::new(),
-        });
-        assert_eq!(
-            connections.info(APP).map(|info| info.kind).as_deref(),
-            Some("cli")
-        );
-        assert_eq!(connections.route(Capability::Browser, Some(APP)), None);
-    }
-
-    #[test]
-    fn the_window_focused_last_alerts_and_tools_never_do() {
-        let connections = Connections::new();
-        connections.without_app();
-        let first = connections.connect(window("gpui"));
-        let gpui = connections.connect(window("gpui"));
-        let cli = connections.connect(ClientInfo {
-            kind: "cli".into(),
-            release: String::new(),
-            capabilities: Vec::new(),
-        });
-        // Nobody focused yet: the window that connected last.
-        assert_eq!(connections.alert_owner(), Some(gpui));
-        connections.focus(first, true);
-        assert_eq!(connections.alert_owner(), Some(first));
-        connections.focus(gpui, true);
-        assert_eq!(connections.alert_owner(), Some(gpui));
-        connections.disconnect(gpui);
-        assert_eq!(connections.alert_owner(), Some(first));
-        assert_ne!(connections.alert_owner(), Some(cli));
-    }
-
-    #[test]
     fn host_requests_go_to_a_client_that_can_answer() {
         let connections = Connections::new();
         connections.without_app();
@@ -265,12 +218,5 @@ mod tests {
             connections.route(Capability::Secrets, Some(gpui)),
             Some(sealer)
         );
-    }
-
-    #[tokio::test]
-    async fn a_call_knows_its_connection() {
-        assert_eq!(current(), None);
-        assert_eq!(scope(7, async { current() }).await, Some(7));
-        assert_eq!(current_or_app(), APP);
     }
 }

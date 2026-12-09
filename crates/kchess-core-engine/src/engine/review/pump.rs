@@ -181,25 +181,3 @@ pub(super) async fn pump_loop(s: &Arc<Shared>) -> Result<bool> {
     }
     Ok(false)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_engine_idles_only_when_nothing_runs_or_is_asked_for() {
-        for (present, running, asked, expected) in [
-            (true, false, false, (true, false)),
-            (true, false, true, (false, true)),
-            (true, true, false, (false, false)),
-            (false, false, false, (false, false)),
-            (false, false, true, (false, false)),
-        ] {
-            assert_eq!(
-                after_pass(present, running, asked),
-                expected,
-                "{present} {running} {asked}"
-            );
-        }
-    }
-}

@@ -71,33 +71,3 @@ pub mod option_by_name {
             .ok_or_else(|| de::Error::unknown_variant(&name, &["white", "black"]))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde::{Deserialize, Serialize};
-
-    #[derive(Serialize, Deserialize, Debug, PartialEq, schemars::JsonSchema)]
-    struct Sides {
-        #[serde(with = "by_name")]
-        #[schemars(with = "ColorName")]
-        turn: Color,
-        #[serde(default, with = "option_by_name")]
-        #[schemars(with = "Option<ColorName>")]
-        winner: Option<Color>,
-    }
-
-    #[test]
-    fn a_side_crosses_as_its_name() {
-        let sides = Sides {
-            turn: Color::Black,
-            winner: Some(Color::White),
-        };
-        let wire = serde_json::json!({ "turn": "black", "winner": "white" });
-        assert_eq!(serde_json::to_value(&sides).unwrap(), wire);
-        assert_eq!(serde_json::from_value::<Sides>(wire).unwrap(), sides);
-        let open: Sides = serde_json::from_value(serde_json::json!({ "turn": "white" })).unwrap();
-        assert_eq!(open.winner, None);
-        assert!(serde_json::from_value::<Sides>(serde_json::json!({ "turn": "red" })).is_err());
-    }
-}

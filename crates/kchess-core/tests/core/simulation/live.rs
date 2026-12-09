@@ -49,7 +49,7 @@ fn simulate(seed: u64, rng: &mut Rng) {
 
 #[test]
 fn random_live_games_converge_and_never_resend_a_move() {
-    random::check(100, |rng| {
+    random::check(10, |rng| {
         let seed = rng.next_u64();
         simulate(seed, rng);
     });

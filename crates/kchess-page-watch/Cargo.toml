@@ -42,8 +42,6 @@ kchess-ui-board = { workspace = true, features = ["real-core"] }
 # A shell holding only this page (`kchess_ui_nav::testing::OnlyPage`).
 kchess-ui-nav = { workspace = true, features = ["test-support"] }
 
-# A stand-in Lichess (`kchess_testkit::Server`).
-kchess-testkit.workspace = true
 serde_json.workspace = true
 # The fixtures, written as JSON, read as the contract's types.
 serde.workspace = true

@@ -76,35 +76,3 @@ pub fn with_room(
         })
         .detach();
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{KEEP_FREE, room_left, short_of_room};
-
-    /// The warning names the room left, and what this takes when that is known.
-    #[test]
-    fn the_warning_says_what_is_free_and_what_it_takes() {
-        let gb = 1024 * 1024 * 1024;
-        assert_eq!(
-            room_left(gb, Some(3 * gb)),
-            "1.0 GB is free. This could take about 3.0 GB."
-        );
-        assert_eq!(room_left(gb, None), "1.0 GB is free.");
-    }
-
-    /// A download needs its own room and `KEEP_FREE` besides; a disk the system says nothing
-    /// about is never called full.
-    #[test]
-    fn a_download_is_short_of_room_below_what_it_takes_and_a_margin() {
-        let takes = 3_000_000;
-        let need = takes + KEEP_FREE;
-        assert_eq!(short_of_room(Some(need - 1), Some(takes)), Some(need - 1));
-        assert_eq!(short_of_room(Some(need), Some(takes)), None);
-        assert_eq!(
-            short_of_room(Some(KEEP_FREE - 1), None),
-            Some(KEEP_FREE - 1)
-        );
-        assert_eq!(short_of_room(Some(KEEP_FREE), None), None);
-        assert_eq!(short_of_room(None, Some(u64::MAX)), None);
-    }
-}

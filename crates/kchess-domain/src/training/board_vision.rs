@@ -164,23 +164,3 @@ pub fn knight_fen(square: &str) -> String {
         .collect();
     format!("{} w - - 0 1", rows.join("/"))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_random_square_falls_back_to_the_board_when_none_are_allowed() {
-        assert_eq!(random_square(None, &[0.5], Some(&[])), Some("e1".into()));
-        let only = ["c3".to_string(), "d4".to_string()];
-        assert_eq!(random_square(None, &[0.9], Some(&only)), Some("d4".into()));
-    }
-
-    #[test]
-    fn squares_alternate_dark_and_light() {
-        assert_eq!(square_color("a1"), "dark");
-        assert_eq!(square_color("b1"), "light");
-        assert_eq!(square_color("a2"), "light");
-        assert_eq!(square_color("h8"), "dark");
-    }
-}

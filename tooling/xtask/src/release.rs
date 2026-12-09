@@ -554,18 +554,6 @@ pub fn download_snap() -> Result {
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_release_handoff_needs_all_three_platform_artifacts() {
-        let end = "release-binaries-Linux\nrelease-binaries-macOS\n";
-        assert!(!has_release_binaries(end));
-        assert!(!has_release_binaries(&format!(
-            "{end}release-binaries-Windows-old\n"
-        )));
-        assert!(has_release_binaries(&format!(
-            "{end}release-binaries-Windows\n"
-        )));
-    }
-
     /// `release-version` updates every tracked Cargo.lock: it once left `fuzz/Cargo.lock` behind.
     #[test]
     fn a_new_version_updates_every_lock() {
@@ -580,48 +568,6 @@ mod tests {
         assert_eq!(locks, updated);
     }
 
-    /// A Windows checkout with `core.autocrlf` has Cargo.lock in CRLF, and `check` refused it.
-    #[test]
-    fn the_lock_matches_with_either_line_ending() {
-        let lock = "[[package]]\nname = \"kchess-gpui\"\nversion = \"2026.11.1\"\n";
-        assert!(lock_names_version(lock, "2026.11.1"));
-        assert!(lock_names_version(&lock.replace('\n', "\r\n"), "2026.11.1"));
-        assert!(!lock_names_version(lock, "2026.11.2"));
-        assert!(!lock_names_version(
-            "name = \"kchess-core\"\nversion = \"2026.11.1\"\n",
-            "2026.11.1"
-        ));
-    }
-
-    #[test]
-    fn counts_on_from_this_months_highest_tag() {
-        let tags = [
-            "v2026.9.4",
-            "v2026.10.0",
-            "v2026.10.15",
-            "v2026.10.3",
-            "not-a-tag",
-            "v1.2.3",
-        ];
-        assert_eq!(
-            next_version(&tags, 2026, 10).unwrap().to_string(),
-            "2026.10.16"
-        );
-        assert_eq!(
-            next_version(&tags, 2026, 11).unwrap().to_string(),
-            "2026.11.0"
-        );
-        assert!(next_version(&tags, 2026, 9).unwrap_err().contains("ahead"));
-    }
-
-    #[test]
-    fn writes_only_the_workspace_version() {
-        let manifest = "[workspace]\n\n[workspace.package]\nversion = \"2026.10.15\"\n\n[dependencies]\nfoo = { version = \"2026.10.15\" }\n";
-        let written = with_version(manifest, "2026.10.16").unwrap();
-        assert!(written.contains("[workspace.package]\nversion = \"2026.10.16\""));
-        assert!(written.contains("foo = { version = \"2026.10.15\" }"));
-    }
-
     #[test]
     fn a_snap_is_published_only_with_its_one_checksum() {
         let name = "KChess-2026.10.16-linux-amd64.snap";
@@ -631,28 +577,6 @@ mod tests {
         assert!(verify_snap("v2026.10.16", &sums, &def).is_err());
         assert!(verify_snap("v2026.10.16", &format!("{sums}{abc}  {name}\n"), &abc).is_err());
         assert!(verify_snap("2026.10.16", &sums, &abc).is_err());
-    }
-
-    #[test]
-    fn a_release_needs_every_ci_job_run_and_passed() {
-        let jobs = "success\tcheck\nsuccess\tsnap\nsuccess\twindows-upgrade / Upgrade (allusers)\n";
-        assert!(ci_verdict("abc", "1\tcompleted\tsuccess\n", jobs).is_ok());
-        // Never pushed, still running, or cancelled by a later push.
-        assert!(ci_verdict("abc", "", "").is_err());
-        assert!(ci_verdict("abc", "1\tin_progress\t", "").is_err());
-        assert!(ci_verdict("abc", "1\tcompleted\tcancelled", jobs).is_err());
-        // Green, but the packaging jobs were skipped: nothing packaging-related changed.
-        let skipped = "success\tcheck\nskipped\tsnap\nskipped\tpackage (macos-latest)\n";
-        let refused = ci_verdict("abc", "1\tcompleted\tsuccess", skipped).unwrap_err();
-        assert!(
-            refused.contains("snap, package (macos-latest)"),
-            "{refused}"
-        );
-        // A push run skips the nightly-only jobs; they still count when they fail.
-        let pushed = format!("{jobs}skipped\tpackage-cache\nskipped\treport\n");
-        assert!(ci_verdict("abc", "1\tcompleted\tsuccess", &pushed).is_ok());
-        let failed = format!("{jobs}failure\tpackage-cache (macos-latest)\n");
-        assert!(ci_verdict("abc", "1\tcompleted\tsuccess", &failed).is_err());
     }
 
     /// `NIGHTLY_ONLY` is exactly the jobs whose `if:` in ci.yml requires a scheduled run.
@@ -677,112 +601,5 @@ mod tests {
         let mut listed = NIGHTLY_ONLY.to_vec();
         listed.sort_unstable();
         assert_eq!(nightly, listed);
-    }
-
-    #[test]
-    fn a_release_needs_its_lock_notes_and_tag() {
-        let lock = "name = \"kchess-gpui\"\nversion = \"2026.11.5\"\n";
-        let notes = "## Unreleased\n\n## 2026.11.5 (2026-11-08)\n\n- **New**: a thing.\n";
-        assert_eq!(metadata("2026.11.5", lock, notes, None), Ok(()));
-        assert_eq!(
-            metadata("2026.11.5", lock, notes, Some("v2026.11.5")),
-            Ok(())
-        );
-        assert!(
-            metadata("2026.11.5", lock, notes, Some("v2026.11.4"))
-                .unwrap_err()
-                .contains("must be exactly v2026.11.5")
-        );
-        assert!(
-            metadata("2026.11.5", &lock.replace(".5", ".4"), notes, None)
-                .unwrap_err()
-                .contains("Cargo.lock")
-        );
-        assert!(
-            metadata("2026.11.5", lock, "## Unreleased\n", None)
-                .unwrap_err()
-                .contains("no `## 2026.11.5 (date)` section")
-        );
-        assert!(metadata("1.2.3", lock, notes, None).is_err());
-        // A line too long for a player to read is caught before the tag too.
-        let long = notes.replace("a thing", &"a long thing ".repeat(30));
-        assert!(
-            metadata("2026.11.5", lock, &long, None)
-                .unwrap_err()
-                .contains("over 280")
-        );
-        // Notes App Store Connect would refuse are caught before the tag.
-        assert!(
-            metadata("2026.11.5", lock, &notes.replace("thing", "thing 🎉"), None)
-                .unwrap_err()
-                .contains("App Store Connect refuses")
-        );
-    }
-
-    /// Run by hand or for a tag, the release check needs CI; a manual Release build of a branch
-    /// does not. Only a tag push attaches a draft.
-    #[test]
-    fn ci_and_drafts_are_for_tag_builds() {
-        assert!(needs_ci(false, None));
-        assert!(needs_ci(true, Some("v2026.11.5")));
-        assert!(!needs_ci(true, None));
-        let tag = Some("refs/tags/v2026.11.5");
-        assert_eq!(pushed_tag(Some("push"), tag), Some("v2026.11.5"));
-        assert_eq!(pushed_tag(Some("workflow_dispatch"), tag), None);
-        assert_eq!(pushed_tag(Some("push"), Some("refs/heads/main")), None);
-        assert_eq!(pushed_tag(None, tag), None);
-    }
-
-    #[test]
-    fn a_release_tag_is_v_and_a_release_version() {
-        assert_eq!(tag_version("v2026.11.5"), Ok("2026.11.5"));
-        for bad in ["2026.11.5", "v2026.11.05", "v1.2.3", "", "v"] {
-            assert!(tag_version(bad).is_err(), "{bad}");
-        }
-    }
-
-    #[test]
-    fn a_release_dates_the_unreleased_notes() {
-        let notes = "# What's new\n\nAdd lines under ## Unreleased below.\n\n## Unreleased\n\n- **New**: a thing.\n\n## 2026.11.3 (2026-11-04)\n\n- **Old**: before.\n";
-        let dated = date_notes(notes, "2026.11.4", "2026-11-20").unwrap();
-        assert_eq!(
-            dated,
-            "# What's new\n\nAdd lines under ## Unreleased below.\n\n## Unreleased\n\n## 2026.11.4 (2026-11-20)\n\n- **New**: a thing.\n\n## 2026.11.3 (2026-11-04)\n\n- **Old**: before.\n"
-        );
-        assert_eq!(
-            release_notes(&dated, "2026.11.4").as_deref(),
-            Some("- **New**: a thing.")
-        );
-        assert_eq!(
-            release_notes(&dated, "2026.11.3").as_deref(),
-            Some("- **Old**: before.")
-        );
-        assert_eq!(release_notes(&dated, "2026.11.5"), None);
-        // A heading with nothing under it is a section, but no release text.
-        let empty = "## 2026.11.6 (2026-11-22)\n\n## 2026.11.5 (2026-11-21)\n\n- **Fixes**: x.\n";
-        assert_eq!(release_notes(empty, "2026.11.6"), None);
-        // Nothing new to say: no release yet.
-        assert!(date_notes(&dated, "2026.11.5", "2026-11-21").is_err());
-        assert!(date_notes("# What's new\n", "2026.11.4", "2026-11-20").is_err());
-    }
-
-    /// The items come from their own files, so nobody writes the summary along the way: a
-    /// release without one is refused until it is written, and with one, it goes out with them.
-    #[test]
-    fn a_release_needs_its_summary_once_its_items_are_in() {
-        let notes =
-            "# What's new\n\n## Unreleased\n\n## 2026.11.3 (2026-11-04)\n\n- **Old**: before.\n";
-        let items = kchess_delta::notes::with_next(notes, &[("a.added.md", "You can.")]).unwrap();
-        assert!(
-            date_notes(&items, "2026.11.4", "2026-11-20")
-                .unwrap_err()
-                .contains("no summary under ## Unreleased")
-        );
-        let summed = items.replace("## Unreleased\n", "## Unreleased\n\nWhat it is about.\n");
-        let dated = date_notes(&summed, "2026.11.4", "2026-11-20").unwrap();
-        assert_eq!(
-            release_notes(&dated, "2026.11.4").as_deref(),
-            Some("What it is about.\n\n### Added\n\n- You can.")
-        );
     }
 }

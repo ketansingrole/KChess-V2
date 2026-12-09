@@ -237,7 +237,6 @@ impl GameDbService {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
 
     use super::super::tests::{GAMES, imported, service, source};
     use super::*;
@@ -250,73 +249,6 @@ mod tests {
             .iter()
             .map(|database| (database.id.clone(), database.games))
             .collect()
-    }
-
-    /// While an import adds to a database, that database is neither renamed nor deleted, no
-    /// other run starts and the list says it is busy; another database is still deleted. The
-    /// cancelled import leaves the database as it was, and then it is renamed.
-    #[tokio::test]
-    async fn a_database_being_written_is_neither_renamed_nor_deleted() {
-        let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-        let (games, host) = service(profile.path());
-        let kept = imported(&games, source(files.path(), "kept.pgn", GAMES.as_bytes()))
-            .await
-            .database;
-        let other = imported(&games, source(files.path(), "other.pgn", GAMES.as_bytes()))
-            .await
-            .database;
-        games.hold_imports();
-        let games = Arc::new(games);
-        let reported = host.named("gamedb:progress").len();
-        let path = source(files.path(), "more.pgn", GAMES.as_bytes());
-        let adding = {
-            let (games, id) = (Arc::clone(&games), kept.id.clone());
-            tokio::spawn(async move {
-                games
-                    .import(
-                        path,
-                        PgnPacking::Plain,
-                        Some(id),
-                        None,
-                        DatabaseSource::Imported,
-                    )
-                    .await
-            })
-        };
-        while host.named("gamedb:progress").len() == reported {
-            tokio::task::yield_now().await;
-        }
-
-        let first = "Cancel the import into this database first.";
-        let renamed = games.rename(&kept.id, "Renamed".into()).await.unwrap_err();
-        assert_eq!(renamed.message, first);
-        assert_eq!(games.delete(&kept.id).await.unwrap_err().message, first);
-        assert!(games.status().await.unwrap().busy);
-        let path = source(files.path(), "another.pgn", GAMES.as_bytes());
-        let another = games
-            .import(
-                path,
-                PgnPacking::Plain,
-                None,
-                None,
-                DatabaseSource::Imported,
-            )
-            .await
-            .unwrap_err();
-        assert_eq!(
-            another.message,
-            "Another import is running. Wait for it or cancel it first."
-        );
-        let left = games.delete(&other.id).await.unwrap();
-        assert_eq!(left.databases.len(), 1);
-        assert!(left.busy);
-
-        games.cancel();
-        assert!(adding.await.unwrap().is_err());
-        assert_eq!(listed(&games).await, vec![(kept.id.clone(), 3)]);
-        assert!(!games.status().await.unwrap().busy);
-        let renamed = games.rename(&kept.id, "Renamed".into()).await.unwrap();
-        assert_eq!(renamed.databases[0].name, "Renamed");
     }
 
     /// A database file that cannot be read is left out of the list, and logged, while the

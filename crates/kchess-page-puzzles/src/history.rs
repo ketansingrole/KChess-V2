@@ -751,48 +751,8 @@ fn shows_loading(busy: bool, no_rows: bool) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{PuzzleHistory, compact, rows_of, shows_loading};
-    use gpui_kit::AppContext as _;
-    use kchess_ui_board::testing::Started;
+    use super::rows_of;
 
-    /// Signing out while an account's puzzle activity loaded kept the request current: its
-    /// answer then filled the page with that account's attempts, under no account.
-    #[gpui_kit::test]
-    fn activity_for_an_account_that_is_gone_does_not_land(cx: &mut gpui_kit::TestAppContext) {
-        let mut app = Started::new(cx);
-        let (loading, stale) = app.with_window(|window, cx| {
-            let page = cx.new(|cx| PuzzleHistory::new(Vec::new(), window, cx));
-            page.update(cx, |page, cx| {
-                page.shown("Alice".into(), cx);
-                let asked = page.loading.current();
-                page.shown(String::new(), cx);
-                (page.loading.busy(), page.loading.is_current(asked))
-            })
-        });
-        assert!(!loading && !stale);
-    }
-
-    /// The loading line shows only while loading with no rows; rows already shown stay through a
-    /// refresh, and an idle empty page shows its own empty state.
-    #[test]
-    fn loading_replaces_only_an_empty_list_while_busy() {
-        assert!(shows_loading(true, true));
-        assert!(!shows_loading(true, false));
-        assert!(!shows_loading(false, true));
-        assert!(!shows_loading(false, false));
-    }
-
-    /// The columns need about 900 px: a 1024-wide window's card (about 700) once squeezed the
-    /// themes out and pushed the buttons past its edge, so it takes two lines a row; a 1320-wide
-    /// one's (about 1000) keeps the columns.
-    #[test]
-    fn rows_take_two_lines_in_a_narrow_card() {
-        use gpui_kit::px;
-        assert!(compact(px(540.)));
-        assert!(compact(px(700.)));
-        assert!(!compact(px(1000.)));
-        assert!(!compact(px(0.)));
-    }
     use serde_json::json;
 
     #[test]

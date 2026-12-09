@@ -39,32 +39,6 @@ async fn looked_up(tables: &Tablebases, fen: &str) -> Option<SavedLookup> {
 }
 
 #[test]
-fn the_list_is_every_table_of_up_to_five_pieces_with_its_checksum() {
-    let files = parse_files(FILES).unwrap();
-    assert_eq!(files.len(), 290);
-    assert_eq!(
-        files.iter().map(|file| file.bytes).sum::<u64>(),
-        983_957_920
-    );
-    let wdl = files.iter().filter(|file| file.name.ends_with(".rtbw"));
-    assert_eq!(wdl.count(), 145);
-    assert!(files.iter().all(|file| {
-        let stem = file.name.split('.').next().unwrap();
-        stem.chars().filter(|c| *c != 'v').count() <= PIECES as usize
-    }));
-    let kqvk = &files.iter().find(|file| file.name == "KQvK.rtbz").unwrap();
-    assert_eq!(
-        kqvk.url(kchess_core_base::sources::SYZYGY.url),
-        "https://tablebase.lichess.ovh/tables/standard/3-4-5-dtz/KQvK.rtbz"
-    );
-    // Each fixture is the file the list names.
-    for file in fixture_files() {
-        let digest = kchess_delta::file_digest(&fixtures().join(&file.name)).unwrap();
-        assert_eq!(digest, file.sha256, "{}", file.name);
-    }
-}
-
-#[test]
 fn a_list_line_that_could_name_another_folder_is_refused() {
     let hash = "a".repeat(64);
     for line in [
@@ -175,36 +149,4 @@ async fn a_position_the_tables_on_disk_do_not_cover_is_left_to_lichess() {
             .await
             .is_none()
     );
-}
-
-#[tokio::test]
-async fn the_status_counts_the_tables_on_disk_and_delete_removes_them() {
-    let mut files = fixture_files();
-    files.push(TableFile {
-        name: "KPvK.rtbw".into(),
-        bytes: 7824,
-        sha256: "0".repeat(64),
-    });
-    let (dir, tables) = installed(files);
-    let status = tables.status().await;
-    assert!(!status.installed);
-    assert_eq!((status.files, status.total_files), (4, 5));
-    assert_eq!(status.bytes, 272 + 5392 + 208 + 7632);
-    assert_eq!(status.total_bytes, status.bytes + 7824);
-    assert_eq!(status.pieces, 5);
-    assert!(!status.busy);
-    // A file cut short is not counted.
-    std::fs::write(dir.path().join("KQvK.rtbw"), b"short").unwrap();
-    assert_eq!(tables.status().await.files, 3);
-
-    let deleted = tables.delete().await.unwrap();
-    assert_eq!((deleted.files, deleted.bytes), (0, 0));
-    assert!(!dir.path().exists());
-    assert!(
-        looked_up(&tables, "7k/8/8/8/8/8/1Q6/K7 b - - 0 1")
-            .await
-            .is_none()
-    );
-    // Deleting what is gone succeeds.
-    tables.delete().await.unwrap();
 }

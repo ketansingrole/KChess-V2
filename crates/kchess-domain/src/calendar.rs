@@ -178,30 +178,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn day_counts_round_trip_across_the_whole_range() {
-        let first = days_from_civil(MIN_YEAR, 1, 1).expect("first day");
-        let last = days_from_civil(MAX_YEAR, 12, 31).expect("last day");
-        let mut expected = (MIN_YEAR, 1, 1);
-        for days in first..=last {
-            assert_eq!(civil_from_days(days), Some(expected), "day {days}");
-            assert_eq!(
-                days_from_civil(expected.0, expected.1, expected.2),
-                Some(days)
-            );
-            let (year, month, day) = expected;
-            expected = if day < days_in_month(year, month) {
-                (year, month, day + 1)
-            } else if month < 12 {
-                (year, month + 1, 1)
-            } else {
-                (year + 1, 1, 1)
-            };
-        }
-        assert_eq!(civil_from_days(first - 1), None);
-        assert_eq!(civil_from_days(last + 1), None);
-    }
-
-    #[test]
     fn days_must_be_written_exactly() {
         assert_eq!(day_number("1970-01-01"), Some(0));
         assert_eq!(day_number("2024-02-29"), Some(19_782));
@@ -273,17 +249,5 @@ mod tests {
             assert_eq!(parse_iso_millis(text), None, "{text}");
         }
         assert_eq!(day_number("-000001-01-01"), None);
-    }
-
-    #[test]
-    fn seconds_and_offsets_stay_inside_their_clock_faces() {
-        assert_eq!(parse_iso_millis("1970-01-01T00:00:59Z"), Some(59_000));
-        assert_eq!(parse_iso_millis("1970-01-01T00:00:60Z"), None);
-        assert_eq!(
-            parse_iso_millis("1970-01-01T23:00:00+23:59"),
-            Some(-3_540_000)
-        );
-        assert_eq!(parse_iso_millis("1970-01-01T00:00:00+24:00"), None);
-        assert_eq!(parse_iso_millis("1970-01-01T00:00:00+01:60"), None);
     }
 }

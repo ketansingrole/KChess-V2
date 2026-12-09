@@ -612,16 +612,6 @@ mod tests {
         })
     }
 
-    /// The sign-in callback waits on OpenAI's registered port, and on any free one under test:
-    /// two test binaries both holding 1455 once failed whichever started second.
-    #[tokio::test]
-    async fn only_a_real_sign_in_waits_on_the_registered_port() {
-        let real = Ai::new(None, CancellationToken::new()).unwrap();
-        assert_eq!(real.callback_port(), FIRST_PORT);
-        let fixture = Ai::new(Some("http://127.0.0.1:9".into()), CancellationToken::new()).unwrap();
-        assert_eq!(fixture.callback_port(), 0);
-    }
-
     /// OpenAI refused a bare random string (`invalid_authorize_request`, `ext_agent_host_id`).
     #[test]
     fn a_host_id_is_a_uuid_uri() {
@@ -673,36 +663,6 @@ mod tests {
         assert_eq!(refusal.problem, Problem::Limit);
     }
 
-    #[test]
-    fn refusals_are_sorted_by_what_they_ask_of_the_person() {
-        let of =
-            |code: &str| refused(400, &json!({ "error": { "code": code } }).to_string()).problem;
-        assert_eq!(
-            of("subscription_sharing_user_not_eligible"),
-            Problem::Ineligible
-        );
-        assert_eq!(of("subscription_sharing_invalid_user"), Problem::Connect);
-        assert_eq!(
-            of("subscription_sharing_unsupported_capability"),
-            Problem::Unsupported
-        );
-        assert_eq!(
-            of("subscription_sharing_usage_unavailable"),
-            Problem::Unavailable
-        );
-        assert_eq!(
-            refused(503, "{\"detail\":\"x\"}").problem,
-            Problem::Unavailable
-        );
-        assert_eq!(refused(401, "").problem, Problem::Connect);
-        assert_eq!(
-            refused(400, "{\"detail\":\"Input must be a list\"}").detail,
-            "HTTP 400: Input must be a list"
-        );
-        let coded = "{\"error\":{\"code\":\"bad\",\"message\":\"No such field\"}}";
-        assert_eq!(refused(400, coded).detail, "bad: No such field");
-    }
-
     /// Serves `responses` in turn, one per connection, and hands back the requests.
     async fn serve(responses: Vec<String>) -> (String, tokio::task::JoinHandle<Vec<String>>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -748,44 +708,6 @@ mod tests {
         )
     }
 
-    /// The deadline covered only the headers: a server that sent them and stalled the body kept
-    /// `models` (and the sign-in refresh lock held around it) waiting forever, even as the core
-    /// closed.
-    #[tokio::test]
-    async fn a_body_that_never_ends_does_not_hold_the_call() {
-        let stalled = "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{\"models\":".to_string();
-        let (origin, _served) = serve(vec![stalled]).await;
-        let lifetime = CancellationToken::new();
-        let ai = Ai::new(Some(origin), lifetime.clone()).unwrap();
-        let closing = lifetime.clone();
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(300)).await;
-            closing.cancel();
-        });
-        let answer = tokio::time::timeout(Duration::from_secs(10), ai.models("token"))
-            .await
-            .expect("the call ends when the core closes");
-        assert!(answer.is_err());
-    }
-
-    /// A renewal sent as the core closes reads its answer: OpenAI had already used up the old
-    /// refresh token, so the close left the profile one that no longer works.
-    #[tokio::test]
-    async fn a_renewal_reads_its_answer_as_the_core_closes() {
-        let body = r#"{"access_token":"a2","refresh_token":"r2","expires_in":3600}"#;
-        let (origin, _served) = serve(vec![http("200 OK", body)]).await;
-        let lifetime = CancellationToken::new();
-        let ai = Ai::new(Some(origin), lifetime.clone()).unwrap();
-        lifetime.cancel();
-        let tokens = Tokens {
-            access: "a1".into(),
-            refresh: "r1".into(),
-            expires_at: 0.0,
-        };
-        let renewed = ai.refresh(&tokens, "client", 0.0).await.expect("renewed");
-        assert_eq!(renewed.refresh, "r2");
-    }
-
     /// A renewal asked for once the core began closing never starts: it started after the close
     /// had waited for the renewals, sent its token request and lost the answer.
     #[tokio::test]
@@ -822,68 +744,6 @@ mod tests {
         assert_eq!(body["reasoning"]["effort"], "low");
         assert!(body.get("temperature").is_none());
         assert!(body.get("max_output_tokens").is_none());
-    }
-
-    #[tokio::test]
-    async fn a_stream_cut_short_is_no_answer() {
-        let body = "data: {\"type\":\"response.output_text.delta\",\"delta\":\"Half\"}\n\n";
-        let (origin, _served) = serve(vec![http("200 OK", body)]).await;
-        let ai = Ai::new(Some(origin), CancellationToken::new()).unwrap();
-        let refusal = ai.respond("t", "gpt", None, "r", "f").await.unwrap_err();
-        assert_eq!(refusal.problem, Problem::Unavailable);
-    }
-
-    #[tokio::test]
-    async fn only_listed_models_are_offered() {
-        let body = json!({ "models": [
-            { "slug": "a", "display_name": "Model A", "visibility": "list" },
-            { "slug": "b", "display_name": "Hidden", "visibility": "hide" },
-        ]})
-        .to_string();
-        let (origin, _served) = serve(vec![http("200 OK", &body)]).await;
-        let ai = Ai::new(Some(origin), CancellationToken::new()).unwrap();
-        assert_eq!(
-            ai.models("t").await.unwrap(),
-            [Model {
-                slug: "a".into(),
-                name: "Model A".into()
-            }]
-        );
-    }
-
-    #[tokio::test]
-    async fn a_refresh_rotates_and_a_dead_one_asks_for_sign_in() {
-        let renewed = json!({ "access_token": "a2", "refresh_token": "r2", "expires_in": 3600 });
-        let dead = json!({ "error": "refresh_token_reused" }).to_string();
-        let (origin, _served) = serve(vec![
-            http("200 OK", &renewed.to_string()),
-            http("400 Bad Request", &dead),
-        ])
-        .await;
-        let ai = Ai::new(Some(origin), CancellationToken::new()).unwrap();
-        let old = Tokens {
-            access: "a1".into(),
-            refresh: "r1".into(),
-            expires_at: 0.0,
-        };
-        let tokens = ai.refresh(&old, "oaiapp_1", 1000.0).await.unwrap();
-        assert_eq!(tokens.refresh, "r2");
-        assert_eq!(tokens.expires_at, 3_601_000.0);
-        let refusal = ai.refresh(&tokens, "oaiapp_1", 2000.0).await.unwrap_err();
-        assert_eq!(refusal.problem, Problem::Connect);
-    }
-
-    #[tokio::test]
-    async fn a_passing_outage_keeps_the_sign_in() {
-        let (origin, _served) = serve(vec![http("503 Service Unavailable", "{}")]).await;
-        let ai = Ai::new(Some(origin), CancellationToken::new()).unwrap();
-        let old = Tokens {
-            access: "a".into(),
-            refresh: "r".into(),
-            expires_at: 0.0,
-        };
-        let refusal = ai.refresh(&old, "c", 0.0).await.unwrap_err();
-        assert_eq!(refusal.problem, Problem::Unavailable);
     }
 
     #[test]

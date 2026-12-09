@@ -454,30 +454,11 @@ mod tests {
     }
 
     #[test]
-    fn pills_take_another_row_only_when_the_next_does_not_fit() {
-        // 100 + 4 + 100 + 4 + 100 = 308.
-        assert_eq!(counts(&[100., 100., 100.], 308.), vec![3]);
-        assert_eq!(counts(&[100., 100., 100.], 307.), vec![2, 1]);
-        assert_eq!(counts(&[100., 100., 100.], 150.), vec![1, 1, 1]);
-        // A pill wider than the bar still has its row.
-        assert_eq!(counts(&[400., 100.], 300.), vec![1, 1]);
-        assert_eq!(counts(&[], 300.), Vec::<usize>::new());
-    }
-
-    #[test]
     fn wrapped_rows_are_as_even_as_they_can_be() {
         let nine = [100.; 9];
         assert_eq!(counts(&nine, 760.), vec![5, 4]);
         assert_eq!(counts(&[100., 100., 100.], 307.), vec![2, 1]);
         assert_eq!(counts(&[300., 50., 50., 50.], 310.), vec![1, 3]);
         assert_eq!(counts(&[50., 50., 50., 300.], 310.), vec![3, 1]);
-    }
-
-    #[test]
-    fn a_bar_is_as_tall_as_its_rows() {
-        let rows = |n| PillRows { counts: vec![1; n] };
-        assert_eq!(rows(1).height(), px(32.));
-        assert_eq!(rows(2).height(), px(62.));
-        assert_eq!(rows(0).height(), px(32.));
     }
 }

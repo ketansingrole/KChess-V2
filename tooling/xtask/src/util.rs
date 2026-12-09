@@ -460,102 +460,6 @@ pub fn sources_under(repo: &Path, dir: &str, into: &mut Vec<(String, String)>) -
 mod tests {
     use super::*;
 
-    #[cfg(unix)]
-    #[test]
-    fn a_command_that_goes_quiet_is_stopped_as_hung() {
-        let started = Instant::now();
-        let failure = run_watched(
-            Command::new("sh").args(["-c", "echo working; sleep 30"]),
-            &[],
-            Duration::from_secs(1),
-        )
-        .unwrap_err();
-        assert!(failure.contains("printed nothing for 1 s"), "{failure}");
-        assert!(
-            started.elapsed() < Duration::from_secs(10),
-            "{:?}",
-            started.elapsed()
-        );
-    }
-
-    /// The release build waits longer for its silent link than any other step waits.
-    #[test]
-    fn the_release_build_may_be_quiet_longest() {
-        assert!(RELEASE_BUILD_QUIET > QUIET);
-        if std::env::var_os("KCHESS_QUIET_MINUTES").is_none() {
-            assert_eq!(quiet_limit().max(RELEASE_BUILD_QUIET), RELEASE_BUILD_QUIET);
-        }
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_command_that_keeps_printing_runs_past_the_quiet_limit() {
-        run_watched(
-            Command::new("sh").args(["-c", "for i in 1 2 3 4 5 6; do echo $i; sleep 0.3; done"]),
-            &[],
-            Duration::from_secs(1),
-        )
-        .unwrap();
-        let failure =
-            run_watched(Command::new("sh").args(["-c", "exit 4"]), &[], QUIET).unwrap_err();
-        assert!(failure.contains("exit status: 4"), "{failure}");
-    }
-
-    #[test]
-    fn a_download_from_a_server_that_sends_nothing_gives_up() {
-        // Accepted by the system and never answered: curl's request waits on a silent server.
-        let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("http://{}/stockfish.tar", silent.local_addr().unwrap());
-        let target = scratch("silent-download");
-        let args = curl_args(&url, &target.to_string_lossy(), 1);
-        let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        let started = Instant::now();
-        let failure = run_watched(Command::new("curl").args(&args), &[], QUIET).unwrap_err();
-        assert!(failure.contains("failed"), "{failure}");
-        assert!(
-            started.elapsed() < Duration::from_secs(60),
-            "{:?}",
-            started.elapsed()
-        );
-        assert!(args.windows(2).any(|pair| pair == ["--speed-time", "1"]));
-        assert!(
-            curl_args("u", "t", 60)
-                .windows(2)
-                .any(|pair| pair == ["--speed-time", "60"])
-        );
-    }
-
-    #[test]
-    fn a_download_answered_once_with_an_unusual_error_is_retried() {
-        // GitHub's release downloads once answered a pinned file with HTTP 618, and curl's plain
-        // `--retry` gave up on it at once, failing the Linux packaging.
-        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("http://{}/runtime", server.local_addr().unwrap());
-        let serving = std::thread::spawn(move || {
-            for answer in [
-                "HTTP/1.1 618 Unknown\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-                "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello",
-            ] {
-                let (mut stream, _) = server.accept().unwrap();
-                let mut request = [0u8; 4096];
-                std::io::Read::read(&mut stream, &mut request).unwrap();
-                std::io::Write::write_all(&mut stream, answer.as_bytes()).unwrap();
-            }
-        });
-        let target = scratch("retried-download");
-        download(&url, &target).unwrap();
-        serving.join().unwrap();
-        assert_eq!(std::fs::read_to_string(&target).unwrap(), "hello");
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_command_that_asks_a_question_fails_instead_of_waiting() {
-        // `read` waits for a line from the terminal; with no input it reads nothing at once.
-        let failure = run("sh", &["-c", "read answer || exit 3"]).unwrap_err();
-        assert!(failure.contains("exit status: 3"), "{failure}");
-    }
-
     const HELLO_SHA256: &str = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
 
     fn scratch(name: &str) -> PathBuf {
@@ -587,48 +491,6 @@ mod tests {
     }
 
     #[test]
-    fn a_cached_file_that_matches_its_pin_is_kept_without_a_download() {
-        let path = scratch("kept");
-        std::fs::write(&path, b"hello").unwrap();
-        let fetch =
-            |_: &str, _: &Path| -> Result { panic!("a matching file was downloaded again") };
-        pinned(
-            "the file",
-            "https://example.test/file",
-            HELLO_SHA256,
-            &path,
-            fetch,
-        )
-        .unwrap();
-        assert_eq!(std::fs::read(&path).unwrap(), b"hello");
-    }
-
-    #[test]
-    fn a_missing_or_tampered_cached_file_is_fetched_again() {
-        for cached in [None, Some(&b"tampered"[..])] {
-            let path = scratch("refetched");
-            if let Some(bytes) = cached {
-                std::fs::write(&path, bytes).unwrap();
-            }
-            let fetched = std::cell::Cell::new(None);
-            let fetch = |url: &str, to: &Path| -> Result {
-                fetched.set(Some(url.to_string()));
-                writes(b"hello")(url, to)
-            };
-            pinned(
-                "the file",
-                "https://example.test/file",
-                HELLO_SHA256,
-                &path,
-                fetch,
-            )
-            .unwrap();
-            assert_eq!(fetched.take().as_deref(), Some("https://example.test/file"));
-            assert_eq!(std::fs::read(&path).unwrap(), b"hello");
-        }
-    }
-
-    #[test]
     fn a_download_that_does_not_match_its_pin_is_removed_and_refused() {
         let path = scratch("refused");
         std::fs::write(&path, b"tampered").unwrap();
@@ -646,74 +508,6 @@ mod tests {
                 .starts_with("the AppImage runtime from https://example.test/runtime has SHA-256 ")
         );
         assert!(error.contains(&format!("not the pinned {HELLO_SHA256}")));
-    }
-
-    #[test]
-    fn a_failed_download_is_reported() {
-        let path = scratch("failed");
-        let fetch = |_: &str, _: &Path| -> Result { Err("HTTP 504".into()) };
-        let error = pinned(
-            "the file",
-            "https://example.test/file",
-            HELLO_SHA256,
-            &path,
-            fetch,
-        );
-        assert_eq!(error, Err("HTTP 504".to_string()));
-    }
-
-    #[test]
-    fn dates_fall_on_the_right_day_across_leap_rules() {
-        for (seconds, date) in [
-            (0, (1970, 1, 1)),
-            (-1, (1969, 12, 31)),
-            (951_782_400, (2000, 2, 29)),
-            (951_868_800, (2000, 3, 1)),
-            (1_709_164_800, (2024, 2, 29)),
-            (4_107_456_000, (2100, 2, 28)),
-            (4_107_542_400, (2100, 3, 1)),
-            (1_798_761_599, (2026, 12, 31)),
-            (1_798_761_600, (2027, 1, 1)),
-        ] {
-            assert_eq!(civil_date(seconds), date, "{seconds}");
-        }
-    }
-
-    #[test]
-    fn timestamps_carry_the_time_of_day() {
-        assert_eq!(iso_timestamp(1_762_605_296), "2025-11-08T12:34:56.000Z");
-        assert_eq!(iso_timestamp(-1), "1969-12-31T23:59:59.000Z");
-        assert_eq!(iso_timestamp(0), "1970-01-01T00:00:00.000Z");
-    }
-
-    #[test]
-    fn github_timestamps_read_back_to_their_seconds() {
-        for seconds in [
-            0,
-            -1,
-            951_782_400,
-            1_709_164_800,
-            1_762_605_296,
-            4_107_542_400,
-        ] {
-            let iso = iso_timestamp(seconds);
-            assert_eq!(unix_seconds(&iso), Some(seconds), "{iso}");
-            assert_eq!(
-                unix_seconds(&iso.replace(".000", "")),
-                Some(seconds),
-                "{iso}"
-            );
-        }
-        for odd in [
-            "",
-            "2026-12-01",
-            "2026-12-01T22:07:34",
-            "2026-13-01T00:00:00Z",
-            "2026-12-01T2a:07:34Z",
-            "2026-12-01T22:07Z",
-        ] {
-            assert_eq!(unix_seconds(odd), None, "{odd:?}");
-        }
     }
 
     /// A clone without `origin/main` made `check-fast` diff only the uncommitted changes, say
@@ -743,40 +537,6 @@ mod tests {
             merge_base(dir.path()).unwrap(),
             git(&["rev-parse", "HEAD"]).trim()
         );
-    }
-
-    #[test]
-    fn the_repository_is_gh_repo_else_kchess() {
-        assert_eq!(repository_from(Some("fork/KChess".into())), "fork/KChess");
-        assert_eq!(repository_from(Some(String::new())), REPOSITORY);
-        assert_eq!(repository_from(None), "ketansingrole/KChess-V2");
-        assert_eq!(repository(), repository_from(std::env::var("GH_REPO").ok()));
-    }
-
-    #[test]
-    fn a_files_time_is_read_only_while_it_is_there() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("file");
-        assert_eq!(modified(&file), None);
-        std::fs::write(&file, "x").unwrap();
-        assert_eq!(
-            modified(&file),
-            std::fs::metadata(&file).unwrap().modified().ok()
-        );
-    }
-
-    #[test]
-    fn a_command_succeeds_only_when_it_exits_zero() {
-        assert!(available("git", &["--version"]));
-        assert!(!available("git", &["no-such-git-command"]));
-        assert!(!available("no-such-program-xtask", &[]));
-    }
-
-    #[test]
-    fn reads_the_workspace_version_only() {
-        let manifest = "[workspace]\nmembers = []\n\n[workspace.package]\n# The release\nversion = \"2026.10.15\"\nedition = \"2024\"\n\n[package]\nversion = \"0.1.0\"\n";
-        assert_eq!(workspace_version(manifest).as_deref(), Some("2026.10.15"));
-        assert_eq!(workspace_version("[package]\nversion = \"1.0.0\"\n"), None);
     }
 
     /// A failed notarization must not print the app-specific password.

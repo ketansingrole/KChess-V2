@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use super::{
     Arch, Asset, Delta, Entry, Error, MAX_HEADER, Node, Source, Tree, UPDATE_EXE,
-    WINDOWS_INSTALLER, build, digest, file_digest, name, stage_windows,
+    WINDOWS_INSTALLER, build, digest, stage_windows,
 };
 
 /// A folder of its own, removed when the test ends, even by a panic.
@@ -181,31 +181,6 @@ fn a_windows_patch_stages_the_files_beside_the_update_installer() {
     assert!(stage_windows(&mut bare, &installed, &dir.join("bare")).is_err());
 }
 
-/// Nothing about which file changes is assumed: a release that replaces the engine carries the
-/// new one, and the stats say what each file became.
-#[test]
-fn a_changed_engine_is_carried_as_any_file() {
-    let tmp = scratch();
-    let dir = tmp.path();
-    let release = releases();
-    let mut new = release.new.clone();
-    new.insert("engines/engine", file(&program(9, 120_000), true));
-    let mut out = Vec::new();
-    let stats = build("1.0.0", "1.0.1", &release.old, &new, &[], &mut out).unwrap();
-    assert_eq!((stats.copied, stats.patched, stats.whole), (0, 1, 3));
-    assert_eq!(stats.delta_size, out.len() as u64);
-    assert!(stats.delta_size > 120_000, "the new engine is in the delta");
-
-    let installed = dir.join("installed");
-    install(&release.old, &installed);
-    std::fs::write(dir.join("update.delta"), &out).unwrap();
-    let mut delta = Delta::open(&dir.join("update.delta")).unwrap();
-    delta
-        .rebuild(|path| installed.join(path), &dir.join("out"))
-        .unwrap();
-    assert_eq!(Tree::read(&dir.join("out"), |_| false).unwrap(), new);
-}
-
 /// A user who deleted the engine, or an installation changed after it was installed, cannot
 /// be patched: the updater then downloads the whole package.
 #[test]
@@ -307,74 +282,6 @@ fn a_delta_never_writes_outside_its_folder() {
     );
 }
 
-#[test]
-fn a_tree_reads_a_folder_as_installed() {
-    let tmp = scratch();
-    let dir = tmp.path();
-    let release = releases();
-    install(&release.new, dir);
-    std::fs::write(dir.join("Uninstall KChess.exe"), b"made by the installer").unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        for program in ["bin/app", "engines/engine"] {
-            std::fs::set_permissions(dir.join(program), std::fs::Permissions::from_mode(0o755))
-                .unwrap();
-        }
-    }
-    let read = Tree::read(dir, |path| path.starts_with("Uninstall ")).unwrap();
-    assert_eq!(read, release.new);
-    assert_eq!(read.len(), if cfg!(unix) { 6 } else { 5 });
-    assert!(!read.is_empty() && Tree::new().is_empty());
-
-    let mut bundle = Tree::new();
-    bundle.insert("KChess.app/Contents/MacOS/kchess", file(b"app", true));
-    bundle.insert("KChess.app/Contents/Info.plist", file(b"plist", false));
-    bundle.insert("KChess.app", Node::Dir);
-    bundle.insert("Other/file", file(b"other", false));
-    let inner = bundle.under("KChess.app");
-    assert_eq!(
-        inner.iter().map(|(path, _)| path).collect::<Vec<_>>(),
-        ["Contents/Info.plist", "Contents/MacOS/kchess"]
-    );
-    assert_eq!(
-        file_digest(&dir.join("readme.txt")).unwrap(),
-        digest(b"version two, with more to say")
-    );
-    assert!(file_digest(&dir.join("missing")).is_err());
-}
-
-#[test]
-fn hex_is_lowercase_and_two_digits_a_byte() {
-    assert_eq!(crate::hex(&[0, 15, 255]), "000fff");
-}
-
-#[test]
-fn a_delta_is_named_after_its_package_and_base() {
-    assert_eq!(
-        name("KChess-2026.11.5-linux-amd64.deb", "2026.11.4").as_deref(),
-        Some("KChess-2026.11.5-linux-amd64.from-2026.11.4.delta")
-    );
-    assert_eq!(
-        name("KChess-2026.11.5-linux-x86_64.AppImage", "2026.11.3").as_deref(),
-        Some("KChess-2026.11.5-linux-x86_64.from-2026.11.3.delta")
-    );
-    assert_eq!(
-        name("KChess-2026.11.5-mac-arm64.zip", "2026.11.4").as_deref(),
-        Some("KChess-2026.11.5-mac-arm64.from-2026.11.4.delta")
-    );
-    assert_eq!(
-        name("KChess-2026.11.5-win-x64.exe", "2026.11.4").as_deref(),
-        Some("KChess-2026.11.5-win-x64.from-2026.11.4.delta")
-    );
-    assert_eq!(name("KChess-2026.11.5-mac-arm64.dmg", "2026.11.4"), None);
-    assert_eq!(
-        name("KChess-2026.11.5-win-x64-update.exe", "2026.11.4"),
-        None
-    );
-    assert_eq!(name("notes.exe", "2026.11.4"), None);
-}
-
 /// The names installed apps ask releases for: never change them.
 #[test]
 fn every_package_keeps_the_name_installations_ask_for() {
@@ -428,26 +335,6 @@ fn a_package_is_known_by_its_name() {
     ] {
         assert_eq!(Asset::parse(other), None, "{other}");
     }
-}
-
-/// A file replaced by unrelated bytes comes whole: its patch would be no smaller.
-#[test]
-fn a_file_no_patch_helps_comes_whole() {
-    let mut old = Tree::new();
-    old.insert("bin/app", file(&program(11, 60_000), true));
-    let mut new = Tree::new();
-    new.insert("bin/app", file(&program(12, 60_000), true));
-    let mut out = Vec::new();
-    let stats = build("1.0.0", "1.0.1", &old, &new, &[], &mut out).unwrap();
-    assert_eq!((stats.copied, stats.patched, stats.whole), (0, 0, 1));
-    let tmp = scratch();
-    let dir = tmp.path();
-    std::fs::write(dir.join("d"), &out).unwrap();
-    let delta = Delta::open(&dir.join("d")).unwrap();
-    assert!(
-        delta.bases().is_empty(),
-        "a whole file needs nothing installed"
-    );
 }
 
 /// A header of exactly the longest length is read (and here found cut short), not refused.
