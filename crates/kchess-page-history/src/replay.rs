@@ -207,18 +207,23 @@ impl Render for GameReplay {
                     .then(|| widgets::format_counted(count as f64, "move", "moves")),
                 &palette,
             ))
-            .child(div().flex_1().min_h(px(120.)).child(widgets::moves_list(
-                "replay-moves",
-                widgets::MoveSheet {
-                    sans: &self.sans,
-                    shown: self.ply,
-                    first: view::first_move(&self.setup),
-                },
-                "No moves to review".into(),
-                select.clone(),
-                notation::figurine(cx),
-                &palette,
-            )))
+            .child(
+                div().flex_1().min_h(px(120.)).child(
+                    widgets::moves_list(
+                        "replay-moves",
+                        widgets::MoveSheet {
+                            sans: &self.sans,
+                            shown: self.ply,
+                            first: view::first_move(&self.setup),
+                        },
+                        "No moves to review".into(),
+                        select.clone(),
+                        notation::figurine(cx),
+                        &palette,
+                    )
+                    .game(&self.setup, &self.moves, self.orientation),
+                ),
+            )
             .child(widgets::move_controls(
                 self.ply,
                 self.moves.len(),

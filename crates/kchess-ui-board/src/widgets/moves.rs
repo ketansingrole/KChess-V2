@@ -1,6 +1,8 @@
 //! The move list panel and the move entry beneath it.
 
 use super::*;
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
+use kchess_domain::variant::Setup;
 
 /// A move of a list: its number and whether Black plays it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -177,6 +179,66 @@ pub fn moves_list(
         select: std::rc::Rc::new(select),
         figurine,
         palette: *palette,
+        game: None,
+    }
+}
+
+/// The game a list's moves were played in, so each move's menu copies the position after it or
+/// opens it on the analysis board.
+struct Game {
+    setup: Setup,
+    moves: Vec<String>,
+    orientation: shakmaty::Color,
+}
+
+impl Game {
+    /// The FEN after the `ply`th move.
+    fn fen(&self, ply: usize) -> Option<String> {
+        crate::game::view::position_at(&self.setup, &self.moves, ply)
+            .map(|position| kchess_domain::rules::make_fen(&position))
+    }
+
+    fn menu(self: &std::rc::Rc<Self>, ply: usize, menu: PopupMenu) -> PopupMenu {
+        let (copied, analysed) = (self.clone(), self.clone());
+        menu.item(
+            PopupMenuItem::new("Copy FEN")
+                .icon(kchess_ui::icon("copy"))
+                .on_click(move |_, window, cx| {
+                    crate::export::copy(copied.fen(ply), "FEN", window, cx)
+                }),
+        )
+        .item(
+            PopupMenuItem::new("Analyse from here")
+                .icon(kchess_ui::icon("microscope"))
+                .on_click(move |_, window, cx| {
+                    let Some(fen) = analysed.fen(ply) else {
+                        return;
+                    };
+                    let open = crate::analysis::Open::Setup {
+                        setup: Setup {
+                            variant: analysed.setup.variant,
+                            fen,
+                        },
+                        orientation: analysed.orientation,
+                    };
+                    window.defer(cx, move |window, cx| {
+                        crate::analysis::open(open, window, cx)
+                    });
+                }),
+        )
+    }
+}
+
+impl MovesList {
+    /// Give each move a menu that copies the position after it or analyses from there: the game's
+    /// `setup` and `moves` (UCI), which the list's moves are, and the board's `orientation`.
+    pub fn game(mut self, setup: &Setup, moves: &[String], orientation: shakmaty::Color) -> Self {
+        self.game = Some(std::rc::Rc::new(Game {
+            setup: setup.clone(),
+            moves: moves.to_vec(),
+            orientation,
+        }));
+        self
     }
 }
 
@@ -201,6 +263,7 @@ pub struct MovesList {
     select: SelectPly,
     figurine: crate::notation::Figurine,
     palette: Palette,
+    game: Option<std::rc::Rc<Game>>,
 }
 
 impl RenderOnce for MovesList {
@@ -214,6 +277,7 @@ impl RenderOnce for MovesList {
             select,
             figurine,
             palette,
+            game,
         } = self;
         let palette = &palette;
         let follow = window.use_keyed_state(
@@ -244,18 +308,21 @@ impl RenderOnce for MovesList {
             // At the start, the first move is brought into view: the top of the list.
             let revealing = ply.max(1) == index + 1;
             let select = select.clone();
-            row.push(
-                sheet_move(("move", index), san.clone().into(), active, palette)
-                    .on_click(move |_, window, cx| select(index + 1, window, cx))
-                    .child(crate::notation::shown(san, &figurine))
-                    .when(revealing, |cell| {
-                        let (scroll, revealed) = (scroll.clone(), revealed.clone());
-                        cell.relative().child(reveal(scroll, move || {
-                            revealed.replace(Some(ply)) != Some(ply)
-                        }))
-                    })
+            let cell = sheet_move(("move", index), san.clone().into(), active, palette)
+                .on_click(move |_, window, cx| select(index + 1, window, cx))
+                .child(crate::notation::shown(san, &figurine))
+                .when(revealing, |cell| {
+                    let (scroll, revealed) = (scroll.clone(), revealed.clone());
+                    cell.relative().child(reveal(scroll, move || {
+                        revealed.replace(Some(ply)) != Some(ply)
+                    }))
+                });
+            row.push(match game.clone() {
+                Some(game) => cell
+                    .context_menu(move |menu, _, _| game.menu(index + 1, menu))
                     .into_any_element(),
-            );
+                None => cell.into_any_element(),
+            });
         }
         if !row.is_empty() {
             rows.push(row);
@@ -542,5 +609,24 @@ mod tests {
                 black: false
             }
         );
+    }
+}
+
+#[cfg(test)]
+mod game_tests {
+    use super::{Game, Setup};
+
+    #[test]
+    fn a_moves_menu_copies_the_position_after_it() {
+        let game = Game {
+            setup: Setup::standard(),
+            moves: vec!["e2e4".into(), "e7e5".into()],
+            orientation: shakmaty::Color::White,
+        };
+        assert_eq!(
+            game.fen(1).as_deref(),
+            Some("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1")
+        );
+        assert!(game.fen(2).is_some_and(|fen| fen.contains("4p3/4P3")));
     }
 }

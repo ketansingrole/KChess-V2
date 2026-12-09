@@ -437,18 +437,23 @@ impl Render for ComputerPage {
                 opening.map(|(eco, name)| format!("{eco} {name}")),
                 &palette,
             ))
-            .child(div().flex_1().min_h(px(120.)).child(widgets::moves_list(
-                "computer-moves",
-                widgets::MoveSheet {
-                    sans: &sans,
-                    shown: ply,
-                    first,
-                },
-                "No moves yet".into(),
-                select.clone(),
-                crate::notation::figurine(cx),
-                &palette,
-            )))
+            .child(
+                div().flex_1().min_h(px(120.)).child(
+                    widgets::moves_list(
+                        "computer-moves",
+                        widgets::MoveSheet {
+                            sans: &sans,
+                            shown: ply,
+                            first,
+                        },
+                        "No moves yet".into(),
+                        select.clone(),
+                        crate::notation::figurine(cx),
+                        &palette,
+                    )
+                    .game(self.game.setup(), &moves, self.orientation()),
+                ),
+            )
             .child(widgets::move_controls(
                 ply,
                 moves.len(),
