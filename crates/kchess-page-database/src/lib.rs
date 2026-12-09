@@ -43,6 +43,7 @@ use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::select::SelectState;
 use gpui_kit::component::v_flex;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{
     DatabasePreferences, GameDbQuery, GameDbResult, GameDbRow, GameDbSide, GameDbSort,
@@ -171,6 +172,8 @@ pub struct DatabasePage {
     /// The game asked for last to guess the moves of, until it opens: replaced, an earlier one
     /// asked for answers to no one. Game A asked for, then game B, once opened B and then A.
     guessing: Option<Task<()>>,
+    rows: ListState,
+    rows_shown: usize,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -254,6 +257,8 @@ impl DatabasePage {
             loading: Loading::default(),
             refused: Refused::default(),
             guessing: None,
+            rows: widgets::long_list_state(),
+            rows_shown: 0,
             _subscriptions: Vec::new(),
         };
         page.restore_filters(&kept.filters, window, cx);
@@ -270,20 +275,71 @@ impl Focusable for DatabasePage {
 }
 
 impl Render for DatabasePage {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let databases = self.databases(cx).len();
+        let rows = if databases == 0 {
+            0
+        } else {
+            self.listed_rows()
+        };
+        widgets::fit_long_list(&self.rows, rows);
+        self.rows_shown = rows;
+        div()
+            .id("database-page")
+            .track_focus(&self.focus)
+            .size_full()
+            .child(list(self.rows.clone(), cx.processor(Self::render_item)).size_full())
+    }
+}
+
+impl DatabasePage {
+    fn render_item(
+        &mut self,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let palette = *cx.global::<Palette>();
         let narrow = window.viewport_size().width < NARROW;
+        let last = self.rows_shown + 1;
+        let sides = side_padding(window);
+        if index == 0 {
+            return div()
+                .pt(PAGE_TOP)
+                .px(sides)
+                .child(self.render_head(narrow, cx, &palette))
+                .into_any_element();
+        }
+        if index == last {
+            let databases = self.databases(cx).len();
+            return div()
+                .pb(PAGE_BOTTOM)
+                .px(sides)
+                .when(databases > 0, |foot| {
+                    foot.child(self.render_games_bottom(cx, &palette))
+                })
+                .into_any_element();
+        }
+        div()
+            .px(sides)
+            .child(
+                widgets::card_part(widgets::CardPart::Middle, &palette).child(self.render_row(
+                    index - 1,
+                    narrow,
+                    cx,
+                    &palette,
+                )),
+            )
+            .into_any_element()
+    }
+
+    fn render_head(&self, narrow: bool, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let databases = self.databases(cx).len();
         let busy = cx.global::<GameDbHandle>().0.read(cx).busy(cx);
-        // The database's own row sits under the downloads, so the downloads stay put when a
-        // database is listed after the page first draws ("Your games" is built as games sync).
-        let chosen = (databases > 0).then(|| self.render_chosen(busy, cx, &palette));
-        // Import is the page's main action; the downloads share one menu beside it, their sizes
-        // in their names, so the row keeps three weights rather than five equal buttons.
-        let downloads = self.render_downloads(busy, cx, &palette);
+        let chosen = (databases > 0).then(|| self.render_chosen(busy, cx, palette));
+        let downloads = self.render_downloads(busy, cx, palette);
         let header = v_flex().gap(space::M).child(downloads).children(chosen);
         let body = if databases == 0 {
-            // Drawn as the place a file goes, which is what it asks for.
             v_flex()
                 .id("database-empty")
                 .test_support()
@@ -297,26 +353,13 @@ impl Render for DatabasePage {
                     icon("database"),
                     "No game databases",
                     "Drop a PGN file here",
-                    &palette,
+                    palette,
                 ))
                 .into_any_element()
         } else {
-            self.render_games(narrow, cx, &palette)
+            self.render_games_top(narrow, cx, palette)
         };
-        div()
-            .id("database-page")
-            .track_focus(&self.focus)
-            .size_full()
-            .overflow_y_scroll()
-            .child(
-                v_flex()
-                    .gap(space::L)
-                    .pt(PAGE_TOP)
-                    .pb(PAGE_BOTTOM)
-                    .px(side_padding(window))
-                    .child(header)
-                    .child(body),
-            )
+        v_flex().gap(space::L).child(header).child(body)
     }
 }
 
