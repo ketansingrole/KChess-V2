@@ -287,12 +287,9 @@ fn a_page_reaches_others_through_the_shell(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn keys_given_elsewhere_since_stay_there(cx: &mut TestAppContext) {
     // A window as the app opens it: the kit's state says whether a dialog has the keys.
-    let window = cx.update(|cx| {
-        gpui_kit::init(cx);
-        gpui_kit::open_window(Default::default(), cx, |_, cx| cx.new(|_| Blank))
-            .expect("a window")
-            .0
-    });
+    cx.update(gpui_kit::init);
+    let window =
+        kchess_ui_app::tests::open_window(cx, Default::default(), |_, cx| cx.new(|_| Blank)).0;
     cx.update_window(window, |_, window, cx| {
         let (asked, elsewhere, page) = (cx.focus_handle(), cx.focus_handle(), cx.focus_handle());
         window.focus(&asked, cx);

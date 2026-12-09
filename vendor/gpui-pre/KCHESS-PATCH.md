@@ -1,6 +1,6 @@
-# gpui-pre 0.3.15, patched for KChess
+# gpui-pre 0.3.16, patched for KChess
 
-This is the published `gpui-pre` 0.3.15 crate (Zed's GPUI, Apache-2.0, see `LICENSE-APACHE`),
+This is the published `gpui-pre` 0.3.16 crate (Zed's GPUI, Apache-2.0, see `LICENSE-APACHE`),
 used through `[patch.crates-io]` in the workspace `Cargo.toml`. Its `examples/` and `tests/`
 are left out, and so are their targets in `Cargo.toml`. Everything else is unchanged except for
 the lines marked `KChess patch`, which add a **window zoom** for the GPUI app's Settings →
@@ -137,5 +137,10 @@ atomics' `try_update`, which left the patch. 0.3.14 → 0.3.15 conflicted in `sr
 (`bounds_changed` now clears the layout cache on a new scale factor), in
 `src/text_system/line_layout.rs` (upstream keeps held lines, see above) and in the dropped
 example and test targets of `Cargo.toml`; the bounds tree now stores corners (`NodeBounds`), so
-`insert_span` converts its bounds as `insert` does. Keep the gpui-kit pin in `apps/gpui/Cargo.toml` on the
+`insert_span` converts its bounds as `insert` does. 0.3.15 → 0.3.16 conflicted in
+`src/window.rs` (`bounds_changed` syncs the display instead of the window bounds, and keeps the
+zoom) and in `src/bounds_tree.rs`, which upstream rewrote as a paged tree in size tiers: it was
+taken whole, and `insert_span` written again on it, sharing `insert`'s storing (`store`), which
+drops bounds a stored one already answers for. 0.3.16 also opens windows on a later turn of the
+loop (`App::open_window` returns a task), which the app and its tests wait for. Keep the gpui-kit pin in `apps/gpui/Cargo.toml` on the
 release whose `gpui-pre` this folder holds.

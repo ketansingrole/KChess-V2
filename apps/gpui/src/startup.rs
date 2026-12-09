@@ -99,14 +99,7 @@ fn show(message: String, cx: &mut App) {
             checking: None,
         })
     });
-    if let Err(cause) = opened {
-        crate::log::write(
-            kchess_contracts::Level::Error,
-            "app",
-            &format!("The window could not open: {cause}"),
-        );
-        cx.quit();
-    }
+    crate::log_unless_open(opened, "The window", cx, |cx| cx.quit());
 }
 
 struct StartupScreen {
@@ -210,17 +203,13 @@ mod tests {
     fn try_again_checks_the_profile_without_waiting(cx: &mut gpui_kit::TestAppContext) {
         use gpui_kit::AppContext as _;
         let mut app = crate::e2e::Harness::start(cx);
-        let (window, screen) = app
-            .cx
-            .update(|cx| {
-                gpui_kit::open_window(crate::main_window_options(cx), cx, |_, cx| {
-                    cx.new(|_| super::StartupScreen {
-                        error: "The settings file is locked".into(),
-                        checking: None,
-                    })
-                })
+        let options = app.cx.update(crate::main_window_options);
+        let (window, screen) = kchess_ui_app::tests::open_window(&mut app.cx, options, |_, cx| {
+            cx.new(|_| super::StartupScreen {
+                error: "The settings file is locked".into(),
+                checking: None,
             })
-            .expect("the startup screen");
+        });
         let retry = |app: &mut crate::e2e::Harness| {
             app.cx
                 .update_window(window, |_, window, cx| {
