@@ -293,8 +293,6 @@ impl PuzzleBoard {
         true
     }
 
-    /// The position shown while stepping back, counted from the puzzle's start.
-    #[cfg(any(test, feature = "test-support"))]
     /// The FEN of the position shown: one stepped back to once the puzzle is over, else the
     /// current one.
     pub fn shown_fen(&self) -> Option<String> {
@@ -305,6 +303,8 @@ impl PuzzleBoard {
         })
     }
 
+    /// The position shown while stepping back, counted from the puzzle's start.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn viewing(&self) -> Option<usize> {
         self.viewing
     }
