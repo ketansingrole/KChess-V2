@@ -157,9 +157,8 @@ impl Render for ManageDatabases {
             return v_flex().child(widgets::empty_state(
                 icon("database"),
                 "No game databases",
-                None,
-                &palette,
-            ));
+                "A database keeps games on this computer to search and to use in the opening explorer.",
+                &palette));
         }
         let total = total_bytes(&databases);
         let rows = databases

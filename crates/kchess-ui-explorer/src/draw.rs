@@ -5,7 +5,6 @@ use super::*;
 use kchess_ui::space;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
-use kchess_ui::theme::icon_size;
 
 /// What every tile of the moves' grid shares: the position, its games and the tiles' width.
 #[derive(Clone, Copy)]
@@ -678,16 +677,7 @@ impl PositionExplorer {
                     )
                 },
             )
-            .child(
-                div()
-                    .id("explorer-about")
-                    .text_color(palette.text_muted)
-                    // A few lines rather than one across the window.
-                    .tooltip(move |window, cx| {
-                        Tooltip::new(about).max_w(px(280.)).build(window, cx)
-                    })
-                    .child(icon("info").size(icon_size::SMALL)),
-            )
+            .child(widgets::info_tip("explorer-about", about, palette))
     }
 
     /// A lookup's answer: its heading and count, the tablebase's DTZ, when it was saved, its

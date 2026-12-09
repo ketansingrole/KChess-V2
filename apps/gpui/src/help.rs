@@ -1,0 +1,282 @@
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::text::TextView;
+use gpui_kit::component::{Selectable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::*;
+use kchess_ui::space;
+use kchess_ui::theme::font;
+
+use crate::assets::icon;
+use crate::pages::settings::Section;
+use crate::theme::Palette;
+
+pub(crate) use actions::*;
+
+#[expect(
+    clippy::disallowed_types,
+    reason = "GPUI builds an action from its JSON in a keymap (Action::build)"
+)]
+mod actions {
+    gpui_kit::actions!(kchess, [ShowHelp]);
+}
+
+pub(crate) struct Article {
+    pub(crate) key: &'static str,
+    pub(crate) icon: &'static str,
+    pub(crate) keywords: &'static str,
+    pub(crate) text: &'static str,
+}
+
+impl Article {
+    pub(crate) fn title(&self) -> &'static str {
+        self.text
+            .lines()
+            .next()
+            .and_then(|line| line.strip_prefix("# "))
+            .unwrap_or(self.key)
+    }
+
+    fn body(&self) -> &'static str {
+        self.text
+            .split_once('\n')
+            .map_or("", |(_, body)| body.trim_start())
+    }
+
+    pub(crate) fn words(&self) -> String {
+        format!("{} {}", self.keywords, self.body())
+    }
+}
+
+pub(crate) const ARTICLES: &[Article] = &[
+    Article {
+        key: "getting-started",
+        icon: "house",
+        keywords: "start new first account offline what works",
+        text: include_str!("../help/getting-started.md"),
+    },
+    Article {
+        key: "play-the-computer",
+        icon: "cpu",
+        keywords: "stockfish engine bot level strength",
+        text: include_str!("../help/play-the-computer.md"),
+    },
+    Article {
+        key: "play-on-lichess",
+        icon: "globe",
+        keywords: "online opponent rated casual correspondence challenge",
+        text: include_str!("../help/play-on-lichess.md"),
+    },
+    Article {
+        key: "analyse-a-game",
+        icon: "microscope",
+        keywords: "analysis review engine accuracy blunder centipawn acpl explorer",
+        text: include_str!("../help/analyse-a-game.md"),
+    },
+    Article {
+        key: "your-games",
+        icon: "history",
+        keywords: "history past games sync review",
+        text: include_str!("../help/your-games.md"),
+    },
+    Article {
+        key: "puzzles",
+        icon: "puzzle",
+        keywords: "storm streak rush survival tactics offline download",
+        text: include_str!("../help/puzzles.md"),
+    },
+    Article {
+        key: "practice",
+        icon: "graduation-cap",
+        keywords: "drills coordinates endgames openings repertoire mistakes",
+        text: include_str!("../help/practice.md"),
+    },
+    Article {
+        key: "databases",
+        icon: "database",
+        keywords: "pgn import download chess.com search",
+        text: include_str!("../help/databases.md"),
+    },
+    Article {
+        key: "studies",
+        icon: "book-open",
+        keywords: "chapters notes arrows repertoire",
+        text: include_str!("../help/studies.md"),
+    },
+    Article {
+        key: "tournaments",
+        icon: "trophy",
+        keywords: "arena swiss berserk trf team",
+        text: include_str!("../help/tournaments.md"),
+    },
+    Article {
+        key: "voice-input",
+        icon: "mic",
+        keywords: "speech speak microphone push to talk",
+        text: include_str!("../help/voice-input.md"),
+    },
+    Article {
+        key: "keyboard",
+        icon: "keyboard",
+        keywords: "shortcuts keys hotkeys",
+        text: include_str!("../help/keyboard.md"),
+    },
+    Article {
+        key: "accounts-and-privacy",
+        icon: "shield",
+        keywords: "lichess chess.com sign in login data privacy keychain",
+        text: include_str!("../help/accounts-and-privacy.md"),
+    },
+    Article {
+        key: "report-a-problem",
+        icon: "file-text",
+        keywords: "bug issue crash log diagnostics support",
+        text: include_str!("../help/report-a-problem.md"),
+    },
+];
+
+pub(crate) fn init(cx: &mut App) {
+    cx.on_action(|_: &ShowHelp, cx| {
+        cx.defer(|cx| {
+            if let Some(window) = cx.active_window() {
+                window
+                    .update(cx, |_, window, cx| open(None, window, cx))
+                    .ok();
+            }
+        })
+    });
+}
+
+pub(crate) fn open(key: Option<&str>, window: &mut Window, cx: &mut App) {
+    let shown = key
+        .and_then(|key| ARTICLES.iter().position(|article| article.key == key))
+        .unwrap_or(0);
+    let view = cx.new(|_| HelpView { shown });
+    crate::widgets::open_dialog(window, cx, move |dialog, window, _| {
+        let viewport = window.viewport_size();
+        let width = (viewport.width - px(64.)).clamp(px(360.), px(760.));
+        let height = (viewport.height - px(200.)).max(px(240.));
+        let footer = h_flex()
+            .w_full()
+            .gap(space::S)
+            .child(
+                Button::new("help-diagnostics")
+                    .outline()
+                    .small()
+                    .icon(icon("file-text"))
+                    .label("Export diagnostics…")
+                    .on_click(|_, window, cx| {
+                        window.close_dialog(cx);
+                        crate::shell::open_settings_at(Section::Storage, "Diagnostics", window, cx);
+                    }),
+            )
+            .child(div().flex_1())
+            .child(
+                Button::new("help-close")
+                    .primary()
+                    .small()
+                    .label("Close")
+                    .on_click(|_, window, cx| window.close_dialog(cx)),
+            );
+        dialog
+            .title("KChess Help")
+            .w(width)
+            .child(div().h(height).child(view.clone()))
+            .footer(footer)
+    });
+}
+
+struct HelpView {
+    shown: usize,
+}
+
+impl Render for HelpView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = *cx.global::<Palette>();
+        let shown = &ARTICLES[self.shown.min(ARTICLES.len() - 1)];
+        let list = v_flex()
+            .id("help-articles")
+            .role(Role::List)
+            .aria_label("Articles")
+            .flex_none()
+            .w(px(200.))
+            .h_full()
+            .overflow_y_scroll()
+            .gap(space::XXS)
+            .children(ARTICLES.iter().enumerate().map(|(index, article)| {
+                let selected = index == self.shown;
+                Button::new(("help-article", index))
+                    .ghost()
+                    .small()
+                    .w_full()
+                    .justify_start()
+                    .icon(icon(article.icon))
+                    .label(article.title())
+                    .selected(selected)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.shown = index;
+                        cx.notify();
+                    }))
+            }));
+        let article = v_flex()
+            .id("help-article")
+            .test_support()
+            .aria_label(shown.title())
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .overflow_y_scroll()
+            .pr(space::S)
+            .gap(space::S)
+            .child(
+                div()
+                    .id("help-title")
+                    .role(Role::Heading)
+                    .text_size(font::HEADING)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(palette.highlighted)
+                    .child(shown.title()),
+            )
+            .child(
+                div()
+                    .text_size(font::LARGE)
+                    .line_height(relative(1.5))
+                    .text_color(palette.text)
+                    .child(TextView::markdown(("help-text", self.shown), shown.body())),
+            );
+        h_flex()
+            .size_full()
+            .items_start()
+            .gap(space::L)
+            .child(list)
+            .child(div().w(px(1.)).h_full().bg(palette.border).flex_none())
+            .child(article)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ARTICLES;
+
+    #[test]
+    fn every_article_is_titled_and_says_something() {
+        let mut keys = std::collections::HashSet::new();
+        for article in ARTICLES {
+            assert!(keys.insert(article.key), "{} twice", article.key);
+            assert!(
+                article.text.starts_with("# "),
+                "{} has no title",
+                article.key
+            );
+            assert!(
+                article.body().len() > 200,
+                "{} says too little",
+                article.key
+            );
+            assert!(
+                !article.text.contains("http"),
+                "{} sends people to a website",
+                article.key
+            );
+        }
+        assert!((12..=16).contains(&ARTICLES.len()));
+    }
+}

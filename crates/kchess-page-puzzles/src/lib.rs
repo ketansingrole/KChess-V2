@@ -117,10 +117,10 @@ impl PageTab for Tab {
             ),
             Tab::History => (
                 "history",
-                "History",
-                "Puzzle history",
+                "Past puzzles",
+                "Past puzzles",
                 "history",
-                "solved attempts",
+                "solved attempts puzzle history",
             ),
         };
         TabInfo {
@@ -925,6 +925,10 @@ impl PageView for PuzzlesPage {
 
     fn shown(this: &Entity<Self>, _again: bool, window: &mut Window, cx: &mut App) {
         this.update(cx, |puzzles, cx| puzzles.shown(window, cx));
+    }
+
+    fn location(&self, cx: &App) -> Option<SharedString> {
+        Tab::location(cx)
     }
 
     fn actions(&self, cx: &App) -> Vec<Action> {

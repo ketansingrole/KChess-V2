@@ -439,7 +439,7 @@ impl SettingsPage {
                     return card.child(widgets::empty_state(
                         icon("database"),
                         "Nothing counted yet",
-                        None,
+                        "Each request KChess sends to Lichess or Chess.com is counted here.",
                         palette,
                     ));
                 }

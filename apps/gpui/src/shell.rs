@@ -7,7 +7,8 @@ use gpui_kit::component::animation::{EffectTransition, ease_out_cubic};
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::sidebar::{SidebarItem, SidebarMenu, SidebarMenuItem};
 use gpui_kit::component::{
-    ActiveTheme as _, Collapsible, Icon, Selectable as _, TitleBar, h_flex, v_flex,
+    ActiveTheme as _, Collapsible, Disableable as _, Icon, Selectable as _, Sizable as _, TitleBar,
+    h_flex, v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -22,6 +23,7 @@ use crate::prefs::ViewPreference;
 use crate::settings::{SettingsChanged, SettingsEdited, SettingsHandle};
 use crate::theme::Palette;
 
+mod activity;
 mod settings_dialog;
 mod sidebar;
 
@@ -105,8 +107,9 @@ fn page_style() -> StyleRefinement {
 #[derive(PartialEq)]
 struct TopbarInputs {
     sidebar_open: bool,
+    whereabouts: Whereabouts,
     online: bool,
-    working: bool,
+    activity: activity::Shown,
     update: crate::updates::view::ButtonInputs,
 }
 
@@ -114,8 +117,9 @@ impl TopbarInputs {
     fn of(workspace: &Workspace, cx: &App) -> TopbarInputs {
         TopbarInputs {
             sidebar_open: workspace.shown(),
+            whereabouts: workspace.whereabouts.clone(),
             online: crate::network::online(cx),
-            working: working(cx),
+            activity: activity::shown(&activity::running(cx)),
             update: crate::updates::view::ButtonInputs::of(cx),
         }
     }
@@ -361,6 +365,24 @@ fn drop_zone(palette: &Palette) -> impl IntoElement {
         .drag_over::<ExternalPaths>(|style, _, _, _| style.visible())
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Whereabouts {
+    pub(crate) page: Page,
+    pub(crate) location: Option<SharedString>,
+    pub(crate) back: bool,
+    pub(crate) forward: bool,
+}
+
+impl Whereabouts {
+    pub(crate) fn title(&self) -> String {
+        let label = self.page.info().label;
+        match &self.location {
+            Some(location) => format!("{label} › {location}"),
+            None => label.to_string(),
+        }
+    }
+}
+
 /// The edge arrow while swiping: which way, how far, and whether letting go would go there.
 #[derive(Clone, Copy)]
 struct SwipeFeedback {
@@ -405,6 +427,8 @@ pub(crate) struct Workspace {
     back: Page,
     /// The window's title as last set (`window_title`).
     title: String,
+    whereabouts: Whereabouts,
+    page_watch: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -470,6 +494,12 @@ impl Workspace {
             cx.observe(&crate::voice::handle(cx), |this, _, cx| {
                 this.shared_changed(cx)
             }),
+            cx.observe(
+                &cx.global::<kchess_ui_data::game_db::GameDbHandle>()
+                    .0
+                    .clone(),
+                |_, _, cx| cx.notify(),
+            ),
         ]
     }
 
@@ -571,9 +601,17 @@ impl Workspace {
             pages: Pages::new(window, cx),
             back: Page::Dashboard,
             title: crate::profile::APP_NAME.to_string(),
+            whereabouts: Whereabouts {
+                page: Page::Dashboard,
+                location: None,
+                back: false,
+                forward: false,
+            },
+            page_watch: None,
             _subscriptions: subscriptions,
         };
         workspace.fit_window(window, cx);
+        workspace.watch_page(cx);
         if let Some(page) = Page::remembered().or_else(|| left_on(cx)) {
             workspace.choose(page, window, cx);
         }
@@ -640,6 +678,7 @@ impl Workspace {
             self.sections.to_top();
         }
         self.pages.choose(page, window, cx);
+        self.watch_page(cx);
         let title = window_title(page);
         if title != self.title {
             window.set_window_title(&title);
@@ -651,6 +690,37 @@ impl Workspace {
             self.sections.scroll_to(settings.read(cx).section());
         }
         cx.notify();
+    }
+
+    fn watch_page(&mut self, cx: &mut Context<Self>) {
+        let workspace = cx.entity().downgrade();
+        self.page_watch = self.pages.observe_current(
+            move |cx| {
+                workspace
+                    .update(cx, |workspace, cx| workspace.page_moved(cx))
+                    .ok();
+            },
+            cx,
+        );
+        self.whereabouts = self.locate(cx);
+    }
+
+    fn page_moved(&mut self, cx: &mut Context<Self>) {
+        let now = self.locate(cx);
+        if now != self.whereabouts {
+            self.whereabouts = now;
+            cx.notify();
+        }
+    }
+
+    fn locate(&self, cx: &App) -> Whereabouts {
+        let can_go = |direction| self.can_step(direction, cx) || self.history.can_go(direction);
+        Whereabouts {
+            page: self.pages.current(),
+            location: self.pages.location(cx),
+            back: can_go(-1),
+            forward: can_go(1),
+        }
     }
 
     /// The open page has a level to step out of going `direction`: a game in Game history, a
@@ -677,6 +747,69 @@ impl Workspace {
             self.choose(page, window, cx);
             self.navigating = false;
         }
+    }
+
+    fn render_location(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let whereabouts = &self.whereabouts;
+        let arrow = |id: &'static str,
+                     glyph: &'static str,
+                     label: &'static str,
+                     action: &dyn Action,
+                     enabled: bool,
+                     direction: crate::swipe::Direction,
+                     cx: &mut Context<Self>| {
+            over_title_bar(
+                Button::new(id)
+                    .ghost()
+                    .small()
+                    .icon(icon(glyph))
+                    .disabled(!enabled)
+                    .accessibility_label(label)
+                    .tooltip_with_action(label, action, None)
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.go(direction, window, cx)),
+                    ),
+            )
+        };
+        let title = whereabouts.title();
+        h_flex()
+            .id("topbar-location")
+            .min_w_0()
+            .gap(space::XXS)
+            .child(arrow(
+                "go-back",
+                "chevron-left",
+                "Back",
+                &crate::menu::GoBack,
+                whereabouts.back,
+                -1,
+                cx,
+            ))
+            .child(arrow(
+                "go-forward",
+                "chevron-right",
+                "Forward",
+                &crate::menu::GoForward,
+                whereabouts.forward,
+                1,
+                cx,
+            ))
+            .when(window.viewport_size().width >= px(720.), |row| {
+                row.child(
+                    div()
+                        .id("page-title")
+                        .test_support()
+                        .role(Role::Heading)
+                        .aria_label(title.clone())
+                        .ml(space::S_NUDGE)
+                        .min_w_0()
+                        .truncate()
+                        .text_size(font::LARGE)
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(cx.theme().foreground)
+                        .child(title),
+                )
+            })
     }
 
     /// A trackpad scroll: a horizontal two-finger swipe goes back or forward.
@@ -821,7 +954,8 @@ impl Workspace {
                     .min_w(px(40.))
                     .when(cfg!(target_os = "macos") && !self.shown(), |left| {
                         left.child(div().flex_none().w(spacer))
-                    }),
+                    })
+                    .child(self.render_location(window, cx)),
             )
             .child(
                 over_title_bar(self.palette.clone())
@@ -859,23 +993,13 @@ impl Workspace {
                 )
             })
             .children(crate::updates::view::title_bar_button(cx))
-            .when(working(cx), |bar| {
-                bar.child(
-                    h_flex()
-                        .gap(space::S)
-                        .text_size(font::LARGE)
-                        .text_color(cx.theme().muted_foreground)
-                        .child(crate::widgets::spinner(px(16.)))
-                        .child("Working…"),
-                )
+            .children({
+                let running = activity::running(cx);
+                (!running.is_empty())
+                    .then(|| over_title_bar(activity::item(running, cx.global::<Palette>())))
             })
             .child(self.bell.clone())
     }
-}
-
-/// Something is waiting on Lichess (`busy`): signing in, syncing, starting a game.
-fn working(cx: &App) -> bool {
-    crate::accounts::handle(cx).read(cx).working() || crate::online::handle(cx).read(cx).busy
 }
 
 impl Render for Workspace {

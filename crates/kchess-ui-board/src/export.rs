@@ -169,8 +169,10 @@ pub(crate) fn copy(text: Option<String>, what: &str, window: &mut Window, cx: &m
             cx.write_to_clipboard(ClipboardItem::new_string(text));
             window.push_notification(SharedString::from(format!("{what} copied")), cx);
         }
-        None => window.push_notification(
-            Notification::error(format!("Could not copy the {what}")),
+        None => kchess_ui_app::notifications::error(
+            None,
+            format!("Could not copy the {what}"),
+            window,
             cx,
         ),
     }
@@ -235,9 +237,10 @@ impl Exporter {
                 .active(cx)
                 .unwrap_or_default();
             let Some(pgn) = game_pgn(&game) else {
-                window.push_notification(
-                    Notification::error("That game cannot be replayed")
-                        .title("Could not upload the game"),
+                kchess_ui_app::notifications::error(
+                    Some("Could not upload the game"),
+                    "That game cannot be replayed",
+                    window,
                     cx,
                 );
                 return;
@@ -269,9 +272,10 @@ impl Exporter {
                             cx,
                         );
                     }
-                    Err(cause) => window.push_notification(
-                        Notification::error(kchess_ui_app::loading::failure("export", &cause))
-                            .title("Could not upload the game"),
+                    Err(cause) => kchess_ui_app::notifications::error(
+                        Some("Could not upload the game"),
+                        kchess_ui_app::loading::failure("export", &cause),
+                        window,
                         cx,
                     ),
                 }
@@ -361,8 +365,10 @@ impl Exporter {
                         saved_notice(format!("Saved the {}", kind.name().to_uppercase()), path),
                         cx,
                     ),
-                    Some(Err(cause)) => window.push_notification(
-                        Notification::error(cause).title("Could not export the game"),
+                    Some(Err(cause)) => kchess_ui_app::notifications::error(
+                        Some("Could not export the game"),
+                        cause,
+                        window,
                         cx,
                     ),
                     None => {}

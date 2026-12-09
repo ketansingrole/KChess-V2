@@ -134,12 +134,11 @@ fn a_question_mark_lists_the_shortcuts_outside_a_text_field(cx: &mut gpui_kit::T
     app.find("shortcuts");
     app.press("escape");
     app.wait_gone("shortcuts");
-    // In Quick Pick's field it is typed: ? lists the ways to search, and nothing else.
     app.press("secondary-k");
     app.press("?");
     app.wait_for("Quick Pick's help", |window, _| {
         use gpui_kit::test::TestWindowExt as _;
-        let listed: Vec<String> = (0..8usize)
+        let listed: Vec<String> = (0..5usize)
             .filter_map(|index| window.try_find(("palette-item", index)))
             .filter_map(|item| item.label().map(str::to_string))
             .collect();
@@ -150,6 +149,7 @@ fn a_question_mark_lists_the_shortcuts_outside_a_text_field(cx: &mut gpui_kit::T
                     "Run a command",
                     "Find a player",
                     "Change a setting",
+                    "Getting started",
                 ]
     });
 }
@@ -699,4 +699,62 @@ fn the_sidebar_toggle_lines_up_with_the_navigation_icons(cx: &mut gpui_kit::Test
             "open: {open}: the toggle's centre is at {toggle:?}, the icons' at {icon:?}"
         );
     }
+}
+
+#[gpui_kit::test]
+fn the_top_bar_names_the_page_and_goes_back_and_forward(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    let title = |app: &mut Harness| app.find("page-title").label().map(str::to_string);
+    assert_eq!(title(&mut app).as_deref(), Some("Home"));
+    assert!(!app.enabled("go-back"));
+    app.open("Puzzles");
+    app.wait_for("the title to name the page and its tab", |window, _| {
+        use gpui_kit::test::TestWindowExt as _;
+        window
+            .try_find("page-title")
+            .and_then(|title| title.label().map(|label| label.starts_with("Puzzles › ")))
+            .unwrap_or(false)
+    });
+    assert!(app.enabled("go-back"));
+    app.click("go-back");
+    app.wait_for_page(crate::pages::Page::Dashboard);
+    assert_eq!(title(&mut app).as_deref(), Some("Home"));
+    assert!(app.enabled("go-forward"));
+    app.click("go-forward");
+    app.wait_for_page(crate::pages::Page::Puzzles);
+}
+
+#[gpui_kit::test]
+fn help_opens_at_an_article_quick_pick_finds(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.press("secondary-k");
+    app.type_text("?storm");
+    super::palette::wait_for_first(&mut app, "Puzzles: Train, Storm, Streak and Rush");
+    app.press("enter");
+    app.wait_for("the puzzles article", |window, _| {
+        use gpui_kit::test::TestWindowExt as _;
+        window.try_find("help-article").is_some_and(|article| {
+            article.label() == Some("Puzzles: Train, Storm, Streak and Rush")
+        })
+    });
+}
+
+#[gpui_kit::test]
+fn an_error_stays_and_is_kept_in_the_notification_centre(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.with_window(|window, cx| {
+        kchess_ui_app::notifications::error(
+            Some("Could not export the game"),
+            "The disk is full.",
+            window,
+            cx,
+        )
+    });
+    app.wait_for("the error to be kept", |_, cx| {
+        crate::notifications::centre::handle(cx)
+            .read(cx)
+            .entries()
+            .iter()
+            .any(|entry| entry.title == "Could not export the game")
+    });
 }

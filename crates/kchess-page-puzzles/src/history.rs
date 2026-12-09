@@ -446,7 +446,7 @@ impl Render for PuzzleHistory {
             widgets::empty_state(
                 icon("puzzle"),
                 "No puzzles yet",
-                Some("Every puzzle you solve or miss is listed here".into()),
+                "Each puzzle you solve or miss is kept here, so you can try the missed ones again.",
                 &palette,
             )
             .child(

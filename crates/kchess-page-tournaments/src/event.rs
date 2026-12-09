@@ -229,10 +229,19 @@ impl TournamentsPage {
                             .min_w_0()
                             .gap(space::XXS)
                             .child(
-                                div()
-                                    .text_size(font::HEADING)
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(summary.name.clone()),
+                                h_flex()
+                                    .gap(space::S_NUDGE)
+                                    .child(
+                                        div()
+                                            .text_size(font::HEADING)
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .child(summary.name.clone()),
+                                    )
+                                    .child(widgets::info_tip(
+                                        "tournament-system-about",
+                                        crate::system_about(summary.system),
+                                        palette,
+                                    )),
                             )
                             .child(
                                 h_flex()

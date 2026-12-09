@@ -324,7 +324,7 @@ fn a_pages_tabs_are_as_wide_as_their_labels(cx: &mut gpui_kit::TestAppContext) {
     app.cx
         .simulate_window_resize(app.window, size(px(width), px(height)));
     for (page, bar) in [
-        ("Game history", "history-source"),
+        ("Your games", "history-source"),
         ("Over the board", "local-mode"),
         ("Openings", "openings-group"),
     ] {

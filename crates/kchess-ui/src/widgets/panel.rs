@@ -28,6 +28,26 @@ pub fn heading(text: impl Into<SharedString>, palette: &Palette) -> Div {
         .child(text.into())
 }
 
+pub fn info_tip(
+    id: impl Into<ElementId>,
+    text: impl Into<SharedString>,
+    palette: &Palette,
+) -> Stateful<Div> {
+    let text: SharedString = text.into();
+    let spoken = text.clone();
+    div()
+        .id(id)
+        .flex_none()
+        .text_color(palette.text_muted)
+        .aria_label(spoken)
+        .tooltip(move |window, cx| {
+            gpui_kit::component::tooltip::Tooltip::new(text.clone())
+                .max_w(px(280.))
+                .build(window, cx)
+        })
+        .child(crate::icon("info").size(crate::theme::icon_size::SMALL))
+}
+
 /// A short muted line under a heading.
 pub fn hint(text: impl Into<SharedString>, palette: &Palette) -> Div {
     div()
@@ -345,11 +365,10 @@ pub fn stat_tile(
         }))
 }
 
-/// An icon, a title and an optional line under it; the caller adds the actions.
 pub fn empty_state(
     glyph: Icon,
     title: impl Into<SharedString>,
-    description: Option<SharedString>,
+    description: impl Into<SharedString>,
     palette: &Palette,
 ) -> Div {
     v_flex()
@@ -364,13 +383,13 @@ pub fn empty_state(
                 .text_color(palette.highlighted)
                 .child(title.into()),
         )
-        .children(description.map(|description| {
+        .child(
             div()
                 .text_size(font::LARGE)
                 .text_center()
                 .text_color(palette.text_muted)
-                .child(description)
-        }))
+                .child(description.into()),
+        )
 }
 
 /// A line of a game's chat: who wrote it and what, muted for a spectator in the players' room.

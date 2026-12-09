@@ -70,7 +70,7 @@ impl PuzzlesPage {
         widgets::empty_state(
             icon("puzzle"),
             format!("No more {label} puzzles for this theme"),
-            None,
+            "Choose another theme or difficulty to keep going.",
             palette,
         )
         .child(
@@ -88,7 +88,7 @@ impl PuzzlesPage {
         widgets::empty_state(
             icon("triangle-alert"),
             String::from("Couldn’t get a puzzle"),
-            Some(SharedString::from(self.session.state().train_error.clone())),
+            SharedString::from(self.session.state().train_error.clone()),
             palette,
         )
         .child(
@@ -114,8 +114,8 @@ impl PuzzlesPage {
 
     /// What stands in for the board while there is no puzzle to play.
     fn render_placeholder(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
-        let empty = |glyph: Icon, title: String, description: Option<String>| {
-            widgets::empty_state(glyph, title, description.map(SharedString::from), palette)
+        let empty = |glyph: Icon, title: String, description: String| {
+            widgets::empty_state(glyph, title, description, palette)
         };
         let online = crate::network::online(cx);
         let other = |cx: &mut Context<Self>| {
@@ -146,31 +146,33 @@ impl PuzzlesPage {
             Phase::NoAccount => empty(
                 icon("user-plus"),
                 "Rated puzzles need a Lichess account".into(),
-                None,
+                "Practice and downloaded puzzles work without one.".into(),
             )
             .child(actions("connect-lichess", "Connect Lichess", cx))
             .into_any_element(),
             Phase::Reconnect => empty(
                 icon("key-round"),
                 "Lichess needs your permission for puzzles".into(),
-                Some(format!(
+                format!(
                     "Sign in to @{} on lichess.org, then reconnect to enable rated puzzles",
                     self.account(cx)
-                )),
+                ),
             )
             .child(actions("reconnect-lichess", "Reconnect", cx))
             .into_any_element(),
             Phase::NoDatabase => crate::puzzle_db::card(false, cx, palette).into_any_element(),
-            Phase::Exhausted if self.session.replay().is_some() => {
-                empty(icon("check"), "No mistakes left to replay".into(), None)
-                    .child(
-                        Button::new("replay-done")
-                            .primary()
-                            .label("Back to training")
-                            .on_click(cx.listener(|this, _, _, cx| this.stop_replay(cx))),
-                    )
-                    .into_any_element()
-            }
+            Phase::Exhausted if self.session.replay().is_some() => empty(
+                icon("check"),
+                "No mistakes left to replay".into(),
+                "Every puzzle you missed in this set is solved now.".into(),
+            )
+            .child(
+                Button::new("replay-done")
+                    .primary()
+                    .label("Back to training")
+                    .on_click(cx.listener(|this, _, _, cx| this.stop_replay(cx))),
+            )
+            .into_any_element(),
             Phase::Exhausted => self.render_exhausted(palette, cx),
             Phase::Error => self.render_failed(palette, cx),
             Phase::Idle | Phase::Loading | Phase::Ready => h_flex()

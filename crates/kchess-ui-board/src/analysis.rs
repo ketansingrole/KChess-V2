@@ -205,8 +205,6 @@ pub fn open_database_game(
     window: &mut Window,
     cx: &mut App,
 ) {
-    use gpui_kit::component::WindowExt as _;
-    use gpui_kit::component::notification::Notification;
     use kchess_contracts::calls;
     use kchess_contracts::check::{DatabaseId, GameDbGameId};
 
@@ -244,9 +242,10 @@ pub fn open_database_game(
                 window,
                 cx,
             ),
-            Err(cause) => window.push_notification(
-                Notification::error(kchess_ui_app::loading::failure("database", &cause))
-                    .title("Could not open the game"),
+            Err(cause) => kchess_ui_app::notifications::error(
+                Some("Could not open the game"),
+                kchess_ui_app::loading::failure("database", &cause),
+                window,
                 cx,
             ),
         })

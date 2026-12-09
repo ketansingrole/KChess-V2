@@ -40,7 +40,7 @@ fn placeholder(mode: Mode, open: bool) -> &'static str {
         Mode::Commands => "Type a command",
         Mode::Players => "Search players you follow, or type a Lichess username",
         Mode::Settings => "Search settings",
-        Mode::Help => "Pick how to search",
+        Mode::Help => "Search help",
     }
 }
 

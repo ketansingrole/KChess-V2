@@ -312,6 +312,10 @@ impl PageView for WatchPage {
         WatchPage::can_step(self, direction)
     }
 
+    fn location(&self, _cx: &App) -> Option<SharedString> {
+        Some(self.tab.info().label.into())
+    }
+
     fn step(
         &mut self,
         direction: kchess_ui_nav::swipe::Direction,

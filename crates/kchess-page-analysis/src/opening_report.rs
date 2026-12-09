@@ -217,9 +217,8 @@ impl Render for OpeningReport {
             return v_flex().child(widgets::empty_state(
                 icon("database"),
                 "No games reached this position",
-                None,
-                &palette,
-            ));
+                "The report counts the games in your databases that reached the position on the board.",
+                &palette));
         }
         let summary = widgets::format_counted(games as f64, "game", "games");
         let lines: Vec<AnyElement> = report

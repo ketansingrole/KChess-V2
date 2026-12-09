@@ -209,7 +209,7 @@ impl Render for DailyPuzzle {
                     } else {
                         "Couldn’t get the daily puzzle"
                     },
-                    Some(error.clone().into()),
+                    error.clone(),
                     &palette,
                 )
                 .child(

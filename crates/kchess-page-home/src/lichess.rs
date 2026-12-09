@@ -573,7 +573,7 @@ impl LichessActivity {
             }))
             .when(self.shows_empty(), |card| {
                 card.child(
-                    widgets::empty_state(icon("history"), "No synced games yet", None, palette)
+                    widgets::empty_state(icon("history"), "No synced games yet", "Synced games are kept on this computer, to review and practise your mistakes.", palette)
                         .py(space::XXL)
                         .child(
                             h_flex().mt(space::S).child(

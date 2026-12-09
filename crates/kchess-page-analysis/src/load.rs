@@ -375,7 +375,7 @@ fn open_library_study(id: String, window: &mut Window, cx: &mut App) {
             move |analysis, window, cx| match analysis.open_study(&id, None, cx) {
                 Ok(()) => true,
                 Err(cause) => {
-                    window.push_notification(Notification::error(cause), cx);
+                    kchess_ui_app::notifications::error(None, cause, window, cx);
                     false
                 }
             },
@@ -412,7 +412,7 @@ fn open_study_line(
                     true
                 }
                 Err(cause) => {
-                    window.push_notification(Notification::error(cause), cx);
+                    kchess_ui_app::notifications::error(None, cause, window, cx);
                     false
                 }
             },
@@ -434,7 +434,7 @@ fn new_study(name: String, window: &mut Window, cx: &mut App) {
                         &format!("Could not save study: {cause}"),
                     );
                     cx.update(|window, cx| {
-                        window.push_notification(Notification::error(cause), cx)
+                        kchess_ui_app::notifications::error(None, cause, window, cx)
                     })
                     .ok();
                 }
@@ -477,9 +477,10 @@ impl AnalysisBoard for Board {
             } => replace(window, cx, move |analysis, window, cx| {
                 let opened = analysis.open_pgn(&pgn, opening.clone(), cx);
                 if !opened && unreadable {
-                    window.push_notification(
-                        Notification::error("That game could not be read")
-                            .title("Could not open the game"),
+                    kchess_ui_app::notifications::error(
+                        Some("Could not open the game"),
+                        "That game could not be read",
+                        window,
                         cx,
                     );
                 }

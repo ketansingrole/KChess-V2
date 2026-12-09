@@ -806,9 +806,7 @@ impl Mistakes {
                     widgets::empty_state(
                         icon("book-alert"),
                         "No mistakes yet",
-                        Some(
-                            "When you review one of your games, its mistakes are added here".into(),
-                        ),
+                        "When you review one of your games, its mistakes are added here",
                         palette,
                     )
                     .py(space::XXL)

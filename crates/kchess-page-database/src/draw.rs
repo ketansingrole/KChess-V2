@@ -349,18 +349,27 @@ impl DatabasePage {
             } else {
                 "No games in this database"
             };
-            widgets::empty_state(icon("search"), title, None, palette)
-                .when(filtered, |empty| {
-                    empty.child(
-                        Button::new("database-empty-clear")
-                            .outline()
-                            .label("Clear filters")
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.clear_filters(window, cx)),
-                            ),
-                    )
-                })
-                .into_any_element()
+            widgets::empty_state(
+                icon("search"),
+                title,
+                if filtered {
+                    "Clear the filters to see every game."
+                } else {
+                    "Import a PGN file or download games into it."
+                },
+                palette,
+            )
+            .when(filtered, |empty| {
+                empty.child(
+                    Button::new("database-empty-clear")
+                        .outline()
+                        .label("Clear filters")
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.clear_filters(window, cx)),
+                        ),
+                )
+            })
+            .into_any_element()
         } else {
             self.render_rows(narrow, cx, palette)
         };

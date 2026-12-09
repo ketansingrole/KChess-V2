@@ -71,7 +71,7 @@ impl ComputerPage {
             Ok(archived) => Some(archived),
             Err(cause) => {
                 self.log_warn(&format!(
-                    "The game could not be kept in Game history: {cause}"
+                    "The game could not be kept in Your games: {cause}"
                 ));
                 None
             }

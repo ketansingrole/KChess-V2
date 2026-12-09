@@ -20,7 +20,7 @@ fn play_over_the_board(app: &mut Harness, moves: &[&str]) {
 
 /// Game history with the games played over the board listed.
 fn board_games(app: &mut Harness) {
-    app.open("Game history");
+    app.open("Your games");
     app.click(("history-source", 1usize));
 }
 
@@ -177,7 +177,7 @@ fn a_resigned_computer_game_is_listed_with_the_computer_games(cx: &mut gpui_kit:
     app.click("ok");
     app.find("new-game");
 
-    app.open("Game history");
+    app.open("Your games");
     app.find(("history-row", 0usize));
     assert!(!app.shows(("history-row", 1usize)));
     app.click(("history-row", 0usize));
@@ -412,7 +412,7 @@ fn board_games_are_searched_by_opponent_or_opening(cx: &mut gpui_kit::TestAppCon
     app.click("start-local");
     app.wait_for_moves(&[]);
     play_over_the_board(&mut app, &["e4"]);
-    app.open("Game history");
+    app.open("Your games");
     app.find(("history-row", 1usize));
 
     // Openings are searched even while their names are not shown.

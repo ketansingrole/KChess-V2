@@ -76,9 +76,10 @@ fn start(
                         cx,
                     );
                 }
-                Err(cause) => window.push_notification(
-                    Notification::error(loading::failure("database", &cause))
-                        .title("Could not merge the games"),
+                Err(cause) => kchess_ui_app::notifications::error(
+                    Some("Could not merge the games"),
+                    loading::failure("database", &cause),
+                    window,
                     cx,
                 ),
             })

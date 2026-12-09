@@ -775,7 +775,7 @@ impl WatchPage {
             .child(widgets::card(palette).flex_1().child(widgets::empty_state(
                 icon("tv"),
                 placeholder(self.target.is_some(), self.phase),
-                None,
+                "A game shown here follows the board live, with both clocks.",
                 palette,
             )))
             .into_any_element()

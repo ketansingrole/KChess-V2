@@ -1245,6 +1245,10 @@ impl PageView for SettingsPage {
         SettingsPage::new(window, cx)
     }
 
+    fn location(&self, _cx: &App) -> Option<SharedString> {
+        Some(self.section().label().into())
+    }
+
     /// The microphone test runs only while its section is shown.
     fn hidden(this: &Entity<Self>, _window: &mut Window, cx: &mut App) {
         this.update(cx, |settings, cx| settings.stop_mic_test(cx));
