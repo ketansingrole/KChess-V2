@@ -28,7 +28,7 @@ fn inner_corner() -> Pixels {
 }
 
 impl Sections {
-    pub(super) fn to_top(&mut self) {
+    pub(super) fn open_at_list(&mut self) {
         self.scroll.set_offset(point(px(0.), px(0.)));
         self.listing = true;
     }
