@@ -2,6 +2,7 @@
 //! next, with "…" where pages are left out, so a list of thousands of pages keeps one short row.
 //! It may also say which items show ("21–40 of 4,512 games") and offer the page size.
 
+use crate::space;
 use std::rc::Rc;
 
 use gpui_kit::component::Disableable as _;
@@ -144,7 +145,7 @@ impl RenderOnce for Pager {
                 .disabled(disabled)
                 .on_click(move |_, window, cx| on_page(&target, window, cx))
         };
-        let mut buttons = h_flex().gap(px(4.)).child(
+        let mut buttons = h_flex().gap(space::XS).child(
             go(
                 SharedString::new_static("‹"),
                 current.saturating_sub(1),
@@ -161,7 +162,7 @@ impl RenderOnce for Pager {
                     false,
                     page == current,
                 )),
-                PagerSlot::Gap => buttons.child(div().px(px(4.)).child("…")),
+                PagerSlot::Gap => buttons.child(div().px(space::XS).child("…")),
             };
         }
         let buttons = buttons.child(
@@ -175,7 +176,7 @@ impl RenderOnce for Pager {
         );
         let framed = range.is_some() || page_size.is_some();
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .children(range.map(|range| caption(range, &palette)))
             .when(framed, |row| row.child(div().flex_1()))
             .children(page_size)

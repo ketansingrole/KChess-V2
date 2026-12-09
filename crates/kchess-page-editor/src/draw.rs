@@ -7,6 +7,10 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::icon;
+use kchess_ui::space;
+use kchess_ui::theme::chess;
+use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui::theme::{Palette, radii, tint};
 use kchess_ui::widgets::{self, KeyboardFocus as _, Pill, Pressable as _, Tone};
 use kchess_ui_audio::voice::control::BarSpec;
@@ -75,7 +79,7 @@ impl EditorPage {
                     .h(cell * 0.86)
                     .justify_center()
                     .rounded(radii::BOX)
-                    .bg(rgb(0xf0d9b5))
+                    .bg(rgb(chess::LIGHT_SQUARE))
                     .child(img(image).size(cell * 0.86)),
             )
             .into_any_element()
@@ -121,14 +125,14 @@ impl EditorPage {
                     gpui_kit::component::tooltip::Tooltip::new(label).build(window, cx)
                 })
                 .on_click(cx.listener(move |this, _, _, cx| this.choose_tool(tool, cx)))
-                .child(glyph.size(px(20.)))
+                .child(glyph.size(icon_size::LARGE))
         };
         let pieces = ROLES.map(|role| {
             self.render_spare_piece(Piece { color, role }, set, (across, cell), palette, cx)
         });
         h_flex()
-            .gap(px(4.))
-            .p(px(4.))
+            .gap(space::XS)
+            .p(space::XS)
             .rounded(radii::BOX)
             .border_1()
             .border_color(palette.border)
@@ -165,7 +169,7 @@ impl EditorPage {
         v_flex()
             .w(board_size)
             .flex_none()
-            .gap(px(8.))
+            .gap(space::S)
             .child(self.render_spares(top, set, board_size, cx, palette))
             .child(board::resizable(&self.board))
             .child(self.render_spares(bottom, set, board_size, cx, palette))
@@ -192,7 +196,7 @@ impl EditorPage {
     fn render_turn(&self, palette: &Palette, cx: &Context<Self>) -> Div {
         let turn = self.setup.turn;
         v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(field_label("Side to move", palette))
             .child(widgets::pills(
                 "editor-turn",
@@ -243,21 +247,21 @@ impl EditorPage {
         });
         let [k, q, bk, bq] = castling;
         v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(field_label("Castling", palette))
             .child(
                 v_flex()
-                    .gap(px(8.))
-                    .text_size(px(13.))
+                    .gap(space::S)
+                    .text_size(font::BODY)
                     .child(
                         h_flex()
-                            .gap(px(12.))
+                            .gap(space::M)
                             .child(div().flex_1().child(k))
                             .child(div().flex_1().child(q)),
                     )
                     .child(
                         h_flex()
-                            .gap(px(12.))
+                            .gap(space::M)
                             .child(div().flex_1().child(bk))
                             .child(div().flex_1().child(bq)),
                     ),
@@ -266,16 +270,16 @@ impl EditorPage {
 
     fn render_fen_box(&self, palette: &Palette, cx: &Context<Self>) -> Div {
         v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(field_label("FEN", palette))
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         div().flex_1().min_w_0().child(
                             Input::new(&self.fen_input)
                                 .small()
-                                .text_size(px(12.))
+                                .text_size(font::SMALL)
                                 .font_family("Menlo")
                                 .aria_label("FEN"),
                         ),
@@ -292,7 +296,7 @@ impl EditorPage {
             )
             .children(self.fen_error.clone().map(|error| {
                 div()
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(palette.error)
                     .child(error)
             }))
@@ -301,10 +305,10 @@ impl EditorPage {
     fn render_panel_actions(&self, blocked: bool, palette: &Palette, cx: &Context<Self>) -> Div {
         v_flex()
             .flex_none()
-            .pt(px(14.))
+            .pt(space::M)
             .border_t_1()
             .border_color(palette.border)
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 Button::new("analyse-position")
                     .primary()
@@ -317,7 +321,7 @@ impl EditorPage {
             .child(
                 h_flex()
                     .flex_wrap()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         Button::new("play-stockfish")
                             .outline()
@@ -346,7 +350,7 @@ impl EditorPage {
     fn render_board_tools(&self, cx: &Context<Self>) -> Div {
         h_flex()
             .flex_wrap()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 div().flex_1().min_w(px(160.)).child(
                     Select::new(&self.preset_select)
@@ -378,7 +382,7 @@ fn chosen<E: StatefulInteractiveElement + Styled>(cell: E, selected: bool, palet
 
 fn field_label(text: &'static str, palette: &Palette) -> Div {
     div()
-        .text_size(px(12.))
+        .text_size(font::SMALL)
         .font_weight(FontWeight::MEDIUM)
         .text_color(palette.text_muted)
         .child(text)
@@ -398,7 +402,7 @@ impl Render for EditorPage {
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
-            .gap(px(16.))
+            .gap(space::L)
             .children(problem.clone().map(|problem| {
                 widgets::StatusBanner::new(
                     Tone::Alert,
@@ -412,7 +416,7 @@ impl Render for EditorPage {
                     div()
                         .id("editor-marked")
                         .test_support()
-                        .text_size(px(12.))
+                        .text_size(font::SMALL)
                         .text_color(palette.text_muted)
                         .child(SharedString::new_static("Check the marked squares")),
                 )
@@ -430,7 +434,7 @@ impl Render for EditorPage {
             })
             .child(
                 v_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(field_label("Variant", &palette))
                     .child(
                         Select::new(&self.variant_select)
@@ -443,7 +447,7 @@ impl Render for EditorPage {
             .when(!self.ep_squares.is_empty(), |panel| {
                 panel.child(
                     v_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .child(field_label("En passant", &palette))
                         .child(
                             div().w(px(128.)).child(
@@ -465,7 +469,7 @@ impl Render for EditorPage {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(14.))
+            .gap(space::M)
             .child(settings)
             .child(self.render_panel_actions(problem.is_some(), &palette, cx));
         div()

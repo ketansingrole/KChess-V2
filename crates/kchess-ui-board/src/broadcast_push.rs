@@ -11,6 +11,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{LichessId, PgnText, Username};
 use kchess_contracts::types::{MyBroadcastRound, Reply};
 use kchess_ui::icon;
+use kchess_ui::space;
 
 use crate::core::AppCore;
 use crate::loading::Loading;
@@ -188,7 +189,7 @@ impl Render for PushDialog {
         let target = self.target(cx);
         let no_rounds = self.round.is_none() && self.none_open;
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .when(self.round.is_none(), |dialog| {
                 dialog.child(match &self.rounds {
                     _ if no_rounds => {

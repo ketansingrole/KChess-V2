@@ -8,6 +8,8 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, GameDbGameId};
 use kchess_contracts::types::{GameDbQuery, GameDbRow};
+use kchess_ui::space;
+use kchess_ui::theme::font;
 use shakmaty::Color;
 
 use super::classics::winner;
@@ -216,7 +218,7 @@ impl Render for DatabaseFinder {
         let palette = *cx.global::<Palette>();
         let narrow = window.viewport_size().width < NARROW;
         let filters = h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 div().w(px(220.)).flex_none().child(
                     Select::new(&self.select)
@@ -239,20 +241,20 @@ impl Render for DatabaseFinder {
                 .test_support()
                 .aria_label(error.clone())
                 .relative()
-                .px(px(12.))
-                .text_size(px(13.))
+                .px(space::M)
+                .text_size(font::BODY)
                 .text_color(palette.error)
                 .child(widgets::live_region("guess-db-error-spoken", error.clone()))
                 .child(error)
                 .into_any_element()
         } else if self.loading.busy() && self.games.is_empty() {
             div()
-                .px(px(12.))
+                .px(space::M)
                 .child(widgets::loading("Loading…", &palette))
                 .into_any_element()
         } else if self.games.is_empty() {
             div()
-                .px(px(12.))
+                .px(space::M)
                 .child(widgets::hint(
                     match self.typed(cx) {
                         Some(player) => format!("No games by {player}"),
@@ -283,7 +285,7 @@ impl Render for DatabaseFinder {
         widgets::card(&palette)
             .id("guess-databases")
             .test_support()
-            .gap(px(12.))
+            .gap(space::M)
             .child(widgets::heading("From your databases", &palette))
             .child(filters)
             .child(game_db_list::head(narrow, &palette))

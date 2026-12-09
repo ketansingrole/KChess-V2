@@ -1,6 +1,9 @@
 //! Square colours: is this square light or dark? Answer with the buttons
 //! L and D, or by voice, for thirty seconds; the best score stays on this computer.
 
+use kchess_ui::space;
+use kchess_ui::theme::chess;
+use kchess_ui::theme::font;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -207,7 +210,7 @@ impl Render for SquareColors {
         let stage = self.render_stage(&palette);
         let answers = if self.run.running() {
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(answer(("answer-light", "Light", "L"), true, &palette, cx))
                 .child(answer(("answer-dark", "Dark", "D"), false, &palette, cx))
         } else {
@@ -239,9 +242,9 @@ impl Render for SquareColors {
                 v_flex()
                     .items_center()
                     .justify_center()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .min_h(px(220.))
-                    .my(px(16.))
+                    .my(space::L)
                     .rounded(radii::BOX)
                     .when(self.flash == Some(true), |stage| {
                         stage.bg(tint(palette.win, 22.))
@@ -252,7 +255,7 @@ impl Render for SquareColors {
                     .children(stage),
             )
             .child(answers)
-            .child(div().mt(px(16.)).child(self.voice.bar(
+            .child(div().mt(space::L).child(self.voice.bar(
                 cx.entity().downgrade(),
                 |this: &mut Self| &mut this.voice,
                 BarSpec {
@@ -288,7 +291,7 @@ impl SquareColors {
         match self.run.stage {
             Stage::Running => vec![
                 div()
-                    .text_size(px(18.))
+                    .text_size(font::HEADING)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(if self.run.clock.low() {
                         palette.loss
@@ -301,7 +304,7 @@ impl SquareColors {
                     .id("square-prompt")
                     .test_support()
                     .aria_label(self.square.clone())
-                    .text_size(px(72.))
+                    .text_size(font::GIANT)
                     .font_weight(FontWeight::MEDIUM)
                     .line_height(relative(1.))
                     .child(self.square.clone())
@@ -314,7 +317,7 @@ impl SquareColors {
             ],
             Stage::Over => vec![
                 div()
-                    .text_size(px(36.))
+                    .text_size(font::HERO)
                     .font_weight(FontWeight::MEDIUM)
                     .child(format!("{} correct", self.tally.score))
                     .into_any_element(),
@@ -334,7 +337,7 @@ impl SquareColors {
             ],
             Stage::Idle => vec![
                 div()
-                    .text_size(px(36.))
+                    .text_size(font::HERO)
                     .font_weight(FontWeight::MEDIUM)
                     .child("Ready?")
                     .into_any_element(),
@@ -351,12 +354,12 @@ impl SquareColors {
 /// A key that answers, beside its answer.
 fn shortcut_key(key: &'static str, palette: &Palette) -> Div {
     div()
-        .ml(px(6.))
-        .px(px(4.))
+        .ml(space::S_NUDGE)
+        .px(space::XS)
         .rounded(radii::SMALL)
         .border_1()
         .border_color(palette.border_accented)
-        .text_size(px(11.))
+        .text_size(font::CAPTION)
         .child(key)
 }
 
@@ -369,7 +372,10 @@ fn answer(
     cx: &Context<SquareColors>,
 ) -> impl IntoElement + use<> {
     let (bg, fg) = if light {
-        (rgb(0xf0d9b5).into(), rgb(0x3a2e1e).into())
+        (
+            rgb(chess::LIGHT_SQUARE).into(),
+            rgb(chess::LIGHT_SQUARE_TEXT).into(),
+        )
     } else {
         (palette.highlighted, palette.bg)
     };
@@ -383,13 +389,13 @@ fn answer(
         .flex_1()
         .h(px(44.))
         .justify_center()
-        .gap(px(8.))
+        .gap(space::S)
         .rounded(radii::BOX)
         .border_1()
         .border_color(if light { palette.border_accented } else { bg })
         .bg(bg)
         .text_color(fg)
-        .text_size(px(16.))
+        .text_size(font::TITLE)
         .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
         .pressable_fade(0.9)

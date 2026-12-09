@@ -4,6 +4,8 @@
 //! it asks for (`bestLine`), adds both sides' moves to the tree as a line from the position
 //! practice started in, and shows the rating on the board and in the card above the moves.
 
+use kchess_ui::space;
+use kchess_ui::theme::font;
 use std::time::Instant;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -400,8 +402,8 @@ impl AnalysisPage {
         Some(
             h_flex()
                 .flex_wrap()
-                .gap(px(4.))
-                .text_size(px(13.))
+                .gap(space::XS)
+                .text_size(font::BODY)
                 .child(
                     div()
                         .id("practice-rating")
@@ -431,9 +433,9 @@ impl AnalysisPage {
         };
         let practice = &computer.practice;
         let head = h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .min_h(px(24.))
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .child(
                 div()
                     .font_weight(FontWeight::MEDIUM)
@@ -465,7 +467,7 @@ impl AnalysisPage {
             .id("practice-status")
             .test_support()
             .aria_label(status.clone())
-            .text_size(px(14.))
+            .text_size(font::LARGE)
             .font_weight(FontWeight::MEDIUM)
             .text_color(color)
             .child(status);
@@ -479,7 +481,7 @@ impl AnalysisPage {
         let at_position = self.at_computer_position();
         let actions = h_flex()
             .flex_wrap()
-            .gap(px(8.))
+            .gap(space::S)
             .when(!at_position, |row| {
                 row.child(
                     Button::new("practice-back-to-game")
@@ -508,7 +510,7 @@ impl AnalysisPage {
                     .on_click(cx.listener(|this, _, _, cx| this.computer_takeback(cx))),
             );
         v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(head)
             .child(status)
             .children(self.rated_line(palette))

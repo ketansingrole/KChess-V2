@@ -6,6 +6,9 @@ use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::icon;
+use kchess_ui::space;
+use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 use crate::theme::{Palette, radii, tint};
 use kchess_ui_data::player_search::player_link;
@@ -48,11 +51,11 @@ pub fn standings_rows_linked<'a>(
 ) -> impl Iterator<Item = Div> + 'a {
     rows.iter().enumerate().map(move |(index, row)| {
         h_flex()
-            .gap(px(8.))
-            .px(px(8.))
-            .py(px(6.))
+            .gap(space::S)
+            .px(space::S)
+            .py(space::S_NUDGE)
             .rounded(radii::BOX)
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .when(row.mine, |line| line.bg(tint(palette.primary, 14.)))
             .child(
                 div()
@@ -64,7 +67,7 @@ pub fn standings_rows_linked<'a>(
                 h_flex()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .children(row.title.clone().map(|title| {
                         div()
                             .font_weight(FontWeight::MEDIUM)
@@ -105,12 +108,12 @@ pub fn standings_rows_linked<'a>(
                 h_flex()
                     .w(px(48.))
                     .justify_end()
-                    .gap(px(2.))
+                    .gap(space::XXS)
                     .font_weight(FontWeight::MEDIUM)
                     .when(row.hot, |score| {
                         score
                             .text_color(palette.warning)
-                            .child(icon("flame").size(px(14.)))
+                            .child(icon("flame").size(icon_size::SMALL))
                     })
                     .child(row.score.clone()),
             )

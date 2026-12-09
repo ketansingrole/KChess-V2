@@ -18,6 +18,8 @@ use gpui_kit::*;
 use kchess_contracts::types::BroadcastGame;
 use kchess_domain::training::clock::format_clock;
 use kchess_ui::icon;
+use kchess_ui::space;
+use kchess_ui::theme::font;
 use kchess_ui_board::analysis::Opening;
 use kchess_ui_nav::play_layout::{LAYOUT_GAP, PANEL_MAX, PANEL_MIN, side_padding};
 use shakmaty::Color;
@@ -33,7 +35,7 @@ impl WatchPage {
         let rounds = tour.rounds.len();
         Some(
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(
                     Button::new("broadcast-back")
                         .ghost()
@@ -46,7 +48,7 @@ impl WatchPage {
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .text_size(px(14.))
+                        .text_size(font::LARGE)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.highlighted)
                         .child(tour.name.clone()),
@@ -69,7 +71,7 @@ impl WatchPage {
                                 this.engine_changed(cx);
                             }),
                         )
-                        .text_size(px(13.)),
+                        .text_size(font::BODY),
                     )
                 })
                 .child(
@@ -108,11 +110,10 @@ impl WatchPage {
         // The grid's estimates, while they are wanted and allowed.
         let estimate = grid_evaluations.then(|| self.broadcasts.grid_evaluation(game));
         let name = |side: Color| {
-            div().text_size(px(12.)).truncate().child(label(player_of(
-                &game.white,
-                &game.black,
-                side,
-            )))
+            div()
+                .text_size(font::SMALL)
+                .truncate()
+                .child(label(player_of(&game.white, &game.black, side)))
         };
         v_flex()
             .id(("broadcast-cell", index))
@@ -120,8 +121,8 @@ impl WatchPage {
             .role(Role::Button)
             .keyboard_focus(palette.primary)
             .aria_label(format!("{} – {}", label(&game.white), label(&game.black)))
-            .gap(px(4.))
-            .p(px(8.))
+            .gap(space::XS)
+            .p(space::S)
             .w(cell_width)
             .flex_none()
             .rounded(radii::BOX)
@@ -140,7 +141,7 @@ impl WatchPage {
                     .w_full()
                     // Square boards: the cell's width inside its padding, less the bar.
                     .h(cell_width - px(16.) - if estimate.is_some() { px(16.) } else { px(0.) })
-                    .gap(px(8.))
+                    .gap(space::S)
                     .when_some(estimate.clone(), |row, (line, _)| {
                         row.child(
                             crate::engine_view::eval_bar(
@@ -157,7 +158,7 @@ impl WatchPage {
             .child(
                 h_flex()
                     .justify_between()
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(palette.text_muted)
                     .child(if ongoing {
                         "Live".to_string()
@@ -186,7 +187,7 @@ impl WatchPage {
         let tab_bar = self.tour_tab_bar(cx, palette);
         if self.broadcasts.tabs.tab != TourTab::Boards {
             return v_flex()
-                .gap(px(12.))
+                .gap(space::M)
                 .child(tab_bar)
                 .child(self.tour_tab_body(cx, palette))
                 .into_any_element();
@@ -204,7 +205,7 @@ impl WatchPage {
             })
             .collect();
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(tab_bar)
             .when(self.broadcasts.ended && games.is_empty(), |body| {
                 body.child(widgets::hint("No games in this round yet", palette))
@@ -260,7 +261,7 @@ impl WatchPage {
                     .h(board_size)
                     // The bar as tall as the board: centred, it had no height at all.
                     .items_stretch()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .map(|row| match eval_bar {
                         Some(bar) => row.child(bar),
                         None => row.pl(bar_room),
@@ -277,14 +278,13 @@ impl WatchPage {
         let select = select_ply(cx.entity().downgrade());
         let flip = flip_board(cx.entity().downgrade());
         let ongoing = game.ongoing;
-        let banner =
-            h_flex()
-                .gap(px(8.))
-                .child(div().flex_1().min_w_0().child(widgets::StatusBanner::new(
-                    Tone::Plain,
-                    if ongoing { icon("radio") } else { icon("flag") },
-                    result_text(&game).into(),
-                )));
+        let banner = h_flex().gap(space::S).child(div().flex_1().min_w_0().child(
+            widgets::StatusBanner::new(
+                Tone::Plain,
+                if ongoing { icon("radio") } else { icon("flag") },
+                result_text(&game).into(),
+            ),
+        ));
         let panel = widgets::side_panel(palette)
             .h(self.layout.panel_height(board_size))
             .flex_1()
@@ -393,7 +393,7 @@ fn player_line(
         .map(format_clock);
     widgets::player_line(
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::avatar(
                 icon("user"),
                 if color == Color::White {
@@ -422,8 +422,8 @@ fn game_actions(
     let pgn = game.pgn.clone();
     let origin = origin_of(&game.white, &game.black);
     h_flex()
-        .gap(px(8.))
-        .pt(px(14.))
+        .gap(space::S)
+        .pt(space::M)
         .border_t_1()
         .border_color(palette.border)
         .child(

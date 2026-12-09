@@ -1,6 +1,8 @@
 //! The window's frame: a sidebar that collapses
 //! to icons, a top bar, and the current page.
 
+use crate::theme::font;
+use crate::theme::icon_size;
 use gpui_kit::component::animation::{EffectTransition, ease_out_cubic};
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::sidebar::{SidebarItem, SidebarMenu, SidebarMenuItem};
@@ -9,6 +11,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::space;
 use std::time::Duration;
 
 use crate::assets::icon;
@@ -325,7 +328,7 @@ fn drop_zone(palette: &Palette) -> impl IntoElement {
         .test_support()
         .absolute()
         .inset_0()
-        .p(px(8.))
+        .p(space::S)
         .flex()
         .bg(palette.bg)
         .child(
@@ -338,12 +341,12 @@ fn drop_zone(palette: &Palette) -> impl IntoElement {
                 .bg(crate::theme::tint(palette.primary, 4.))
                 .items_center()
                 .justify_center()
-                .gap(px(8.))
+                .gap(space::S)
                 .text_color(palette.primary)
-                .child(icon("download").size(px(28.)))
+                .child(icon("download").size(icon_size::HUGE))
                 .child(
                     div()
-                        .text_size(px(15.))
+                        .text_size(font::TITLE)
                         .font_weight(FontWeight::MEDIUM)
                         .child("Open"),
                 ),
@@ -804,7 +807,7 @@ impl Workspace {
             } else {
                 px(20.)
             })
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 h_flex()
                     .flex_1()
@@ -831,13 +834,13 @@ impl Workspace {
             .flex_basis(px(0.))
             .min_w(px(40.))
             .justify_end()
-            .gap(px(8.))
+            .gap(space::S)
             .when(!crate::network::online(cx), |bar| {
                 bar.child(
                     h_flex()
                         .id("offline")
-                        .gap(px(4.))
-                        .text_size(px(14.))
+                        .gap(space::XS)
+                        .text_size(font::LARGE)
                         .text_color(cx.theme().muted_foreground)
                         .tooltip(|window, cx| {
                             gpui_kit::component::tooltip::Tooltip::new(
@@ -845,7 +848,7 @@ impl Workspace {
                             )
                             .build(window, cx)
                         })
-                        .child(icon("wifi-off").size(px(16.)))
+                        .child(icon("wifi-off").size(icon_size::MEDIUM))
                         .child("Offline"),
                 )
             })
@@ -853,8 +856,8 @@ impl Workspace {
             .when(working(cx), |bar| {
                 bar.child(
                     h_flex()
-                        .gap(px(8.))
-                        .text_size(px(14.))
+                        .gap(space::S)
+                        .text_size(font::LARGE)
                         .text_color(cx.theme().muted_foreground)
                         .child(crate::widgets::spinner(px(16.)))
                         .child("Working…"),

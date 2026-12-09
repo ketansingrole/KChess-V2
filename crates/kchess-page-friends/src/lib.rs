@@ -10,6 +10,8 @@
 )]
 
 use kchess_hack as _;
+use kchess_ui::space;
+use kchess_ui::theme::font;
 
 use kchess_contracts::calls;
 use kchess_contracts::check::{FriendList, PresenceUsers, Username};
@@ -543,12 +545,12 @@ impl FriendsPage {
         let cell = |width: f32| div().w(px(width)).text_center();
         h_flex()
             .id(("friend", index))
-            .gap(px(12.))
-            .px(px(12.))
-            .py(px(8.))
+            .gap(space::M)
+            .px(space::M)
+            .py(space::S)
             .border_t_1()
             .border_color(palette.border)
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .child(self.render_identity(&name, index, palette))
             .child(
                 cell(60.)
@@ -597,14 +599,14 @@ impl FriendsPage {
         h_flex()
             .flex_1()
             .min_w(px(180.))
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::initials(name, 30., palette))
             .child(
                 v_flex()
                     .min_w_0()
                     .child(
                         h_flex()
-                            .gap(px(8.))
+                            .gap(space::S)
                             .child(
                                 div()
                                     .id(("friend-name", index))
@@ -633,8 +635,8 @@ impl FriendsPage {
                     )
                     .child(
                         h_flex()
-                            .gap(px(8.))
-                            .text_size(px(12.))
+                            .gap(space::S)
+                            .text_size(font::SMALL)
                             .text_color(palette.text_muted)
                             .child(div().size(px(7.)).rounded_full().bg(dot))
                             .child(label)
@@ -657,7 +659,7 @@ fn synced_column(
             column
                 .child(
                     h_flex()
-                        .gap(px(6.))
+                        .gap(space::S_NUDGE)
                         .child(widgets::format_counted(games, "game", "games"))
                         .children(new_badge.take()),
                 )
@@ -673,7 +675,7 @@ fn synced_column(
             Some(at) => column
                 .child(
                     h_flex()
-                        .gap(px(6.))
+                        .gap(space::S_NUDGE)
                         .child("No games")
                         .children(new_badge.take()),
                 )
@@ -695,7 +697,7 @@ fn friend_actions(
     h_flex()
         .w(px(218.))
         .justify_end()
-        .gap(px(4.))
+        .gap(space::XS)
         .when(playing, |row| {
             row.child(
                 Button::new(("friend-watch", index))
@@ -865,11 +867,11 @@ impl FriendsPage {
         let head_cell =
             |text: &'static str, width: f32| div().w(px(width)).text_center().child(text);
         v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 h_flex()
-                    .gap(px(8.))
-                    .text_size(px(13.))
+                    .gap(space::S)
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child(format!(
                         "{} {} · {online_count} online · {} on this computer · {} downloaded",
@@ -886,13 +888,13 @@ impl FriendsPage {
             )
             .child(
                 widgets::card(palette)
-                    .p(px(0.))
+                    .p_0()
                     .child(
                         h_flex()
-                            .gap(px(12.))
-                            .px(px(12.))
-                            .py(px(8.))
-                            .text_size(px(12.))
+                            .gap(space::M)
+                            .px(space::M)
+                            .py(space::S)
+                            .text_size(font::SMALL)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.text_muted)
                             .border_b_1()
@@ -959,17 +961,17 @@ impl Render for FriendsPage {
         });
         let actions = self.header_actions(&friends, accounts, cx);
         let header = v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(player_search::centred_search(search, None))
             .when(!actions.is_empty(), |header| {
-                header.child(h_flex().justify_end().gap(px(8.)).children(actions))
+                header.child(h_flex().justify_end().gap(space::S).children(actions))
             });
         let body = if friends.is_empty() {
             widgets::card(&palette)
                 .child(widgets::empty_state(
                     icon("users"),
                     "Follow your first player",
-                    None,
+                    Some("Their games and when they play show here".into()),
                     &palette,
                 ))
                 .into_any_element()
@@ -983,7 +985,7 @@ impl Render for FriendsPage {
             .overflow_y_scroll()
             .child(
                 v_flex()
-                    .gap(px(20.))
+                    .gap(space::XL)
                     .px(side_padding(window))
                     .pt(PAGE_TOP)
                     .pb(PAGE_BOTTOM)
@@ -1005,7 +1007,7 @@ impl FriendsPage {
             return None;
         }
         let card = widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::heading("Timeline", palette));
         Some(match (self.timeline_loading.error(), &self.timeline) {
             (Some(error), _) => {

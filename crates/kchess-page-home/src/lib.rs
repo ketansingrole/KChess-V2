@@ -18,6 +18,9 @@
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::space;
+use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 use kchess_ui::{dates, theme};
 use kchess_ui_app::live::Live;
@@ -230,13 +233,13 @@ fn about(
 ) -> Div {
     v_flex()
         .min_w_0()
-        .gap(px(2.))
+        .gap(space::XXS)
         // The strength follows the name, muted, and drops to the next line whole.
         .children(title.map(|(name, strength)| {
             h_flex()
                 .flex_wrap()
                 .items_baseline()
-                .gap_x(px(6.))
+                .gap_x(space::S_NUDGE)
                 .child(
                     div()
                         .font_weight(FontWeight::MEDIUM)
@@ -252,8 +255,8 @@ fn about(
         }))
         .children(detail.map(|detail| {
             div()
-                .mt(px(2.))
-                .text_size(px(13.))
+                .mt(space::XXS)
+                .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child(detail)
         }))
@@ -401,19 +404,7 @@ impl HomePage {
                 None => kchess_ui_nav::shell::open(Page::Computer, window, cx),
             })
             .children(board);
-        let primary = Button::new(if unfinished {
-            "home-continue"
-        } else {
-            "home-play"
-        })
-        .primary()
-        .icon(icon(if unfinished { "play" } else { "bot" }))
-        .label(if unfinished {
-            "Continue"
-        } else {
-            "Play the computer"
-        })
-        .on_click(|_, window, cx| kchess_ui_nav::shell::open(Page::Computer, window, cx));
+        let primary = play_button(unfinished);
         let review = opens.map(|id| {
             Button::new("home-review")
                 .outline()
@@ -430,33 +421,37 @@ impl HomePage {
                 // A button's width, not the card's, in a wide window.
                 .w_full()
                 .max_w(px(320.))
-                .gap(px(8.))
+                .gap(space::S)
                 .child(primary.w_full())
                 .children(review.map(|review| review.w_full()))
         } else {
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(div().flex_1().child(primary.w_full()))
                 .children(review)
         };
-        let now = widgets::card(palette).p(px(16.)).flex_none();
+        let now = widgets::card(palette).p(space::L).flex_none();
         if stacked {
             now.child(
-                h_flex().items_start().gap(px(16.)).child(board_view).child(
-                    v_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .self_stretch()
-                        .gap(px(14.))
-                        // With nothing to name, the action stands level with the board's middle.
-                        .when(!has_about, |side| side.justify_center())
-                        .when(has_about, |side| side.child(about).child(div().flex_1()))
-                        .child(actions),
-                ),
+                h_flex()
+                    .items_start()
+                    .gap(space::L)
+                    .child(board_view)
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .self_stretch()
+                            .gap(space::M)
+                            // With nothing to name, the action stands level with the board's middle.
+                            .when(!has_about, |side| side.justify_center())
+                            .when(has_about, |side| side.child(about).child(div().flex_1()))
+                            .child(actions),
+                    ),
             )
         } else {
             now.w(side_length + px(34.))
-                .gap(px(14.))
+                .gap(space::M)
                 .child(board_view)
                 .when(has_about, |card| card.child(about))
                 .child(div().flex_1())
@@ -479,10 +474,10 @@ impl HomePage {
             Some((kchess_ui_board::game_rows::opponent(game), None)),
             Some(
                 v_flex()
-                    .gap(px(6.))
+                    .gap(space::S_NUDGE)
                     .child(
                         h_flex()
-                            .gap(px(8.))
+                            .gap(space::S)
                             .child(kchess_ui_board::game_rows::badge(
                                 game.outcome(),
                                 None,
@@ -711,8 +706,8 @@ fn tile(
         .flex_basis(TILE)
         .min_w_0()
         .h(TILE_HEIGHT)
-        .gap(px(12.))
-        .px(px(12.))
+        .gap(space::M)
+        .px(space::M)
         .rounded(radii::BOX)
         .border_1()
         .bg(palette.elevated)
@@ -730,13 +725,13 @@ fn tile(
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(glyph.size(px(16.)).text_color(palette.toned)),
+                .child(glyph.size(icon_size::MEDIUM).text_color(palette.toned)),
         )
         .child(
             div()
                 .min_w_0()
                 .truncate()
-                .text_size(px(14.))
+                .text_size(font::LARGE)
                 .font_weight(FontWeight::MEDIUM)
                 .child(label),
         )
@@ -754,9 +749,11 @@ impl Render for HomePage {
         let mut games = self.with_recent(cx, <[PlayedGame]>::to_vec);
         let now = self.now_card(games.first(), stacked, &palette, cx);
         games.truncate(RECENT);
-        // Before the first game there is nothing to list: the board's card already starts one.
-        let has_games = !games.is_empty();
-        let recent = recent_card(games, &palette);
+        let recent = if games.is_empty() {
+            no_recent_games(&palette)
+        } else {
+            recent_card(games, &palette)
+        };
         let today = (!self.today.is_empty()).then(|| today_card(&self.today, &palette));
         // A connected account's (or Chess.com player's) activity follows; until then, one line to
         // connect it.
@@ -765,10 +762,10 @@ impl Render for HomePage {
         let starts = v_flex()
             .flex_1()
             .min_w_0()
-            .gap(px(16.))
+            .gap(space::L)
             .child(tiles)
             .children(today)
-            .when(has_games, |starts| starts.child(recent));
+            .child(recent);
         // The connect card is one more card in the grid; a connected account's section, with its
         // own heading, stands further off.
         let section_gap = match (connect.is_some(), stacked) {
@@ -793,11 +790,11 @@ impl Render for HomePage {
                     .gap(section_gap)
                     .child(self.area.probe(cx))
                     .child(if stacked {
-                        v_flex().gap(px(16.)).child(now).child(starts)
+                        v_flex().gap(space::L).child(now).child(starts)
                     } else {
                         h_flex()
                             .items_stretch()
-                            .gap(px(24.))
+                            .gap(space::XXL)
                             .child(now)
                             .child(starts)
                     })
@@ -882,11 +879,11 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
             .role(Role::Button)
             .keyboard_focus(palette.primary)
             .aria_label(format!("{label}: {count}"))
-            .gap(px(12.))
-            .px(px(12.))
-            .py(px(8.))
+            .gap(space::M)
+            .px(space::M)
+            .py(space::S)
             .rounded(radii::BOX)
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .cursor_pointer()
             .pressable(palette)
             .on_click(move |_, window, cx| open(window, cx))
@@ -958,15 +955,15 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
     });
     widgets::card(palette)
         .min_w_0()
-        .gap(px(4.))
+        .gap(space::XS)
         .child(
             div()
-                .mb(px(4.))
+                .mb(space::XS)
                 .child(widgets::heading("Today's practice", palette)),
         )
         .child(
             v_flex()
-                .mx(px(-12.))
+                .mx(-space::M)
                 .children(repertoires)
                 .children(mistakes)
                 .children(endgames)
@@ -979,11 +976,11 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
     widgets::card(palette)
         .flex_1()
         .min_w_0()
-        .gap(px(4.))
+        .gap(space::XS)
         .child(
             h_flex()
                 .justify_between()
-                .mb(px(4.))
+                .mb(space::XS)
                 .child(widgets::heading("Recent games", palette))
                 .child(view_all("home-view-all").on_click(|_, window, cx| {
                     kchess_ui_nav::shell::open(Page::History, window, cx)
@@ -991,7 +988,7 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
         )
         .child(
             v_flex()
-                .mx(px(-12.))
+                .mx(-space::M)
                 .children(games.into_iter().enumerate().map(|(index, game)| {
                     let id = game.id.clone();
                     h_flex()
@@ -1000,11 +997,11 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
                         .role(Role::Button)
                         .keyboard_focus(palette.primary)
                         .aria_label(game_label(&game))
-                        .gap(px(12.))
-                        .px(px(12.))
-                        .py(px(8.))
+                        .gap(space::M)
+                        .px(space::M)
+                        .py(space::S)
                         .rounded(radii::BOX)
-                        .text_size(px(13.))
+                        .text_size(font::BODY)
                         .cursor_pointer()
                         .pressable(palette)
                         .on_click(move |_, window, cx| {
@@ -1048,13 +1045,33 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
         )
 }
 
+fn no_recent_games(palette: &Palette) -> Div {
+    widgets::card(palette)
+        .flex_1()
+        .min_w_0()
+        .gap(space::XS)
+        .child(widgets::heading("Recent games", palette))
+        .child(
+            v_flex()
+                .flex_1()
+                .justify_center()
+                .py(space::XXL)
+                .child(widgets::empty_state(
+                    icon("history"),
+                    "No games yet",
+                    Some("The games you play here are listed with their results".into()),
+                    palette,
+                )),
+        )
+}
+
 /// One line to connect a Lichess account, until one is.
 fn connect_card(cx: &App, palette: &Palette) -> Div {
-    widgets::card(palette).py(px(16.)).child(
+    widgets::card(palette).py(space::L).child(
         h_flex()
             .flex_wrap()
             .items_center()
-            .gap(px(16.))
+            .gap(space::L)
             .child(
                 div()
                     .flex_none()
@@ -1064,7 +1081,11 @@ fn connect_card(cx: &App, palette: &Palette) -> Div {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(icon("chart-line").size(px(18.)).text_color(palette.toned)),
+                    .child(
+                        icon("chart-line")
+                            .size(icon_size::NAV)
+                            .text_color(palette.toned),
+                    ),
             )
             .child(
                 v_flex()
@@ -1073,7 +1094,7 @@ fn connect_card(cx: &App, palette: &Palette) -> Div {
                     .child(widgets::heading("Lichess", palette))
                     .child(
                         div()
-                            .text_size(px(13.))
+                            .text_size(font::BODY)
                             .text_color(palette.text_muted)
                             .child("Your ratings and games"),
                     ),
@@ -1132,6 +1153,19 @@ impl PageView for HomePage {
 /// A list card's "View all", its arrow trailing the label.
 pub(crate) fn view_all(id: impl Into<ElementId>) -> gpui_kit::component::button::Button {
     widgets::trailing_icon(widgets::text_button(id), "View all", "arrow-right")
+}
+
+fn play_button(unfinished: bool) -> Button {
+    let (id, glyph, label) = if unfinished {
+        ("home-continue", "play", "Continue")
+    } else {
+        ("home-play", "bot", "Play the computer")
+    };
+    Button::new(id)
+        .primary()
+        .icon(icon(glyph))
+        .label(label)
+        .on_click(|_, window, cx| kchess_ui_nav::shell::open(Page::Computer, window, cx))
 }
 
 #[cfg(test)]

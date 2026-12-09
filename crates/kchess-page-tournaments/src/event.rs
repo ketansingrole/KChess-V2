@@ -9,6 +9,9 @@ use kchess_contracts::types::{
     TournamentDetail, TournamentFeatured, TournamentPlayer, TournamentStatus, TournamentSystem,
 };
 use kchess_domain::training::clock::format_clock;
+use kchess_ui::space;
+use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_nav::link::{Link, follow};
 use serde_json::Number;
 use shakmaty::Color;
@@ -91,7 +94,7 @@ impl TournamentsPage {
         let Some(detail) = detail else {
             let body = match open.and_then(|open| open.error.clone()) {
                 Some(error) => div()
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error)
                     .into_any_element(),
@@ -105,21 +108,21 @@ impl TournamentsPage {
                     .into_any_element(),
             };
             return v_flex()
-                .gap(px(16.))
+                .gap(space::L)
                 .child(back)
                 .child(body)
                 .into_any_element();
         };
         let page = open.map_or(1, |open| open.page);
         v_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .child(back)
             .child(self.event_head(&detail, cx, palette))
             .child(
                 h_flex()
                     .items_start()
                     .flex_wrap()
-                    .gap(px(20.))
+                    .gap(space::XL)
                     .child(
                         div()
                             .flex_1()
@@ -129,7 +132,7 @@ impl TournamentsPage {
                     .child(
                         v_flex()
                             .w(px(340.))
-                            .gap(px(20.))
+                            .gap(space::XL)
                             .children(self.teams(&detail, palette))
                             .children(self.featured(&detail, palette))
                             .children(duels(&detail, palette))
@@ -151,7 +154,7 @@ impl TournamentsPage {
         let arena = detail.summary.system == TournamentSystem::Arena;
         if !joined {
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .children(self.battle_teams(detail, cx, palette))
                 .when(account.is_some(), |row| {
                     row.child(div().w(px(180.)).child(
@@ -171,11 +174,11 @@ impl TournamentsPage {
             let me = detail.me.as_ref();
             let game = me.and_then(|me| me.game_id.clone());
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(widgets::badge("You are in", Look::Success, palette))
                 .children(
                     number(me.and_then(|me| me.rank.as_ref()))
-                        .map(|rank| div().text_size(px(13.)).child(format!("Rank {rank}"))),
+                        .map(|rank| div().text_size(font::BODY).child(format!("Rank {rank}"))),
                 )
                 .children(game.map(|id| {
                     Button::new("tournament-game")
@@ -214,26 +217,26 @@ impl TournamentsPage {
         ));
         let tools = self.tools(detail, cx);
         widgets::card(palette)
-            .gap(px(14.))
+            .gap(space::M)
             .child(
                 h_flex()
                     .items_start()
                     .justify_between()
                     .flex_wrap()
-                    .gap(px(12.))
+                    .gap(space::M)
                     .child(
                         v_flex()
                             .min_w_0()
-                            .gap(px(2.))
+                            .gap(space::XXS)
                             .child(
                                 div()
-                                    .text_size(px(20.))
+                                    .text_size(font::HEADING)
                                     .font_weight(FontWeight::MEDIUM)
                                     .child(summary.name.clone()),
                             )
                             .child(
                                 h_flex()
-                                    .text_size(px(13.))
+                                    .text_size(font::BODY)
                                     .text_color(palette.text_muted)
                                     .child(line)
                                     .child(
@@ -249,19 +252,19 @@ impl TournamentsPage {
             .children(tools)
             .children(summary.problem.clone().map(|problem| {
                 h_flex()
-                    .gap(px(8.))
-                    .p(px(12.))
+                    .gap(space::S)
+                    .p(space::M)
                     .rounded(radii::BOX)
                     .bg(palette.accented)
-                    .text_size(px(13.))
-                    .child(icon("eye").size(px(16.)))
+                    .text_size(font::BODY)
+                    .child(icon("eye").size(icon_size::MEDIUM))
                     .child(problem)
             }))
             .children(
                 detail
                     .description
                     .clone()
-                    .map(|text| div().text_size(px(13.)).child(text)),
+                    .map(|text| div().text_size(font::BODY).child(text)),
             )
             .children(verdicts(detail, palette))
     }
@@ -294,7 +297,7 @@ impl TournamentsPage {
             .and_then(|open| open.results_error.clone());
         let rows = standing_rows(shown, &me);
         widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 h_flex()
                     .justify_between()
@@ -322,7 +325,7 @@ impl TournamentsPage {
                     .as_ref()
                     .filter(|podium| !podium.is_empty())
                     .map(|podium| {
-                        h_flex().gap(px(8.)).children(
+                        h_flex().gap(space::S).children(
                             podium
                                 .iter()
                                 .enumerate()
@@ -440,7 +443,7 @@ impl TournamentsPage {
             .collect();
         Some(
             widgets::card(palette)
-                .gap(px(4.))
+                .gap(space::XS)
                 .child(widgets::heading("Teams", palette))
                 .when(rows.is_empty(), |card| {
                     card.child(widgets::hint("No teams yet", palette))
@@ -497,10 +500,10 @@ impl TournamentsPage {
             });
             h_flex()
                 .justify_between()
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .child(
                     h_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .children(number(entry.rank.as_ref()).map(|rank| {
                             div()
                                 .text_color(palette.text_muted)
@@ -522,7 +525,7 @@ impl TournamentsPage {
         let id = featured.id.clone();
         Some(
             widgets::card(palette)
-                .gap(px(8.))
+                .gap(space::S)
                 .child(widgets::heading("Top game", palette))
                 .child(side(!orientation, 0))
                 .child(
@@ -590,14 +593,14 @@ fn duels(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
         .filter(|duels| !duels.is_empty())?;
     Some(
         widgets::card(palette)
-            .gap(px(4.))
+            .gap(space::XS)
             .child(widgets::heading("Playing now", palette))
             .children(duels.into_iter().enumerate().map(|(index, duel)| {
                 let id = duel.id.clone();
                 let label = format!("Watch {} against {}", duel.white.name, duel.black.name);
                 let side = |player: &TournamentPlayer, slot: usize| {
                     h_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .min_w_0()
                         // Ranks in a column of their own, so the names line up.
                         .child(
@@ -621,12 +624,12 @@ fn duels(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
                     .role(Role::Button)
                     .keyboard_focus(palette.primary)
                     .aria_label(label)
-                    .gap(px(8.))
-                    .mx(px(-8.))
-                    .px(px(8.))
-                    .py(px(6.))
+                    .gap(space::S)
+                    .mx(-space::S)
+                    .px(space::S)
+                    .py(space::S_NUDGE)
                     .rounded(radii::BOX)
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .cursor_pointer()
                     .pressable(palette)
                     .on_click(move |_, window, cx| follow(Link::WatchGame(id.clone()), window, cx))
@@ -634,13 +637,13 @@ fn duels(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
                         v_flex()
                             .flex_1()
                             .min_w_0()
-                            .gap(px(2.))
+                            .gap(space::XXS)
                             .child(side(&duel.white, 0))
                             .child(side(&duel.black, 1)),
                     )
                     .child(
                         icon("tv")
-                            .size(px(16.))
+                            .size(icon_size::MEDIUM)
                             .flex_none()
                             .text_color(palette.text_muted),
                     )
@@ -667,13 +670,13 @@ fn totals(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
     ];
     Some(
         widgets::card(palette)
-            .gap(px(4.))
+            .gap(space::XS)
             .child(widgets::heading("Totals", palette))
             .children(rows.into_iter().map(|(label, value)| {
                 h_flex()
                     .justify_between()
-                    .py(px(4.))
-                    .text_size(px(13.))
+                    .py(space::XS)
+                    .text_size(font::BODY)
                     .child(div().text_color(palette.text_muted).child(label))
                     .child(value)
             })),
@@ -689,12 +692,12 @@ fn verdicts(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
         .filter(|list| !list.is_empty())
         .map(|list| {
             v_flex()
-                .gap(px(4.))
-                .text_size(px(13.))
+                .gap(space::XS)
+                .text_size(font::BODY)
                 .children(list.iter().map(|entry| {
                     let ok = entry.verdict == "ok";
                     h_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .child(
                             if ok {
                                 icon("circle-check")
@@ -758,15 +761,19 @@ fn podium_place(
     v_flex()
         .flex_1()
         .items_center()
-        .gap(px(2.))
-        .p(px(12.))
+        .gap(space::XXS)
+        .p(space::M)
         .rounded(radii::BOX)
         .bg(palette.accented)
-        .child(icon("trophy").size(px(20.)).text_color(rgb(match index {
-            0 => 0xd4a017,
-            1 => 0x9e9e9e,
-            _ => 0xb0703c,
-        })))
+        .child(
+            icon("trophy")
+                .size(icon_size::LARGE)
+                .text_color(rgb(match index {
+                    0 => 0xd4a017,
+                    1 => 0x9e9e9e,
+                    _ => 0xb0703c,
+                })),
+        )
         .child(
             player_link(("podium", index), entry.name.clone(), palette.primary)
                 .font_weight(FontWeight::MEDIUM),

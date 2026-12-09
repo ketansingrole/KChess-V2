@@ -13,6 +13,8 @@ use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseName, GameId, LichessId, Username};
 use kchess_contracts::types::{BulkClock, BulkPair, BulkPairing, BulkRule, NewBulkPairing, Reply};
+use kchess_ui::space;
+use kchess_ui::theme::font;
 use kchess_ui_nav::link::{Link, follow};
 
 use super::create::{CLOCKS, INCREMENTS};
@@ -458,7 +460,7 @@ impl BulkPairings {
         let id = bulk.id.clone();
         let (start_id, cancel_id, saved) = (id.clone(), id.clone(), bulk.clone());
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .when(paired, |row| {
                 row.child(
                     Button::new(("bulk-start-clocks", index))
@@ -528,9 +530,9 @@ impl BulkPairings {
         let both = connected(&white) && connected(&black);
         let open_id = id.clone();
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .items_center()
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .child(
                 div()
                     .flex_1()
@@ -613,20 +615,20 @@ impl BulkPairings {
             self.bulk_game((index, game_index), game, (paired, &players), cx)
         });
         v_flex()
-            .gap(px(8.))
-            .p(px(12.))
+            .gap(space::S)
+            .p(space::M)
             .rounded(radii::BOX)
             .border_1()
             .border_color(palette.border)
             .child(
                 h_flex()
                     .justify_between()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .flex_wrap()
                     .child(
                         v_flex()
-                            .gap(px(2.))
-                            .child(div().text_size(px(14.)).child(summary))
+                            .gap(space::XXS)
+                            .child(div().text_size(font::LARGE).child(summary))
                             .child(widgets::caption(when, palette)),
                     )
                     .child(actions),
@@ -645,10 +647,10 @@ impl BulkPairings {
             None
         };
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .children(status.map(|status| {
                 div()
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child(status)
             }))
@@ -687,7 +689,7 @@ impl BulkPairings {
     /// A game to schedule: White and Black, and removing it when there are others.
     fn pair_row(&self, index: usize, row: &PairRow, several: bool, cx: &Context<Self>) -> Div {
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .items_center()
             .child(div().flex_1().child(
                 Select::new(&row.white).accessibility_label(SharedString::from(format!(
@@ -695,7 +697,7 @@ impl BulkPairings {
                     index + 1
                 ))),
             ))
-            .child(div().text_size(px(13.)).child("vs"))
+            .child(div().text_size(font::BODY).child("vs"))
             .child(div().flex_1().child(
                 Select::new(&row.black).accessibility_label(SharedString::from(format!(
                     "Black in game {}",
@@ -758,7 +760,7 @@ impl BulkPairings {
         let correspondence = Self::correspondence(form, cx);
         let standard = Self::chosen(&form.variant, cx) == "standard";
         let several = form.pairs.len() > 1;
-        let pair = |a: Div, b: Div| h_flex().gap(px(16.)).child(a.flex_1()).child(b.flex_1());
+        let pair = |a: Div, b: Div| h_flex().gap(space::L).child(a.flex_1()).child(b.flex_1());
         let rows = form
             .pairs
             .iter()
@@ -768,10 +770,10 @@ impl BulkPairings {
             .iter()
             .map(|rule| rule_switch(*rule, form.rules.contains(rule), cx));
         v_flex()
-            .gap(px(14.))
+            .gap(space::M)
             .child(widgets::field(
                 "Games",
-                v_flex().gap(px(8.)).children(rows).child(
+                v_flex().gap(space::S).children(rows).child(
                     h_flex().child(
                         Button::new("bulk-add-pair")
                             .small()
@@ -862,7 +864,7 @@ impl Render for BulkPairings {
         let body = match &self.form {
             Some(form) => self.form_view(form, cx, &palette),
             None => v_flex()
-                .gap(px(12.))
+                .gap(space::M)
                 .children(self.reconnect_notice())
                 .child(self.list_view(cx, &palette)),
         };
@@ -889,7 +891,7 @@ fn form_switch(
             cx.notify();
         }),
     )
-    .text_size(px(14.))
+    .text_size(font::LARGE)
 }
 
 /// A rule of the games, on or off.
@@ -909,5 +911,5 @@ fn rule_switch(rule: BulkRule, on: bool, cx: &Context<BulkPairings>) -> Div {
             cx.notify();
         }),
     )
-    .text_size(px(14.))
+    .text_size(font::LARGE)
 }

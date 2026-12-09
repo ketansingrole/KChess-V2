@@ -1,6 +1,9 @@
 //! Choice and study cards.
 
 use super::*;
+use crate::space;
+use crate::theme::font;
+use crate::theme::icon_size;
 
 /// A select's entry, known by its value: two entries may share a label (a study and an opening).
 #[derive(Clone)]
@@ -92,7 +95,7 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
     let row = |text: Option<StyledText>| {
         div()
             .h(px(15.))
-            .text_size(px(12.))
+            .text_size(font::SMALL)
             .text_color(palette.text_muted)
             .truncate()
             .children(text)
@@ -144,7 +147,7 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
                         .object_fit(ObjectFit::Contain)
                         .into_any_element(),
                     None => icon("library-big")
-                        .size(px(48.))
+                        .size(icon_size::GIANT)
                         .text_color(palette.text_muted)
                         .into_any_element(),
                 }),
@@ -152,12 +155,12 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
         .child(
             v_flex()
                 .flex_1()
-                .p(px(12.))
-                .gap(px(8.))
+                .p(space::M)
+                .gap(space::S)
                 .child(
                     h_flex()
                         .items_start()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .child(
                             div()
                                 .id(SharedString::from(format!("card-name-{}", card.id)))
@@ -168,7 +171,7 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
                                 .flex_1()
                                 .min_w_0()
                                 .min_h(px(44.))
-                                .text_size(px(16.))
+                                .text_size(font::TITLE)
                                 .font_weight(FontWeight::MEDIUM)
                                 .line_height(relative(1.4))
                                 // `-webkit-line-clamp: 2`: a longer name ends in "…".
@@ -180,8 +183,8 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
                         )
                         .children(card.menu),
                 )
-                .child(v_flex().gap(px(8.)).children(details))
-                .child(div().mt_auto().pt(px(4.)).child(card.action)),
+                .child(v_flex().gap(space::S).children(details))
+                .child(div().mt_auto().pt(space::XS).child(card.action)),
         )
         .into_any_element()
 }
@@ -206,7 +209,7 @@ pub fn add_card(
         .min_h(px(160.))
         .items_center()
         .justify_center()
-        .gap(px(8.))
+        .gap(space::S)
         .rounded(radii::BOX)
         .border_1()
         .border_dashed()
@@ -215,10 +218,10 @@ pub fn add_card(
         .cursor_pointer()
         .hover(move |card| card.bg(hover))
         .on_click(on_click)
-        .child(icon("plus").size(px(24.)))
+        .child(icon("plus").size(icon_size::XL))
         .child(
             div()
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .font_weight(FontWeight::MEDIUM)
                 .child(label),
         )

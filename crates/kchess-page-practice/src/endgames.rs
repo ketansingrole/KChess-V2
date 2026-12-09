@@ -6,6 +6,7 @@
 //! The course cards and their lesson are the ones Practice → Lessons shows (`courses`, `lesson`).
 
 use kchess_contracts::calls;
+use kchess_ui::space;
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -404,10 +405,10 @@ impl Endgames {
                         )),
                         palette,
                     )
-                    .py(px(32.))
+                    .py(space::XXXL)
                     .child(
                         h_flex()
-                            .gap(px(8.))
+                            .gap(space::S)
                             .child(
                                 Button::new("your-endgames-back")
                                     .outline()

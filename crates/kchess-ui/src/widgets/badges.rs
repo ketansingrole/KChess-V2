@@ -2,6 +2,9 @@
 //! writes them, and figures of one width.
 
 use super::*;
+use crate::space;
+use crate::theme::font;
+use crate::theme::icon_size;
 
 /// A notification with one action (Undo, Open) that closes it when used.
 pub fn action_notification(
@@ -115,7 +118,7 @@ pub fn icon_badge(
     palette: &Palette,
 ) -> Div {
     badge_box(look, palette)
-        .child(glyph.size(px(13.)))
+        .child(glyph.size(icon_size::SMALL))
         .child(label.into())
 }
 
@@ -135,13 +138,13 @@ fn badge_box(look: Look, palette: &Palette) -> Div {
     };
     h_flex()
         .flex_none()
-        .gap(px(8.))
-        .px(px(8.))
-        .py(px(4.))
+        .gap(space::S)
+        .px(space::S)
+        .py(space::XS)
         .rounded(radii::BOX)
         .bg(bg)
         .text_color(fg)
-        .text_size(px(12.))
+        .text_size(font::SMALL)
         .line_height(px(16.))
         .font_weight(FontWeight::MEDIUM)
         .when_some(ring, |badge, ring| badge.border_1().border_color(ring))
@@ -176,12 +179,12 @@ pub fn result_row(
         (loss, palette.loss),
     ];
     v_flex()
-        .gap(px(4.))
-        .py(px(4.))
-        .text_size(px(13.))
+        .gap(space::XS)
+        .py(space::XS)
+        .text_size(font::BODY)
         .child(
             h_flex()
-                .gap(px(12.))
+                .gap(space::M)
                 .child(
                     h_flex()
                         .flex_1()
@@ -197,7 +200,7 @@ pub fn result_row(
                 .child(
                     // The score at the row's weight, its unit 12px and muted.
                     h_flex()
-                        .gap(px(4.))
+                        .gap(space::XS)
                         .items_baseline()
                         .child(if total > 0. {
                             format!("{score}%")

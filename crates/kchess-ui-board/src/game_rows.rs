@@ -8,6 +8,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{LichessGame, PlayedGame, ReviewSide};
 use kchess_domain::variant::Variant;
+use kchess_ui::space;
+use kchess_ui::theme::font;
 use serde_json::Number;
 use shakmaty::Color;
 
@@ -107,7 +109,7 @@ fn name_column(
             h_flex()
                 .min_w_0()
                 .items_baseline()
-                .gap(px(6.))
+                .gap(space::S_NUDGE)
                 .child(
                     div()
                         .font_weight(FontWeight::MEDIUM)
@@ -119,7 +121,7 @@ fn name_column(
                     name.children(game.opponent_rating.map(|rating| {
                         div()
                             .flex_none()
-                            .text_size(px(12.))
+                            .text_size(font::SMALL)
                             .text_color(muted)
                             .child(format!("{rating}"))
                     }))
@@ -128,7 +130,7 @@ fn name_column(
         .when(detailed, |column| {
             column.child(
                 div()
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(muted)
                     .truncate()
                     .child(sub),
@@ -143,7 +145,7 @@ fn brief_rating_change(diff: Option<i64>, palette: &Palette) -> Div {
         .w(px(36.))
         .flex_none()
         .text_right()
-        .text_size(px(12.))
+        .text_size(font::SMALL)
         .font_weight(FontWeight::MEDIUM)
         .text_color(match diff {
             Some(diff) if diff > 0 => palette.win,
@@ -182,7 +184,7 @@ fn review_column(side: Option<&ReviewSide>, palette: &Palette) -> Div {
         )
         .children(worst.map(|(judgment, text)| {
             let (_, _, color) = crate::analysis::classification_look(judgment, palette.dark);
-            div().text_size(px(12.)).text_color(color).child(text)
+            div().text_size(font::SMALL).text_color(color).child(text)
         }))
 }
 
@@ -207,7 +209,7 @@ pub fn game_row(
     let muted = palette.text_muted;
     let line = |text: String| {
         div()
-            .text_size(px(12.))
+            .text_size(font::SMALL)
             .text_color(muted)
             .truncate()
             .child(text)
@@ -218,11 +220,11 @@ pub fn game_row(
         .role(Role::Button)
         .keyboard_focus(palette.primary)
         .aria_label(format!("Game against {opponent}"))
-        .px(px(12.))
+        .px(space::M)
         .py(px(if detailed { 12. } else { 8. }))
-        .gap(px(12.))
+        .gap(space::M)
         .rounded(radii::BOX)
-        .text_size(px(13.))
+        .text_size(font::BODY)
         .cursor_pointer()
         .pressable(palette)
         .on_click(move |_, window, cx| select(window, cx))

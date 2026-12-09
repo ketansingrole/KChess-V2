@@ -4,6 +4,7 @@
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::space;
 
 /// How figurines are drawn, or `None` while moves are written with letters.
 pub type Figurine = Option<Figurines>;
@@ -74,7 +75,7 @@ pub fn shown(san: &str, figurine: &Figurine) -> AnyElement {
         .flex_row()
         .justify_center()
         .items_center()
-        .when(parts.len() > 1, |row| row.gap(px(1.)))
+        .when(parts.len() > 1, |row| row.gap(space::HAIRLINE))
         .children(parts)
         .into_any_element()
 }

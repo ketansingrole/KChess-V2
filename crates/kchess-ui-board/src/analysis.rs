@@ -3,6 +3,7 @@
 //! asking first when that would replace unsaved analysis. Also what a page may ask of the board:
 //! what it shows, and to save the study it shows now.
 
+use kchess_ui::theme::chess;
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
@@ -40,8 +41,8 @@ pub fn glyph_look(glyph: &str, dark: bool) -> Option<(&'static str, Hsla)> {
     };
     Some(match glyph {
         "!!" => review("brilliant"),
-        "!" => ("!", rgb(0x22ac38).into()),
-        "!?" => ("!?", rgb(0xea45d8).into()),
+        "!" => ("!", rgb(chess::GOOD_MOVE).into()),
+        "!?" => ("!?", rgb(chess::INTERESTING_MOVE).into()),
         "?!" => review("inaccuracy"),
         "?" => review("mistake"),
         "??" => review("blunder"),

@@ -3,11 +3,14 @@
 //! this version, whether a newer one is out, and its download and installation. They stay with
 //! the updater, which only the app has (`crate::updates`).
 
+use crate::theme::font;
+use crate::theme::icon_size;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::Settings;
+use kchess_ui::space;
 
 use super::{Phase, Updates, UpdatesHandle};
 use crate::assets::icon;
@@ -266,15 +269,15 @@ pub(crate) fn card(about: Div, settings: &Settings, palette: &Palette, cx: &App)
     let head = update_head(updates, &line, target.is_some(), (primary, check), palette);
     let target_block = target.map(|version| target_block(updates, version, palette));
     widgets::card(palette)
-        .gap(px(14.))
+        .gap(space::M)
         .child(head)
         .children(target_block)
         .children(updates.error.clone().map(|error| {
             h_flex()
-                .gap(px(8.))
-                .text_size(px(13.))
+                .gap(space::S)
+                .text_size(font::BODY)
                 .text_color(palette.error)
-                .child(icon("circle-alert").size(px(14.)))
+                .child(icon("circle-alert").size(icon_size::SMALL))
                 .child(error)
         }))
         .child(about)
@@ -365,7 +368,7 @@ fn release_notes(updates: &Updates, palette: &Palette) -> Stateful<Div> {
     let page = updates.release_page();
     crate::pages::settings::updates::link("update-notes", "Release notes", palette)
         .on_click(move |_, _, cx| cx.open_url(&page))
-        .child(icon("arrow-up-right").size(px(12.)))
+        .child(icon("arrow-up-right").size(icon_size::TINY))
 }
 
 /// KChess's icon and version, its update's state, and the buttons for its next step.
@@ -377,7 +380,7 @@ fn update_head(
     palette: &Palette,
 ) -> Div {
     h_flex()
-        .gap(px(16.))
+        .gap(space::L)
         .flex_wrap()
         .child(img("icon.png").size(px(52.)).flex_none())
         .child(
@@ -386,16 +389,16 @@ fn update_head(
             v_flex()
                 .flex_auto()
                 .min_w(px(200.))
-                .gap(px(4.))
+                .gap(space::XS)
                 .child(
                     // On a narrow window the badge goes under the version.
                     h_flex()
                         .flex_wrap()
-                        .gap(px(8.))
-                        .gap_y(px(4.))
+                        .gap(space::S)
+                        .gap_y(space::XS)
                         .child(
                             div()
-                                .text_size(px(18.))
+                                .text_size(font::HEADING)
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(palette.highlighted)
                                 .child(format!(
@@ -413,15 +416,15 @@ fn update_head(
                 )
                 .child(
                     h_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .flex_wrap()
-                        .text_size(px(13.))
+                        .text_size(font::BODY)
                         .text_color(palette.text_muted)
                         .when(!line.is_empty(), |row| row.child(line.to_string()))
                         .when(!has_target, |row| row.child(whats_new(palette))),
                 ),
         )
-        .child(h_flex().gap(px(8.)).children(primary).children(check))
+        .child(h_flex().gap(space::S).children(primary).children(check))
 }
 
 /// The version an update brings, when it was released, and its download's progress.
@@ -431,26 +434,26 @@ fn target_block(updates: &Updates, version: String, palette: &Palette) -> Div {
         .filter(|(_, total)| *total > 0)
         .map(|(received, total)| (received as f32 / total as f32).min(1.));
     v_flex()
-        .gap(px(8.))
-        .pt(px(14.))
+        .gap(space::S)
+        .pt(space::M)
         .border_t_1()
         .border_color(palette.border)
         .child(
             h_flex()
-                .gap(px(8.))
-                .text_size(px(13.))
+                .gap(space::S)
+                .text_size(font::BODY)
                 .child(widgets::badge(
                     updates.current.clone(),
                     Look::NeutralSoft,
                     palette,
                 ))
-                .child(icon("arrow-right").size(px(14.)))
+                .child(icon("arrow-right").size(icon_size::SMALL))
                 .child(widgets::badge(version, Look::Primary, palette)),
         )
         .child(
             h_flex()
-                .gap(px(8.))
-                .text_size(px(12.))
+                .gap(space::S)
+                .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .children(updates.released.as_ref().and_then(|date| {
                     crate::dates::written_date(date)

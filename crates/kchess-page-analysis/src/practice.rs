@@ -11,6 +11,9 @@ use kchess_contracts::calls;
 use kchess_contracts::check::LibraryId;
 use kchess_contracts::types::{Drill, Judgment, Named};
 use kchess_domain::variant::Variant;
+use kchess_ui::space;
+use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use shakmaty::{Color, Square};
 
 use super::AnalysisPage;
@@ -326,9 +329,9 @@ impl AnalysisPage {
         let players = self.practice_players(player, palette);
         let count = practice.positions.len();
         let head = h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .min_h(px(24.))
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .child(div().font_weight(FontWeight::MEDIUM).child("Practice"))
             .when(practice.status != Status::Done, |head| {
                 head.child(widgets::caption(
@@ -362,7 +365,7 @@ impl AnalysisPage {
             eval_chart(points, judgments, current, cx.entity().downgrade(), palette)
         });
         v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(head)
             .children(players)
             .children(body)
@@ -378,12 +381,12 @@ impl AnalysisPage {
         named.then(|| {
             h_flex()
                 .flex_wrap()
-                .gap_x(px(16.))
-                .gap_y(px(4.))
-                .text_size(px(13.))
+                .gap_x(space::L)
+                .gap_y(space::XS)
+                .text_size(font::BODY)
                 .children([Color::White, Color::Black].map(|color| {
                     h_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .min_w_0()
                         .child(widgets::side_dot(color))
                         .child(
@@ -395,10 +398,10 @@ impl AnalysisPage {
                         .when(player == Some(color), |row| {
                             row.child(
                                 div()
-                                    .px(px(4.))
+                                    .px(space::XS)
                                     .rounded(radii::SMALL)
                                     .bg(palette.accented)
-                                    .text_size(px(11.))
+                                    .text_size(font::CAPTION)
                                     .text_color(palette.text_muted)
                                     .child("you"),
                             )
@@ -425,8 +428,8 @@ impl AnalysisPage {
             };
             h_flex()
                 .flex_wrap()
-                .gap(px(4.))
-                .text_size(px(13.))
+                .gap(space::XS)
+                .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child(format!("{mover} played"))
                 .child(
@@ -454,8 +457,8 @@ impl AnalysisPage {
             ),
             Status::Solved => status_line(
                 h_flex()
-                    .gap(px(4.))
-                    .child(icon("check").size(px(16.)))
+                    .gap(space::XS)
+                    .child(icon("check").size(icon_size::MEDIUM))
                     .child(format!("{answer_san} is the best move"))
                     .into_any_element(),
                 palette.success,
@@ -470,7 +473,7 @@ impl AnalysisPage {
             if self.at_position() {
                 h_flex()
                     .flex_wrap()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         Button::new("practice-hint")
                             .small()
@@ -521,7 +524,7 @@ impl AnalysisPage {
 /// One line of the practice card's status.
 fn status_line(text: AnyElement, color: Hsla) -> Div {
     div()
-        .text_size(px(14.))
+        .text_size(font::LARGE)
         .font_weight(FontWeight::MEDIUM)
         .text_color(color)
         .child(text)
@@ -542,7 +545,7 @@ fn practice_done(
         )
         .into_any_element(),
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 Button::new("practice-again")
                     .primary()

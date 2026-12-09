@@ -7,6 +7,9 @@ use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
+use kchess_ui::space;
+use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_app::log::ResultExt as _;
 
 use crate::core::{AppCore, ClientEvent, CoreEvent};
@@ -347,21 +350,21 @@ fn act(
 /// The installed database: what it holds (`line`), a fresh sample and Delete.
 fn installed(handle: &Entity<PuzzleDb>, line: String, palette: &Palette) -> AnyElement {
     v_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .child(
             h_flex()
-                .gap(px(8.))
-                .text_size(px(14.))
+                .gap(space::S)
+                .text_size(font::LARGE)
                 .child(
                     icon("circle-check")
-                        .size(px(16.))
+                        .size(icon_size::MEDIUM)
                         .text_color(palette.success),
                 )
                 .child(line),
         )
         .child(
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .flex_wrap()
                 .child(
                     Button::new("db-refresh")
@@ -393,7 +396,7 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
     let body: AnyElement = if this.busy(cx) {
         let (share, text) = this.progress_line();
         v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::progress_bar("puzzle-db-progress", share, palette))
             .child(hint(text))
             .child(
@@ -411,7 +414,7 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
         installed(&handle, this.installed_line(cx), palette)
     } else {
         v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(hint("About 300 MB download · keeps 100,000 puzzles".into()))
             .child(
                 h_flex().child(
@@ -427,26 +430,26 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
     v_flex()
         .w_full()
         .max_w(px(440.))
-        .gap(px(4.))
+        .gap(space::XS)
         .when(!compact, |card| {
-            card.p(px(16.))
+            card.p(space::L)
                 .border_1()
                 .border_color(palette.border)
                 .rounded(radii::BOX)
                 .bg(palette.bg)
                 .child(
                     div()
-                        .text_size(px(14.))
+                        .text_size(font::LARGE)
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.highlighted)
                         .child("Puzzle database"),
                 )
                 .child(hint("For offline puzzles, Storm, Streak and Rush".into()))
         })
-        .child(div().when(!compact, |body| body.mt(px(8.))).child(body))
+        .child(div().when(!compact, |body| body.mt(space::S)).child(body))
         .children(this.shown_error(cx).map(|error| {
             div()
-                .text_size(px(12.))
+                .text_size(font::SMALL)
                 .text_color(palette.error)
                 .child(error)
         }))

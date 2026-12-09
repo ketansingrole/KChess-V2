@@ -2,6 +2,7 @@
 //! and the glow of a king in check.
 
 use super::*;
+use kchess_ui::theme::chess;
 
 /// What one frame paints in the canvas.
 /// A destination dot's width, of a square's: Chessground's `radial-gradient(… 19%, … 20%)` on a
@@ -197,7 +198,7 @@ fn paint_hint(cell: Bounds<Pixels>, window: &mut Window) {
                 .border_color(border),
         );
     };
-    let green = rgb(0x16a34a);
+    let green = rgb(chess::HINT);
     let tint = Hsla::from(green).opacity(0.22);
     let disc = unit * 42.;
     window.paint_quad(

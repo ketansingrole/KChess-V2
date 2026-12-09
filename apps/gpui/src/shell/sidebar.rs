@@ -3,15 +3,18 @@
 
 use super::*;
 use crate::prefs::ViewPreference;
+use crate::theme::font;
+use crate::theme::icon_size;
+use kchess_ui::space;
 
 /// A row of the sidebar's navigation: 32px tall, an 18px icon 8px from its label.
 pub(super) fn nav_item(label: impl Into<SharedString>, glyph: Icon) -> SidebarMenuItem {
     SidebarMenuItem::new(label)
         .icon(glyph.size(NAV_ICON))
         .min_h(px(32.))
-        .py(px(6.))
+        .py(space::S_NUDGE)
         .px(NAV_INSET)
-        .gap_x(px(8.))
+        .gap_x(space::S)
 }
 
 /// The sidebar's pages in their groups, in order.
@@ -76,13 +79,20 @@ impl SidebarItem for NavBlock {
                     // Midway between the groups: the row above ends 7px below its icon and the
                     // sidebar's 4px gap follows, so the rule keeps 4px to the rows it heads.
                     .when(collapsed, |group| {
-                        group.child(div().h(px(1.)).w(px(16.)).mx_auto().mb(px(4.)).bg(border))
+                        group.child(
+                            div()
+                                .h(px(1.))
+                                .w(px(16.))
+                                .mx_auto()
+                                .mb(space::XS)
+                                .bg(border),
+                        )
                     })
                     .when(!collapsed, |group| {
                         group.child(
                             div()
-                                .px(px(6.))
-                                .text_size(px(12.))
+                                .px(space::S_NUDGE)
+                                .text_size(font::SMALL)
                                 .line_height(px(20.))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(dimmed)
@@ -122,11 +132,16 @@ impl SidebarItem for NavBlock {
                     .role(Role::Group)
                     .aria_label(heading)
                     .child(if menu.is_collapsed() {
-                        div().h(px(1.)).w(px(16.)).mx_auto().my(px(4.)).bg(border)
+                        div()
+                            .h(px(1.))
+                            .w(px(16.))
+                            .mx_auto()
+                            .my(space::XS)
+                            .bg(border)
                     } else {
                         div()
-                            .px(px(6.))
-                            .text_size(px(12.))
+                            .px(space::S_NUDGE)
+                            .text_size(font::SMALL)
                             .line_height(px(24.))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(dimmed)
@@ -361,7 +376,7 @@ impl Workspace {
             }));
         if open {
             h_flex()
-                .gap(px(4.))
+                .gap(space::XS)
                 .child(
                     div()
                         .flex_1()
@@ -540,14 +555,14 @@ fn footer_button(
         .custom(ghost_sidebar(cx))
         .accessibility_label(label.clone())
         .w_full()
-        .px(px(6.))
+        .px(space::S_NUDGE)
         .child(
             h_flex()
                 .flex_1()
                 .min_w_0()
-                .gap(px(8.))
+                .gap(space::S)
                 .when(!open, |row| row.justify_center())
-                .child(glyph.size(px(18.)).flex_none())
+                .child(glyph.size(icon_size::NAV).flex_none())
                 .when(open, |row| row.child(label.clone())),
         )
         .when(!open, |button| button.tooltip(label))
@@ -564,8 +579,8 @@ fn dev_build_badge(open: bool, cx: &App) -> Option<AnyElement> {
         h_flex()
             .id("kchess-dev-build-badge")
             .h(px(32.))
-            .px(px(6.))
-            .gap(px(8.))
+            .px(space::S_NUDGE)
+            .gap(space::S)
             .text_sm()
             .when(!open, |badge| {
                 badge.justify_center().tooltip(|window, cx| {
@@ -574,7 +589,7 @@ fn dev_build_badge(open: bool, cx: &App) -> Option<AnyElement> {
             })
             .child(
                 icon("terminal")
-                    .size(px(18.))
+                    .size(icon_size::NAV)
                     .flex_none()
                     .text_color(warning),
             )

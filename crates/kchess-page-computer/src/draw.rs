@@ -2,6 +2,9 @@
 //! panel beside it.
 
 use super::*;
+use kchess_ui::space;
+use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 impl ComputerPage {
     fn switch_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -125,7 +128,7 @@ impl ComputerPage {
         banner
             .extra(
                 h_flex()
-                    .gap(px(12.))
+                    .gap(space::M)
                     .child(
                         Button::new("check-engine")
                             .link()
@@ -148,7 +151,7 @@ impl ComputerPage {
         let piece_set = crate::settings::frontend(cx).piece_set.clone();
         h_flex()
             .min_w_0()
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::avatar(
                 icon("cpu"),
                 side_of(!user),
@@ -160,7 +163,7 @@ impl ComputerPage {
             .children(self.out_of_their_games().map(|out| {
                 div()
                     .flex_none()
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(palette.text_muted)
                     .font_weight(FontWeight::NORMAL)
                     .child(if out {
@@ -173,15 +176,19 @@ impl ComputerPage {
             .when(self.opponent().people().is_none(), |line| {
                 line.child(
                     h_flex()
-                        .w(px(196.))
+                        .w(px(236.))
                         .min_w_0()
-                        .pl(px(8.))
-                        .gap(px(4.))
+                        .pl(space::S)
+                        .gap(space::XS)
                         .rounded(radii::BOX)
                         .bg(palette.elevated)
                         .text_color(palette.highlighted)
                         .font_weight(FontWeight::NORMAL)
-                        .child(icon("gauge").size(px(14.)).text_color(palette.text_muted))
+                        .child(
+                            icon("gauge")
+                                .size(icon_size::SMALL)
+                                .text_color(palette.text_muted),
+                        )
                         .child(
                             div().flex_1().min_w_0().child(
                                 Select::new(&self.level)
@@ -213,8 +220,8 @@ impl ComputerPage {
         let setup_label = crate::game::setup_label(self.game.setup());
         h_flex()
             .flex_wrap()
-            .gap(px(8.))
-            .text_size(px(12.))
+            .gap(space::S)
+            .text_size(font::SMALL)
             .text_color(palette.text_muted)
             .children(setup_label.map(|label| div().font_weight(FontWeight::MEDIUM).child(label)))
             .children(clock_label)
@@ -245,7 +252,7 @@ impl ComputerPage {
         let in_progress = self.in_progress();
         let result = self.game.result();
         div()
-            .pt(px(12.))
+            .pt(space::M)
             .border_t_1()
             .border_color(palette.border)
             .child(widgets::panel_actions(
@@ -343,7 +350,7 @@ impl ComputerPage {
         );
         let you_line = widgets::player_line(
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(widgets::avatar(
                     icon("user"),
                     side_of(user),
@@ -427,7 +434,7 @@ impl Render for ComputerPage {
             .child(self.render_banner(cx))
             .children(self.errors(cx).into_iter().map(|error| {
                 div()
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(palette.error)
                     .child(error)
             }))

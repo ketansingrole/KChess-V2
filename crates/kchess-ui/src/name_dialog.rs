@@ -2,6 +2,7 @@
 //! the confirm button, which Return presses too (the dialog's OK). `done` gets the trimmed name and closes the
 //! dialog itself, or keeps it open with an error.
 
+use crate::space;
 use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -77,7 +78,7 @@ impl Render for NameDialog {
         let palette = *cx.global::<Palette>();
         let empty = self.input.read(cx).value().trim().is_empty();
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(Input::new(&self.input).aria_label("Name"))
             .child(crate::widgets::dialog_footer(
                 self.error.clone().map(|error| ("name-error", error)),

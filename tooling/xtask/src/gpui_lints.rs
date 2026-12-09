@@ -86,6 +86,23 @@ struct Finding {
     message: String,
 }
 
+/// Every finding in `text`, a file of the app's sources, with what its views draw through;
+/// tests and test modules are left out.
+#[cfg(test)]
+fn lint(text: &str) -> std::result::Result<Vec<Finding>, String> {
+    let file = syn::parse_file(text).map_err(|cause| cause.to_string())?;
+    let (mut found, _) = read(&file, text);
+    let lines: Vec<&str> = text.lines().collect();
+    found.extend(
+        drawn_through(&[("", &file)])
+            .into_iter()
+            .map(|(_, finding)| finding)
+            .filter(|finding| !allowed(&lines, finding.line, finding.lint)),
+    );
+    found.sort_by_key(|finding| finding.line);
+    Ok(found)
+}
+
 /// `file`'s own findings, and the labelled buttons `icon_per_label` compares across files.
 fn read(file: &syn::File, text: &str) -> (Vec<Finding>, Vec<Labelled>) {
     let mut lints = Lints::default();
@@ -127,6 +144,15 @@ fn macro_exprs(mac: &syn::Macro) -> Vec<syn::Expr> {
         .parse2(mac.tokens.clone())
         .map(|exprs| exprs.into_iter().collect())
         .unwrap_or_default()
+}
+
+fn is_icon(expr: &syn::Expr) -> bool {
+    match expr {
+        syn::Expr::Call(call) => matches!(&*call.func, syn::Expr::Path(path)
+            if path.path.segments.last().is_some_and(|last| last.ident == "icon" || last.ident.to_string().ends_with("_icon"))),
+        syn::Expr::Path(path) => path.path.is_ident("glyph"),
+        _ => false,
+    }
 }
 
 fn line(span: Span) -> usize {
@@ -231,6 +257,16 @@ impl<'ast> Visit<'ast> for Lints {
 
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
         self.button(call, false);
+        if SPACING.contains(&call.method.to_string().as_str())
+            && call.args.first().is_some_and(is_literal_px)
+        {
+            self.report(
+                call.method.span(),
+                "literal_spacing",
+                "a space written by hand: use the step of `kchess_ui::space` named for it, or a \
+                 constant worked out from what it lines up with",
+            );
+        }
         if is_update(call)
             && let Some(syn::Expr::Closure(closure)) = call.args.iter().nth(1)
         {
@@ -253,6 +289,33 @@ impl<'ast> Visit<'ast> for Lints {
         }
         if call.method == "detach" {
             self.detached(call);
+        }
+        if call.method == "text_size"
+            && let Some(syn::Expr::Call(size)) = call.args.first()
+            && let syn::Expr::Path(function) = &*size.func
+            && function.path.is_ident("px")
+            && matches!(size.args.first(), Some(syn::Expr::Lit(_)))
+        {
+            self.report(
+                call.method.span(),
+                "raw_text_size",
+                "a text size written out drifts from the same role's size on other pages: use \
+                 `theme::font` (BODY, SMALL, TITLE, HEADING…), or add a step to it",
+            );
+        }
+        if call.method == "size"
+            && is_icon(&call.receiver)
+            && let Some(syn::Expr::Call(size)) = call.args.first()
+            && let syn::Expr::Path(function) = &*size.func
+            && function.path.is_ident("px")
+            && matches!(size.args.first(), Some(syn::Expr::Lit(_)))
+        {
+            self.report(
+                call.method.span(),
+                "raw_icon_size",
+                "an icon's size written out drifts from the same role's icon on other pages: use \
+                 `theme::icon_size` (SMALL, MEDIUM, NAV…), or add a step to it",
+            );
         }
         visit::visit_expr_method_call(self, call);
     }
@@ -290,6 +353,34 @@ impl<'ast> Visit<'ast> for Lints {
         }
         visit::visit_expr_if(self, branch);
     }
+}
+
+const SPACING: &[&str] = &[
+    "p", "px", "py", "pt", "pb", "pl", "pr", "m", "mx", "my", "mt", "mb", "ml", "mr", "gap",
+    "gap_x", "gap_y",
+];
+
+fn is_literal_px(expr: &syn::Expr) -> bool {
+    let is_number = |expr: &syn::Expr| match expr {
+        syn::Expr::Lit(_) => true,
+        syn::Expr::Unary(negative) => matches!(*negative.expr, syn::Expr::Lit(_)),
+        _ => false,
+    };
+    if let syn::Expr::Unary(negative) = expr {
+        return is_literal_px(&negative.expr);
+    }
+    let syn::Expr::Call(call) = expr else {
+        return false;
+    };
+    let syn::Expr::Path(function) = &*call.func else {
+        return false;
+    };
+    function
+        .path
+        .segments
+        .last()
+        .is_some_and(|last| last.ident == "px")
+        && call.args.first().is_some_and(is_number)
 }
 
 /// Whether the line before `line` of `lines` allows `lint` there.
@@ -359,6 +450,66 @@ pub fn reads(file: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    pub(super) fn lints_of(text: &str) -> Vec<(&'static str, usize)> {
+        lint(text)
+            .expect("the snippet parses")
+            .into_iter()
+            .map(|finding| (finding.lint, finding.line))
+            .collect()
+    }
+
+    #[test]
+    fn a_space_written_by_hand_is_refused_and_one_worked_out_is_not() {
+        let text = r#"
+fn row(picture: Pixels) -> Div {
+    div()
+        .p(px(14.))
+        .gap(kchess_ui::space::S)
+        .ml(px(-8.))
+        .mr(-px(3.))
+        .pl(picture + kchess_ui::space::S)
+        .w(px(120.))
+}
+"#;
+        assert_eq!(
+            lints_of(text),
+            [
+                ("literal_spacing", 4),
+                ("literal_spacing", 6),
+                ("literal_spacing", 7)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_text_size_written_out_is_found() {
+        let text = r#"
+fn heading(size: Pixels) -> Div {
+    div()
+        .child(div().text_size(px(18.)).child("Team"))
+        .child(div().text_size(font::HEADING).child("Event"))
+        .child(div().text_size(size * 2.).child("Board"))
+        .child(div().text_size(px(size.0)).child("Badge"))
+}
+"#;
+        assert_eq!(lints_of(text), [("raw_text_size", 4)]);
+    }
+
+    #[test]
+    fn an_icon_size_written_out_is_found() {
+        let text = r#"
+fn row(glyph: Icon, size: Pixels) -> Div {
+    div()
+        .child(icon("info").size(px(13.)))
+        .child(glyph.size(px(18.)))
+        .child(icon("info").size(icon_size::SMALL))
+        .child(div().size(px(10.)))
+        .child(icon("info").size(size))
+}
+"#;
+        assert_eq!(lints_of(text), [("raw_icon_size", 4), ("raw_icon_size", 5)]);
+    }
 
     /// The app keeps every rule: a finding fails here with its file and line.
     #[test]

@@ -1,0 +1,210 @@
+# Design guidelines scorecard
+
+How KChess measures up to the published design guidelines, scored 0–10 in each area. The target
+is 9.5 in every row. As with the [architecture](architecture-scorecard.md) and
+[quality-of-life](quality-of-life-scorecard.md) scorecards, each score rests on what the code does
+(counted or measured, with the file it is in), and the work that raises it is listed under it.
+Score it again after each change lands.
+
+The guidelines held against it:
+
+- **Apple Human Interface Guidelines** (macOS): foundations (accessibility, color, dark mode,
+  layout, motion, privacy, right to left, typography, writing), patterns (loading, onboarding,
+  feedback, settings, undo) and components (the menu bar, alerts, windows, keyboards).
+- **WCAG 2.2** at AA, and AAA where it is cheap to keep (contrast, focus appearance).
+- **Material 3**: color roles, the type and shape scales, the 4 dp grid, window size classes,
+  motion durations and easing, bidirectionality.
+- **Fluent 2 and the Windows app guidelines**: the type and spacing ramps, dialog button order,
+  access keys, contrast themes, Narrator.
+- **The GNOME HIG**: the primary menu, keyboard shortcuts, the high contrast style.
+- **Nielsen Norman Group's ten usability heuristics**, the Laws of UX (Fitts, Hick, Doherty,
+  Jakob) and the Microsoft Writing Style Guide.
+- **RAIL** (respond in 100 ms, animate at 60 fps, load in 1 s) and **W3C Internationalization**.
+
+The baseline was 2026-12-09, at d386e99. Five reviews ran independently: accessibility and
+motion; platform conventions, input and layout; visual design and the design system; the
+usability heuristics and writing; localization, performance and privacy. The network these
+reviews ran in reaches Apple's guidelines only through its JSON pages and none of w3.org,
+m3.material.io, fluent2.microsoft.design, nngroup.com or developer.gnome.org, so the clauses those
+reviews hold are cited from the published texts as their reviewers know them.
+
+| Area | Baseline | Now | Target |
+| --- | --- | --- | --- |
+| Accessibility | 6.5 | 6.5 | 9.5 |
+| Motion and animation | 8.5 | 8.5 | 9.5 |
+| Visual design | 6.5 | 6.5 | 9.5 |
+| Consistency and design system | 7 | 7 | 9.5 |
+| Platform conventions | 6 | 6 | 9.5 |
+| Input and efficiency | 7.5 | 7.5 | 9.5 |
+| Layout and adaptivity | 7.5 | 7.5 | 9.5 |
+| Navigation and structure | 7.5 | 7.5 | 9.5 |
+| Feedback and status | 8 | 8 | 9.5 |
+| Error prevention and recovery | 7 | 7 | 9.5 |
+| Onboarding and help | 6.5 | 6.5 | 9.5 |
+| Writing | 7 | 7 | 9.5 |
+| Perceived performance | 8 | 8 | 9.5 |
+| Privacy and trust | 7.5 | 7.5 | 9.5 |
+| Localization | 2 | 2 | 9.5 |
+
+## What holds it up
+
+- GPUI draws through AccessKit, so VoiceOver, Narrator and Orca read a real tree. The board is a
+  labelled grid a screen reader can play on, with moves spoken through a live region; an end to
+  end audit holds every control to a name and to 24 px (WCAG 2.5.8). Muted text is held to 7:1
+  and the High contrast theme to AAA. Every animation honours Reduce motion, read from the
+  system on every platform, and durations sit inside Material's ranges.
+- Nineteen color roles, used 957 times; a light and a dark palette for every theme; two corner
+  radii; one icon family (Fluent's) drawn per size.
+- A native menu bar on macOS with the standard App, Edit and Window menus, the right modifier on
+  every platform, native quit and close alerts, the window's place restored.
+- Quick Pick (⌘K), ⌘1…⌘9, a live shortcut list, full keyboard play on the board, Undo on
+  deletions and settings, retry on every failed load.
+- A change reaches the screen in 1–6 ms at the median, the slowest first page in 49 ms, and every
+  pull request fails a test whose frame waits on the disk, the network or the core.
+- No telemetry; tokens sealed with a key in the system keychain; sign-in through the system
+  browser with PKCE; signed updates; pinned checksums for every download.
+
+## What holds each row below 9.5, and the work that raises it
+
+Largest gain first in each row.
+
+### Accessibility (6.5)
+
+- Page text is invisible to a screen reader: GPUI exposes only elements with an id and a role,
+  so headings, clocks, player names, the eval bar and the engine line are not read (WCAG 1.3.1,
+  4.1.2). Give headings `Role::Heading`, the clock a timer's role, the eval bar a meter's, and
+  hold page text to the audit.
+- Notices are never announced (WCAG 4.1.3), nor the illegal-move message.
+- The board's keyboard cursor reaches 1.08–2.2:1 against the squares and the kit's controls get a
+  1 px focus line (WCAG 2.4.7, 2.4.13): a two-tone ring on the board and a 2 px ring on controls.
+- Text field and switch borders are 1.5:1 (light) and 1.8:1 (dark), and the selected tab differs
+  from its neighbours by 1.08:1 (WCAG 1.4.11): lift the accented border to 3:1.
+- Five presets put body text under 4.5:1 (ayu light 2.61, monokai 2.64, aura 2.84, onedarkpro
+  2.99, nord 3.50) and warning text drops to 1.68 (WCAG 1.4.3): hold every preset to AA.
+- Increase Contrast, Windows contrast themes and the system's text size are not read (HIG
+  Accessibility).
+- The review chart's judgments differ by color alone (WCAG 1.4.1); notification rows cannot be
+  reached by keyboard; notices with Undo close on a timer (WCAG 2.2.1).
+
+### Motion and animation (8.5)
+
+- With Reduce motion on, the spinner stops on its first frame and reads as a hung app.
+- Nothing stops a new animation from skipping the setting: a lint and a test.
+- Durations and curves are scattered over four files: shared tokens.
+- Notices close on a timer with no pause on hover or focus (WCAG 2.2.1).
+
+### Visual design (6.5)
+
+- No type scale: 433 literal text sizes in 14 values and 13 line heights, and no page-title level
+  (HIG Typography, Material's type scale, Fluent's ramp). A `text` scale and a lint.
+- No spacing scale: 1,217 literal spacings in 20 values, 16% off the 4 px grid; cards pad 20 and
+  side panels 16. A `space` scale and a lint.
+- About 100 colors written outside the theme: the eval bar, the review chart, move judgments,
+  tournament categories, medals, the explorer's bar (which ignores the theme's win and loss);
+  14 different tint strengths.
+- Shadows are switched off in the kit and drawn ad hoc in seven places: three elevation levels.
+- 24 icons drawn at 14 px, a size with no drawing, and 17 of KChess's own icons stroked where
+  the rest are Fluent's outlines.
+
+### Consistency and design system (7)
+
+- The 14 px medium heading is written out by hand in 39 places.
+- Six variants of pills and tabs: `Tabs`, `Segmented` and `FilterChips`.
+- The narrow breakpoint is defined five times with four values; card gaps are 10, 12 or 16.
+- Try again is built by hand four times and is Retry once; spinners come in four sizes.
+- Show more, Show all and View all name one action; the gallery lacks dialogs, inputs and the
+  tokens themselves.
+
+### Platform conventions (6)
+
+- No menu at all on Windows and Linux: View, Go, Window and Help (Quit too) are unreachable
+  but by key. A primary menu in the top bar, opened by F10 and Alt (Windows, GNOME HIG).
+- Cancel comes first on Windows, where the primary button leads (Windows dialog guidelines).
+- Menu items never change: Toggle Sidebar and Toggle Full Screen never read Show or Hide, nothing
+  is checked or disabled (HIG The menu bar).
+- No About item, no File menu, Find in View rather than Edit, no ⌘? for Help.
+- ⌘W with Settings open closes the window behind it.
+- No F11, F1 or Ctrl+? outside macOS; Windows shows ⇧ P rather than Ctrl+Shift+P.
+- Return confirms a destructive dialog, where the HIG makes Cancel the default.
+
+### Input and efficiency (7.5)
+
+- Shortcuts are not shown in tooltips on the controls that have them.
+- Context menus only on move lists: History and Database rows, the sidebar, notifications;
+  Shift+F10 and the Menu key.
+- The sidebar's footer and Settings' categories are not in the Tab order; F6 between panes.
+- Icon-only buttons at the 24 px minimum; no grab cursor while dragging a piece.
+
+### Layout and adaptivity (7.5)
+
+- The minimum window (640×620) ignores interface zoom: at 300% the page has 213×207 points.
+- Narrow layouts break at 620, 720, 800 and 900, against the window or the page: one size class
+  measured from the page, at Material's 600, 840 and 1200.
+- History's tables do not reflow; Settings keeps its 232 px category list beside a narrow page.
+
+### Navigation and structure (7.5)
+
+- No page title on screen, and back and forward only by key, gesture or menu (NN/g 1, 6).
+- Nineteen sidebar pages, seven under Lichess; "Play" is a group and a row; your own games go by
+  four names.
+
+### Feedback and status (8)
+
+- The top bar says Working… and nothing else; imports, downloads and reviews show no progress
+  away from their page. One Activity item with what runs and its progress.
+- Error notices close after five seconds and are not kept in the notification list.
+
+### Error prevention and recovery (7)
+
+- About 15% of 313 core messages name a remedy; 72 are a bare "Could not …"; a full disk reads
+  "Could not save the games." Name the cause and the next step.
+- Errors send people to Settings sections by names they no longer have, as text, not as a button.
+- Four different missing-engine messages: one, with Download.
+- "Cancel this game link?" offers Cancel link beside Cancel; buttons disabled offline do not say
+  why.
+
+### Onboarding and help (6.5)
+
+- No help content: the Help menu has Keyboard Shortcuts and What's New only. Help articles
+  searched by Quick Pick, and Report a Problem.
+- 26 of 40 empty states do not say what the space is for; nothing on a new profile says what
+  works without an account.
+- Storm, Streak, Rush, Arena, Swiss and centipawn are never explained.
+
+### Writing (7)
+
+- British and American spelling mixed; 138 straight apostrophes against 34 curly; › and → both
+  separate a path; Could not and Couldn't both used; Toggle in menu titles; sentence case in a
+  title-case menu bar; Puzzles' Solution cut to Sol…; Avg.; "white" for the side.
+
+### Perceived performance (8)
+
+- No window until the core has started, with four blocking calls after; launch has no budget.
+- Exports are written on the main thread.
+- Every figure is from one Apple M5: low-end Windows and Linux are not measured; no
+  input-to-frame scenario; Database draws 200 rows at once.
+
+### Privacy and trust (7.5)
+
+- The first Lichess sign-in asks for 20 scopes, email and messaging among them: ask for each
+  when a feature first needs it (HIG Privacy).
+- The privacy policy leaves out Chess.com, TCEC through GitHub, the cloud evaluation host and
+  image hosts: build it from the registry of hosts.
+- About has no Privacy link; the ChatGPT row does not say what goes to OpenAI.
+- No Delete all data, which would also remove the key from the keychain.
+
+### Localization (2)
+
+- No string catalog: about 4,000 user-visible strings and 1,100 formatted ones in the app,
+  and 1,000 or more messages composed in the core. Estimated 30–45 engineer-days to externalize.
+- 37 fixed date patterns in four orders, 12- and 24-hour times, "," grouping always, nothing read
+  from the system locale; plurals in English's two forms only.
+- 167 physical edges and no logical ones, though GPUI Kit offers both.
+- The stages: the system locale with formats from ICU4X (dates, numbers, plurals); a Fluent
+  catalog with a pseudo-locale run of the layout audit; every page through it; logical edges and
+  a right-to-left audit; two real locales.
+
+## Progress
+
+| Pull request | Rows it raises |
+| --- | --- |

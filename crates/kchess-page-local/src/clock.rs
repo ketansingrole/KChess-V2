@@ -1,6 +1,8 @@
 //! The Over the board page's chess clock: its two faces, presses, pauses and their history.
 
 use super::*;
+use kchess_ui::space;
+use kchess_ui::theme::font;
 
 impl LocalPage {
     pub(super) fn clock_snapshot(&self) -> Snapshot {
@@ -190,27 +192,26 @@ impl LocalPage {
             ];
             self.turned_face(index, lines, foreground, rotation, window, cx)
         });
-        let content =
-            v_flex()
-                .items_center()
-                .gap(px(12.))
-                .child(
-                    div()
-                        .text_size(px(14.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .opacity(0.75)
-                        .child(format!("Player {index}")),
-                )
-                .child(crate::widgets::timer(time.clone(), digits))
-                .child(div().text_size(px(14.)).opacity(0.75).child(
-                    crate::widgets::format_counted(moves as f64, "move", "moves"),
-                ))
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(state),
-                );
+        let content = v_flex()
+            .items_center()
+            .gap(space::M)
+            .child(
+                div()
+                    .text_size(font::LARGE)
+                    .font_weight(FontWeight::MEDIUM)
+                    .opacity(0.75)
+                    .child(format!("Player {index}")),
+            )
+            .child(crate::widgets::timer(time.clone(), digits))
+            .child(div().text_size(font::LARGE).opacity(0.75).child(
+                crate::widgets::format_counted(moves as f64, "move", "moves"),
+            ))
+            .child(
+                div()
+                    .text_size(font::SMALL)
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(state),
+            );
         div()
             .id(("clock-face", index))
             .test_support()
@@ -284,7 +285,7 @@ impl LocalPage {
         image.map(|image| {
             img(image)
                 .size_full()
-                .p(px(16.))
+                .p(space::L)
                 .object_fit(ObjectFit::Contain)
         })
     }
@@ -299,8 +300,8 @@ impl LocalPage {
         let [top_minutes, bottom_minutes, increment] = &self.clock_inputs;
         let number = |input: &Entity<InputState>, name: &'static str, unit: &'static str| {
             h_flex()
-                .gap(px(6.))
-                .text_size(px(13.))
+                .gap(space::S_NUDGE)
+                .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child(
                     div()
@@ -313,7 +314,7 @@ impl LocalPage {
             widgets::setting_row(widgets::setting_info(title, None, palette), control)
         };
         let rotate = h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .children(
                 [(Side::Top, 1usize), (Side::Bottom, 2)].map(|(side, index)| {
                     let degrees = Self::rotation(side, cx);
@@ -372,8 +373,8 @@ impl LocalPage {
             .child(div().flex_1())
             .child(
                 h_flex()
-                    .gap(px(8.))
-                    .pt(px(14.))
+                    .gap(space::S)
+                    .pt(space::M)
                     .border_t_1()
                     .border_color(palette.border)
                     .child(

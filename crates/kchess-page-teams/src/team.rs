@@ -1,3 +1,5 @@
+use kchess_ui::space;
+use kchess_ui::theme::font;
 use std::collections::HashSet;
 use std::future::Future;
 
@@ -487,14 +489,14 @@ impl TeamsPage {
                     .into_any_element(),
             };
             return v_flex()
-                .gap(px(16.))
+                .gap(space::L)
                 .child(back)
                 .child(body)
                 .into_any_element();
         };
         let leader = leads(&team, account.as_deref());
         v_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .child(back)
             .children(reconnect)
             .child(self.header_card(&team, account.as_deref(), leader, cx, palette))
@@ -565,23 +567,23 @@ impl TeamsPage {
             );
         }
         widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 div()
-                    .text_size(px(18.))
+                    .text_size(font::HEADING)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.highlighted)
                     .child(team.name.clone()),
             )
             .child(
                 div()
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child(facts.join(" · ")),
             )
             .children(team.description.as_deref().map(|text| {
                 div()
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .line_height(relative(1.5))
                     .child(shown_description(text))
             }))
@@ -589,8 +591,8 @@ impl TeamsPage {
                 card.child(
                     h_flex()
                         .flex_wrap()
-                        .gap(px(8.))
-                        .pt(px(4.))
+                        .gap(space::S)
+                        .pt(space::XS)
                         .children(actions),
                 )
             })
@@ -598,7 +600,7 @@ impl TeamsPage {
 
     fn requests_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let card = widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::heading("Join requests", palette));
         widgets::loaded_list(
             card,
@@ -617,7 +619,7 @@ impl TeamsPage {
             ("No requests", |requests| requests.is_empty()),
             |card, requests| {
                 card.child(
-                    v_flex().gap(px(4.)).children(
+                    v_flex().gap(space::XS).children(
                         requests
                             .iter()
                             .enumerate()
@@ -643,17 +645,17 @@ impl TeamsPage {
             .contains(&format!("request:{}", name.to_lowercase()));
         let (accept, decline) = (name.clone(), name.clone());
         v_flex()
-            .gap(px(2.))
-            .py(px(6.))
+            .gap(space::XXS)
+            .py(space::S_NUDGE)
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(player_link(("teams-request-name", index), &name, palette))
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
-                            .text_size(px(12.))
+                            .text_size(font::SMALL)
                             .text_color(palette.text_muted)
                             .truncate()
                             .child(ago(request.date)),
@@ -683,7 +685,7 @@ impl TeamsPage {
             )
             .children(request.message.clone().map(|message| {
                 div()
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child(message)
             }))
@@ -692,7 +694,7 @@ impl TeamsPage {
 
     fn team_updates_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let card = widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::heading("Messages", palette));
         widgets::loaded_list(
             card,
@@ -727,7 +729,7 @@ impl TeamsPage {
 
     fn events_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let card = widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::heading("Tournaments", palette));
         widgets::loaded_list(
             card,
@@ -776,7 +778,7 @@ impl TeamsPage {
         palette: &Palette,
     ) -> Div {
         let card = widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::heading("Members", palette));
         widgets::loaded_list(
             card,
@@ -836,8 +838,8 @@ impl TeamsPage {
         h_flex()
             .id(("teams-member", index))
             .test_support()
-            .gap(px(8.))
-            .py(px(4.))
+            .gap(space::S)
+            .py(space::XS)
             .child(player_link(("teams-member-name", index), &name, palette))
             .children(
                 member
@@ -849,7 +851,7 @@ impl TeamsPage {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(palette.text_muted)
                     .truncate()
                     .children(member.joined_at.map(|at| format!("Joined {}", ago(at)))),
@@ -882,7 +884,7 @@ fn player_link(id: (&'static str, usize), name: &str, palette: &Palette) -> AnyE
         .aria_label(shown.clone())
         .min_w_0()
         .flex_shrink_0()
-        .text_size(px(13.))
+        .text_size(font::BODY)
         .font_weight(FontWeight::MEDIUM)
         .truncate()
         .cursor_pointer()

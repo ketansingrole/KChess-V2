@@ -6,6 +6,9 @@ use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::RunSummary;
+use kchess_ui::space;
+use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, column_width, side_padding};
 
 use crate::theme::{Palette, radii, tint};
@@ -104,8 +107,8 @@ pub(crate) fn card(
         .keyboard_focus(palette.primary)
         .aria_label(title.clone())
         .w(width)
-        .gap(px(12.))
-        .p(px(16.))
+        .gap(space::M)
+        .p(space::L)
         .border_1()
         .border_color(palette.border)
         .rounded(radii::BOX)
@@ -120,10 +123,10 @@ pub(crate) fn card(
             div()
                 .flex_none()
                 .size(px(40.))
-                .p(px(8.))
+                .p(space::S)
                 .rounded(radii::BOX)
                 .bg(palette.accented)
-                .child(glyph.size(px(24.)).text_color(palette.toned)),
+                .child(glyph.size(icon_size::XL).text_color(palette.toned)),
         )
         .child(
             v_flex()
@@ -131,13 +134,13 @@ pub(crate) fn card(
                 .min_w_0()
                 .child(
                     div()
-                        .text_size(px(14.))
+                        .text_size(font::LARGE)
                         .font_weight(FontWeight::MEDIUM)
                         .child(title),
                 )
                 .child(
                     div()
-                        .text_size(px(13.))
+                        .text_size(font::BODY)
                         .text_color(palette.text_muted)
                         .child(subtitle),
                 ),
@@ -146,10 +149,10 @@ pub(crate) fn card(
             let complete = done == total;
             div()
                 .flex_none()
-                .px(px(8.))
-                .py(px(2.))
+                .px(space::S)
+                .py(space::XXS)
                 .rounded_full()
-                .text_size(px(12.))
+                .text_size(font::SMALL)
                 .font_features(widgets::tabular())
                 .when(!complete, |badge| badge.text_color(palette.text_muted))
                 .when(complete, |badge| {
@@ -184,7 +187,7 @@ pub(crate) fn group(
         );
     }
     v_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .child(widgets::heading(title, palette))
         .child(v_flex().gap(CARD_GAP).children(rows))
         .into_any_element()
@@ -254,7 +257,7 @@ pub(crate) fn page<V: 'static>(
                     div()
                         .relative()
                         .child(area.probe(cx))
-                        .child(v_flex().gap(px(24.)).children(sections)),
+                        .child(v_flex().gap(space::XXL).children(sections)),
                 ),
         )
         .into_any_element()

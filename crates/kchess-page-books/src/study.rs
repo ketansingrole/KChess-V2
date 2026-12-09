@@ -7,6 +7,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::variant::{Setup, Variant};
 use kchess_ui::icon;
+use kchess_ui::space;
 use kchess_ui_reader::book;
 use kchess_ui_reader::picture::Recognised;
 use shakmaty::variant::VariantPosition;
@@ -351,7 +352,7 @@ impl BooksPage {
                     .w(board_side)
                     .h(DIAGRAM_ROW - DIAGRAM_GAP)
                     .justify_center()
-                    .gap(px(8.))
+                    .gap(space::S)
                     // Held open without a book, so the board keeps its size.
                     .when(self.book.is_some(), |row| {
                         row.child(

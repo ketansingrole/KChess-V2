@@ -11,6 +11,7 @@ use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::{GameSite, PlayerGames, Speed};
+use kchess_ui::space;
 use kchess_ui_board::widgets;
 use kchess_ui_data::player_search::{self, NameField, NameGroup, NameMatches};
 
@@ -318,7 +319,7 @@ impl PlayerDialog {
             }));
         h_flex()
             .flex_wrap()
-            .gap(px(4.))
+            .gap(space::XS)
             .child(any)
             .children(speeds(self.site).iter().map(|&speed| {
                 widgets::toggle_button(
@@ -401,7 +402,7 @@ impl Render for PlayerDialog {
             cx,
         );
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(sites)
             .child(search)
             .child(

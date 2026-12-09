@@ -10,6 +10,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::LichessMonth;
 use kchess_contracts::types::{LichessArchive, LichessGames};
+use kchess_ui::space;
 use kchess_ui_app::log::ResultExt as _;
 use kchess_ui_board::widgets;
 
@@ -278,9 +279,9 @@ impl Render for LichessDialog {
             .or_else(|| self.months.error().cloned())
             .map(|error| ("lichess-error", error));
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(
-                h_flex().gap(px(8.)).child(
+                h_flex().gap(space::S).child(
                     div().w(px(200.)).child(
                         Select::new(&self.rating_select)
                             .small()

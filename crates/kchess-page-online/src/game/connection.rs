@@ -1,6 +1,8 @@
 //! The game's connection: its quality, the panels a hover shows, and what helps when it is lost.
 
 use super::*;
+use kchess_ui::space;
+use kchess_ui::theme::font;
 
 /// The game's connection is gone for good: what happened, and the one action that helps. Asked
 /// over the game's page only, once per loss: when the loss arrives while the page is shown, or
@@ -91,7 +93,7 @@ fn ping_points(samples: &[f64]) -> Vec<(f32, f32)> {
 fn connection_row(label: &'static str, value: String, palette: &Palette) -> Div {
     h_flex()
         .justify_between()
-        .gap(px(16.))
+        .gap(space::L)
         .child(div().text_color(palette.text_muted).child(label))
         .child(div().font_weight(FontWeight::MEDIUM).child(value))
 }
@@ -108,8 +110,8 @@ fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
     v_flex()
         .id("own-connection-panel")
         .w(px(240.))
-        .gap(px(8.))
-        .text_size(px(12.))
+        .gap(space::S)
+        .text_size(font::SMALL)
         .aria_label("Your connection")
         .child(
             h_flex()
@@ -117,10 +119,10 @@ fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
                 .child(match stats {
                     Some((current, _, _)) => h_flex()
                         .items_baseline()
-                        .gap(px(2.))
+                        .gap(space::XXS)
                         .child(
                             div()
-                                .text_size(px(18.))
+                                .text_size(font::HEADING)
                                 .font_weight(FontWeight::MEDIUM)
                                 .child(format!("{}", current.round())),
                         )
@@ -229,8 +231,8 @@ fn opponent_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
     v_flex()
         .id("opponent-connection-panel")
         .w(px(220.))
-        .gap(px(8.))
-        .text_size(px(12.))
+        .gap(space::S)
+        .text_size(font::SMALL)
         .aria_label(format!("{name}'s connection"))
         .child(div().font_weight(FontWeight::MEDIUM).child(name))
         .child(connection_row("Status", status, palette))
@@ -299,8 +301,8 @@ pub(super) fn connection(
         .open_delay(std::time::Duration::from_millis(200))
         .trigger(
             h_flex()
-                .gap(px(8.))
-                .text_size(px(12.))
+                .gap(space::S)
+                .text_size(font::SMALL)
                 .font_weight(FontWeight::NORMAL)
                 .text_color(color)
                 .child(div().size(px(8.)).rounded_full().bg(color))
@@ -332,7 +334,7 @@ impl OnlinePage {
         );
         let gone = matches!(failure, Failure::Refused);
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .when(reconnect, |row| {
                 row.child(
                     Button::new("online-reconnect")

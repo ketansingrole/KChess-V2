@@ -8,6 +8,8 @@ use gpui_kit::component::select::Select;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::space;
+use kchess_ui::theme::font;
 
 use super::{STUDY_BAR, StudyBar};
 use crate::studies::MAX_CHAPTERS;
@@ -67,7 +69,7 @@ impl StudyBar {
         };
         h_flex()
             .min_h(px(36.))
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 if has_study {
                     icon("book-open")
@@ -107,12 +109,12 @@ impl StudyBar {
         let chapter_menu = chapter_menu(bar, count, movable);
         let saved = study.updated_at_ms();
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .flex_wrap()
             .child(
                 div()
                     .w(px(280.))
-                    .text_size(px(14.))
+                    .text_size(font::LARGE)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.highlighted)
                     .child(
@@ -125,7 +127,7 @@ impl StudyBar {
             .child(
                 h_flex()
                     .w(px(260.))
-                    .gap(px(4.))
+                    .gap(space::XS)
                     .child(
                         div().flex_1().min_w_0().child(
                             Select::new(&self.chapters)
@@ -137,8 +139,8 @@ impl StudyBar {
             )
             .child(
                 h_flex()
-                    .gap(px(4.))
-                    .text_size(px(12.))
+                    .gap(space::XS)
+                    .text_size(font::SMALL)
                     .text_color(if error.is_some() {
                         palette.error
                     } else {
@@ -165,7 +167,7 @@ impl StudyBar {
 /// A line saying what went wrong, in the error colour.
 fn error_line(error: String, palette: &Palette) -> Div {
     div()
-        .text_size(px(12.))
+        .text_size(font::SMALL)
         .text_color(palette.error)
         .child(error)
 }
@@ -298,12 +300,12 @@ fn menu_action(
 /// No study yet: the analysis is unsaved, and can become one.
 fn unsaved(palette: &Palette, cx: &Context<StudyBar>) -> AnyElement {
     h_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .child(
             div()
                 .min_w_0()
                 .truncate()
-                .text_size(px(14.))
+                .text_size(font::LARGE)
                 .text_color(palette.text_muted)
                 .child("Unsaved analysis"),
         )

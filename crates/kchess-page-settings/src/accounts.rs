@@ -7,6 +7,9 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::Account;
+use kchess_ui::space;
+use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 use super::SettingsPage;
 use super::lichess_prefs::adopted;
@@ -87,7 +90,7 @@ fn identity(
 ) -> Div {
     let initials: String = username.chars().take(2).collect::<String>().to_uppercase();
     h_flex()
-        .gap(px(12.))
+        .gap(space::M)
         .min_w_0()
         .child(
             div()
@@ -98,17 +101,17 @@ fn identity(
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .font_weight(FontWeight::MEDIUM)
                 .child(initials),
         )
         .child(
             v_flex()
                 .min_w_0()
-                .gap(px(2.))
+                .gap(space::XXS)
                 .child(
                     h_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .child(
                             div()
                                 .font_weight(FontWeight::MEDIUM)
@@ -145,7 +148,7 @@ fn kid_switch(username: &str, kid: bool) -> Div {
             accounts_handle(cx).update(cx, |accounts, cx| accounts.set_kid(name, on, window, cx));
         },
     )
-    .text_size(px(13.))
+    .text_size(font::BODY)
 }
 
 /// What can be done with an account: play online with it, reconnect it, take its Lichess
@@ -173,7 +176,7 @@ fn account_actions(
     };
     let remove_name = username.clone();
     h_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .when(several && connected && !plays, |row| {
             row.child(
                 Button::new(SharedString::from(format!("account-activate-{username}")))
@@ -267,8 +270,8 @@ fn account_row(
     h_flex()
         .flex_wrap()
         .justify_between()
-        .gap(px(12.))
-        .py(px(14.))
+        .gap(space::M)
+        .py(space::M)
         .border_t_1()
         .border_color(palette.border)
         .child(identity(
@@ -318,7 +321,7 @@ impl SettingsPage {
         let several = connected.len() > 1;
         let target = handle.downgrade();
         widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 h_flex().justify_end().child(
                     Button::new("accounts-connect")
@@ -383,8 +386,8 @@ impl SettingsPage {
                 h_flex()
                     .flex_wrap()
                     .justify_between()
-                    .gap(px(12.))
-                    .py(px(14.))
+                    .gap(space::M)
+                    .py(space::M)
                     .border_t_1()
                     .border_color(palette.border)
                     .child(identity(
@@ -395,7 +398,7 @@ impl SettingsPage {
                     ))
                     .child(
                         h_flex()
-                            .gap(px(8.))
+                            .gap(space::S)
                             .child(
                                 Button::new(SharedString::from(format!(
                                     "chesscom-sync-{username}"
@@ -433,16 +436,16 @@ impl SettingsPage {
             })
             .collect();
         widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::heading("Chess.com", palette))
             .child(
                 h_flex()
                     .flex_wrap()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         div().flex_1().min_w(px(160.)).max_w(px(352.)).child(
                             gpui_kit::component::input::Input::new(&self.chesscom_input)
-                                .prefix(icon("user-plus").size(px(16.)))
+                                .prefix(icon("user-plus").size(icon_size::MEDIUM))
                                 .aria_label("Chess.com username"),
                         ),
                     )

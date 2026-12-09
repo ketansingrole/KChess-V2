@@ -187,14 +187,14 @@ const PILL_HEIGHT: Pixels = px(26.);
 const PILL_PADDING: Pixels = px(12.);
 const PILL_INNER_GAP: Pixels = px(8.);
 const PILL_ICON: Pixels = px(18.);
-const PILL_TEXT: Pixels = px(14.);
+const PILL_TEXT: Pixels = crate::theme::font::LARGE;
 /// A segment's side padding, the gap between its parts, its icon and its text: smaller than a
 /// tab's, so a panel's five lengths or two modes with icons share one row of a 300 px panel.
 const SEGMENT_PADDING: Pixels = px(8.);
 const SEGMENT_INNER_GAP: Pixels = px(6.);
 const SEGMENT_ICON: Pixels = px(16.);
-const SEGMENT_TEXT: Pixels = px(13.);
-const BADGE_TEXT: Pixels = px(11.);
+const SEGMENT_TEXT: Pixels = crate::theme::font::BODY;
+const BADGE_TEXT: Pixels = crate::theme::font::CAPTION;
 const BADGE_PADDING: Pixels = px(4.);
 
 /// Which of a bar's pills go on each of its rows: as many in order as fit at their labels'
@@ -235,7 +235,51 @@ impl PillRows {
         if count > 0 {
             counts.push(count);
         }
-        PillRows { counts }
+        PillRows {
+            counts: PillRows::balanced(widths, counts),
+        }
+    }
+
+    fn balanced(widths: &[Pixels], greedy: Vec<usize>) -> Vec<usize> {
+        let rows = greedy.len();
+        if rows < 2 {
+            return greedy;
+        }
+        let row_width = |from: usize, to: usize| {
+            widths[from..to]
+                .iter()
+                .copied()
+                .fold(px(0.), |sum, width| sum + width)
+                + PILL_GAP * (to - from - 1) as f32
+        };
+        let pills = widths.len();
+        let mut widest = vec![vec![None::<(Pixels, usize)>; rows + 1]; pills + 1];
+        widest[pills][0] = Some((px(0.), pills));
+        for row in 1..=rows {
+            for from in (0..pills).rev() {
+                let mut best: Option<(Pixels, usize)> = None;
+                for to in (from + 1..=pills).rev() {
+                    let Some((rest, _)) = widest[to][row - 1] else {
+                        continue;
+                    };
+                    let width = row_width(from, to).max(rest);
+                    if best.is_none_or(|(least, _)| width < least) {
+                        best = Some((width, to));
+                    }
+                }
+                widest[from][row] = best;
+            }
+        }
+        let mut counts = Vec::with_capacity(rows);
+        let mut from = 0;
+        for row in (1..=rows).rev() {
+            let Some((_, to)) = widest[from][row] else {
+                return greedy;
+            };
+            counts.push(to - from);
+            from = to;
+        }
+        counts
     }
 
     /// The bar's height, border included.
@@ -397,4 +441,24 @@ fn pill<Choose: Fn(usize, &mut Window, &mut App) + 'static>(
                 })
                 .child(badge)
         }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PillRows;
+    use gpui_kit::{Pixels, px};
+
+    fn counts(widths: &[f32], room: f32) -> Vec<usize> {
+        let widths: Vec<Pixels> = widths.iter().map(|&width| px(width)).collect();
+        PillRows::fitting(&widths, px(room)).counts
+    }
+
+    #[test]
+    fn wrapped_rows_are_as_even_as_they_can_be() {
+        let nine = [100.; 9];
+        assert_eq!(counts(&nine, 760.), vec![5, 4]);
+        assert_eq!(counts(&[100., 100., 100.], 307.), vec![2, 1]);
+        assert_eq!(counts(&[300., 50., 50., 50.], 310.), vec![1, 3]);
+        assert_eq!(counts(&[50., 50., 50., 300.], 310.), vec![3, 1]);
+    }
 }

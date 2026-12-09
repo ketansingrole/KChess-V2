@@ -1,6 +1,9 @@
 //! Drawing the page: its tabs, what went wrong, and the body of the tab shown.
 
 use super::*;
+use kchess_ui::space;
+use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 impl WatchPage {
     fn notices(&self, cx: &mut Context<Self>, palette: &Palette) -> Vec<AnyElement> {
@@ -46,7 +49,7 @@ impl WatchPage {
                 div()
                     .id("watch-error")
                     .test_support()
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error)
                     .into_any_element(),
@@ -80,7 +83,7 @@ impl Render for WatchPage {
         // An open tournament's toolbar takes a row of its own under the tabs: beside them, the
         // five tabs left it too little room, and its menu was drawn under them.
         let header = v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(widgets::header_pills(
                 "watch-tabs",
                 Tab::pills(),
@@ -111,7 +114,7 @@ impl Render for WatchPage {
             .child(self.layout_probe(cx))
             .child(
                 v_flex()
-                    .gap(px(16.))
+                    .gap(space::L)
                     .px(side_padding(window))
                     .pt(PAGE_TOP)
                     .pb(PAGE_BOTTOM)
@@ -144,7 +147,7 @@ impl WatchPage {
         widgets::card(palette)
             .child(
                 widgets::empty_state(icon("triangle-alert"), message, None, palette).child(
-                    h_flex().justify_center().mt(px(8.)).child(
+                    h_flex().justify_center().mt(space::S).child(
                         crate::widgets::try_again("watch-try-again").on_click(cx.listener(
                             |this, _, window, cx| {
                                 this.error = None;
@@ -168,6 +171,6 @@ impl WatchPage {
 /// The page's badge for a live game.
 pub(crate) fn live_badge(palette: &Palette) -> Div {
     widgets::badge("Live", Look::Error, palette)
-        .gap(px(4.))
-        .child(icon("radio").size(px(12.)))
+        .gap(space::XS)
+        .child(icon("radio").size(icon_size::TINY))
 }

@@ -5,6 +5,7 @@
 //!
 //! A new shared widget adds its samples to `samples`, one for each state a page draws it in.
 
+use crate::space;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
@@ -39,8 +40,8 @@ impl Render for Gallery {
             .id("gallery")
             .size_full()
             .overflow_y_scroll()
-            .p(px(24.))
-            .gap(px(20.))
+            .p(space::XXL)
+            .gap(space::XL)
             .bg(palette.bg)
             .text_color(palette.text);
         let mut group = None;
@@ -60,7 +61,7 @@ impl Render for Gallery {
                 v_flex()
                     .id(("sample", index))
                     .test_support()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(widgets::hint(sample.name, &palette))
                     .child(
                         div()
@@ -124,7 +125,7 @@ fn text_samples() -> Vec<Sample> {
             name: "Heading and hint",
             draw: |palette| {
                 v_flex()
-                    .gap(px(4.))
+                    .gap(space::XS)
                     .child(widgets::heading("Recent games", palette))
                     .child(widgets::hint(
                         "Your last 20 games on this computer.",
@@ -166,7 +167,7 @@ fn badge_and_button_samples() -> Vec<Sample> {
                 ];
                 h_flex()
                     .flex_wrap()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .children(
                         looks
                             .into_iter()
@@ -188,7 +189,7 @@ fn badge_and_button_samples() -> Vec<Sample> {
             name: "Try again and a text button",
             draw: |_| {
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(widgets::try_again("gallery-try-again"))
                     .child(widgets::text_button("gallery-text-button").label("Show all"))
                     .into_any_element()
@@ -253,7 +254,7 @@ fn status_samples() -> Vec<Sample> {
                     StatusBanner::new(tone, icon(glyph), SharedString::new_static(title))
                 };
                 v_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(StatusBanner::turn("White to move".into()))
                     .child(
                         banner(Tone::Plain, "circle-dot", "Waiting for your opponent").busy(true),
@@ -272,7 +273,7 @@ fn status_samples() -> Vec<Sample> {
             name: "Loading and a failure to retry",
             draw: |palette| {
                 v_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(widgets::loading("Loading games…", palette))
                     .child(widgets::retry_line(
                         "gallery-retry",
@@ -288,7 +289,7 @@ fn status_samples() -> Vec<Sample> {
             name: "A card loading its rows",
             draw: |palette| {
                 widgets::card(palette)
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(widgets::heading("Recent games", palette))
                     .child(widgets::loading_rows(
                         "gallery-loading-rows",
@@ -318,7 +319,7 @@ fn surface_samples() -> Vec<Sample> {
             name: "Card and side panel",
             draw: |palette| {
                 h_flex()
-                    .gap(px(16.))
+                    .gap(space::L)
                     .items_start()
                     .child(
                         widgets::card(palette)

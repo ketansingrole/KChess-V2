@@ -4,6 +4,8 @@
 use super::*;
 use kchess_contracts::check::BroadcastPlayerId;
 use kchess_contracts::types::{BroadcastPlayer, BroadcastPlayerDetail, BroadcastTeam};
+use kchess_ui::space;
+use kchess_ui::theme::font;
 use kchess_ui_board::widgets::{Standing, standings_rows};
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -224,7 +226,7 @@ impl WatchPage {
                         .map(|player| (player.id.clone(), player.name.clone()))
                         .collect();
                     v_flex()
-                        .gap(px(2.))
+                        .gap(space::XXS)
                         .children(
                             standings_rows("broadcast-player-name", &rows, palette)
                                 .zip(ids)
@@ -279,7 +281,7 @@ impl WatchPage {
                     v_flex()
                         .id("broadcast-teams")
                         .test_support()
-                        .gap(px(2.))
+                        .gap(space::XXS)
                         .children(standings_rows("broadcast-team", &rows, palette))
                         .into_any_element()
                 }
@@ -314,10 +316,10 @@ impl WatchPage {
         .collect::<Vec<_>>()
         .join(" · ");
         v_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         Button::new("broadcast-player-back")
                             .ghost()
@@ -334,7 +336,7 @@ impl WatchPage {
                             .id("broadcast-player-summary")
                             .test_support()
                             .aria_label(summary.clone())
-                            .text_size(px(14.))
+                            .text_size(font::LARGE)
                             .font_weight(FontWeight::MEDIUM)
                             .child(summary),
                     ),
@@ -389,11 +391,11 @@ fn player_game(
         .role(Role::Button)
         .keyboard_focus(palette.primary)
         .aria_label(label)
-        .gap(px(12.))
-        .px(px(8.))
-        .py(px(6.))
+        .gap(space::M)
+        .px(space::S)
+        .py(space::S_NUDGE)
         .rounded(radii::BOX)
-        .text_size(px(13.))
+        .text_size(font::BODY)
         .cursor_pointer()
         .pressable(palette)
         .on_click(cx.listener(move |this, _, window, cx| {

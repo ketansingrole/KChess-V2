@@ -3,6 +3,8 @@
 //! range. Lichess's history comes first; speeds it has no points for are filled from games. A
 //! FIDE card draws its standard, rapid and blitz ratings the same way (`RatingSpeeds::fide`).
 
+use kchess_ui::space;
+use kchess_ui::theme::font;
 use std::collections::HashSet;
 
 use gpui_kit::component::{h_flex, v_flex};
@@ -353,14 +355,14 @@ impl RatingSpeeds {
         h_flex()
             .id(SharedString::from(format!("speed-{}", speed.key)))
             .test_support()
-            .gap(px(8.))
-            .px(px(12.))
-            .py(px(4.))
+            .gap(space::S)
+            .px(space::M)
+            .py(space::XS)
             .rounded_full()
             .border_1()
             .border_color(palette.border)
             .bg(palette.bg)
-            .text_size(px(13.))
+            .text_size(font::BODY)
             .cursor_pointer()
             .when(hidden, |chip| chip.opacity(0.5))
             .pressable_card(palette)
@@ -396,7 +398,7 @@ impl RatingSpeeds {
             }))
             .children(progress.map(|change| {
                 div()
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(if change > 0 {
                         palette.success
                     } else {
@@ -475,21 +477,21 @@ impl Render for RatingSpeeds {
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .text_color(palette.text_muted)
                 .child(child)
         };
         let empty = |text: SharedString| area(text.into_any_element());
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(widgets::heading("Rating history", &palette))
             .child(
                 h_flex()
                     .flex_wrap()
                     .items_start()
                     .justify_between()
-                    .gap(px(8.))
-                    .child(h_flex().flex_1().flex_wrap().gap(px(8.)).children(chips))
+                    .gap(space::S)
+                    .child(h_flex().flex_1().flex_wrap().gap(space::S).children(chips))
                     .child(ranges),
             )
             .map(|card| {

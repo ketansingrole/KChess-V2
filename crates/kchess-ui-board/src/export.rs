@@ -4,6 +4,8 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::check::{OptionalAccount, PgnText};
+use kchess_ui::space;
+use kchess_ui::theme::font;
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -378,7 +380,7 @@ fn cancelling(row: Div, id: &'static str, progress: String, cancel: WeakEntity<E
         div()
             .w(px(112.))
             .flex_none()
-            .text_size(px(12.))
+            .text_size(font::SMALL)
             .child(progress),
     )
     .child(
@@ -425,7 +427,7 @@ pub fn export_menu(
         .active(cx)
         .filter(|_| crate::network::online(cx) && !game.moves.is_empty());
     h_flex()
-        .gap(px(4.))
+        .gap(space::XS)
         .when(busy, |row| cancelling(row, id, progress, target.clone()))
         .child(
             Button::new(id)

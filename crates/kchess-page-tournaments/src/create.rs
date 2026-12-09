@@ -11,6 +11,9 @@ use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{TournamentId, Username};
 use kchess_contracts::types::{NewArena, TournamentDetail, TournamentStatus};
+use kchess_ui::space;
+use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 use super::TournamentsPage;
 use super::form::{self, Choices};
@@ -364,9 +367,9 @@ impl Render for CreateArena {
         let started = self.started();
         let problem = self.start_problem(cx);
         let playable = self.playable_here(cx);
-        let pair = |a: Div, b: Div| h_flex().gap(px(16.)).child(a.flex_1()).child(b.flex_1());
+        let pair = |a: Div, b: Div| h_flex().gap(space::L).child(a.flex_1()).child(b.flex_1());
         v_flex()
-            .gap(px(14.))
+            .gap(space::M)
             .child(widgets::field("Name", Input::new(&self.name).aria_label("Name"), None, &palette))
             .child(pair(
                 widgets::field("Clock", Select::new(&self.clock).accessibility_label("Clock"), None, &palette),
@@ -410,12 +413,12 @@ impl Render for CreateArena {
             .when(!playable, |form| {
                 form.child(
                     h_flex()
-                        .gap(px(8.))
-                        .p(px(12.))
+                        .gap(space::S)
+                        .p(space::M)
                         .rounded(radii::BOX)
                         .bg(palette.accented)
-                        .text_size(px(13.))
-                        .child(icon("eye").size(px(16.)).flex_none())
+                        .text_size(font::BODY)
+                        .child(icon("eye").size(icon_size::MEDIUM).flex_none())
                         .child(div().flex_1().min_w_0().child(
                             "KChess can play only Rapid and Classical arena games; players will join faster ones on Lichess",
                         )),

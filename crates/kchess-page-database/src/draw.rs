@@ -19,6 +19,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource, GameDbResult};
 use kchess_ui::icon;
+use kchess_ui::space;
+use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_data::game_db_list;
 
 impl DatabasePage {
@@ -65,7 +68,7 @@ impl DatabasePage {
         let more = self.more || self.more_filtered(cx);
         let toolbar = h_flex()
             .flex_wrap()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 div()
                     .w(px(180.))
@@ -102,12 +105,12 @@ impl DatabasePage {
                         ),
                 )
             });
-        v_flex().gap(px(8.)).child(toolbar).when(more, |column| {
+        v_flex().gap(space::S).child(toolbar).when(more, |column| {
             column.child(
                 h_flex()
                     .id("database-more-filters")
                     .flex_wrap()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(field(&self.min_moves_input, 96., "Min moves"))
                     .child(field(&self.max_moves_input, 96., "Max moves"))
                     .child(select(&self.speed_select, 150., "Time control"))
@@ -156,7 +159,7 @@ impl DatabasePage {
     /// The database shown: which it is, its games and size, and what may be done with it.
     pub(super) fn render_chosen(&self, busy: bool, cx: &Context<Self>, palette: &Palette) -> Div {
         h_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .flex_wrap()
             .child(
                 div().w(px(240.)).child(
@@ -253,7 +256,7 @@ impl DatabasePage {
             .iter()
             .any(|info| info.source == DatabaseSource::Tcec);
         h_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .flex_wrap()
             .child(game_db::import_card(cx, true, palette))
             .when(!busy, |row| {
@@ -321,7 +324,7 @@ impl DatabasePage {
         let first_page = self.loading.busy() && self.games.is_empty();
         let content = if first_page {
             div()
-                .p(px(24.))
+                .p(space::XXL)
                 .child(widgets::loading_rows(
                     "database-games-loading",
                     "Loading games…",
@@ -331,7 +334,7 @@ impl DatabasePage {
                 .into_any_element()
         } else if let Some(error) = self.loading.error() {
             div()
-                .p(px(24.))
+                .p(space::XXL)
                 .child(widgets::retry_line(
                     "database-games-retry",
                     error.clone(),
@@ -363,7 +366,7 @@ impl DatabasePage {
         };
         let paged = !first_page && self.loading.error().is_none() && self.total > 0;
         let pages = self.total.div_ceil(self.page_size).max(1);
-        let pager = div().pt(px(12.)).child(
+        let pager = div().pt(space::M).child(
             widgets::pager(
                 "database",
                 self.page,
@@ -382,19 +385,19 @@ impl DatabasePage {
             .and_then(|info| info.attribution.clone())
             .map(|text| {
                 div()
-                    .text_size(px(11.))
+                    .text_size(font::CAPTION)
                     .text_color(palette.text_muted)
                     .child(text)
             });
         // Every game the search finds, whatever its page: copied, saved or deleted at once.
         let found = self.render_found(paged, cx);
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(self.render_toolbar(cx, palette))
             .children(position)
             .child(
                 widgets::card(palette)
-                    .p(px(12.))
+                    .p(space::M)
                     .children(found)
                     .child(content)
                     .when(paged, |card| card.child(pager)),
@@ -411,10 +414,10 @@ impl DatabasePage {
     ) -> Option<impl IntoElement + use<>> {
         self.position.clone().map(|fen| {
             h_flex()
-                .gap(px(8.))
-                .text_size(px(12.))
+                .gap(space::S)
+                .text_size(font::SMALL)
                 .text_color(palette.text_muted)
-                .child(icon("crosshair").size(px(14.)))
+                .child(icon("crosshair").size(icon_size::SMALL))
                 .child(
                     div()
                         .truncate()
@@ -444,7 +447,7 @@ impl DatabasePage {
         self.found(cx).filter(|_| paged).map(|chosen| {
             let count = self.total as u64;
             let menu = self.games_menu(chosen, count, None, cx);
-            h_flex().justify_end().pb(px(4.)).child(
+            h_flex().justify_end().pb(space::XS).child(
                 Button::new("database-found")
                     .ghost()
                     .small()

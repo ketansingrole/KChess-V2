@@ -3,6 +3,8 @@
 //! one few games played, and one that scored well below the move most played instead. A listed
 //! move opens on the analysis board.
 
+use kchess_ui::space;
+use kchess_ui::theme::font;
 use std::collections::HashMap;
 
 use gpui_kit::base::TestSupportExt as _;
@@ -363,7 +365,7 @@ pub(crate) fn sent(steps: &[Step]) -> RepertoireSteps {
 /// A listed move's row, with the button that adds a move to the repertoire after it, if any.
 pub(crate) fn with_add(row: impl IntoElement + Styled, add: Option<Button>) -> Div {
     h_flex()
-        .gap(px(4.))
+        .gap(space::XS)
         .child(row.flex_1().min_w_0())
         .children(add)
 }
@@ -377,7 +379,7 @@ pub(crate) fn pending(loading: &Loading, waiting: SharedString, palette: &Palett
             .into_any_element(),
         None => widgets::loading(waiting, palette).into_any_element(),
     };
-    v_flex().gap(px(12.)).child(body)
+    v_flex().gap(space::M).child(body)
 }
 
 /// A check's answer: `summary` above the listed moves, `rows`, each under its id.
@@ -389,21 +391,21 @@ pub(crate) fn answered(
     palette: &Palette,
 ) -> Div {
     v_flex()
-        .gap(px(12.))
+        .gap(space::M)
         .child(
             h_flex().child(
                 div()
                     .id(summary_id)
                     .test_support()
                     .aria_label(summary.clone())
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .text_color(palette.text_muted)
                     .child(summary),
             ),
         )
         .child(
             widgets::nested_scroll(v_flex().id(moves_id).max_h(px(440.)), scroll)
-                .gap(px(2.))
+                .gap(space::XXS)
                 .children(rows),
         )
 }
@@ -458,16 +460,16 @@ pub(crate) fn line_row(
         .role(Role::Button)
         .keyboard_focus(palette.primary)
         .aria_label(format!("{line}: {reason}"))
-        .gap(px(2.))
-        .px(px(8.))
-        .py(px(6.))
+        .gap(space::XXS)
+        .px(space::S)
+        .py(space::S_NUDGE)
         .rounded(radii::BOX)
         .cursor_pointer()
         .pressable(palette)
         .child(
             h_flex()
-                .gap(px(4.))
-                .text_size(px(13.))
+                .gap(space::XS)
+                .text_size(font::BODY)
                 .when(!lead.is_empty(), |row| row.child(lead))
                 .child(div().font_weight(FontWeight::SEMIBOLD).child(played)),
         )

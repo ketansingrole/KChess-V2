@@ -11,6 +11,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, PlayerName, PlayerNames};
 use kchess_contracts::types::{DatabaseInfo, GameDbName, GameDbNameGroup};
 use kchess_ui::icon;
+use kchess_ui::space;
 
 use crate::core::AppCore;
 use crate::game_db::GameDbHandle;
@@ -220,8 +221,8 @@ impl NamesDialog {
         let kept = group.names[group.keep].name.clone();
         h_flex()
             .id(("names-group", index))
-            .gap(px(12.))
-            .py(px(8.))
+            .gap(space::M)
+            .py(space::S)
             .when(index > 0, |row| {
                 row.border_t_1().border_color(palette.border)
             })
@@ -256,7 +257,7 @@ impl Render for NamesDialog {
                 .into_any_element()
         } else if self.groups.is_empty() {
             widgets::empty_state(icon("users"), "No names to merge", None, &palette)
-                .py(px(20.))
+                .py(space::XL)
                 .into_any_element()
         } else {
             let rows: Vec<AnyElement> = self
@@ -269,7 +270,7 @@ impl Render for NamesDialog {
                 })
                 .collect();
             v_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(widgets::caption(
                     "The chosen name replaces the others in every game.",
                     &palette,
@@ -285,7 +286,7 @@ impl Render for NamesDialog {
         };
         let all = self.groups.len();
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .child(body)
             .child(widgets::dialog_footer(
                 self.error.clone().map(|error| ("names-error", error)),

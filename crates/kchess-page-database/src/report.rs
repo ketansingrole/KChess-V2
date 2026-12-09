@@ -12,6 +12,8 @@ use kchess_contracts::check::{DatabaseId, PlayerName};
 use kchess_contracts::types::{GameDbPlayerReport, GameDbRecord, GameDbRow, GameDbSideReport};
 use kchess_ui::chart::{ChartPoint, LineChart};
 use kchess_ui::icon;
+use kchess_ui::space;
+use kchess_ui::theme::font;
 
 use crate::DatabasePage;
 use crate::core::AppCore;
@@ -182,8 +184,8 @@ impl PlayerReport {
                 .id((id, index))
                 .test_support()
                 .aria_label(said)
-                .gap(px(8.))
-                .text_size(px(12.))
+                .gap(space::S)
+                .text_size(font::SMALL)
                 .child(
                     div()
                         .flex_1()
@@ -204,7 +206,7 @@ impl PlayerReport {
         v_flex()
             .flex_1()
             .min_w(px(240.))
-            .gap(px(6.))
+            .gap(space::S_NUDGE)
             .child(widgets::heading(title, palette))
             .child(
                 div()
@@ -214,7 +216,7 @@ impl PlayerReport {
                         "{title}: {}",
                         widgets::format_counted(side.record.games as f64, "game", "games")
                     ))
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(muted)
                     .child(format!(
                         "{} · {}",
@@ -251,11 +253,11 @@ impl PlayerReport {
                 .role(Role::Button)
                 .keyboard_focus(palette.primary)
                 .aria_label(format!("Won against {opponent}"))
-                .gap(px(8.))
-                .px(px(8.))
-                .py(px(6.))
+                .gap(space::S)
+                .px(space::S)
+                .py(space::S_NUDGE)
                 .rounded(radii::BOX)
-                .text_size(px(12.))
+                .text_size(font::SMALL)
                 .cursor_pointer()
                 .pressable(palette)
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -273,7 +275,7 @@ impl PlayerReport {
                 )
         });
         v_flex()
-            .gap(px(2.))
+            .gap(space::XXS)
             .child(widgets::heading("Best wins", palette))
             .children(rows)
     }
@@ -290,7 +292,7 @@ impl Render for PlayerReport {
                     .into_any_element(),
                 None => widgets::loading("Reading their games…", &palette).into_any_element(),
             };
-            return v_flex().gap(px(12.)).child(body);
+            return v_flex().gap(space::M).child(body);
         };
         let games = report.white.record.games + report.black.record.games;
         let summary = [
@@ -313,17 +315,17 @@ impl Render for PlayerReport {
         .collect::<Vec<String>>()
         .join(" · ");
         v_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .child(
                 h_flex()
-                    .gap(px(12.))
+                    .gap(space::M)
                     .child(
                         div()
                             .id("report-summary")
                             .test_support()
                             .aria_label(summary.clone())
                             .flex_1()
-                            .text_size(px(13.))
+                            .text_size(font::BODY)
                             .text_color(palette.text_muted)
                             .child(summary),
                     )
@@ -345,7 +347,7 @@ impl Render for PlayerReport {
                 h_flex()
                     .flex_wrap()
                     .items_start()
-                    .gap(px(24.))
+                    .gap(space::XXL)
                     .child(Self::side(
                         "report-white",
                         "As White",

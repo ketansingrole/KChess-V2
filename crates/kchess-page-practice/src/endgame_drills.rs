@@ -10,6 +10,7 @@ use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::RunKind;
 use kchess_domain::training::endgames::{self, EndgameGoal, Status};
+use kchess_ui::space;
 use kchess_ui_app::runs::Records;
 use shakmaty::Color;
 
@@ -564,10 +565,10 @@ impl EndgameDrills {
         h_flex()
             .items_start()
             .justify_between()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 h_flex()
-                    .gap(px(4.))
+                    .gap(space::XS)
                     .min_w_0()
                     .child(
                         Button::new("drills-back")
@@ -593,7 +594,7 @@ impl EndgameDrills {
     ) -> impl IntoElement + use<> {
         h_flex()
             .flex_wrap()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 hint_button("drill-hint", your_turn && !thinking)
                     .on_click(cx.listener(|this, _, _, cx| this.show_hint(cx))),

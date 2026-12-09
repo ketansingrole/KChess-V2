@@ -3,6 +3,9 @@
 //! words, and the phrases that stood for another move.
 
 use kchess_contracts::calls;
+use kchess_ui::space;
+use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use std::collections::HashMap;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -326,7 +329,7 @@ impl VoiceHistory {
 
 fn subtitle(text: &'static str, palette: &Palette) -> Div {
     div()
-        .text_size(px(13.))
+        .text_size(font::BODY)
         .font_weight(FontWeight::MEDIUM)
         .text_color(palette.highlighted)
         .child(text)
@@ -337,11 +340,11 @@ impl VoiceHistory {
     fn history_header(&self, empty: bool, palette: &Palette, cx: &Context<Self>) -> Div {
         h_flex()
             .justify_between()
-            .gap(px(12.))
+            .gap(space::M)
             .child(widgets::heading("Voice history", palette))
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         Button::new("voice-history-refresh")
                             .ghost()
@@ -378,13 +381,13 @@ fn stat_tile(value: String, label: &'static str, palette: &Palette) -> Div {
     v_flex()
         .flex_1()
         .min_w(px(110.))
-        .px(px(12.))
-        .py(px(8.))
+        .px(space::M)
+        .py(space::S)
         .rounded(radii::BOX)
         .bg(palette.elevated)
         .child(
             div()
-                .text_size(px(20.))
+                .text_size(font::HEADING)
                 .font_weight(FontWeight::MEDIUM)
                 .child(value),
         )
@@ -396,7 +399,7 @@ fn stat_tiles(entries: &[Entry], palette: &Palette) -> Div {
     let stats = stats(entries);
     h_flex()
         .flex_wrap()
-        .gap(px(8.))
+        .gap(space::S)
         .child(stat_tile(stats.phrases.to_string(), "phrases", palette))
         .child(stat_tile(format!("{}%", stats.rate), "understood", palette))
         .child(stat_tile(
@@ -418,18 +421,18 @@ fn weak_words_column(entries: &[Entry], palette: &Palette) -> Div {
     v_flex()
         .flex_1()
         .min_w(px(260.))
-        .gap(px(8.))
+        .gap(space::S)
         .child(subtitle("Least certain words", palette))
         .when(weak.is_empty(), |column| {
             column.child(widgets::caption("No word stands out yet", palette))
         })
         .children(weak.into_iter().map(|(word, count, conf)| {
             v_flex()
-                .gap(px(2.))
+                .gap(space::XXS)
                 .child(
                     h_flex()
-                        .gap(px(8.))
-                        .text_size(px(13.))
+                        .gap(space::S)
+                        .text_size(font::BODY)
                         .child(
                             div()
                                 .w(px(70.))
@@ -469,15 +472,15 @@ fn heard_meant_column(entries: &[Entry], palette: &Palette) -> Div {
     v_flex()
         .flex_1()
         .min_w(px(260.))
-        .gap(px(8.))
+        .gap(space::S)
         .child(subtitle("Heard → meant", palette))
         .when(pairs.is_empty(), |column| {
             column.child(widgets::caption("No corrections yet", palette))
         })
         .children(pairs.into_iter().map(|(heard, meant, count)| {
             h_flex()
-                .gap(px(8.))
-                .text_size(px(13.))
+                .gap(space::S)
+                .text_size(font::BODY)
                 .child(
                     div()
                         .text_color(palette.text_muted)
@@ -485,7 +488,7 @@ fn heard_meant_column(entries: &[Entry], palette: &Palette) -> Div {
                 )
                 .child(
                     icon("arrow-right")
-                        .size(px(14.))
+                        .size(icon_size::SMALL)
                         .text_color(palette.text_muted),
                 )
                 .child(div().font_weight(FontWeight::MEDIUM).child(meant))
@@ -509,11 +512,11 @@ fn column(width: f32) -> Div {
 fn history_row(cells: [AnyElement; 5], palette: &Palette) -> Div {
     let [at, heard, parsed, meant, result] = cells;
     h_flex()
-        .gap(px(12.))
-        .py(px(6.))
+        .gap(space::M)
+        .py(space::S_NUDGE)
         .border_b_1()
         .border_color(palette.border)
-        .text_size(px(13.))
+        .text_size(font::BODY)
         .child(column(120.).child(at))
         .child(div().flex_1().min_w_0().child(heard))
         .child(column(110.).child(parsed))
@@ -543,10 +546,14 @@ fn entry_row(entry: &Entry, palette: &Palette) -> Div {
         [
             widgets::caption(when(entry.at), palette).into_any_element(),
             h_flex()
-                .gap(px(4.))
+                .gap(space::XS)
                 .flex_wrap()
                 .when(entry.retry_of.is_some(), |cell| {
-                    cell.child(icon("repeat").size(px(13.)).text_color(palette.text_muted))
+                    cell.child(
+                        icon("repeat")
+                            .size(icon_size::SMALL)
+                            .text_color(palette.text_muted),
+                    )
                 })
                 .children(words)
                 .child(widgets::caption(percent(entry.confidence), palette))
@@ -579,11 +586,11 @@ impl Render for VoiceHistory {
         let palette = *cx.global::<Palette>();
         let empty = self.entries.is_empty();
         let header = self.history_header(empty, &palette, cx);
-        let mut card = widgets::card(&palette).gap(px(16.)).child(header);
+        let mut card = widgets::card(&palette).gap(space::L).child(header);
         if let Some(error) = self.loading.error() {
             return card.child(
                 div()
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error.clone()),
             );
@@ -610,7 +617,7 @@ impl Render for VoiceHistory {
                 h_flex()
                     .flex_wrap()
                     .items_start()
-                    .gap(px(28.))
+                    .gap(space::XXXL)
                     .child(words)
                     .child(heard_meant),
             )

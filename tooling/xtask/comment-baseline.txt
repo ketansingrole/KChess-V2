@@ -550,7 +550,7 @@ crates/kchess-domain/tests/corpus/trainer.rs 12
 crates/kchess-domain/tests/corpus/training.rs 15
 crates/kchess-domain/tests/corpus/voice.rs 1
 crates/kchess-domain/tests/random_tree.rs 14
-crates/kchess-domain/tests/rules_corpus.rs 27
+crates/kchess-domain/tests/rules_corpus.rs 23
 crates/kchess-page-analysis/src/computer_practice.rs 38
 crates/kchess-page-analysis/src/document.rs 25
 crates/kchess-page-analysis/src/edits.rs 16
@@ -629,7 +629,7 @@ crates/kchess-page-history/src/lichess.rs 31
 crates/kchess-page-history/src/list.rs 21
 crates/kchess-page-history/src/replay.rs 14
 crates/kchess-page-history/src/tests.rs 11
-crates/kchess-page-home/src/lib.rs 102
+crates/kchess-page-home/src/lib.rs 101
 crates/kchess-page-home/src/lichess.rs 39
 crates/kchess-page-home/src/tests.rs 12
 crates/kchess-page-local/src/clock.rs 29
@@ -971,7 +971,7 @@ tooling/xtask/src/dependencies.rs 38
 tooling/xtask/src/electron_step.rs 43
 tooling/xtask/src/engines.rs 14
 tooling/xtask/src/fairy.rs 26
-tooling/xtask/src/gpui_lints.rs 69
+tooling/xtask/src/gpui_lints.rs 71
 tooling/xtask/src/gpui_lints/buttons.rs 8
 tooling/xtask/src/gpui_lints/drawn_through.rs 15
 tooling/xtask/src/gpui_lints/dropped_failure.rs 27

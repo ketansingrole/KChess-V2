@@ -14,6 +14,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{BroadcastSection, BroadcastSummary};
 use kchess_ui::icon;
+use kchess_ui::space;
+use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 use kchess_ui_nav::play_layout::side_padding;
 
 impl WatchPage {
@@ -63,16 +66,16 @@ impl WatchPage {
         h_flex()
             .justify_between()
             .flex_wrap()
-            .gap(px(12.))
+            .gap(space::M)
             .child(
                 div()
-                    .text_size(px(20.))
+                    .text_size(font::HEADING)
                     .font_weight(FontWeight::MEDIUM)
                     .child("Tournament broadcasts"),
             )
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .when(organise::account(cx).is_some(), |row| {
                         row.child(self.new_broadcast_button(cx))
                     })
@@ -89,7 +92,7 @@ impl WatchPage {
             div()
                 .id("broadcast-alert-error")
                 .test_support()
-                .text_size(px(13.))
+                .text_size(font::BODY)
                 .text_color(palette.error)
                 .child(error)
                 .into_any_element()
@@ -119,7 +122,7 @@ impl WatchPage {
         );
         let mut index = 0usize;
         v_flex()
-            .gap(px(20.))
+            .gap(space::XL)
             .child(self.directory_head(cx))
             .when(!searching, |body| {
                 body.child(self.filter_pills(cx, palette))
@@ -152,7 +155,7 @@ impl WatchPage {
             )
             .children(broadcasts.searching.error().cloned().map(|error| {
                 div()
-                    .text_size(px(13.))
+                    .text_size(font::BODY)
                     .text_color(palette.error)
                     .child(error)
             }))
@@ -187,7 +190,7 @@ impl WatchPage {
                     self.broadcast_cards(&items, width, &mut index, disabled, now, cx, palette)
                 };
                 v_flex()
-                    .gap(px(12.))
+                    .gap(space::M)
                     .child(widgets::heading(title, palette))
                     .child(list)
             }))
@@ -256,20 +259,22 @@ impl WatchPage {
                                 .rounded_t(radii::BOX - px(1.))
                                 .object_fit(ObjectFit::Cover),
                         ),
-                        None => {
-                            area.child(icon("radio").size(px(28.)).text_color(palette.text_muted))
-                        }
+                        None => area.child(
+                            icon("radio")
+                                .size(icon_size::HUGE)
+                                .text_color(palette.text_muted),
+                        ),
                     }),
             )
             .child(
                 v_flex()
-                    .gap(px(4.))
-                    .p(px(12.))
+                    .gap(space::XS)
+                    .p(space::M)
                     .child(
                         h_flex()
                             .justify_between()
-                            .gap(px(8.))
-                            .text_size(px(12.))
+                            .gap(space::S)
+                            .text_size(font::SMALL)
                             .text_color(palette.text_muted)
                             .child(
                                 div()
@@ -295,14 +300,14 @@ impl WatchPage {
                     )
                     .child(
                         div()
-                            .text_size(px(14.))
+                            .text_size(font::LARGE)
                             .font_weight(FontWeight::MEDIUM)
                             .line_clamp(2)
                             .child(item.tour_name.clone()),
                     )
                     .children(item.players.clone().map(|players| {
                         div()
-                            .text_size(px(12.))
+                            .text_size(font::SMALL)
                             .text_color(palette.text_muted)
                             .line_clamp(2)
                             .child(players)
@@ -379,8 +384,8 @@ impl WatchPage {
                     .aria_label(item.tour_name.clone())
                     .w(row_width)
                     .flex_none()
-                    .gap(px(12.))
-                    .p(px(8.))
+                    .gap(space::M)
+                    .p(space::S)
                     .rounded(radii::BOX)
                     .border_1()
                     .border_color(palette.border)
@@ -412,7 +417,9 @@ impl WatchPage {
                                         .object_fit(ObjectFit::Cover),
                                 ),
                                 None => area.child(
-                                    icon("radio").size(px(16.)).text_color(palette.text_muted),
+                                    icon("radio")
+                                        .size(icon_size::MEDIUM)
+                                        .text_color(palette.text_muted),
                                 ),
                             }),
                     )
@@ -422,14 +429,14 @@ impl WatchPage {
                             .min_w_0()
                             .child(
                                 div()
-                                    .text_size(px(13.))
+                                    .text_size(font::BODY)
                                     .font_weight(FontWeight::MEDIUM)
                                     .truncate()
                                     .child(item.tour_name.clone()),
                             )
                             .child(
                                 div()
-                                    .text_size(px(12.))
+                                    .text_size(font::SMALL)
                                     .text_color(palette.text_muted)
                                     .truncate()
                                     .child(

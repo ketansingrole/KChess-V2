@@ -5,12 +5,17 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{ActivityDay, ActivityItem, ActivityKind, TimelineEntry};
+use kchess_ui::space;
+use kchess_ui::theme::font;
+use kchess_ui::theme::icon_size;
 
 use kchess_ui::icon;
 
 use crate::player_search::player_link;
 use crate::theme::Palette;
 use crate::widgets;
+
+const PAST_PICTURE: Pixels = px(22.);
 
 /// One line (`ActivityItem`) and, on a timeline, the player it is about.
 pub struct ActivityRow {
@@ -109,13 +114,18 @@ fn line(id: (&'static str, usize), item: &ActivityItem, palette: &Palette) -> Di
         .username
         .as_deref()
         .and_then(|name| text.find(name).map(|at| (name.to_string(), at)));
-    let row = h_flex().flex_1().min_w_0().gap(px(8.)).items_start().child(
-        icon(glyph(item.kind))
-            .size(px(14.))
-            .mt(px(2.))
-            .flex_none()
-            .text_color(palette.text_muted),
-    );
+    let row = h_flex()
+        .flex_1()
+        .min_w_0()
+        .gap(space::S)
+        .items_start()
+        .child(
+            icon(glyph(item.kind))
+                .size(icon_size::SMALL)
+                .mt(space::XXS)
+                .flex_none()
+                .text_color(palette.text_muted),
+        );
     match named {
         Some((name, at)) => row.child(
             h_flex()
@@ -140,7 +150,7 @@ fn rating(item: &ActivityItem, palette: &Palette) -> Div {
         .w(px(104.))
         .flex_none()
         .justify_end()
-        .gap(px(8.))
+        .gap(space::S)
         .font_features(widgets::tabular());
     let Some(change) = item.rating else {
         return cells;
@@ -151,7 +161,7 @@ fn rating(item: &ActivityItem, palette: &Palette) -> Div {
         div()
             .w(px(36.))
             .text_right()
-            .text_size(px(12.))
+            .text_size(font::SMALL)
             .text_color(if moved > 0. {
                 palette.success
             } else if moved < 0. {
@@ -171,7 +181,7 @@ fn rating(item: &ActivityItem, palette: &Palette) -> Div {
 fn player(id: ElementId, name: &str, palette: &Palette) -> Div {
     h_flex()
         .min_w_0()
-        .gap(px(8.))
+        .gap(space::S)
         .child(widgets::initials(name, 22., palette))
         .child(
             div().min_w_0().child(
@@ -196,7 +206,7 @@ pub fn activity_list(
         .any(|group| group.rows.iter().any(|row| row.player.is_some()));
     let mut index = 0;
     v_flex()
-        .text_size(px(13.))
+        .text_size(font::BODY)
         .children(groups.iter().enumerate().map(|(at, group)| {
             let day = div()
                 .id(ElementId::NamedInteger(
@@ -205,7 +215,7 @@ pub fn activity_list(
                 ))
                 .test_support()
                 .flex_none()
-                .text_size(px(12.))
+                .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .child(group.label.clone());
             let mut shown: Option<&str> = None;
@@ -220,8 +230,8 @@ pub fn activity_list(
                 if narrow && let Some(name) = name {
                     rows.push(
                         player(link.clone(), name, palette)
-                            .px(px(8.))
-                            .pt(px(4.))
+                            .px(space::S)
+                            .pt(space::XS)
                             .into_any_element(),
                     );
                 }
@@ -231,10 +241,10 @@ pub fn activity_list(
                             format!("{id}-row").into(),
                             index as u64,
                         ))
-                        .gap(px(16.))
+                        .gap(space::L)
                         .items_start()
-                        .px(px(8.))
-                        .py(px(4.))
+                        .px(space::S)
+                        .py(space::XS)
                         .rounded(crate::theme::radii::BOX)
                         .hover(|line| line.bg(palette.accented))
                         .when(players && !narrow, |line| {
@@ -249,25 +259,28 @@ pub fn activity_list(
                             )
                         })
                         // Under its player's name, past the picture.
-                        .when(players && narrow, |line| line.ml(px(22.)))
+                        .when(players && narrow, |line| line.ml(PAST_PICTURE))
                         .child(line((id, index), &row.item, palette))
                         .child(rating(&row.item, palette))
                         .into_any_element(),
                 );
             }
-            let lines = v_flex().flex_1().min_w_0().gap(px(2.)).children(rows);
+            let lines = v_flex().flex_1().min_w_0().gap(space::XXS).children(rows);
             let group_box = if narrow {
-                v_flex().gap(px(6.)).child(day.px(px(8.))).child(lines)
+                v_flex()
+                    .gap(space::S_NUDGE)
+                    .child(day.px(space::S))
+                    .child(lines)
             } else {
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .items_start()
                     // On the lines' first baseline.
-                    .child(day.w(px(88.)).pt(px(5.)).pl(px(8.)))
+                    .child(day.w(px(88.)).pt(space::XS).pl(space::S))
                     .child(lines)
             };
             group_box
-                .py(px(8.))
+                .py(space::S)
                 .when(at > 0, |day| day.border_t_1().border_color(palette.border))
         }))
 }

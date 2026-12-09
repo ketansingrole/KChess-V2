@@ -6,6 +6,8 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::space;
+use kchess_ui::theme::font;
 
 use super::{ErrorKind, State};
 use crate::theme::{Palette, radii};
@@ -66,7 +68,7 @@ pub(crate) fn voice_line(bar: &Bar, cx: &App) -> Option<AnyElement> {
     let actions = recovery(bar.id, cx);
     status(bar, cx).map(|(line, error)| {
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .flex_wrap()
             .child(
                 div()
@@ -76,7 +78,7 @@ pub(crate) fn voice_line(bar: &Bar, cx: &App) -> Option<AnyElement> {
                     .aria_label(line.clone())
                     .flex_1()
                     .min_w(px(160.))
-                    .text_size(px(12.))
+                    .text_size(font::SMALL)
                     .text_color(if error {
                         palette.error
                     } else {
@@ -160,9 +162,9 @@ pub(crate) fn voice_bar(
     );
     h_flex()
         .id(bar.id)
-        .gap(px(8.))
+        .gap(space::S)
         .min_w_0()
-        .text_size(px(12.))
+        .text_size(font::SMALL)
         .when(!end, |row| row.children(toggle.take()))
         .when(mine, |row| {
             row.when(state == State::Listening, |row| {
@@ -203,8 +205,8 @@ pub(crate) fn voice_bar(
                     row.child(
                         div()
                             .id((bar.id, 3usize))
-                            .px(px(12.))
-                            .py(px(4.))
+                            .px(space::M)
+                            .py(space::XS)
                             .rounded(radii::BOX)
                             .border_1()
                             .border_color(palette.border)
