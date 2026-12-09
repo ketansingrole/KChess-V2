@@ -6,6 +6,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{MessageText, TeamId, TeamJoinMessage, TeamPassword, Username};
 use kchess_contracts::types::{LichessTeam, Reply};
+use kchess_ui::space;
 
 use super::{TeamsPage, members};
 use crate::core::AppCore;
@@ -129,7 +130,7 @@ impl Render for JoinDialog {
                 .into_any_element(),
         ];
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .when(self.sending.needs_reconnect(), |dialog| {
                 dialog.child(crate::widgets::reconnect_banner(
                     "team-join-reconnect",
@@ -256,7 +257,7 @@ impl Render for MessageMembersDialog {
                 .into_any_element(),
         ];
         v_flex()
-            .gap(px(12.))
+            .gap(space::M)
             .when(self.sending.needs_reconnect(), |dialog| {
                 dialog.child(crate::widgets::reconnect_banner(
                     "team-message-reconnect",

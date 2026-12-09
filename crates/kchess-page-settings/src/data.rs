@@ -7,6 +7,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::{Account, UsageCell, UsageReport};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use super::SettingsPage;
@@ -126,8 +127,8 @@ fn number_cell(child: AnyElement) -> Div {
 fn table_row(account: AnyElement, cells: [AnyElement; 3], palette: &Palette) -> Div {
     let [kept, down, count] = cells;
     h_flex()
-        .gap(px(12.))
-        .py(px(8.))
+        .gap(space::M)
+        .py(space::S)
         .border_b_1()
         .border_color(palette.border)
         .text_size(font::BODY)
@@ -154,7 +155,7 @@ fn usage_table(rows: Vec<DataRow>, palette: &Palette) -> Div {
                 v_flex()
                     .child(
                         h_flex()
-                            .gap(px(8.))
+                            .gap(space::S)
                             .child(div().font_weight(FontWeight::MEDIUM).child(row.label))
                             .children(
                                 row.badge
@@ -407,14 +408,14 @@ impl SettingsPage {
             widgets::format_counted(requests, "request", "requests")
         );
         widgets::card(palette)
-            .gap(px(16.))
+            .gap(space::L)
             .child(
                 h_flex()
                     .justify_between()
-                    .gap(px(12.))
+                    .gap(space::M)
                     .child(
                         v_flex()
-                            .gap(px(2.))
+                            .gap(space::XXS)
                             .child(widgets::heading("Accounts", palette))
                             .child(
                                 div()
@@ -468,7 +469,7 @@ impl SettingsPage {
                 "Settings backup",
                 self.exports.backup_note.clone(),
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         Button::new("data-back-up-settings")
                             .outline()

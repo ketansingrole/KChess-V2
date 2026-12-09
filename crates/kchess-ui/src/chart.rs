@@ -3,6 +3,7 @@
 //! the area under it; several as lines in their own colours, each with
 //! gaps where it has no value.
 
+use crate::space;
 use crate::theme::font;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
@@ -234,9 +235,9 @@ impl LineChart {
             .absolute()
             .top(px(TOP))
             .when_flip(flip, at, width)
-            .gap(px(2.))
-            .px(px(8.))
-            .py(px(4.))
+            .gap(space::XXS)
+            .px(space::S)
+            .py(space::XS)
             .rounded(radii::BOX)
             .border_1()
             .border_color(palette.border)
@@ -259,7 +260,7 @@ impl LineChart {
                 let value = series.values.get(index).copied().flatten()?;
                 Some(
                     h_flex()
-                        .gap(px(8.))
+                        .gap(space::S)
                         .child(
                             div()
                                 .size(px(10.))

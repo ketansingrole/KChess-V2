@@ -3,6 +3,7 @@
 use super::*;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use kchess_domain::variant::Setup;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// A move of a list: its number and whether Black plays it.
@@ -60,7 +61,7 @@ pub fn sheet_number(
         .test_support()
         .w(SHEET_NUMBER_WIDTH)
         .flex_none()
-        .pr(px(8.))
+        .pr(space::S)
         .text_right()
         .text_color(palette.dimmed)
         .child(number.to_string())
@@ -72,7 +73,7 @@ pub fn sheet_gap(palette: &Palette) -> Div {
     div()
         .flex_1()
         .min_w_0()
-        .px(px(8.))
+        .px(space::S)
         .text_color(palette.text_muted)
         .child("…")
 }
@@ -112,8 +113,8 @@ pub fn sheet_move(
     move_button(id, label, active, palette)
         .flex_1()
         .min_w_0()
-        .px(px(8.))
-        .py(px(2.))
+        .px(space::S)
+        .py(space::XXS)
 }
 
 /// The `index`th numbered row of a sheet, compact and, every other one, lightly striped rather
@@ -123,11 +124,11 @@ pub fn sheet_row(cells: Vec<AnyElement>, index: usize, palette: &Palette) -> Div
     let filled = cells.len();
     h_flex()
         .h(ROW)
-        .gap(px(2.))
+        .gap(space::XXS)
         .rounded(radii::SMALL)
         .when(index % 2 == 1, |row| row.bg(palette.accented.opacity(0.45)))
         .children(cells)
-        .when(filled == 2, |row| row.child(div().flex_1().px(px(8.))))
+        .when(filled == 2, |row| row.child(div().flex_1().px(space::S)))
 }
 
 /// Drawn over the move on the board: once `due` says it was just shown, scrolls `scroll` the
@@ -395,7 +396,7 @@ pub fn move_controls(
     ];
     h_flex()
         .justify_center()
-        .gap(px(4.))
+        .gap(space::XS)
         .children(
             targets
                 .into_iter()
@@ -508,7 +509,7 @@ pub fn fit(element: impl IntoElement) -> Action {
 pub fn panel_actions(narrow: bool, actions: impl IntoIterator<Item = Action>) -> Div {
     h_flex()
         .w_full()
-        .gap(px(8.))
+        .gap(space::S)
         .when(narrow, |row| row.flex_wrap())
         .children(actions.into_iter().map(|Action(element, fill)| {
             h_flex()
@@ -537,7 +538,7 @@ fn entry_line(entry: Div, controls: Option<AnyElement>) -> Div {
         h_flex()
             .flex_1()
             .min_w_0()
-            .gap(px(8.))
+            .gap(space::S)
             .justify_end()
             .child(entry)
             .children(controls.map(|controls| {

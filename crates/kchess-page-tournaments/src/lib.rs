@@ -20,6 +20,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::space;
 
 use kchess_contracts::calls::{self, CoreCall};
 use kchess_contracts::check::{
@@ -862,7 +863,7 @@ impl TournamentsPage {
             .ok();
         };
         h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .items_center()
             // First of the controls, so the filter and Create arena keep their places
             // when a list that failed to load offers Try again in its place instead.
@@ -938,7 +939,7 @@ impl Render for TournamentsPage {
         let showing_event = self.open.is_some();
         let failed = self.list.is_none() && self.loading.error().is_some();
         let header = h_flex()
-            .gap(px(8.))
+            .gap(space::S)
             .flex_wrap()
             // The key keeps room for two of its entries a line; when the controls leave it less,
             // they wrap below it rather than squeezing it into a column.
@@ -977,7 +978,7 @@ impl Render for TournamentsPage {
             .overflow_y_scroll()
             .child(
                 v_flex()
-                    .gap(px(16.))
+                    .gap(space::L)
                     .px(side_padding(window))
                     .pt(PAGE_TOP)
                     .pb(PAGE_BOTTOM)

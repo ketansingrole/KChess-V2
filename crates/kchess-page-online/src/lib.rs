@@ -19,6 +19,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -507,7 +508,7 @@ impl OnlinePage {
         let direct = targeted || form.computer;
         let allowed = form.correspondence || can_play_online(form.minutes, form.increment, direct);
         let mut card = widgets::card(palette)
-            .gap(px(16.))
+            .gap(space::L)
             .flex_1()
             .min_w(px(340.))
             // Who to play, beside the heading: a row of its own pushed Start below a 880 px
@@ -691,7 +692,7 @@ impl OnlinePage {
             widgets::card(palette)
                 .w(px(420.))
                 .items_center()
-                .gap(px(12.))
+                .gap(space::M)
                 .child(widgets::spinner(px(28.)).color(palette.primary))
                 .child(widgets::heading(status, palette))
                 .child(widgets::hint(summary(&online.form, label), palette))
@@ -733,8 +734,8 @@ impl Render for OnlinePage {
                     .child(
                         h_flex()
                             .justify_center()
-                            .gap(px(8.))
-                            .mt(px(8.))
+                            .gap(space::S)
+                            .mt(space::S)
                             .child(widgets::connect_lichess("online-connect", cx))
                             .child(
                                 Button::new("online-computer")
@@ -755,7 +756,7 @@ impl Render for OnlinePage {
             h_flex()
                 .items_start()
                 .flex_wrap()
-                .gap(px(20.))
+                .gap(space::XL)
                 .child(form)
                 .child(lists)
                 .into_any_element()
@@ -769,7 +770,7 @@ impl Render for OnlinePage {
             .child(
                 v_flex()
                     .min_h_full()
-                    .gap(px(16.))
+                    .gap(space::L)
                     .px(side_padding(window))
                     .pt(PAGE_TOP)
                     .pb(PAGE_BOTTOM)
@@ -1024,10 +1025,10 @@ fn form_pills(
 /// A form field: its label, a hint after it, and its control.
 fn form_field(label: &str, hint: Option<String>, control: AnyElement, palette: &Palette) -> Div {
     v_flex()
-        .gap(px(8.))
+        .gap(space::S)
         .child(
             h_flex()
-                .gap(px(4.))
+                .gap(space::XS)
                 .text_size(font::LARGE)
                 .font_weight(FontWeight::MEDIUM)
                 .child(label.to_string())
@@ -1058,9 +1059,9 @@ fn time_grid(minutes_now: f64, palette: &Palette) -> Div {
                 .flex_1()
                 .min_w_0()
                 .items_start()
-                .gap(px(2.))
-                .px(px(12.))
-                .py(px(8.))
+                .gap(space::XXS)
+                .px(space::M)
+                .py(space::S)
                 .rounded(radii::BOX)
                 .border_1()
                 .border_color(if chosen {
@@ -1095,16 +1096,20 @@ fn time_grid(minutes_now: f64, palette: &Palette) -> Div {
     let mut rows = Vec::new();
     let mut cells = cells.into_iter().peekable();
     while cells.peek().is_some() {
-        rows.push(h_flex().gap(px(8.)).children(cells.by_ref().take(columns)));
+        rows.push(
+            h_flex()
+                .gap(space::S)
+                .children(cells.by_ref().take(columns)),
+        );
     }
-    v_flex().gap(px(8.)).children(rows)
+    v_flex().gap(space::S).children(rows)
 }
 
 /// The form's heading, and whom to play beside it.
 fn opponent_head(computer: bool, palette: &Palette) -> Div {
     h_flex()
         .justify_between()
-        .gap(px(12.))
+        .gap(space::M)
         .child(widgets::heading("Find a game", palette))
         .child(widgets::pills(
             "online-opponent",
@@ -1173,8 +1178,8 @@ fn form_footer(
     let summary_line = summary(form, Some(form.variant.label()));
     h_flex()
         .justify_between()
-        .gap(px(12.))
-        .pt(px(16.))
+        .gap(space::M)
+        .pt(space::L)
         .border_t_1()
         .border_color(palette.border)
         .child(

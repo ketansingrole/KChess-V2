@@ -2,6 +2,7 @@
 //! panel beside it.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -127,7 +128,7 @@ impl ComputerPage {
         banner
             .extra(
                 h_flex()
-                    .gap(px(12.))
+                    .gap(space::M)
                     .child(
                         Button::new("check-engine")
                             .link()
@@ -150,7 +151,7 @@ impl ComputerPage {
         let piece_set = crate::settings::frontend(cx).piece_set.clone();
         h_flex()
             .min_w_0()
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::avatar(
                 icon("cpu"),
                 side_of(!user),
@@ -177,8 +178,8 @@ impl ComputerPage {
                     h_flex()
                         .w(px(236.))
                         .min_w_0()
-                        .pl(px(8.))
-                        .gap(px(4.))
+                        .pl(space::S)
+                        .gap(space::XS)
                         .rounded(radii::BOX)
                         .bg(palette.elevated)
                         .text_color(palette.highlighted)
@@ -219,7 +220,7 @@ impl ComputerPage {
         let setup_label = crate::game::setup_label(self.game.setup());
         h_flex()
             .flex_wrap()
-            .gap(px(8.))
+            .gap(space::S)
             .text_size(font::SMALL)
             .text_color(palette.text_muted)
             .children(setup_label.map(|label| div().font_weight(FontWeight::MEDIUM).child(label)))
@@ -251,7 +252,7 @@ impl ComputerPage {
         let in_progress = self.in_progress();
         let result = self.game.result();
         div()
-            .pt(px(12.))
+            .pt(space::M)
             .border_t_1()
             .border_color(palette.border)
             .child(widgets::panel_actions(
@@ -349,7 +350,7 @@ impl ComputerPage {
         );
         let you_line = widgets::player_line(
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(widgets::avatar(
                     icon("user"),
                     side_of(user),

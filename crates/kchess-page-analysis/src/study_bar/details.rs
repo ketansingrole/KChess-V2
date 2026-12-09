@@ -5,6 +5,7 @@ use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use crate::AnalysisPage;
@@ -99,7 +100,7 @@ impl Render for GameDetails {
         let field = |label: &'static str, control: AnyElement| {
             v_flex()
                 .flex_1()
-                .gap(px(8.))
+                .gap(space::S)
                 .child(
                     div()
                         .text_size(font::LARGE)
@@ -136,12 +137,12 @@ impl Render for GameDetails {
             let alone = row.len() == 1;
             rows.push(
                 h_flex()
-                    .gap(px(12.))
+                    .gap(space::M)
                     .items_start()
                     .children(row)
                     .when(alone, |row| row.child(div().flex_1())),
             );
         }
-        v_flex().gap(px(12.)).children(rows)
+        v_flex().gap(space::M).children(rows)
     }
 }

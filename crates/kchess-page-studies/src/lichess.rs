@@ -5,6 +5,7 @@
 use kchess_contracts::calls;
 use kchess_contracts::check::{ChapterName, LichessId, PgnText, StudyId, Username};
 use kchess_contracts::types::{LichessStudy, RemoteStudy, Reply, Study, StudyCommand};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::collections::HashMap;
 
@@ -581,7 +582,7 @@ impl StudiesPage {
     fn render_send(&self, busy: bool, cx: &Context<Self>, palette: &Palette) -> Div {
         h_flex()
             .flex_wrap()
-            .gap(px(8.))
+            .gap(space::S)
             .items_center()
             .child(
                 div()
@@ -703,7 +704,7 @@ impl StudiesPage {
         let send = self.render_send(busy, cx, palette);
         let toolbar = h_flex()
             .flex_wrap()
-            .gap(px(8.))
+            .gap(space::S)
             .when(several, |row| {
                 row.child(
                     div().w(px(180.)).child(
@@ -754,7 +755,7 @@ impl StudiesPage {
             );
         }
         v_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .child(toolbar)
             // Named and announced: what a download or a send came to, or why it failed.
             .when(!status.is_empty(), |tab| {

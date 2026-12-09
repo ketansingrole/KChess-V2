@@ -2,6 +2,7 @@
 //! list's message.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -49,7 +50,7 @@ pub(super) fn empty(
 ) -> impl IntoElement {
     widgets::card(palette)
         .items_center()
-        .py(px(28.))
+        .py(space::XXXL)
         .child(widgets::empty_state(glyph, title, Some(description.into()), palette).child(action))
 }
 
@@ -68,7 +69,7 @@ impl HistoryPage {
             .child(
                 h_flex()
                     .flex_wrap()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .px(side_padding(window))
                     .pt(PAGE_TOP)
                     .child(
@@ -194,7 +195,7 @@ impl HistoryPage {
             .children(rows)
             .when(nothing_shown, |card| card.child(no_match(cx)))
             .when(pages > 1, |card| {
-                card.child(div().pt(px(16.)).child(widgets::pager(
+                card.child(div().pt(space::L).child(widgets::pager(
                     "history",
                     current,
                     pages,
@@ -205,11 +206,11 @@ impl HistoryPage {
                 )))
             });
         v_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .child(
                 h_flex()
                     .flex_wrap()
-                    .gap(px(12.))
+                    .gap(space::M)
                     .child(filter_tabs)
                     .child(div().w(px(200.)).child(widgets::search_input(
                         &self.search_input,
@@ -324,9 +325,9 @@ impl HistoryPage {
         columns(
             h_flex()
                 .id("history-head")
-                .pl(px(12.))
-                .pr(px(8.))
-                .pb(px(8.))
+                .pl(space::M)
+                .pr(space::S)
+                .pb(space::S)
                 .border_b_1()
                 .border_color(palette.border),
             [
@@ -389,7 +390,7 @@ impl HistoryPage {
             .min_w_0()
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .min_w_0()
                     .font_weight(FontWeight::MEDIUM)
                     .children(side.map(widgets::side_dot))
@@ -423,9 +424,9 @@ impl HistoryPage {
                     game.white.as_str(),
                     game.black.as_str()
                 ))
-                .pl(px(12.))
-                .pr(px(8.))
-                .py(px(12.))
+                .pl(space::M)
+                .pr(space::S)
+                .py(space::M)
                 .when(index > 0, |row| {
                     row.border_t_1().border_color(palette.border)
                 })
@@ -458,7 +459,7 @@ impl HistoryPage {
 fn columns(row: Stateful<Div>, cells: [AnyElement; 5], narrow: bool) -> AnyElement {
     let [result, players, game, date, actions] = cells;
     row.test_support()
-        .gap(px(12.))
+        .gap(space::M)
         .child(div().w(BADGE_WIDTH).flex_none().child(result))
         .child(div().flex_1().min_w_0().child(players))
         .when(!narrow, |row| {
@@ -536,8 +537,8 @@ fn no_match(cx: &Context<HistoryPage>) -> impl IntoElement + use<> {
     let palette = *cx.global::<Palette>();
     v_flex()
         .items_center()
-        .gap(px(8.))
-        .py(px(20.))
+        .gap(space::S)
+        .py(space::XL)
         .child(
             icon("search")
                 .size(icon_size::LARGE)

@@ -6,6 +6,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::Username;
 use kchess_contracts::types::{PlayedTournament, TournamentSummary, TournamentSystem};
+use kchess_ui::space;
 use kchess_ui_nav::link::Link;
 
 use super::PlayersPage;
@@ -152,7 +153,7 @@ impl PlayersPage {
             disabled: false,
         };
         let card = widgets::card(palette)
-            .gap(px(8.))
+            .gap(space::S)
             .child(widgets::heading("Tournaments", palette))
             .child(widgets::pills(
                 "players-events-tab",

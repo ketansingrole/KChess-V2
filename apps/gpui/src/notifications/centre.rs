@@ -12,6 +12,7 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{NotificationEntry, NotificationLink};
+use kchess_ui::space;
 
 use crate::assets::icon;
 use crate::pages::Page;
@@ -174,9 +175,9 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
     let now = kchess_games::now_ms() as f64;
     let standing = standing(cx);
     let header = h_flex()
-        .gap(px(4.))
-        .px(px(8.))
-        .pb(px(4.))
+        .gap(space::XS)
+        .px(space::S)
+        .pb(space::XS)
         .child(
             div()
                 .flex_1()
@@ -209,7 +210,7 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
         });
     let mut list = v_flex()
         .id("notifications-list")
-        .gap(px(2.))
+        .gap(space::XXS)
         .overflow_y_scroll()
         .max_h(PANEL_HEIGHT);
     if entries.is_empty() {
@@ -217,7 +218,7 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
             div()
                 .id("notifications-empty")
                 .test_support()
-                .py(px(24.))
+                .py(space::XXL)
                 .text_center()
                 .text_size(font::LARGE)
                 .text_color(palette.text_muted)
@@ -230,9 +231,9 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
         }
         list = list.child(
             div()
-                .px(px(8.))
-                .pt(px(8.))
-                .pb(px(2.))
+                .px(space::S)
+                .pt(space::S)
+                .pb(space::XXS)
                 .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .child(heading),
@@ -246,7 +247,7 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
         .id("notifications-panel")
         .test_support()
         .w(PANEL_WIDTH)
-        .py(px(4.))
+        .py(space::XS)
         .child(header)
         .child(list)
         .into_any_element()
@@ -286,9 +287,9 @@ fn row(
         .test_support()
         .group("notification")
         .items_start()
-        .gap(px(10.))
-        .px(px(8.))
-        .py(px(6.))
+        .gap(space::M_NUDGE)
+        .px(space::S)
+        .py(space::S_NUDGE)
         .rounded(cx.theme().radius)
         .cursor_pointer()
         .hover(move |row| row.bg(hovered))
@@ -299,7 +300,7 @@ fn row(
         .child(
             icon(glyph(&entry.link))
                 .size(icon_size::MEDIUM)
-                .mt(px(2.))
+                .mt(space::XXS)
                 .flex_none()
                 .text_color(if entry.read {
                     palette.text_muted
@@ -336,7 +337,7 @@ fn row(
         .child(
             h_flex()
                 .flex_none()
-                .gap(px(4.))
+                .gap(space::XS)
                 .when(!entry.read, |end| {
                     end.child(div().size(px(6.)).rounded_full().bg(palette.primary))
                 })

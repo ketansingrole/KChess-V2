@@ -8,6 +8,7 @@
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use shakmaty::Color;
 use shakmaty::variant::VariantPosition;
@@ -229,7 +230,7 @@ impl MoveBox {
         v_flex()
             .w_full()
             .items_end()
-            .gap(px(4.))
+            .gap(space::XS)
             .child(widgets::lone_entry(widgets::move_entry(
                 &self.input,
                 enabled,

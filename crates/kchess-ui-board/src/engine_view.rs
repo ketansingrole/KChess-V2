@@ -1,6 +1,7 @@
 //! The engine's evaluation as the analysis board and the broadcast board show it: the bar beside
 //! the board and the lines under the score.
 
+use kchess_ui::space;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 use std::rc::Rc;
@@ -265,8 +266,8 @@ impl LinesView {
         let eval_pv = pv.clone();
         h_flex()
             .h(PV_ROW)
-            .gap(px(8.))
-            .px(px(8.))
+            .gap(space::S)
+            .px(space::S)
             .when(index > 0, |row| {
                 row.border_t_1().border_color(palette.border)
             })
@@ -283,7 +284,7 @@ impl LinesView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .px(px(6.))
+                    .px(space::S_NUDGE)
                     .rounded(radii::BOX)
                     .bg(palette.accented)
                     .font_weight(FontWeight::MEDIUM)
@@ -345,7 +346,7 @@ impl LinesView {
             .flex()
             .items_center()
             .justify_center()
-            .px(px(2.))
+            .px(space::XXS)
             .rounded(radii::SMALL)
             .text_color(palette.toned)
             .cursor_pointer()
@@ -377,8 +378,8 @@ fn pending_row(index: usize, palette: &Palette) -> AnyElement {
         .role(Role::Status)
         .aria_label("Line still calculating")
         .h(PV_ROW)
-        .gap(px(8.))
-        .px(px(8.))
+        .gap(space::S)
+        .px(space::S)
         .when(index > 0, |row| {
             row.border_t_1().border_color(palette.border)
         })
@@ -458,7 +459,7 @@ impl RenderOnce for LinesView {
                                     .test_support()
                                     .aria_label(format!("Position after {played}"))
                                     .w(crate::board::PREVIEW_TIP + px(14.))
-                                    .p(px(6.))
+                                    .p(space::S_NUDGE)
                                     .bg(palette.elevated)
                                     .border_1()
                                     .border_color(palette.border)
@@ -497,7 +498,7 @@ const SPINNER_GAP: Pixels = px(4.);
 
 pub fn engine_head(head: EngineHead, palette: &Palette) -> Div {
     h_flex()
-        .gap(px(12.))
+        .gap(space::M)
         .child(head.switch)
         .child(
             v_flex()

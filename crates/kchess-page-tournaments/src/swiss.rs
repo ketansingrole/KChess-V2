@@ -11,6 +11,7 @@ use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{SWISS_CLOCK_SECONDS, TeamId, TournamentId, Username};
 use kchess_contracts::types::{NewSwiss, TournamentDetail, TournamentTeam};
+use kchess_ui::space;
 
 use super::TournamentsPage;
 use super::form::{self, Choices};
@@ -287,7 +288,7 @@ impl SwissForm {
     fn render_variant_start(&self, problem: Option<SharedString>, palette: &Palette) -> Div {
         let started = self.started;
         h_flex()
-            .gap(px(16.))
+            .gap(space::L)
             .child(
                 widgets::field(
                     "Variant",
@@ -317,9 +318,9 @@ impl Render for SwissForm {
         let problem = self.start_problem(cx);
         let invalid = problem.is_some();
         let creating = matches!(self.target, Target::Team);
-        let pair = |a: Div, b: Div| h_flex().gap(px(16.)).child(a.flex_1()).child(b.flex_1());
+        let pair = |a: Div, b: Div| h_flex().gap(space::L).child(a.flex_1()).child(b.flex_1());
         v_flex()
-            .gap(px(14.))
+            .gap(space::M)
             .when(creating, |form| {
                 form.child(widgets::field(
                     "Team",

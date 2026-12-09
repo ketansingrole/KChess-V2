@@ -8,6 +8,7 @@
 
 use crate::prefs::ViewPreference;
 use kchess_contracts::types::{Keyed, RepertoireMisses, RepertoireSchedule, Study};
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::time::Duration;
 
@@ -348,7 +349,7 @@ impl Render for Repertoire {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
-            .gap(px(14.))
+            .gap(space::M)
             .child(panel_head(help, &palette, cx))
             .child(run::field(
                 "Lines from",

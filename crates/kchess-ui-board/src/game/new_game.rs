@@ -9,6 +9,7 @@ use gpui_kit::component::{Disableable as _, IndexPath, WindowExt as _, h_flex};
 use gpui_kit::*;
 use kchess_domain::variant::Variant;
 use kchess_ui::icon;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use super::{CLOCKS, chess960, drawn};
@@ -117,7 +118,7 @@ pub fn chess960_field(
 ) -> Div {
     h_flex()
         .items_end()
-        .gap(px(8.))
+        .gap(space::S)
         .child(
             widgets::field(
                 "Position number (0–959)",
@@ -159,7 +160,7 @@ pub fn actions(
 ) -> Div {
     h_flex()
         .justify_end()
-        .gap(px(8.))
+        .gap(space::S)
         .child(
             Button::new(cancel)
                 .ghost()

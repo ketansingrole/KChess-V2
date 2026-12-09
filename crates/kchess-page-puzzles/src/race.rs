@@ -4,6 +4,7 @@
 use super::*;
 use kchess_contracts::check::RacerId;
 use kchess_contracts::types::PuzzleRace;
+use kchess_ui::space;
 
 pub(crate) struct RaceResults {
     id: String,
@@ -75,7 +76,7 @@ fn until_finish(race: &PuzzleRace) -> Option<std::time::Duration> {
 impl Render for RaceResults {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        let body = v_flex().id("puzzle-race").test_support().gap(px(8.));
+        let body = v_flex().id("puzzle-race").test_support().gap(space::S);
         if let Some(error) = self.loading.error() {
             return body.child(widgets::retry_line(
                 "puzzle-race-retry",
@@ -122,7 +123,7 @@ impl Render for RaceResults {
         let running = racing(race);
         body.child(
             h_flex()
-                .gap(px(8.))
+                .gap(space::S)
                 .items_center()
                 .child(widgets::hint(
                     format!(

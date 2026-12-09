@@ -14,6 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{BroadcastSection, BroadcastSummary};
 use kchess_ui::icon;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use kchess_ui_nav::play_layout::side_padding;
@@ -65,7 +66,7 @@ impl WatchPage {
         h_flex()
             .justify_between()
             .flex_wrap()
-            .gap(px(12.))
+            .gap(space::M)
             .child(
                 div()
                     .text_size(font::HEADING)
@@ -74,7 +75,7 @@ impl WatchPage {
             )
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .when(organise::account(cx).is_some(), |row| {
                         row.child(self.new_broadcast_button(cx))
                     })
@@ -121,7 +122,7 @@ impl WatchPage {
         );
         let mut index = 0usize;
         v_flex()
-            .gap(px(20.))
+            .gap(space::XL)
             .child(self.directory_head(cx))
             .when(!searching, |body| {
                 body.child(self.filter_pills(cx, palette))
@@ -189,7 +190,7 @@ impl WatchPage {
                     self.broadcast_cards(&items, width, &mut index, disabled, now, cx, palette)
                 };
                 v_flex()
-                    .gap(px(12.))
+                    .gap(space::M)
                     .child(widgets::heading(title, palette))
                     .child(list)
             }))
@@ -267,12 +268,12 @@ impl WatchPage {
             )
             .child(
                 v_flex()
-                    .gap(px(4.))
-                    .p(px(12.))
+                    .gap(space::XS)
+                    .p(space::M)
                     .child(
                         h_flex()
                             .justify_between()
-                            .gap(px(8.))
+                            .gap(space::S)
                             .text_size(font::SMALL)
                             .text_color(palette.text_muted)
                             .child(
@@ -383,8 +384,8 @@ impl WatchPage {
                     .aria_label(item.tour_name.clone())
                     .w(row_width)
                     .flex_none()
-                    .gap(px(12.))
-                    .p(px(8.))
+                    .gap(space::M)
+                    .p(space::S)
                     .rounded(radii::BOX)
                     .border_1()
                     .border_color(palette.border)

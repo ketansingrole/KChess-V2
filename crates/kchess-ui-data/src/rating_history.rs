@@ -1,6 +1,7 @@
 //! A player's rating history by mode and range (Home's activity and Players): Lichess's own
 //! history, with modes it has no points for filled from games.
 
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::rc::Rc;
 
@@ -336,12 +337,12 @@ impl Render for RatingHistory {
         v_flex()
             .id("rating-history")
             .test_support()
-            .gap(px(8.))
+            .gap(space::S)
             .child(
                 h_flex()
                     .justify_between()
                     .flex_wrap()
-                    .gap(px(8.))
+                    .gap(space::S)
                     .child(
                         v_flex()
                             .child(widgets::heading(
@@ -363,7 +364,7 @@ impl Render for RatingHistory {
                             .child(
                                 h_flex()
                                     .h(px(18.))
-                                    .gap(px(4.))
+                                    .gap(space::XS)
                                     .text_size(font::SMALL)
                                     .text_color(palette.text_muted)
                                     .children(change.into_iter().flat_map(|change| {
@@ -374,7 +375,7 @@ impl Render for RatingHistory {
                     // Each only as wide as its choice and chevron.
                     .child(
                         h_flex()
-                            .gap(px(8.))
+                            .gap(space::S)
                             .when(self.mode_picker, |selects| {
                                 selects.child(
                                     div()

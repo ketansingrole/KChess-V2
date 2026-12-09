@@ -2,6 +2,7 @@
 //! picker, and `Render`.
 
 use super::*;
+use kchess_ui::space;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 
@@ -146,7 +147,9 @@ impl ChessBoard {
                 div()
                     .absolute()
                     .top(relative(row as f32 / 8.))
-                    .when(inside, |label| label.right_0().w(size * 0.8).mt(px(1.)))
+                    .when(inside, |label| {
+                        label.right_0().w(size * 0.8).mt(space::HAIRLINE)
+                    })
                     .when(!inside, |label| {
                         label
                             .right(-OUTSIDE_GUTTER)
@@ -176,7 +179,7 @@ impl ChessBoard {
                             .h(size * 1.4)
                             .flex()
                             .items_center()
-                            .pl(px(4.))
+                            .pl(space::XS)
                     })
                     .when(!inside, |label| {
                         label

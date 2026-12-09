@@ -8,6 +8,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{LichessGame, PlayedGame, ReviewSide};
 use kchess_domain::variant::Variant;
+use kchess_ui::space;
 use kchess_ui::theme::font;
 use serde_json::Number;
 use shakmaty::Color;
@@ -108,7 +109,7 @@ fn name_column(
             h_flex()
                 .min_w_0()
                 .items_baseline()
-                .gap(px(6.))
+                .gap(space::S_NUDGE)
                 .child(
                     div()
                         .font_weight(FontWeight::MEDIUM)
@@ -219,9 +220,9 @@ pub fn game_row(
         .role(Role::Button)
         .keyboard_focus(palette.primary)
         .aria_label(format!("Game against {opponent}"))
-        .px(px(12.))
+        .px(space::M)
         .py(px(if detailed { 12. } else { 8. }))
-        .gap(px(12.))
+        .gap(space::M)
         .rounded(radii::BOX)
         .text_size(font::BODY)
         .cursor_pointer()
