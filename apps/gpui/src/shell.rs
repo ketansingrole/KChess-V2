@@ -417,8 +417,8 @@ fn window_title(page: Page) -> String {
 /// The page the person last had open, which a start opens on; Home when none was kept or it was
 /// Settings (an earlier release could not keep it).
 fn left_on(cx: &App) -> Option<Page> {
-    let name = crate::prefs::get(cx).last_page?;
-    Page::named(&name).filter(|page| !matches!(page, Page::Dashboard | Page::Settings))
+    let name = crate::prefs::get(cx).last_page.as_deref()?;
+    Page::named(name).filter(|page| !matches!(page, Page::Dashboard | Page::Settings))
 }
 
 /// The pages made ahead, a moment after the window shows: making them is most of their first
