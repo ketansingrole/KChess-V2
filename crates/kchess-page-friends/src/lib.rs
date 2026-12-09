@@ -104,7 +104,6 @@ pub struct FriendsPage {
     timeline_shown: usize,
     focus: FocusHandle,
     rows: ListState,
-    listed: Vec<Account>,
     _poll: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -184,7 +183,6 @@ impl FriendsPage {
             timeline_shown: TIMELINE_FIRST,
             focus: cx.focus_handle(),
             rows: widgets::long_list_state(),
-            listed: Vec::new(),
             _poll: poll,
             _subscriptions: subscriptions,
         }
@@ -934,6 +932,7 @@ impl FriendsPage {
 
     fn render_item(
         &mut self,
+        listed: &[Account],
         index: usize,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -944,11 +943,11 @@ impl FriendsPage {
             return div()
                 .pt(PAGE_TOP)
                 .px(sides)
-                .child(self.render_head(cx, &palette))
+                .child(self.render_head(listed, cx, &palette))
                 .into_any_element();
         }
-        if index > self.listed.len() {
-            let shown = !self.listed.is_empty();
+        if index > listed.len() {
+            let shown = !listed.is_empty();
             return div()
                 .pb(PAGE_BOTTOM)
                 .px(sides)
@@ -968,8 +967,7 @@ impl FriendsPage {
         }
         let handle = cx.global::<AccountsHandle>().0.clone();
         let accounts = handle.read(cx);
-        let row = self
-            .listed
+        let row = listed
             .get(index - 1)
             .map(|friend| self.row(friend, accounts, index - 1, &palette));
         div()
@@ -985,18 +983,29 @@ impl FriendsPage {
 
 impl Render for FriendsPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.listed = self.sorted_friends(cx);
-        widgets::fit_long_list(&self.rows, self.listed.len());
+        let listed = std::rc::Rc::new(self.sorted_friends(cx));
+        widgets::fit_long_list(&self.rows, listed.len());
+        let page = cx.entity();
         div()
             .id("friends-page")
             .track_focus(&self.focus)
             .size_full()
-            .child(list(self.rows.clone(), cx.processor(Self::render_item)).size_full())
+            .child(
+                list(self.rows.clone(), move |index, window, cx| {
+                    page.update(cx, |page, cx| page.render_item(&listed, index, window, cx))
+                })
+                .size_full(),
+            )
     }
 }
 
 impl FriendsPage {
-    fn render_head(&mut self, cx: &mut Context<Self>, palette: &Palette) -> Div {
+    fn render_head(
+        &mut self,
+        friends: &[Account],
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> Div {
         let busy = accounts::handle(cx).read(cx).busy;
         let typed_name = self.input.read(cx).value().to_string();
         let search = player_search::name_search(
@@ -1020,10 +1029,9 @@ impl FriendsPage {
             palette,
             cx,
         );
-        let friends = self.listed.clone();
         let handle = cx.global::<AccountsHandle>().0.clone();
         let accounts = handle.read(cx);
-        let actions = self.header_actions(&friends, accounts, cx);
+        let actions = self.header_actions(friends, accounts, cx);
         let header = v_flex()
             .gap(space::M)
             .child(player_search::centred_search(search, None))
@@ -1040,7 +1048,7 @@ impl FriendsPage {
                 ))
                 .into_any_element()
         } else {
-            self.render_list_top(&friends, accounts, palette)
+            self.render_list_top(friends, accounts, palette)
         };
         v_flex().gap(space::XL).child(header).child(body)
     }

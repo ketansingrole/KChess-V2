@@ -173,7 +173,6 @@ pub struct DatabasePage {
     /// asked for answers to no one. Game A asked for, then game B, once opened B and then A.
     guessing: Option<Task<()>>,
     rows: ListState,
-    rows_shown: usize,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -258,7 +257,6 @@ impl DatabasePage {
             refused: Refused::default(),
             guessing: None,
             rows: widgets::long_list_state(),
-            rows_shown: 0,
             _subscriptions: Vec::new(),
         };
         page.restore_filters(&kept.filters, window, cx);
@@ -283,12 +281,17 @@ impl Render for DatabasePage {
             self.listed_rows()
         };
         widgets::fit_long_list(&self.rows, rows);
-        self.rows_shown = rows;
+        let page = cx.entity();
         div()
             .id("database-page")
             .track_focus(&self.focus)
             .size_full()
-            .child(list(self.rows.clone(), cx.processor(Self::render_item)).size_full())
+            .child(
+                list(self.rows.clone(), move |index, window, cx| {
+                    page.update(cx, |page, cx| page.render_item(index, rows, window, cx))
+                })
+                .size_full(),
+            )
     }
 }
 
@@ -296,12 +299,13 @@ impl DatabasePage {
     fn render_item(
         &mut self,
         index: usize,
+        rows: usize,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let palette = *cx.global::<Palette>();
         let narrow = window.viewport_size().width < NARROW;
-        let last = self.rows_shown + 1;
+        let last = rows + 1;
         let sides = side_padding(window);
         if index == 0 {
             return div()
