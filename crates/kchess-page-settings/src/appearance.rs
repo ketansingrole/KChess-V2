@@ -349,7 +349,8 @@ impl SettingsPage {
                 ),
                 None,
                 palette,
-            );
+            )
+            .switch("reduce-motion", settings, true, palette);
         look_rows(rows, settings, palette)
             .stacked(
                 "Piece set",

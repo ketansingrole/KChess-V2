@@ -334,6 +334,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
   UPDATE studies SET body = json_remove(body, '$.chapters')
   WHERE id IN (SELECT id FROM split_studies);
   DROP TABLE split_studies;"#,
+    // Reduce motion whatever the system says: off, KChess follows the system's setting.
+    r#"ALTER TABLE settings ADD COLUMN reduceMotion INTEGER NOT NULL DEFAULT 0;"#,
 ];
 
 /// Apply every migration newer than the database's `user_version`, each in its own transaction.

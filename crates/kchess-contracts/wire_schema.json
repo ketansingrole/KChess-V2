@@ -15932,6 +15932,9 @@
         },
         "premoveQueue": {
           "type": "boolean"
+        },
+        "reduceMotion": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -15984,7 +15987,8 @@
         "showTrayIcon",
         "updateShowNotes",
         "highlightMoves",
-        "premoveQueue"
+        "premoveQueue",
+        "reduceMotion"
       ]
     },
     "Setup": {

@@ -494,6 +494,7 @@ impl Workspace {
             }),
             cx.subscribe_in(settings, window, |_, _, _: &SettingsChanged, window, cx| {
                 crate::theme::apply(window, cx);
+                crate::motion::choose(crate::settings::frontend(cx).reduce_motion, cx);
                 // Views read settings while rendering without observing them (the board's
                 // theme and pieces); refreshing redraws cached views too.
                 window.refresh();
@@ -527,6 +528,7 @@ impl Workspace {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Workspace {
         crate::theme::apply(window, cx);
         crate::interface_zoom::apply(window, cx);
+        crate::motion::choose(crate::settings::frontend(cx).reduce_motion, cx);
         cx.set_global(Navigator(cx.entity().downgrade()));
         cx.set_global(kchess_ui_nav::shell::Navigator(std::rc::Rc::new(
             WorkspaceShell,
