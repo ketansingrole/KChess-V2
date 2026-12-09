@@ -958,7 +958,7 @@ crates/kchess-ui-nav/src/tests.rs 24
 crates/kchess-ui/src/chart.rs 28
 crates/kchess-ui/src/dates.rs 13
 crates/kchess-ui/src/gallery.rs 23
-crates/kchess-ui/src/keys.rs 11
+crates/kchess-ui/src/keys.rs 9
 crates/kchess-ui/src/lib.rs 24
 crates/kchess-ui/src/motion.rs 16
 crates/kchess-ui/src/name_dialog.rs 7

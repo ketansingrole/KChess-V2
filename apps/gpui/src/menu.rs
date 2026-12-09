@@ -1,4 +1,4 @@
-//! The app's menus and their shortcuts: on macOS
+//! The app's menus and their shortcuts: macOS's menu bar, and the top bar's menu button elsewhere.
 
 use gpui_kit::component::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
 use gpui_kit::*;
@@ -28,6 +28,9 @@ mod actions {
             GoForward,
             ShowShortcuts,
             ShowWhatsNew,
+            ShowAbout,
+            ShowMenu,
+            FocusPane,
             ToggleSidebar,
             ShowNotifications,
             Find,
@@ -51,7 +54,7 @@ pub(crate) use kchess_ui_nav::page::{New, OpenSettings};
 
 // The board's actions, its own (`kchess-ui-board`), and the keys bound to an action
 // (`kchess_ui::keys`).
-pub(crate) use kchess_ui::keys::{all_keys, key_alone, keys};
+pub(crate) use kchess_ui::keys::{all_keys, keys};
 pub(crate) use kchess_ui_board::{FlipBoard, ToggleSound, ToggleZen};
 
 /// Act on the window in front. A key reaches its action while that window is being updated, so
@@ -176,7 +179,7 @@ fn bind(keystrokes: &str, action: impl Action, cx: &App) -> KeyBinding {
 pub(crate) fn init(cx: &mut App) {
     bind_keys(cx);
     handle_actions(cx);
-    set_menus(cx);
+    set_menus(&MenuState::default(), cx);
 }
 
 /// The app's shortcuts.
@@ -193,6 +196,12 @@ fn bind_keys(cx: &mut App) {
             bind("alt-cmd-h", HideOthers, cx),
             bind("cmd-m", Minimize, cx),
             bind("ctrl-cmd-f", ToggleFullScreen, cx),
+        ]);
+    } else {
+        cx.bind_keys([
+            bind("f11", ToggleFullScreen, cx),
+            bind("f10", ShowMenu, cx),
+            bind("menu", gpui_kit::component::menu::ShowContextMenu, cx),
         ]);
     }
     let bindings = [
@@ -213,6 +222,9 @@ fn bind_keys(cx: &mut App) {
         bind("secondary-shift--", ZoomOut, cx),
         bind("secondary-0", ActualSize, cx),
         bind("secondary-/", ShowShortcuts, cx),
+        bind("secondary-?", ShowShortcuts, cx),
+        bind("f6", FocusPane, cx),
+        bind("shift-f6", FocusPane, cx),
         // Outside a text field, Undo and Redo reach the page (the analysis board's edits); a
         // field keeps its own binding for its text.
         bind("secondary-z", Undo, cx),
@@ -250,6 +262,9 @@ fn bind_keys(cx: &mut App) {
     } else {
         bind("ctrl-b", ToggleSidebar, cx)
     }]);
+    if !cfg!(target_os = "macos") {
+        cx.bind_keys([bind("f1", ShowShortcuts, cx)]);
+    }
     cx.bind_keys([
         KeyBinding::new("?", ShowShortcuts, Some("!Input")),
         KeyBinding::new("z", ToggleZen, Some("!Input")),
@@ -262,6 +277,13 @@ fn bind_keys(cx: &mut App) {
 fn handle_actions(cx: &mut App) {
     cx.on_action(|_: &ShowShortcuts, cx| on_window(cx, crate::shortcuts::open));
     cx.on_action(|_: &ShowWhatsNew, cx| on_window(cx, crate::whats_new::open));
+    cx.on_action(|_: &ShowAbout, cx| {
+        on_window(cx, |window, cx| {
+            crate::shell::open_settings(crate::pages::settings::Section::Updates, window, cx)
+        })
+    });
+    cx.on_action(|_: &ShowMenu, cx| on_window(cx, crate::primary_menu::toggle));
+    cx.on_action(|_: &FocusPane, cx| on_window(cx, crate::shell::focus_other_pane));
     cx.on_action(|_: &ToggleSound, cx| {
         crate::settings::change(cx, |settings| {
             settings.frontend.sound_enabled = !settings.frontend.sound_enabled
@@ -322,7 +344,13 @@ fn handle_actions(cx: &mut App) {
     }
     cx.on_action(|_: &CloseWindow, cx| {
         cx.defer(|cx| {
-            if let Some(window) = cx.active_window() {
+            let Some(window) = cx.active_window() else {
+                return;
+            };
+            let closed_settings = window
+                .update(cx, |_, window, cx| crate::shell::close_settings(window, cx))
+                .unwrap_or(false);
+            if !closed_settings {
                 close_window(window, cx);
             }
         })
@@ -339,76 +367,277 @@ fn handle_actions(cx: &mut App) {
         .detach();
 }
 
-/// The menu bar.
-fn set_menus(cx: &mut App) {
-    cx.set_menus([
-        Menu::new(crate::profile::APP_NAME).items([
-            MenuItem::action("Settings…", OpenSettings),
-            MenuItem::action("What's New", ShowWhatsNew),
-            MenuItem::separator(),
-            MenuItem::os_submenu("Services", SystemMenuType::Services),
-            MenuItem::separator(),
-            MenuItem::action("Hide KChess", Hide),
-            MenuItem::action("Hide Others", HideOthers),
-            MenuItem::action("Show All", ShowAll),
-            MenuItem::separator(),
-            MenuItem::action("Quit KChess", Quit),
-        ]),
-        Menu::new("File").items([
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) struct MenuState {
+    pub(crate) sidebar_shown: bool,
+    pub(crate) full_screen: bool,
+    pub(crate) zen: bool,
+    pub(crate) zen_applies: bool,
+    pub(crate) sound: bool,
+    pub(crate) can_flip: bool,
+    pub(crate) can_go_back: bool,
+    pub(crate) can_go_forward: bool,
+    pub(crate) page: Option<crate::pages::Page>,
+}
+
+impl Default for MenuState {
+    fn default() -> MenuState {
+        MenuState {
+            sidebar_shown: true,
+            full_screen: false,
+            zen: false,
+            zen_applies: false,
+            sound: true,
+            can_flip: false,
+            can_go_back: false,
+            can_go_forward: false,
+            page: None,
+        }
+    }
+}
+
+struct MenusShown(MenuState);
+
+impl Global for MenusShown {}
+
+pub(crate) fn menu_state(cx: &App) -> MenuState {
+    cx.try_global::<MenusShown>()
+        .map_or_else(MenuState::default, |shown| shown.0)
+}
+
+pub(crate) fn follow(state: MenuState, cx: &mut App) {
+    if cx.try_global::<MenusShown>().map(|shown| shown.0) != Some(state) {
+        set_menus(&state, cx);
+    }
+}
+
+fn set_menus(state: &MenuState, cx: &mut App) {
+    cx.set_global(MenusShown(*state));
+    cx.set_menus(menus(state));
+}
+
+fn toggled(name: &str, action: impl Action, checked: bool) -> MenuItem {
+    MenuItem::action(name.to_string(), action).checked(checked)
+}
+
+/// The menus, the same for macOS's menu bar and the top bar's menu button (`primary_menu`).
+pub(crate) fn menus(state: &MenuState) -> Vec<Menu> {
+    let mac = cfg!(target_os = "macos");
+    let file = Menu::new("File").items(
+        [
             MenuItem::action("New", New),
             MenuItem::separator(),
             MenuItem::action("Close Window", CloseWindow),
-        ]),
-        Menu::new("Edit").items([
-            MenuItem::os_action("Undo", Undo, OsAction::Undo),
-            MenuItem::os_action("Redo", Redo, OsAction::Redo),
-            MenuItem::separator(),
-            MenuItem::os_action("Cut", Cut, OsAction::Cut),
-            MenuItem::os_action("Copy", Copy, OsAction::Copy),
-            MenuItem::os_action("Paste", Paste, OsAction::Paste),
-            MenuItem::os_action("Select All", SelectAll, OsAction::SelectAll),
-        ]),
-        Menu::new("View").items([
-            MenuItem::action("Search…", Search),
-            MenuItem::action("Find on Page", Find),
-            MenuItem::action("Run a Command…", Commands),
-            MenuItem::separator(),
-            MenuItem::action("Toggle Sidebar", ToggleSidebar),
-            MenuItem::action("Notifications", ShowNotifications),
-            MenuItem::separator(),
-            MenuItem::action("Actual Size", ActualSize),
-            MenuItem::action("Zoom In", ZoomIn),
-            MenuItem::action("Zoom Out", ZoomOut),
-            MenuItem::separator(),
-            MenuItem::action("Toggle Full Screen", ToggleFullScreen),
-            MenuItem::separator(),
-            MenuItem::action("Flip Board", FlipBoard),
-            MenuItem::action("Zen Mode", ToggleZen),
-            MenuItem::action("Game Sounds", ToggleSound),
-        ]),
-        Menu::new("Go").items(
-            [
-                MenuItem::action("Back", GoBack),
-                MenuItem::action("Forward", GoForward),
-                MenuItem::separator(),
-            ]
-            .into_iter()
-            .chain(numbered_pages().map(|(page, action)| MenuItem::Action {
-                name: page.info().label.into(),
-                action,
-                os_action: None,
-                checked: false,
-                disabled: false,
-            })),
+        ]
+        .into_iter()
+        .chain(
+            (!mac)
+                .then(|| {
+                    [
+                        MenuItem::separator(),
+                        MenuItem::action("Settings…", OpenSettings),
+                        MenuItem::separator(),
+                        quit_item(),
+                    ]
+                })
+                .into_iter()
+                .flatten(),
         ),
-        Menu::new("Window").items([
-            MenuItem::action("Minimize", Minimize),
-            MenuItem::action("Zoom", Zoom),
-        ]),
-        Menu::new("Help").items([
-            MenuItem::action("KChess Help", crate::help::ShowHelp),
-            MenuItem::action("Keyboard Shortcuts", ShowShortcuts),
-            MenuItem::action("What's New", ShowWhatsNew),
-        ]),
+    );
+    let edit = Menu::new("Edit").items([
+        MenuItem::os_action("Undo", Undo, OsAction::Undo),
+        MenuItem::os_action("Redo", Redo, OsAction::Redo),
+        MenuItem::separator(),
+        MenuItem::os_action("Cut", Cut, OsAction::Cut),
+        MenuItem::os_action("Copy", Copy, OsAction::Copy),
+        MenuItem::os_action("Paste", Paste, OsAction::Paste),
+        MenuItem::os_action("Select All", SelectAll, OsAction::SelectAll),
+        MenuItem::separator(),
+        MenuItem::action("Find…", Find),
     ]);
+    let window = Menu::new("Window").items([
+        MenuItem::action("Minimize", Minimize),
+        MenuItem::action(if mac { "Zoom" } else { "Maximize" }, Zoom),
+    ]);
+    let help = Menu::new("Help").items(
+        (!mac)
+            .then(|| [about_item(), MenuItem::separator()])
+            .into_iter()
+            .flatten()
+            .chain([
+                MenuItem::action("KChess Help", crate::help::ShowHelp),
+                MenuItem::action("Keyboard Shortcuts", ShowShortcuts),
+                MenuItem::action("What's New", ShowWhatsNew),
+            ]),
+    );
+    mac.then(app_menu)
+        .into_iter()
+        .chain([file, edit, view_menu(state), go_menu(state), window, help])
+        .collect()
+}
+
+fn about_item() -> MenuItem {
+    MenuItem::action(format!("About {}", crate::profile::APP_NAME), ShowAbout)
+}
+
+fn quit_item() -> MenuItem {
+    MenuItem::action(
+        if cfg!(target_os = "windows") {
+            "Exit".to_string()
+        } else {
+            format!("Quit {}", crate::profile::APP_NAME)
+        },
+        Quit,
+    )
+}
+
+fn app_menu() -> Menu {
+    Menu::new(crate::profile::APP_NAME).items([
+        about_item(),
+        MenuItem::separator(),
+        MenuItem::action("Settings…", OpenSettings),
+        MenuItem::separator(),
+        MenuItem::os_submenu("Services", SystemMenuType::Services),
+        MenuItem::separator(),
+        MenuItem::action("Hide KChess", Hide),
+        MenuItem::action("Hide Others", HideOthers),
+        MenuItem::action("Show All", ShowAll),
+        MenuItem::separator(),
+        quit_item(),
+    ])
+}
+
+fn view_menu(state: &MenuState) -> Menu {
+    Menu::new("View").items([
+        MenuItem::action("Search…", Search),
+        MenuItem::action("Run a Command…", Commands),
+        MenuItem::separator(),
+        MenuItem::action(
+            if state.sidebar_shown {
+                "Hide Sidebar"
+            } else {
+                "Show Sidebar"
+            },
+            ToggleSidebar,
+        ),
+        MenuItem::action("Notifications", ShowNotifications),
+        MenuItem::separator(),
+        MenuItem::action("Actual Size", ActualSize),
+        MenuItem::action("Zoom In", ZoomIn),
+        MenuItem::action("Zoom Out", ZoomOut),
+        MenuItem::separator(),
+        MenuItem::action(
+            if state.full_screen {
+                "Exit Full Screen"
+            } else {
+                "Enter Full Screen"
+            },
+            ToggleFullScreen,
+        ),
+        MenuItem::separator(),
+        MenuItem::action("Flip Board", FlipBoard).disabled(!state.can_flip),
+        toggled("Zen Mode", ToggleZen, state.zen).disabled(!state.zen_applies),
+        toggled("Game Sounds", ToggleSound, state.sound),
+    ])
+}
+
+fn go_menu(state: &MenuState) -> Menu {
+    Menu::new("Go").items(
+        [
+            MenuItem::action("Back", GoBack).disabled(!state.can_go_back),
+            MenuItem::action("Forward", GoForward).disabled(!state.can_go_forward),
+            MenuItem::separator(),
+        ]
+        .into_iter()
+        .chain(numbered_pages().map(|(page, action)| MenuItem::Action {
+            name: page.info().label.into(),
+            action,
+            os_action: None,
+            checked: state.page == Some(page),
+            disabled: false,
+        })),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MenuState, menus};
+    use gpui_kit::{Menu, MenuItem};
+
+    fn item<'a>(menus: &'a [Menu], menu: &str, name: &str) -> Option<&'a MenuItem> {
+        menus
+            .iter()
+            .find(|each| each.name == menu)?
+            .items
+            .iter()
+            .find(|item| matches!(item, MenuItem::Action { name: each, .. } if each == name))
+    }
+
+    fn checked(menus: &[Menu], menu: &str, name: &str) -> Option<bool> {
+        match item(menus, menu, name)? {
+            MenuItem::Action { checked, .. } => Some(*checked),
+            _ => None,
+        }
+    }
+
+    fn disabled(menus: &[Menu], menu: &str, name: &str) -> Option<bool> {
+        match item(menus, menu, name)? {
+            MenuItem::Action { disabled, .. } => Some(*disabled),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn the_menus_follow_the_window() {
+        let shown = MenuState::default();
+        let menus_shown = menus(&shown);
+        assert!(item(&menus_shown, "View", "Hide Sidebar").is_some());
+        assert!(item(&menus_shown, "View", "Enter Full Screen").is_some());
+        assert_eq!(checked(&menus_shown, "View", "Game Sounds"), Some(true));
+        assert_eq!(checked(&menus_shown, "View", "Zen Mode"), Some(false));
+        assert_eq!(disabled(&menus_shown, "Go", "Back"), Some(true));
+        let changed = MenuState {
+            sidebar_shown: false,
+            full_screen: true,
+            zen: true,
+            zen_applies: true,
+            sound: false,
+            can_go_back: true,
+            page: Some(crate::pages::Page::Puzzles),
+            ..shown
+        };
+        let menus_changed = menus(&changed);
+        assert!(item(&menus_changed, "View", "Show Sidebar").is_some());
+        assert!(item(&menus_changed, "View", "Exit Full Screen").is_some());
+        assert_eq!(checked(&menus_changed, "View", "Game Sounds"), Some(false));
+        assert_eq!(checked(&menus_changed, "View", "Zen Mode"), Some(true));
+        assert_eq!(disabled(&menus_changed, "Go", "Back"), Some(false));
+        let puzzles = crate::pages::Page::Puzzles.info().label;
+        assert_eq!(checked(&menus_changed, "Go", puzzles), Some(true));
+    }
+
+    #[test]
+    fn the_standard_items_are_where_the_platform_looks() {
+        let menus = menus(&MenuState::default());
+        let about = format!("About {}", crate::profile::APP_NAME);
+        assert!(item(&menus, "Edit", "Find…").is_some());
+        if cfg!(target_os = "macos") {
+            assert!(item(&menus, crate::profile::APP_NAME, &about).is_some());
+            assert!(item(&menus, crate::profile::APP_NAME, "Settings…").is_some());
+        } else {
+            assert!(item(&menus, "Help", &about).is_some());
+            assert!(item(&menus, "File", "Settings…").is_some());
+            let quit = if cfg!(target_os = "windows") {
+                "Exit".to_string()
+            } else {
+                format!("Quit {}", crate::profile::APP_NAME)
+            };
+            assert!(item(&menus, "File", &quit).is_some());
+            assert!(
+                menus
+                    .iter()
+                    .all(|menu| menu.name != crate::profile::APP_NAME)
+            );
+        }
+    }
 }

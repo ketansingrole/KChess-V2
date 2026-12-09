@@ -2,6 +2,7 @@
 //! list's message.
 
 use super::*;
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
@@ -412,7 +413,13 @@ impl HistoryPage {
             .child(widgets::caption(kind, palette));
         let actions = row_actions(&id, game, clock, cx);
         let opened = id.clone();
-        columns(
+        let menu = GameMenu {
+            id: id.clone(),
+            clock,
+            finished: game.finished,
+            page: cx.entity().downgrade(),
+        };
+        let row = columns(
             h_flex()
                 .id(("history-row", index))
                 .role(Role::Button)
@@ -448,7 +455,12 @@ impl HistoryPage {
                 actions.into_any_element(),
             ],
             narrow,
-        )
+        );
+        div()
+            .id(("history-row-menu", index))
+            .child(row)
+            .context_menu(move |popup, _, _| menu.items(popup, true))
+            .into_any_element()
     }
 }
 
@@ -468,16 +480,79 @@ fn columns(row: Stateful<Div>, cells: [AnyElement; 5], narrow: bool) -> AnyEleme
         .into_any_element()
 }
 
-/// A game's actions: export it (or copy a clock's summary) and, once finished, delete it.
+/// A game's actions: open it, export it (or copy a clock's summary) and, once finished, delete it.
+#[derive(Clone)]
+struct GameMenu {
+    id: String,
+    clock: bool,
+    finished: bool,
+    page: WeakEntity<HistoryPage>,
+}
+
+impl GameMenu {
+    fn items(&self, menu: PopupMenu, open: bool) -> PopupMenu {
+        let GameMenu {
+            id,
+            clock,
+            finished,
+            page,
+        } = self.clone();
+        let (opened, exported, deleted) = (id.clone(), id.clone(), id);
+        let (open_page, export_page, delete_page) = (page.clone(), page.clone(), page);
+        menu.when(open && !clock, |menu| {
+            menu.item(PopupMenuItem::new("Open").icon(icon("play")).on_click(
+                move |_, window, cx| {
+                    if let Some(game) = played_game(&opened, cx) {
+                        open_page
+                            .update(cx, |page, cx| page.open_game(game, window, cx))
+                            .ok();
+                    }
+                },
+            ))
+            .separator()
+        })
+        .item(
+            PopupMenuItem::new(if clock { "Copy summary" } else { "Export PGN" })
+                .icon(if clock {
+                    icon("copy")
+                } else {
+                    icon("download")
+                })
+                .on_click(move |_, window, cx| {
+                    if let Some(game) = played_game(&exported, cx) {
+                        export_page
+                            .update(cx, |page, cx| page.export(&game, window, cx))
+                            .ok();
+                    }
+                }),
+        )
+        .when(finished, |menu| {
+            menu.separator()
+                .item(PopupMenuItem::new("Delete").icon(icon("trash-2")).on_click(
+                    move |_, window, cx| {
+                        if let Some(game) = played_game(&deleted, cx) {
+                            delete_page
+                                .update(cx, |page, cx| page.delete(game, window, cx))
+                                .ok();
+                        }
+                    },
+                ))
+        })
+    }
+}
+
 fn row_actions(
     id: &str,
     game: &PlayedGame,
     clock: bool,
     cx: &Context<HistoryPage>,
 ) -> impl IntoElement + use<> {
-    let (exported, deleted) = (id.to_string(), id.to_string());
-    let finished = game.finished;
-    let page = cx.entity().downgrade();
+    let menu = GameMenu {
+        id: id.to_string(),
+        clock,
+        finished: game.finished,
+        page: cx.entity().downgrade(),
+    };
     Button::new(SharedString::from(format!("actions-{id}")))
         .ghost()
         .small()
@@ -488,36 +563,8 @@ fn row_actions(
         ))
         .tooltip("Actions")
         // Aligned to the button's end, so it stays in the window.
-        .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
-            let (exported, deleted) = (exported.clone(), deleted.clone());
-            let (export_page, delete_page) = (page.clone(), page.clone());
-            menu.item(
-                PopupMenuItem::new(if clock { "Copy summary" } else { "Export PGN" })
-                    .icon(if clock {
-                        icon("copy")
-                    } else {
-                        icon("download")
-                    })
-                    .on_click(move |_, window, cx| {
-                        if let Some(game) = played_game(&exported, cx) {
-                            export_page
-                                .update(cx, |page, cx| page.export(&game, window, cx))
-                                .ok();
-                        }
-                    }),
-            )
-            .when(finished, |menu| {
-                menu.separator()
-                    .item(PopupMenuItem::new("Delete").icon(icon("trash-2")).on_click(
-                        move |_, window, cx| {
-                            if let Some(game) = played_game(&deleted, cx) {
-                                delete_page
-                                    .update(cx, |page, cx| page.delete(game, window, cx))
-                                    .ok();
-                            }
-                        },
-                    ))
-            })
+        .dropdown_menu_with_anchor(Anchor::TopRight, move |popup, _, _| {
+            menu.items(popup, false)
         })
 }
 

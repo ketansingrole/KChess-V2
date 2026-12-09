@@ -323,6 +323,7 @@ impl Workspace {
                             .pr(SIDEBAR_INSET - SIDEBAR_BORDER)
                             .py_2()
                             .gap_1()
+                            .child(div().track_focus(&self.sidebar_pane))
                             .children(blocks),
                     )
                     .child(
@@ -361,6 +362,7 @@ impl Workspace {
     /// The account menu with Settings beside it on the right; on the rail, Settings above it.
     fn footer_row(&self, open: bool, in_settings: bool, cx: &mut Context<Self>) -> AnyElement {
         let settings = footer_button("settings", icon("settings-2"), "Settings".into(), false, cx)
+            .tooltip_with_action("Settings", &crate::menu::OpenSettings, None)
             // Open while Settings is, and a second press closes it.
             .when(in_settings, |button| {
                 button.custom(open_sidebar(cx)).selected(true).toggled(true)
