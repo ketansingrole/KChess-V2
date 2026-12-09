@@ -295,6 +295,16 @@ impl PuzzleBoard {
 
     /// The position shown while stepping back, counted from the puzzle's start.
     #[cfg(any(test, feature = "test-support"))]
+    /// The FEN of the position shown: one stepped back to once the puzzle is over, else the
+    /// current one.
+    pub fn shown_fen(&self) -> Option<String> {
+        let on_board = self.on_board.as_ref()?;
+        Some(match self.viewing.filter(|_| self.over()) {
+            Some(index) => self.seen.get(index)?.0.clone(),
+            None => on_board.fen().to_string(),
+        })
+    }
+
     pub fn viewing(&self) -> Option<usize> {
         self.viewing
     }
