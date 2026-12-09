@@ -288,7 +288,7 @@ pub fn with_hour_cycle(mut locale: Locale, cycle: Option<HourCycle>) -> Locale {
 pub fn system() -> Option<Locale> {
     ["LC_ALL", "LC_TIME", "LANG"]
         .into_iter()
-        .filter_map(|name| std::env::var(name).ok())
+        .filter_map(kchess_host::env::var)
         .find(|value| !value.is_empty())
         .and_then(|value| from_posix(&value))
 }

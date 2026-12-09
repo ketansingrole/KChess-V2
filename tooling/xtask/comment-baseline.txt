@@ -82,7 +82,7 @@ apps/gpui/src/theme.rs 2
 apps/gpui/src/updates.rs 76
 apps/gpui/src/updates/tests.rs 2
 apps/gpui/src/updates/view.rs 35
-apps/gpui/src/whats_new.rs 56
+apps/gpui/src/whats_new.rs 55
 apps/gpui/src/window_state.rs 20
 crates/kchess-client/build.rs 2
 crates/kchess-client/src/client.rs 75
@@ -615,7 +615,7 @@ crates/kchess-page-database/src/event.rs 19
 crates/kchess-page-database/src/follow.rs 19
 crates/kchess-page-database/src/games.rs 32
 crates/kchess-page-database/src/lib.rs 32
-crates/kchess-page-database/src/lichess.rs 18
+crates/kchess-page-database/src/lichess.rs 17
 crates/kchess-page-database/src/manage.rs 17
 crates/kchess-page-database/src/merge.rs 6
 crates/kchess-page-database/src/player.rs 31
@@ -917,7 +917,7 @@ crates/kchess-ui-nav/src/shell.rs 25
 crates/kchess-ui-nav/src/swipe.rs 22
 crates/kchess-ui-nav/src/testing.rs 7
 crates/kchess-ui/src/chart.rs 28
-crates/kchess-ui/src/dates.rs 13
+crates/kchess-ui/src/dates.rs 8
 crates/kchess-ui/src/gallery.rs 15
 crates/kchess-ui/src/keys.rs 9
 crates/kchess-ui/src/lib.rs 23
@@ -925,7 +925,7 @@ crates/kchess-ui/src/motion.rs 14
 crates/kchess-ui/src/name_dialog.rs 7
 crates/kchess-ui/src/quick_pick.rs 20
 crates/kchess-ui/src/theme.rs 42
-crates/kchess-ui/src/widgets/badges.rs 20
+crates/kchess-ui/src/widgets/badges.rs 17
 crates/kchess-ui/src/widgets/cards.rs 21
 crates/kchess-ui/src/widgets/dialogs.rs 17
 crates/kchess-ui/src/widgets/downloads.rs 9

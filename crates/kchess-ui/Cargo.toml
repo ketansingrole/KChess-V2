@@ -9,6 +9,8 @@ publish.workspace = true
 [dependencies]
 kchess-contracts.workspace = true
 kchess-domain.workspace = true
+# The system region on Linux, read through its overrides (`locale.rs`).
+kchess-host.workspace = true
 # Pinned with the app's (apps/gpui/Cargo.toml): a newer gpui-kit requires a newer gpui-pre than the
 # patched copy in vendor/gpui-pre.
 gpui-kit = "=0.13.0"

@@ -124,7 +124,6 @@ hyper-rustls = { version = "0.27", default-features = false, features = ["http1"
 hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "http1", "http2"] }
 libc = { version = "0.2", features = ["extra_traits"] }
 nix = { version = "0.32", default-features = false, features = ["fs", "resource"] }
-percent-encoding = { version = "2" }
 rustix = { version = "1", features = ["event", "fs", "net", "pipe", "process", "time"] }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
@@ -153,13 +152,11 @@ libc = { version = "0.2" }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "if_ether", "ioctl", "net", "netlink", "no_std", "prctl", "system", "xdp"] }
 mio = { version = "1", features = ["net", "os-ext"] }
 num-rational = { version = "0.4", features = ["num-bigint-std"] }
-percent-encoding = { version = "2" }
 rustix = { version = "1", features = ["event", "net", "pipe", "process", "shm", "system", "time"] }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
 slab = { version = "0.4" }
 smallvec = { version = "1", default-features = false, features = ["write"] }
-socket2 = { version = "0.6", default-features = false, features = ["all"] }
 subtle = { version = "2" }
 tokio-util = { version = "0.7", features = ["codec", "io", "rt"] }
 tower-http = { version = "0.6", default-features = false, features = ["decompression-gzip", "follow-redirect"] }
@@ -187,7 +184,6 @@ futures-task = { version = "0.3", default-features = false, features = ["std"] }
 hyper = { version = "1", features = ["client", "http1", "http2"] }
 hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "http2", "tls12"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "http1", "http2"] }
-percent-encoding = { version = "2" }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
 slab = { version = "0.4" }
