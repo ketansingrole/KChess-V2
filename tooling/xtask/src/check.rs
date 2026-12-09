@@ -1554,6 +1554,8 @@ checksum = "aa"
                 "kchess-core",
                 "kchess-domain",
                 "kchess-gpui",
+                "kchess-readers",
+                "kchess-testkit",
                 "xtask",
             ]),
             uses: vec![
@@ -1562,7 +1564,9 @@ checksum = "aa"
                 uses("gpui-pre-apple", &[]),
                 uses("kchess-cli", &["kchess-core"]),
                 uses("kchess-core", &["kchess-domain", "serde"]),
-                uses("kchess-domain", &["serde"]),
+                uses("kchess-domain", &["kchess-testkit", "serde"]),
+                uses("kchess-readers", &["kchess-testkit"]),
+                uses("kchess-testkit", &["serde"]),
                 uses("serde", &[]),
                 uses("xtask", &["serde"]),
             ],
@@ -1577,7 +1581,6 @@ checksum = "aa"
     #[test]
     fn each_change_tests_what_reads_it() {
         let all = |member: &[&str]| member.iter().map(|s| s.to_string()).collect();
-        let domain = all(&["kchess-cli", "kchess-core", "kchess-domain", "kchess-gpui"]);
         let cases: [(&[&str], Selection); 21] = [
             (&[".cargo/config.toml"], Selection::Everything),
             (&[".cargo/config"], Selection::Everything),
@@ -1612,7 +1615,14 @@ checksum = "aa"
             ),
             (
                 &["crates/kchess-testkit/fixtures/rules-corpus.jsonl.gz"],
-                Selection::Packages(domain),
+                Selection::Packages(all(&[
+                    "kchess-cli",
+                    "kchess-core",
+                    "kchess-domain",
+                    "kchess-gpui",
+                    "kchess-readers",
+                    "kchess-testkit",
+                ])),
             ),
             (
                 &["crates/kchess-domain/src/lib.rs"],
