@@ -169,6 +169,84 @@ impl DatabasePage {
         }
     }
 
+    /// The filters to keep for the next start: each field typed in and each choice made.
+    fn kept_filters(&self, cx: &App) -> std::collections::BTreeMap<String, String> {
+        let typed_in = [
+            ("player", &self.player_input),
+            ("event", &self.event_input),
+            ("from", &self.from_input),
+            ("to", &self.to_input),
+            ("minMoves", &self.min_moves_input),
+            ("maxMoves", &self.max_moves_input),
+            ("material", &self.material_input),
+            ("pieces", &self.pieces_input),
+        ]
+        .map(|(key, input)| (key, typed(&input.read(cx).value())));
+        let chosen = [
+            ("side", &self.side_select, "either"),
+            ("rating", &self.rating_select, "0"),
+            ("speed", &self.speed_select, "any"),
+            ("structure", &self.structure_select, "any"),
+        ]
+        .map(|(key, select, unset)| {
+            let value = select
+                .read(cx)
+                .selected_value()
+                .map(|value| value.to_string());
+            (key, value.filter(|value| value != unset))
+        });
+        typed_in
+            .into_iter()
+            .chain(chosen)
+            .filter_map(|(key, value)| Some((key.to_string(), value?)))
+            .collect()
+    }
+
+    /// Set the filters kept from the last start (`kept_filters`).
+    pub(super) fn restore_filters(
+        &mut self,
+        kept: &std::collections::BTreeMap<String, String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        for (key, input) in [
+            ("player", &self.player_input),
+            ("event", &self.event_input),
+            ("from", &self.from_input),
+            ("to", &self.to_input),
+            ("minMoves", &self.min_moves_input),
+            ("maxMoves", &self.max_moves_input),
+            ("material", &self.material_input),
+            ("pieces", &self.pieces_input),
+        ] {
+            if let Some(text) = kept.get(key) {
+                input.update(cx, |input, cx| input.set_value(text.clone(), window, cx));
+            }
+        }
+        for (key, select) in [
+            ("side", &self.side_select),
+            ("rating", &self.rating_select),
+            ("speed", &self.speed_select),
+            ("structure", &self.structure_select),
+        ] {
+            if let Some(value) = kept.get(key) {
+                select.update(cx, |state, cx| {
+                    state.set_selected_value(&SharedString::from(value.clone()), window, cx)
+                });
+            }
+        }
+        let value = |key: &str| kept.get(key).map(String::as_str).unwrap_or_default();
+        self.side = match value("side") {
+            "white" => GameDbSide::White,
+            "black" => GameDbSide::Black,
+            _ => GameDbSide::Either,
+        };
+        self.min_elo = value("rating").parse::<u32>().ok().filter(|elo| *elo > 0);
+        self.speed = speed_of(value("speed"));
+        self.structure = structure_of(value("structure"));
+        self.more = self.more_filtered(cx);
+    }
+
     /// The search the filters make of database `database`, for the page shown.
     pub(super) fn query(&self, database: String, cx: &App) -> GameDbQuery {
         let (offset, limit) = page_window(self.page, self.page_size);
@@ -241,6 +319,8 @@ impl DatabasePage {
     pub(super) fn load(&mut self, cx: &mut Context<Self>) {
         // A search sent now replaces the one typing waited to send.
         self.typing = None;
+        let filters = self.kept_filters(cx);
+        super::store(cx, |kept| kept.filters = filters);
         self.read_from = self.edited(cx);
         self.refused.asking();
         let Some(database) = self.database.clone() else {

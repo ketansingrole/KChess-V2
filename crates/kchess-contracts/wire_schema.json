@@ -8473,6 +8473,12 @@
           ],
           "format": "uint",
           "minimum": 0
+        },
+        "filters": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       }
     },

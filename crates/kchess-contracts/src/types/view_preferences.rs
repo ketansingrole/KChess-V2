@@ -293,6 +293,10 @@ pub struct DatabasePreferences {
     pub sort: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub page_size: Option<usize>,
+    /// The search's filters as last set, by field (`player`, `side`, `speed`…): what is typed,
+    /// or the choice's value.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub filters: std::collections::BTreeMap<String, String>,
 }
 
 union!(#[doc = "Whether the over-the-board page shows the board or the clock alone."] LocalMode { Board = "board", Clock = "clock" });

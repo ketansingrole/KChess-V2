@@ -16,7 +16,7 @@ Home, History, Database, `kchess-ui`, `kchess-ui-nav`).
 | Moves and navigation | 8 | 9 | 9.5 |
 | Keyboard coverage | 7 | 8.5 | 9.5 |
 | Undo and recovery | 8 | 9 | 9.5 |
-| Remembering where you were | 7 | 8.5 | 9.5 |
+| Remembering where you were | 7 | 9.5 | 9.5 |
 | Discoverability | 7.5 | 9 | 9.5 |
 | Feedback and status | 8 | 8.5 | 9.5 |
 | Accessibility and comfort | 7.5 | 9.5 | 9.5 |
@@ -74,11 +74,10 @@ Largest gain first in each row.
 - Done: a takeback against the computer or over the board is redone with ⇧⌘Z or Redo; Clear
   all notifications asks first.
 
-### Remembering where you were (8.5)
+### Remembering where you were (9.5)
 
-- The database's search filters and Settings' category are forgotten on restart.
 - Done: a start opens the page you left (Settings and Home aside); Your games keeps its source
-  and filter.
+  and filter; the Database keeps its search filters; Settings opens on the category last shown.
 
 ### Discoverability (9)
 
@@ -110,4 +109,4 @@ Largest gain first in each row.
 | Pull request | Rows it raises |
 | --- | --- |
 | #953: game sounds key, View, Go and Help menus, ⌘1…⌘9, Puzzles and review keys, redo, the page left, Online's Copy PGN, tooltips, a database's empty and failed states | Keyboard coverage, Moves and navigation, Undo and recovery, Remembering where you were, Discoverability, Feedback and status |
-| History's tab kept, Quick Pick's window commands, High contrast, Reduce motion, Puzzles' Copy FEN, the move list's menu | Remembering where you were, Discoverability, Accessibility and comfort, Moves and navigation, Feedback and status |
+| History's tab kept, Quick Pick's window commands, High contrast, Reduce motion, Puzzles' Copy FEN, the move list's menu, Settings' category and the Database's filters kept | Remembering where you were, Discoverability, Accessibility and comfort, Moves and navigation, Feedback and status |
