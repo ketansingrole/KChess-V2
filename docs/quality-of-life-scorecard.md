@@ -13,13 +13,13 @@ Home, History, Database, `kchess-ui`, `kchess-ui-nav`).
 | Area | Baseline | Now | Target |
 | --- | --- | --- | --- |
 | Board interaction | 8.5 | 8.5 | 9.5 |
-| Moves and navigation | 8 | 8 | 9.5 |
-| Keyboard coverage | 7 | 7.5 | 9.5 |
-| Undo and recovery | 8 | 8 | 9.5 |
-| Remembering where you were | 7 | 7 | 9.5 |
-| Discoverability | 7.5 | 8 | 9.5 |
+| Moves and navigation | 8 | 9 | 9.5 |
+| Keyboard coverage | 7 | 8.5 | 9.5 |
+| Undo and recovery | 8 | 9 | 9.5 |
+| Remembering where you were | 7 | 8.5 | 9.5 |
+| Discoverability | 7.5 | 9 | 9.5 |
 | Feedback and status | 8 | 8.5 | 9.5 |
-| Accessibility and comfort | 7.5 | 7.5 | 9.5 |
+| Accessibility and comfort | 7.5 | 9.5 | 9.5 |
 | Managing games and data | 7.5 | 7.5 | 9.5 |
 
 ## What holds it up
@@ -53,56 +53,51 @@ Largest gain first in each row.
   always).
 - No coordinates on every square.
 
-### Moves and navigation (8)
+### Moves and navigation (9)
 
-- The game pages' move lists (Computer, Over the board, Online, History) have no menu: no Copy
-  FEN at a move, no Analyse from here.
-- Puzzles step with ← → Home End but not ↑ ↓, as the game pages do.
 - The analysis board has Make main line but not Promote variation one level.
+- Done: right-click a move in Computer, Over the board, Online or a replayed game to copy the
+  position after it or analyse from there; Puzzles step with ↑ ↓ too.
 
-### Keyboard coverage (7.5)
+### Keyboard coverage (8.5)
 
-- Puzzles: Hint, Solution and Analyse are buttons only.
-- Analysis: the review's next inaccuracy, mistake or blunder is click-only; no keys for move
-  glyphs.
-- No key goes to a page (⌘1…⌘9).
-- Computer and Over the board: no key to resign, start a new game or switch sides; the editor
-  has no keys for its tools.
+- Computer and Over the board: no key to switch sides; the editor has no keys for its tools.
+- Analysis: no keys for move glyphs.
 - Done: M turns game sounds off and on; Flip Board, Zen Mode and Game Sounds are in the View
-  menu.
+  menu; ⌘1…⌘9 open the sidebar's pages; H, S and A on Puzzles; N and ⇧N step through the
+  review's inaccuracies, mistakes and blunders.
 
-### Undo and recovery (8)
+### Undo and recovery (9)
 
-- A takeback against the computer or over the board cannot be redone.
 - Online: Offer draw goes at once, with no second click as on Lichess.
-- Clearing the notifications cannot be undone; deleting games from a database asks first but
-  has no Undo, unlike History.
+- Deleting games from a database asks first but has no Undo, unlike History.
+- Done: a takeback against the computer or over the board is redone with ⇧⌘Z or Redo; Clear
+  all notifications asks first.
 
-### Remembering where you were (7)
+### Remembering where you were (8.5)
 
-- Every start opens Home, not the page you left.
-- History's source and filter, the database's search filters and Settings' category are
-  forgotten on restart.
+- The database's search filters and Settings' category are forgotten on restart.
+- Done: a start opens the page you left (Settings and Home aside); Your games keeps its source
+  and filter.
 
-### Discoverability (8)
+### Discoverability (9)
 
-- No Go or Help menu; Quick Pick has no zoom, full-screen or check-for-updates commands, and no
-  board or piece theme choices.
-- Icon-only buttons on Database, History and Settings say what they do to a screen reader but
-  have no tooltip.
-- Done: the bell's tooltip names its key (⇧⌘N).
+- Quick Pick has no check-for-updates command and no board or piece theme choices.
+- Done: Go and Help menus; Quick Pick zooms, goes full screen, opens the notifications, turns
+  sounds off and marks notifications read; the bell and the icon-only buttons on Database,
+  History and Settings have tooltips.
 
 ### Feedback and status (8.5)
 
 - Some copies say so in the page rather than as a notice (History's clock summary).
 - Done: a database's failed load offers Try again, and finding no games offers Clear filters
-  (or says the database is empty).
+  (or says the database is empty); Online copies a finished game's PGN and Puzzles the FEN
+  shown, each with a notice.
 
-### Accessibility and comfort (7.5)
+### Accessibility and comfort (9.5)
 
-- No high-contrast theme.
-- Reduced motion follows the system only; there is no setting of its own.
-- Home's icon buttons have no labels.
+- Done: a High contrast theme, whose text meets WCAG AAA (7:1) in light and dark; Settings ›
+  Appearance › Reduce motion stills pieces and panels whatever the system says.
 
 ### Managing games and data (7.5)
 
@@ -114,4 +109,5 @@ Largest gain first in each row.
 
 | Pull request | Rows it raises |
 | --- | --- |
-| Game sounds key, board items in the View menu, the bell's key, a database's empty and failed states | Keyboard coverage, Discoverability, Feedback and status |
+| #953: game sounds key, View, Go and Help menus, ⌘1…⌘9, Puzzles and review keys, redo, the page left, Online's Copy PGN, tooltips, a database's empty and failed states | Keyboard coverage, Moves and navigation, Undo and recovery, Remembering where you were, Discoverability, Feedback and status |
+| History's tab kept, Quick Pick's window commands, High contrast, Reduce motion, Puzzles' Copy FEN, the move list's menu | Remembering where you were, Discoverability, Accessibility and comfort, Moves and navigation, Feedback and status |
