@@ -569,6 +569,31 @@ fn updates_links_to_the_website_source_and_issues_and_names_the_lichess_server(
     assert_eq!(settings.script.count::<calls::LichessServer>(), 1);
 }
 
+#[gpui_kit::test]
+fn about_opens_the_privacy_policy_in_kchess(cx: &mut gpui_kit::TestAppContext) {
+    static OPENED: AtomicUsize = AtomicUsize::new(0);
+    let mut settings = open(cx);
+    settings.show(Section::Updates);
+    assert!(!settings.shows("about-privacy"));
+    settings.app.with_window(|_, cx| {
+        cx.set_global(crate::host::Host {
+            open_privacy: Some(|_, _| {
+                OPENED.fetch_add(1, Ordering::SeqCst);
+            }),
+            ..Default::default()
+        })
+    });
+    settings.show(Section::Updates);
+    let (name, role) = settings.drawn(|window, _| {
+        let link = window.find("about-privacy");
+        (link.label().map(str::to_string), link.role())
+    });
+    assert_eq!(name.as_deref(), Some("Privacy"));
+    assert_eq!(role, Some(gpui_kit::Role::Link));
+    settings.click("about-privacy");
+    assert_eq!(OPENED.load(Ordering::SeqCst), 1);
+}
+
 /// Without the app's updater (`host::Updater`), Updates shows About and the switch for what an
 /// update brought, and none of the updater's own.
 #[gpui_kit::test]

@@ -26,7 +26,7 @@ impl SettingsPage {
         palette: &Palette,
     ) -> Div {
         let updater = crate::host::updater(cx);
-        let about = self.about_row(palette);
+        let about = self.about_row(crate::host::privacy_policy(cx), palette);
         let status = match updater {
             Some(updater) => (updater.card)(about, settings, palette, cx),
             None => widgets::card(palette).gap(space::M).child(about),
@@ -49,13 +49,22 @@ impl SettingsPage {
 
     /// The links About gives: the website, the source, reporting a problem, and the Lichess
     /// server running now.
-    fn about_row(&self, palette: &Palette) -> Div {
+    fn about_row(
+        &self,
+        open_privacy: Option<fn(&mut Window, &mut App)>,
+        palette: &Palette,
+    ) -> Div {
         h_flex()
             .gap(space::L)
             .flex_wrap()
             .pt(space::M)
             .border_t_1()
             .border_color(palette.border)
+            .children(open_privacy.map(|open| {
+                link("about-privacy", "Privacy", palette)
+                    .on_click(move |_, window, cx| open(window, cx))
+                    .test_support()
+            }))
             .child(external_link(
                 "about-website",
                 "Website",
