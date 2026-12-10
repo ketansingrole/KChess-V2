@@ -76,7 +76,7 @@ simd-adler32 = { version = "0.3" }
 smallvec = { version = "1", default-features = false, features = ["const_new", "union"] }
 stable_deref_trait = { version = "1", default-features = false, features = ["alloc"] }
 syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
-tinystr = { version = "0.8", default-features = false, features = ["alloc", "zerovec"] }
+tinystr = { version = "0.8", features = ["zerovec"] }
 tokio = { version = "1", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "test-util"] }
 uuid = { version = "1", features = ["serde", "v4"] }
 writeable = { version = "0.6", default-features = false, features = ["alloc", "either"] }

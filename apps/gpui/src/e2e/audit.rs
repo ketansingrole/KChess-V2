@@ -67,14 +67,16 @@ struct Findings {
 
 fn every_page_at(app: &mut Harness, sizes: &[(f32, f32)]) -> Findings {
     let mut findings = Findings::default();
-    let pages: Vec<(Page, &'static str)> =
-        Page::all().map(|page| (page, page.info().label)).collect();
+    let pages: Vec<(Page, gpui_kit::SharedString)> = Page::all()
+        .map(|page| (page, page.info().label.text()))
+        .collect();
     for &(width, height) in sizes {
         app.cx
             .simulate_window_resize(app.window, size(px(width), px(height)));
         let (across, zoom) =
             app.with_window(|window, _| (window.viewport_size().width.as_f32(), window.zoom()));
-        for &(page, label) in &pages {
+        for (page, label) in &pages {
+            let page = *page;
             app.with_window(|window, cx| crate::shell::open(page, window, cx));
             app.settle();
             let controls = app.with_window(|window, _| in_front(window.elements()));
@@ -172,6 +174,56 @@ fn every_page_lays_out_its_controls_at_the_largest_interface_sizes(
             "the page keeps the smallest window's room at {largest}%: {viewport:?}"
         );
         assert_no_findings(&findings);
+    }
+}
+
+#[gpui_kit::test]
+fn the_translated_pages_hold_their_place_when_their_words_grow(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui::text::{Language, use_language_on_this_thread};
+    use_language_on_this_thread(Some(Language::Pseudo));
+    let mut app = Harness::start(cx);
+    let home = Page::Dashboard.info().label.text();
+    assert!(home.starts_with('[') && home.ends_with(']'), "{home}");
+    let mut findings = Findings::default();
+    for &(width, height) in &SIZES {
+        app.cx
+            .simulate_window_resize(app.window, size(px(width), px(height)));
+        app.with_window(|window, cx| crate::shell::open(Page::Dashboard, window, cx));
+        app.settle();
+        let across = app.with_window(|window, _| window.viewport_size().width.as_f32());
+        let elements = app.with_window(|window, _| in_front(window.elements()));
+        let place = format!("{home} at {width}×{height}");
+        assert!(
+            elements
+                .iter()
+                .filter_map(ElementSnapshot::label)
+                .any(|label| label.starts_with('[')),
+            "{place}: no name in the pseudo-locale"
+        );
+        check(&place, across, &elements, &mut findings);
+        named_inside(&place, across, &elements, &mut findings);
+    }
+    let every_page = every_page_at(&mut app, &SIZES[..1]);
+    findings.problems.extend(every_page.problems);
+    findings.small.extend(every_page.small);
+    use_language_on_this_thread(None);
+    assert_no_findings(&findings);
+}
+
+fn named_inside(page: &str, width: f32, elements: &[ElementSnapshot], findings: &mut Findings) {
+    for element in elements {
+        let named = element.label().is_some_and(|label| !label.is_empty());
+        let bounds = element.bounds();
+        if element.visible()
+            && named
+            && element.role().is_some()
+            && (f32::from(bounds.left()) < -0.5 || f32::from(bounds.right()) > width + 0.5)
+        {
+            findings.problems.push(format!(
+                "{page}: {} runs past the window ({bounds:?})",
+                describe(element)
+            ));
+        }
     }
 }
 
@@ -304,7 +356,7 @@ fn every_page_reads_its_headings_and_text_to_a_screen_reader(cx: &mut gpui_kit::
     let mut missing = Vec::new();
     let mut sections = 0;
     for page in Page::all().filter(|page| *page != Page::Settings) {
-        let label = page.info().label;
+        let label = page.info().label.text();
         app.with_window(|window, cx| crate::shell::open(page, window, cx));
         app.settle();
         let nodes = spoken_tree(&mut app);
@@ -314,9 +366,9 @@ fn every_page_reads_its_headings_and_text_to_a_screen_reader(cx: &mut gpui_kit::
                 .filter(move |(role, _, _, at)| role == "Heading" && *at == Some(level))
         };
         let names_page = |name: &String| {
-            name == label
+            *name == *label
                 || name
-                    .strip_prefix(label)
+                    .strip_prefix(&*label)
                     .is_some_and(|tab| tab.starts_with(" › "))
         };
         if !headings(1).any(|(_, name, _, _)| names_page(name)) {

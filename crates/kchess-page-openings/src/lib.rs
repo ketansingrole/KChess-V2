@@ -489,8 +489,8 @@ impl PageAction for Action {
 impl PageView for OpeningsPage {
     const INFO: PageInfo = PageInfo {
         page: Page::Openings,
-        label: "Openings",
-        short: "Openings",
+        label: kchess_ui::text::PAGE_OPENINGS,
+        short: kchess_ui::text::PAGE_OPENINGS,
         icon: "book-database",
         group: Some(NavGroup::Train),
         keywords: "eco gambit defense variation explorer repertoire",

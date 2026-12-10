@@ -13,6 +13,7 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::space;
+use kchess_ui::text::{self, Message};
 use std::time::Duration;
 
 use crate::assets::icon;
@@ -388,7 +389,7 @@ fn drop_zone(palette: &Palette) -> impl IntoElement {
                     div()
                         .text_size(font::TITLE)
                         .font_weight(FontWeight::MEDIUM)
-                        .child("Open"),
+                        .child(text::DROP_TO_OPEN),
                 ),
         )
         .invisible()
@@ -405,7 +406,7 @@ pub(crate) struct Whereabouts {
 
 impl Whereabouts {
     pub(crate) fn title(&self) -> String {
-        let label = self.page.info().label;
+        let label = self.page.info().label.text();
         match &self.location {
             Some(location) => format!("{label} › {location}"),
             None => label.to_string(),
@@ -801,7 +802,7 @@ impl Workspace {
         let whereabouts = &self.whereabouts;
         let arrow = |id: &'static str,
                      glyph: &'static str,
-                     label: &'static str,
+                     label: Message,
                      action: &dyn Action,
                      enabled: bool,
                      direction: crate::swipe::Direction,
@@ -827,7 +828,7 @@ impl Workspace {
             .child(arrow(
                 "go-back",
                 "chevron-left",
-                "Back",
+                text::GO_BACK,
                 &crate::menu::GoBack,
                 whereabouts.back,
                 -1,
@@ -836,7 +837,7 @@ impl Workspace {
             .child(arrow(
                 "go-forward",
                 "chevron-right",
-                "Forward",
+                text::GO_FORWARD,
                 &crate::menu::GoForward,
                 whereabouts.forward,
                 1,
@@ -1033,13 +1034,11 @@ impl Workspace {
                         .text_size(font::LARGE)
                         .text_color(cx.theme().muted_foreground)
                         .tooltip(|window, cx| {
-                            gpui_kit::component::tooltip::Tooltip::new(
-                                "Local play, analysis and downloaded content are available",
-                            )
-                            .build(window, cx)
+                            gpui_kit::component::tooltip::Tooltip::new(text::OFFLINE_DETAIL.text())
+                                .build(window, cx)
                         })
                         .child(icon("wifi-off").size(icon_size::MEDIUM))
-                        .child("Offline"),
+                        .child(text::OFFLINE),
                 )
             })
             .children(crate::updates::view::title_bar_button(cx))

@@ -1092,8 +1092,8 @@ impl kchess_ui_nav::page::PageAction for Action {
 impl PageView for HistoryPage {
     const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
         page: Page::History,
-        label: "Your games",
-        short: "Your games",
+        label: kchess_ui::text::PAGE_HISTORY,
+        short: kchess_ui::text::PAGE_HISTORY,
         icon: "history",
         group: Some(kchess_ui_nav::page::NavGroup::Review),
         keywords: "game history past games archive",

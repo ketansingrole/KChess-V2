@@ -44,7 +44,7 @@ reviews hold are cited from the published texts as their reviewers know them.
 | Writing | 7 | 9 | 9.5 |
 | Perceived performance | 8 | 9 | 9.5 |
 | Privacy and trust | 7.5 | 9 | 9.5 |
-| Localization | 2 | 4 | 9.5 |
+| Localization | 2 | 5.5 | 9.5 |
 
 ## What holds it up
 
@@ -206,25 +206,36 @@ profile (ADR 0082). What remains:
 - Delete all data erases the profile when KChess quits: erase it before quitting, so a crash in
   between cannot leave it.
 
-### Localization (4)
+### Localization (5.5)
 
-Dates, times, numbers and plural forms now follow the system's region, through ICU4X's CLDR
+Dates, times, numbers and plural forms follow the system's region, through ICU4X's CLDR
 formatters (ADR 0084): the region is read on macOS (with its 24-hour switch), Windows (with its
 short time) and Linux (`LC_ALL`, `LC_TIME`, `LANG`); the 58 fixed `strftime` pattern strings, Database's
 and Insights' own month and weekday names, and the "," grouping in counts, percentages and sizes
 go through one module (`kchess_ui::locale`), and a boundary test refuses a new fixed pattern.
+
+The words now have a catalog (ADR 0087): one Fluent file, `crates/kchess-ui/src/text/en-GB.ftl`,
+compiled in, read through typed lookups (`kchess_ui::text`) whose counts take CLDR's plural forms
+and whose numbers take the region's grouping and decimal mark. A test fails when the code names a
+message the catalog lacks, or gives it other arguments. The shared widgets, the shell's top bar,
+sidebar and activity, every page's name and all of Home read from it; the five nouns that added
+"s" by hand and the `{:.1}` numbers outside the shared helpers are gone. A lint (`literal_text`,
+`cargo xtask lints`) refuses new literal words in those files. A pseudo-locale (accented, 40 per
+cent longer, bracketed; `KCHESS_PSEUDO_LOCALE=1` in development builds) runs the layout audit over
+Home at three sizes and every page at the smallest, and nothing is cut off or overlaps.
 What remains:
 
-- No string catalog: about 4,000 user-visible strings and 1,100 formatted ones in the app,
-  and 1,000 or more messages composed in the core. Estimated 30–45 engineer-days to externalize.
-  Plurals keep English's two forms, chosen by `icu_plurals`, until the catalog brings the others.
-- The formats are English's in the system's region (`en-DE` for `de-DE`), so month and weekday
-  names stay English until real locales arrive; numbers written with `{:.1}` outside the shared
-  helpers still use ".", and about five nouns still add "s" by hand.
-- 167 physical edges and no logical ones, though GPUI Kit offers both.
-- The stages left: a Fluent catalog with a pseudo-locale run of the layout audit (stage 2); every
-  page through it (stage 3); logical edges and a right-to-left audit (stage 4); two real locales
-  (stage 5).
+- Most words are still literals: 147 messages are in the catalog, of about 4,000 user-visible
+  strings and 1,100 formatted ones in the app, and 1,000 or more messages composed in the core,
+  which reach the app as text. Estimated 25–40 engineer-days to move the rest, page by page, with
+  the lint's list growing behind each.
+- English is the only language, and the formats are English's in the system's region (`en-DE`
+  for `de-DE`), so month and weekday names stay English until real locales arrive. Quick Pick's
+  search keywords stay English by design.
+- 167 physical edges and no logical ones, though GPUI Kit offers both; Fluent's isolation marks
+  are off until the right-to-left audit.
+- The stages left: every page through the catalog (stage 3); logical edges and a right-to-left
+  audit (stage 4); two real locales (stage 5).
 
 ## Progress
 
@@ -232,4 +243,5 @@ What remains:
 | --- | --- |
 | #967 | Consistency (one spacing scale, with a lint) |
 | #975 | Accessibility, Motion, Platform, Input, Navigation, Feedback, Errors, Onboarding, Writing |
-| This pull request | Layout, Perceived performance, Privacy, Localization (the system's formats) |
+| #985 | Layout, Perceived performance, Privacy, Localization (the system's formats) |
+| This pull request | Localization (a Fluent catalog, its first slice and a pseudo-locale audit) |

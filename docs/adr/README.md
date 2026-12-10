@@ -92,3 +92,4 @@ the old one's status `Superseded by NNNN`.
 | [0082](0082-privacy-permissions-policy-and-deleting-data.md) | Lichess permissions are asked when a feature needs them, the privacy policy is made from the core's sources, and Delete all data removes the profile and its keychain key |
 | [0083](0083-launch-window-before-the-core.md) | The window opens before the core, files are written off the main thread, and long lists draw only what shows |
 | [0084](0084-system-locale-formats-through-icu4x.md) | Dates, times, numbers and plural forms follow the system's region, through ICU4X |
+| [0087](0087-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |

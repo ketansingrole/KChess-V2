@@ -1051,8 +1051,8 @@ impl kchess_ui_nav::page::PageAction for Action {
 impl PageView for TournamentsPage {
     const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
         page: kchess_ui_nav::page::Page::Tournaments,
-        label: "Tournaments",
-        short: "Tournaments",
+        label: kchess_ui::text::PAGE_TOURNAMENTS,
+        short: kchess_ui::text::PAGE_TOURNAMENTS,
         icon: "trophy",
         group: Some(kchess_ui_nav::page::NavGroup::Lichess),
         keywords: "",

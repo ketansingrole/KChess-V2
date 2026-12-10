@@ -57,6 +57,7 @@ mod buttons;
 mod drawn_through;
 mod dropped_failure;
 mod icon_per_label;
+mod literal_text;
 mod motion;
 mod render;
 mod unguarded_answer;
@@ -422,7 +423,15 @@ pub fn check(repo: &Path) -> Result {
     let mut parsed = Vec::new();
     for (path, text) in files.iter().filter(|(path, _)| !is_test_file(path)) {
         let file = syn::parse_file(text).map_err(|cause| format!("{path}: {cause}"))?;
-        let (findings, buttons) = read(&file, text);
+        let (mut findings, buttons) = read(&file, text);
+        if literal_text::migrated(path) {
+            let lines: Vec<&str> = text.lines().collect();
+            findings.extend(
+                literal_text::found(&file)
+                    .into_iter()
+                    .filter(|finding| !allowed(&lines, finding.line, finding.lint)),
+            );
+        }
         labelled.extend(buttons.into_iter().map(|button| (path.clone(), button)));
         found.extend(findings.into_iter().map(|finding| {
             format!(

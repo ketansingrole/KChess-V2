@@ -6,6 +6,7 @@ use crate::prefs::ViewPreference;
 use crate::theme::font;
 use crate::theme::icon_size;
 use kchess_ui::space;
+use kchess_ui::text::{self, Message};
 
 /// A row of the sidebar's navigation: 32px tall, an 18px icon 8px from its label.
 pub(super) fn nav_item(label: impl Into<SharedString>, glyph: Icon) -> SidebarMenuItem {
@@ -43,11 +44,7 @@ pub(crate) fn nav_groups() -> Vec<(NavGroup, Vec<Page>)> {
 #[derive(Clone)]
 pub(super) enum NavBlock {
     /// A group: its heading, its rows, and which of its rows carries the Lichess game's mark.
-    Menu(
-        Option<&'static str>,
-        Box<SidebarMenu>,
-        Option<(usize, GameMark)>,
-    ),
+    Menu(Option<Message>, Box<SidebarMenu>, Option<(usize, GameMark)>),
     Group(&'static str, Box<SidebarMenu>),
 }
 
@@ -220,8 +217,8 @@ impl Workspace {
                                     .when(current == page, |item| current_mark(item, marker))
                                     .when_some(marked, |item, mark| {
                                         item.accessibility_label(match mark {
-                                            GameMark::Turn => format!("{label}, your move"),
-                                            GameMark::Live => format!("{label}, game in progress"),
+                                            GameMark::Turn => text::page_your_move(label),
+                                            GameMark::Live => text::page_game_in_progress(label),
                                         })
                                         .suffix(move |_, cx| game_dot(mark, cx))
                                     })
@@ -371,21 +368,27 @@ impl Workspace {
 
     /// The account menu with Settings beside it on the right; on the rail, Settings above it.
     fn footer_row(&self, open: bool, in_settings: bool, cx: &mut Context<Self>) -> AnyElement {
-        let settings = footer_button("settings", icon("settings-2"), "Settings".into(), false, cx)
-            .tooltip_with_action("Settings", &crate::menu::OpenSettings, None)
-            // Open while Settings is, and a second press closes it.
-            .when(in_settings, |button| {
-                button.custom(open_sidebar(cx)).selected(true).toggled(true)
-            })
-            .when(open, |button| button.w(px(32.)).flex_none())
-            .on_click(cx.listener(move |this, _, window, cx| {
-                let page = if in_settings {
-                    this.back
-                } else {
-                    Page::Settings
-                };
-                this.choose(page, window, cx)
-            }));
+        let settings = footer_button(
+            "settings",
+            icon("settings-2"),
+            text::SETTINGS.text(),
+            false,
+            cx,
+        )
+        .tooltip_with_action(text::SETTINGS, &crate::menu::OpenSettings, None)
+        // Open while Settings is, and a second press closes it.
+        .when(in_settings, |button| {
+            button.custom(open_sidebar(cx)).selected(true).toggled(true)
+        })
+        .when(open, |button| button.w(px(32.)).flex_none())
+        .on_click(cx.listener(move |this, _, window, cx| {
+            let page = if in_settings {
+                this.back
+            } else {
+                Page::Settings
+            };
+            this.choose(page, window, cx)
+        }));
         if open {
             h_flex()
                 .gap(space::XS)
@@ -432,9 +435,9 @@ impl Workspace {
     /// interface size, so its offset does too), else at the window's edge.
     pub(super) fn render_sidebar_toggle(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let label = if self.shown() {
-            "Hide sidebar"
+            text::HIDE_SIDEBAR
         } else {
-            "Show sidebar"
+            text::SHOW_SIDEBAR
         };
         let name = cx.global::<Palette>().highlighted;
         h_flex()
@@ -463,7 +466,7 @@ impl Workspace {
                         .text_sm()
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(name)
-                        .child("KChess"),
+                        .child(crate::profile::APP_NAME),
                 )
             })
     }
@@ -585,7 +588,7 @@ fn footer_button(
 /// its id.
 #[cfg(debug_assertions)]
 fn dev_build_badge(open: bool, cx: &App) -> Option<AnyElement> {
-    const LABEL: &str = "Development build";
+    const LABEL: Message = text::DEVELOPMENT_BUILD;
     let warning = cx.global::<Palette>().warning;
     Some(
         h_flex()
@@ -596,7 +599,7 @@ fn dev_build_badge(open: bool, cx: &App) -> Option<AnyElement> {
             .text_sm()
             .when(!open, |badge| {
                 badge.justify_center().tooltip(|window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(LABEL).build(window, cx)
+                    gpui_kit::component::tooltip::Tooltip::new(LABEL.text()).build(window, cx)
                 })
             })
             .child(

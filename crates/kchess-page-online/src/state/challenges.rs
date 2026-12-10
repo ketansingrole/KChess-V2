@@ -281,10 +281,7 @@ pub(crate) fn describe_control(control: &ChallengeTimeControl) -> String {
         ),
         ChallengeTimeControl::Correspondence { days } => {
             let days = days.as_f64().unwrap_or_default();
-            format!(
-                "{days} {} per move",
-                if days == 1. { "day" } else { "days" }
-            )
+            kchess_ui::text::days_per_move(days.max(0.).round() as u64)
         }
         ChallengeTimeControl::Unlimited => "∞".into(),
     }

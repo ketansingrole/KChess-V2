@@ -59,12 +59,11 @@ pub(super) fn leads_to(path: &str, line: &str) -> bool {
 pub(super) fn due_in(due: f64, now: f64) -> String {
     let minutes = ((due - now) / 60_000.).ceil().max(1.);
     if minutes < 60. {
-        format!("in {minutes} min")
+        kchess_ui::text::due_in_minutes(minutes as u64)
     } else if minutes < 24. * 60. {
-        format!("in {} h", (minutes / 60.).round())
+        kchess_ui::text::due_in_hours((minutes / 60.).round() as u64)
     } else {
-        let days = (minutes / (24. * 60.)).round();
-        format!("in {days} day{}", if days == 1. { "" } else { "s" })
+        kchess_ui::text::due_in_days((minutes / (24. * 60.)).round() as u64)
     }
 }
 

@@ -746,7 +746,7 @@ fn search_status(threat: bool, update: Option<&AnalysisUpdate>, infinite: bool) 
     );
     let nps = update.nps.unwrap_or_default();
     let speed = if nps >= 1e6 {
-        format!(" · {:.1}M nodes/s", nps / 1e6)
+        format!(" · {}M nodes/s", kchess_ui::locale::decimal(nps / 1e6, 1))
     } else if nps > 0. {
         format!(" · {}k nodes/s", (nps / 1000.).round())
     } else {

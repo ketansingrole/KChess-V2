@@ -116,8 +116,8 @@ fn study_info(action: StudyAction, cloud: bool) -> ActionInfo {
 impl PageView for AnalysisPage {
     const INFO: PageInfo = PageInfo {
         page: Page::Analysis,
-        label: "Analysis board",
-        short: "Analysis board",
+        label: kchess_ui::text::PAGE_ANALYSIS,
+        short: kchess_ui::text::PAGE_ANALYSIS,
         icon: "microscope",
         group: Some(NavGroup::Review),
         keywords: "engine evaluate position fen pgn",

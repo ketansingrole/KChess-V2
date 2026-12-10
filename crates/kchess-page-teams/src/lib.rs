@@ -461,8 +461,8 @@ impl Render for TeamsPage {
 impl PageView for TeamsPage {
     const INFO: PageInfo = PageInfo {
         page: Page::Teams,
-        label: "Teams",
-        short: "Teams",
+        label: kchess_ui::text::PAGE_TEAMS,
+        short: kchess_ui::text::PAGE_TEAMS,
         icon: "people-team",
         group: Some(NavGroup::Lichess),
         keywords: "team club members join",

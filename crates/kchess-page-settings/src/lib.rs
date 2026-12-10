@@ -1245,8 +1245,8 @@ impl Render for SettingsPage {
 impl PageView for SettingsPage {
     const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
         page: kchess_ui_nav::page::Page::Settings,
-        label: "Settings",
-        short: "Settings",
+        label: kchess_ui::text::PAGE_SETTINGS,
+        short: kchess_ui::text::PAGE_SETTINGS,
         icon: "settings-2",
         group: None,
         keywords: "preferences options",

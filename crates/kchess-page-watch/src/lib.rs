@@ -275,8 +275,8 @@ impl Steps for WatchPage {
 impl PageView for WatchPage {
     const INFO: PageInfo = PageInfo {
         page: Page::Watch,
-        label: "Watch",
-        short: "Watch",
+        label: kchess_ui::text::PAGE_WATCH,
+        short: kchess_ui::text::PAGE_WATCH,
         icon: "tv",
         group: Some(NavGroup::Lichess),
         keywords: "tv broadcast",

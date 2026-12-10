@@ -125,7 +125,7 @@ pub fn format(id: &str, args: Option<&FluentArgs>) -> String {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Message(&'static str);
 
 impl Message {
@@ -153,6 +153,12 @@ impl std::fmt::Display for Message {
 impl From<Message> for SharedString {
     fn from(message: Message) -> Self {
         message.text()
+    }
+}
+
+impl From<Message> for String {
+    fn from(message: Message) -> Self {
+        message.text().to_string()
     }
 }
 

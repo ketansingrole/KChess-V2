@@ -612,8 +612,8 @@ mod tests {
         assert_eq!(checked(&menus_changed, "View", "Game Sounds"), Some(false));
         assert_eq!(checked(&menus_changed, "View", "Zen Mode"), Some(true));
         assert_eq!(disabled(&menus_changed, "Go", "Back"), Some(false));
-        let puzzles = crate::pages::Page::Puzzles.info().label;
-        assert_eq!(checked(&menus_changed, "Go", puzzles), Some(true));
+        let puzzles = crate::pages::Page::Puzzles.info().label.text();
+        assert_eq!(checked(&menus_changed, "Go", &puzzles), Some(true));
     }
 
     #[test]

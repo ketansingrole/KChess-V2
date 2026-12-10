@@ -124,8 +124,13 @@ pub fn text_button(id: impl Into<ElementId>) -> Button {
 
 /// `button` reading `label` with `glyph` after it (Next →, Show all →), named as it reads: a
 /// kit button's own icon goes before its label, and text drawn as a child names nothing.
-pub fn trailing_icon(button: Button, label: &'static str, glyph: &'static str) -> Button {
-    button.accessibility_label(label).child(
+pub fn trailing_icon(
+    button: Button,
+    label: impl Into<SharedString>,
+    glyph: &'static str,
+) -> Button {
+    let label = label.into();
+    button.accessibility_label(label.clone()).child(
         h_flex()
             .gap(space::S_NUDGE)
             .child(label)
@@ -138,7 +143,7 @@ pub fn try_again(id: impl Into<ElementId>) -> Button {
     Button::new(id)
         .primary()
         .icon(icon("rotate-cw"))
-        .label("Try again")
+        .label(text::TRY_AGAIN)
 }
 
 /// A load that failed inside a card: what went wrong, in `color`, and a small Try again.
@@ -157,7 +162,7 @@ pub fn retry_line(
         .child(
             text_button(id)
                 .icon(icon("rotate-cw"))
-                .label("Try again")
+                .label(text::TRY_AGAIN)
                 .on_click(retry),
         )
 }
@@ -500,7 +505,7 @@ pub fn chat_log(
         .gap(space::XS)
         .text_size(font::BODY)
         .when(rows.is_empty(), |log| {
-            log.child(hint("No messages", palette))
+            log.child(hint(text::NO_MESSAGES, palette))
         })
         .children(rows.into_iter().map(|row| {
             h_flex()

@@ -43,17 +43,13 @@ fn headline(report: &InsightsReport, palette: &Palette) -> Div {
     };
     let accuracy = report.accuracy.as_ref().map(|accuracy| {
         let games = accuracy.games as f64;
-        let mut sub = format!(
-            "{} reviewed {}",
-            widgets::format_count(games),
-            if games == 1. { "game" } else { "games" }
-        );
+        let mut sub = kchess_ui::text::reviewed_games_count(games.max(0.) as u64);
         if let Some(acpl) = accuracy.acpl {
             sub.push_str(&format!(" · ACPL {}", acpl.round()));
         }
-        let average = accuracy
-            .average
-            .map_or("–".into(), |average| format!("{average:.1}%"));
+        let average = accuracy.average.map_or("–".into(), |average| {
+            format!("{}%", kchess_ui::locale::decimal(average, 1))
+        });
         (average, sub)
     });
     widgets::card(palette).child(

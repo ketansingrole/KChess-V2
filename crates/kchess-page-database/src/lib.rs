@@ -426,8 +426,8 @@ impl PageAction for Action {
 impl PageView for DatabasePage {
     const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
         page: Page::Database,
-        label: "Game database",
-        short: "Database",
+        label: kchess_ui::text::PAGE_DATABASE,
+        short: kchess_ui::text::PAGE_DATABASE_SHORT,
         icon: "database",
         group: Some(kchess_ui_nav::page::NavGroup::Review),
         keywords: "games search pgn import masters chessbase",

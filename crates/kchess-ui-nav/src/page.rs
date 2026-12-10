@@ -15,6 +15,8 @@ use std::sync::OnceLock;
 use gpui_kit::component::input::InputState;
 use gpui_kit::*;
 
+use kchess_ui::text::{self, Message};
+
 use crate::swipe::Direction;
 
 /// A page, in the sidebar's order (the registry is indexed by it).
@@ -54,13 +56,13 @@ pub enum NavGroup {
 
 impl NavGroup {
     /// The heading over the group in the open sidebar; Home stands alone.
-    pub fn heading(self) -> Option<&'static str> {
+    pub fn heading(self) -> Option<Message> {
         match self {
             NavGroup::Home => None,
-            NavGroup::Play => Some("Play"),
-            NavGroup::Train => Some("Train"),
-            NavGroup::Review => Some("Review"),
-            NavGroup::Lichess => Some("Lichess"),
+            NavGroup::Play => Some(text::NAV_PLAY),
+            NavGroup::Train => Some(text::NAV_TRAIN),
+            NavGroup::Review => Some(text::NAV_REVIEW),
+            NavGroup::Lichess => Some(text::NAV_LICHESS),
         }
     }
 }
@@ -69,10 +71,10 @@ impl NavGroup {
 pub struct PageInfo {
     pub page: Page,
     /// Its full name: the window's title, the rail's tooltip, Quick Pick and screen readers.
-    pub label: &'static str,
+    pub label: Message,
     /// Its name under its group's heading, where the heading already says the rest ("Computer"
     /// under Play).
-    pub short: &'static str,
+    pub short: Message,
     pub icon: &'static str,
     /// Its group in the sidebar; Settings, opened from the sidebar's footer, has none.
     pub group: Option<NavGroup>,
@@ -157,8 +159,13 @@ impl ActionInfo {
 
     /// Every board's Flip board (`id`, kept in Quick Pick's recent entries), which F runs.
     pub fn flip(id: &'static str) -> ActionInfo {
-        ActionInfo::new(id, "Flip board", "arrow-up-down", "turn rotate orientation")
-            .role(ActionRole::Flip)
+        ActionInfo::new(
+            id,
+            text::FLIP_BOARD,
+            "arrow-up-down",
+            "turn rotate orientation",
+        )
+        .role(ActionRole::Flip)
     }
 
     pub fn role(mut self, role: ActionRole) -> ActionInfo {

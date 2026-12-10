@@ -10,6 +10,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::icon;
+use crate::text;
 use crate::theme::{Palette, radii, tint};
 
 /// A player line's height, above and below a board (`kchess_ui_board::widgets::player_line`): here,

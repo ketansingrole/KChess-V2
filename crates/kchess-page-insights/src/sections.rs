@@ -1,6 +1,6 @@
 use super::*;
 use crate::draw::figure;
-use crate::figures::{Rows, blunder_rate, record, seconds};
+use crate::figures::{Rows, blunder_rate, record, seconds, spare_line};
 use kchess_ui::space;
 use kchess_ui::theme::font;
 
@@ -23,11 +23,8 @@ pub(crate) fn time_use(
         let short = blunder_rate(&blunders.short);
         let spare = blunder_rate(&blunders.spare);
         let (value, sub) = match (short, spare) {
-            (Some(short), spare) => (
-                format!("{short:.1}"),
-                spare.map(|spare| format!("{spare:.1} with time to spare")),
-            ),
-            (None, Some(spare)) => ("–".into(), Some(format!("{spare:.1} with time to spare"))),
+            (Some(short), spare) => (kchess_ui::locale::decimal(short, 1), spare.map(spare_line)),
+            (None, Some(spare)) => ("–".into(), Some(spare_line(spare))),
             (None, None) => return None,
         };
         Some(figure(

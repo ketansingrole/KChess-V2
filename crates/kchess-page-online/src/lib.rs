@@ -90,9 +90,8 @@ pub(crate) fn summary(form: &crate::state::Form, variant_label: Option<&str>) ->
     };
     if form.correspondence {
         format!(
-            "{variant}{} {} per move · {mode}",
-            form.days,
-            if form.days == 1. { "day" } else { "days" }
+            "{variant}{} · {mode}",
+            kchess_ui::text::days_per_move(form.days.max(0.).round() as u64)
         )
     } else {
         format!(
@@ -591,7 +590,7 @@ impl OnlinePage {
                         .map(|days| {
                             (
                                 None,
-                                format!("{days} {}", if *days == 1. { "day" } else { "days" }),
+                                kchess_ui::text::days_count(days.max(0.).round() as u64),
                             )
                         })
                         .collect(),
@@ -836,8 +835,8 @@ fn shows_game(cx: &App) -> bool {
 impl PageView for OnlinePage {
     const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
         page: Page::Online,
-        label: "Play on Lichess",
-        short: "Play online",
+        label: kchess_ui::text::PAGE_ONLINE,
+        short: kchess_ui::text::PAGE_ONLINE_SHORT,
         icon: "globe",
         group: Some(kchess_ui_nav::page::NavGroup::Lichess),
         keywords: "lichess seek pairing",
@@ -1190,7 +1189,10 @@ fn form_footer(
                 .child(div().font_weight(FontWeight::MEDIUM).child(summary_line))
                 .when(!form.correspondence, |column| {
                     column.child(widgets::caption(
-                        format!("~{estimated:.1} min estimated"),
+                        format!(
+                            "~{} min estimated",
+                            kchess_ui::locale::decimal(estimated, 1)
+                        ),
                         palette,
                     ))
                 })

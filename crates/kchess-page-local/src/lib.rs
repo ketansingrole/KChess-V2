@@ -969,8 +969,8 @@ impl kchess_ui_nav::page::PageAction for Action {
 impl PageView for LocalPage {
     const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
         page: kchess_ui_nav::page::Page::Local,
-        label: "Over the board",
-        short: "Over the board",
+        label: kchess_ui::text::PAGE_LOCAL,
+        short: kchess_ui::text::PAGE_LOCAL,
         icon: "swords",
         group: Some(kchess_ui_nav::page::NavGroup::Play),
         keywords: "otb friend two players pass and play clock",

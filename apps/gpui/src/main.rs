@@ -119,6 +119,7 @@ fn main() {
         motion::init(cx);
         kchess_ui::contrast::init(cx);
         kchess_ui::locale::follow_system();
+        kchess_ui::text::follow_environment();
         menu::init(cx);
         help::init(cx);
         notifications::init(cx);

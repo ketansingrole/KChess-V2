@@ -67,8 +67,8 @@ impl Focusable for InsightsPage {
 impl PageView for InsightsPage {
     const INFO: PageInfo = PageInfo {
         page: Page::Insights,
-        label: "Insights",
-        short: "Insights",
+        label: kchess_ui::text::PAGE_INSIGHTS,
+        short: kchess_ui::text::PAGE_INSIGHTS,
         icon: "chart-pie",
         group: Some(NavGroup::Lichess),
         keywords: "stats openings performance",

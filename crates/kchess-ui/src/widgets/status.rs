@@ -217,18 +217,19 @@ pub fn spoken_time(text: &str) -> String {
         Some([hours, minutes, seconds]) => (*hours, *minutes, *seconds),
         _ => return text.to_string(),
     };
-    let unit = |count: f64, one: &str, many: &str| {
-        format!("{count} {}", if count == 1. { one } else { many })
+    let amount = |count: f64| {
+        let digits = if count.fract() == 0. { 0 } else { 1 };
+        text::Decimal::new(count, digits)
     };
     let mut said = Vec::new();
     if hours > 0. {
-        said.push(unit(hours, "hour", "hours"));
+        said.push(text::spoken_hours(amount(hours)));
     }
     if minutes > 0. {
-        said.push(unit(minutes, "minute", "minutes"));
+        said.push(text::spoken_minutes(amount(minutes)));
     }
     if seconds > 0. || said.is_empty() {
-        said.push(unit(seconds, "second", "seconds"));
+        said.push(text::spoken_seconds(amount(seconds)));
     }
     said.join(" ")
 }
@@ -298,7 +299,7 @@ impl StatusBanner {
     /// its end: stepping back through the moves leaves the move list under the pointer where it
     /// was, where a banner's taller surface pushed it down and the next click hit another move.
     pub fn reviewing(back: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> StatusBanner {
-        StatusBanner::turn(SharedString::new_static("Earlier position")).extra(back_to_game(back))
+        StatusBanner::turn(text::EARLIER_POSITION.text()).extra(back_to_game(back))
     }
 
     /// Say the title when it appears or changes (a live status): results and
@@ -432,7 +433,7 @@ pub(crate) fn back_to_game(
     Button::new("back-to-game")
         .outline()
         .small()
-        .label("Back to game")
+        .label(text::BACK_TO_GAME)
         .on_click(on_click)
         .into_any_element()
 }

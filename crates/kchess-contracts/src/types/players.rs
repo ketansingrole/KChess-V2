@@ -70,10 +70,10 @@ impl LichessUser {
     }
 
     /// Of `perfs` (key, name), those with games, most played first.
-    pub fn played<'a>(
+    pub fn played<'a, T>(
         &self,
-        perfs: impl IntoIterator<Item = (&'a str, &'a str)>,
-    ) -> Vec<(&'a str, &'a str)> {
+        perfs: impl IntoIterator<Item = (&'a str, T)>,
+    ) -> Vec<(&'a str, T)> {
         let mut played: Vec<_> = perfs
             .into_iter()
             .filter(|(key, _)| self.games(key) > 0)

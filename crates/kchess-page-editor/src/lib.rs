@@ -650,8 +650,8 @@ impl PageAction for Action {
 impl PageView for EditorPage {
     const INFO: PageInfo = PageInfo {
         page: Page::Editor,
-        label: "Board editor",
-        short: "Board editor",
+        label: kchess_ui::text::PAGE_EDITOR,
+        short: kchess_ui::text::PAGE_EDITOR,
         icon: "pencil-ruler",
         group: Some(NavGroup::Review),
         keywords: "setup position fen",

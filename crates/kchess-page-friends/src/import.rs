@@ -312,15 +312,7 @@ impl Render for ImportDialog {
                         Button::new("import-add")
                             .primary()
                             .icon(icon("user-plus"))
-                            .label(format!(
-                                "Add {} {}",
-                                if count > 0 {
-                                    count.to_string()
-                                } else {
-                                    String::new()
-                                },
-                                if count == 1 { "player" } else { "players" }
-                            ))
+                            .label(kchess_ui::text::add_players(count))
                             .disabled(count == 0)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 let names: Vec<String> = this.selected.iter().cloned().collect();

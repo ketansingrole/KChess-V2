@@ -52,11 +52,15 @@ pub(crate) fn by_clock(time: Option<&TimeUseReport>) -> Vec<(String, (f64, f64, 
 
 pub(crate) fn seconds(value: f64) -> String {
     if value < 60. {
-        format!("{value:.1} s")
+        format!("{} s", kchess_ui::locale::decimal(value, 1))
     } else {
         let whole = value.round() as i64;
         format!("{} min {} s", whole / 60, whole % 60)
     }
+}
+
+pub(crate) fn spare_line(rate: f64) -> String {
+    format!("{} with time to spare", kchess_ui::locale::decimal(rate, 1))
 }
 
 pub(crate) fn blunder_rate(entry: &Blunders) -> Option<f64> {

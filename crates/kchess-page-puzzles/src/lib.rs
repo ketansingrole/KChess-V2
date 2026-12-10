@@ -894,8 +894,8 @@ impl kchess_ui_nav::page::PageAction for Action {
 impl PageView for PuzzlesPage {
     const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
         page: kchess_ui_nav::page::Page::Puzzles,
-        label: "Puzzles",
-        short: "Puzzles",
+        label: kchess_ui::text::PAGE_PUZZLES,
+        short: kchess_ui::text::PAGE_PUZZLES,
         icon: "puzzle",
         group: Some(kchess_ui_nav::page::NavGroup::Train),
         keywords: "",

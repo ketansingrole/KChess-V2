@@ -666,8 +666,8 @@ impl PageAction for Action {
 impl PageView for PracticePage {
     const INFO: PageInfo = PageInfo {
         page: Page::Practice,
-        label: "Practice",
-        short: "Practice",
+        label: kchess_ui::text::PAGE_PRACTICE,
+        short: kchess_ui::text::PAGE_PRACTICE,
         icon: "graduation-cap",
         group: Some(NavGroup::Train),
         keywords: "",

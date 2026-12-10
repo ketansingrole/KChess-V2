@@ -526,7 +526,9 @@ impl Harness {
             .iter()
             .enumerate()
             .find_map(|(group, (_, pages))| {
-                let row = pages.iter().position(|page| page.info().label == label)?;
+                let row = pages
+                    .iter()
+                    .position(|page| page.info().label.text() == label)?;
                 Some((group, row))
             })
             .unwrap_or_else(|| panic!("no sidebar page {label:?}"));

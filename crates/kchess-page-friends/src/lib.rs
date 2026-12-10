@@ -1134,8 +1134,8 @@ impl PageAction for Action {
 impl PageView for FriendsPage {
     const INFO: PageInfo = PageInfo {
         page: Page::Friends,
-        label: "Following",
-        short: "Following",
+        label: kchess_ui::text::PAGE_FRIENDS,
+        short: kchess_ui::text::PAGE_FRIENDS,
         icon: "users",
         group: Some(NavGroup::Lichess),
         keywords: "following players",
