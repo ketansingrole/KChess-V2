@@ -62,9 +62,6 @@ impl OnlineSession {
             st.presence.clear();
             st.epoch += 1;
             st.live = None;
-            if let Some((_, token)) = st.lobby.take() {
-                token.cancel();
-            }
             if let Some(controller) = st.controller.take() {
                 controller.token.cancel();
             }
@@ -100,7 +97,7 @@ impl OnlineSession {
             (phase_report, cancel_pending)
         };
         // The accounts the ended streams covered are watched until a new stream covers them.
-        self.sync_watchers();
+        self.sync_streams();
         if let Some((session, account, game, phase, message)) = phase_report {
             self.emit_state(session, &account, &game, Lane::Game, phase, message);
         } else {
@@ -685,10 +682,8 @@ impl OnlineSession {
     /// inbox current by itself.
     fn has_event_stream(&self, account: &str) -> bool {
         let st = self.st();
-        let lobby = st.lobby.as_ref().is_some_and(|(running, token)| {
-            running.eq_ignore_ascii_case(account) && !token.is_cancelled()
-        });
-        lobby || (st.controller.is_some() && st.current_account.eq_ignore_ascii_case(account))
+        st.serves_lobby(account)
+            || (st.controller.is_some() && st.current_account.eq_ignore_ascii_case(account))
     }
 
     /// Bring `account`'s challenges in the inbox up to date from `GET /api/challenge`; a failure

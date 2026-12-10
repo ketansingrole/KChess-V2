@@ -19,6 +19,7 @@ use kchess_core_store::store::chesscom as store;
 use kchess_core_store::store::chesscom::{Archive, MonthArchive};
 use kchess_core_store::store::games::MAX_GAMES;
 use kchess_core_store::store::{Database, StoreContext};
+use kchess_domain::chesscom::{ArchivedGame, ArchivedMonth};
 use kchess_readers::chesscom::{archive_month, month_games};
 
 const BASE_URL: &str = kchess_core_base::sources::CHESSCOM.url;
@@ -519,7 +520,7 @@ impl Chesscom {
         name: &str,
         from: Option<&str>,
         cancel: &CancellationToken,
-        on_game: &mut (dyn FnMut(&Value) -> Result<()> + Send),
+        on_game: &mut (dyn FnMut(&ArchivedGame) -> Result<()> + Send),
     ) -> Result<()> {
         let stopped = || CoreError::new("Download cancelled.");
         let current = || !cancel.is_cancelled() && !self.lifetime.is_cancelled();
@@ -540,11 +541,9 @@ impl Chesscom {
                     StatusCode::NOT_FOUND | StatusCode::GONE => continue,
                     _ => return Err(unreachable()),
                 }
-                let body = Self::json(&answer)?;
-                let games = body.get("games").and_then(Value::as_array).ok_or_else(|| {
-                    CoreError::new("Chess.com sent an answer KChess cannot read.")
-                })?;
-                for game in games {
+                let month: ArchivedMonth = serde_json::from_slice(&answer.body)
+                    .map_err(|_| CoreError::new("Chess.com sent an answer KChess cannot read."))?;
+                for game in month.games() {
                     on_game(game)?;
                 }
             }

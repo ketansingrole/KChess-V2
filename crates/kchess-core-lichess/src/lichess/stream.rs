@@ -143,14 +143,25 @@ where
     Ok(Followed::Ended)
 }
 
-/// Read `body` as it arrives in chunks, handing each decoded piece to `on_chunk`.
-/// A multi-byte character split across chunks is held back until its rest arrives. There is no
-/// idle deadline or line limit here: the caller bounds what it keeps, and a slow sender pausing
-/// mid-body is tolerated. Cancellation returns an abort error and
-/// drops the body.
+async fn next_within<S, B, E>(
+    body: &mut S,
+    idle: Option<Duration>,
+) -> std::result::Result<Option<std::result::Result<B, E>>, CoreError>
+where
+    S: Stream<Item = std::result::Result<B, E>> + Unpin,
+{
+    match idle {
+        Some(idle) => tokio::time::timeout(idle, body.next())
+            .await
+            .map_err(|_| super::policy::timed_out()),
+        None => Ok(body.next().await),
+    }
+}
+
 pub(crate) async fn read_chunks<S, B, E, F, Err>(
     body: S,
     cancel: &CancellationToken,
+    idle: Option<Duration>,
     mut on_chunk: F,
 ) -> std::result::Result<(), Err>
 where
@@ -166,9 +177,11 @@ where
         let next = tokio::select! {
             biased;
             _ = cancel.cancelled() => return Err(super::aborted().into()),
-            answer = body.next() => answer,
+            answer = next_within(&mut body, idle) => answer,
         };
-        let Some(item) = next else { break };
+        let Some(item) = next.map_err(Err::from)? else {
+            break;
+        };
         let chunk = item.map_err(|_| dropped())?;
         pending.extend_from_slice(chunk.as_ref());
         let complete = match std::str::from_utf8(&pending) {

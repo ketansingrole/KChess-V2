@@ -146,11 +146,7 @@ pub fn init_for_tests(cx: &mut App) -> Entity<AppSettings> {
 /// app starts from what its startup read (`init`).
 #[cfg(any(test, feature = "test-support"))]
 fn defaults() -> Settings {
-    match kchess_contracts::defaults::default_settings() {
-        Ok(settings) => settings,
-        // The contracts crate's own tests decode them; this cannot fail at run time.
-        Err(cause) => panic!("the contract defaults do not decode as Settings: {cause}"),
-    }
+    kchess_contracts::defaults::default_settings()
 }
 
 /// Starts from `settings` and the custom themes, as the app's startup read them from the core
