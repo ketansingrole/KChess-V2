@@ -304,7 +304,10 @@ impl Tint {
     }
 }
 
-pub const DISABLED_OPACITY: f32 = 0.5;
+pub mod fade {
+    pub const SUBDUED: f32 = 0.75;
+    pub const DISABLED: f32 = 0.5;
+}
 
 pub fn data_color(hex: u32) -> Hsla {
     rgb(hex).into()

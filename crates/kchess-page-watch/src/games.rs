@@ -776,7 +776,7 @@ impl WatchPage {
                             .p(space::S)
                             .rounded(radii::BOX)
                             .when(disabled && watch.is_some(), |row| {
-                                row.opacity(kchess_ui::theme::DISABLED_OPACITY)
+                                row.opacity(kchess_ui::theme::fade::DISABLED)
                             })
                             .when_some(watch.filter(|_| enabled), |row, watch| {
                                 row.cursor_pointer()

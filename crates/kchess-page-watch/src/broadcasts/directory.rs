@@ -230,7 +230,7 @@ impl WatchPage {
             .border_color(palette.border)
             .bg(palette.elevated)
             .when(disabled, |card| {
-                card.opacity(kchess_ui::theme::DISABLED_OPACITY)
+                card.opacity(kchess_ui::theme::fade::DISABLED)
             })
             .when(!disabled, |card| {
                 card.cursor_pointer().pressable_card(palette).on_click(
@@ -389,7 +389,7 @@ impl WatchPage {
                     .border_color(palette.border)
                     .bg(palette.elevated)
                     .when(disabled, |row| {
-                        row.opacity(kchess_ui::theme::DISABLED_OPACITY)
+                        row.opacity(kchess_ui::theme::fade::DISABLED)
                     })
                     .when(!disabled, |row| {
                         row.cursor_pointer()

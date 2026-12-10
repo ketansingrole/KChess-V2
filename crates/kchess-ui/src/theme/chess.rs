@@ -8,6 +8,15 @@ fn see_through(hex_and_alpha: u32) -> Hsla {
     rgba(hex_and_alpha).into()
 }
 
+pub mod fade {
+    pub const COORDINATE: f32 = 0.8;
+    pub const PROMOTION_PREMOVE: f32 = 0.6;
+    pub const CAPTURED: f32 = 0.5;
+    pub const RESIZE_GRIP: f32 = 0.55;
+    pub const GHOST: f32 = 0.3;
+    pub const EMPTY_POCKET: f32 = 0.25;
+}
+
 pub fn eval_white() -> Hsla {
     solid(0xf2f0ea)
 }
@@ -107,8 +116,29 @@ pub fn checkmate() -> Hsla {
     solid(0xdf5353)
 }
 
-pub fn badge_text() -> Hsla {
-    solid(0xffffff)
+pub fn badge_text(fill: Hsla) -> Hsla {
+    let [white, black] = [solid(0xffffff), solid(0x000000)];
+    if contrast(white, fill) >= contrast(black, fill) {
+        white
+    } else {
+        black
+    }
+}
+
+pub fn contrast(a: Hsla, b: Hsla) -> f32 {
+    let luminance = |color: Hsla| {
+        let color = color.to_rgb();
+        let channel = |value: f32| {
+            if value <= 0.04045 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b)
+    };
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
 pub fn hint() -> Hsla {
@@ -216,19 +246,6 @@ pub fn over_board_halo() -> Hsla {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kchess_domain::theme::Rgb;
-
-    fn contrast(a: Hsla, b: Hsla) -> f64 {
-        let rgb = |color: Hsla| {
-            let color = color.to_rgb();
-            Rgb(
-                f64::from(color.r) * 255.,
-                f64::from(color.g) * 255.,
-                f64::from(color.b) * 255.,
-            )
-        };
-        rgb(a).contrast(rgb(b))
-    }
 
     #[test]
     fn the_explorer_s_shares_read_on_their_own_fill() {
@@ -239,18 +256,28 @@ mod tests {
     }
 
     #[test]
-    fn a_badge_s_white_mark_stands_out_from_every_badge_colour() {
-        for fill in [
+    fn a_badge_s_mark_reads_on_every_badge_colour_in_both_appearances() {
+        let mut fills = vec![
             brilliant(),
             best(),
             excellent(),
             good(),
+            good_move(),
+            interesting_move(),
             novelty(),
             checkmate(),
-        ] {
-            let ratio = contrast(badge_text(), fill);
-            assert!(ratio >= 3., "{fill:?}: {ratio:.2}:1");
+        ];
+        for dark in [false, true] {
+            for judgment in ["inaccuracy", "mistake", "blunder"] {
+                fills.push(super::super::judgment_color(judgment, dark));
+            }
         }
+        for fill in fills {
+            let ratio = contrast(badge_text(fill), fill);
+            assert!(ratio >= 4.5, "{fill:?}: {ratio:.2}:1");
+        }
+        assert_eq!(badge_text(eval_black()), solid(0xffffff));
+        assert_eq!(badge_text(eval_white()), solid(0x000000));
     }
 
     #[test]

@@ -85,7 +85,7 @@ fn theme_preview(theme: &str, custom: &[AppTheme], dark: bool, width: Pixels) ->
                         .h(px(4.))
                         .w((card_width - px(10.)) * 0.8)
                         .rounded(px(2.))
-                        .bg(color("--ui-text").opacity(0.75)),
+                        .bg(color("--ui-text").opacity(kchess_ui::theme::fade::SUBDUED)),
                 )
                 .child(
                     div()

@@ -77,7 +77,9 @@ pub fn pocket(board: &Entity<ChessBoard>, color: Color, cx: &App) -> Option<AnyE
             .justify_center()
             .rounded(radii::BOX)
             .aria_label(label)
-            .when(count == 0, |slot| slot.opacity(0.25))
+            .when(count == 0, |slot| {
+                slot.opacity(kchess_ui::theme::chess::fade::EMPTY_POCKET)
+            })
             .when(selected, |slot| {
                 slot.bg(tint(palette.primary, Tint::Medium))
                     .border_1()

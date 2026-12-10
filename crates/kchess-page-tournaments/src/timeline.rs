@@ -441,7 +441,9 @@ impl TournamentsPage {
                 },
             ))
             .text_color(palette.highlighted)
-            .when(finished, |bar| bar.opacity(0.42))
+            .when(finished, |bar| {
+                bar.opacity(kchess_ui::theme::fade::DISABLED)
+            })
             .cursor_pointer()
             .pressable_fade(0.9)
             .tooltip({
@@ -466,7 +468,7 @@ impl TournamentsPage {
                         h_flex()
                             .gap(space::XS)
                             .text_size(font::BODY)
-                            .opacity(0.9)
+                            .opacity(kchess_ui::theme::fade::SUBDUED)
                             .child(div().truncate().child(sub))
                             // "· 👤 23": the count after its icon.
                             .when(players > 0., |line| {

@@ -943,7 +943,7 @@ impl Workspace {
                     theme.muted_foreground
                 })
                 .opacity(if feedback.blocked {
-                    kchess_ui::theme::DISABLED_OPACITY
+                    kchess_ui::theme::fade::DISABLED
                 } else {
                     1.
                 })

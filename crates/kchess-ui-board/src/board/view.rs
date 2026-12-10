@@ -105,7 +105,7 @@ impl ChessBoard {
                     } else {
                         crate::theme::hex(&look.coord_white)
                     })
-                    .opacity(0.8)
+                    .opacity(chess::fade::COORDINATE)
                     .child(square.to_string())
                     .into_any_element()
             })
@@ -231,7 +231,7 @@ impl ChessBoard {
         let unit = side / 64.;
         let pointed = chess::promotion_disc(unit, true);
         let marked = self.promotion_choice % keyboard::PROMOTION.len();
-        let dim = cx.theme().background.opacity(0.7);
+        let dim = kchess_ui::theme::tint(cx.theme().background, kchess_ui::theme::Tint::Heavy);
         Some(
             div()
                 .id("promotion")
@@ -513,7 +513,7 @@ impl ChessBoard {
                         .left(relative(column as f32 / 8.))
                         .top(relative(row as f32 / 8.))
                         .size(relative(0.125))
-                        .opacity(0.3)
+                        .opacity(chess::fade::GHOST)
                         .test_support(),
                 )
             })
@@ -539,7 +539,7 @@ impl ChessBoard {
                     .left(relative(column as f32 / 8.))
                     .top(relative(row as f32 / 8.))
                     .size(relative(0.125))
-                    .opacity(0.6),
+                    .opacity(chess::fade::PROMOTION_PREMOVE),
                 )
             })
             .map(IntoElement::into_any_element)
@@ -561,7 +561,7 @@ impl ChessBoard {
                             .left(relative(column as f32 / 8.))
                             .top(relative(row as f32 / 8.))
                             .size(relative(0.125))
-                            .opacity(0.5)
+                            .opacity(chess::fade::CAPTURED)
                             .into_any_element()
                     })
                     .collect()
@@ -676,13 +676,13 @@ impl ChessBoard {
                     .rounded_full()
                     .bg(badge.color)
                     .border_1()
-                    .border_color(chess::badge_text())
+                    .border_color(chess::badge_text(badge.color))
                     .flex()
                     .items_center()
                     .justify_center()
                     .text_size(diameter * 0.55)
                     .font_weight(FontWeight::MEDIUM)
-                    .text_color(chess::badge_text())
+                    .text_color(chess::badge_text(badge.color))
                     .child(badge.glyph)
             })
     }

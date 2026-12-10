@@ -417,7 +417,8 @@ fn pill<Choose: Fn(usize, &mut Window, &mut App) + 'static>(
                 .shadow(crate::theme::elevation::inner_edge(palette.border_accented))
         })
         .when(!chosen && tab.disabled, |tab| {
-            tab.text_color(palette.text_muted).opacity(0.75)
+            tab.text_color(palette.text_muted)
+                .opacity(crate::theme::fade::SUBDUED)
         })
         .when(!chosen && !tab.disabled, |tab| {
             tab.cursor_pointer()

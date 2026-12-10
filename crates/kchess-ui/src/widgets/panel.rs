@@ -224,7 +224,7 @@ fn placeholder_rows(rows: usize, palette: &Palette) -> impl Iterator<Item = Div>
             )
             .child(
                 Skeleton::new()
-                    .bg(bar.opacity(0.5))
+                    .bg(crate::theme::tint(bar, crate::theme::Tint::Heavy))
                     .h(px(8.))
                     .rounded(radii::BOX),
             )

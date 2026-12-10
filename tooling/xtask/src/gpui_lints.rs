@@ -297,6 +297,15 @@ impl<'ast> Visit<'ast> for Lints {
                  `.text_display()`…)",
             );
         }
+        if call.method == "opacity" && call.args.first().is_some_and(is_partial_literal) {
+            self.report(
+                call.method.span(),
+                "raw_opacity",
+                "a strength written out drifts from the same state's on other pages: fade with \
+                 `theme::fade` (SUBDUED, DISABLED), a colour with a `theme::Tint` step, or name \
+                 the board's in `theme::chess::fade`",
+            );
+        }
         if SHADOW_SIZES.contains(&call.method.to_string().as_str()) {
             let lint = Theme::Shadow;
             self.report(call.method.span(), lint.name(), lint.message());
@@ -406,6 +415,19 @@ const SPACING: &[&str] = &[
     "p", "px", "py", "pt", "pb", "pl", "pr", "m", "mx", "my", "mt", "mb", "ml", "mr", "gap",
     "gap_x", "gap_y",
 ];
+
+fn is_partial_literal(expr: &syn::Expr) -> bool {
+    let syn::Expr::Lit(syn::ExprLit {
+        lit: syn::Lit::Float(value),
+        ..
+    }) = expr
+    else {
+        return false;
+    };
+    value
+        .base10_parse::<f32>()
+        .is_ok_and(|value| value > 0. && value < 1.)
+}
 
 const ROLE_SIZES: &[&str] = &["TITLE", "HEADING", "DISPLAY", "HERO", "GIANT"];
 
@@ -566,9 +588,7 @@ pub fn check(repo: &Path) -> Result {
         let (mut findings, buttons) = read(&file, text);
         if THEME_FILES.iter().any(|theme| path.contains(theme)) {
             findings.retain(|finding| {
-                ![Theme::Color, Theme::Shadow]
-                    .iter()
-                    .any(|lint| lint.name() == finding.lint)
+                ![Theme::Color.name(), Theme::Shadow.name(), "raw_opacity"].contains(&finding.lint)
             });
         }
         labelled.extend(buttons.into_iter().map(|button| (path.clone(), button)));
@@ -727,6 +747,21 @@ fn titles() -> Div {
 }
 "#;
         assert_eq!(lints_of(text), [("raw_text_role", 4), ("raw_text_role", 5)]);
+    }
+
+    #[test]
+    fn a_strength_written_out_is_refused_and_a_named_one_is_not() {
+        let text = r#"
+fn faded(palette: &Palette, hidden: bool) -> Div {
+    div()
+        .opacity(0.6)
+        .bg(palette.text.opacity(0.25))
+        .opacity(theme::fade::DISABLED)
+        .hover(|row| row.opacity(1.))
+        .opacity(if hidden { 0. } else { 1. })
+}
+"#;
+        assert_eq!(lints_of(text), [("raw_opacity", 4), ("raw_opacity", 5)]);
     }
 
     /// The app keeps every rule: a finding fails here with its file and line.

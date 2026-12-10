@@ -126,7 +126,12 @@ pub fn sheet_row(cells: Vec<AnyElement>, index: usize, palette: &Palette) -> Div
         .h(ROW)
         .gap(space::XXS)
         .rounded(radii::SMALL)
-        .when(index % 2 == 1, |row| row.bg(palette.accented.opacity(0.45)))
+        .when(index % 2 == 1, |row| {
+            row.bg(kchess_ui::theme::tint(
+                palette.accented,
+                kchess_ui::theme::Tint::Strong,
+            ))
+        })
         .children(cells)
         .when(filled == 2, |row| row.child(div().flex_1().px(space::S)))
 }
@@ -457,7 +462,7 @@ pub fn text_entry(
         .rounded(radii::BOX)
         .bg(palette.bg)
         .when(!enabled, |entry| {
-            entry.opacity(kchess_ui::theme::DISABLED_OPACITY)
+            entry.opacity(kchess_ui::theme::fade::DISABLED)
         })
         .child(
             div().flex_1().min_w_0().text_size(font::BODY).child(

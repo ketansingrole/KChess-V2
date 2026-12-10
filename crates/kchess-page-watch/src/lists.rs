@@ -203,7 +203,7 @@ fn channel_row(
             ))
         })
         .when(disabled, |row| {
-            row.opacity(kchess_ui::theme::DISABLED_OPACITY)
+            row.opacity(kchess_ui::theme::fade::DISABLED)
         })
         .when(!disabled, |row| {
             let key = key.clone();

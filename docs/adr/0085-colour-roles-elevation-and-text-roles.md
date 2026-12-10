@@ -37,9 +37,16 @@ games from the position ended for White and for Black, not whether the player wo
 was white on grey (2.7:1) and is dark on grey (6.4:1); a test holds each share's text to 4.5:1 on
 its fill, and a badge's white mark to 3:1 on each badge colour.
 
-**Tints.** `theme::tint` takes one of seven `Tint` steps (wash 4%, faint 10%, light 16%, soft 24%,
-medium 32%, strong 40%, heavy 60%) in place of a percentage. Each strength moved to the nearest
-step.
+A badge on the board (a move's classification, a glyph, the novelty's N, checkmate's #) takes a
+white or a black mark, whichever reads better on its colour (`chess::badge_text`), where every
+badge's mark was white: a mistake's orange carried it at 2.8:1. A test holds every badge colour,
+light and dark, to 4.5:1.
+
+**Tints and fades.** `theme::tint` takes one of seven `Tint` steps (wash 4%, faint 10%, light 16%,
+soft 24%, medium 32%, strong 40%, heavy 60%) in place of a percentage. Each strength moved to the
+nearest step. An element fades by `theme::fade` (subdued 75%, disabled 50%), where disabled rows
+and cards were 40, 42, 55 or 60%; the board's own fades, Chessground's (a ghost piece, a captured
+piece, a coordinate), are named in `theme::chess::fade`.
 
 **Elevation.** `crates/kchess-ui/src/theme/elevation.rs` has two levels. `Elevation::Raised` is what
 GPUI Kit's popovers, menus and selects cast, for a surface that floats over the page it belongs to:
@@ -71,11 +78,12 @@ they were strokes. They draw the same; the drawings are the same kind as the res
   and `data_color` given a number;
 - `ad_hoc_shadow`: a `BoxShadow` written out and a shadow picked by size (`shadow_md()` and the
   rest);
-- `raw_text_role`: a title, heading or figure size given a weight of its own.
+- `raw_text_role`: a title, heading or figure size given a weight of its own;
+- `raw_opacity`: an opacity written as a number between 0 and 1.
 
 `cargo xtask icons --check` refuses a stroked drawing among KChess's own icons.
 
 ## Consequences
 A new colour is a role or a named chess colour in the theme, a new shadow is one of the two levels,
-and a new heading takes its role. A colour the theme does not have yet is added there, with the
+a new fade is a step, and a new heading takes its role. A colour the theme does not have yet is added there, with the
 light, dark and High contrast reading it needs.

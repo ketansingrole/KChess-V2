@@ -309,7 +309,7 @@ fn paint_chart(bounds: Bounds<Pixels>, painted: &Painted, border: Hsla, window: 
                 path.line_to(at(xs[run[run.len() - 1].0], bottom));
                 path.close();
                 if let Ok(path) = path.build() {
-                    window.paint_path(path, color.opacity(0.14));
+                    window.paint_path(path, tint(*color, Tint::Light));
                 }
             }
             let mut line = PathBuilder::stroke(px(2.));
