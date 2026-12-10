@@ -7,7 +7,7 @@ Chessground's `animate` pairs each piece that left a square with the nearest squ
 arrived on, fades the pieces taken (`fadings`) and eases cubic in, then out. When positions come
 faster than a slide (an arrow key held through a game, moves played back quickly), restarting
 each slide keeps the pieces always in motion and behind the moves. A flipped board has no
-sensible slide. Reduce motion must still all movement. A display draws frames on its own clock
+sensible slide. Reduce motion must still stop all movement. A display draws frames on its own clock
 (a 120 Hz screen at 120 Hz), but a hidden window or a test's window draws no more frames.
 
 ## Decision
