@@ -1,0 +1,69 @@
+# 0106. Game database writes leave every database as it was when they fail or are cancelled, and Your games is never written by hand
+
+Status: Accepted. Recorded from code comments, 2026-12-10.
+
+## Context
+The local game databases hold PGN files of any size, downloads of archives some 30 GB a month,
+and "Your games", which follows the games the person syncs and plays. Imports, downloads and
+rebuilds run for minutes and can fail or be cancelled halfway. Every read that shows games or
+moves is help a live game withholds, as the opening explorer is.
+
+## Decision
+- **All or nothing.** An import (`gameDbImport`) and every download (`gameDbMasterInstall`,
+  `gameDbTcecInstall`, `gameDbBroadcastInstall`, `gameDbTournamentInstall`,
+  `gameDbPlayerInstall`, `gameDbLichessInstall`) reports on `gamedb:progress`
+  (`downloading`, then the import) and stops at `gameDbCancel`, ending as `cancelled`; a failure
+  or cancel leaves the database as it was. The broadcast games keep the months already in.
+  `gameDbReplaceGame` adds the new game before it removes the old, so a failure never loses it.
+  `gameDbDeleteGames` builds the opening tree and position index again from the games left
+  (`gamedb:progress`, `indexing`), and a failure or cancel leaves the database as it was;
+  `gameDbRemoveDuplicates` builds them again the same way.
+- **Your games** is refused as the target of `gameDbAddGames`, `gameDbRename` and deletion, and
+  left out of the reports across databases (`gameDbOpeningReport`, `gameDbNovelty`,
+  `gameDbRepertoire`). A rename is also refused while an import into the database runs and when
+  another database has the name, whatever its case.
+- **Where games go.** A write that takes `into` and `name` adds to the database `into` or to a
+  new one named `name`; an import without either names the new database after the file.
+- **The downloads.** The broadcast games (`master`, "Broadcast games") come from Lichess's
+  archive month by month, each month checked against the archive's SHA-256 sums before it is
+  read; a later call brings only the months the database lacks, and `months` keeps to the
+  archive's newest that many. TCEC's engine games (`tcec`, `github.com/TCEC-Chess/tcecgames`,
+  CC BY-SA 3.0) come as TCEC's latest release, checked against the SHA-256 GitHub gives it, and
+  replace an older release's; nothing is downloaded when the database holds the latest. A
+  month of Lichess's rated games keeps only its strong games (both players at least the
+  request's floor; no bullet, no bots) in that floor's database (`lichess-<floor>`), checked
+  against the archive's SHA-256 as it arrives and read as it downloads, never saved.
+  `gameDbLichessMonths` lists the archive's months newest first with the months each strong-games
+  database holds; `gameDbLichessSize` is none when Lichess does not say. A player's games go to a
+  database of their own that a later request for the same player refills.
+- **Reports.** `gameDbMergeGames` merges games into one chapter (the last of `study`, or a new
+  study's only one): every game's moves from the first game's start, the most played move the
+  main line, the games' comments and NAGs, and a comment naming each game where its line ends
+  (`kchess_domain::tree::merge`); games from another start or variant, past 200 games, or past
+  what a chapter holds are left out. `gameDbNovelty` answers the first move of the line no game
+  played, not counting the line's own game (`game` of `database`, or a game of `white` against
+  `black` with its moves). `gameDbRepertoire` answers one check a step, in order.
+  `gameDbRepertoireGames` reads Your games under the person's Lichess and Chess.com names and
+  "You"; `gameDbRepertoirePlayer` lists the moves a player chose where the repertoire waits,
+  those it has no answer to first. `gameDbInsights` reads a player's database as an account's
+  insights, with the player's name as `account` and `filters` applied where the games tell.
+  `gameDbYourEndgames` lists the endgames of five pieces or fewer in Your games where the
+  person's move gave away a win or a draw by the tablebases on this computer, newest first.
+  `gameDbRepertoireBuild` plays the most played move at the side's turn and the other side's
+  common replies, from the standard start. A duplicate has the same players, date, result, start
+  and moves, and the first of each is kept; `gameDbMergeNames` needs `into` to be in the
+  database.
+
+## Consequences
+A new write to a game database must keep a failure or cancel from leaving it half written, and
+must refuse Your games unless it is the sync that follows the person's games.
+
+## Where
+- `crates/kchess-contracts/src/core_api.rs`: `GameDbApi`
+- `crates/kchess-core/src/facade/gamedb.rs`
+- `crates/kchess-core-gamedb/src/gamedb/databases.rs`
+- `crates/kchess-core-gamedb/src/gamedb/master.rs`
+- `crates/kchess-core-gamedb/src/gamedb/tcec.rs`
+- `crates/kchess-core-gamedb/src/gamedb/lichess.rs`
+- `crates/kchess-core-gamedb/src/gamedb/endgames.rs`
+- `crates/kchess-domain/src/tree/merge.rs`: `MAX_GAMES`

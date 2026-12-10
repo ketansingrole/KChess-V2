@@ -1,0 +1,36 @@
+# 0100. A Lichess logout or account removal ends the work started before it, through login and account epochs
+
+Status: Accepted. Recorded from code comments, 2026-12-10.
+
+## Context
+Lichess work outlives the call that started it: a game sync walks back through pages, a profile
+read waits on the network, the Following list downloads every connected account's follows, and
+adding players from it is a second, separate call. A logout or an account's removal can land in
+between, and whatever that work then writes would belong to an account that is gone.
+
+## Decision
+- `Lichess` holds a login epoch (moved by a logout, `invalidate_login`, and by `reset`) and an
+  epoch per lowercased account (moved by `cancel_account_syncs`, which also forgets the account's
+  in-memory profile and its running sync). Work notes the epoch it started under and discards its
+  result when the epoch has moved.
+- Every `LichessStore` write takes `current`, the caller's "still signed in" check, and the store
+  reads it again right before it writes. `save_games_page` saves a page of games and the reviews
+  Lichess returned with them in one transaction, and `save_login` saves the encrypted token and
+  the connected account together, so neither half lands without the other.
+- `followed_users` checks the login epoch after the download: a list fetched across a logout is
+  refused. It keeps each followed player's whole profile, with the epoch that produced the
+  snapshot (`last_following_epoch`), so `prime_profiles`, called later, writes nothing when a
+  logout came in between.
+- Cached profile reads (`cached_fetch`) are keyed by the account epoch, and their result is
+  refused when the epoch moved during the request.
+
+## Consequences
+A new Lichess write takes `current` and passes it to the store; a new long-running read notes
+the epoch it started under and checks it before it saves or caches anything. A store method
+that writes in pieces must do so in one transaction. `dismissed_friends` returns lowercase
+usernames, as the Following list compares them.
+
+## Where
+- `crates/kchess-core-lichess/src/lichess/accounts/mod.rs`: `Lichess`, `LichessStore`, `Lichess::account_epoch`, `Lichess::invalidate_login`, `Lichess::cancel_account_syncs`, `Lichess::followed_users`, `Lichess::prime_profiles`
+- `crates/kchess-core-lichess/src/lichess/accounts/sync.rs`
+- `crates/kchess-core-lichess/src/lichess/adapters.rs`

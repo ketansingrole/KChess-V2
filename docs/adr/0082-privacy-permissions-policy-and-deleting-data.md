@@ -58,3 +58,5 @@ Deleting is complete only when KChess quits.
 - `crates/kchess-page-settings/src/updates.rs`, `ai.rs`, `data.rs`, `host.rs`
 - `crates/kchess-core-base/src/profile_lock.rs`, `secrets.rs`, `capabilities.rs`
 - `crates/kchess-core/src/facade/system.rs`, `core.rs`, `facade.rs`
+- `crates/kchess-core-lichess/src/lichess/accounts/mod.rs`: `Lichess::followed_users`, `Lichess::send_message`
+- `crates/kchess-contracts/src/core_api.rs`: `AccountsApi` (`loginChecks`), `SystemApi` (`deleteAllData`)
