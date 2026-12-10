@@ -70,6 +70,7 @@ said! {
     const CLOUD_EVALUATION_IS_OFF_TURN_IT_ON = "core-cloud-evaluation-is-off-turn-it-on";
     const CONNECT_A_LICHESS_ACCOUNT_IN_SETTINGS_ACCOUNTS = "core-connect-a-lichess-account-in-settings-accounts";
     const CONNECT_YOUR_LICHESS_ACCOUNT_IN_SETTINGS_ACCOUNTS = "core-connect-your-lichess-account-in-settings-accounts";
+    const CONNECTION_CANCELLED = "core-connection-cancelled";
     const CONNECTION_INTERRUPTED_RECONNECT_TO_RECOVER = "core-connection-interrupted-reconnect-to-recover";
     const CONNECTION_INTERRUPTED_RECONNECTING = "core-connection-interrupted-reconnecting";
     const CORE_CLOSED = "core-core-closed";
@@ -213,6 +214,7 @@ said! {
     const KCHESS_COULD_NOT_READ_OR_WRITE_ITS = "core-kchess-could-not-read-or-write-its";
     const KCHESS_DOES_NOT_PLAY_THIS_VARIANT = "core-kchess-does-not-play-this-variant";
     const KCHESS_IS_CLOSING = "core-kchess-is-closing";
+    const KCHESS_IS_FINISHING_THE_CONNECTION = "core-kchess-is-finishing-the-connection";
     const KCHESS_ISNT_ALLOWED_TO_USE_THAT_FILE = "core-kchess-isnt-allowed-to-use-that-file";
     const KCHESSS_DATA_FILE_IS_DAMAGED = "core-kchesss-data-file-is-damaged";
     const KCHESSS_DATA_IS_IN_USE_TRY_AGAIN = "core-kchesss-data-is-in-use-try-again";
@@ -544,6 +546,8 @@ said! {
     const VOICE_MODEL_PREPARATION_WAS_CANCELLED = "core-voice-model-preparation-was-cancelled";
     const WITHDRAW_YOUR_OWN_CHALLENGE_INSTEAD = "core-withdraw-your-own-challenge-instead";
     const WRITE_THE_PIECES_AS_EACH_SIDES_LIKE = "core-write-the-pieces-as-each-sides-like";
+    const YOU_CAN_CLOSE_THIS_TAB = "core-you-can-close-this-tab";
+    const YOU_CAN_CLOSE_THIS_TAB_AND_CONTINUE = "core-you-can-close-this-tab-and-continue";
     const YOUR_GAMES_CANT_BE_RENAMED = "core-your-games-cant-be-renamed";
     const YOUR_GAMES_COULD_NOT_BE_READ_TRY = "core-your-games-could-not-be-read-try";
     const YOUR_GAMES_FOLLOWS_THE_GAMES_YOU_SYNC = "core-your-games-follows-the-games-you-sync";
@@ -627,6 +631,7 @@ said! {
     fn port_is_busy_close_what_uses_it(first_port) = "core-port-is-busy-close-what-uses-it";
     fn reconnect_to_this_game_before(what) = "core-reconnect-to-this-game-before";
     fn s_lichess_login_is_unavailable_reconnect_it(account) = "core-s-lichess-login-is-unavailable-reconnect-it";
+    fn signed_in_to(service) = "core-signed-in-to";
     fn that_challenge_is_for_another_player_not(account) = "core-that-challenge-is-for-another-player-not";
     fn the_broadcast_games_of_did_not_arrive(month) = "core-the-broadcast-games-of-did-not-arrive";
     fn the_cores_answer_to_could_not_be(method) = "core-the-cores-answer-to-could-not-be";
@@ -650,4 +655,5 @@ said! {
     fn with_reason(message, reason) = "core-with-reason";
     fn you_lost(how) = "core-you-lost";
     fn you_won(how) = "core-you-won";
+    fn your_account_was_not_connected(service) = "core-your-account-was-not-connected";
 }

@@ -117,6 +117,19 @@ fn request_target(head: &[u8]) -> Option<String> {
     line.split_whitespace().nth(1).map(str::to_string)
 }
 
+fn accept_language(head: &[u8]) -> String {
+    String::from_utf8_lossy(head)
+        .lines()
+        .skip(1)
+        .find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            name.trim()
+                .eq_ignore_ascii_case("accept-language")
+                .then(|| value.trim().to_string())
+        })
+        .unwrap_or_default()
+}
+
 async fn read_head(socket: &mut TcpStream) -> std::io::Result<Vec<u8>> {
     let mut head = Vec::new();
     let mut chunk = [0u8; 1024];
@@ -166,7 +179,7 @@ fn hand_back(mut socket: TcpStream) {
 pub struct Redirect<'a> {
     pub path: &'a str,
     pub state: &'a str,
-    pub page: &'a (dyn Fn(bool) -> String + Sync),
+    pub page: &'a (dyn Fn(bool, &str) -> String + Sync),
     pub timed_out: kchess_contracts::said::Said,
     pub timeout: Duration,
 }
@@ -234,7 +247,10 @@ pub async fn wait_for_redirect(
         let authorized = callback.code.is_some();
         let status = if authorized { 200 } else { 400 };
         let _ = socket
-            .write_all(&page_response(status, &page(authorized)))
+            .write_all(&page_response(
+                status,
+                &page(authorized, &accept_language(&head)),
+            ))
             .await;
         hand_back(socket);
         return Ok(callback);
@@ -263,7 +279,7 @@ pub(crate) async fn wait_for_callback(
     on_return: &(dyn Fn() + Sync),
 ) -> CoreResult<String> {
     let look = look();
-    let page = |authorized| callback_page(authorized, &look);
+    let page = |authorized, accept_language: &str| callback_page(authorized, &look, accept_language);
     let redirect = Redirect {
         path: "/callback",
         state,

@@ -154,6 +154,7 @@ core-comma-listed = { $what }, { $more }
 core-connect-a-lichess-account-in-settings-accounts = Verbinde ein Lichess-Konto unter Einstellungen › Konten, um den Eröffnungsexplorer zu nutzen.
 core-connect-in-kchess-to-pair-them = Verbinde @{ $name } in KChess, um sie zu paaren.
 core-connect-your-lichess-account-in-settings-accounts = Verbinde zuerst dein Lichess-Konto unter Einstellungen › Konten.
+core-connection-cancelled = Verbindung abgebrochen
 core-connection-interrupted-reconnect-to-recover = Verbindung unterbrochen. Verbinde dich neu, um deine Partie wiederherzustellen.
 core-connection-interrupted-reconnecting = Verbindung unterbrochen. Verbindung wird wiederhergestellt…
 core-core-closed = Der Kern wurde geschlossen.
@@ -339,6 +340,7 @@ core-kchess-could-not-read-or-save-its = KChess konnte seine Daten nicht lesen o
 core-kchess-could-not-read-or-write-its = KChess konnte seine Datendatei nicht lesen oder schreiben.
 core-kchess-does-not-play-this-variant = KChess spielt diese Variante nicht.
 core-kchess-is-closing = KChess wird geschlossen.
+core-kchess-is-finishing-the-connection = KChess schließt die Verbindung ab und wurde wieder in den Vordergrund geholt.
 core-kchess-isnt-allowed-to-use-that-file = KChess darf diese Datei oder diesen Ordner nicht verwenden. Prüfe die Berechtigungen oder wähle einen anderen Ordner.
 core-kchesss-data-file-is-damaged = Die Datendatei von KChess ist beschädigt.
 core-kchesss-data-is-in-use-try-again = Die Daten von KChess werden gerade verwendet. Versuche es gleich noch einmal.
@@ -479,6 +481,7 @@ core-save-them-outside-kchesss-own-folder = Speichere sie außerhalb des eigenen
 core-schedule-bulk-pairings = Massenpaarungen anzusetzen
 core-send-private-messages = private Nachrichten zu senden
 core-share-this-computers-engine-on-lichess = die Engine dieses Computers auf Lichess zu teilen
+core-signed-in-to = Bei { $service } angemeldet
 core-speech-recognition-stopped-try-again = Die Spracherkennung wurde angehalten. Versuche es erneut.
 core-stockfish = Stockfish
 core-stockfish-archive-contains-a-link = Das Stockfish-Archiv enthält einen Link.
@@ -717,6 +720,8 @@ core-voice-model-preparation-was-cancelled = Die Vorbereitung des Sprachmodells 
 core-with-reason = { $message } { $reason }
 core-withdraw-your-own-challenge-instead = Ziehe stattdessen deine eigene Herausforderung zurück.
 core-write-the-pieces-as-each-sides-like = Schreibe die Figuren als die jeder Seite, etwa Sd5 gegen e6.
+core-you-can-close-this-tab = Du kannst diesen Browser-Tab schließen.
+core-you-can-close-this-tab-and-continue = Du kannst diesen Browser-Tab schließen und in KChess weitermachen.
 core-you-lost =
     { $how ->
          [checkmate] Du hast durch Schachmatt verloren
@@ -737,6 +742,7 @@ core-you-won =
          [time] Du hast auf Zeit gewonnen
         *[none] Du hast gewonnen
     }
+core-your-account-was-not-connected = Dein { $service }-Konto wurde nicht verbunden. Kehre zu KChess zurück, um es erneut zu versuchen, sobald du bereit bist.
 core-your-games-cant-be-renamed = „Deine Partien“ kann nicht umbenannt werden.
 core-your-games-could-not-be-read-try = Deine Partien konnten nicht gelesen werden. Versuche es erneut.
 core-your-games-follows-the-games-you-sync = „Deine Partien“ folgt den Partien, die du synchronisierst und spielst, und kann daher nicht gelöscht werden.

@@ -238,7 +238,9 @@ impl Core {
             challenge: &pkce.challenge,
         })?;
         let look = look();
-        let page = |authorized: bool| connection_page(authorized, &look, "ChatGPT");
+        let page = |authorized: bool, accept_language: &str| {
+            connection_page(authorized, &look, "ChatGPT", accept_language)
+        };
         let opening = async {
             self.capabilities.open_external(&url).await?;
             std::future::pending::<Result<crate::lichess::oauth::Callback>>().await

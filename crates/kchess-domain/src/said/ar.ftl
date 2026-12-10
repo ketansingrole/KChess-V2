@@ -160,6 +160,7 @@ core-comma-listed = { $what }، { $more }
 core-connect-a-lichess-account-in-settings-accounts = اربط حساب Lichess من الإعدادات › الحسابات لاستخدام مستكشف الافتتاحيات.
 core-connect-in-kchess-to-pair-them = اربط ‎@{ $name } في KChess لإقرانهم.
 core-connect-your-lichess-account-in-settings-accounts = اربط حسابك على Lichess أولاً من الإعدادات › الحسابات.
+core-connection-cancelled = أُلغي الاتصال
 core-connection-interrupted-reconnect-to-recover = انقطع الاتصال. أعد الاتصال لاستعادة مباراتك.
 core-connection-interrupted-reconnecting = انقطع الاتصال. جارٍ إعادة الاتصال…
 core-core-closed = أُغلقت النواة.
@@ -345,6 +346,7 @@ core-kchess-could-not-read-or-save-its = تعذّر على KChess قراءة ب�
 core-kchess-could-not-read-or-write-its = تعذّر على KChess قراءة ملف بياناته أو الكتابة إليه.
 core-kchess-does-not-play-this-variant = لا يلعب KChess هذا النوع.
 core-kchess-is-closing = يجري إغلاق KChess.
+core-kchess-is-finishing-the-connection = يُكمل KChess الاتصال وقد أُعيد إلى الواجهة.
 core-kchess-isnt-allowed-to-use-that-file = لا يُسمح لـ KChess باستخدام هذا الملف أو المجلد. تحقق من أذوناته، أو اختر مجلداً آخر.
 core-kchesss-data-file-is-damaged = ملف بيانات KChess تالف.
 core-kchesss-data-is-in-use-try-again = بيانات KChess قيد الاستخدام. حاول مرة أخرى بعد لحظة.
@@ -485,6 +487,7 @@ core-save-them-outside-kchesss-own-folder = احفظها خارج مجلد KChes
 core-schedule-bulk-pairings = جدولة الإقران الجماعي
 core-send-private-messages = إرسال رسائل خاصة
 core-share-this-computers-engine-on-lichess = مشاركة محرك هذا الحاسوب على Lichess
+core-signed-in-to = تم تسجيل الدخول إلى { $service }
 core-speech-recognition-stopped-try-again = توقف التعرّف على الكلام. حاول مرة أخرى.
 core-stockfish = Stockfish
 core-stockfish-archive-contains-a-link = يحتوي أرشيف Stockfish على رابط.
@@ -723,6 +726,8 @@ core-voice-model-preparation-was-cancelled = أُلغي تجهيز نموذج ا
 core-with-reason = { $message } { $reason }
 core-withdraw-your-own-challenge-instead = اسحب تحديك أنت بدلاً من ذلك.
 core-write-the-pieces-as-each-sides-like = اكتب القطع على أنها لكل طرف، مثل Nd5 مقابل e6.
+core-you-can-close-this-tab = يمكنك إغلاق علامة تبويب المتصفح هذه.
+core-you-can-close-this-tab-and-continue = يمكنك إغلاق علامة تبويب المتصفح هذه والمتابعة في KChess.
 core-you-lost =
     { $how ->
          [checkmate] خسرت بكش مات
@@ -743,6 +748,7 @@ core-you-won =
          [time] فزت على الوقت
         *[none] فزت
     }
+core-your-account-was-not-connected = لم يُربط حسابك على { $service }. عد إلى KChess لتحاول مرة أخرى عندما تكون جاهزاً.
 core-your-games-cant-be-renamed = لا يمكن إعادة تسمية «مبارياتك».
 core-your-games-could-not-be-read-try = تعذّرت قراءة مبارياتك. حاول مرة أخرى.
 core-your-games-follows-the-games-you-sync = تتبع «مبارياتك» المباريات التي تزامنها وتلعبها، لذا لا يمكن حذفها.

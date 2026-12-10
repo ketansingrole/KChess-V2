@@ -152,6 +152,7 @@ core-comma-listed = { $what }, { $more }
 core-connect-a-lichess-account-in-settings-accounts = Connect a Lichess account in Settings › Accounts to use the opening explorer.
 core-connect-in-kchess-to-pair-them = Connect @{ $name } in KChess to pair them.
 core-connect-your-lichess-account-in-settings-accounts = Connect your Lichess account in Settings › Accounts first.
+core-connection-cancelled = Connection cancelled
 core-connection-interrupted-reconnect-to-recover = Connection interrupted. Reconnect to recover your game.
 core-connection-interrupted-reconnecting = Connection interrupted. Reconnecting…
 core-core-closed = Core closed.
@@ -337,6 +338,7 @@ core-kchess-could-not-read-or-save-its = KChess could not read or save its data.
 core-kchess-could-not-read-or-write-its = KChess could not read or write its data file.
 core-kchess-does-not-play-this-variant = KChess does not play this variant.
 core-kchess-is-closing = KChess is closing.
+core-kchess-is-finishing-the-connection = KChess is finishing the connection and has been brought back to the front.
 core-kchess-isnt-allowed-to-use-that-file = KChess isn't allowed to use that file or folder. Check its permissions, or choose another folder.
 core-kchesss-data-file-is-damaged = KChess's data file is damaged.
 core-kchesss-data-is-in-use-try-again = KChess's data is in use. Try again in a moment.
@@ -477,6 +479,7 @@ core-save-them-outside-kchesss-own-folder = Save them outside KChess's own folde
 core-schedule-bulk-pairings = schedule bulk pairings
 core-send-private-messages = send private messages
 core-share-this-computers-engine-on-lichess = share this computer's engine on Lichess
+core-signed-in-to = Signed in to { $service }
 core-speech-recognition-stopped-try-again = Speech recognition stopped. Try again.
 core-stockfish = Stockfish
 core-stockfish-archive-contains-a-link = Stockfish archive contains a link.
@@ -715,6 +718,8 @@ core-voice-model-preparation-was-cancelled = Voice model preparation was cancell
 core-with-reason = { $message } { $reason }
 core-withdraw-your-own-challenge-instead = Withdraw your own challenge instead.
 core-write-the-pieces-as-each-sides-like = Write the pieces as each side's, like Nd5 vs e6.
+core-you-can-close-this-tab = You can close this browser tab.
+core-you-can-close-this-tab-and-continue = You can close this browser tab and continue in KChess.
 core-you-lost =
     { $how ->
          [checkmate] You lost by checkmate
@@ -735,6 +740,7 @@ core-you-won =
          [time] You won on time
         *[none] You won
     }
+core-your-account-was-not-connected = Your { $service } account was not connected. Return to KChess to try again when you're ready.
 core-your-games-cant-be-renamed = Your games can't be renamed.
 core-your-games-could-not-be-read-try = Your games could not be read. Try again.
 core-your-games-follows-the-games-you-sync = Your games follows the games you sync and play, so it can't be deleted.

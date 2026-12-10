@@ -53,14 +53,22 @@ impl Said {
     }
 
     pub fn english(&self) -> String {
-        let bundle = english_bundle();
+        self.written(Written::English)
+    }
+
+    pub fn in_language(&self, accept_language: &str) -> String {
+        self.written(Written::chosen(accept_language))
+    }
+
+    fn written(&self, language: Written) -> String {
+        let bundle = language.bundle();
         let Some(pattern) = bundle
             .get_message(&self.id)
             .and_then(|message| message.value())
         else {
             return self.data_text().unwrap_or(&self.id).to_string();
         };
-        let args = self.fluent_args(&|said| said.english());
+        let args = self.fluent_args(&|said| said.written(language));
         let mut errors = Vec::new();
         bundle
             .format_pattern(pattern, Some(&args), &mut errors)
@@ -90,20 +98,60 @@ impl Said {
 
 const DATA_ID: &str = "said-data";
 
-fn english_bundle() -> &'static FluentBundle<FluentResource> {
-    static BUNDLE: OnceLock<FluentBundle<FluentResource>> = OnceLock::new();
-    BUNDLE.get_or_init(|| {
-        let mut bundle = FluentBundle::new_concurrent(vec![
-            "en-GB"
-                .parse::<unic_langid::LanguageIdentifier>()
-                .unwrap_or_default(),
-        ]);
-        bundle.set_use_isolating(false);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Written {
+    English,
+    German,
+    Arabic,
+}
+
+pub fn chosen_language(accept_language: &str) -> &'static str {
+    match Written::chosen(accept_language) {
+        Written::English => "en-GB",
+        Written::German => "de",
+        Written::Arabic => "ar",
+    }
+}
+
+impl Written {
+    fn chosen(accept_language: &str) -> Written {
+        accept_language
+            .split(',')
+            .filter_map(|range| range.split(';').next())
+            .map(|tag| tag.trim().to_ascii_lowercase())
+            .find_map(|tag| match tag.split('-').next() {
+                Some("en") => Some(Written::English),
+                Some("de") => Some(Written::German),
+                Some("ar") => Some(Written::Arabic),
+                _ => None,
+            })
+            .unwrap_or(Written::English)
+    }
+
+    fn bundle(self) -> &'static FluentBundle<FluentResource> {
+        static ENGLISH_BUNDLE: OnceLock<FluentBundle<FluentResource>> = OnceLock::new();
+        static GERMAN_BUNDLE: OnceLock<FluentBundle<FluentResource>> = OnceLock::new();
+        static ARABIC_BUNDLE: OnceLock<FluentBundle<FluentResource>> = OnceLock::new();
+        match self {
+            Written::English => ENGLISH_BUNDLE.get_or_init(|| bundle("en-GB", None)),
+            Written::German => GERMAN_BUNDLE.get_or_init(|| bundle("de", Some(GERMAN))),
+            Written::Arabic => ARABIC_BUNDLE.get_or_init(|| bundle("ar", Some(ARABIC))),
+        }
+    }
+}
+
+fn bundle(tag: &str, translation: Option<&str>) -> FluentBundle<FluentResource> {
+    let mut bundle = FluentBundle::new_concurrent(vec![
+        tag.parse::<unic_langid::LanguageIdentifier>()
+            .unwrap_or_default(),
+    ]);
+    bundle.set_use_isolating(false);
+    for source in std::iter::once(ENGLISH).chain(translation) {
         let resource =
-            FluentResource::try_new(ENGLISH.to_string()).unwrap_or_else(|(readable, _)| readable);
+            FluentResource::try_new(source.to_string()).unwrap_or_else(|(readable, _)| readable);
         bundle.add_resource_overriding(resource);
-        bundle
-    })
+    }
+    bundle
 }
 
 impl fmt::Display for Said {
