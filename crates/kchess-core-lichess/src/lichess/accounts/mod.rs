@@ -688,14 +688,14 @@ impl Lichess {
 
     fn remember(&self, key: &str, value: &Value) {
         let mut profiles = lock(&self.profiles);
-        if profiles.len() >= PROFILE_CACHE_MAX && !profiles.contains_key(key) {
-            if let Some(oldest) = profiles
+        if profiles.len() >= PROFILE_CACHE_MAX
+            && !profiles.contains_key(key)
+            && let Some(oldest) = profiles
                 .iter()
                 .min_by_key(|(_, (stored, _))| *stored)
                 .map(|(key, _)| key.clone())
-            {
-                profiles.remove(&oldest);
-            }
+        {
+            profiles.remove(&oldest);
         }
         profiles.insert(key.to_string(), (Instant::now(), value.clone()));
     }

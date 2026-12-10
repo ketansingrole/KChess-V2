@@ -354,7 +354,9 @@ pub enum Answer {
         puzzle: Option<Puzzle>,
         rating: Option<f64>,
     },
-    Solved { rating_diff: Option<f64> },
+    Solved {
+        rating_diff: Option<f64>,
+    },
     Replay {
         remaining: Vec<String>,
         name: String,
