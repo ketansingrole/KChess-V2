@@ -1345,7 +1345,7 @@ fn start(profile: &Path, width: f32, height: f32) -> (HeadlessAppContext, AnyWin
     (cx, window)
 }
 
-fn tabs(out: &Path, appearance: Appearance, theme: Option<&str>) {
+fn tabs(out: &Path, appearance: Appearance, theme: Option<&'static str>) {
     std::fs::create_dir_all(out).expect("the screenshot folder");
     let profile = tempfile::tempdir().expect("a temporary profile");
     let (mut cx, window) = start(profile.path(), 1320., 1500.);

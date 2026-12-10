@@ -942,7 +942,11 @@ impl Workspace {
                 } else {
                     theme.muted_foreground
                 })
-                .opacity(if feedback.blocked { 0.4 } else { 1. })
+                .opacity(if feedback.blocked {
+                    kchess_ui::theme::DISABLED_OPACITY
+                } else {
+                    1.
+                })
                 .elevate(Elevation::Raised, &palette)
                 .child(
                     if back {

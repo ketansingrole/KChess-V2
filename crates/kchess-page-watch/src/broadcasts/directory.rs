@@ -229,7 +229,9 @@ impl WatchPage {
             .border_1()
             .border_color(palette.border)
             .bg(palette.elevated)
-            .when(disabled, |card| card.opacity(0.6))
+            .when(disabled, |card| {
+                card.opacity(kchess_ui::theme::DISABLED_OPACITY)
+            })
             .when(!disabled, |card| {
                 card.cursor_pointer().pressable_card(palette).on_click(
                     cx.listener(move |this, _, window, cx| {
@@ -386,7 +388,9 @@ impl WatchPage {
                     .border_1()
                     .border_color(palette.border)
                     .bg(palette.elevated)
-                    .when(disabled, |row| row.opacity(0.6))
+                    .when(disabled, |row| {
+                        row.opacity(kchess_ui::theme::DISABLED_OPACITY)
+                    })
                     .when(!disabled, |row| {
                         row.cursor_pointer()
                             .pressable_card(palette)

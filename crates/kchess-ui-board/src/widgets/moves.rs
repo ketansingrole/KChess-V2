@@ -456,7 +456,9 @@ pub fn text_entry(
         .border_color(palette.border_accented)
         .rounded(radii::BOX)
         .bg(palette.bg)
-        .when(!enabled, |entry| entry.opacity(0.55))
+        .when(!enabled, |entry| {
+            entry.opacity(kchess_ui::theme::DISABLED_OPACITY)
+        })
         .child(
             div().flex_1().min_w_0().text_size(font::BODY).child(
                 Input::new(input)

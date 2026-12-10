@@ -202,7 +202,9 @@ fn channel_row(
                 kchess_ui::theme::Tint::Light,
             ))
         })
-        .when(disabled, |row| row.opacity(0.6))
+        .when(disabled, |row| {
+            row.opacity(kchess_ui::theme::DISABLED_OPACITY)
+        })
         .when(!disabled, |row| {
             let key = key.clone();
             row.cursor_pointer()
