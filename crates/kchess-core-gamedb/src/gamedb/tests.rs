@@ -58,7 +58,6 @@ pub(super) const GAMES: &str = r#"[Event "Tata Steel"]
 1. e4 e5 2. Ke3 *
 "#;
 
-/// Writes `text` as a file outside the profile, as a user picks one.
 pub(super) fn source(dir: &Path, name: &str, text: &[u8]) -> String {
     let path = dir.join(name);
     std::fs::write(&path, text).unwrap();
@@ -110,15 +109,17 @@ async fn an_import_keeps_the_usable_games_and_lists_the_database() {
     assert_eq!(phases.first().map(String::as_str), Some("reading"));
     assert_eq!(phases.last().map(String::as_str), Some("done"));
     assert!(phases.contains(&"indexing".to_string()));
-    // Nothing of the import is left beside the database.
-    let left: Vec<String> = std::fs::read_dir(profile.path().join("databases"))
+    let left_beside_the_database: Vec<String> = std::fs::read_dir(profile.path().join("databases"))
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .filter(|name| {
             !name.ends_with(".kdb") && !name.ends_with("-wal") && !name.ends_with("-shm")
         })
         .collect();
-    assert!(left.is_empty(), "{left:?}");
+    assert!(
+        left_beside_the_database.is_empty(),
+        "{left_beside_the_database:?}"
+    );
 }
 
 #[tokio::test]
@@ -209,7 +210,6 @@ async fn searches_filter_by_player_side_event_year_rating_result_and_eco() {
             },
             0,
         ),
-        // `%` and `_` are letters to a search, not patterns.
         (
             GameDbQueryFields {
                 player: Some("%".into()),
@@ -261,8 +261,6 @@ async fn a_games_pgn_is_its_own_text_or_written_again() {
     assert!(games.game("missing", 1).await.is_err());
 }
 
-/// A broadcast's game, with its clocks, evals, extra headers and a name written with spaces
-/// around it, reads back exactly as it was written, from the columns of the tables it is in.
 #[tokio::test]
 async fn a_broadcast_game_reads_back_exactly() {
     let text = "[Event \" Open 2026 \"]\n[Site \"https://example.org/open/r1/g1\"]\n\
@@ -282,7 +280,6 @@ async fn a_broadcast_game_reads_back_exactly() {
     assert_eq!(pgn, make_pgn(&parse_pgn(text).remove(0)));
 }
 
-/// Every tree row is what replaying each game counts, transpositions included.
 #[tokio::test]
 async fn the_tree_counts_each_position_however_it_was_reached() {
     let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -295,7 +292,6 @@ async fn the_tree_counts_each_position_however_it_was_reached() {
     let start = games.tree(&id, gamedb::position_key(&pos)).await.unwrap();
     let total: u64 = start.iter().map(|m| m.stats.games()).sum();
     assert_eq!(total, 3);
-    // 1.e4 e5 2.Nf3 Nc6 and 1.Nf3 Nc6 2.e4 e5 meet: both games continue from there.
     for san in ["e4", "e5", "Nf3", "Nc6"] {
         let m = rules::parse_san(&pos, san).unwrap();
         pos.play_unchecked(m);
@@ -314,7 +310,6 @@ async fn the_tree_counts_each_position_however_it_was_reached() {
     assert_eq!(bb5.stats.best_elo, (2830 + 2725) / 2);
 }
 
-/// `text` packed as bzip2, as one stream.
 fn bzipped(text: &[u8]) -> Vec<u8> {
     use std::io::Write as _;
     let mut encoder = bzip2::write::BzEncoder::new(Vec::new(), bzip2::Compression::fast());
@@ -326,14 +321,13 @@ fn bzipped(text: &[u8]) -> Vec<u8> {
 async fn a_bzip2_file_imports_every_stream_and_a_damaged_one_imports_nothing() {
     let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (games, host) = service(profile.path());
-    // Two streams, as parallel compressors write them, split inside the second game.
     let cut = GAMES.find("[Event \"Club\"]").unwrap() - 40;
-    let mut packed = bzipped(&GAMES.as_bytes()[..cut]);
-    packed.extend(bzipped(&GAMES.as_bytes()[cut..]));
+    let mut two_streams = bzipped(&GAMES.as_bytes()[..cut]);
+    two_streams.extend(bzipped(&GAMES.as_bytes()[cut..]));
     let path = source(
         files.path(),
         "ficsgamesdb_2024_standard2000_nomovetimes_7.pgn.bz2",
-        &packed,
+        &two_streams,
     );
     let result = games
         .import(
@@ -345,7 +339,6 @@ async fn a_bzip2_file_imports_every_stream_and_a_damaged_one_imports_nothing() {
         )
         .await
         .unwrap();
-    // As the text itself imports: its Atomic and broken games are skipped.
     assert_eq!((result.added, result.skipped), (3, 2));
     assert_eq!(
         result.database.name,
@@ -370,7 +363,6 @@ async fn a_bzip2_file_imports_every_stream_and_a_damaged_one_imports_nothing() {
         "{}",
         error.message
     );
-    // A text that is not bzip2 at all.
     let path = source(files.path(), "plain.pgn.bz2", GAMES.as_bytes());
     let error = games
         .import(
@@ -423,7 +415,6 @@ async fn a_zstd_file_imports_as_its_text_and_a_damaged_one_imports_nothing() {
     assert_eq!(failed.last().unwrap()["phase"], "failed");
 }
 
-/// A zip of `entries`, deflated.
 fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
     use std::io::Write as _;
     use zip::write::SimpleFileOptions;
@@ -440,21 +431,22 @@ fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
     writer.finish().unwrap().into_inner()
 }
 
-/// `zip` with each entry marked as encrypted, as a password-protected archive marks them: bit 0
-/// of the flags in every local header (`PK\x03\x04`, at 6) and central directory header
-/// (`PK\x01\x02`, at 8).
-fn locked(mut zip: Vec<u8>) -> Vec<u8> {
+const ZIP_LOCAL_HEADER_FLAGS_AT: usize = 6;
+const ZIP_CENTRAL_HEADER_FLAGS_AT: usize = 8;
+const ZIP_ENCRYPTED_FLAG: u8 = 1;
+
+fn marked_encrypted(mut zip: Vec<u8>) -> Vec<u8> {
     let headers: Vec<(usize, usize)> = zip
         .windows(4)
         .enumerate()
         .filter_map(|(at, window)| match window {
-            b"PK\x03\x04" => Some((at, 6)),
-            b"PK\x01\x02" => Some((at, 8)),
+            b"PK\x03\x04" => Some((at, ZIP_LOCAL_HEADER_FLAGS_AT)),
+            b"PK\x01\x02" => Some((at, ZIP_CENTRAL_HEADER_FLAGS_AT)),
             _ => None,
         })
         .collect();
     for (at, flags) in headers {
-        zip[at + flags] |= 1;
+        zip[at + flags] |= ZIP_ENCRYPTED_FLAG;
     }
     zip
 }
@@ -463,11 +455,10 @@ fn locked(mut zip: Vec<u8>) -> Vec<u8> {
 async fn a_zip_imports_every_pgn_file_it_holds_and_nothing_else() {
     let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (games, host) = service(profile.path());
-    // The first file's last game has no line ending: the next file's first game stays its own.
-    let first = "[White \"First\"]\n[Black \"File\"]\n[Result \"1-0\"]\n\n1. e4 e5 1-0";
+    let unterminated = "[White \"First\"]\n[Black \"File\"]\n[Result \"1-0\"]\n\n1. e4 e5 1-0";
     let packed = zip_of(&[
         ("twic1620/", b""),
-        ("twic1620/twic1620.pgn", first.as_bytes()),
+        ("twic1620/twic1620.pgn", unterminated.as_bytes()),
         (
             "twic1620/notes.txt",
             b"[White \"Not\"]\n[Black \"Games\"]\n\n1. e4 *\n",
@@ -490,7 +481,6 @@ async fn a_zip_imports_every_pgn_file_it_holds_and_nothing_else() {
     players.sort();
     assert!(players.contains(&"First".to_string()), "{players:?}");
     assert!(!players.contains(&"Not".to_string()), "{players:?}");
-    // Progress counts the archive's bytes, up to all of them.
     let progress = host.named("gamedb:progress");
     let done = progress.last().unwrap();
     assert_eq!(done["phase"], "done");
@@ -525,7 +515,6 @@ async fn a_zip_with_no_pgn_or_a_damaged_or_locked_one_imports_nothing() {
             .starts_with("That .zip could not be read"),
         "a zip cut short"
     );
-    // A damaged byte in the deflated games fails their check, half way through.
     let mut damaged = whole.clone();
     let middle = damaged.len() / 3;
     damaged[middle] ^= 0xff;
@@ -535,7 +524,7 @@ async fn a_zip_with_no_pgn_or_a_damaged_or_locked_one_imports_nothing() {
             .starts_with("That .zip could not be read"),
         "a damaged zip"
     );
-    let locked = locked(zip_of(&[("games.pgn", GAMES.as_bytes())]));
+    let locked = marked_encrypted(zip_of(&[("games.pgn", GAMES.as_bytes())]));
     assert_eq!(
         refused("locked.zip", &locked).await,
         "That .zip is password-protected."
@@ -552,8 +541,8 @@ async fn a_zip_with_no_pgn_or_a_damaged_or_locked_one_imports_nothing() {
     assert!(leftovers.is_empty(), "{leftovers:?}");
 }
 
-/// A `.7z` fixture (`fixtures/README.md` says what each holds): files rather than archives these
-/// tests write, so no build turns on the 7z encoders or AES.
+const SEVEN_ZIP_SIGNATURE_HEADER_LEN: usize = 32;
+
 fn seven_zip(name: &str) -> &'static [u8] {
     match name {
         "mixed-lzma2" => include_bytes!("fixtures/mixed-lzma2.7z"),
@@ -570,8 +559,6 @@ fn seven_zip(name: &str) -> &'static [u8] {
 async fn a_7z_imports_every_pgn_file_it_holds_solid_or_not() {
     let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (games, host) = service(profile.path());
-    // A folder, a text file, macOS's attributes and two PGN files (the first ending without a
-    // line ending, the second `GAMES`), each compressed on its own with LZMA2, 7-Zip's default.
     let packed = seven_zip("mixed-lzma2");
     let path = source(files.path(), "CCRL-4040.[5].pgn.7z", packed);
     let result = games
@@ -594,7 +581,6 @@ async fn a_7z_imports_every_pgn_file_it_holds_solid_or_not() {
     let done = done.last().unwrap();
     assert_eq!(done["phase"], "done");
     assert_eq!(done["totalBytes"], packed.len() as u64);
-    // The same files in one solid PPMd stream, as 7-Zip packs text: the others decode on the way.
     let path = source(
         files.path(),
         "Lumbra OTB Elite.7z",
@@ -645,16 +631,13 @@ async fn a_7z_with_no_pgn_or_a_damaged_or_locked_one_imports_nothing() {
         message.starts_with("That .7z could not be read"),
         "{message}"
     );
-    // A damaged byte in the packed games (they start after the 32-byte signature header) fails
-    // their check.
     let mut damaged = whole.to_vec();
-    damaged[40] ^= 0xff;
+    damaged[SEVEN_ZIP_SIGNATURE_HEADER_LEN + 8] ^= 0xff;
     let message = refused("damaged.7z", &damaged).await;
     assert!(
         message.starts_with("That .7z could not be read"),
         "{message}"
     );
-    // Encrypted files, then encrypted names too: the reader has no AES, and refuses either.
     for locked in ["locked", "locked-names"] {
         assert_eq!(
             refused(&format!("{locked}.7z"), seven_zip(locked)).await,
@@ -704,7 +687,6 @@ async fn adding_to_a_database_sums_its_tree_and_a_failed_addition_leaves_it_as_i
     };
     let before = e4(games.tree(&id, start).await.unwrap());
     assert_eq!((before.white, before.games()), (2, 2));
-    // A damaged file fails half way: nothing it read stays.
     let broken = [more.as_bytes(), b"\n\n"].concat();
     let mut packed = ruzstd::encoding::compress_to_vec(
         &broken.repeat(50)[..],
@@ -765,8 +747,7 @@ async fn a_database_is_renamed_and_deleted() {
         .await
         .database
         .id;
-    // Read once, so its file is held open when it is deleted.
-    games.games(query(&id)).await.unwrap();
+    let _read_so_its_file_is_open = games.games(query(&id)).await.unwrap();
     let renamed = games.rename(&id, "Tata Steel 2024".into()).await.unwrap();
     assert_eq!(renamed.databases[0].name, "Tata Steel 2024");
     let deleted = games.delete(&id).await.unwrap();
@@ -780,7 +761,6 @@ async fn a_database_is_renamed_and_deleted() {
     );
 }
 
-/// Random games, read in random-sized batches of tree memory: the tree always matches a replay.
 #[test]
 fn the_tree_matches_a_replay_of_random_games() {
     random::check(5, |rng| {
@@ -807,7 +787,6 @@ fn the_tree_matches_a_replay_of_random_games() {
                 kchess_domain::pgn::pgn_from_san(&sans).trim_end()
             ));
         }
-        // An unfinished game is in the database but not in its tree.
         pgn.push_str("[White \"Live\"]\n[Black \"Game\"]\n[Result \"*\"]\n\n1. e4 e5 2. Nf3 *\n\n");
         let id = write_database(profile.path(), "R", &pgn).unwrap();
         let db =
@@ -837,7 +816,6 @@ fn in_database(id: &str) -> LookupOptionsFields {
     }
 }
 
-/// A lookup's moves as `san white/draws/black`, sorted.
 fn counted(lookup: &SavedLookup) -> Vec<String> {
     let mut moves: Vec<String> = lookup
         .moves
@@ -874,7 +852,6 @@ async fn a_lookup_lists_the_moves_and_best_rated_games_of_a_position() {
         found.moves.iter().find(|m| m.san == "e4").unwrap().uci,
         "e2e4"
     );
-    // The rated games first, each with the move it played from here; the unrated one last.
     let listed = found.games.unwrap();
     let rows: Vec<(&str, Option<&str>, Option<i64>)> = listed
         .iter()
@@ -884,7 +861,6 @@ async fn a_lookup_lists_the_moves_and_best_rated_games_of_a_position() {
     assert_eq!(rows[2], ("Smith", Some("d4"), Some(1999)));
     assert_eq!(listed[2].winner, Some(Color::Black));
     assert!(listed[0].white_rating.is_some() && listed[1].black_rating.is_some());
-    // A listed game's id opens it.
     let pgn = games
         .game(&id, listed[0].id.parse().unwrap())
         .await
@@ -942,7 +918,6 @@ async fn filtered_lookups_count_only_the_games_that_match() {
     };
     assert!(look(START, nobody).await.is_empty());
 
-    // Replayed, the two Carlsen games still meet after 1.e4 e5 2.Nf3 Nc6 by either order.
     let mut pos = rules::default_position(Variant::Chess);
     for san in ["e4", "e5", "Nf3", "Nc6"] {
         let m = rules::parse_san(&pos, san).unwrap();
@@ -952,9 +927,6 @@ async fn filtered_lookups_count_only_the_games_that_match() {
     assert_eq!(look(&met, carlsen).await, ["Bb5 1/0/0", "d4 0/1/0"]);
 }
 
-/* ── "Your games" ── */
-
-/// A profile's store and game databases, with Alice's Lichess account to sync.
 struct Own {
     profile: tempfile::TempDir,
     database: Arc<Database>,
@@ -979,12 +951,10 @@ impl Own {
         }
     }
 
-    /// The keeper, following the games once they have not changed for `quiet`.
     fn keep(&self, quiet: Duration) {
         self.games.keep_own_after(Arc::clone(&self.database), quiet);
     }
 
-    /// The core closed and another opened on the same profile, as the next start does.
     async fn reopened(self) -> Own {
         self.games.close().await;
         self.database.close_async().await;
@@ -1000,14 +970,12 @@ impl Own {
             .unwrap();
     }
 
-    /// A game against the computer, the fool's mate, finished or still being played.
     async fn play(&self, id: &str, finished: bool) {
         let result = if finished { "0-1" } else { "*" };
         self.play_line(id, &["f2f3", "e7e5", "g2g4", "d8h4"], result)
             .await;
     }
 
-    /// A finished game against the computer: its UCI moves and its result.
     async fn play_line(&self, id: &str, moves: &[&str], result: &str) {
         let finished = result != "*";
         let game = kchess_domain::library::decode_archived_game(&serde_json::json!({
@@ -1034,10 +1002,8 @@ impl Own {
     }
 }
 
-/// Longer than any test: the keeper runs a pass only when the test settles it.
 const NEVER_QUIET: Duration = Duration::from_secs(3_600);
 
-/// A synced Lichess game of Alice's: with Lichess's PGN, or with only its moves.
 fn synced(id: &str, sans: &[&str], with_pgn: bool) -> serde_json::Value {
     let numbered: Vec<String> = sans
         .chunks(2)
@@ -1060,9 +1026,6 @@ fn synced(id: &str, sans: &[&str], with_pgn: bool) -> serde_json::Value {
     })
 }
 
-/// The games a position search found in "Your games" are found again once it is written
-/// afresh: a new file counts its imports from the first again, as the one it replaced did, so the
-/// search kept from before would otherwise stand for it.
 #[tokio::test]
 async fn a_position_search_follows_your_games_written_afresh() {
     let own = Own::new(tempfile::tempdir().unwrap()).await;
@@ -1090,9 +1053,6 @@ async fn a_position_search_follows_your_games_written_afresh() {
     own.games.close().await;
 }
 
-/// A sync's pages and a played game in a burst are one rebuild, once the writes stop; a sync that
-/// writes the same games again writes nothing. The next start writes the database only when it
-/// is missing or older than the games.
 #[tokio::test]
 async fn a_burst_of_writes_is_one_rebuild_and_a_start_catches_up() {
     let own = Own::new(tempfile::tempdir().unwrap()).await;
@@ -1101,7 +1061,6 @@ async fn a_burst_of_writes_is_one_rebuild_and_a_start_catches_up() {
     own.sync(vec![synced("g2", &["d4", "d5"], true)]).await;
     own.play("won", true).await;
     own.sync(vec![synced("g3", &["c4", "e5"], true)]).await;
-    // Still writing: nothing is written yet.
     assert_eq!(*own.games.own_report().borrow(), own::Report::default());
     assert!(own.own().await.is_none());
     let report = own.games.settle_own().await;
@@ -1111,18 +1070,15 @@ async fn a_burst_of_writes_is_one_rebuild_and_a_start_catches_up() {
     let report = own.games.settle_own().await;
     assert_eq!((report.passes, report.rebuilds), (2, 1));
 
-    // The next start finds the database as the games are.
     let own = own.reopened().await;
     own.keep(NEVER_QUIET);
     let report = own.games.settle_own().await;
     assert_eq!((report.passes, report.rebuilds), (1, 0));
-    // A game synced while no keeper ran: the database is older than the games.
     let own = own.reopened().await;
     own.sync(vec![synced("g4", &["Nf3", "d5"], true)]).await;
     own.keep(NEVER_QUIET);
     assert_eq!(own.games.settle_own().await.rebuilds, 1);
     assert_eq!(own.own().await.unwrap().games, 5);
-    // The database went missing.
     let own = own.reopened().await;
     import::remove_files(&own.games.inner.file(own::OWN_ID));
     own.keep(NEVER_QUIET);
@@ -1131,17 +1087,11 @@ async fn a_burst_of_writes_is_one_rebuild_and_a_start_catches_up() {
     own.games.close().await;
 }
 
-/// A position at any depth is found in every game that reached it, as replaying every game in
-/// full counts it: the tree's plies and those past it (the position index) together, with
-/// filters or without, the same position early in one game and late in another. A file whose
-/// index is gone answers alike by replaying every game, and opening it to write builds the index
-/// an import builds.
 #[test]
 fn a_position_past_the_tree_is_found_in_every_game_that_reached_it() {
     random::check(3, |rng| {
         let profile = tempfile::tempdir().unwrap();
         let depth = schema::INDEX_DEPTH as usize;
-        // Long lines the games follow for a while, so that many share positions past the tree.
         let mut bases: Vec<Vec<shakmaty::Move>> = Vec::new();
         while bases.len() < 3 {
             let mut pos = rules::default_position(Variant::Chess);
@@ -1158,16 +1108,14 @@ fn a_position_past_the_tree_is_found_in_every_game_that_reached_it() {
                 bases.push(line);
             }
         }
-        let shuffle = ["Nf3", "Nf6", "Ng1", "Ng8"];
+        let knights_out_and_back = ["Nf3", "Nf6", "Ng1", "Ng8"];
         let mut pgn = String::new();
         let mut games: Vec<(Vec<shakmaty::Move>, &str)> = Vec::new();
         for game in 0..300 {
             let mut pos = rules::default_position(Variant::Chess);
             let mut moves = Vec::new();
-            // Knights out and back first, so a base's positions come on later plies in some
-            // games than in others, on both sides of the tree's depth.
             for _ in 0..rng.below(4) {
-                for san in shuffle {
+                for san in knights_out_and_back {
                     let m = rules::parse_san(&pos, san).unwrap();
                     pos.play_unchecked(m);
                     moves.push(m);
@@ -1207,9 +1155,7 @@ fn a_position_past_the_tree_is_found_in_every_game_that_reached_it() {
             ));
             games.push((moves, result));
         }
-        // Every move each game played from each position, by the position's key and the move.
         let mut every: HashMap<(u64, String), [i64; 3]> = HashMap::new();
-        // The games (their White, `P<n>`) that played a move from each position.
         let mut reached: HashMap<u64, std::collections::BTreeSet<String>> = HashMap::new();
         for (game, (moves, result)) in games.iter().enumerate() {
             let mut pos = rules::default_position(Variant::Chess);
@@ -1240,7 +1186,6 @@ fn a_position_past_the_tree_is_found_in_every_game_that_reached_it() {
             ..in_database(&id)
         };
         let go = AtomicBool::new(false);
-        // Positions on every ply of the bases, past the tree most of them.
         let mut fens = Vec::new();
         for _ in 0..25 {
             let base = &bases[rng.below(bases.len())];
@@ -1281,8 +1226,6 @@ fn a_position_past_the_tree_is_found_in_every_game_that_reached_it() {
                         assert_eq!(filtered.total, all.total, "{fen}");
                         assert_eq!(filtered.games, all.games, "{fen}");
                     }
-                    // The games listed with the position are those that played from it, each
-                    // once, in every order, a page at a time, with the other filters applied.
                     let expected = reached.get(key).cloned().unwrap_or_default();
                     let wins: std::collections::BTreeSet<String> = expected
                         .iter()
@@ -1342,7 +1285,6 @@ fn a_position_past_the_tree_is_found_in_every_game_that_reached_it() {
                             let mut by_id = ids.clone();
                             by_id.sort_unstable();
                             match sort {
-                                // Undated: by id.
                                 GameDbSort::Oldest => assert_eq!(ids, by_id),
                                 GameDbSort::Newest => {
                                     by_id.reverse();
@@ -1395,7 +1337,6 @@ fn gamedb_key(pos: &shakmaty::variant::VariantPosition) -> u64 {
     kchess_domain::gamedb::position_key(pos)
 }
 
-/// A lookup its caller dropped stops replaying and says so, as a cancellation, not a failure.
 #[test]
 fn a_stopped_lookup_ends_as_cancelled() {
     let profile = tempfile::tempdir().unwrap();
@@ -1413,9 +1354,6 @@ fn a_stopped_lookup_ends_as_cancelled() {
     assert!(explore::lookup(&db, &id, START, &carlsen, 0, &go).is_ok());
 }
 
-/// A file an older release wrote has no replay index and no index of its names' words: lookups
-/// and searches read the games' rows and every name instead, and answer alike; reading it
-/// through the service adds both, the words split as an import splits them.
 #[tokio::test]
 async fn an_older_file_answers_alike_and_gains_the_replay_and_word_indexes() {
     let profile = tempfile::tempdir().unwrap();
@@ -1510,8 +1448,6 @@ async fn an_older_file_answers_alike_and_gains_the_replay_and_word_indexes() {
     games.close().await;
 }
 
-/// What `HeaderFilter` passes on of `text`, keeping the games whose headers name a white player
-/// in `kept`, reading `chunk` bytes at a time.
 fn filtered(text: &str, kept: &'static [&'static str], chunk: usize) -> String {
     use std::io::Read as _;
     let keep: import::Keep = Box::new(move |headers| {
@@ -1537,7 +1473,6 @@ fn a_header_filter_passes_on_only_the_games_it_keeps_whole() {
     let a = "[White \"A\"]\n[Black \"B\"]\n\n1. e4 { [%clk 0:03:00] } 1... e5\n2. Nf3 1-0\n\n";
     let b = "[White \"B\"]\n[Black \"A\"]\n\n1. d4 d5 0-1\n\n";
     let c = "[White \"C\"]\n[Black \"A\"]\n\n1. c4 1/2-1/2\n";
-    // A last game with no moves, and no line ending.
     let d = "[White \"D\"]\n[Black \"A\"]";
     let text = format!("A comment before any game.\n\n{a}{b}{c}\n{d}");
     for chunk in [1, 7, 4096] {
@@ -1613,7 +1548,6 @@ async fn a_deep_search_keeps_the_games_of_a_length_speed_material_structure_and_
     };
     let base = || query(&id);
     let cases: [(GameDbQueryFields, &[&str]); 18] = [
-        // One game to replay goes through the caller's own connection.
         (
             GameDbQueryFields {
                 player: Some("Isolated".into()),
@@ -1664,7 +1598,6 @@ async fn a_deep_search_keeps_the_games_of_a_length_speed_material_structure_and_
             },
             &["Ending"],
         ),
-        // Either colour on either side, written any way.
         (
             GameDbQueryFields {
                 material: Some("kb-kr".into()),
@@ -1718,7 +1651,6 @@ async fn a_deep_search_keeps_the_games_of_a_length_speed_material_structure_and_
             },
             &["Isolated"],
         ),
-        // Black's bishop on g4 is White's on g5 with the colours swapped, kept to the end.
         (
             GameDbQueryFields {
                 pieces: Some("Bg5".into()),
@@ -1733,7 +1665,6 @@ async fn a_deep_search_keeps_the_games_of_a_length_speed_material_structure_and_
             },
             &["Isolated"],
         ),
-        // A rook on a7 against the king on d8 lasts a move: it is passed, not reached.
         (
             GameDbQueryFields {
                 pieces: Some("Ra7 vs Kd8".into()),
@@ -1753,7 +1684,6 @@ async fn a_deep_search_keeps_the_games_of_a_length_speed_material_structure_and_
     for (query, expected) in cases {
         assert_eq!(found(query.clone()).await, expected, "{query:?}");
     }
-    // A deep search pages like any other.
     let page = games
         .games(GameDbQueryFields {
             speed: Some(Speed::Blitz),
