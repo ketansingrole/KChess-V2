@@ -44,7 +44,7 @@ fn a_game_in_progress_is_kept_when_the_app_restarts(cx: &mut gpui_kit::TestAppCo
 #[gpui_kit::test]
 fn quitting_an_idle_board_keeps_a_game_continued_elsewhere(cx: &mut gpui_kit::TestAppContext) {
     use kchess_contracts::calls;
-    use kchess_contracts::check::{SessionBase, SessionObject};
+    use kchess_contracts::check::SessionBase;
     use kchess_contracts::types::{SessionDocument, SessionKind};
     let mut app = board(cx);
     // `kchess-cli local`: reads the game, plays on, and saves over what it read.
@@ -57,7 +57,7 @@ fn quitting_an_idle_board_keeps_a_game_continued_elsewhere(cx: &mut gpui_kit::Te
     let continued = SessionDocument::Local(game.session(3.));
     app.request(calls::SaveSession {
         kind: SessionKind::Local,
-        session: SessionObject::of(&continued),
+        session: continued,
         based_on: Some(SessionBase::of(read.as_ref())),
     });
 

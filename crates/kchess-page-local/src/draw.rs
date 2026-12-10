@@ -46,7 +46,7 @@ impl Render for LocalPage {
                 .child(clock)
                 .into_any_element();
         }
-        let board_size = self.board_size(window);
+        let board_size = self.board_size(window, cx);
         let moves = self.moves();
         let shown = self.shown_ply();
         let live = self.game.result().is_none();
@@ -188,8 +188,8 @@ impl LocalPage {
 
 impl LocalPage {
     /// The board's side, under the mode tabs.
-    pub(super) fn board_size(&self, window: &Window) -> Pixels {
-        self.layout.board_size_in(px(0.), MODE_BAR, window)
+    pub(super) fn board_size(&self, window: &Window, cx: &App) -> Pixels {
+        self.layout.board_size_in(px(0.), MODE_BAR, window, cx)
     }
 
     /// What the line over the moves says: the result, an earlier position shown, or whose move
@@ -391,7 +391,7 @@ impl LocalPage {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let palette = *cx.global::<Palette>();
-        let board_size = self.board_size(window);
+        let board_size = self.board_size(window, cx);
         let max_width = if crate::settings::frontend(cx).zen_mode {
             PANEL_ZEN
         } else {

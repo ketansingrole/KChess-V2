@@ -563,15 +563,11 @@ impl Lesson {
         }
         if let Some(reply) = status.reply {
             let at = self.moves.len();
-            self.reply = Some(cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(REPLY).await;
-                this.update(cx, |this, cx| {
-                    this.reply = None;
-                    if this.moves.len() == at {
-                        this.play(reply, cx);
-                    }
-                })
-                .ok();
+            self.reply = Some(kchess_ui_app::timer::after(REPLY, cx, move |this, cx| {
+                this.reply = None;
+                if this.moves.len() == at {
+                    this.play(reply, cx);
+                }
             }));
             return;
         }
@@ -941,7 +937,7 @@ impl Render for Lesson {
         let (board_size, panel_height) =
             self.play
                 .layout
-                .board_and_panel_beside(beside, widgets::MOVE_BOX_ROW, window);
+                .board_and_panel_beside(beside, widgets::MOVE_BOX_ROW, window, cx);
         let voice = voice_bar(
             &self.play.voice,
             ("lesson-voice", "Say “E four”, “hint” or “next”"),

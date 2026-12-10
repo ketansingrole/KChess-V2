@@ -130,10 +130,11 @@ Largest gain first in each row.
 - The domain reads its stored libraries, Lichess challenge events, API puzzles, review schedules
   and theme palettes as records too (#929: 160 field picks → 68, of them 53 in
   `misc/documents.rs` and the rest number conversions on typed fields); the decode helpers live
-  in `kchess_domain::decode`, re-exported by base. `misc/documents.rs` keeps its `J` reads on
-  purpose: it reads the earlier app's session documents under JavaScript rules (`undefined`
-  apart from null, NaN, truthiness, `String(…)`), which the rules corpus feeds it and a record
-  would only rename.
+  in `kchess_domain::decode`, re-exported by base. Stored sessions, joined
+  tournaments and repertoire misses are read as records too (`SessionDocument::from_stored`), and
+  a page's session is typed on the wire and checked by `SessionDocument::checked`: the JavaScript
+  value emulator (`J`) they once went through is gone, with the rules corpus pinning the same
+  answers for every JSON input.
 
 ## Progress
 

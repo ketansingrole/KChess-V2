@@ -11,6 +11,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, Side};
 use kchess_contracts::error::CoreError;
 use kchess_contracts::types::{GameDbRepertoireGames, GameDbRepertoireGap};
+use kchess_ui::dialog_size::DialogSize;
 use shakmaty::Color;
 
 use super::check::{
@@ -84,7 +85,10 @@ pub(crate) fn open(
     };
     let view = cx.new(|cx| YourGamesCheck::new(steps, target, color, whose, cx));
     widgets::open_dialog(window, cx, move |dialog, _, _| {
-        dialog.title(title.clone()).w(px(600.)).child(view.clone())
+        dialog
+            .title(title.clone())
+            .w(DialogSize::Large)
+            .child(view.clone())
     });
 }
 

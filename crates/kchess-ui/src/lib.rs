@@ -24,6 +24,7 @@ use kchess_hack as _;
 pub mod chart;
 pub mod contrast;
 pub mod dates;
+pub mod dialog_size;
 pub mod gallery;
 pub mod keys;
 pub mod locale;
