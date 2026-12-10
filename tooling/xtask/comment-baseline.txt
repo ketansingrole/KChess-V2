@@ -352,7 +352,7 @@ crates/kchess-core-testkit/src/store.rs 45
 crates/kchess-core-testkit/src/waits.rs 7
 crates/kchess-core-testkit/src/wire.rs 26
 crates/kchess-core-voice/src/lib.rs 6
-crates/kchess-core-voice/src/voice/mod.rs 81
+crates/kchess-core-voice/src/voice/mod.rs 78
 crates/kchess-core-voice/src/voice/recognizer.rs 30
 crates/kchess-core-voice/tests/support/fake_voice.rs 17
 crates/kchess-core-voice/tests/voice/main.rs 4
@@ -713,7 +713,7 @@ crates/kchess-page-settings/src/lib.rs 98
 crates/kchess-page-settings/src/lichess_engines.rs 6
 crates/kchess-page-settings/src/lichess_prefs.rs 13
 crates/kchess-page-settings/src/rows.rs 48
-crates/kchess-page-settings/src/speech_model.rs 9
+crates/kchess-page-settings/src/speech_model.rs 8
 crates/kchess-page-settings/src/storage.rs 40
 crates/kchess-page-settings/src/tablebases.rs 10
 crates/kchess-page-settings/src/tests.rs 28
@@ -805,7 +805,7 @@ crates/kchess-ui-app/src/accounts/syncs.rs 5
 crates/kchess-ui-app/src/accounts/testing.rs 7
 crates/kchess-ui-app/src/accounts/usage.rs 4
 crates/kchess-ui-app/src/background.rs 9
-crates/kchess-ui-app/src/board_size.rs 24
+crates/kchess-ui-app/src/board_size.rs 11
 crates/kchess-ui-app/src/core.rs 128
 crates/kchess-ui-app/src/crashes.rs 24
 crates/kchess-ui-app/src/jitter.rs 20
@@ -816,7 +816,7 @@ crates/kchess-ui-app/src/loading.rs 59
 crates/kchess-ui-app/src/log.rs 19
 crates/kchess-ui-app/src/notifications.rs 27
 crates/kchess-ui-app/src/played.rs 37
-crates/kchess-ui-app/src/prefs.rs 52
+crates/kchess-ui-app/src/prefs.rs 47
 crates/kchess-ui-app/src/quit.rs 51
 crates/kchess-ui-app/src/reviews.rs 24
 crates/kchess-ui-app/src/runs.rs 24
@@ -906,7 +906,7 @@ crates/kchess-ui-nav/src/lib.rs 9
 crates/kchess-ui-nav/src/link.rs 39
 crates/kchess-ui-nav/src/page.rs 94
 crates/kchess-ui-nav/src/part.rs 22
-crates/kchess-ui-nav/src/play_layout.rs 97
+crates/kchess-ui-nav/src/play_layout.rs 96
 crates/kchess-ui-nav/src/sections.rs 5
 crates/kchess-ui-nav/src/shell.rs 25
 crates/kchess-ui-nav/src/swipe.rs 22
