@@ -11,6 +11,10 @@ pub fn client() -> reqwest::ClientBuilder {
             .install_default()
             .ok();
     });
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the one client builder, started once the TLS provider is installed"
+    )]
     reqwest::Client::builder()
         .http2_keep_alive_interval(SILENT_CONNECTION_PINGED_AFTER)
         .http2_keep_alive_timeout(UNANSWERED_PING_DROPS_CONNECTION_AFTER)

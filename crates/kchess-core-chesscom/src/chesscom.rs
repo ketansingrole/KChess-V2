@@ -416,9 +416,7 @@ impl Chesscom {
             }
             result
         };
-        self.syncs
-            .run(&name.to_lowercase(), run, || Err(cancelled()))
-            .await
+        self.syncs.run(&name.to_lowercase(), run).await
     }
 
     async fn run(&self, name: &str, epoch: u64) -> Result<usize> {

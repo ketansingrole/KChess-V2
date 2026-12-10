@@ -2,7 +2,7 @@
 //! account's bookmarks and notes about players.
 
 use std::net::TcpStream;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::Ordering;
 
 use kchess_testkit::Request;
 use serde_json::{Value, json};
@@ -12,7 +12,11 @@ use super::showcase::showcase_games;
 use super::{Handle, ndjson_lines, now_ms, pgn, reply};
 
 /// The public games and puzzles a link or anonymous training fetches.
-pub(super) fn public_games(request: &Request, out: &mut TcpStream) -> Option<std::io::Result<()>> {
+pub(super) fn public_games(
+    stand: &super::Stand,
+    request: &Request,
+    out: &mut TcpStream,
+) -> Option<std::io::Result<()>> {
     // The showcase account's games are public too, as the single export sends one (without
     // an account, so named for the showcase test's player).
     if (request.method.as_str(), request.path()) == ("POST", "/api/games/export/_ids")
@@ -54,8 +58,7 @@ pub(super) fn public_games(request: &Request, out: &mut TcpStream) -> Option<std
             .query_string()
             .contains(&format!("angle={TRAINED_THEME}"))
     {
-        static DRAWN: AtomicUsize = AtomicUsize::new(0);
-        let drawn = DRAWN.fetch_add(1, Ordering::Relaxed);
+        let drawn = stand.puzzles_drawn.fetch_add(1, Ordering::Relaxed);
         return Some(reply(
             out,
             &json!({

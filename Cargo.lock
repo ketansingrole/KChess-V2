@@ -4970,6 +4970,7 @@ dependencies = [
  "kchess-domain",
  "kchess-hack",
  "kchess-testkit",
+ "kchess-upstream",
  "rusqlite",
  "serde",
  "serde_json",
@@ -5655,6 +5656,7 @@ dependencies = [
  "kchess-host",
  "serde_json",
  "sha2 0.11.3",
+ "tokio",
 ]
 
 [[package]]
