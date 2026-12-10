@@ -193,7 +193,7 @@ pub struct PositionExplorer {
     /// The variant whose games are looked up; None is standard chess.
     variant: Option<Variant>,
     lookup_task: Option<Task<()>>,
-    follow_task: Option<Task<()>>,
+    follow_task: kchess_ui_app::timer::Debounce,
     previews: crate::board::Previews,
     area: Measured,
     /// The game asked for last to guess the moves of, until it opens: replaced, an earlier one
@@ -284,6 +284,7 @@ impl PositionExplorer {
     }
 
     pub fn new(layout: Layout, window: &mut Window, cx: &mut Context<Self>) -> PositionExplorer {
+        kchess_ui_app::prefs::observe(cx, |prefs| prefs.explorer.clone());
         let prefs = Self::prefs(cx);
         let player = cx.new(|cx| {
             InputState::new(window, cx)
@@ -331,7 +332,7 @@ impl PositionExplorer {
             looked_up: Prefs::default(),
             variant: None,
             lookup_task: None,
-            follow_task: None,
+            follow_task: Default::default(),
             previews: Default::default(),
             area: Measured::default(),
             guessing: None,
@@ -531,11 +532,9 @@ impl PositionExplorer {
     }
 
     fn follow_lookup(&mut self, cx: &mut Context<Self>) {
-        self.follow_task = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(FOLLOW_DELAY).await;
-            this.update(cx, |this, cx| this.lookup(None, false, None, cx))
-                .ok();
-        }));
+        self.follow_task.restart(FOLLOW_DELAY, cx, |this, cx| {
+            this.lookup(None, false, None, cx);
+        });
     }
 
     /// The grid follows its position: another filter looks it up again. So does a game

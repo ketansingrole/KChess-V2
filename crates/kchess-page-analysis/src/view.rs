@@ -6,57 +6,26 @@ use super::*;
 use crate::prefs::ViewPreference;
 use kchess_ui::space;
 use kchess_ui::theme::font;
-use kchess_ui::theme::icon_size;
 use kchess_ui_nav::link::{Link, follow};
 
 impl AnalysisPage {
     /// The tool under the engine, one at a time.
     fn render_tabs(&self, tool: Tool, palette: &Palette) -> impl IntoElement {
-        let tabs = [
-            (Tool::Moves, "Moves", icon("list-tree")),
-            (Tool::Review, "Review", icon("chart-line")),
-            (Tool::Explorer, "Explorer", icon("book-database")),
-        ];
-        h_flex()
-            .flex_none()
-            .gap(space::XS)
-            .p(space::XXS)
-            .rounded(radii::BOX)
-            .border_1()
-            .border_color(palette.border)
-            .bg(palette.bg)
-            .children(tabs.into_iter().map(|(choice, label, glyph)| {
-                let chosen = choice == tool;
-                h_flex()
-                    .id(label)
-                    .test_support()
-                    .role(Role::Tab)
-                    .keyboard_focus(palette.primary)
-                    .aria_label(label)
-                    .aria_selected(chosen)
-                    .flex_1()
-                    .justify_center()
-                    .gap(space::S)
-                    .px(space::S)
-                    .py(space::XS)
-                    .rounded(radii::BOX)
-                    .text_size(font::BODY)
-                    .font_weight(FontWeight::MEDIUM)
-                    .cursor_pointer()
-                    .when(chosen, |tab| {
-                        tab.bg(palette.accented).text_color(palette.highlighted)
-                    })
-                    .when(!chosen, |tab| {
-                        tab.text_color(palette.text_muted)
-                            .pressable_text(palette.highlighted)
-                    })
-                    .on_click(move |_, window, cx| {
-                        crate::prefs::set(cx, ViewPreference::AnalysisTool(Some(choice)));
-                        window.refresh();
-                    })
-                    .child(glyph.size(icon_size::MEDIUM))
-                    .child(label)
-            }))
+        widgets::pill_tabs(
+            "analysis-tools",
+            vec![
+                (Tool::Moves, Some(icon("list-tree")), "Moves".into()),
+                (Tool::Review, Some(icon("chart-line")), "Review".into()),
+                (
+                    Tool::Explorer,
+                    Some(icon("book-database")),
+                    "Explorer".into(),
+                ),
+            ],
+            tool,
+            |choice, _, cx| crate::prefs::set(cx, ViewPreference::AnalysisTool(Some(choice))),
+            palette,
+        )
     }
 
     fn render_moves(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
@@ -561,7 +530,7 @@ impl AnalysisPage {
         let palette = *cx.global::<Palette>();
         let tool = crate::shown_tool(cx);
         let pause = Self::pause(cx);
-        let board_size = self.board_size(window);
+        let board_size = self.board_size(window, cx);
         let tool_body: AnyElement = match tool {
             Tool::Moves => self.render_moves_tool(&palette, cx),
             Tool::Review => self.render_review_tool(pause, &palette, cx),
@@ -605,12 +574,13 @@ impl AnalysisPage {
     }
 
     /// The board's size in the page, the eval bar beside it and the study bar above.
-    fn board_size(&self, window: &Window) -> Pixels {
+    fn board_size(&self, window: &Window, cx: &App) -> Pixels {
         self.layout.board_size_around(
             EVAL_BAR + EVAL_GAP,
             STUDY_BAR,
             MATERIAL_ROW + widgets::STACK_GAP * 2. + px(36.),
             window,
+            cx,
         )
     }
 }
@@ -693,7 +663,7 @@ impl Render for AnalysisPage {
             .map(result_of);
         // The column always keeps the eval bar's width beside the board.
         // The column holds the board and the move box under it.
-        let board_size = self.board_size(window);
+        let board_size = self.board_size(window, cx);
         let entry = widgets::move_entry(&self.move_box.input, true, &palette);
         let (voice, voice_line) = self.voice_bar(cx);
         // A Crazyhouse game's pockets: the far side's above the board, the near side's below.

@@ -3,6 +3,7 @@
 //! one few games played, and one that scored well below the move most played instead. A listed
 //! move opens on the analysis board.
 
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::collections::HashMap;
@@ -178,7 +179,7 @@ pub(crate) fn open(steps: Vec<Step>, target: Target, window: &mut Window, cx: &m
     widgets::open_dialog(window, cx, move |dialog, _, _| {
         dialog
             .title(SharedString::new_static("Check against databases"))
-            .w(px(600.))
+            .w(DialogSize::Large)
             .child(view.clone())
     });
 }

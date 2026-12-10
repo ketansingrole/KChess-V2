@@ -30,6 +30,7 @@ pub(crate) struct Lessons {
 
 impl Lessons {
     pub(crate) fn new(cx: &mut Context<Self>) -> Lessons {
+        crate::prefs::observe(cx, |prefs| prefs.lesson_view.clone());
         let mut lessons = Lessons {
             records: Records::default(),
             lesson: None,

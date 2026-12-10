@@ -11,6 +11,7 @@ use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::{GameSite, PlayerGames, Speed};
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui_board::widgets;
 use kchess_ui_data::player_search::{self, NameField, NameGroup, NameMatches};
@@ -89,7 +90,7 @@ pub(crate) fn open(earlier: Option<PlayerGames>, window: &mut Window, cx: &mut A
         let submit = dialog.clone();
         dialog_box
             .title("Download a player's games")
-            .w(px(460.))
+            .w(DialogSize::Small)
             .child(dialog.clone())
             // Return is the dialog's OK: it downloads as the button does, which closes it.
             .on_ok(move |_, window, cx| {

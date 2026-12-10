@@ -3,6 +3,7 @@
 use super::*;
 use kchess_contracts::check::NoteText;
 use kchess_contracts::types::PlayerNote;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 
@@ -35,7 +36,10 @@ impl PlayersPage {
         let dialog = cx.new(|cx| NoteDialog::new(page, account, username, window, cx));
         let field = dialog.read(cx).text.clone();
         widgets::open_dialog(window, cx, move |modal, _, _| {
-            modal.title("Add note").w(px(480.)).child(dialog.clone())
+            modal
+                .title("Add note")
+                .w(DialogSize::Small)
+                .child(dialog.clone())
         });
         window.defer(cx, move |window, cx| {
             field.update(cx, |field, cx| field.focus(window, cx));

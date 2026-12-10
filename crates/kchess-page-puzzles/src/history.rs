@@ -217,6 +217,9 @@ impl PuzzleHistory {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> PuzzleHistory {
+        crate::prefs::observe(cx, |prefs| {
+            (prefs.puzzle_history_filter, prefs.puzzle_history_unsolved)
+        });
         let chosen = crate::prefs::get(cx)
             .puzzle_history_filter
             .unwrap_or(PuzzleHistoryFilter::All);

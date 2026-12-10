@@ -41,10 +41,7 @@ impl RaceResults {
                     // Still running: read again as it finishes, for the final scores. The
                     // standings of the moment once stayed as its result.
                     this.at_finish = until_finish(&race).map(|left| {
-                        cx.spawn(async move |this, cx| {
-                            cx.background_executor().timer(left).await;
-                            this.update(cx, |this, cx| this.load(cx)).ok();
-                        })
+                        kchess_ui_app::timer::after(left, cx, |this, cx| this.load(cx))
                     });
                     this.race = Some(race);
                 }

@@ -11,6 +11,7 @@ use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{SWISS_CLOCK_SECONDS, TeamId, TournamentId, Username};
 use kchess_contracts::types::{NewSwiss, TournamentDetail, TournamentTeam};
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 
 use super::TournamentsPage;
@@ -93,7 +94,7 @@ impl SwissForm {
         widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
                 .title("Create a Swiss event")
-                .w(px(560.))
+                .w(DialogSize::Medium)
                 .child(view.clone())
         });
     }
@@ -108,7 +109,10 @@ impl SwissForm {
     ) {
         let view = cx.new(|cx| SwissForm::new(account, Vec::new(), page, Some(detail), window, cx));
         widgets::open_dialog(window, cx, move |dialog, _, _| {
-            dialog.title("Edit Swiss").w(px(560.)).child(view.clone())
+            dialog
+                .title("Edit Swiss")
+                .w(DialogSize::Medium)
+                .child(view.clone())
         });
     }
 
