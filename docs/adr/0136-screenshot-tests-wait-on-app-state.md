@@ -1,4 +1,4 @@
-# 0216. Screenshot tests advance the app's own clock and wait on its state before each picture
+# 0136. Screenshot tests advance the app's own clock and wait on its state before each picture
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

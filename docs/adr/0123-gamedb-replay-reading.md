@@ -1,4 +1,4 @@
-# 0203. A lookup's replay reads a few games by their index and many in file order, on every core, a batch at a time
+# 0123. A lookup's replay reads a few games by their index and many in file order, on every core, a batch at a time
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

@@ -1,4 +1,4 @@
-# 0200. A time-out in a computer game is final and cannot be taken back
+# 0120. A time-out in a computer game is final and cannot be taken back
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

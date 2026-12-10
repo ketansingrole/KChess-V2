@@ -1,4 +1,4 @@
-# 0208. A restarted core or a newly connected account checks for a live game afresh
+# 0128. A restarted core or a newly connected account checks for a live game afresh
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

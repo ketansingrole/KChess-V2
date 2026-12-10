@@ -1,4 +1,4 @@
-# 0207. A challenge opened by its link or just received stays listed until Lichess lists or answers it
+# 0127. A challenge opened by its link or just received stays listed until Lichess lists or answers it
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

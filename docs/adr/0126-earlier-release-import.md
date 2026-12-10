@@ -1,4 +1,4 @@
-# 0206. An earlier release's data is imported once into an empty profile, read as that release read it
+# 0126. An earlier release's data is imported once into an empty profile, read as that release read it
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

@@ -1,4 +1,4 @@
-# 0214. Players' presence is polled every five seconds during a real-time game only
+# 0134. Players' presence is polled every five seconds during a real-time game only
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

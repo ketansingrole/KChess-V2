@@ -1,4 +1,4 @@
-# 0202. The games a position search found are kept for its pages, keyed by the search and the last finished import
+# 0122. The games a position search found are kept for its pages, keyed by the search and the last finished import
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

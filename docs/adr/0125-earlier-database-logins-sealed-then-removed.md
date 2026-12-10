@@ -1,4 +1,4 @@
-# 0205. The earlier database's plaintext logins wait to be sealed, at most three starts, then are removed with secure_delete
+# 0125. The earlier database's plaintext logins wait to be sealed, at most three starts, then are removed with secure_delete
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

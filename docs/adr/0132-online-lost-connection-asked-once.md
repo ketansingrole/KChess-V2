@@ -1,4 +1,4 @@
-# 0212. A game connection lost for good is put to the player in one dialog per loss
+# 0132. A game connection lost for good is put to the player in one dialog per loss
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

@@ -1,4 +1,4 @@
-# 0204. An earlier database that cannot be read defers its import to later starts, which add only what the profile lacks
+# 0124. An earlier database that cannot be read defers its import to later starts, which add only what the profile lacks
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

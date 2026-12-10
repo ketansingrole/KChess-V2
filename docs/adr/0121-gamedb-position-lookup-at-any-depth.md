@@ -1,4 +1,4 @@
-# 0201. A database position lookup sums the opening tree and the position index, and replays games when filtered
+# 0121. A database position lookup sums the opening tree and the position index, and replays games when filtered
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

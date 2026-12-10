@@ -1,4 +1,4 @@
-# 0215. A game asked for is checked by the core's own validators before it is started
+# 0135. A game asked for is checked by the core's own validators before it is started
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

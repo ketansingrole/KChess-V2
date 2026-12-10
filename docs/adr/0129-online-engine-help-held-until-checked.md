@@ -1,4 +1,4 @@
-# 0209. Engine help stays off while a Lichess game is live, sought or not yet known to be over
+# 0129. Engine help stays off while a Lichess game is live, sought or not yet known to be over
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

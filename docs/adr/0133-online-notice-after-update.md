@@ -1,4 +1,4 @@
-# 0213. A notice from the live game is pushed once the current update is over
+# 0133. A notice from the live game is pushed once the current update is over
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

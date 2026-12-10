@@ -1,4 +1,4 @@
-# 0210. The live game sounds, opens and warns as lichess.org does
+# 0130. The live game sounds, opens and warns as lichess.org does
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

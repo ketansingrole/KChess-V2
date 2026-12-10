@@ -1,4 +1,4 @@
-# 0211. The live game's state keeps only the latest answer to each kind of request
+# 0131. The live game's state keeps only the latest answer to each kind of request
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 
