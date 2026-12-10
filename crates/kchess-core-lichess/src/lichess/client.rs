@@ -69,9 +69,17 @@ impl LichessError {
     pub fn message(&self) -> String {
         let reason = self.reason();
         match self.kind() {
-            ErrorKind::Login => {
-                "Lichess no longer accepts this account's login. Reconnect it.".into()
-            }
+            ErrorKind::Login => match self.missing_feature_scopes().as_slice() {
+                [] => "Lichess no longer accepts this account's login. Reconnect it.".into(),
+                missing => format!(
+                    "Lichess has not yet allowed KChess to {}. Reconnect to allow it.",
+                    missing
+                        .iter()
+                        .map(|scope| scope.lets_kchess)
+                        .collect::<Vec<_>>()
+                        .join(" and ")
+                ),
+            },
             ErrorKind::Refused => reason.unwrap_or_else(|| "Lichess refused this.".into()),
             ErrorKind::NotFound => reason
                 .filter(|reason| {
@@ -129,6 +137,13 @@ impl LichessError {
             }
             sentence
         })
+    }
+
+    pub(crate) fn missing_feature_scopes(&self) -> Vec<super::oauth::scopes::FeatureScope> {
+        if self.status != 403 {
+            return Vec::new();
+        }
+        super::oauth::scopes::feature_scopes_named_in(&self.detail)
     }
 
     /// A 403 about the token rather than the request: a missing scope or a revoked login.
@@ -364,6 +379,12 @@ impl<'c> Request<'c> {
     /// Lichess's failed answer: its technical form goes to the log, the person sees its message.
     fn failed(&self, error: LichessError) -> CoreError {
         self.client.policy.log_warning(&error.technical());
+        if error.kind() == ErrorKind::Login {
+            self.client
+                .policy
+                .wanted_scopes()
+                .want(&error.missing_feature_scopes());
+        }
         error.into()
     }
 

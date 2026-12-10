@@ -36,7 +36,7 @@ use crate::engine::status::EngineLocations;
 use crate::engine::uci::EngineHub;
 use crate::facade::GatedHost;
 use crate::gamedb::GameDbService;
-use crate::host::{Config, Host};
+use crate::host::{Config, Host, Level};
 use crate::lichess::services::{LiveGame, Services};
 use crate::profile_lock::ProfileClaim;
 use crate::puzzles::PuzzleService;
@@ -278,6 +278,7 @@ impl Core {
     /// `open`, in the core's own scope: what its services spawn as they start is the core's.
     fn opened(config: Config, host: Arc<dyn Host>, scope: crate::tasks::Scope) -> Result<Core> {
         let claim = ProfileClaim::claim(&config.data_dir)?;
+        erase_if_asked(&claim, &*host, true);
         let test = config.test_switches().cloned().unwrap_or_default();
         let testing = config.test_switches().is_some();
         let connections = Arc::new(Connections::new());
@@ -781,5 +782,18 @@ impl Core {
         for cancel in crate::tasks::lock(&self.installs).values() {
             cancel.cancel();
         }
+    }
+}
+
+pub(crate) fn erase_if_asked(claim: &ProfileClaim, host: &dyn Host, last_try: bool) {
+    use crate::profile_lock::Erased;
+    match claim.erase_if_asked(last_try) {
+        Erased::NotAsked => {}
+        Erased::All => host.log(Level::Info, "privacy", "Deleted all of KChess's data"),
+        Erased::AllBut(left) => host.log(
+            Level::Warn,
+            "privacy",
+            &format!("Deleted KChess's data but {}", left.join(", ")),
+        ),
     }
 }
