@@ -19,6 +19,7 @@
 use kchess_hack as _;
 use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -215,17 +216,23 @@ impl StudiesPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> StudiesPage {
         crate::prefs::observe(cx, |prefs| (prefs.studies_tab, prefs.studies_sort));
         let search = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(text::studies::SEARCH_BY_NAME_PLAYERS_OR_EVENT)
+            InputState::new(window, cx).placeholder_in_language(
+                text::studies::SEARCH_BY_NAME_PLAYERS_OR_EVENT,
+                window,
+                cx,
+            )
         });
         let sort_key = crate::prefs::get(cx)
             .studies_sort
             .unwrap_or(StudiesSort::Recent);
         let sort = cx.new(|cx| {
-            SelectState::new(
-                SORTS
-                    .iter()
-                    .map(|(_, label)| SharedString::from(*label))
-                    .collect(),
+            kchess_ui::relabel::select(
+                |_| {
+                    SORTS
+                        .iter()
+                        .map(|(_, label)| SharedString::from(*label))
+                        .collect()
+                },
                 Some(IndexPath::new(
                     SORTS
                         .iter()
@@ -238,6 +245,7 @@ impl StudiesPage {
         });
         let library = cx.global::<StudyHandle>().0.clone();
         let (lichess, lichess_subscriptions) = lichess::new_tab(window, cx);
+        kchess_ui::relabel::on_change(window, cx, Self::sync_targets);
         let mut subscriptions = vec![
             cx.subscribe(&search, |this, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {

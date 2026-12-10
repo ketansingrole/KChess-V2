@@ -3,6 +3,7 @@
 use super::*;
 use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -28,7 +29,7 @@ impl MessageDialog {
         let text = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(5)
-                .placeholder(text::players::WRITE_A_MESSAGE)
+                .placeholder_in_language(text::players::WRITE_A_MESSAGE, window, cx)
         });
         let subscriptions = vec![cx.observe(&text, |_, _, cx| cx.notify())];
         MessageDialog {

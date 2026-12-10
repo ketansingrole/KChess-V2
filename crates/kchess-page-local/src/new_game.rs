@@ -34,7 +34,7 @@ impl NewGame {
             .iter()
             .position(|variant| *variant == current_variant)
             .unwrap_or(0);
-        let variant = new_game::variant_select(Variant::ALL.iter().copied(), row, window, cx);
+        let variant = new_game::variant_select(|| Variant::ALL.iter().copied(), row, window, cx);
         let current_number = chess960_number(current);
         let number = cx.new(|cx| {
             let mut input = InputState::new(window, cx);

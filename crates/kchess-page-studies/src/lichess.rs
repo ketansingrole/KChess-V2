@@ -181,7 +181,7 @@ impl StudiesPage {
     }
 
     /// Where Send can go: a new study, or one of the account's studies, once they have come.
-    fn sync_targets(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn sync_targets(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut targets = vec![Choice::new(NEW_STUDY, text::studies::A_NEW_PRIVATE_STUDY)];
         if let Some(items) = self.entry().and_then(|entry| entry.items.clone()) {
             targets.extend(

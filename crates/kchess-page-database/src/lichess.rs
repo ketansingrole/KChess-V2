@@ -88,11 +88,13 @@ pub(crate) struct LichessDialog {
 
 impl LichessDialog {
     fn new(rating: u32, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let ratings: Vec<Choice> = RATINGS
-            .iter()
-            .map(|(value, label)| Choice::new(value.to_string(), *label))
-            .collect();
-        let rating_select = cx.new(|cx| SelectState::new(ratings, None, window, cx));
+        let ratings = |_: &App| -> Vec<Choice> {
+            RATINGS
+                .iter()
+                .map(|(value, label)| Choice::new(value.to_string(), *label))
+                .collect()
+        };
+        let rating_select = cx.new(|cx| kchess_ui::relabel::select(ratings, None, window, cx));
         rating_select.update(cx, |state, cx| {
             state.set_selected_value(&SharedString::from(rating.to_string()), window, cx)
         });

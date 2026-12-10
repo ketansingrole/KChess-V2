@@ -16,6 +16,7 @@ use kchess_contracts::types::{BulkClock, BulkPair, BulkPairing, BulkRule, NewBul
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::direction::h_flex;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -325,8 +326,13 @@ impl BulkPairings {
             WHEN_THEY_MOVE.into(),
             cx,
         );
-        let fen = cx
-            .new(|cx| InputState::new(window, cx).placeholder(text::tournaments::THE_USUAL_START));
+        let fen = cx.new(|cx| {
+            InputState::new(window, cx).placeholder_in_language(
+                text::tournaments::THE_USUAL_START,
+                window,
+                cx,
+            )
+        });
         self.form = Some(Form {
             pairs: Vec::new(),
             clock,

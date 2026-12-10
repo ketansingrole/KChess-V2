@@ -181,11 +181,13 @@ impl EditorPage {
         let fen_input = cx.new(|cx| InputState::new(window, cx));
         let ep_select = cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
         let variant_select = cx.new(|cx| {
-            SelectState::new(
-                Variant::ALL
-                    .iter()
-                    .map(|variant| SharedString::from(text::variant_named(*variant).as_str()))
-                    .collect(),
+            kchess_ui::relabel::select(
+                |_| {
+                    Variant::ALL
+                        .iter()
+                        .map(|variant| SharedString::from(text::variant_named(*variant).as_str()))
+                        .collect()
+                },
                 Some(IndexPath::new(0)),
                 window,
                 cx,

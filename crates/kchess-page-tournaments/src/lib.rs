@@ -21,6 +21,7 @@
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 
@@ -239,7 +240,7 @@ impl TournamentsPage {
         let password = cx.new(|cx| {
             InputState::new(window, cx)
                 .masked(true)
-                .placeholder(text::tournaments::ENTRY_CODE_IF_ANY)
+                .placeholder_in_language(text::tournaments::ENTRY_CODE_IF_ANY, window, cx)
         });
         let accounts = kchess_ui_app::accounts::handle(cx);
         let databases = cx

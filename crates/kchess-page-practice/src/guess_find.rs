@@ -9,6 +9,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, Username};
 use kchess_contracts::types::{GameSite, LichessGame};
 use kchess_ui::direction::h_flex;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -49,8 +50,13 @@ impl EventEmitter<Found> for GameFinder {}
 impl GameFinder {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> GameFinder {
         kchess_ui_app::prefs::observe(cx, |prefs| prefs.players_recent.clone());
-        let input =
-            cx.new(|cx| InputState::new(window, cx).placeholder(text::practice::LICHESS_USERNAME));
+        let input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder_in_language(
+                text::practice::LICHESS_USERNAME,
+                window,
+                cx,
+            )
+        });
         let databases = cx.new(|cx| DatabaseFinder::new(window, cx));
         let mut subscriptions = vec![player_search::follow_name_field(
             &input,

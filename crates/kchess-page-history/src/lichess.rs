@@ -16,6 +16,7 @@ use kchess_contracts::types::{
 };
 use kchess_domain::variant::Setup;
 use kchess_ui::direction::h_flex;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -110,21 +111,20 @@ pub(crate) fn new_tab(
     cx: &mut Context<HistoryPage>,
 ) -> (LichessTab, Vec<Subscription>) {
     use kchess_ui::text::history::{ALL_ACCOUNTS, OPPONENT_OR_OPENING};
-    let choices = |items: &[(&str, text::Message)]| -> Vec<Choice> {
-        items
-            .iter()
-            .map(|(value, label)| Choice::new(*value, label.text()))
-            .collect()
-    };
     let account_select =
         cx.new(|cx| SelectState::new(vec![Choice::new("all", ALL_ACCOUNTS)], None, window, cx));
-    let rated_select = cx.new(|cx| SelectState::new(choices(&RATED), None, window, cx));
-    let sizes: Vec<Choice> = PAGE_SIZES
-        .iter()
-        .map(|size| Choice::new(size.to_string(), text::history::per_page(size)))
-        .collect();
-    let size_select = cx.new(|cx| SelectState::new(sizes, None, window, cx));
-    let search_input = cx.new(|cx| InputState::new(window, cx).placeholder(OPPONENT_OR_OPENING));
+    let rated_select =
+        cx.new(|cx| kchess_ui::relabel::select(|_| choices(&RATED), None, window, cx));
+    let sizes = |_: &App| -> Vec<Choice> {
+        PAGE_SIZES
+            .iter()
+            .map(|size| Choice::new(size.to_string(), text::history::per_page(size)))
+            .collect()
+    };
+    let size_select = cx.new(|cx| kchess_ui::relabel::select(sizes, None, window, cx));
+    let search_input = cx.new(|cx| {
+        InputState::new(window, cx).placeholder_in_language(OPPONENT_OR_OPENING, window, cx)
+    });
     for (select, value) in [
         (&account_select, "all".to_string()),
         (&rated_select, "all".to_string()),
@@ -826,6 +826,13 @@ pub(super) fn open_review(game: LichessGame, ply: usize, window: &mut Window, cx
         window,
         cx,
     );
+}
+
+fn choices(items: &[(&str, text::Message)]) -> Vec<Choice> {
+    items
+        .iter()
+        .map(|(value, label)| Choice::new(*value, label.text()))
+        .collect()
 }
 
 #[cfg(test)]

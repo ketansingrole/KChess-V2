@@ -17,6 +17,7 @@
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_contracts::types::AnalysisTool as Tool;
 use kchess_hack as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -214,10 +215,14 @@ type LinesChoice = SelectState<Vec<SharedString>>;
 
 /// The choice of how many engine lines to show, one to five.
 fn lines_select(lines: usize, window: &mut Window, cx: &mut Context<LinesChoice>) -> LinesChoice {
-    SelectState::new(
-        (1..=5)
-            .map(|count| SharedString::from(text::lines_count(text::Count::of(f64::from(count)))))
-            .collect(),
+    kchess_ui::relabel::select(
+        |_| {
+            (1..=5)
+                .map(|count| {
+                    SharedString::from(text::lines_count(text::Count::of(f64::from(count))))
+                })
+                .collect()
+        },
         Some(IndexPath::new(lines - 1)),
         window,
         cx,
@@ -430,7 +435,7 @@ impl AnalysisPage {
         let notes_field = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(2)
-                .placeholder(text::analysis::WHATS_THE_IDEA_HERE)
+                .placeholder_in_language(text::analysis::WHATS_THE_IDEA_HERE, window, cx)
         });
         let explorer =
             cx.new(|cx| PositionExplorer::new(kchess_ui_explorer::Layout::List, window, cx));

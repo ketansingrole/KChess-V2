@@ -6,6 +6,7 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::types::{AnalysisRequest, AnalysisUpdate, EngineLine};
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -201,7 +202,7 @@ impl GuessMoves {
         let pgn = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(6)
-                .placeholder(text::practice::N1_E4_E5_2_NF3_NC6)
+                .placeholder_in_language(text::practice::N1_E4_E5_2_NF3_NC6, window, cx)
         });
         let finder = cx.new(|cx| GameFinder::new(window, cx));
         let events = cx.global::<AppCore>().events.clone();

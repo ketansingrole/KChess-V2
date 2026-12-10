@@ -10,6 +10,7 @@
 )]
 
 use kchess_hack as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -142,8 +143,13 @@ fn update_row(id: impl Into<ElementId>, update: &TeamUpdate, palette: &Palette) 
 
 impl TeamsPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> TeamsPage {
-        let search =
-            cx.new(|cx| InputState::new(window, cx).placeholder(text::teams::SEARCH_TEAMS));
+        let search = cx.new(|cx| {
+            InputState::new(window, cx).placeholder_in_language(
+                text::teams::SEARCH_TEAMS,
+                window,
+                cx,
+            )
+        });
         let accounts = crate::accounts::handle(cx);
         let subscriptions = vec![
             cx.subscribe_in(

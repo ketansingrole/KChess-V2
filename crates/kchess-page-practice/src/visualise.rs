@@ -114,11 +114,13 @@ impl Visualise {
         crate::prefs::observe(cx, |prefs| prefs.visualise_length);
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let level_select = cx.new(|cx| {
-            SelectState::new(
-                LEVELS
-                    .iter()
-                    .map(|(_, label)| SharedString::new_static(label.as_str()))
-                    .collect(),
+            kchess_ui::relabel::select(
+                |_| {
+                    LEVELS
+                        .iter()
+                        .map(|(_, label)| SharedString::new_static(label.as_str()))
+                        .collect()
+                },
                 Some(IndexPath::new(0)),
                 window,
                 cx,

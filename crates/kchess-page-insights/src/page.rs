@@ -31,16 +31,17 @@ fn choices(items: &[(&str, text::Message)]) -> Vec<Choice> {
 
 impl InsightsPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> InsightsPage {
-        let mut select = |items: Vec<Choice>| {
-            let state = cx.new(|cx| SelectState::new(items, None, window, cx));
+        let mut select = |items: &'static [(&'static str, text::Message)]| {
+            let state =
+                cx.new(|cx| kchess_ui::relabel::select(move |_| choices(items), None, window, cx));
             state.update(cx, |state, cx| {
                 state.set_selected_value(&SharedString::from("all"), window, cx)
             });
             state
         };
-        let speed = select(choices(&SPEEDS));
-        let period = select(choices(&PERIODS));
-        let rated = select(choices(&RATED));
+        let speed = select(&SPEEDS);
+        let period = select(&PERIODS);
+        let rated = select(&RATED);
         let variant = cx.new(|cx| {
             let mut state = SelectState::new(
                 vec![Choice::new("standard", text::insights::STANDARD)],
@@ -52,6 +53,10 @@ impl InsightsPage {
             state
         });
         let account_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
+        kchess_ui::relabel::on_change(window, cx, |page: &mut Self, window, cx| {
+            page.variant_keys.clear();
+            page.sync_variants(window, cx);
+        });
         let accounts = accounts::handle(cx);
         let mut subscriptions: Vec<Subscription> = [&speed, &period, &rated, &variant]
             .into_iter()

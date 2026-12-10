@@ -21,6 +21,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::relabel::Placeholder as _;
 
 // The app's services, the design system, the board and the layout, under the names this crate's
 // modules use.
@@ -290,17 +291,17 @@ impl PositionExplorer {
         let prefs = Self::prefs(cx);
         let player = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(text::explorer::LICHESS_USERNAME)
+                .placeholder_in_language(text::explorer::LICHESS_USERNAME, window, cx)
                 .default_value(prefs.player.clone())
         });
         let since = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(text::explorer::YYYY_MM)
+                .placeholder_in_language(text::explorer::YYYY_MM, window, cx)
                 .default_value(prefs.since.clone())
         });
         let db_player = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(text::explorer::PLAYER)
+                .placeholder_in_language(text::explorer::PLAYER, window, cx)
                 .default_value(prefs.db_player.clone())
         });
         let databases = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));

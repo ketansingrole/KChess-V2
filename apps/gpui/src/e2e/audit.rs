@@ -214,15 +214,23 @@ fn the_pages_hold_their_place_in_arabic(cx: &mut gpui_kit::TestAppContext) {
 }
 
 fn written_only_in(language: kchess_ui::text::Language) -> std::collections::HashSet<String> {
-    use kchess_ui::text::{AREAS, Language, use_language_on_this_thread};
+    differing_from_english(language, false)
+}
+
+fn differing_from_english(
+    language: kchess_ui::text::Language,
+    english_side: bool,
+) -> std::collections::HashSet<String> {
+    use kchess_ui::text::{AREAS, Language, language_on_this_thread, use_language_on_this_thread};
     let labels_in = |language| {
+        let before = language_on_this_thread();
         use_language_on_this_thread(Some(language));
         let labels: Vec<String> = AREAS
             .iter()
             .flat_map(|area| area.labels)
             .map(|label| label.text().to_string())
             .collect();
-        use_language_on_this_thread(None);
+        use_language_on_this_thread(before);
         labels
     };
     let english = labels_in(Language::English);
@@ -231,8 +239,56 @@ fn written_only_in(language: kchess_ui::text::Language) -> std::collections::Has
         .into_iter()
         .zip(translated)
         .filter(|(english, translated)| english != translated)
-        .map(|(_, translated)| translated)
+        .map(|(english, translated)| if english_side { english } else { translated })
         .collect()
+}
+
+#[gpui_kit::test]
+fn every_page_relabels_itself_when_the_language_changes(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui::text::{Language, use_language_on_this_thread};
+    use_language_on_this_thread(Some(Language::English));
+    let german = differing_from_english(Language::German, false);
+    let english_only: std::collections::HashSet<String> =
+        differing_from_english(Language::German, true)
+            .into_iter()
+            .filter(|english| !german.contains(english))
+            .collect();
+    let mut app = Harness::start(cx);
+    let pages: Vec<Page> = Page::all().collect();
+    for page in &pages {
+        let page = *page;
+        app.with_window(|window, cx| crate::shell::open(page, window, cx));
+        app.settle();
+    }
+    app.with_window(|_, cx| kchess_ui_app::interface_language::choose(Some(Language::German), cx));
+    app.settle();
+    let mut left = Vec::new();
+    for page in &pages {
+        let page = *page;
+        app.with_window(|window, cx| crate::shell::open(page, window, cx));
+        app.settle();
+        let elements = app.with_window(|window, _| in_front(window.elements()));
+        let name = page.info().label.text();
+        left.extend(
+            elements
+                .iter()
+                .filter(|element| element.visible())
+                .flat_map(|element| [element.label(), element.value(), element.placeholder()])
+                .flatten()
+                .filter(|label| english_only.contains(*label))
+                .map(|label| format!("{name}: {label}")),
+        );
+    }
+    app.with_window(|_, cx| kchess_ui_app::interface_language::choose(None, cx));
+    app.settle();
+    use_language_on_this_thread(None);
+    left.sort();
+    left.dedup();
+    assert!(
+        left.is_empty(),
+        "still in English after the switch:\n{}",
+        left.join("\n")
+    );
 }
 
 fn every_page_in(
@@ -241,8 +297,8 @@ fn every_page_in(
     translated: impl Fn(&str) -> bool,
 ) -> Findings {
     use kchess_ui::text::use_language_on_this_thread;
-    use_language_on_this_thread(Some(language));
     let mut app = Harness::start(cx);
+    use_language_on_this_thread(Some(language));
     app.with_window(|_, cx| kchess_ui::direction::follow_language(cx));
     let home = Page::Dashboard.info().label.text();
     assert!(translated(&home), "{home}");

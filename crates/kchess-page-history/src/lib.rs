@@ -21,6 +21,7 @@ use kchess_domain::pgn::tag;
 use kchess_domain::pgn::{HISTORY_COMPUTER_EVENT, HISTORY_OTB_EVENT};
 use kchess_hack as _;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -372,8 +373,13 @@ impl HistoryPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> HistoryPage {
         let played = cx.global::<PlayedHandle>().0.clone();
         let (lichess, mut subscriptions) = lichess::new_tab(window, cx);
-        let search_input = cx
-            .new(|cx| InputState::new(window, cx).placeholder(text::history::OPPONENT_OR_OPENING));
+        let search_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder_in_language(
+                text::history::OPPONENT_OR_OPENING,
+                window,
+                cx,
+            )
+        });
         subscriptions.push(
             cx.subscribe(&search_input, |this, input, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {

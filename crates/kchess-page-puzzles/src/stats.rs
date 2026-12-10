@@ -134,33 +134,39 @@ impl PuzzleStats {
     ) -> PuzzleStats {
         crate::prefs::observe(cx, |prefs| prefs.puzzle_dashboard_days);
         let days = crate::prefs::get(cx).puzzle_dashboard_days.unwrap_or(30);
-        let select =
-            |items: Vec<Choice>, chosen: String, window: &mut Window, cx: &mut Context<Self>| {
-                let state = cx.new(|cx| SelectState::new(items, None, window, cx));
-                state.update(cx, |state, cx| {
-                    state.set_selected_value(&SharedString::from(chosen), window, cx)
-                });
-                state
-            };
+        let select = |items: fn() -> Vec<Choice>,
+                      chosen: String,
+                      window: &mut Window,
+                      cx: &mut Context<Self>| {
+            let state = cx.new(|cx| kchess_ui::relabel::select(move |_| items(), None, window, cx));
+            state.update(cx, |state, cx| {
+                state.set_selected_value(&SharedString::from(chosen), window, cx)
+            });
+            state
+        };
         let days_select = select(
-            PERIODS
-                .iter()
-                .map(|(value, label)| Choice::new(value.to_string(), *label))
-                .collect(),
+            || {
+                PERIODS
+                    .iter()
+                    .map(|(value, label)| Choice::new(value.to_string(), *label))
+                    .collect()
+            },
             days.to_string(),
             window,
             cx,
         );
         let sort_select = select(
-            SORTS
-                .iter()
-                .map(|(value, label)| Choice::new(*value, *label))
-                .collect(),
+            || {
+                SORTS
+                    .iter()
+                    .map(|(value, label)| Choice::new(*value, *label))
+                    .collect()
+            },
             "weak".into(),
             window,
             cx,
         );
-        let account_select = select(Vec::new(), String::new(), window, cx);
+        let account_select = select(Vec::new, String::new(), window, cx);
         let subscriptions = vec![
             cx.subscribe(
                 &days_select,

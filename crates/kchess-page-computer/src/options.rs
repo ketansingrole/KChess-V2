@@ -109,7 +109,7 @@ impl GameOptions {
         let variant_row = fairy_variants()
             .position(|fairy| fairy == variant)
             .unwrap_or(0);
-        let variant_select = new_game::variant_select(fairy_variants(), variant_row, window, cx);
+        let variant_select = new_game::variant_select(fairy_variants, variant_row, window, cx);
         let number = cx.new(|cx| {
             let mut input = InputState::new(window, cx);
             input.set_value("518", window, cx);

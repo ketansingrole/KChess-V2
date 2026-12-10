@@ -278,6 +278,16 @@ impl PlayersPage {
         kchess_ui_app::prefs::get(cx).players_fide == Some(true)
     }
 
+    fn relabel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let placeholder = self.field_name();
+        self.input.update(cx, |input, cx| {
+            input.set_placeholder(placeholder, window, cx)
+        });
+        self.board_select.update(cx, |select, cx| {
+            kchess_ui::relabel::relabel_select(select, board_choices(), window, cx)
+        });
+    }
+
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> PlayersPage {
         let fide_search = Self::fide_search(cx);
         let hint =
@@ -291,12 +301,7 @@ impl PlayersPage {
         let board_perf = kchess_ui_app::prefs::get(cx)
             .leaderboard_perf
             .unwrap_or(LeaderboardCategory::Perf(Perf::Speed(Speed::Blitz)));
-        let board_items: Vec<Choice> = std::iter::once(Choice::new(
-            LeaderboardCategory::Top.as_str(),
-            text::players::ALL_CATEGORIES,
-        ))
-        .chain(board_perfs().map(|perf| Choice::new(perf.key(), text::speed_text(perf.label()))))
-        .collect();
+        let board_items = board_choices();
         let chosen = SharedString::from(board_perf.as_str());
         let board_select = cx.new(|cx| {
             let mut select = SelectState::new(board_items, None, window, cx);
@@ -307,6 +312,7 @@ impl PlayersPage {
             .leaderboard_title
             .unwrap_or(LeaderboardTitles::All);
         let title_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
+        kchess_ui::relabel::on_change(window, cx, Self::relabel);
         let subscriptions = vec![
             player_search::follow_name_field(
                 &input,
@@ -1184,3 +1190,12 @@ pub fn open_fide_player(id: u64, window: &mut Window, cx: &mut App) {
 
 #[cfg(test)]
 mod tests;
+
+fn board_choices() -> Vec<Choice> {
+    std::iter::once(Choice::new(
+        LeaderboardCategory::Top.as_str(),
+        text::players::ALL_CATEGORIES,
+    ))
+    .chain(board_perfs().map(|perf| Choice::new(perf.key(), text::speed_text(perf.label()))))
+    .collect()
+}

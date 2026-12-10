@@ -200,6 +200,7 @@ impl Area {
 }
 pub const CATALOG_LANGUAGE: &str = "en-GB";
 pub const PSEUDO_LOCALE_VARIABLE: &str = "KCHESS_PSEUDO_LOCALE";
+pub const LANGUAGE_VARIABLE: &str = "KCHESS_LANGUAGE";
 pub const RIGHT_TO_LEFT_MARK: char = '\u{200F}';
 pub const PSEUDO_GROWTH: f32 = 0.4;
 
@@ -288,7 +289,15 @@ thread_local! {
 }
 
 pub fn use_language(language: Language) {
-    CHOSEN.store(language.code(), Ordering::Release);
+    if ON_THIS_THREAD.with(std::cell::Cell::get).is_some() {
+        ON_THIS_THREAD.with(|chosen| chosen.set(Some(language)));
+    } else {
+        CHOSEN.store(language.code(), Ordering::Release);
+    }
+}
+
+pub fn language_on_this_thread() -> Option<Language> {
+    ON_THIS_THREAD.with(std::cell::Cell::get)
 }
 
 pub fn use_language_on_this_thread(language: Option<Language>) {
@@ -318,6 +327,9 @@ pub fn follow(chosen: Option<Language>) -> bool {
 }
 
 pub fn system_language() -> Option<Language> {
+    if let Some(chosen) = kchess_host::dev_override(LANGUAGE_VARIABLE) {
+        return Language::of_tag(&chosen.to_string_lossy());
+    }
     Language::of_tag(crate::locale::system()?.id.language.as_str())
 }
 

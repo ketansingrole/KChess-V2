@@ -9,6 +9,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, GameDbGameId};
 use kchess_contracts::types::{GameDbQuery, GameDbRow};
 use kchess_ui::direction::h_flex;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -52,7 +53,9 @@ impl EventEmitter<Found> for DatabaseFinder {}
 impl DatabaseFinder {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> DatabaseFinder {
         let select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
-        let player = cx.new(|cx| InputState::new(window, cx).placeholder(text::practice::PLAYER));
+        let player = cx.new(|cx| {
+            InputState::new(window, cx).placeholder_in_language(text::practice::PLAYER, window, cx)
+        });
         let databases = cx.global::<GameDbHandle>().0.clone();
         let subscriptions = vec![
             cx.subscribe(&select, |this, _, event: &SelectEvent<Vec<Choice>>, cx| {

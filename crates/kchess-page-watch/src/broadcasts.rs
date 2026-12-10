@@ -11,6 +11,7 @@ use kchess_contracts::types::{
     GameResult,
 };
 use kchess_domain::variant::Setup;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::text;
 use kchess_ui_app::live::Live;
 use std::collections::HashMap;
@@ -232,7 +233,11 @@ pub(crate) struct Broadcasts {
 impl Broadcasts {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<WatchPage>) -> Broadcasts {
         let query = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(text::watch::SEARCH_BROADCASTS_OR_NAME_FOR_A)
+            InputState::new(window, cx).placeholder_in_language(
+                text::watch::SEARCH_BROADCASTS_OR_NAME_FOR_A,
+                window,
+                cx,
+            )
         });
         let round_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
         let alerts = Live::new(calls::BroadcastAlerts {}, "watch", cx);

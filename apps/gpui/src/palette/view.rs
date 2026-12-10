@@ -48,6 +48,7 @@ fn placeholder(mode: Mode, open: bool) -> &'static str {
 impl CommandPalette {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> CommandPalette {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(text::app::SEARCH_2));
+        kchess_ui::relabel::on_change(window, cx, Self::refresh);
         let subscriptions = vec![cx.subscribe_in(
             &input,
             window,

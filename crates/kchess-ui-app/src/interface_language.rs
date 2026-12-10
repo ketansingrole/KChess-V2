@@ -34,6 +34,7 @@ fn apply(chosen: Option<Language>, cx: &mut App, changed: &impl Fn(&mut App)) {
     if text::follow(chosen) {
         kchess_ui::direction::follow_language(cx);
         changed(cx);
+        kchess_ui::relabel::announce(cx);
         cx.refresh_windows();
     }
 }

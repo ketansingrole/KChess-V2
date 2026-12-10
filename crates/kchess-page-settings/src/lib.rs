@@ -17,6 +17,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 
@@ -606,21 +607,19 @@ impl SettingsPage {
             )
         };
         let volume = cx.new(|_| volume_slider(volume_now));
-        let poll = cx.new(|cx| {
-            let labels = POLL.iter().map(|(_, label)| SharedString::from(*label));
-            SelectState::new(labels.collect(), poll_row(poll_now), window, cx)
-        });
+        let poll = cx
+            .new(|cx| kchess_ui::relabel::select(labels_of(&POLL), poll_row(poll_now), window, cx));
         let zoom = cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
         let ai_model = cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
         let ai_effort = cx.new(|cx| {
-            let labels = ai::EFFORTS
-                .iter()
-                .map(|(_, label)| SharedString::from(*label));
-            SelectState::new(labels.collect(), Some(IndexPath::new(0)), window, cx)
+            kchess_ui::relabel::select(labels_of(&ai::EFFORTS), Some(IndexPath::new(0)), window, cx)
         });
         let chesscom_input = cx.new(|cx| {
-            gpui_kit::component::input::InputState::new(window, cx)
-                .placeholder(text::settings::CHESS_COM_USERNAME)
+            gpui_kit::component::input::InputState::new(window, cx).placeholder_in_language(
+                text::settings::CHESS_COM_USERNAME,
+                window,
+                cx,
+            )
         });
         let tablebases = kchess_ui_app::live::Live::new(
             kchess_contracts::calls::TablebaseStatus {},
@@ -1290,6 +1289,20 @@ impl PageView for SettingsPage {
             self.show(Section::Engine, cx);
             self.install_engine_with_room(window, cx);
         }
+    }
+}
+
+fn labels_of<T>(
+    choices: &'static [(T, kchess_ui::text::Message)],
+) -> impl Fn(&App) -> Vec<SharedString> + 'static
+where
+    T: 'static,
+{
+    move |_| {
+        choices
+            .iter()
+            .map(|(_, label)| SharedString::from(*label))
+            .collect()
     }
 }
 

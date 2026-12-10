@@ -246,12 +246,14 @@ impl Focusable for PuzzlesPage {
 }
 
 fn select_of(
-    items: Vec<SharedString>,
+    items: fn() -> Vec<SharedString>,
     chosen: Option<usize>,
     window: &mut Window,
     cx: &mut Context<PuzzlesPage>,
 ) -> Entity<SelectState<Vec<SharedString>>> {
-    cx.new(|cx| SelectState::new(items, chosen.map(IndexPath::new), window, cx))
+    cx.new(|cx| {
+        kchess_ui::relabel::select(move |_| items(), chosen.map(IndexPath::new), window, cx)
+    })
 }
 
 /// A choice among fixed labels.
@@ -262,19 +264,23 @@ fn level_selects(window: &mut Window, cx: &mut Context<PuzzlesPage>) -> (LabelSe
     let difficulty = difficulty(cx);
     let color = color(cx);
     let difficulty_select = select_of(
-        DIFFICULTIES
-            .iter()
-            .map(|(_, label)| SharedString::from(*label))
-            .collect(),
+        || {
+            DIFFICULTIES
+                .iter()
+                .map(|(_, label)| SharedString::from(*label))
+                .collect()
+        },
         DIFFICULTIES.iter().position(|(key, _)| *key == difficulty),
         window,
         cx,
     );
     let color_select = select_of(
-        COLORS
-            .iter()
-            .map(|(_, label)| SharedString::from(*label))
-            .collect(),
+        || {
+            COLORS
+                .iter()
+                .map(|(_, label)| SharedString::from(*label))
+                .collect()
+        },
         COLORS.iter().position(|(key, _)| *key == color),
         window,
         cx,
@@ -403,7 +409,7 @@ impl PuzzlesPage {
             let chosen = choices
                 .position(&SharedString::from(angle.clone()))
                 .or(Some(IndexPath::default()));
-            SelectState::new(choices, chosen, window, cx).searchable(true)
+            kchess_ui::relabel::select(theme_choices, chosen, window, cx).searchable(true)
         });
         let (difficulty_select, color_select) = level_selects(window, cx);
         let puzzle = cx.new(|cx| {

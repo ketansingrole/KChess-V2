@@ -166,16 +166,16 @@ impl RatingHistory {
         cx: &mut Context<Self>,
     ) -> RatingHistory {
         let mode_select = cx.new(|cx| {
-            SelectState::new(
-                choices(MODES.map(|(value, label)| (value.to_string(), label.to_string()))),
+            kchess_ui::relabel::select(
+                |_| choices(MODES.map(|(value, label)| (value.to_string(), label.to_string()))),
                 None,
                 window,
                 cx,
             )
         });
         let range_select = cx.new(|cx| {
-            SelectState::new(
-                choices(RANGES.map(|range| (range.to_string(), range_label(range)))),
+            kchess_ui::relabel::select(
+                |_| choices(RANGES.map(|range| (range.to_string(), range_label(range)))),
                 None,
                 window,
                 cx,

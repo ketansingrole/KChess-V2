@@ -14,6 +14,7 @@ use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource, Study};
 use kchess_domain::library::MAX_CHAPTERS;
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 
@@ -143,7 +144,7 @@ impl TargetDialog {
         target.update(cx, |state, cx| state.set_selected_value(&first, window, cx));
         let name = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(text::NAME)
+                .placeholder_in_language(text::NAME, window, cx)
                 .default_value(ask.name.clone())
         });
         let subscriptions = vec![

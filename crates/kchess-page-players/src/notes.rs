@@ -4,6 +4,7 @@ use super::*;
 use kchess_contracts::check::NoteText;
 use kchess_contracts::types::PlayerNote;
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -154,10 +155,11 @@ impl NoteDialog {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> NoteDialog {
+        let about = username.clone();
         let text = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(4)
-                .placeholder(text::players::a_note_about(&username))
+                .placeholder_in_language(move || text::players::a_note_about(&about), window, cx)
         });
         let subscriptions = vec![cx.observe(&text, |_, _, cx| cx.notify())];
         NoteDialog {

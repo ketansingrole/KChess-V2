@@ -19,6 +19,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -207,28 +208,22 @@ impl OnlinePage {
         let form = online.read(cx).form.clone();
         let target = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(text::online::LICHESS_USERNAME)
+                .placeholder_in_language(text::online::LICHESS_USERNAME, window, cx)
                 .default_value(form.target.clone())
         });
-        let variant_select = cx.new(|cx| {
-            SelectState::new(
-                Variant::ALL
-                    .iter()
-                    .map(|variant| {
-                        Choice::new(variant.as_str(), text::variant_named(*variant).as_str())
-                    })
-                    .collect(),
-                None,
-                window,
-                cx,
-            )
-        });
+        let variant_select =
+            cx.new(|cx| kchess_ui::relabel::select(variant_choices, None, window, cx));
         variant_select.update(cx, |select, cx| {
             select.set_selected_value(&SharedString::from(form.variant.as_str()), window, cx)
         });
         let account_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
-        let chat_input = cx
-            .new(|cx| InputState::new(window, cx).placeholder(text::online::MESSAGE_YOUR_OPPONENT));
+        let chat_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder_in_language(
+                text::online::MESSAGE_YOUR_OPPONENT,
+                window,
+                cx,
+            )
+        });
         let settings = cx.global::<crate::settings::SettingsHandle>().0.clone();
         let [target_sub, variant_sub, account_sub] =
             Self::follow_form(&target, &variant_select, &account_select, cx);
@@ -1246,6 +1241,13 @@ fn form_footer(
                     crate::state::handle(cx).update(cx, |online, cx| online.start(None, cx))
                 }),
         )
+}
+
+fn variant_choices(_: &App) -> Vec<Choice> {
+    Variant::ALL
+        .iter()
+        .map(|variant| Choice::new(variant.as_str(), text::variant_named(*variant).as_str()))
+        .collect()
 }
 
 #[cfg(test)]

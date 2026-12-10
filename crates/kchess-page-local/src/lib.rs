@@ -273,11 +273,13 @@ impl LocalPage {
         ];
         let layout_choice: ClockLayout = clock_layout(cx);
         let clock_layout = cx.new(|cx| {
-            SelectState::new(
-                vec![
-                    text::local::SIDE_BY_SIDE.into(),
-                    text::local::STACKED.into(),
-                ],
+            kchess_ui::relabel::select(
+                |_| {
+                    vec![
+                        text::local::SIDE_BY_SIDE.into(),
+                        text::local::STACKED.into(),
+                    ]
+                },
                 Some(IndexPath::new(usize::from(
                     layout_choice == ClockLayout::Vertical,
                 ))),

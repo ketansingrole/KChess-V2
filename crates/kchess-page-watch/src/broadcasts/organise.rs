@@ -585,10 +585,10 @@ fn line(
     window: &mut Window,
     cx: &mut App,
     value: Option<String>,
-    placeholder: &'static str,
+    placeholder: text::Message,
 ) -> Entity<InputState> {
     cx.new(|cx| {
-        let state = InputState::new(window, cx).placeholder(placeholder);
+        let state = InputState::new(window, cx).placeholder_in_language(placeholder, window, cx);
         match value {
             Some(value) => state.default_value(value),
             None => state,
@@ -675,36 +675,21 @@ impl EventDialog {
             window,
             cx,
             editing.as_ref().map(|t| t.name.clone()),
-            text::NAME.as_str(),
+            text::NAME,
         );
-        let format = line(
-            window,
-            cx,
-            info.format.clone(),
-            text::watch::FORMAT.as_str(),
-        );
-        let location = line(
-            window,
-            cx,
-            info.location.clone(),
-            text::watch::LOCATION.as_str(),
-        );
+        let format = line(window, cx, info.format.clone(), text::watch::FORMAT);
+        let location = line(window, cx, info.location.clone(), text::watch::LOCATION);
         let time_control = line(
             window,
             cx,
             info.time_control.clone(),
-            text::watch::TIME_CONTROL.as_str(),
+            text::watch::TIME_CONTROL,
         );
-        let website = line(
-            window,
-            cx,
-            info.website.clone(),
-            text::watch::WEBSITE.as_str(),
-        );
+        let website = line(window, cx, info.website.clone(), text::watch::WEBSITE);
         let description = cx.new(|cx| {
             let state = TextareaState::new(window, cx)
                 .rows(3)
-                .placeholder(text::watch::DESCRIPTION);
+                .placeholder_in_language(text::watch::DESCRIPTION, window, cx);
             match editing.as_ref().and_then(|t| t.description.clone()) {
                 Some(text) => state.default_value(text),
                 None => state,
@@ -953,7 +938,7 @@ impl RoundDialog {
             window,
             cx,
             editing.as_ref().map(|r| r.name.clone()),
-            text::watch::ROUND_1.as_str(),
+            text::watch::ROUND_1,
         );
         let mut sources = Vec::new();
         if editing.is_some() {
@@ -995,9 +980,9 @@ impl RoundDialog {
                 .as_ref()
                 .and_then(|r| r.starts_at)
                 .map(|at| crate::dates::start_field(at as f64)),
-            text::watch::YYYY_MM_DD_HH_MM.as_str(),
+            text::watch::YYYY_MM_DD_HH_MM,
         );
-        let delay = line(window, cx, None, text::watch::SECONDS.as_str());
+        let delay = line(window, cx, None, text::watch::SECONDS);
         let subscriptions = vec![
             cx.observe(&name, |_, _, cx| cx.notify()),
             cx.observe(&source, |_, _, cx| cx.notify()),

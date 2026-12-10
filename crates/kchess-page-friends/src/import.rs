@@ -16,8 +16,13 @@ pub(crate) struct ImportDialog {
 
 impl ImportDialog {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Self>) -> ImportDialog {
-        let filter =
-            cx.new(|cx| InputState::new(window, cx).placeholder(text::friends::FILTER_BY_NAME));
+        let filter = cx.new(|cx| {
+            InputState::new(window, cx).placeholder_in_language(
+                text::friends::FILTER_BY_NAME,
+                window,
+                cx,
+            )
+        });
         let subscriptions = vec![cx.subscribe(&filter, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
                 cx.notify();

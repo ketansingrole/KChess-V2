@@ -49,17 +49,19 @@ pub fn start_label(variant: Variant) -> String {
 }
 
 /// `variants`' list, on the one at `row`.
-pub fn variant_select<T: 'static>(
-    variants: impl Iterator<Item = Variant>,
+pub fn variant_select<T: 'static, I: Iterator<Item = Variant>>(
+    variants: impl Fn() -> I + 'static,
     row: usize,
     window: &mut Window,
     cx: &mut Context<T>,
 ) -> Choices {
     cx.new(|cx| {
-        SelectState::new(
-            variants
-                .map(|variant| SharedString::from(text::variant_named(variant).as_str()))
-                .collect(),
+        kchess_ui::relabel::select(
+            move |_| {
+                variants()
+                    .map(|variant| SharedString::from(text::variant_named(variant).as_str()))
+                    .collect()
+            },
             Some(IndexPath::new(row)),
             window,
             cx,

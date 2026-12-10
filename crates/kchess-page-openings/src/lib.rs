@@ -3,6 +3,7 @@
 #![warn(unreachable_pub)]
 
 use kchess_hack as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::text;
 
 use kchess_ui::locale::Form;
@@ -127,7 +128,11 @@ impl OpeningsPage {
             (prefs.openings_group, prefs.recent_openings.clone())
         });
         let search = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(text::openings::SEARCH_OPENINGS_OR_ECO_CODES)
+            InputState::new(window, cx).placeholder_in_language(
+                text::openings::SEARCH_OPENINGS_OR_ECO_CODES,
+                window,
+                cx,
+            )
         });
         let (move_box, typed) = crate::game::surface::MoveBox::new(Self::typed_move, window, cx);
         let board = cx.new(|_| {

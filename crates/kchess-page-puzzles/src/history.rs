@@ -229,11 +229,13 @@ impl PuzzleHistory {
             .puzzle_history_filter
             .unwrap_or(PuzzleHistoryFilter::All);
         let filter = cx.new(|cx| {
-            SelectState::new(
-                FILTERS
-                    .iter()
-                    .map(|(value, label)| Choice::new(value.as_str(), *label))
-                    .collect(),
+            kchess_ui::relabel::select(
+                |_| {
+                    FILTERS
+                        .iter()
+                        .map(|(value, label)| Choice::new(value.as_str(), *label))
+                        .collect()
+                },
                 None,
                 window,
                 cx,

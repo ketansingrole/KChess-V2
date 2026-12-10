@@ -18,6 +18,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 
@@ -189,17 +190,23 @@ impl DatabasePage {
             .filter(|size| PAGE_SIZES.contains(size))
             .unwrap_or(PAGE_SIZES[0]);
         let database_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
-        let side_select = cx.new(|cx| SelectState::new(choices(&SIDES), None, window, cx));
-        let rating_select = cx.new(|cx| SelectState::new(choices(&RATINGS), None, window, cx));
-        let sort_select = cx.new(|cx| SelectState::new(choices(&SORTS), None, window, cx));
-        let sizes: Vec<Choice> = PAGE_SIZES
-            .iter()
-            .map(|size| Choice::new(size.to_string(), text::database::per_page(size)))
-            .collect();
-        let size_select = cx.new(|cx| SelectState::new(sizes, None, window, cx));
-        let speed_select = cx.new(|cx| SelectState::new(choices(&SPEEDS), None, window, cx));
+        let side_select =
+            cx.new(|cx| kchess_ui::relabel::select(|_| choices(&SIDES), None, window, cx));
+        let rating_select =
+            cx.new(|cx| kchess_ui::relabel::select(|_| choices(&RATINGS), None, window, cx));
+        let sort_select =
+            cx.new(|cx| kchess_ui::relabel::select(|_| choices(&SORTS), None, window, cx));
+        let sizes = |_: &App| -> Vec<Choice> {
+            PAGE_SIZES
+                .iter()
+                .map(|size| Choice::new(size.to_string(), text::database::per_page(size)))
+                .collect()
+        };
+        let size_select = cx.new(|cx| kchess_ui::relabel::select(sizes, None, window, cx));
+        let speed_select =
+            cx.new(|cx| kchess_ui::relabel::select(|_| choices(&SPEEDS), None, window, cx));
         let structure_select =
-            cx.new(|cx| SelectState::new(choices(&STRUCTURES), None, window, cx));
+            cx.new(|cx| kchess_ui::relabel::select(|_| choices(&STRUCTURES), None, window, cx));
         for (select, value) in [
             (&side_select, "either".to_string()),
             (&rating_select, "0".to_string()),
@@ -212,17 +219,19 @@ impl DatabasePage {
                 state.set_selected_value(&SharedString::from(value), window, cx)
             });
         }
-        let field = |placeholder: &'static str, window: &mut Window, cx: &mut Context<Self>| {
-            cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
+        let field = |placeholder: text::Message, window: &mut Window, cx: &mut Context<Self>| {
+            cx.new(|cx| {
+                InputState::new(window, cx).placeholder_in_language(placeholder, window, cx)
+            })
         };
-        let player_input = field(text::database::PLAYER.as_str(), window, cx);
-        let event_input = field(text::database::EVENT.as_str(), window, cx);
-        let from_input = field(text::database::FROM_YEAR.as_str(), window, cx);
-        let to_input = field(text::database::TO_YEAR.as_str(), window, cx);
-        let min_moves_input = field(text::database::MIN_MOVES.as_str(), window, cx);
-        let max_moves_input = field(text::database::MAX_MOVES.as_str(), window, cx);
-        let material_input = field(text::database::MATERIAL_E_G_R_VS_B.as_str(), window, cx);
-        let pieces_input = field(text::database::PIECES_E_G_ND5_VS_E6.as_str(), window, cx);
+        let player_input = field(text::database::PLAYER, window, cx);
+        let event_input = field(text::database::EVENT, window, cx);
+        let from_input = field(text::database::FROM_YEAR, window, cx);
+        let to_input = field(text::database::TO_YEAR, window, cx);
+        let min_moves_input = field(text::database::MIN_MOVES, window, cx);
+        let max_moves_input = field(text::database::MAX_MOVES, window, cx);
+        let material_input = field(text::database::MATERIAL_E_G_R_VS_B, window, cx);
+        let pieces_input = field(text::database::PIECES_E_G_ND5_VS_E6, window, cx);
         let mut page = DatabasePage {
             focus: cx.focus_handle(),
             database: kept.database,

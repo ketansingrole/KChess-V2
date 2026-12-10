@@ -824,6 +824,7 @@ fn environment() {
         let lichess =
             kchess_host::env::var("KCHESS_E2E_LICHESS").unwrap_or_else(fake_lichess::base);
         set("KCHESS_CORE_MODE", "embedded");
+        set(kchess_ui::text::LANGUAGE_VARIABLE, "en-GB");
         // The scripted engine in its `search` mode, which a copy's name chooses.
         set("KCHESS_ENGINE_PATH", &engine);
         // Never a Fairy-Stockfish this checkout built: the scripted engine stands in for it.

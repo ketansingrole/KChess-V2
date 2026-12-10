@@ -6,6 +6,7 @@
 //! A new shared widget adds its samples to `samples`, one for each state a page draws it in.
 
 use crate::direction::h_flex;
+use crate::relabel::Placeholder as _;
 use crate::space;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::v_flex;
@@ -621,7 +622,11 @@ fn input_samples() -> Vec<Sample> {
             name: crate::text::ui::SEARCH_FIELD.as_str(),
             draw: |_, window, cx| {
                 let state = window.use_keyed_state("gallery-search", cx, |window, cx| {
-                    InputState::new(window, cx).placeholder(crate::text::ui::SEARCH_GAMES)
+                    InputState::new(window, cx).placeholder_in_language(
+                        crate::text::ui::SEARCH_GAMES,
+                        window,
+                        cx,
+                    )
                 });
                 widgets::search_input(&state, crate::text::ui::SEARCH_GAMES).into_any_element()
             },

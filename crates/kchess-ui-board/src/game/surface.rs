@@ -8,6 +8,7 @@
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -150,7 +151,13 @@ impl MoveBox {
         window: &mut Window,
         cx: &mut Context<V>,
     ) -> (MoveBox, Subscription) {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(text::board::TYPE_A_MOVE));
+        let input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder_in_language(
+                text::board::TYPE_A_MOVE,
+                window,
+                cx,
+            )
+        });
         let subscription = cx.subscribe_in(&input, window, move |this, _, event, window, cx| {
             if let InputEvent::PressEnter { .. } = event {
                 typed(this, window, cx);

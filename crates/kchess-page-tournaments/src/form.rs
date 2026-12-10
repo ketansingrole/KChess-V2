@@ -8,6 +8,7 @@ use gpui_kit::component::select::SelectState;
 use gpui_kit::*;
 use kchess_contracts::error::CoreError;
 use kchess_contracts::types::{Reply, TournamentSummary};
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui_app::loading::{Loading, Turn};
@@ -51,7 +52,7 @@ pub(super) fn start_input<T: 'static>(
     };
     cx.new(|cx| {
         InputState::new(window, cx)
-            .placeholder(text::tournaments::YYYY_MM_DD_HH_MM)
+            .placeholder_in_language(text::tournaments::YYYY_MM_DD_HH_MM, window, cx)
             .default_value(start)
     })
 }
@@ -76,13 +77,17 @@ pub(super) fn text_fields<T: 'static>(
     (
         cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(text::tournaments::LEAVE_EMPTY_FOR_A_RANDOM_NAME)
+                .placeholder_in_language(
+                    text::tournaments::LEAVE_EMPTY_FOR_A_RANDOM_NAME,
+                    window,
+                    cx,
+                )
                 .default_value(name)
         }),
         cx.new(|cx| {
             InputState::new(window, cx)
                 .masked(true)
-                .placeholder(text::tournaments::PLAYERS_NEED_IT_TO_JOIN)
+                .placeholder_in_language(text::tournaments::PLAYERS_NEED_IT_TO_JOIN, window, cx)
         }),
         cx.new(|cx| {
             let area = TextareaState::new(window, cx).rows(2);

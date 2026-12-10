@@ -136,11 +136,13 @@ impl KnightPaths {
         crate::prefs::observe(cx, |prefs| prefs.knight_length);
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let level_select = cx.new(|cx| {
-            SelectState::new(
-                LEVELS
-                    .iter()
-                    .map(|(_, label, _, _)| SharedString::from(*label))
-                    .collect(),
+            kchess_ui::relabel::select(
+                |_| {
+                    LEVELS
+                        .iter()
+                        .map(|(_, label, _, _)| SharedString::from(*label))
+                        .collect()
+                },
                 Some(IndexPath::new(1)),
                 window,
                 cx,

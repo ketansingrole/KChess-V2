@@ -7,6 +7,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{MessageText, TeamId, TeamJoinMessage, TeamPassword, Username};
 use kchess_contracts::types::{LichessTeam, Reply};
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 
@@ -40,13 +41,13 @@ impl JoinDialog {
             cx.new(|cx| {
                 TextareaState::new(window, cx)
                     .rows(4)
-                    .placeholder(text::teams::A_FEW_WORDS_FOR_THE_LEADERS)
+                    .placeholder_in_language(text::teams::A_FEW_WORDS_FOR_THE_LEADERS, window, cx)
             })
         });
         let password = cx.new(|cx| {
             InputState::new(window, cx)
                 .masked(true)
-                .placeholder(text::teams::PASSWORD_IF_ANY)
+                .placeholder_in_language(text::teams::PASSWORD_IF_ANY, window, cx)
         });
         let mut subscriptions = vec![cx.observe(&password, |_, _, cx| cx.notify())];
         if let Some(message) = &message {
@@ -174,7 +175,7 @@ impl MessageMembersDialog {
         let text = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(5)
-                .placeholder(text::teams::WRITE_A_MESSAGE)
+                .placeholder_in_language(text::teams::WRITE_A_MESSAGE, window, cx)
         });
         let subscriptions = vec![cx.observe(&text, |_, _, cx| cx.notify())];
         MessageMembersDialog {

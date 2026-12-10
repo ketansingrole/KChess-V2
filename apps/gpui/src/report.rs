@@ -1,3 +1,4 @@
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::text;
 use std::path::PathBuf;
 
@@ -35,7 +36,7 @@ pub(crate) fn open(window: &mut Window, cx: &mut App) {
     let problem = cx.new(|cx| {
         TextareaState::new(window, cx)
             .rows(6)
-            .placeholder(text::app::WHAT_HAPPENED_AND_WHAT_DID_YOU)
+            .placeholder_in_language(text::app::WHAT_HAPPENED_AND_WHAT_DID_YOU, window, cx)
     });
     let focus = problem.read(cx).focus_handle(cx);
     let report = cx.new(|_| Report {

@@ -105,7 +105,11 @@ pub(super) struct ImportStudy {
 impl ImportStudy {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> ImportStudy {
         let name = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(text::studies::NAME_OPTIONAL_TAKEN_FROM_THE_PGN)
+            InputState::new(window, cx).placeholder_in_language(
+                text::studies::NAME_OPTIONAL_TAKEN_FROM_THE_PGN,
+                window,
+                cx,
+            )
         });
         let text = cx.new(|cx| {
             TextareaState::new(window, cx)

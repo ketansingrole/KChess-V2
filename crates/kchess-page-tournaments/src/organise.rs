@@ -13,6 +13,7 @@ use kchess_contracts::types::{Reply, TournamentDetail, TournamentStatus, Tournam
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::direction::h_flex;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 
@@ -515,7 +516,7 @@ impl NextRound {
         let next_hour = super::create::next_round_hour(&jiff::ZonedDateTime::now());
         let at = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(text::tournaments::YYYY_MM_DD_HH_MM)
+                .placeholder_in_language(text::tournaments::YYYY_MM_DD_HH_MM, window, cx)
                 .default_value(next_hour)
         });
         let subscriptions = vec![cx.observe(&at, |_, _, cx| cx.notify())];

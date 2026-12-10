@@ -13,6 +13,7 @@ use gpui_kit::*;
 use kchess_contracts::types::{GameSite, PlayerGames, Speed};
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::direction::h_flex;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui_board::widgets;
@@ -124,8 +125,13 @@ pub(crate) struct PlayerDialog {
 
 impl PlayerDialog {
     fn new(earlier: Option<PlayerGames>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let username =
-            cx.new(|cx| InputState::new(window, cx).placeholder(text::database::USERNAME));
+        let username = cx.new(|cx| {
+            InputState::new(window, cx).placeholder_in_language(
+                text::database::USERNAME,
+                window,
+                cx,
+            )
+        });
         let choices: Vec<Choice> = PERIODS
             .iter()
             .map(|(value, label)| Choice::new(*value, *label))
