@@ -417,7 +417,7 @@ async fn pass_on(
             .await
             .ok();
         return Err(CoreError::new(
-            kchess_contracts::said::the_lichess_games_of_did_not_arrive(month.month.to_string()),
+            kchess_contracts::said::the_lichess_games_of_did_not_arrive(month.month.clone()),
         ));
     }
     Ok(())

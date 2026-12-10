@@ -1107,13 +1107,7 @@ impl Inner {
                         return Ok(());
                     }
                     // A malformed record ends the game as it arrives.
-                    let data: Value = serde_json::from_str(line).map_err(|cause| {
-                        CoreError::caused_by(
-                            kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_GAME_RECORD,
-                            cause,
-                        )
-                    })?;
-                    let record: GameRecord = read(&data).unwrap_or_default();
+                    let (data, record) = game_record(line)?;
                     let fen = display_fen(record.fen.0.as_deref().unwrap_or(""));
                     if let Some(id) = record.id.0.as_deref() {
                         let game_id = kchess_domain::js::slice_utf16(id, 12).to_string();
@@ -1276,4 +1270,15 @@ fn take_pgn_games(buffer: &mut String, finished: bool) -> Vec<BroadcastGame> {
         buffer.push_str(rest);
     }
     games
+}
+
+fn game_record(line: &str) -> CoreResult<(Value, GameRecord)> {
+    let data: Value = serde_json::from_str(line).map_err(|cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_GAME_RECORD,
+            cause,
+        )
+    })?;
+    let record = read(&data).unwrap_or_default();
+    Ok((data, record))
 }

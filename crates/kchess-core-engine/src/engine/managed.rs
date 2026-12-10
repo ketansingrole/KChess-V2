@@ -327,6 +327,20 @@ fn log_mutation_failure<T>(host: &dyn Host, dir: &Path, result: &Result<T>) {
     }
 }
 
+fn received_whole(download: &Download, received: u64, digest: &str) -> Result<()> {
+    if received as f64 != download.size {
+        return Err(CoreError::new(
+            kchess_contracts::said::STOCKFISH_DOWNLOAD_WAS_INCOMPLETE,
+        ));
+    }
+    if digest != download.digest {
+        return Err(CoreError::new(
+            kchess_contracts::said::STOCKFISH_DOWNLOAD_FAILED_ITS_SHA_256_CHECK,
+        ));
+    }
+    Ok(())
+}
+
 async fn install(
     host: &dyn Host,
     location: &ManagedLocation,
@@ -374,16 +388,7 @@ async fn install(
     let archive = staging.path().join(&download.name);
     let (digest, received) =
         download_archive(&*location.meter, &client, &download.url, &archive, cancel).await?;
-    if received as f64 != download.size {
-        return Err(CoreError::new(
-            kchess_contracts::said::STOCKFISH_DOWNLOAD_WAS_INCOMPLETE,
-        ));
-    }
-    if digest != download.digest {
-        return Err(CoreError::new(
-            kchess_contracts::said::STOCKFISH_DOWNLOAD_FAILED_ITS_SHA_256_CHECK,
-        ));
-    }
+    received_whole(&download, received, &digest)?;
     let kind = archive_kind(&download.name)
         .ok_or_else(|| CoreError::new(kchess_contracts::said::UNSUPPORTED_STOCKFISH_ARCHIVE))?;
 
@@ -457,7 +462,7 @@ fn choose_download(location: &ManagedLocation, release: &Release) -> Result<Down
             if release.tag != pinned.tag {
                 return Err(CoreError::new(
                     kchess_contracts::said::github_answered_stockfish_for_the_pinned(
-                        release.tag.to_string(),
+                        release.tag.clone(),
                         pinned.tag.to_string(),
                     ),
                 ));

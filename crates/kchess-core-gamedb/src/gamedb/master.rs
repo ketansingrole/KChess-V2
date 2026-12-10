@@ -308,7 +308,7 @@ impl GameDbService {
                 max_bytes: MAX_MONTH,
                 wording: &WORDING,
                 broken: kchess_contracts::said::the_broadcast_games_of_did_not_arrive(
-                    month.month.to_string(),
+                    month.month.clone(),
                 ),
             };
             fetch_file(

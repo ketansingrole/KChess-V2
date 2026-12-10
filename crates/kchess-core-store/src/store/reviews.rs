@@ -106,7 +106,7 @@ pub fn analyse_stored(review: &StoredReview) -> Result<GameAnalysis> {
 
 fn cannot_analyse(reason: String) -> CoreError {
     CoreError::new(kchess_contracts::said::this_review_cannot_be_analysed(
-        reason.to_string(),
+        reason,
     ))
 }
 

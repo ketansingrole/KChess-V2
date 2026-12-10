@@ -454,7 +454,7 @@ impl VoiceModelCache {
             Ok(()) => Ok(self.path()),
             Err(cause) => {
                 let error = CoreError::new(kchess_contracts::said::voice_input_isnt_ready(
-                    cause.message.to_string(),
+                    cause.message.clone(),
                 ));
                 // The person reads the step that failed; the log keeps why it failed.
                 Err(match &cause.detail {

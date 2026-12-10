@@ -626,15 +626,15 @@ fn item(kind: ActivityKind, text: Said) -> ActivityItem {
 
 /// A score as "7 wins, 3 losses, 2 draws", leaving out the noughts.
 fn score_text(score: &ScoreRaw) -> Option<Said> {
-    let parts: [(_, fn(u64) -> Said); 3] = [
-        (&score.win, said::activity_wins),
-        (&score.loss, said::activity_losses),
-        (&score.draw, said::activity_draws),
-    ];
-    let mut said = parts.into_iter().filter_map(|(n, words)| {
-        let n = count(n);
-        (n > 0).then(|| words(n))
-    });
+    let wins: fn(u64) -> Said = said::activity_wins;
+    let mut said = [
+        (count(&score.win), wins),
+        (count(&score.loss), said::activity_losses),
+        (count(&score.draw), said::activity_draws),
+    ]
+    .into_iter()
+    .filter(|(n, _)| *n > 0)
+    .map(|(n, words)| words(n));
     let first = said.next()?;
     Some(said.fold(first, said::comma_listed_pair))
 }

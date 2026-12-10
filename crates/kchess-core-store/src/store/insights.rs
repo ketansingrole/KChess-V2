@@ -314,7 +314,7 @@ impl Tally {
             "black" => 1,
             _ => {
                 return Err(CoreError::new(
-                    kchess_contracts::said::a_saved_game_was_played_as_which(row.color.to_string()),
+                    kchess_contracts::said::a_saved_game_was_played_as_which(row.color.clone()),
                 ));
             }
         };

@@ -261,7 +261,7 @@ impl GameDbService {
         let (games, mut reporter) = sink.finish()?;
         if games == 0 {
             return Err(CoreError::new(
-                kchess_contracts::said::has_no_games_that_match(request.username.to_string()),
+                kchess_contracts::said::has_no_games_that_match(request.username.clone()),
             ));
         }
         let file = inner.file(id);

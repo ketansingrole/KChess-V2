@@ -61,6 +61,19 @@ async fn save_connection(
         .await
 }
 
+fn registered_client(known: Option<&String>, issued: Option<String>) -> Result<String> {
+    match (known, issued) {
+        (Some(known), Some(issued)) if *known != issued => Err(CoreError::new(
+            kchess_contracts::said::CHATGPT_RETURNED_A_DIFFERENT_REGISTRATION,
+        )),
+        (Some(known), _) => Ok(known.clone()),
+        (None, Some(issued)) if issued != "dynamic_agent_client" => Ok(issued),
+        _ => Err(CoreError::new(
+            kchess_contracts::said::CHATGPT_REGISTRATION_DID_NOT_FINISH,
+        )),
+    }
+}
+
 async fn seal(capabilities: &crate::capabilities::Capabilities, tokens: &Tokens) -> Result<String> {
     let text = serde_json::to_string(tokens).map_err(|_| {
         CoreError::new(kchess_contracts::said::CHATGPT_CONNECTION_COULD_NOT_BE_SAVED)
@@ -270,20 +283,7 @@ impl Core {
         let code = returned
             .code
             .ok_or_else(|| CoreError::new(kchess_contracts::said::CHATGPT_SIGN_IN_WAS_CANCELLED))?;
-        let client_id = match (&connection.client_id, returned.client_id) {
-            (Some(known), Some(issued)) if *known != issued => {
-                return Err(CoreError::new(
-                    kchess_contracts::said::CHATGPT_RETURNED_A_DIFFERENT_REGISTRATION,
-                ));
-            }
-            (Some(known), _) => known.clone(),
-            (None, Some(issued)) if issued != "dynamic_agent_client" => issued,
-            _ => {
-                return Err(CoreError::new(
-                    kchess_contracts::said::CHATGPT_REGISTRATION_DID_NOT_FINISH,
-                ));
-            }
-        };
+        let client_id = registered_client(connection.client_id.as_ref(), returned.client_id)?;
         let signed = self
             .ai
             .exchange(

@@ -109,9 +109,7 @@ fn results_of(
         .collect()
 }
 
-/// The edition of game `game`'s event in `db`.
-pub(crate) fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
-    let visible = search::visible(db)?;
+fn event_of(db: &Connection, game: u64, visible: i64) -> Result<(i64, Option<String>)> {
     let chosen: Option<(Option<i64>, Option<String>)> = db
         .query_row(
             "SELECT event, site FROM games WHERE id = ?1 AND import_id <= ?2",
@@ -130,6 +128,13 @@ pub(crate) fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
             kchess_contracts::said::THAT_GAME_NAMES_NO_EVENT,
         ));
     };
+    Ok((event, site))
+}
+
+/// The edition of game `game`'s event in `db`.
+pub(crate) fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
+    let visible = search::visible(db)?;
+    let (event, site) = event_of(db, game, visible)?;
     let name: String = db
         .query_row("SELECT name FROM events WHERE id = ?1", [event], |row| {
             row.get(0)

@@ -68,14 +68,14 @@ impl OnlineSession {
             Some(
                 kchess_contracts::said::lichess_blocks_even_for_direct_challenges_the(
                     perf.to_string(),
-                    label.to_string(),
+                    label.clone(),
                 ),
             )
         } else if !correspondence && !direct && !can_board_seek(minutes, increment) {
             Some(
                 kchess_contracts::said::lichess_blocks_for_public_seeks_the_board(
                     perf.to_string(),
-                    label.to_string(),
+                    label.clone(),
                 ),
             )
         } else {
@@ -305,7 +305,7 @@ impl OnlineSession {
                         kchess_contracts::said::lichess_rejected_this_challenge_the_board_api(
                             perf.to_string(),
                             label.to_string(),
-                            cause.message.to_string(),
+                            cause.message.clone(),
                         ),
                     ));
                 }

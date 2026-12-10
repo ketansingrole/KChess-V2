@@ -63,7 +63,7 @@ fn main() -> std::process::ExitCode {
         Ok(arguments) => arguments,
         Err(wrong) => {
             report_not_started(&StartReport::failed(
-                kchess_contracts::said::the_kchess_core_could_not_start(wrong.to_string()),
+                kchess_contracts::said::the_kchess_core_could_not_start(wrong.clone()),
             ));
             return std::process::ExitCode::from(2);
         }
