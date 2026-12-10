@@ -307,15 +307,15 @@ What remains:
   unreviewed. The score assumes a native reviewer signs them off; until then they may read
   stiffly or wrongly in places.
 - The contracts' argument checks (`kchess-contracts/src/check`, some 170 refusals such as
-  "Searches are limited to 100 characters.") still refuse in English. A page checks its input
-  first, so a player rarely meets one, but when they do it reads in English.
+  "Searches are limited to 100 characters.") still refuse in English, and a page shows such a
+  refusal as it came. They can take ids the same way.
 - Data stays as it is, by design, and the boundary test lists it (`DATA_FIELDS`): Lichess's own
-  reasons, descriptions and chat, a player's notes and messages, file and folder names in a
-  reason, a library's or the system's error text inside a message, notifications kept as they were
-  shown, PGN tags and names. `kchess-domain` lists what it writes on purpose (`DOMAIN_DATA`): PGN
-  names and events, variants' PGN names, the coach's prompts to a language model, log lines and
-  the keys of lesson and endgame groups. Lesson and course content (titles, steps and hints in
-  the bundled lesson data), engine levels' names, opening names and the bundled endgame drills stay English
+  reasons, descriptions and chat, a player's notes and messages, file and folder names in a reason,
+  a library's or the system's error text inside a message, notifications kept as they were shown,
+  PGN tags and names. `kchess-domain` lists what it writes on purpose (`DOMAIN_DATA`): PGN names and
+  events, variants' PGN names, the coach's prompts to a language model, log lines and the keys of
+  lesson and endgame groups. Lesson and course content (titles, steps and hints in the bundled
+  lesson data), engine levels' names, opening names and the bundled endgame drills stay English
   chess data. Voice input and its commands stay English.
 - A failure shown once as a notice, or kept by a quit dialog, is written when it is shown and
   keeps that language.
