@@ -3595,7 +3595,7 @@ impl Window {
 
     /// KChess patch: the smallest content size the person can drag the window to, in window
     /// points, after it opened (`WindowOptions::window_min_size` sets it as it opens). A window
-    /// smaller already is not resized. Backends without it (Linux) keep the size it opened with.
+    /// smaller already is not resized. A backend without it keeps the size it opened with.
     pub fn set_min_size(&self, size: Option<Size<Pixels>>) {
         self.platform_window.set_min_size(size);
     }

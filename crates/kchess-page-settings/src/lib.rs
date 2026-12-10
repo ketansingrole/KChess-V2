@@ -298,7 +298,7 @@ pub struct SettingsPage {
     voice_model_error: Option<SharedString>,
     voice_downloading: bool,
     tablebases: Entity<kchess_ui_app::live::Live<kchess_contracts::calls::TablebaseStatus>>,
-    tablebase_progress: Option<kchess_contracts::types::TablebaseProgress>,
+    downloads: Entity<kchess_ui_data::downloads::Downloads>,
     tablebase_error: Option<SharedString>,
     engine_reads: crate::loading::Epoch,
     lichess_server: Option<kchess_contracts::types::LichessServer>,
@@ -445,6 +445,7 @@ impl SettingsPage {
         cx: &mut Context<Self>,
     ) -> Vec<Subscription> {
         let page = cx.entity().downgrade();
+        let download = kchess_ui_data::downloads::handle(cx);
         vec![
             crate::core::profile_changes(cx, &[ProfileArea::Engine], {
                 let page = page.clone();
@@ -453,6 +454,7 @@ impl SettingsPage {
                 }
             }),
             cx.observe(tablebases, |_, _, cx| cx.notify()),
+            cx.observe(&download, |_, _, cx| cx.notify()),
             cx.subscribe(
                 &cx.global::<crate::core::AppCore>().events.clone(),
                 |this, _, event: &crate::core::ClientEvent, cx| {
@@ -615,7 +617,7 @@ impl SettingsPage {
             voice_model_error: None,
             voice_downloading: false,
             tablebases,
-            tablebase_progress: None,
+            downloads: kchess_ui_data::downloads::handle(cx),
             tablebase_error: None,
             lichess_server: None,
             engine_reads: crate::loading::Epoch::default(),

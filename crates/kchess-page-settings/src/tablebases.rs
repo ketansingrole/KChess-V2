@@ -6,7 +6,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::*;
 use kchess_contracts::calls;
-use kchess_contracts::types::{TablebasePhase, TablebaseProgress, TablebaseStatus};
+use kchess_contracts::types::{TablebaseProgress, TablebaseStatus};
 
 use super::{Section, SettingsPage};
 use crate::core::AppCore;
@@ -34,7 +34,6 @@ impl SettingsPage {
         cx: &mut Context<Self>,
     ) {
         if progress.phase.is_terminal() {
-            self.tablebase_progress = None;
             self.tablebases.update(cx, |status, cx| {
                 status.edit(|status| status.busy = false, cx);
                 status.refresh(cx);
@@ -42,8 +41,6 @@ impl SettingsPage {
             if self.section == Section::Storage {
                 self.refresh_free_space(cx);
             }
-        } else {
-            self.tablebase_progress = Some(progress.clone());
         }
         cx.notify();
     }
@@ -63,20 +60,18 @@ impl SettingsPage {
         let Some(status) = self.tablebase_status(cx) else {
             return;
         };
-        let progress = TablebaseProgress {
-            phase: TablebasePhase::Downloading,
-            received: status.bytes,
-            total: status.total_bytes,
-            message: None,
-        };
+        let (received, total) = (status.bytes, status.total_bytes);
         self.tablebase_error = None;
-        self.tablebase_progress = Some(progress);
+        self.downloads.update(cx, |download, cx| {
+            download.tablebases_started(received, total, cx)
+        });
         cx.notify();
         let install = cx.global::<AppCore>().request(calls::TablebaseInstall {});
         cx.spawn(async move |this, cx| {
             let installed = install.await;
             this.update(cx, |this, cx| {
-                this.tablebase_progress = None;
+                this.downloads
+                    .update(cx, |download, cx| download.tablebases_ended(cx));
                 match installed {
                     Ok(status) => this.tablebases_changed(status, cx),
                     Err(cause) => {
@@ -166,22 +161,14 @@ impl SettingsPage {
         let Some(status) = self.tablebase_status(cx).cloned() else {
             return row("Checking…".into());
         };
-        let busy = self.tablebase_progress.is_some() || status.busy;
-        if busy {
-            let (received, total) = self
-                .tablebase_progress
-                .as_ref()
-                .map_or((status.bytes, status.total_bytes), |progress| {
-                    (progress.received, progress.total)
-                });
-            let share = (total > 0).then(|| (received as f64 / total as f64).min(1.) as f32);
-            return row(format!(
-                "Downloading… {} of {}",
-                format_bytes(received as f64),
-                format_bytes(total as f64)
-            ))
-            .progress(share)
-            .action(
+        let download = self.downloads.read(cx);
+        let downloading = (download.tablebases().is_some() || status.busy).then(|| {
+            download.tablebases_line().unwrap_or_else(|| {
+                kchess_ui_data::downloads::line(status.bytes, status.total_bytes)
+            })
+        });
+        if let Some((share, line)) = downloading {
+            return row(line).progress(share).action(
                 Button::new("storage-tablebases-cancel")
                     .ghost()
                     .small()
