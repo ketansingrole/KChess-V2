@@ -1032,14 +1032,7 @@ impl kchess_ui_nav::page::PageAction for Action {
 }
 
 impl PageView for StudiesPage {
-    const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
-        page: kchess_ui_nav::page::Page::Studies,
-        label: "Studies",
-        short: "Studies",
-        icon: "library-big",
-        group: Some(kchess_ui_nav::page::NavGroup::Review),
-        keywords: "pgn chapters notes",
-    };
+    const PAGE: kchess_ui_nav::page::Page = kchess_ui_nav::page::Page::Studies;
 
     type Action = Action;
 

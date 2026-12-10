@@ -12,6 +12,14 @@ use crate::core::AppCore;
 use crate::theme::font::TextRole as _;
 use kchess_contracts::{CoreError, calls};
 
+pub(crate) fn init(cx: &mut App) {
+    gpui_kit::init(cx);
+    crate::pages::register_pages(cx);
+    crate::menu::init(cx);
+    crate::help::init(cx);
+    crate::notifications::init(cx);
+}
+
 /// The models have started from the profile.
 pub(crate) struct Started;
 
@@ -192,5 +200,17 @@ mod tests {
             Err("The settings file is locked".into())
         );
         assert!(read(Ok(()), || Err::<(), _>(CoreError::new("x"))).is_err());
+    }
+
+    #[gpui_kit::test]
+    fn a_new_app_builds_its_menus_and_quick_pick_with_no_other_test_before_it(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        cx.update(|cx| {
+            super::init(cx);
+            assert!(!crate::pages::places(cx).is_empty());
+            assert!(crate::pages::opened_by(crate::pages::Page::Settings, cx).is_some());
+            assert!(!crate::shortcuts::groups(cx).is_empty());
+        });
     }
 }
