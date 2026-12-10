@@ -91,13 +91,17 @@ fn resident_mib() -> f64 {
 
 /// Starts as `Harness::boot` does, timing the core's start, the models and window, and the
 /// window's first frame.
-fn timed_start(cx: TestAppContext, profile: tempfile::TempDir) -> (Harness, [f64; 3]) {
+fn timed_start(
+    cx: TestAppContext,
+    profile: tempfile::TempDir,
+    lichess: std::sync::Arc<kchess_standin::lichess::Lichess>,
+) -> (Harness, [f64; 3]) {
     let mut cx = cx;
     crate::profile::TEST_DATA_DIR.set(Some(profile.path().to_path_buf()));
     cx.executor().allow_parking();
     let dir = profile.path().to_path_buf();
     cx.update(|cx| {
-        super::use_layout(cx);
+        super::use_layout(cx, lichess);
         crate::startup::init(cx);
         cx.set_reduce_motion(true);
     });
@@ -203,9 +207,10 @@ fn start_and_open_every_page_over_a_full_profile(cx: &mut TestAppContext) {
     let mut grown: Vec<f64> = Vec::new();
     for _ in 0..5 {
         let profile = app.profile.take().expect("the profile");
+        let lichess = app.lichess();
         let next = app.cx.new_app();
         drop(app);
-        let (started, times) = timed_start(next, profile);
+        let (started, times) = timed_start(next, profile, lichess);
         app = started;
         starts.push(times);
         // The pages the app makes a moment after its window shows (`shell::prewarm`), made as
@@ -403,7 +408,7 @@ fn launched_ready_ms(cx: &mut TestAppContext) -> (Harness, f64) {
     crate::profile::TEST_DATA_DIR.set(Some(profile.path().to_path_buf()));
     cx.executor().allow_parking();
     cx.update(|cx| {
-        super::use_layout(cx);
+        super::use_layout(cx, super::stand_in());
         crate::startup::init(cx);
         cx.set_reduce_motion(true);
         cx.set_global(kchess_ui_data::room::PinnedFreeSpace(super::ROOMY));

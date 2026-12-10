@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, TestAppContext};
 
-use super::{Harness, draw, use_layout};
+use super::{Harness, draw, stand_in, use_layout};
 use crate::launch::Look;
 
 const WINDOW_BUDGET: Duration = Duration::from_secs(1);
@@ -13,7 +13,7 @@ fn prepare(cx: &mut TestAppContext) -> tempfile::TempDir {
     crate::profile::TEST_DATA_DIR.set(Some(profile.path().to_path_buf()));
     cx.executor().allow_parking();
     cx.update(|cx| {
-        use_layout(cx);
+        use_layout(cx, stand_in());
         crate::startup::init(cx);
         cx.set_reduce_motion(true);
     });

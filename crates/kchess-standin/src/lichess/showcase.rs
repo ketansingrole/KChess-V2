@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::{now_ms, server};
+use super::now_ms;
 
 /// A showcase account: rated in every speed, Blitz climbing.
 pub(super) fn showcase_account(username: &str) -> Value {
@@ -261,7 +261,7 @@ pub(super) enum Showcase {
 }
 
 /// What a public request asks of a showcase account, if it names one.
-pub(super) fn showcase_public(path: &str) -> Option<Showcase> {
+pub(super) fn showcase_public(stand: &super::Stand, path: &str) -> Option<Showcase> {
     let lower = path.to_lowercase();
     let (name, kind) = if let Some(rest) = lower.strip_prefix("/api/games/user/") {
         (rest.to_string(), 2)
@@ -273,7 +273,7 @@ pub(super) fn showcase_public(path: &str) -> Option<Showcase> {
             Some(_) => return None,
         }
     };
-    let sessions = kchess_host::lock(&server().sessions);
+    let sessions = kchess_host::lock(&stand.sessions);
     let username = sessions.values().find_map(|session| {
         let session = session.lock();
         (session.showcase && session.username.to_lowercase() == name)

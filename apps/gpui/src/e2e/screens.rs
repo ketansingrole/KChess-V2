@@ -114,8 +114,9 @@ fn the_timeline() {
             cx.foreground_executor()
                 .block_test(synced)
                 .expect("the players are synced");
-            super::fake_lichess::play("EricRosen", 300);
-            super::fake_lichess::play("penguingim1", 300);
+            let lichess = cx.update(|cx| super::stand_in_of(cx));
+            lichess.play("EricRosen", 300);
+            lichess.play("penguingim1", 300);
             cx.update_window(window, |_, window, cx| {
                 crate::shell::open(Page::Friends, window, cx)
             })
@@ -1125,7 +1126,9 @@ fn connect_showcase_with(
     username: &str,
     synced: Vec<serde_json::Value>,
 ) {
-    let (code, session) = super::fake_lichess::session(username, false);
+    let (code, session) = cx
+        .update(|cx| super::stand_in_of(cx))
+        .session(username, false);
     session.lock().showcase = true;
     session.lock().synced = synced;
     let opened = profile.join("opened-urls.txt");
@@ -1307,7 +1310,7 @@ fn start(profile: &Path, width: f32, height: f32) -> (HeadlessAppContext, AnyWin
     let mut cx =
         HeadlessAppContext::with_platform(text_system(), Arc::new(crate::assets::Assets), renderer);
     cx.allow_parking();
-    cx.update(super::use_layout);
+    cx.update(|cx| super::use_layout(cx, super::stand_in()));
     cx.update(crate::startup::init);
     cx.update(|cx| crate::core::start(profile.to_path_buf(), cx))
         .expect("the core opens the profile");

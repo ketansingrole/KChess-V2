@@ -51,7 +51,7 @@ mod whats_new;
 
 use crate::pages::PageExt as _;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt as _};
@@ -130,7 +130,7 @@ impl Harness {
     pub(crate) fn start_with(cx: &mut TestAppContext, prepare: impl FnOnce(&Path)) -> Harness {
         let profile = tempfile::tempdir().expect("a temporary profile");
         prepare(profile.path());
-        Self::boot(cx.clone(), profile, false)
+        Self::boot(cx.clone(), profile, stand_in(), false)
     }
 
     /// Start the app signed in to the stand-in Lichess, its first sync over; `game` puts a game
@@ -158,7 +158,7 @@ impl Harness {
         game: bool,
         prepare: impl FnOnce(&mut fake_lichess::Session),
     ) -> fake_lichess::Handle {
-        let (code, session) = fake_lichess::session(username, game);
+        let (code, session) = self.lichess().session(username, game);
         prepare(&mut session.lock());
         let opened = self
             .profile
@@ -215,9 +215,14 @@ impl Harness {
     /// over the same profile.
     pub(crate) fn restart(mut self) -> Harness {
         let profile = self.profile.take().expect("the profile");
+        let lichess = self.lichess();
         let cx = self.cx.new_app();
         drop(self);
-        Self::boot(cx, profile, true)
+        Self::boot(cx, profile, lichess, true)
+    }
+
+    pub(crate) fn lichess(&self) -> Arc<fake_lichess::Lichess> {
+        self.cx.read(stand_in_of)
     }
 
     /// `restart`, running `meanwhile` once the quit has asked for its saves and before they are
@@ -233,13 +238,18 @@ impl Harness {
         self.restart()
     }
 
-    fn boot(mut cx: TestAppContext, profile: tempfile::TempDir, owns_app: bool) -> Harness {
+    fn boot(
+        mut cx: TestAppContext,
+        profile: tempfile::TempDir,
+        lichess: Arc<fake_lichess::Lichess>,
+        owns_app: bool,
+    ) -> Harness {
         crate::profile::TEST_DATA_DIR.set(Some(profile.path().to_path_buf()));
         // The core answers on its Tokio threads; the test waits for them in real time.
         cx.executor().allow_parking();
         let dir = profile.path().to_path_buf();
         cx.update(|cx| {
-            use_layout(cx);
+            use_layout(cx, lichess);
             crate::startup::init(cx);
             // Dialogs and popovers appear at rest: their entrance runs on the real clock, so a
             // click could otherwise land on a dialog still sliding in and be lost (seen once
@@ -803,14 +813,27 @@ impl Drop for Harness {
     }
 }
 
-pub(crate) fn use_layout(cx: &mut App) {
-    cx.set_global(crate::core::AppLayout(std::sync::Arc::new(layout())));
+pub(crate) struct StandIn(pub Arc<fake_lichess::Lichess>);
+
+impl gpui_kit::Global for StandIn {}
+
+pub(crate) fn stand_in() -> Arc<fake_lichess::Lichess> {
+    let scopes = kchess_core_lichess::lichess::oauth::every_scope();
+    Arc::new(fake_lichess::Lichess::start(&scopes).expect("a port for the stand-in Lichess"))
 }
 
-fn layout() -> kchess_client::Layout {
-    fake_lichess::grant_every_scope(&kchess_core_lichess::lichess::oauth::every_scope());
+pub(crate) fn stand_in_of(cx: &App) -> Arc<fake_lichess::Lichess> {
+    Arc::clone(&cx.global::<StandIn>().0)
+}
+
+pub(crate) fn use_layout(cx: &mut App, lichess: Arc<fake_lichess::Lichess>) {
+    let base = kchess_host::env::var("KCHESS_E2E_LICHESS").unwrap_or_else(|| lichess.base().into());
+    cx.set_global(crate::core::AppLayout(Arc::new(layout(&base))));
+    cx.set_global(StandIn(lichess));
+}
+
+fn layout(lichess: &str) -> kchess_client::Layout {
     let engine = engine();
-    let lichess = kchess_host::env::var("KCHESS_E2E_LICHESS").unwrap_or_else(fake_lichess::base);
     kchess_client::Layout::current()
         .with("KCHESS_CORE_MODE", "embedded")
         .with("KCHESS_ENGINE_PATH", engine)
