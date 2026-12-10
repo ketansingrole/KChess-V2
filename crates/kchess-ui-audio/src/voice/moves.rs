@@ -425,7 +425,7 @@ impl VoiceMoves {
                 );
                 self.control.feedback = Some(
                     if heard.unclear {
-                        "Didn't catch that. Repeat, or try “Echo four” for E4.".to_string()
+                        "Did not catch that. Repeat, or try “Echo four” for E4.".to_string()
                     } else {
                         format!("Heard “{}”: no legal move matches.", heard.text)
                     }

@@ -23,6 +23,7 @@ use kchess_hack as _;
 
 pub mod activity;
 pub mod database_target;
+pub mod downloads;
 pub mod event_rows;
 pub mod game_db;
 pub mod game_db_list;
@@ -30,7 +31,6 @@ pub mod player_search;
 pub mod puzzle_db;
 pub mod rating_history;
 pub mod room;
-pub mod downloads;
 #[cfg(test)]
 mod test_app;
 

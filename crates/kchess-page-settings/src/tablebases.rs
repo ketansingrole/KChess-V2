@@ -62,8 +62,9 @@ impl SettingsPage {
         };
         let (received, total) = (status.bytes, status.total_bytes);
         self.tablebase_error = None;
-        self.downloads
-            .update(cx, |download, cx| download.tablebases_started(received, total, cx));
+        self.downloads.update(cx, |download, cx| {
+            download.tablebases_started(received, total, cx)
+        });
         cx.notify();
         let install = cx.global::<AppCore>().request(calls::TablebaseInstall {});
         cx.spawn(async move |this, cx| {

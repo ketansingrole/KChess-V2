@@ -156,7 +156,9 @@ fn a_stockfish_download_shows_app_wide_until_it_ends(cx: &mut gpui_kit::TestAppC
     });
     settings.show(Section::Storage);
     let install = settings.script.hold::<calls::InstallEngine>();
-    settings.script.fail::<calls::InstallEngine>("Lichess is down");
+    settings
+        .script
+        .fail::<calls::InstallEngine>("Lichess is down");
     settings.click("storage-engine-download");
     assert!(downloads(&mut settings, |downloads| downloads.stockfish()));
     install.release();
@@ -196,7 +198,9 @@ fn a_speech_model_download_from_voice_input_shows_app_wide_until_the_model_is_re
         .executor()
         .advance_clock(kchess_ui_data::downloads::SPEECH_CHECK);
     settings.drawn(|_, _| ());
-    assert!(downloads(&mut settings, |downloads| downloads.speech().is_some()));
+    assert!(downloads(&mut settings, |downloads| downloads
+        .speech()
+        .is_some()));
     script.answer::<calls::VoiceModelStatus>(voice_model(true));
     settings
         .app
@@ -204,5 +208,7 @@ fn a_speech_model_download_from_voice_input_shows_app_wide_until_the_model_is_re
         .executor()
         .advance_clock(kchess_ui_data::downloads::SPEECH_CHECK);
     settings.drawn(|_, _| ());
-    assert!(downloads(&mut settings, |downloads| downloads.speech().is_none()));
+    assert!(downloads(&mut settings, |downloads| downloads
+        .speech()
+        .is_none()));
 }

@@ -95,7 +95,7 @@ impl EditorPage {
                     String::new()
                 }
             },
-            _ if heard.unclear => "Didn't catch that. Try “white knight F three”.".into(),
+            _ if heard.unclear => "Did not catch that. Try “white knight F three”.".into(),
             _ => format!(
                 "Heard “{}”. Try “white knight F three”, “remove E four” or “clear board”.",
                 heard.text
