@@ -642,7 +642,7 @@ impl OnlineState {
     fn prepare_for_game(&mut self, account: &str, id: &str) {
         self.model.online_account = account.to_string();
         self.model.online_id = id.to_string();
-        self.model.online_status = text::online::STARTING_THE_GAME.into();
+        self.model.online_status = Some(text::online::STARTING_THE_GAME.into());
     }
 
     fn start_ticking(&mut self, cx: &mut Context<Self>) {
@@ -795,7 +795,7 @@ impl OnlineState {
                 cx.notify();
             }
             CoreEvent::OnlineRechecked(found) => self.checked(Ok(found.clone()), cx),
-            CoreEvent::OnlineError(message) => notice(cx, message.clone()),
+            CoreEvent::OnlineError(message) => notice(cx, text::said(message)),
             CoreEvent::OnlineLobby(lobby) => {
                 self.lobby = Some(lobby.clone());
                 cx.notify();

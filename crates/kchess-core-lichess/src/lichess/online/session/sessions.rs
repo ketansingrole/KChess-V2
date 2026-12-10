@@ -74,7 +74,7 @@ impl OnlineSession {
                 Some((
                     OnlinePhase::Disconnected,
                     st.protected_game.clone(),
-                    Some("Reconnect to verify the current game before using engine assistance."),
+                    Some(kchess_contracts::said::RECONNECT_TO_VERIFY_BEFORE_ASSISTANCE),
                 ))
             } else if leaving_correspondence {
                 Some((OnlinePhase::Idle, String::new(), None))
@@ -99,7 +99,7 @@ impl OnlineSession {
         // The accounts the ended streams covered are watched until a new stream covers them.
         self.sync_streams();
         if let Some((session, account, game, phase, message)) = phase_report {
-            self.emit_state(session, &account, &game, Lane::Game, phase, message);
+            self.emit_state(session, &account, &game, Lane::Game, phase, message.as_ref());
         } else {
             // Nothing left to report, but the live game is gone: the engines may work again.
             self.refresh_assistance();
@@ -243,7 +243,7 @@ impl OnlineSession {
             &game,
             Lane::Game,
             OnlinePhase::Checking,
-            Some("Checking Lichess for an ongoing game…"),
+            Some(&kchess_contracts::said::CHECKING_LICHESS_FOR_AN_ONGOING_GAME),
         );
         let outcome = self.resume_body(attempt, &mut checking).await;
         match outcome {
@@ -276,7 +276,7 @@ impl OnlineSession {
                         &protected_game,
                         Lane::Game,
                         phase,
-                        Some(&cause.message),
+                        Some(&cause.said),
                     );
                 }
                 Err(cause)
@@ -506,7 +506,7 @@ impl OnlineSession {
                 &game,
                 Lane::Game,
                 OnlinePhase::AuthRequired,
-                Some("Lichess login is unavailable. Reconnect in Settings › Accounts."),
+                Some(&kchess_contracts::said::LICHESS_LOGIN_IS_UNAVAILABLE_RECONNECT),
             );
             return Err(crate::lichess::accounts::login_unavailable(account));
         };

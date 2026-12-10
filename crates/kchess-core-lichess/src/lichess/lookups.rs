@@ -545,7 +545,7 @@ impl PositionLookups {
                     saved: saved.clone(),
                     cached: true,
                     stale: true,
-                    message: Some("Could not refresh. Showing the saved lookup.".into()),
+                    message: Some(kchess_contracts::said::COULD_NOT_REFRESH_SHOWING_THE_SAVED_LOOKUP),
                 }),
                 None => Err(cause),
             },

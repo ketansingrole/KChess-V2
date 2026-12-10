@@ -23,7 +23,7 @@ pub(crate) trait EventPayload: Serialize + DeserializeOwned {
 
 impl EventPayload for () {}
 impl EventPayload for ServerEvent {}
-impl EventPayload for String {}
+impl EventPayload for crate::said::Said {}
 impl EventPayload for OnlineConnection {}
 impl EventPayload for Assistance {}
 impl EventPayload for Option<Resumed> {}
@@ -107,7 +107,7 @@ core_events! {
     OnlineState = "online:state" (OnlineConnection),
     /// A Lichess stream event the core read, as the online game reads it.
     OnlineEvent = "online:event" (ServerEvent),
-    OnlineError = "online:error" (String),
+    OnlineError = "online:error" (crate::said::Said),
     /// The engine, review and explorer help the core lends, whenever it changes.
     Assistance = "online:assistance" (Assistance),
     OnlineRechecked = "online:rechecked" (Option<Resumed>),

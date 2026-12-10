@@ -185,7 +185,11 @@ impl OnlinePage {
         let variant_name =
             (!setup.variant.is_standard()).then(|| text::variant_named(setup.variant).as_str());
         let rated = model.online_game_rated;
-        let status = model.online_status.clone();
+        let status = model
+            .online_status
+            .as_ref()
+            .map(text::said)
+            .unwrap_or_default();
         // While the game is on, one plain line says whose move it is or that an earlier one is
         // looked at: the same height either way, so stepping back leaves the moves in place.
         let turn_line = playing.then(|| turn_line(online, model, reviewing));

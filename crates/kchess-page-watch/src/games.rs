@@ -213,7 +213,10 @@ impl WatchPage {
                 self.games.following_error = Some(
                     update
                         .error
-                        .unwrap_or_else(|| text::watch::THE_LIST_STOPPED_UPDATING.into())
+                        .map_or_else(
+                            || text::watch::THE_LIST_STOPPED_UPDATING.into(),
+                            |said| text::said(&said),
+                        )
                         .into(),
                 );
             }
@@ -234,7 +237,10 @@ impl WatchPage {
                 self.games.boards_error = Some(
                     update
                         .error
-                        .unwrap_or_else(|| text::watch::THE_BOARDS_STOPPED_UPDATING.into())
+                        .map_or_else(
+                            || text::watch::THE_BOARDS_STOPPED_UPDATING.into(),
+                            |said| text::said(&said),
+                        )
                         .into(),
                 );
             }

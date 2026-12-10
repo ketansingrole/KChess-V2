@@ -24,7 +24,7 @@ pub struct WatchState {
     pub session: u64,
     pub phase: WatchPhase,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub message: Option<String>,
+    pub message: Option<crate::said::Said>,
     /// The kind of failure of an `error` phase, so the viewer is offered a retry only when one
     /// can help.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -120,7 +120,7 @@ pub struct WatchFrame {
     /// Why a TV game's moves are missing when they will not simply arrive with the next moves:
     /// Lichess refused its export, or KChess does not play its variant.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub moves_error: Option<String>,
+    pub moves_error: Option<crate::said::Said>,
     /// Games this channel showed earlier in this session, newest first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub previous: Option<Vec<TvPastGame>>,
@@ -163,7 +163,7 @@ pub struct BroadcastUpdate {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
+    pub error: Option<crate::said::Said>,
 }
 
 /// A game to watch: a TV channel (`{ channel }`) or any game by its id (`{ gameId }`).
@@ -368,7 +368,7 @@ pub struct GamesUpdate {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
+    pub error: Option<crate::said::Said>,
 }
 
 /// Someone streaming chess now (`liveStreamers`).

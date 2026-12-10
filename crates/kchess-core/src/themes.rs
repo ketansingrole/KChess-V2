@@ -1,6 +1,7 @@
 //! The user's own app themes: `*.json` files in the profile's `themes` folder, each checked as
 //! an `AppTheme`. Every KChess app on the profile reads the same files.
 
+use kchess_contracts::said;
 use kchess_contracts::check::check;
 use kchess_contracts::types::{AppTheme, CustomThemeReport};
 use std::path::{Path, PathBuf};
@@ -75,7 +76,7 @@ pub(crate) fn custom_themes(host: &dyn Host, data_dir: &Path) -> Result<CustomTh
     let mut themes = Vec::new();
     let mut problems = Vec::new();
     if files.len() > MAX_FILES {
-        problems.push(format!("Only the first {MAX_FILES} theme files are read."));
+        problems.push(said::only_the_first_theme_files_are_read(MAX_FILES));
     }
     for name in files.iter().take(MAX_FILES) {
         match read_theme(&dir.join(name)) {
@@ -89,7 +90,7 @@ pub(crate) fn custom_themes(host: &dyn Host, data_dir: &Path) -> Result<CustomTh
                     "themes",
                     &format!("Skipping invalid theme file: {name} {}", cause.message),
                 );
-                problems.push(format!("{name}: {}", cause.message));
+                problems.push(said::file_problem(name.as_str(), cause.said));
             }
         }
     }
@@ -142,7 +143,7 @@ mod tests {
         );
         assert_eq!(
             report.problems,
-            ["a-broken.json: The file is not valid JSON."]
+            [kchess_contracts::said::file_problem("a-broken.json", kchess_contracts::said::THE_FILE_IS_NOT_VALID_JSON)]
         );
         // The template is written once and never loaded.
         assert!(folder.join("_template.json").exists());

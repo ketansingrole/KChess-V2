@@ -48,7 +48,7 @@ pub struct TournamentSummary {
     pub playable: bool,
     /// Why it cannot be played here, when it cannot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub problem: Option<String>,
+    pub problem: Option<crate::said::Said>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub perf: Option<Named<Perf>>,
     /// How often Lichess runs it (`hourly`, `eastern`, `weekly`…); absent for player-made events.
@@ -66,7 +66,7 @@ pub struct TournamentList {
     pub arenas: Vec<TournamentSummary>,
     pub swiss: Vec<TournamentSummary>,
     /// Teams of the account whose Swiss events could not be read, and other notes.
-    pub problems: Vec<String>,
+    pub problems: Vec<crate::said::Said>,
     /// The account's teams it leads, for which it may create Swiss events.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub led_teams: Vec<TournamentTeam>,

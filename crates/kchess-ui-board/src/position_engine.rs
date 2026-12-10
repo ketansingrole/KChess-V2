@@ -191,7 +191,7 @@ impl PositionEngine {
             return false;
         }
         self.latest_id = update.id;
-        self.error = update.error.clone();
+        self.error = update.error.as_ref().map(kchess_ui::text::said);
         self.update = self.error.is_none().then(|| update.clone());
         self.busy = !update.done;
         true

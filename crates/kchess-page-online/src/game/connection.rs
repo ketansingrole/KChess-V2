@@ -21,7 +21,12 @@ pub(crate) fn connection_lost(window: &mut Window, cx: &mut App) {
     }
     let online = handle.read(cx);
     let failure = connection_failure(online);
-    let status = online.model().online_status.clone();
+    let status = online
+        .model()
+        .online_status
+        .as_ref()
+        .map(text::said)
+        .unwrap_or_default();
     let id = online.id().to_string();
     let ok = match failure {
         Failure::Login => text::online::ACCOUNT_SETTINGS,

@@ -95,7 +95,7 @@ fn round_update(
         round_id: round.into(),
         games,
         ended: ended.map(|_| true),
-        error: ended.filter(|error| !error.is_empty()).map(str::to_string),
+        error: ended.filter(|error| !error.is_empty()).map(kchess_contracts::said::Said::data),
     })
 }
 

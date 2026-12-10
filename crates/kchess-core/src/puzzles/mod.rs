@@ -375,7 +375,7 @@ impl PuzzleService {
                 } else {
                     Phase::Failed
                 };
-                let end = progress.event(phase, 0, (!aborted).then_some(error.message.as_str()));
+                let end = progress.event(phase, 0, (!aborted).then_some(&error.said));
                 (end, if aborted { Ok(()) } else { Err(error) })
             }
         };
@@ -518,18 +518,18 @@ impl Progress {
         self.send(phase, kept, None);
     }
 
-    fn send(&self, phase: Phase, kept: usize, message: Option<&str>) {
+    fn send(&self, phase: Phase, kept: usize, message: Option<&kchess_contracts::said::Said>) {
         let progress = self.event(phase, kept, message);
         self.host.emit(CoreEvent::PuzzleDbProgress(progress));
     }
 
-    fn event(&self, phase: Phase, kept: usize, message: Option<&str>) -> PuzzleDbProgress {
+    fn event(&self, phase: Phase, kept: usize, message: Option<&kchess_contracts::said::Said>) -> PuzzleDbProgress {
         PuzzleDbProgress {
             phase,
             received: self.received,
             kept: kept as u64,
             total: self.total,
-            message: message.map(str::to_string),
+            message: message.cloned(),
         }
     }
 }

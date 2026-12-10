@@ -90,7 +90,7 @@ pub struct Model {
     /// Our own rating in this game, as Lichess sent it with the players.
     #[serde(default)]
     pub online_rating: Option<f64>,
-    pub online_status: String,
+    pub online_status: Option<crate::said::Said>,
     /// The finished game's result; none (the empty string) while none is known.
     #[serde(default, with = "crate::result::empty_as_none")]
     #[schemars(with = "String")]
@@ -576,7 +576,7 @@ impl Model {
             online_opponent: "Opponent".into(),
             online_opponent_rating: None,
             online_rating: None,
-            online_status: String::new(),
+            online_status: None,
             online_result: None,
             online_initial: 0.0,
             online_game_rated: false,

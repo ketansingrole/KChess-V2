@@ -642,7 +642,8 @@ impl WatchPage {
     ) -> Option<AnyElement> {
         frame
             .moves_error
-            .clone()
+            .as_ref()
+            .map(text::said)
             .filter(|_| frame.moves.is_none() && plays_variant(frame))
             .zip(self.target.clone())
             .map(|(error, target)| {
@@ -1020,7 +1021,7 @@ fn moves_placeholder(frame: &WatchFrame) -> SharedString {
     if frame.source != WatchSource::Tv {
         text::watch::LICHESS_DOES_NOT_SEND_THIS_GAMES.text()
     } else if let Some(error) = &frame.moves_error {
-        error.clone().into()
+        text::said(error).into()
     } else {
         text::watch::LOADING_MOVES.text()
     }

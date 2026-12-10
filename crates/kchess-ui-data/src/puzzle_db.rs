@@ -215,9 +215,10 @@ impl PuzzleDb {
         let total = progress.total.map(|total| total as f64);
         let text = match progress.phase {
             PuzzleDbPhase::Importing => text::data::SAVING_PUZZLES.to_string(),
-            PuzzleDbPhase::Failed => progress
-                .message
-                .unwrap_or_else(|| text::data::THE_DOWNLOAD_FAILED.to_string()),
+            PuzzleDbPhase::Failed => progress.message.map_or_else(
+                || text::data::THE_DOWNLOAD_FAILED.to_string(),
+                |said| text::said(&said),
+            ),
             PuzzleDbPhase::Downloading | PuzzleDbPhase::Done | PuzzleDbPhase::Cancelled => {
                 match total {
                     Some(total) => text::data::downloading_bytes_of(

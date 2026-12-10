@@ -19,11 +19,16 @@ impl OnlineSession {
         self.sync_streams();
     }
 
-    pub(super) fn lobby_state(&self, account: &str, phase: OnlinePhase, message: Option<&str>) {
+    pub(super) fn lobby_state(
+        &self,
+        account: &str,
+        phase: OnlinePhase,
+        message: Option<&kchess_contracts::said::Said>,
+    ) {
         self.emit(CoreEvent::OnlineLobby(LobbyState {
             account: account.to_string(),
             phase,
-            message: message.map(str::to_string),
+            message: message.cloned(),
         }));
     }
 

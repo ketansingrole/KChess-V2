@@ -31,6 +31,7 @@ core-attachment-cancelled = Attachment cancelled.
 core-cancel-the-download-before-deleting-puzzles = Cancel the download before deleting puzzles.
 core-cancel-the-import-into-this-database-first = Cancel the import into this database first.
 core-cancelled-2 = Cancelled.
+core-challenge-sent-waiting-for-acceptance = Challenge sent. Waiting for acceptance…
 core-change-your-lichess-preferences-such-as-kid = change your Lichess preferences, such as kid mode
 core-change-your-studies-on-lichess = change your studies on Lichess
 core-chapter-structure-changed-upload-a-new-cloud = Chapter structure changed. Upload a new cloud copy instead.
@@ -43,6 +44,7 @@ core-chatgpt-sign-in-failed-try-again = ChatGPT sign-in failed. Try again.
 core-chatgpt-sign-in-timed-out = ChatGPT sign-in timed out.
 core-chatgpt-sign-in-was-cancelled = ChatGPT sign-in was cancelled.
 core-chatgpt-was-disconnected-during-the-sign-in = ChatGPT was disconnected during the sign-in.
+core-checking-lichess-for-an-ongoing-game = Checking Lichess for an ongoing game…
 core-chess-com-could-not-be-reached-try = Chess.com could not be reached. Try again later.
 core-chess-com-sent-an-answer-kchess-cannot = Chess.com sent an answer KChess cannot read.
 core-chess-com-sent-more-than-kchess-reads = Chess.com sent more than KChess reads.
@@ -61,6 +63,8 @@ core-cloud-evaluation-is-off-turn-it-on = Cloud evaluation is off. Turn it on in
 core-connect-a-lichess-account-in-settings-accounts = Connect a Lichess account in Settings › Accounts to use the opening explorer.
 core-connect-in-kchess-to-pair-them = Connect @{ $name } in KChess to pair them.
 core-connect-your-lichess-account-in-settings-accounts = Connect your Lichess account in Settings › Accounts first.
+core-connection-interrupted-reconnect-to-recover = Connection interrupted. Reconnect to recover your game.
+core-connection-interrupted-reconnecting = Connection interrupted. Reconnecting…
 core-core-closed = Core closed.
 core-could-not-answer-the-core = Could not answer the core.
 core-could-not-be-loaded-check-your-connection = { $what } could not be loaded. Check your connection.
@@ -87,6 +91,24 @@ core-could-not-download-it-is-larger-than = Could not download { $what }: it is 
 core-could-not-download-took-too-long-to = Could not download { $what }: { $from } took too long to answer. Check your connection, then try again.
 core-could-not-extract-the-stockfish-archive = Could not extract the Stockfish archive.
 core-could-not-keep-a-tablebase-file = Could not keep a tablebase file.
+core-could-not-load-arenas-of =
+    Could not load arenas of { $team }{ $why ->
+         [login] . Connect the account again to allow it.
+         [rate] . Lichess asked to slow down.
+        *[other] .
+    }
+core-could-not-load-swiss-events-of =
+    Could not load Swiss events of { $team }{ $why ->
+         [login] . Connect the account again to allow it.
+         [rate] . Lichess asked to slow down.
+        *[other] .
+    }
+core-could-not-load-the-teams-of =
+    Could not load the teams of @{ $account }{ $why ->
+         [login] . Connect the account again to allow it.
+         [rate] . Lichess asked to slow down.
+        *[other] .
+    }
 core-could-not-lock-the-profile = Could not lock the profile.
 core-could-not-make-the-stockfish-executable-runnable = Could not make the Stockfish executable runnable.
 core-could-not-measure-the-databases = Could not measure the databases.
@@ -113,6 +135,7 @@ core-could-not-read-the-voice-model-archive = Could not read the voice model arc
 core-could-not-record-the-players-download = Could not record the player's download.
 core-could-not-record-the-stockfish-version = Could not record the Stockfish version.
 core-could-not-record-the-voice-model = Could not record the voice model.
+core-could-not-refresh-showing-the-saved-lookup = Could not refresh. Showing the saved lookup.
 core-could-not-remove-kchesss-key-from-the = Could not remove KChess's key from the system keychain. Unlock it and try again.
 core-could-not-replace-the-stockfish-executable = Could not replace the Stockfish executable.
 core-could-not-replace-the-voice-model = Could not replace the voice model.
@@ -156,6 +179,13 @@ core-database-worker-failed = Database worker failed.
 core-decline-a-challenge-sent-to-you-instead = Decline a challenge sent to you instead.
 core-download-cancelled = Download cancelled.
 core-download-the-study-again-before-deleting-its = Download the study again before deleting its chapters on Lichess.
+core-draw =
+    { $how ->
+         [stalemate] Draw by stalemate
+         [agreement] Draw by agreement
+         [time] Draw on time
+        *[none] Draw
+    }
 core-engine-assistance-is-unavailable-during-a-live = Engine assistance is unavailable during a live Lichess game.
 core-engine-assistance-is-unavailable-until-your-lichess = Engine assistance is unavailable until your Lichess game status is verified.
 core-engine-assistance-is-unavailable-while-you-play = Engine assistance is unavailable while you play in a Lichess arena.
@@ -168,14 +198,18 @@ core-explanations-are-unavailable-during-a-live-lichess = Explanations are unava
 core-explanations-are-unavailable-until-your-lichess-game = Explanations are unavailable until your Lichess game status is verified.
 core-explanations-are-unavailable-while-you-play-in = Explanations are unavailable while you play in a Lichess arena.
 core-fairy-stockfish-which-plays-this-variant-is = Fairy-Stockfish, which plays this variant, is missing.
+core-file-problem = { $name }: { $problem }
 core-finish-the-game-on-the-board-before = Finish the game on the board before opening another.
 core-finish-the-game-on-the-board-before-2 = Finish the game on the board before accepting another.
 core-finish-the-live-game-on-the-board = Finish the live game on the board before opening another.
 core-finish-your-game-before-watching-another = Finish your game before watching another.
 core-follow-and-block-players = follow and block players
+core-game-aborted = Game aborted
 core-game-database-closed = Game database closed.
 core-game-database-stopped-retry-the-operation = Game database stopped. Retry the operation.
 core-game-history-is-full-export-saved-games = Game history is full. Export saved games before making room for new games.
+core-game-in-progress = Game in progress
+core-game-over = Game over
 core-github = GitHub
 core-github-answered-stockfish-for-the-pinned = GitHub answered Stockfish { $tag } for the pinned { $tag2 }.
 core-githubs-list-of-engine-games-could-not = GitHub's list of engine games could not be read.
@@ -204,10 +238,14 @@ core-invalid-voice-grammar = Invalid voice grammar.
 core-invalid-voice-model-archive = Invalid voice model archive.
 core-invalid-wikibooks-url = Invalid Wikibooks URL.
 core-is-not-connected-connect-it-in-settings = @{ $wanted } is not connected. Connect it in Settings › Accounts.
+core-its-lichess-login-is-unavailable = Its Lichess login is unavailable.
+core-its-lichess-login-is-unavailable-reconnect = Its Lichess login is unavailable. Reconnect it in Settings › Accounts.
 core-join-and-leave-teams = join and leave teams
+core-kchess-cannot-show-variant-games-yet = KChess cannot show { $variant } games yet.
 core-kchess-could-not-finish = KChess could not finish { $method }.
 core-kchess-could-not-read-or-save-its = KChess could not read or save its data.
 core-kchess-could-not-read-or-write-its = KChess could not read or write its data file.
+core-kchess-does-not-play-this-variant = KChess does not play this variant.
 core-kchess-is-closing = KChess is closing.
 core-kchess-isnt-allowed-to-use-that-file = KChess isn't allowed to use that file or folder. Check its permissions, or choose another folder.
 core-kchesss-data-file-is-damaged = KChess's data file is damaged.
@@ -225,6 +263,7 @@ core-lichess-created-the-broadcast-but-sent-details = Lichess created the broadc
 core-lichess-did-not = Lichess did not { $what }.
 core-lichess-did-not-create-the-study = Lichess did not create the study.
 core-lichess-did-not-send-the-broadcast = Lichess did not send the broadcast.
+core-lichess-did-not-send-the-moves = Lichess did not send the moves.
 core-lichess-didnt-answer-in-time = Lichess didn't answer in time.
 core-lichess-didnt-send-this-picture = Lichess didn't send this picture.
 core-lichess-has-no-correspondence-leaderboard = Lichess has no correspondence leaderboard.
@@ -235,17 +274,21 @@ core-lichess-has-no-such-thing = Lichess has no such thing.
 core-lichess-has-not-yet-allowed-kchess-to = Lichess has not yet allowed KChess to { $scopes }. Reconnect to allow it.
 core-lichess-holds-only-of-chapters-upload-again = Lichess holds only { $chapters_count } of { $wanted } chapters. Upload again to finish; your offline edits are kept.
 core-lichess-isnt-working-right-now-try-again = Lichess isn't working right now. Try again shortly.
+core-lichess-lets-apps-play-only-rapid-and-classical = Lichess lets third-party apps play only Rapid and Classical tournament games (this is faster).
 core-lichess-lists-no-broadcast-games-to-download = Lichess lists no broadcast games to download.
+core-lichess-login-is-unavailable-reconnect = Lichess login is unavailable. Reconnect in Settings › Accounts.
 core-lichess-login-timed-out = Lichess login timed out.
 core-lichess-login-was-not-completed = Lichess login was not completed.
 core-lichess-may-have-answered-this-request-check = Lichess may have answered this request. Check the requests before answering again.
 core-lichess-may-have-scheduled-these-games-check = Lichess may have scheduled these games. Check the list before scheduling them again.
 core-lichess-may-have-sent-this-message-check = Lichess may have sent this message. Check the team's messages before sending it again.
 core-lichess-may-have-sent-your-message-look = Lichess may have sent your message. Look at the chat before sending it again.
+core-lichess-needs-permission-to-read-follows = Lichess needs your permission to read who this account follows.
 core-lichess-no-longer-accepts-this-accounts-login = Lichess no longer accepts this account's login. Reconnect it.
 core-lichess-no-longer-has-this-puzzle-race = Lichess no longer has this puzzle race: it keeps them for 30 minutes.
 core-lichess-refused-this = Lichess refused this.
 core-lichess-rejected-this-challenge-the-board-api = Lichess rejected this { $perf } ({ $label }) challenge: { $message }. The Board API allows Blitz and slower for direct challenges.
+core-lichess-rejected-this-public-seek = Lichess rejected this public seek. The Board API allows Rapid and slower for matchmaking (Blitz and faster need a direct challenge). Pick a longer control or add a username.
 core-lichess-returned-an-invalid-import-response = Lichess returned an invalid import response.
 core-lichess-returned-an-invalid-leaderboard = Lichess returned an invalid leaderboard.
 core-lichess-returned-an-invalid-ongoing-game-response = Lichess returned an invalid ongoing-game response.
@@ -272,7 +315,10 @@ core-lichess-stream-stalled-reconnecting = Lichess stream stalled. Reconnecting�
 core-lichesss-list-of-games-could-not-be = Lichess's list of games could not be read.
 core-listed = { $what } and { $more }
 core-login-was-cancelled-by-logout = Login was cancelled by logout.
+core-looking-for-an-opponent = Looking for an opponent…
 core-looking-through-your-endgames-stopped = Looking through your endgames stopped.
+core-lost-connection-check-your-network = Lost connection to Lichess. Check your network and reopen the game.
+core-lost-connection-reconnect-to-recover = Lost connection to Lichess. Reconnect to recover the game.
 core-making-the-repertoire-stopped = Making the repertoire stopped.
 core-manage-the-teams-you-lead = manage the teams you lead
 core-masters-games-are-standard-chess-only = Masters games are standard chess only.
@@ -286,6 +332,8 @@ core-no-databases-folder = No databases folder.
 core-no-engine-here-plays = No engine here plays { $variant }.
 core-no-fide-player-has-the-id = No FIDE player has the id { $id }.
 core-no-game-could-be-read-from-that = No game could be read from that PGN.
+core-no-game-in-progress = No game in progress.
+core-no-game-in-progress-find-another = No game in progress. You can find another game.
 core-no-games-to-merge = No games to merge.
 core-no-kchess-window-can-answer-now = No KChess window can answer { $kind } now.
 core-no-lichess-player-is-called = No Lichess player is called { $username }.
@@ -296,9 +344,12 @@ core-no-temporary-folder = No temporary folder.
 core-none-of-these-games-could-be-merged = None of these games could be merged.
 core-not-a-picture-on-lichess = Not a picture on Lichess.
 core-only-challenges-sent-to-you-can-be = Only challenges sent to you can be accepted.
+core-only-the-first-theme-files-are-read = Only the first { $count } theme files are read.
+core-opening-game = Opening game…
 core-opening-popularity-could-not-be-loaded-check = Opening popularity could not be loaded. Check your connection.
 core-opening-popularity-could-not-be-read = Opening popularity could not be read.
 core-opening-popularity-returned-too-much-data = Opening popularity returned too much data.
+core-opponent-disconnected = Opponent disconnected…
 core-os-credential-encryption-is-unavailable = OS credential encryption is unavailable.
 core-os-credential-storage-is-unavailable-unlock-the = OS credential storage is unavailable. Unlock the system keychain and retry.
 core-port-is-busy-close-what-uses-it = Port { $first_port } is busy. Close what uses it and retry.
@@ -318,9 +369,11 @@ core-random-bytes-are-unavailable = Random bytes are unavailable.
 core-read = read
 core-read-your-teams-private-details = read your teams' private details
 core-reconnect-to-this-game-before = Reconnect to this game before { $what }.
+core-reconnect-to-verify-before-assistance = Reconnect to verify the current game before using engine assistance.
 core-reconnect-to-your-current-game-before-finding = Reconnect to your current game before finding another.
 core-reconnect-to-your-current-game-before-opening = Reconnect to your current game before opening another.
 core-reconnect-your-lichess-account-to-use-this = Reconnect your Lichess account to use this engine.
+core-reconnecting = Reconnecting…
 core-recovery-cancelled = Recovery cancelled.
 core-review-is-unavailable-during-a-live-lichess = Review is unavailable during a live Lichess game.
 core-review-is-unavailable-until-your-lichess-game = Review is unavailable until your Lichess game status is verified.
@@ -338,6 +391,7 @@ core-stockfish-archive-could-not-be-extracted = Stockfish archive could not be e
 core-stockfish-archive-has-an-unsafe-path = Stockfish archive has an unsafe path.
 core-stockfish-archive-is-unexpectedly-large = Stockfish archive is unexpectedly large.
 core-stockfish-could-not-be-found-choose-one = Stockfish could not be found. Choose one in Settings › Chess engine.
+core-stockfish-could-not-review-this-game = Stockfish could not review this game.
 core-stockfish-did-not-exit-during-shutdown = Stockfish did not exit during shutdown.
 core-stockfish-did-not-exit-the-previous-engine = Stockfish did not exit. The previous engine was retained.
 core-stockfish-did-not-stop-retry-the-search = Stockfish did not stop. Retry the search.
@@ -394,6 +448,7 @@ core-that-zip-holds-no-pgn-file = That .zip holds no .pgn file.
 core-that-zip-is-password-protected = That .zip is password-protected.
 core-the-answer-was-too-large-to-send = The answer was too large to send.
 core-the-app-store-version-uses-the-stockfish = The App Store version uses the Stockfish it comes with.
+core-the-broadcast-feed-stopped = The broadcast feed stopped.
 core-the-broadcast-games = the broadcast games
 core-the-broadcast-games-of-did-not-arrive = The broadcast games of { $month } did not arrive intact. Try again.
 core-the-bulk-pairings-games-are-too-large = The bulk pairing's games are too large to download.
@@ -422,10 +477,13 @@ core-the-earlier-versions-files-could-not-be-2 = The earlier versions' files cou
 core-the-engine-could-not-be-registered = The engine could not be registered.
 core-the-engine-games = the engine games
 core-the-engine-games-did-not-arrive-intact = The engine games did not arrive intact. Try again.
+core-the-engine-gave-no-score-for-some-positions = The engine gave no score for some positions.
 core-the-engine-stopped-after-an-internal-error = The engine stopped after an internal error.
 core-the-engine-stopped-answering = The engine stopped answering.
 core-the-engines-registration-could-not-be-saved = The engine's registration could not be saved.
 core-the-engines-registration-saved-in-this-profile = The engine's registration saved in this profile could not be read.
+core-the-feed-disconnected = The feed disconnected.
+core-the-feed-ended-try-again = The feed ended. Choose Try again to reconnect.
 core-the-feed-stopped-after-an-internal-error = The feed stopped after an internal error. Choose Try again to reconnect.
 core-the-file-is-not-valid-json = The file is not valid JSON.
 core-the-file-is-too-large = The file is too large.
@@ -440,6 +498,7 @@ core-the-games-could-not-be-deleted-try = The games could not be deleted. Try ag
 core-the-games-could-not-be-read-try = The games could not be read. Try again.
 core-the-games-could-not-be-saved-try = The games could not be saved. Try again.
 core-the-games-stopped-after-an-internal-error = The games stopped after an internal error. Try again.
+core-the-games-stopped-try-again = The games stopped. Try again.
 core-the-host-answered-with-something-other-than = The host answered with something other than text.
 core-the-host-closed-before-answering = The host closed before answering.
 core-the-host-did-not-answer = The host did not answer { $kind }.
@@ -453,6 +512,7 @@ core-the-list-of-stockfish-releases = the list of Stockfish releases
 core-the-lookup-failed = The lookup failed.
 core-the-lookup-stopped = The lookup stopped.
 core-the-master-game-could-not-be-loaded = The master game could not be loaded.
+core-the-move-could-not-be-confirmed = The move could not be confirmed. Reconnect to check the server position.
 core-the-names-could-not-be-merged-try = The names could not be merged. Try again.
 core-the-offline-voice-model-could-not-load = The offline voice model could not load. Try again.
 core-the-offline-voice-model-isnt-installed-download = The offline voice model isn't installed. Download it and try again.
@@ -472,6 +532,7 @@ core-the-repertoire-check-stopped = The repertoire check stopped.
 core-the-saved-study-library-is-damaged-its = The saved study library is damaged. Its data has been preserved; restore a backup before editing studies.
 core-the-search-failed = The search failed.
 core-the-search-stopped = The search stopped.
+core-the-seek-ended-try-again = The seek ended. Try finding a game again.
 core-the-settings-are-not-an-object = The settings are not an object.
 core-the-stockfish-download-is-not-from-the = The Stockfish download is not from the official release.
 core-the-stockfish-release-has-no-sha-256 = The Stockfish release has no SHA-256 digest, so it cannot be verified.
@@ -547,6 +608,26 @@ core-voice-model-preparation-was-cancelled = Voice model preparation was cancell
 core-with-reason = { $message } { $reason }
 core-withdraw-your-own-challenge-instead = Withdraw your own challenge instead.
 core-write-the-pieces-as-each-sides-like = Write the pieces as each side's, like Nd5 vs e6.
+core-you-lost =
+    { $how ->
+         [checkmate] You lost by checkmate
+         [resignation] You lost by resignation
+         [abandonment] You lost by abandonment
+         [cheat] You lost by cheat detection
+         [variant] You lost by the variant's rules
+         [time] You lost on time
+        *[none] You lost
+    }
+core-you-won =
+    { $how ->
+         [checkmate] You won by checkmate
+         [resignation] You won by resignation
+         [abandonment] You won by abandonment
+         [cheat] You won by cheat detection
+         [variant] You won by the variant's rules
+         [time] You won on time
+        *[none] You won
+    }
 core-your-games-cant-be-renamed = Your games can't be renamed.
 core-your-games-could-not-be-read-try = Your games could not be read. Try again.
 core-your-games-follows-the-games-you-sync = Your games follows the games you sync and play, so it can't be deleted.

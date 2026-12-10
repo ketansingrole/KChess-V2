@@ -268,7 +268,7 @@ struct Control {
 }
 
 /// What a viewer is told when the featured game is in a variant KChess does not play.
-const UNPLAYABLE: &str = "KChess does not play this variant.";
+const UNPLAYABLE: kchess_contracts::said::Said = kchess_contracts::said::KCHESS_DOES_NOT_PLAY_THIS_VARIANT;
 
 /// The TV game being followed, with what the feed has shown of it.
 #[derive(Default)]
@@ -393,13 +393,13 @@ impl Spectator {
                     session,
                     &token,
                     WatchPhase::Ended,
-                    Some("The feed ended. Choose Try again to reconnect."),
+                    Some(&kchess_contracts::said::THE_FEED_ENDED_TRY_AGAIN),
                 ),
                 Some(Err(cause)) => {
                     let kind = cause
                         .kind
                         .unwrap_or(kchess_contracts::error::ErrorKind::Offline);
-                    let message = said_or(cause, "The feed disconnected.");
+                    let message = said_or(cause, kchess_contracts::said::THE_FEED_DISCONNECTED);
                     inner.report_failure(session, &token, &message, kind);
                 }
             }
@@ -452,7 +452,7 @@ impl Spectator {
                     ended: Some(true),
                     error: outcome
                         .err()
-                        .map(|cause| said_or(cause, "The broadcast feed stopped.")),
+                        .map(|cause| said_or(cause, kchess_contracts::said::THE_BROADCAST_FEED_STOPPED)),
                 });
             }
         });
@@ -471,11 +471,11 @@ fn round_of(pgn: &str) -> Option<String> {
 }
 
 /// A failure's message, or `fallback` when it says nothing.
-fn said_or(cause: CoreError, fallback: &str) -> String {
+fn said_or(cause: CoreError, fallback: kchess_contracts::said::Said) -> kchess_contracts::said::Said {
     if cause.message.is_empty() {
-        fallback.to_string()
+        fallback
     } else {
-        cause.message
+        cause.said
     }
 }
 
@@ -540,13 +540,13 @@ impl Inner {
         session: u64,
         token: &CancellationToken,
         phase: WatchPhase,
-        message: Option<&str>,
+        message: Option<&kchess_contracts::said::Said>,
     ) {
         if !token.is_cancelled() && self.is_current(session) {
             self.sink.state(WatchState {
                 session,
                 phase,
-                message: message.map(str::to_string),
+                message: message.cloned(),
                 kind: None,
             });
         }
@@ -557,14 +557,14 @@ impl Inner {
         &self,
         session: u64,
         token: &CancellationToken,
-        message: &str,
+        message: &kchess_contracts::said::Said,
         kind: kchess_contracts::error::ErrorKind,
     ) {
         if !token.is_cancelled() && self.is_current(session) {
             self.sink.state(WatchState {
                 session,
                 phase: WatchPhase::Error,
-                message: Some(message.to_string()),
+                message: Some(message.clone()),
                 kind: Some(kind),
             });
         }
@@ -910,7 +910,7 @@ impl Inner {
         let mut track = lock(&follow.track);
         let done = match fetched {
             Err(cause) => {
-                current.moves_error = Some(said_or(cause, "Lichess did not send the moves."));
+                current.moves_error = Some(said_or(cause, kchess_contracts::said::LICHESS_DID_NOT_SEND_THE_MOVES));
                 false
             }
             Ok(game) => {
@@ -921,7 +921,7 @@ impl Inner {
                 match &game.setup {
                     None => {
                         track.unplayable = true;
-                        current.moves_error = Some(UNPLAYABLE.to_string());
+                        current.moves_error = Some(UNPLAYABLE);
                         true
                     }
                     Some(setup) => {

@@ -236,7 +236,7 @@ struct Progress {
 
 impl Session {
     /// The update as it stands. `reason` marks the final update.
-    fn snapshot(&self, reason: Option<Reason>, error: Option<String>) -> AnalysisUpdate {
+    fn snapshot(&self, reason: Option<Reason>, error: Option<kchess_contracts::said::Said>) -> AnalysisUpdate {
         let progress = lock(&self.progress);
         let lines: Vec<EngineLine> = progress.lines.values().cloned().collect();
         AnalysisUpdate {
@@ -255,7 +255,7 @@ impl Session {
     }
 
     /// Sends the final or a progress update; `send` runs without the progress lock.
-    fn emit(&self, reason: Option<Reason>, error: Option<String>) {
+    fn emit(&self, reason: Option<Reason>, error: Option<kchess_contracts::said::Said>) {
         let update = self.snapshot(reason, error);
         (self.sink)(update);
     }
@@ -470,7 +470,7 @@ impl AnalysisEngine {
                 ) {
                     session.emit(Some(Reason::Interrupted), None);
                 } else {
-                    session.emit(Some(Reason::Failed), Some(cause.message));
+                    session.emit(Some(Reason::Failed), Some(cause.said));
                 }
             }
         });

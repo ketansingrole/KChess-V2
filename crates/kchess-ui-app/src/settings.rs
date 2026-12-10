@@ -32,7 +32,7 @@ pub struct AppSettings {
     pub custom_themes: Vec<AppTheme>,
     /// The folder the user's themes are read from, and the files that could not be used.
     pub themes_dir: String,
-    pub theme_problems: Vec<String>,
+    pub theme_problems: Vec<kchess_contracts::said::Said>,
     /// Edits not yet stored: the core's copy is not reloaded over them.
     dirty: bool,
     /// Saves sent and not yet answered, and the newest of them: the next save is based on it,

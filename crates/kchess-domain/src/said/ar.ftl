@@ -33,6 +33,7 @@ core-attachment-cancelled = أُلغي الإرفاق.
 core-cancel-the-download-before-deleting-puzzles = ألغِ التنزيل قبل حذف الألغاز.
 core-cancel-the-import-into-this-database-first = ألغِ الاستيراد إلى قاعدة البيانات هذه أولاً.
 core-cancelled-2 = أُلغي.
+core-challenge-sent-waiting-for-acceptance = أُرسل التحدي. بانتظار القبول…
 core-change-your-lichess-preferences-such-as-kid = تغيير تفضيلاتك على Lichess، مثل وضع الأطفال
 core-change-your-studies-on-lichess = تغيير دراساتك على Lichess
 core-chapter-structure-changed-upload-a-new-cloud = تغيّرت بنية الفصول. ارفع نسخة سحابية جديدة بدلاً من ذلك.
@@ -45,6 +46,7 @@ core-chatgpt-sign-in-failed-try-again = فشل تسجيل الدخول إلى Ch
 core-chatgpt-sign-in-timed-out = انتهت مهلة تسجيل الدخول إلى ChatGPT.
 core-chatgpt-sign-in-was-cancelled = أُلغي تسجيل الدخول إلى ChatGPT.
 core-chatgpt-was-disconnected-during-the-sign-in = انقطع اتصال ChatGPT أثناء تسجيل الدخول.
+core-checking-lichess-for-an-ongoing-game = جارٍ التحقق من وجود مباراة جارية على Lichess…
 core-chess-com-could-not-be-reached-try = تعذّر الوصول إلى Chess.com. حاول لاحقاً.
 core-chess-com-sent-an-answer-kchess-cannot = أرسل Chess.com إجابة لا يستطيع KChess قراءتها.
 core-chess-com-sent-more-than-kchess-reads = أرسل Chess.com أكثر مما يقرؤه KChess.
@@ -63,6 +65,8 @@ core-cloud-evaluation-is-off-turn-it-on = التقييم السحابي متوق
 core-connect-a-lichess-account-in-settings-accounts = اربط حساب Lichess من الإعدادات › الحسابات لاستخدام مستكشف الافتتاحيات.
 core-connect-in-kchess-to-pair-them = اربط ‎@{ $name } في KChess لإقرانهم.
 core-connect-your-lichess-account-in-settings-accounts = اربط حسابك على Lichess أولاً من الإعدادات › الحسابات.
+core-connection-interrupted-reconnect-to-recover = انقطع الاتصال. أعد الاتصال لاستعادة مباراتك.
+core-connection-interrupted-reconnecting = انقطع الاتصال. جارٍ إعادة الاتصال…
 core-core-closed = أُغلقت النواة.
 core-could-not-answer-the-core = تعذّر الرد على النواة.
 core-could-not-be-loaded-check-your-connection = تعذّر تحميل { $what }. تحقق من اتصالك.
@@ -89,6 +93,24 @@ core-could-not-download-it-is-larger-than = تعذّر تنزيل { $what }: ح�
 core-could-not-download-took-too-long-to = تعذّر تنزيل { $what }: استغرق { $from } وقتاً طويلاً للرد. تحقق من اتصالك، ثم حاول مرة أخرى.
 core-could-not-extract-the-stockfish-archive = تعذّر فك ضغط أرشيف Stockfish.
 core-could-not-keep-a-tablebase-file = تعذّر الاحتفاظ بملف قاعدة نهايات.
+core-could-not-load-arenas-of =
+    تعذّر تحميل ساحات { $team }{ $why ->
+         [login] . اربط الحساب مرة أخرى للسماح بذلك.
+         [rate] . طلب Lichess الإبطاء.
+        *[other] .
+    }
+core-could-not-load-swiss-events-of =
+    تعذّر تحميل بطولات النظام السويسري لـ { $team }{ $why ->
+         [login] . اربط الحساب مرة أخرى للسماح بذلك.
+         [rate] . طلب Lichess الإبطاء.
+        *[other] .
+    }
+core-could-not-load-the-teams-of =
+    تعذّر تحميل فرق ‎@{ $account }{ $why ->
+         [login] . اربط الحساب مرة أخرى للسماح بذلك.
+         [rate] . طلب Lichess الإبطاء.
+        *[other] .
+    }
 core-could-not-lock-the-profile = تعذّر قفل الملف الشخصي.
 core-could-not-make-the-stockfish-executable-runnable = تعذّر جعل ملف Stockfish التنفيذي قابلاً للتشغيل.
 core-could-not-measure-the-databases = تعذّر قياس قواعد البيانات.
@@ -115,6 +137,7 @@ core-could-not-read-the-voice-model-archive = تعذّرت قراءة أرشيف
 core-could-not-record-the-players-download = تعذّر تسجيل تنزيل اللاعب.
 core-could-not-record-the-stockfish-version = تعذّر تسجيل إصدار Stockfish.
 core-could-not-record-the-voice-model = تعذّر تسجيل نموذج الصوت.
+core-could-not-refresh-showing-the-saved-lookup = تعذّر التحديث. يُعرض البحث المحفوظ.
 core-could-not-remove-kchesss-key-from-the = تعذّرت إزالة مفتاح KChess من سلسلة مفاتيح النظام. افتحها وحاول مرة أخرى.
 core-could-not-replace-the-stockfish-executable = تعذّر استبدال ملف Stockfish التنفيذي.
 core-could-not-replace-the-voice-model = تعذّر استبدال نموذج الصوت.
@@ -158,6 +181,13 @@ core-database-worker-failed = تعطّل عامل قاعدة البيانات.
 core-decline-a-challenge-sent-to-you-instead = ارفض تحدياً أُرسل إليك بدلاً من ذلك.
 core-download-cancelled = أُلغي التنزيل.
 core-download-the-study-again-before-deleting-its = نزّل الدراسة مرة أخرى قبل حذف فصولها على Lichess.
+core-draw =
+    { $how ->
+         [stalemate] تعادل بالجمود
+         [agreement] تعادل بالاتفاق
+         [time] تعادل على الوقت
+        *[none] تعادل
+    }
 core-engine-assistance-is-unavailable-during-a-live = مساعدة المحرك غير متاحة أثناء مباراة Lichess مباشرة.
 core-engine-assistance-is-unavailable-until-your-lichess = مساعدة المحرك غير متاحة حتى يتم التحقق من حالة مباراتك على Lichess.
 core-engine-assistance-is-unavailable-while-you-play = مساعدة المحرك غير متاحة أثناء لعبك في ساحة Lichess.
@@ -170,14 +200,18 @@ core-explanations-are-unavailable-during-a-live-lichess = الشروحات غي�
 core-explanations-are-unavailable-until-your-lichess-game = الشروحات غير متاحة حتى يتم التحقق من حالة مباراتك على Lichess.
 core-explanations-are-unavailable-while-you-play-in = الشروحات غير متاحة أثناء لعبك في ساحة Lichess.
 core-fairy-stockfish-which-plays-this-variant-is = Fairy-Stockfish، الذي يلعب هذا النوع، غير موجود.
+core-file-problem = { $name }: { $problem }
 core-finish-the-game-on-the-board-before = أنهِ المباراة على الرقعة قبل فتح أخرى.
 core-finish-the-game-on-the-board-before-2 = أنهِ المباراة على الرقعة قبل قبول أخرى.
 core-finish-the-live-game-on-the-board = أنهِ المباراة المباشرة على الرقعة قبل فتح أخرى.
 core-finish-your-game-before-watching-another = أنهِ مباراتك قبل مشاهدة أخرى.
 core-follow-and-block-players = متابعة اللاعبين وحظرهم
+core-game-aborted = أُلغيت المباراة
 core-game-database-closed = أُغلقت قاعدة بيانات المباريات.
 core-game-database-stopped-retry-the-operation = توقفت قاعدة بيانات المباريات. أعد المحاولة.
 core-game-history-is-full-export-saved-games = سجل المباريات ممتلئ. صدّر المباريات المحفوظة لإفساح المجال لمباريات جديدة.
+core-game-in-progress = المباراة جارية
+core-game-over = انتهت المباراة
 core-github = GitHub
 core-github-answered-stockfish-for-the-pinned = أعاد GitHub إصدار Stockfish { $tag } بدلاً من الإصدار المثبَّت { $tag2 }.
 core-githubs-list-of-engine-games-could-not = تعذّرت قراءة قائمة مباريات المحركات على GitHub.
@@ -206,10 +240,14 @@ core-invalid-voice-grammar = قواعد صوتية غير صالحة.
 core-invalid-voice-model-archive = أرشيف نموذج صوت غير صالح.
 core-invalid-wikibooks-url = رابط Wikibooks غير صالح.
 core-is-not-connected-connect-it-in-settings = ‎@{ $wanted } غير مربوط. اربطه من الإعدادات › الحسابات.
+core-its-lichess-login-is-unavailable = تسجيل دخوله إلى Lichess غير متاح.
+core-its-lichess-login-is-unavailable-reconnect = تسجيل دخوله إلى Lichess غير متاح. أعد ربطه من الإعدادات › الحسابات.
 core-join-and-leave-teams = الانضمام إلى الفرق ومغادرتها
+core-kchess-cannot-show-variant-games-yet = لا يستطيع KChess عرض مباريات { $variant } بعد.
 core-kchess-could-not-finish = تعذّر على KChess إنهاء { $method }.
 core-kchess-could-not-read-or-save-its = تعذّر على KChess قراءة بياناته أو حفظها.
 core-kchess-could-not-read-or-write-its = تعذّر على KChess قراءة ملف بياناته أو الكتابة إليه.
+core-kchess-does-not-play-this-variant = لا يلعب KChess هذا النوع.
 core-kchess-is-closing = يجري إغلاق KChess.
 core-kchess-isnt-allowed-to-use-that-file = لا يُسمح لـ KChess باستخدام هذا الملف أو المجلد. تحقق من أذوناته، أو اختر مجلداً آخر.
 core-kchesss-data-file-is-damaged = ملف بيانات KChess تالف.
@@ -227,6 +265,7 @@ core-lichess-created-the-broadcast-but-sent-details = أنشأ Lichess البث 
 core-lichess-did-not = لم يُنفّذ Lichess: { $what }.
 core-lichess-did-not-create-the-study = لم يُنشئ Lichess الدراسة.
 core-lichess-did-not-send-the-broadcast = لم يُرسل Lichess البث.
+core-lichess-did-not-send-the-moves = لم يرسل Lichess النقلات.
 core-lichess-didnt-answer-in-time = لم يُجب Lichess في الوقت المحدد.
 core-lichess-didnt-send-this-picture = لم يُرسل Lichess هذه الصورة.
 core-lichess-has-no-correspondence-leaderboard = لا توجد لدى Lichess لوحة صدارة للمراسلة.
@@ -237,17 +276,21 @@ core-lichess-has-no-such-thing = لا يوجد لدى Lichess شيء كهذا.
 core-lichess-has-not-yet-allowed-kchess-to = لم يسمح Lichess لـ KChess بعد بـ{ $scopes }. أعد الربط للسماح بذلك.
 core-lichess-holds-only-of-chapters-upload-again = يحتفظ Lichess بـ { $chapters_count } فقط من { $wanted } فصلاً. ارفع مرة أخرى للإكمال؛ تبقى تعديلاتك دون اتصال محفوظة.
 core-lichess-isnt-working-right-now-try-again = Lichess لا يعمل حالياً. حاول مرة أخرى بعد قليل.
+core-lichess-lets-apps-play-only-rapid-and-classical = يسمح Lichess لتطبيقات الطرف الثالث بلعب مباريات البطولات السريعة والكلاسيكية فقط (هذه أسرع).
 core-lichess-lists-no-broadcast-games-to-download = لا يسرد Lichess أي مباريات بث للتنزيل.
+core-lichess-login-is-unavailable-reconnect = تسجيل الدخول إلى Lichess غير متاح. أعد الربط من الإعدادات › الحسابات.
 core-lichess-login-timed-out = انتهت مهلة تسجيل الدخول إلى Lichess.
 core-lichess-login-was-not-completed = لم يكتمل تسجيل الدخول إلى Lichess.
 core-lichess-may-have-answered-this-request-check = ربما أجاب Lichess على هذا الطلب. تحقق من الطلبات قبل الإجابة مرة أخرى.
 core-lichess-may-have-scheduled-these-games-check = ربما جدول Lichess هذه المباريات. تحقق من القائمة قبل جدولتها مرة أخرى.
 core-lichess-may-have-sent-this-message-check = ربما أرسل Lichess هذه الرسالة. تحقق من رسائل الفريق قبل إرسالها مرة أخرى.
 core-lichess-may-have-sent-your-message-look = ربما أرسل Lichess رسالتك. انظر إلى الدردشة قبل إرسالها مرة أخرى.
+core-lichess-needs-permission-to-read-follows = يحتاج Lichess إلى إذنك لقراءة من يتابعهم هذا الحساب.
 core-lichess-no-longer-accepts-this-accounts-login = لم يعد Lichess يقبل تسجيل دخول هذا الحساب. أعد ربطه.
 core-lichess-no-longer-has-this-puzzle-race = لم يعد سباق الألغاز هذا موجوداً لدى Lichess: يحتفظ بها لمدة 30 دقيقة.
 core-lichess-refused-this = رفض Lichess هذا.
 core-lichess-rejected-this-challenge-the-board-api = رفض Lichess تحدي { $perf } ‏({ $label }) هذا: { $message }. تسمح Board API بالخاطف وما هو أبطأ في التحديات المباشرة.
+core-lichess-rejected-this-public-seek = رفض Lichess هذا البحث العام. تسمح واجهة Board API بالمطابقة في الشطرنج السريع وما هو أبطأ (الخاطف وما هو أسرع يحتاج إلى تحدٍّ مباشر). اختر وقتاً أطول أو أضف اسم مستخدم.
 core-lichess-returned-an-invalid-import-response = أعاد Lichess رداً غير صالح على الاستيراد.
 core-lichess-returned-an-invalid-leaderboard = أعاد Lichess لوحة صدارة غير صالحة.
 core-lichess-returned-an-invalid-ongoing-game-response = أعاد Lichess رداً غير صالح عن المباريات الجارية.
@@ -274,7 +317,10 @@ core-lichess-stream-stalled-reconnecting = توقّف بث Lichess. تجري إ�
 core-lichesss-list-of-games-could-not-be = تعذّرت قراءة قائمة مباريات Lichess.
 core-listed = { $what } و{ $more }
 core-login-was-cancelled-by-logout = أُلغي تسجيل الدخول بسبب تسجيل الخروج.
+core-looking-for-an-opponent = جارٍ البحث عن خصم…
 core-looking-through-your-endgames-stopped = توقف البحث في نهاياتك.
+core-lost-connection-check-your-network = انقطع الاتصال بـ Lichess. تحقق من شبكتك وأعد فتح المباراة.
+core-lost-connection-reconnect-to-recover = انقطع الاتصال بـ Lichess. أعد الاتصال لاستعادة المباراة.
 core-making-the-repertoire-stopped = توقف إعداد المخزون الافتتاحي.
 core-manage-the-teams-you-lead = إدارة الفرق التي تقودها
 core-masters-games-are-standard-chess-only = مباريات الأساتذة للشطرنج القياسي فقط.
@@ -288,6 +334,8 @@ core-no-databases-folder = لا يوجد مجلد قواعد بيانات.
 core-no-engine-here-plays = لا يوجد محرك هنا يلعب { $variant }.
 core-no-fide-player-has-the-id = لا يوجد لاعب FIDE بالمعرّف { $id }.
 core-no-game-could-be-read-from-that = تعذّرت قراءة أي مباراة من ملف PGN هذا.
+core-no-game-in-progress = لا توجد مباراة جارية.
+core-no-game-in-progress-find-another = لا توجد مباراة جارية. يمكنك البحث عن مباراة أخرى.
 core-no-games-to-merge = لا توجد مباريات للدمج.
 core-no-kchess-window-can-answer-now = لا توجد نافذة KChess تستطيع الإجابة عن { $kind } الآن.
 core-no-lichess-player-is-called = لا يوجد لاعب على Lichess باسم { $username }.
@@ -298,9 +346,12 @@ core-no-temporary-folder = لا يوجد مجلد مؤقت.
 core-none-of-these-games-could-be-merged = تعذّر دمج أي من هذه المباريات.
 core-not-a-picture-on-lichess = ليست صورة على Lichess.
 core-only-challenges-sent-to-you-can-be = يمكن قبول التحديات المرسلة إليك فقط.
+core-only-the-first-theme-files-are-read = تُقرأ أول { $count } ملفات سمات فقط.
+core-opening-game = جارٍ فتح المباراة…
 core-opening-popularity-could-not-be-loaded-check = تعذّر تحميل شعبية الافتتاح. تحقق من اتصالك.
 core-opening-popularity-could-not-be-read = تعذّرت قراءة شعبية الافتتاح.
 core-opening-popularity-returned-too-much-data = أعاد استعلام شعبية الافتتاح بيانات كثيرة جداً.
+core-opponent-disconnected = انقطع اتصال الخصم…
 core-os-credential-encryption-is-unavailable = تشفير بيانات الدخول في النظام غير متاح.
 core-os-credential-storage-is-unavailable-unlock-the = مخزن بيانات الدخول في النظام غير متاح. افتح سلسلة مفاتيح النظام وأعد المحاولة.
 core-port-is-busy-close-what-uses-it = المنفذ { $first_port } مشغول. أغلق ما يستخدمه وأعد المحاولة.
@@ -320,9 +371,11 @@ core-random-bytes-are-unavailable = البايتات العشوائية غير �
 core-read = قُرئت
 core-read-your-teams-private-details = قراءة التفاصيل الخاصة بفرقك
 core-reconnect-to-this-game-before = أعد الاتصال بهذه المباراة قبل { $what }.
+core-reconnect-to-verify-before-assistance = أعد الاتصال للتحقق من المباراة الحالية قبل استخدام مساعدة المحرك.
 core-reconnect-to-your-current-game-before-finding = أعد الاتصال بمباراتك الحالية قبل البحث عن أخرى.
 core-reconnect-to-your-current-game-before-opening = أعد الاتصال بمباراتك الحالية قبل فتح أخرى.
 core-reconnect-your-lichess-account-to-use-this = أعد ربط حسابك على Lichess لاستخدام هذا المحرك.
+core-reconnecting = جارٍ إعادة الاتصال…
 core-recovery-cancelled = أُلغي الاسترداد.
 core-review-is-unavailable-during-a-live-lichess = المراجعة غير متاحة أثناء مباراة Lichess مباشرة.
 core-review-is-unavailable-until-your-lichess-game = المراجعة غير متاحة حتى يتم التحقق من حالة مباراتك على Lichess.
@@ -340,6 +393,7 @@ core-stockfish-archive-could-not-be-extracted = تعذّر استخراج أرش
 core-stockfish-archive-has-an-unsafe-path = يحتوي أرشيف Stockfish على مسار غير آمن.
 core-stockfish-archive-is-unexpectedly-large = أرشيف Stockfish كبير على غير المتوقع.
 core-stockfish-could-not-be-found-choose-one = تعذّر العثور على Stockfish. اختر واحداً من الإعدادات › محرك الشطرنج.
+core-stockfish-could-not-review-this-game = تعذّر على Stockfish مراجعة هذه المباراة.
 core-stockfish-did-not-exit-during-shutdown = لم يُغلق Stockfish أثناء الإيقاف.
 core-stockfish-did-not-exit-the-previous-engine = لم يُغلق Stockfish. تم الإبقاء على المحرك السابق.
 core-stockfish-did-not-stop-retry-the-search = لم يتوقف Stockfish. أعد البحث.
@@ -396,6 +450,7 @@ core-that-zip-holds-no-pgn-file = لا يحتوي ملف ‎.zip هذا على �
 core-that-zip-is-password-protected = ملف ‎.zip هذا محمي بكلمة مرور.
 core-the-answer-was-too-large-to-send = كانت الإجابة أكبر من أن تُرسل.
 core-the-app-store-version-uses-the-stockfish = تستخدم نسخة App Store محرك Stockfish المرفق بها.
+core-the-broadcast-feed-stopped = توقف بث النقل.
 core-the-broadcast-games = مباريات البث
 core-the-broadcast-games-of-did-not-arrive = لم تصل مباريات البث لشهر { $month } سليمة. حاول مرة أخرى.
 core-the-bulk-pairings-games-are-too-large = مباريات الإقران الجماعي أكبر من أن تُنزّل.
@@ -424,10 +479,13 @@ core-the-earlier-versions-files-could-not-be-2 = تعذّرت إزالة ملف�
 core-the-engine-could-not-be-registered = تعذّر تسجيل المحرك.
 core-the-engine-games = مباريات المحركات
 core-the-engine-games-did-not-arrive-intact = لم تصل مباريات المحركات سليمة. حاول مرة أخرى.
+core-the-engine-gave-no-score-for-some-positions = لم يعطِ المحرك تقييماً لبعض الوضعيات.
 core-the-engine-stopped-after-an-internal-error = توقف المحرك بعد خطأ داخلي.
 core-the-engine-stopped-answering = توقف المحرك عن الاستجابة.
 core-the-engines-registration-could-not-be-saved = تعذّر حفظ تسجيل المحرك.
 core-the-engines-registration-saved-in-this-profile = تعذّرت قراءة تسجيل المحرك المحفوظ في هذا الملف الشخصي.
+core-the-feed-disconnected = انقطع اتصال البث.
+core-the-feed-ended-try-again = انتهى البث. اختر «حاول مرة أخرى» لإعادة الاتصال.
 core-the-feed-stopped-after-an-internal-error = توقف البث بعد خطأ داخلي. اختر «حاول مرة أخرى» لإعادة الاتصال.
 core-the-file-is-not-valid-json = الملف ليس JSON صالحاً.
 core-the-file-is-too-large = الملف كبير جداً.
@@ -442,6 +500,7 @@ core-the-games-could-not-be-deleted-try = تعذّر حذف المباريات. 
 core-the-games-could-not-be-read-try = تعذّرت قراءة المباريات. حاول مرة أخرى.
 core-the-games-could-not-be-saved-try = تعذّر حفظ المباريات. حاول مرة أخرى.
 core-the-games-stopped-after-an-internal-error = توقفت المباريات بعد خطأ داخلي. حاول مرة أخرى.
+core-the-games-stopped-try-again = توقفت المباريات. حاول مرة أخرى.
 core-the-host-answered-with-something-other-than = أجاب المضيف بشيء غير النص.
 core-the-host-closed-before-answering = أُغلق المضيف قبل الإجابة.
 core-the-host-did-not-answer = لم يُجب المضيف عن { $kind }.
@@ -455,6 +514,7 @@ core-the-list-of-stockfish-releases = قائمة إصدارات Stockfish
 core-the-lookup-failed = فشل الاستعلام.
 core-the-lookup-stopped = توقف الاستعلام.
 core-the-master-game-could-not-be-loaded = تعذّر تحميل مباراة الأساتذة.
+core-the-move-could-not-be-confirmed = تعذّر تأكيد النقلة. أعد الاتصال للتحقق من الوضعية على الخادم.
 core-the-names-could-not-be-merged-try = تعذّر دمج الأسماء. حاول مرة أخرى.
 core-the-offline-voice-model-could-not-load = تعذّر تحميل نموذج الصوت دون اتصال. حاول مرة أخرى.
 core-the-offline-voice-model-isnt-installed-download = نموذج الصوت دون اتصال غير مثبَّت. نزّله وحاول مرة أخرى.
@@ -474,6 +534,7 @@ core-the-repertoire-check-stopped = توقف فحص المخزون الافتت�
 core-the-saved-study-library-is-damaged-its = مكتبة الدراسات المحفوظة تالفة. حُفظت بياناتها؛ استعد نسخة احتياطية قبل تعديل الدراسات.
 core-the-search-failed = فشل البحث.
 core-the-search-stopped = توقف البحث.
+core-the-seek-ended-try-again = انتهى البحث. حاول البحث عن مباراة مرة أخرى.
 core-the-settings-are-not-an-object = الإعدادات ليست كائناً.
 core-the-stockfish-download-is-not-from-the = تنزيل Stockfish ليس من الإصدار الرسمي.
 core-the-stockfish-release-has-no-sha-256 = لا يحمل إصدار Stockfish خلاصة SHA-256، لذا لا يمكن التحقق منه.
@@ -549,6 +610,26 @@ core-voice-model-preparation-was-cancelled = أُلغي تجهيز نموذج ا
 core-with-reason = { $message } { $reason }
 core-withdraw-your-own-challenge-instead = اسحب تحديك أنت بدلاً من ذلك.
 core-write-the-pieces-as-each-sides-like = اكتب القطع على أنها لكل طرف، مثل Nd5 مقابل e6.
+core-you-lost =
+    { $how ->
+         [checkmate] خسرت بكش مات
+         [resignation] خسرت بالاستسلام
+         [abandonment] خسرت بالانسحاب
+         [cheat] خسرت بكشف الغش
+         [variant] خسرت وفق قواعد النوع
+         [time] خسرت على الوقت
+        *[none] خسرت
+    }
+core-you-won =
+    { $how ->
+         [checkmate] فزت بكش مات
+         [resignation] فزت باستسلام الخصم
+         [abandonment] فزت بانسحاب الخصم
+         [cheat] فزت بكشف الغش
+         [variant] فزت وفق قواعد النوع
+         [time] فزت على الوقت
+        *[none] فزت
+    }
 core-your-games-cant-be-renamed = لا يمكن إعادة تسمية «مبارياتك».
 core-your-games-could-not-be-read-try = تعذّرت قراءة مبارياتك. حاول مرة أخرى.
 core-your-games-follows-the-games-you-sync = تتبع «مبارياتك» المباريات التي تزامنها وتلعبها، لذا لا يمكن حذفها.

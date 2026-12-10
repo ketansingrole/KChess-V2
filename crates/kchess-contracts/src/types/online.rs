@@ -27,7 +27,7 @@ pub struct LobbyState {
     pub account: String,
     pub phase: OnlinePhase,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub message: Option<String>,
+    pub message: Option<crate::said::Said>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]

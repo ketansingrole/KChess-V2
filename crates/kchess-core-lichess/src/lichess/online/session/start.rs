@@ -364,7 +364,7 @@ impl OnlineSession {
             emit_self.emit(CoreEvent::OnlineEvent(ServerEvent::read(&event)))
         });
         let mut options_listen = self.listen_options(Lane::Seek, false, None, None);
-        options_listen.refused = Some(SEEK_REJECTED);
+        options_listen.refused = Some(&SEEK_REJECTED);
         let listen_self = self.clone();
         crate::tasks::spawn(async move {
             listen_self

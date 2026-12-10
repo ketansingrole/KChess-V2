@@ -743,10 +743,10 @@ impl PositionExplorer {
                 body.child(widgets::caption(
                     format!(
                         "{} · {fetched}",
-                        result
-                            .message
-                            .as_deref()
-                            .unwrap_or(text::explorer::SAVED_LOOKUP.as_str())
+                        result.message.as_ref().map_or_else(
+                            || text::explorer::SAVED_LOOKUP.to_string(),
+                            text::said
+                        )
                     ),
                     palette,
                 ))

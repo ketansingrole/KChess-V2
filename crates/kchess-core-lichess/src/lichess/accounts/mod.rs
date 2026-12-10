@@ -755,7 +755,7 @@ impl Lichess {
             let Ok(auth) = self.signed_in(&row.username, UsageKind::Profile).await else {
                 problems.push(FollowingProblem {
                     account: row.username.clone(),
-                    message: "Its Lichess login is unavailable.".to_string(),
+                    message: kchess_contracts::said::ITS_LICHESS_LOGIN_IS_UNAVAILABLE,
                     needs_reconnect: true,
                 });
                 continue;
@@ -805,10 +805,9 @@ impl Lichess {
                     problems.push(FollowingProblem {
                         account: row.username.clone(),
                         message: if denied {
-                            "Lichess needs your permission to read who this account follows."
-                                .to_string()
+                            kchess_contracts::said::LICHESS_NEEDS_PERMISSION_TO_READ_FOLLOWS
                         } else {
-                            failure.message
+                            failure.said
                         },
                         needs_reconnect: denied,
                     });

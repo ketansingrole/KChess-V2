@@ -242,16 +242,17 @@ fn lobby_status(lobby: Option<&LobbyState>, receive: bool, palette: &Palette) ->
                 palette.success,
             ),
             OnlinePhase::AuthRequired => (
-                lobby.message.clone().unwrap_or_else(|| {
-                    text::online::connect_again_to_receive_challenges(&lobby.account)
-                }),
+                lobby.message.as_ref().map_or_else(
+                    || text::online::connect_again_to_receive_challenges(&lobby.account),
+                    text::said,
+                ),
                 palette.error,
             ),
             OnlinePhase::Disconnected => (
-                lobby
-                    .message
-                    .clone()
-                    .unwrap_or_else(|| text::online::NOT_CONNECTED_TO_LICHESS.into()),
+                lobby.message.as_ref().map_or_else(
+                    || text::online::NOT_CONNECTED_TO_LICHESS.into(),
+                    text::said,
+                ),
                 palette.error,
             ),
             _ => (

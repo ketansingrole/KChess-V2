@@ -287,7 +287,7 @@ impl TournamentsPage {
                     .bg(palette.accented)
                     .text_size(font::BODY)
                     .child(icon("eye").size(icon_size::MEDIUM))
-                    .child(problem)
+                    .child(text::said(&problem))
             }))
             .children(
                 detail

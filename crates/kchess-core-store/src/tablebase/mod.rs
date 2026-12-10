@@ -257,7 +257,7 @@ impl Tablebases {
                 );
                 report(progress(
                     TablebasePhase::Failed,
-                    Some(cause.message.clone()),
+                    Some(cause.said.clone()),
                 ));
                 Err(cause)
             }

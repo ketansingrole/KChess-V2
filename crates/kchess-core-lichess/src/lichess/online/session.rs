@@ -1,3 +1,4 @@
+use kchess_contracts::said::{self, Said};
 use kchess_contracts::CoreEvent;
 use kchess_domain::online_game::server::ServerEvent;
 use kchess_readers::lichess::events::EventKind;
@@ -61,7 +62,7 @@ struct StateUpdate<'a> {
     game_id: &'a str,
     lane: Lane,
     phase: OnlinePhase,
-    message: Option<&'a str>,
+    message: Option<&'a Said>,
     kind: Option<ErrorKind>,
 }
 
@@ -117,8 +118,8 @@ impl OnlineSession {
         self.inner.host.log(level, "lichess", &message);
     }
 
-    fn emit_error(&self, message: &str) {
-        self.emit(CoreEvent::OnlineError(message.to_string()));
+    fn emit_error(&self, message: &Said) {
+        self.emit(CoreEvent::OnlineError(message.clone()));
     }
 
     fn emit_state(
@@ -128,7 +129,7 @@ impl OnlineSession {
         game_id: &str,
         lane: Lane,
         phase: OnlinePhase,
-        message: Option<&str>,
+        message: Option<&Said>,
     ) {
         self.emit_state_update(StateUpdate {
             session,
@@ -159,7 +160,7 @@ impl OnlineSession {
             game_id: game_id.to_string(),
             lane,
             phase,
-            message: message.map(str::to_string),
+            message: message.cloned(),
             kind,
         };
         let live_game = super::state::reports_live_game(phase, game_id);
@@ -169,13 +170,13 @@ impl OnlineSession {
 
     /// An error the user should see, unless it is a cancellation; a refusal of a request
     /// whose listen names its own message shows that instead.
-    fn report(&self, cause: &CoreError, refused: Option<&str>) {
+    fn report(&self, cause: &CoreError, refused: Option<&Said>) {
         if cause.aborted {
             return;
         }
         match refused {
             Some(message) if cause.kind == Some(ErrorKind::Refused) => self.emit_error(message),
-            _ => self.emit_error(&cause.message),
+            _ => self.emit_error(&cause.said),
         }
     }
 
@@ -232,7 +233,7 @@ impl OnlineSession {
         options: &Listen,
         cancel: &CancellationToken,
         phase: OnlinePhase,
-        message: Option<&str>,
+        message: Option<&Said>,
     ) {
         self.listen_report(options, cancel, phase, message, None);
     }
@@ -246,7 +247,7 @@ impl OnlineSession {
         cause: &CoreError,
     ) {
         let kind = cause.kind.unwrap_or(ErrorKind::Unavailable);
-        self.listen_report(options, cancel, phase, Some(&cause.message), Some(kind));
+        self.listen_report(options, cancel, phase, Some(&cause.said), Some(kind));
     }
 
     fn listen_report(
@@ -254,7 +255,7 @@ impl OnlineSession {
         options: &Listen,
         cancel: &CancellationToken,
         phase: OnlinePhase,
-        message: Option<&str>,
+        message: Option<&Said>,
         kind: Option<ErrorKind>,
     ) {
         if cancel.is_cancelled() {
@@ -281,10 +282,10 @@ impl OnlineSession {
             options,
             cancel,
             OnlinePhase::Disconnected,
-            Some(LOST_STREAM),
+            Some(&LOST_STREAM),
         );
         if options.quiet.is_none() && !cancel.is_cancelled() {
-            self.emit_error(LOST_CONNECTION);
+            self.emit_error(&LOST_CONNECTION);
         }
     }
 
@@ -340,7 +341,7 @@ impl OnlineSession {
                     options,
                     cancel,
                     OnlinePhase::Disconnected,
-                    Some("The seek ended. Try finding a game again."),
+                    Some(&said::THE_SEEK_ENDED_TRY_AGAIN),
                 );
                 return;
             }
@@ -386,7 +387,7 @@ impl OnlineSession {
                 options,
                 cancel,
                 OnlinePhase::Reconnecting,
-                Some("Connection interrupted. Reconnecting…"),
+                Some(&said::CONNECTION_INTERRUPTED_RECONNECTING),
             );
             // Backing off ends early when the session is cancelled; the loop then exits.
             tokio::select! {

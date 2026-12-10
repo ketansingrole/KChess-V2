@@ -41,7 +41,7 @@ pub struct OnlineConnection {
     pub lane: Lane,
     pub phase: OnlinePhase,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub message: Option<String>,
+    pub message: Option<crate::said::Said>,
     /// The kind of failure that caused this state, so the page offers what can help.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<ErrorKind>,

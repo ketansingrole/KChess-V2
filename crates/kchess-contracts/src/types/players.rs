@@ -532,7 +532,7 @@ pub struct FollowedUser {
 #[serde(rename_all = "camelCase")]
 pub struct FollowingProblem {
     pub account: String,
-    pub message: String,
+    pub message: crate::said::Said,
     /// Connecting the account again grants the missing permission.
     pub needs_reconnect: bool,
 }

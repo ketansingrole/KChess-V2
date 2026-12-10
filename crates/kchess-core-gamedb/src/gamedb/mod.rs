@@ -179,7 +179,7 @@ impl Reporter {
             phase,
             &self.database,
             count,
-            self.month.clone(),
+            self.month.clone().map(kchess_contracts::said::Said::data),
         )));
     }
 }
@@ -207,7 +207,7 @@ fn progress(
     phase: Phase,
     database: &str,
     count: import::Count,
-    message: Option<String>,
+    message: Option<kchess_contracts::said::Said>,
 ) -> GameDbProgress {
     GameDbProgress {
         phase,
@@ -451,7 +451,7 @@ fn failed(running: &Running, database: &str, error: &CoreError) -> GameDbProgres
         phase,
         database,
         import::Count::default(),
-        (phase == Phase::Failed).then(|| error.message.clone()),
+        (phase == Phase::Failed).then(|| error.said.clone()),
     )
 }
 

@@ -683,10 +683,13 @@ impl OnlinePage {
     }
 
     fn seeking(&self, online: &OnlineState, palette: &Palette) -> Div {
-        let status = Some(online.model().online_status.as_str())
+        let status = online
+            .model()
+            .online_status
+            .as_ref()
+            .map(text::said)
             .filter(|status| !status.is_empty())
-            .unwrap_or(text::online::LOOKING_FOR_AN_OPPONENT.as_str())
-            .to_string();
+            .unwrap_or_else(|| text::online::LOOKING_FOR_AN_OPPONENT.to_string());
         let label = Some(text::variant_named(online.form.variant).as_str());
         h_flex().flex_1().items_center().justify_center().child(
             widgets::card(palette)

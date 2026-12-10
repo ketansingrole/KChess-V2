@@ -274,7 +274,7 @@ fn theme_picker(
 }
 
 /// Your own themes: their folder, reloading them, and what is wrong with any.
-pub(super) fn own_themes(dir: &str, problems: &[String], palette: &Palette) -> Div {
+pub(super) fn own_themes(dir: &str, problems: &[kchess_contracts::said::Said], palette: &Palette) -> Div {
     let dir = dir.to_string();
     v_flex()
         .gap(space::S)
@@ -307,7 +307,7 @@ pub(super) fn own_themes(dir: &str, problems: &[String], palette: &Palette) -> D
             div()
                 .text_size(font::SMALL)
                 .text_color(palette.warning)
-                .child(format!("• {problem}"))
+                .child(format!("• {}", text::said(problem)))
         }))
 }
 

@@ -89,7 +89,7 @@ pub struct CustomThemeReport {
     /// The folder custom theme files are read from.
     pub dir: String,
     /// One line per file that could not be used.
-    pub problems: Vec<String>,
+    pub problems: Vec<crate::said::Said>,
 }
 
 /// Preferences consumed by headless services.

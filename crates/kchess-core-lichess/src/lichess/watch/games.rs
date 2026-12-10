@@ -237,7 +237,7 @@ impl GameStreams {
         session: u64,
         token: &CancellationToken,
         ended: Option<bool>,
-        error: Option<String>,
+        error: Option<kchess_contracts::said::Said>,
     ) {
         if token.is_cancelled() {
             return;
@@ -283,9 +283,9 @@ impl GameStreams {
                     &format!("{what}: {}", cause.message),
                 );
                 Some(if cause.message.is_empty() {
-                    "The games stopped. Try again.".to_string()
+                    kchess_contracts::said::THE_GAMES_STOPPED_TRY_AGAIN
                 } else {
-                    cause.message
+                    cause.said
                 })
             }
         };

@@ -350,7 +350,7 @@ impl Broadcasts {
         if ended {
             self.pause_clocks();
             self.ended = true;
-            return update.error.clone();
+            return update.error.as_ref().map(text::said);
         }
         None
     }

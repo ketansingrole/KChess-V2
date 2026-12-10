@@ -663,6 +663,10 @@ mod tests;
 
 impl From<Message> for kchess_contracts::said::Said {
     fn from(message: Message) -> Self {
-        kchess_contracts::said::Said::data(message.text().to_string())
+        if message.verbatim {
+            kchess_contracts::said::Said::data(message.id)
+        } else {
+            kchess_contracts::said::Said::of(message.id)
+        }
     }
 }

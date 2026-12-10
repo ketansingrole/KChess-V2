@@ -41,7 +41,7 @@ impl AccountStream {
 
 #[derive(Default)]
 struct Link {
-    phase: Option<(OnlinePhase, Option<String>)>,
+    phase: Option<(OnlinePhase, Option<kchess_contracts::said::Said>)>,
 }
 
 impl Link {
@@ -204,7 +204,7 @@ impl OnlineSession {
                 self.lobby_state(
                     account,
                     OnlinePhase::AuthRequired,
-                    Some("Its Lichess login is unavailable. Reconnect it in Settings › Accounts."),
+                    Some(&kchess_contracts::said::ITS_LICHESS_LOGIN_IS_UNAVAILABLE_RECONNECT),
                 );
             }
             self.watch_refused(key, cancel);
@@ -249,7 +249,7 @@ impl OnlineSession {
             (link.phase.clone(), link.connected())
         };
         if let Some((phase, message)) = phase {
-            self.lobby_state(account, phase, message.as_deref());
+            self.lobby_state(account, phase, message.as_ref());
         }
         if connected {
             self.list_challenges_later(account, auth.clone());
@@ -277,7 +277,7 @@ impl OnlineSession {
             let opened = {
                 let mut link = crate::tasks::lock(&link);
                 let opened = phase == OnlinePhase::Connected && !link.connected();
-                link.phase = Some((phase, message.map(str::to_string)));
+                link.phase = Some((phase, message.cloned()));
                 opened
             };
             match phase {

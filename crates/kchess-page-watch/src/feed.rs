@@ -205,7 +205,7 @@ impl WatchPage {
                     self.live.freeze_clock();
                 }
                 if let Some(message) = state.message {
-                    self.error = Some(message.into());
+                    self.error = Some(text::said(&message).into());
                 }
                 self.failure = state.kind;
                 self.phase = Some(state.phase);
