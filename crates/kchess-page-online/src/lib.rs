@@ -930,10 +930,12 @@ fn open_challenge(id: &str, window: &mut Window, cx: &mut App) {
     };
     let call = cx
         .global::<kchess_ui_app::core::AppCore>()
-        .request(calls::ShowChallenge {
-            account: Username(account.clone()),
-            id: GameId(id.to_string()),
-        });
+        .request(calls::build(|| {
+            Ok(calls::ShowChallenge {
+                account: Username::new(account.clone())?,
+                id: GameId::new(id.to_string())?,
+            })
+        }));
     window
         .spawn(cx, async move |cx| {
             let answer = call.await;

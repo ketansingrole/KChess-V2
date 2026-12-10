@@ -49,7 +49,7 @@ pub(crate) struct Entry {
 
 impl From<VoiceAttempt> for Entry {
     fn from(attempt: VoiceAttempt) -> Entry {
-        let input = attempt.input;
+        let input = attempt.input.into_inner();
         Entry {
             id: attempt.id as f64,
             at: attempt.at as f64,
@@ -245,9 +245,11 @@ impl VoiceHistory {
     /// The history as stored: a reload (after clearing it, or Refresh) replaces an earlier read
     /// still on its way, which would bring back what was cleared.
     pub(crate) fn load(&mut self, cx: &mut Context<Self>) {
-        let read = cx.global::<AppCore>().lookup(calls::VoiceHistory {
-            limit: VoiceLimit(LIMIT as u32),
-        });
+        let read = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::VoiceHistory {
+                limit: VoiceLimit::new(LIMIT as u32)?,
+            })
+        }));
         self.loading.load(
             cx,
             "voice-history",

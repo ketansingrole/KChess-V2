@@ -7,8 +7,8 @@ use std::sync::atomic::AtomicBool;
 use super::{GameDbService, StopOnDrop, event, explore, names, report, scan, search, tree};
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{
-    GameDbEventReport, GameDbNameGroup, GameDbPage, GameDbPlayerReport, GameDbQuery, LookupOptions,
-    PositionLookup,
+    GameDbEventReport, GameDbNameGroup, GameDbPage, GameDbPlayerReport, GameDbQueryFields,
+    LookupOptionsFields, PositionLookup,
 };
 
 impl GameDbService {
@@ -33,7 +33,7 @@ impl GameDbService {
         self.inner.logged("name groups", result)
     }
 
-    pub async fn games(&self, query: GameDbQuery) -> Result<GameDbPage> {
+    pub async fn games(&self, query: GameDbQueryFields) -> Result<GameDbPage> {
         // A search the caller dropped (a newer one replaced it, typed a letter later) stops
         // replaying games and counting matches for nobody, and frees the file's lane.
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
@@ -76,7 +76,11 @@ impl GameDbService {
     }
 
     /// The position `fen` looked up in the database `options` names, as the explorer shows it.
-    pub async fn lookup(&self, fen: String, options: LookupOptions) -> Result<PositionLookup> {
+    pub async fn lookup(
+        &self,
+        fen: String,
+        options: LookupOptionsFields,
+    ) -> Result<PositionLookup> {
         let Some(id) = options.database.clone() else {
             return Err(CoreError::new("Choose a game database."));
         };
@@ -121,7 +125,7 @@ mod tests {
             .database
             .id;
         let page = |offset: u32, limit: u32| {
-            let query = GameDbQuery {
+            let query = GameDbQueryFields {
                 offset,
                 limit,
                 ..query(&id)

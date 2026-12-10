@@ -14,7 +14,7 @@ use kchess_contracts::CoreError;
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     Account, AppData, ChapterInput, Library, LichessStudy, LichessStudyDownload, ProfileArea,
-    Reply, Study, StudyChapter, StudyCloud, StudyCommand, StudyCommandResult, StudyExport,
+    Reply, Study, StudyChapter, StudyCloud, StudyCommandFields, StudyCommandResult, StudyExport,
 };
 use kchess_ui_board::testing::{Opened, PageWindow, RecordingBoard, Started};
 
@@ -81,7 +81,7 @@ fn lichess_study(id: &str, name: &str) -> LichessStudy {
 #[derive(Clone, Default)]
 struct Core {
     studies: Arc<Mutex<Vec<Study>>>,
-    commands: Arc<Mutex<Vec<StudyCommand>>>,
+    commands: Arc<Mutex<Vec<StudyCommandFields>>>,
     accounts: Arc<Mutex<Vec<String>>>,
     made: Arc<Mutex<u64>>,
     conflict: Arc<Mutex<bool>>,
@@ -120,7 +120,7 @@ impl Core {
     }
 
     /// What the library does with `command`: every study, as a whole answer.
-    fn command(&self, command: StudyCommand) -> Result<StudyCommandResult, CoreError> {
+    fn command(&self, command: StudyCommandFields) -> Result<StudyCommandResult, CoreError> {
         lock(&self.commands).push(command.clone());
         let mut result = StudyCommandResult::default();
         let mut studies = lock(&self.studies).clone();
@@ -131,20 +131,20 @@ impl Core {
                 .ok_or_else(|| CoreError::new("No such study"))
         };
         match command {
-            StudyCommand::Rename { id, name } => {
+            StudyCommandFields::Rename { id, name } => {
                 let index = at(&studies, &id)?;
                 studies[index].name = name;
                 result.id = Some(id);
             }
-            StudyCommand::Remove { id } => {
+            StudyCommandFields::Remove { id } => {
                 let index = at(&studies, &id)?;
                 result.removed = Some(studies.remove(index));
             }
-            StudyCommand::Restore { study } => {
+            StudyCommandFields::Restore { study } => {
                 result.id = Some(study.id.clone());
                 studies.push(study);
             }
-            StudyCommand::Duplicate { id } => {
+            StudyCommandFields::Duplicate { id } => {
                 let original = studies[at(&studies, &id)?].clone();
                 let chapters = original
                     .chapters
@@ -158,7 +158,7 @@ impl Core {
                 result.id = Some(copy.id.clone());
                 studies.push(copy);
             }
-            StudyCommand::SaveChapters {
+            StudyCommandFields::SaveChapters {
                 name,
                 chapters,
                 id: None,
@@ -167,7 +167,7 @@ impl Core {
                 result.id = Some(made.id.clone());
                 studies.push(made);
             }
-            StudyCommand::Offline {
+            StudyCommandFields::Offline {
                 account,
                 remote,
                 chapters,
@@ -213,7 +213,7 @@ impl Core {
                     }
                 }
             }
-            StudyCommand::MarkCloud {
+            StudyCommandFields::MarkCloud {
                 id,
                 account,
                 remote_id,
@@ -255,7 +255,7 @@ impl Core {
         }
     }
 
-    fn commands(&self) -> Vec<StudyCommand> {
+    fn commands(&self) -> Vec<StudyCommandFields> {
         lock(&self.commands).clone()
     }
 
@@ -374,7 +374,7 @@ fn open_with(
     *lock(&core.accounts) = accounts.iter().map(|name| name.to_string()).collect();
     let (commanded, read, listed) = (core.clone(), core.clone(), core.clone());
     script
-        .on::<calls::StudyCommand>(move |call| commanded.command(call.command))
+        .on::<calls::StudyCommand>(move |call| commanded.command(call.command.into_inner()))
         .on::<calls::Studies>(move |_| Ok(lock(&read.studies).clone()))
         .on::<calls::LoadData>(move |_| Ok(listed.app_data()))
         .answer::<calls::SetViewPreference>(())
@@ -472,7 +472,8 @@ fn a_pasted_pgn_becomes_a_study_named_by_its_players(cx: &mut gpui_kit::TestAppC
     page.click("import-run");
     page.after_animations();
     assert!(!page.dialog_open(), "the dialog closed");
-    let Some(StudyCommand::SaveChapters { name, chapters, id }) = page.core.commands().pop() else {
+    let Some(StudyCommandFields::SaveChapters { name, chapters, id }) = page.core.commands().pop()
+    else {
         panic!("a study saved");
     };
     assert_eq!(name, "Carlsen – Nepomniachtchi");
@@ -504,7 +505,7 @@ fn an_import_clicked_twice_is_saved_once(cx: &mut gpui_kit::TestAppContext) {
         .core
         .commands()
         .into_iter()
-        .filter(|command| matches!(command, StudyCommand::SaveChapters { .. }))
+        .filter(|command| matches!(command, StudyCommandFields::SaveChapters { .. }))
         .count();
     assert_eq!(saves, 1);
     assert_eq!(page.listed(), ["Najdorf"]);
@@ -523,7 +524,12 @@ fn lichess_takes_uploads(page: &Studies, remote: &str) -> Sent {
     let remote = remote.to_string();
     page.script
         .on::<calls::ExportToLichessStudy>(move |call| {
-            lock(&exported).push((call.account.0, call.study_id.0, call.name.0, call.pgn.0));
+            lock(&exported).push((
+                call.account.into_string(),
+                call.study_id.into_string(),
+                call.name.into_string(),
+                call.pgn.into_string(),
+            ));
             Ok(Reply::Done(StudyExport { id: remote.clone() }))
         })
         .answer::<calls::LichessStudyChapters>(Reply::Done(LichessStudyDownload {
@@ -575,13 +581,13 @@ fn a_study_is_uploaded_as_a_new_lichess_study(cx: &mut gpui_kit::TestAppContext)
 /// the cloud version is kept apart.
 #[gpui_kit::test]
 fn download_latest_downloads_only_a_changed_study(cx: &mut gpui_kit::TestAppContext) {
-    let mut copy = cloud_copy("copy", "Endgames", ALICE, "l1");
+    let mut copy = cloud_copy("copy", "Endgames", ALICE, "endgame1");
     if let Some(cloud) = copy.cloud.as_mut() {
         cloud.lichess_modified = Some(500.);
     }
     let mut page = open(cx, vec![copy], &[ALICE]);
     page.script
-        .answer::<calls::LichessStudies>(Reply::Done(vec![lichess_study("l1", "Endgames")]))
+        .answer::<calls::LichessStudies>(Reply::Done(vec![lichess_study("endgame1", "Endgames")]))
         .answer::<calls::LichessStudyModified>(Reply::Done(Some(400.)))
         .answer::<calls::LichessStudyChapters>(Reply::Done(LichessStudyDownload {
             chapters: vec![ChapterInput {
@@ -591,15 +597,18 @@ fn download_latest_downloads_only_a_changed_study(cx: &mut gpui_kit::TestAppCont
             modified: Some(900.),
         }));
     page.show_lichess_tab();
-    assert_eq!(page.label("keep-l1").as_deref(), Some("Download latest"));
-    page.click("keep-l1");
+    assert_eq!(
+        page.label("keep-endgame1").as_deref(),
+        Some("Download latest")
+    );
+    page.click("keep-endgame1");
     assert_eq!(page.status().as_deref(), Some("Already up to date"));
     assert_eq!(page.script.count::<calls::LichessStudyChapters>(), 0);
 
     page.script
         .answer::<calls::LichessStudyModified>(Reply::Done(Some(900.)));
     page.board.save_with(Some(Ok(())));
-    page.click("keep-l1");
+    page.click("keep-endgame1");
     assert_eq!(page.board.saves(), 1, "the board's edits saved first");
     assert_eq!(page.status().as_deref(), Some("Study available offline"));
     assert_eq!(*page.board.opened(), [Opened::StudyChanged("copy".into())]);
@@ -609,7 +618,7 @@ fn download_latest_downloads_only_a_changed_study(cx: &mut gpui_kit::TestAppCont
     *lock(&page.core.conflict) = true;
     page.script
         .answer::<calls::LichessStudyModified>(Reply::Done(None));
-    page.click("keep-l1");
+    page.click("keep-endgame1");
     let status = page.status().expect("what happened");
     assert!(
         status.starts_with("Your offline edits were kept"),

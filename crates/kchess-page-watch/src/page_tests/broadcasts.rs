@@ -107,7 +107,7 @@ fn broadcasts_with(
     let mut page = open_with(cx, &[], |scripted| {
         scripted
             .answer::<calls::Broadcasts>(from(listing()))
-            .on::<calls::BroadcastTour>(|call| Ok(from(tour(&call.id.0, false))))
+            .on::<calls::BroadcastTour>(|call| Ok(from(tour(call.id.as_str(), false))))
             .answer::<calls::WatchBroadcast>(ROUND)
             .answer::<calls::WatchBroadcastTour>(ROUND)
             .answer::<calls::StartAnalysis>(1);
@@ -240,7 +240,7 @@ fn a_cover_is_asked_of_the_core_once_and_shown(cx: &mut gpui_kit::TestAppContext
         scripted
             .answer::<calls::Broadcasts>(from(json!([covered, missing])))
             .on::<calls::LichessPicture>(move |call| {
-                if call.url.0 == cover {
+                if call.url.as_str() == cover {
                     Ok(from(json!({ "format": "png", "base64": "iVBORw0KGgo=" })))
                 } else {
                     Err(kchess_contracts::error::CoreError::new(

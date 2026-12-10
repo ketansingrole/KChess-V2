@@ -62,9 +62,11 @@ impl RemoteImages {
             return;
         }
         self.images.insert(url.to_string(), State::Loading);
-        let picture = cx.global::<AppCore>().request(calls::LichessPicture {
-            url: LichessPictureUrl(url.to_string()),
-        });
+        let picture = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::LichessPicture {
+                url: LichessPictureUrl::new(url.to_string())?,
+            })
+        }));
         let url = url.to_string();
         cx.spawn(async move |this, cx| {
             let read = picture

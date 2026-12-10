@@ -22,18 +22,18 @@ const DOCUMENTS: &[&str] = &[
     "assertWatchTarget",
 ];
 
-/// An argument's check that is its contract type (`kchess_contracts::check::Validate`): the value
+/// An argument's check that is its contract type (its `Deserialize`): the value
 /// it normalized, as JSON. It reads the argument as JSON carries it: `undefined` properties left
 /// out, NaN, the infinities and binary data as `null`.
-fn typed<T: check::Validate + serde::Serialize>(value: Option<Value>) -> Out {
-    let checked = T::validate(value.unwrap_or(Value::Null))?;
+fn typed<T: serde::de::DeserializeOwned + serde::Serialize>(value: Option<Value>) -> Out {
+    let checked = check::check::<T>(value.unwrap_or(Value::Null))?;
     serde_json::to_value(checked)
         .map(kchess_domain::js::integral)
         .map_err(|error| error.to_string())
 }
 
 /// An optional argument's check as the suites called it: absent passes, null does not.
-fn optional<T: check::Validate + serde::Serialize>(value: Option<Value>) -> Out {
+fn optional<T: serde::de::DeserializeOwned + serde::Serialize>(value: Option<Value>) -> Out {
     match value {
         None => Ok(Value::Null),
         value => typed::<T>(value),
@@ -78,7 +78,7 @@ fn validator(method: &str) -> Option<fn(Option<Value>) -> Out> {
         "assertMessageText" => typed::<check::MessageText>,
         "assertMoves" => typed::<check::Moves>,
         "assertNewArena" => typed::<types::NewArena>,
-        "assertOnlineOptions" => typed::<types::OnlineOptions>,
+        "assertOnlineOptions" => typed::<check::OnlineGameOptions>,
         "assertOptionalAccount" => typed::<check::OptionalAccount>,
         "assertPerfType" => typed::<types::PerfType>,
         "assertPuzzleAttempt" => typed::<types::PuzzleAttemptInput>,
@@ -95,7 +95,7 @@ fn validator(method: &str) -> Option<fn(Option<Value>) -> Out> {
         "assertSide" => typed::<check::Side>,
         "assertStudyCommandShape" => typed::<types::StudyCommand>,
         "assertStudySyncRequest" => typed::<types::StudySyncRequest>,
-        "assertTheme" => typed::<types::AppTheme>,
+        "assertTheme" => typed::<check::ThemeFile>,
         "assertTournamentId" => typed::<check::TournamentId>,
         "assertTournamentPassword" => tournament_password,
         "assertTournamentSystem" => typed::<types::TournamentSystem>,

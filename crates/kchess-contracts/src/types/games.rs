@@ -66,7 +66,8 @@ impl LichessGame {
 /// A page of the synced games, filtered.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
-pub struct GamePageQuery {
+#[schemars(rename = "GamePageQuery")]
+pub struct GamePageQueryFields {
     /// One account's games (a Lichess username or `name@chess.com`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub account: Option<String>,
@@ -80,6 +81,10 @@ pub struct GamePageQuery {
     pub offset: u64,
     pub limit: u64,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct GamePageQuery(pub(crate) GamePageQueryFields);
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]

@@ -1,0 +1,55 @@
+# 0253. A contract argument is parsed by its type's `Deserialize`; there is no separate check
+
+Status: Accepted, 2026-12-10.
+
+## Context
+A core method's arguments arrive as JSON. Each argument type had a `Validate` implementation,
+called after the value was read: the same types also derived `Deserialize`, so
+`serde_json::from_value`, a field of another type or a frontend could make a value no check had
+seen, and every caller had to remember to call `validate`. The refusals a player reads
+(`Invalid move.`, `Enter a valid Lichess username.`) belonged to `Validate`, and many of them
+depend on where in the value the decoder stopped (`check::decode`'s path messages).
+
+## Decision
+An argument type's `Deserialize` is its check. There is no `Validate` trait.
+
+- A checked type implements `TryFrom<Value>` with its rules and messages, and `parsed!` makes its
+  `Deserialize` read the value as sent and call it. The value as sent is taken whole through
+  `kchess_domain::decode::as_sent`: the argument decoder (`check::decoder`) hands over the JSON
+  it was given, without its own reading of numbers and nulls, and any other deserializer the
+  value it holds, so a check reads exactly what the caller sent, as it did when it was called on
+  the JSON.
+- A type whose check reads its own shape first (`ViewPreference`, the domain's
+  `SessionDocument`) derives it under `#[serde(remote = "Self")]`, which makes the derived reader
+  an inherent function; `shaped!` adds the trait impls around it, and `#[schemars(rename = …)]`
+  keeps its name in the wire schema. An argument with fields reads its shape as its fields type
+  instead ([0254](0254-argument-fields-are-made-through-their-check.md)).
+- A string-literal union whose refusal is its own message is declared with `refused "…"`
+  (`union!`, `wire_enum!`), or `refused` alone for serde's list of its values.
+- A type the check would make different from what the core answers or keeps is not checked in
+  place: a theme file is read as `check::ThemeFile`, and the domain's `OnlineOptions` crosses as
+  `check::OnlineGameOptions`, which the orphan rule would otherwise forbid.
+- `check::check::<T>` reads an argument as `T`; `typed` in `core_api!` is that call.
+- A newtype argument keeps its field private (`text!`, `list!`, `number!`, `value!`,
+  `Bounded`): its `new` runs the same check and answers the core's refusal, so a frontend
+  cannot make one the core would refuse.
+  `calls::build(|| Ok(calls::X { id: TeamId::new(id)?, .. }))` makes a call from them; a
+  `Result<C, CoreError>` is itself a call that answers the refusal without reaching the core, and
+  `CoreCall::made` gives the call inside it (the scripted core answers that one).
+
+The wire schema is unchanged: `JsonSchema` is still derived from the same serde attributes.
+
+## Consequences
+Nothing reads an argument type from JSON without its check: the client reading an answer, the
+store reading the settings, a page reading its own form. A stored setting that no longer passes
+its check is read as its default. A new argument type writes `TryFrom<Value>` and `parsed!`, not
+a `Deserialize` derive.
+
+## Where
+- `crates/kchess-contracts/src/check.rs`: `check`, `parse`, `parsed!`, `shaped!`, `text!`,
+  `list!`, `number!`, `value!`
+- `crates/kchess-contracts/src/api.rs`: `build`, `CoreCall` for `Result<C, CoreError>`
+- `crates/kchess-contracts/src/check/decoder.rs`: the value as sent (`AS_SENT`)
+- `crates/kchess-domain/src/decode.rs`: `as_sent`
+- `crates/kchess-domain/src/wire.rs`: `refused`
+- `crates/kchess-domain/src/games/session.rs`: `SessionDocument`

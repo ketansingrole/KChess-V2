@@ -319,9 +319,11 @@ impl FriendsPage {
                 #[cfg(any(test, feature = "test-support"))]
                 note(format!("{read}: asks for the saved profile of {name}"));
                 if let Some(saved) = core
-                    .request(calls::CachedProfile {
-                        username: Username(name.clone()),
-                    })
+                    .request(calls::build(|| {
+                        Ok(calls::CachedProfile {
+                            username: Username::new(name.clone())?,
+                        })
+                    }))
                     .await
                     .warn_on_err()
                     && let Some(profile) = saved.profile
@@ -348,9 +350,11 @@ impl FriendsPage {
                 #[cfg(any(test, feature = "test-support"))]
                 note(format!("{read}: asks Lichess for {chunk:?}"));
                 if let Some(users) = core
-                    .request(calls::Profiles {
-                        usernames: FriendList(chunk.to_vec()),
-                    })
+                    .request(calls::build(|| {
+                        Ok(calls::Profiles {
+                            usernames: FriendList::new(chunk.to_vec())?,
+                        })
+                    }))
                     .await
                     .warn_on_err()
                 {
@@ -382,9 +386,11 @@ impl FriendsPage {
         let core = cx.global::<AppCore>().clone();
         let turn = self.presence_polls.start();
         for chunk in names.chunks(PRESENCE_CHUNK) {
-            let presence = core.request(calls::Presence {
-                usernames: PresenceUsers(chunk.to_vec()),
-            });
+            let presence = core.request(calls::build(|| {
+                Ok(calls::Presence {
+                    usernames: PresenceUsers::new(chunk.to_vec())?,
+                })
+            }));
             kchess_ui_app::loading::fetch(cx, "friends", presence, move |this, report, cx| {
                 if this.presence_polls.is_current(turn) {
                     this.presence_arrived(report.users, cx);

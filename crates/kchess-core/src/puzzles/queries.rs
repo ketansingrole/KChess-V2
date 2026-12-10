@@ -8,7 +8,9 @@
 use crate::time::now_ms;
 use std::collections::HashSet;
 
-use kchess_contracts::types::{LocalLadderQuery, LocalPuzzleQuery, Puzzle, PuzzleDbStatus};
+use kchess_contracts::types::{
+    LocalLadderQueryFields, LocalPuzzleQueryFields, Puzzle, PuzzleDbStatus,
+};
 use rusqlite::{Connection, OptionalExtension, Statement, ToSql, params};
 use serde::{Deserialize, Serialize};
 
@@ -317,7 +319,7 @@ fn pick_window(
 /// Random puzzles, optionally of one theme and rating range.
 pub(crate) fn query_puzzles(
     db: &Connection,
-    query: &LocalPuzzleQuery,
+    query: &LocalPuzzleQueryFields,
     random: &mut dyn FnMut() -> f64,
 ) -> Result<Vec<Puzzle>> {
     require_installed(db)?;
@@ -415,7 +417,7 @@ fn js_round(value: f64) -> f64 {
 /// One random puzzle near each step from `from` up to `to`: an easy-to-hard run.
 pub(crate) fn query_ladder(
     db: &Connection,
-    query: &LocalLadderQuery,
+    query: &LocalLadderQueryFields,
     random: &mut dyn FnMut() -> f64,
 ) -> Result<Vec<Puzzle>> {
     require_installed(db)?;
@@ -547,7 +549,7 @@ mod tests {
         let mut random = seeded(4);
         let puzzles = query_puzzles(
             &db,
-            &LocalPuzzleQuery {
+            &LocalPuzzleQueryFields {
                 theme: Some("Kings_Gambit_Accepted".into()),
                 min_rating: None,
                 max_rating: None,
@@ -569,7 +571,7 @@ mod tests {
         let mut random = seeded(1);
         let puzzles = query_puzzles(
             &db,
-            &LocalPuzzleQuery {
+            &LocalPuzzleQueryFields {
                 theme: None,
                 min_rating: Some(1000),
                 max_rating: Some(1500),
@@ -593,7 +595,7 @@ mod tests {
         let mut random = seeded(2);
         let puzzles = query_puzzles(
             &db,
-            &LocalPuzzleQuery {
+            &LocalPuzzleQueryFields {
                 theme: Some("mate".to_string()),
                 min_rating: Some(0),
                 max_rating: Some(4000),
@@ -609,7 +611,7 @@ mod tests {
         // 'mateIn2' must not match a query for 'mateIn' (substring guard).
         let none = query_puzzles(
             &db,
-            &LocalPuzzleQuery {
+            &LocalPuzzleQueryFields {
                 theme: Some("mateIn".to_string()),
                 min_rating: Some(0),
                 max_rating: Some(4000),
@@ -628,7 +630,7 @@ mod tests {
         let mut random = seeded(4);
         let error = query_puzzles(
             &db,
-            &LocalPuzzleQuery {
+            &LocalPuzzleQueryFields {
                 theme: None,
                 min_rating: None,
                 max_rating: None,
@@ -684,7 +686,7 @@ mod tests {
             let mut random = seeded(seed);
             let ladder = query_ladder(
                 &db,
-                &LocalLadderQuery {
+                &LocalLadderQueryFields {
                     from: 1000,
                     to: 2000,
                     count: 6,

@@ -39,7 +39,7 @@ crate::union!(
 
 crate::wire_enum!(
     /// Which chat room a message belongs to.
-    ChatRoom, CHAT_ROOMS {
+    ChatRoom, CHAT_ROOMS refused "Invalid chat room." {
         Player = "player",
         Spectator = "spectator",
     }
@@ -315,7 +315,7 @@ pub enum Op {
     Chat(String),
 }
 
-crate::wire_enum!(#[doc = "An action the player can take in an online game, such as resigning, aborting, offering or declining a takeback or draw, claiming a result, going berserk, or giving the opponent 15 seconds."] OnlineAction, ONLINE_ACTIONS {
+crate::wire_enum!(#[doc = "An action the player can take in an online game, such as resigning, aborting, offering or declining a takeback or draw, claiming a result, going berserk, or giving the opponent 15 seconds."] OnlineAction, ONLINE_ACTIONS refused "Invalid game action." {
     Resign = "resign",
     Abort = "abort",
     Takeback = "takeback",

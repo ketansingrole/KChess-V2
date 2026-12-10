@@ -6,7 +6,7 @@ use rusqlite::{Connection, OptionalExtension as _, Row, params_from_iter};
 use crate::store::sql::Sql as _;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{
-    GameDbPage, GameDbQuery, GameDbResult, GameDbRow, GameDbSide, GameDbSort,
+    GameDbPage, GameDbQueryFields, GameDbResult, GameDbRow, GameDbSide, GameDbSort,
 };
 use kchess_domain::gamedb::{self, Stored};
 use kchess_domain::result::GameResult;
@@ -76,7 +76,7 @@ pub(super) fn names(table: &str, words: &str, worded: bool, args: &mut Vec<SqlVa
 /// the games' columns as `{games}white` and so on (`games` is `g.` or nothing); their arguments
 /// join `args`.
 pub(super) fn named(
-    query: &GameDbQuery,
+    query: &GameDbQueryFields,
     worded: bool,
     args: &mut Vec<SqlValue>,
     games: &str,
@@ -117,7 +117,7 @@ pub(super) fn named(
 }
 
 /// The clause keeping the games of `query`'s result.
-pub(super) fn result(query: &GameDbQuery) -> Option<&'static str> {
+pub(super) fn result(query: &GameDbQueryFields) -> Option<&'static str> {
     query.result.map(|result| match result {
         GameDbResult::White => "g.result = 1",
         GameDbResult::Draw => "g.result = 0",
@@ -126,7 +126,7 @@ pub(super) fn result(query: &GameDbQuery) -> Option<&'static str> {
 }
 
 /// The clauses keeping the games of `query`'s length: a game of n moves has 2n - 1 or 2n plies.
-pub(super) fn length(query: &GameDbQuery, args: &mut Vec<SqlValue>) -> Vec<String> {
+pub(super) fn length(query: &GameDbQueryFields, args: &mut Vec<SqlValue>) -> Vec<String> {
     [(query.min_moves, ">="), (query.max_moves, "<=")]
         .into_iter()
         .filter_map(|(moves, test)| {
@@ -137,7 +137,11 @@ pub(super) fn length(query: &GameDbQuery, args: &mut Vec<SqlValue>) -> Vec<Strin
 }
 
 /// The `WHERE` clause of a search, and its arguments.
-pub(super) fn filters(query: &GameDbQuery, visible: i64, worded: bool) -> (String, Vec<SqlValue>) {
+pub(super) fn filters(
+    query: &GameDbQueryFields,
+    visible: i64,
+    worded: bool,
+) -> (String, Vec<SqlValue>) {
     let mut args = vec![SqlValue::Integer(visible)];
     let mut clauses = vec!["g.import_id <= ?1".to_string()];
     clauses.extend(named(query, worded, &mut args, "g."));
@@ -197,7 +201,7 @@ pub(super) fn one_game() -> String {
 }
 
 /// One page of the games `query` matches, and how many it matches.
-pub(crate) fn games(db: &Connection, query: &GameDbQuery) -> Result<GameDbPage> {
+pub(crate) fn games(db: &Connection, query: &GameDbQueryFields) -> Result<GameDbPage> {
     let (clauses, mut args) = filters(query, visible(db)?, worded(db)?);
     let total: i64 = db
         .query_row(
@@ -235,7 +239,7 @@ pub(crate) fn games(db: &Connection, query: &GameDbQuery) -> Result<GameDbPage> 
 
 /// The id of every game `query` matches (its page and order aside), in id order: what an edit
 /// of the games a search found acts on.
-pub(crate) fn ids(db: &Connection, query: &GameDbQuery) -> Result<Vec<i64>> {
+pub(crate) fn ids(db: &Connection, query: &GameDbQueryFields) -> Result<Vec<i64>> {
     let (clauses, args) = filters(query, visible(db)?, worded(db)?);
     let mut select = db
         .prepare(&format!(
