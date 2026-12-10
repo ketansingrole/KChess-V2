@@ -29,7 +29,6 @@ mod teams;
 mod tournaments;
 mod watch;
 
-pub use account::ACCOUNT_EMAIL;
 pub use archives::{MASTER_GAMES, MASTER_MONTH, STANDARD_MONTHS, TCEC_GAME};
 pub use bench::{BENCH_USERNAME, LINE_MOVE_EVERY, Script, bench};
 pub use broadcasts::{
@@ -258,7 +257,7 @@ pub fn base() -> String {
 /// login made since they were all asked for (`grant_every_scope`).
 static EVERY_SCOPE: OnceLock<String> = OnceLock::new();
 
-/// The permissions KChess asks for (the core's `OAUTH_SCOPES`): the stand-in does not depend on
+/// The permissions KChess asks for (the core's `every_scope`): the stand-in does not depend on
 /// the core, so its user names them once before signing in.
 pub fn grant_every_scope(scopes: &[&str]) {
     EVERY_SCOPE.get_or_init(|| scopes.join(","));

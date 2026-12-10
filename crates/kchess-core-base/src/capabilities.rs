@@ -159,6 +159,14 @@ impl Capabilities {
         pending.waiting.clear();
     }
 
+    pub async fn forget_credentials(&self) -> Result<()> {
+        let Some(credentials) = &self.credentials else {
+            return Ok(());
+        };
+        let credentials = Arc::clone(credentials);
+        blocking(move || credentials.forget()).await
+    }
+
     /// Whether tokens can be sealed: by the profile's credentials, or else by the host.
     pub async fn secrets_available(&self) -> Result<bool> {
         if let Some(credentials) = &self.credentials {
@@ -295,6 +303,10 @@ mod tests {
         }
         fn write(&self, key: &str) -> Result<()> {
             *self.0.lock().unwrap() = Some(key.to_string());
+            Ok(())
+        }
+        fn remove(&self) -> Result<()> {
+            *self.0.lock().unwrap() = None;
             Ok(())
         }
     }

@@ -30,6 +30,7 @@ mod members;
 mod package;
 mod pinned;
 mod pins;
+mod privacy_policy;
 mod release;
 mod review_guard;
 mod runner_retry;
@@ -95,6 +96,11 @@ const COMMANDS: &[Command] = &[
                 "--build <new>=<binary> --build <base>=<binary> … --fail-above <ratio>",
                 "Also fail when a scenario's frames cost over <ratio> times as much on the first \
                  build as on the last, or a scenario drew no frames",
+            ),
+            (
+                "--build <label>=<binary> --budgets",
+                "Also fail when the first build launches or answers a move over its budget: \
+                 the window in 500 ms, ready in 2 s, a move drawn in 50 ms",
             ),
         ],
         run: bench::run,
@@ -317,6 +323,15 @@ const COMMANDS: &[Command] = &[
              (tooling/xtask/comment-baseline.txt), after removing comments",
         )],
         run: comments::write_baseline,
+    },
+    Command {
+        name: "privacy-policy",
+        forms: &[(
+            "",
+            "Write again the privacy policy's list of the addresses KChess connects to, from the \
+             core's sources (apps/gpui/help/privacy-hosts.md and site/privacy.html)",
+        )],
+        run: |_| privacy_policy::write(),
     },
     Command {
         name: "wire-schema",

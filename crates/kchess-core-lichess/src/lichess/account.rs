@@ -61,12 +61,6 @@ impl Flag {
 }
 
 #[derive(Deserialize, Default)]
-struct EmailAnswer {
-    #[serde(default)]
-    email: Loose<String>,
-}
-
-#[derive(Deserialize, Default)]
 struct KidAnswer {
     #[serde(default)]
     kid: Loose<bool>,
@@ -98,19 +92,6 @@ impl Lichess {
                 piece_set: named(prefs.piece_set),
                 board_theme: named(prefs.theme),
             })
-        })
-        .await
-    }
-
-    /// `account`'s email address. Needs `email:read`.
-    pub async fn account_email(&self, account: &str) -> CoreResult<Reply<String>> {
-        self.as_account(account, UsageKind::Profile, |auth| async move {
-            let answer: EmailAnswer = self
-                .client()
-                .get("/api/account/email", &auth)
-                .read_json()
-                .await?;
-            Ok(answer.email.0.unwrap_or_default())
         })
         .await
     }

@@ -28,7 +28,7 @@ fn an_earlier_releases_window_and_interface_size_move_into_the_core(
 ) {
     use crate::interface_zoom::{Setting, setting};
     let mut app = Harness::start_with(cx, |profile| {
-        let state = json!({ "x": 0, "y": 0, "width": 1100, "height": 700 });
+        let state = json!({ "x": 0, "y": 0, "width": 1100, "height": 800 });
         std::fs::write(profile.join("window-state.json"), state.to_string())
             .expect("the window state");
         std::fs::write(profile.join("interface-zoom.json"), r#"{"zoom":125}"#)
@@ -36,14 +36,14 @@ fn an_earlier_releases_window_and_interface_size_move_into_the_core(
     });
     assert_eq!(app.cx.update(|cx| setting(cx)), Setting::Percent(125));
     let size = app.with_window(|window, _| window.bounds().size);
-    assert_eq!((size.width.as_f32(), size.height.as_f32()), (1100., 700.));
+    assert_eq!((size.width.as_f32(), size.height.as_f32()), (1100., 800.));
     app.wait_for_view_preference(ViewPreference::InterfaceZoom(Some(125)));
     app.wait_for_view_preference(ViewPreference::WindowState(Some(
         crate::window_state::WindowState {
             x: 0.,
             y: 0.,
             width: 1100.,
-            height: 700.,
+            height: 800.,
             maximized: false,
             full_screen: false,
         },
@@ -118,4 +118,51 @@ fn storage_cleans_up_what_earlier_versions_left(cx: &mut gpui_kit::TestAppContex
     app.wait_gone("storage-leftovers");
     assert!(!profile.join("IndexedDB").exists() && !profile.join("Cookies").exists());
     assert!(profile.join("databases/kept.txt").exists());
+}
+
+#[gpui_kit::test]
+fn a_compact_settings_dialog_shows_its_categories_or_one_with_a_way_back(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    use gpui_kit::{px, size};
+    let mut app = Harness::start(cx);
+    app.cx
+        .simulate_window_resize(app.window, size(px(640.), px(620.)));
+    app.click("settings");
+    assert!(app.shows("settings-sections"));
+    assert!(!app.shows("settings-page"));
+    assert!(!app.shows("settings-categories"));
+    app.click("s1-2");
+    assert!(app.shows("settings-page"));
+    assert!(!app.shows("settings-sections"));
+    assert_eq!(
+        app.find("settings-categories").label(),
+        Some("All settings")
+    );
+    app.click("settings-categories");
+    assert!(app.shows("settings-sections"));
+    assert!(!app.shows("settings-page"));
+    app.cx
+        .simulate_window_resize(app.window, size(px(1320.), px(880.)));
+    app.settle();
+    assert!(app.shows("settings-sections"));
+    assert!(app.shows("settings-page"));
+    assert!(!app.shows("settings-categories"));
+}
+
+#[gpui_kit::test]
+fn settings_opened_at_a_category_in_a_compact_window_shows_that_category(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    use gpui_kit::{px, size};
+    let mut app = Harness::start(cx);
+    app.cx
+        .simulate_window_resize(app.window, size(px(640.), px(620.)));
+    app.with_window(|window, cx| {
+        crate::shell::open_settings(crate::pages::settings::Section::Sound, window, cx)
+    });
+    app.settle();
+    assert!(app.shows("settings-page"));
+    assert!(app.shows("settings-categories"));
+    assert!(!app.shows("settings-sections"));
 }

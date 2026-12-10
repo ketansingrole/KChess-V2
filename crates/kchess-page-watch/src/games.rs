@@ -1147,7 +1147,7 @@ fn simul_line(simul: &Simul) -> String {
         if let Some(at) = simul.starts_at {
             parts.push(format!(
                 "starts {}",
-                crate::dates::local_format(at as f64, "%b %-d, %-I:%M %p")
+                crate::dates::local_format(at as f64, kchess_ui::locale::Form::DayTime)
             ));
         }
     }

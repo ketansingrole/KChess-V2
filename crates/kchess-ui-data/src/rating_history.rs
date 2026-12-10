@@ -1,6 +1,7 @@
 //! A player's rating history by mode and range (Home's activity and Players): Lichess's own
 //! history, with modes it has no points for filled from games.
 
+use kchess_ui::locale::Form;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::rc::Rc;
@@ -43,10 +44,15 @@ const YEARS_SPAN_MS: f64 = 400. * DAY_MS;
 pub fn chart_dates(first: f64, last: f64) -> impl Fn(f64) -> (SharedString, SharedString) {
     let years = last - first > YEARS_SPAN_MS;
     move |millis| {
-        let format = |pattern: &str| crate::dates::utc_format(millis, pattern).unwrap_or_default();
+        let format = |form| crate::dates::utc_format(millis, form).unwrap_or_default();
         (
-            format(if years { "%b %y" } else { "%b %-d" }).into(),
-            format("%b %-d, %Y").into(),
+            format(if years {
+                Form::MonthYear
+            } else {
+                Form::MonthDay
+            })
+            .into(),
+            format(Form::Date).into(),
         )
     }
 }
@@ -465,7 +471,8 @@ mod tests {
         assert_eq!(
             jiff::Timestamp::from_millisecond(date as i64)
                 .unwrap()
-                .strftime("%Y-%m-%d")
+                .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+                .date()
                 .to_string(),
             "2026-01-05"
         );
