@@ -1,4 +1,4 @@
-# 0085. Page names are fixed in the shell; what pages do is registered on each App
+# 0086. Page names are fixed in the shell; what pages do is registered on each App
 
 Status: Accepted, 2026-12-10.
 

@@ -13,7 +13,7 @@ use kchess_ui::theme::font;
 
 use super::{TournamentsPage, control};
 use kchess_ui::icon;
-use kchess_ui::theme::{Palette, icon_size, radii, tint};
+use kchess_ui::theme::{Palette, Tint, categorical, icon_size, radii, tint};
 use kchess_ui_board::widgets;
 use kchess_ui_board::widgets::KeyboardFocus as _;
 use kchess_ui_board::widgets::Pressable as _;
@@ -47,11 +47,11 @@ pub(crate) enum Category {
     Variant,
 }
 
-const CATEGORIES: [(Category, &str, u32); 4] = [
-    (Category::Standard, "Hourly & player-made", 0x3a8a30),
-    (Category::Special, "Special events", 0x1a6fb8),
-    (Category::Capped, "Rating-limited", 0x6152e0),
-    (Category::Variant, "Variants", 0x7f5232),
+const CATEGORIES: [(Category, &str, usize); 4] = [
+    (Category::Standard, "Hourly & player-made", 6),
+    (Category::Special, "Special events", 1),
+    (Category::Capped, "Rating-limited", 7),
+    (Category::Variant, "Variants", 2),
 ];
 
 pub(crate) fn category_of(arena: &TournamentSummary) -> Category {
@@ -208,7 +208,12 @@ pub(crate) fn legend(palette: &Palette) -> impl IntoElement {
         .children(CATEGORIES.iter().map(|(_, label, color)| {
             h_flex()
                 .gap(space::S)
-                .child(div().size(px(10.)).rounded(radii::SMALL).bg(rgb(*color)))
+                .child(
+                    div()
+                        .size(px(10.))
+                        .rounded(radii::SMALL)
+                        .bg(categorical(*color, palette.dark)),
+                )
                 .child(*label)
         }))
 }
@@ -397,10 +402,11 @@ impl TournamentsPage {
         palette: &Palette,
     ) -> AnyElement {
         let id = arena.id.clone();
-        let color = CATEGORIES
+        let slot = CATEGORIES
             .iter()
             .find(|(category, _, _)| *category == category_of(arena))
-            .map_or(0x3a8a30, |(_, _, color)| *color);
+            .map_or(CATEGORIES[0].2, |(_, _, slot)| *slot);
+        let color = categorical(slot, palette.dark);
         let finished = arena.status == TournamentStatus::Finished;
         let players = arena.nb_players.as_f64().unwrap_or_default();
         let sub = format!(
@@ -425,13 +431,19 @@ impl TournamentsPage {
             .overflow_hidden()
             .rounded(radii::BOX)
             .border_1()
-            .border_color(tint(rgb(color).into(), 40.))
+            .border_color(tint(color, Tint::Strong))
             .bg(tint(
-                rgb(color).into(),
-                if palette.dark { 32. } else { 16. },
+                color,
+                if palette.dark {
+                    Tint::Medium
+                } else {
+                    Tint::Light
+                },
             ))
             .text_color(palette.highlighted)
-            .when(finished, |bar| bar.opacity(0.42))
+            .when(finished, |bar| {
+                bar.opacity(kchess_ui::theme::fade::DISABLED)
+            })
             .cursor_pointer()
             .pressable_fade(0.9)
             .tooltip({
@@ -456,7 +468,7 @@ impl TournamentsPage {
                         h_flex()
                             .gap(space::XS)
                             .text_size(font::BODY)
-                            .opacity(0.9)
+                            .opacity(kchess_ui::theme::fade::SUBDUED)
                             .child(div().truncate().child(sub))
                             // "· 👤 23": the count after its icon.
                             .when(players > 0., |line| {

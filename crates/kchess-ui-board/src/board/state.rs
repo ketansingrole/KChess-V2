@@ -3,9 +3,7 @@
 
 use super::*;
 use kchess_ui::space;
-
-/// The checkmated king's "#" badge, Lichess's red.
-const MATE_BADGE: u32 = 0xdf5353;
+use kchess_ui::theme::chess;
 
 /// A move's label as a badge over its square's top-right corner.
 #[derive(Clone, Debug, PartialEq)]
@@ -31,7 +29,7 @@ pub struct SparePiece(pub Piece);
 #[derive(Clone, Debug, PartialEq)]
 pub struct Circle {
     pub square: Square,
-    pub color: u32,
+    pub color: Hsla,
 }
 
 impl Circle {
@@ -39,7 +37,7 @@ impl Circle {
     pub fn brush(brush: &str, square: Square) -> Circle {
         Circle {
             square,
-            color: brush_color(brush),
+            color: chess::brush(brush),
         }
     }
 
@@ -62,22 +60,12 @@ impl Circle {
 pub struct Arrow {
     pub from: Square,
     pub to: Square,
-    pub color: u32,
+    pub color: Hsla,
     pub opacity: f32,
     pub width: f32,
     /// What a screen reader hears it as, for an arrow that tells the player a move (a hint, a
     /// solution); drawings and the engine's lines are seen, not said.
     pub spoken: Option<&'static str>,
-}
-
-/// Chessground's brushes by name: `green`, `red`, `blue` and `yellow`.
-pub(crate) fn brush_color(brush: &str) -> u32 {
-    match brush {
-        "red" => 0x882020,
-        "blue" => 0x003088,
-        "yellow" => 0xe68f00,
-        _ => 0x15781b,
-    }
 }
 
 impl Arrow {
@@ -86,7 +74,7 @@ impl Arrow {
         Arrow {
             from,
             to,
-            color: brush_color(brush),
+            color: chess::brush(brush),
             opacity: 1.,
             width: 10.,
             spoken: None,
@@ -113,9 +101,9 @@ impl Arrow {
     /// thinner.
     pub fn engine(from: Square, to: Square, rank: usize) -> Arrow {
         let (color, opacity) = if rank == 0 {
-            (0x003088, 0.4)
+            (chess::engine_arrow(true), 0.4)
         } else {
-            (0x4a4a4a, 0.35)
+            (chess::engine_arrow(false), 0.35)
         };
         Arrow {
             from,
@@ -214,7 +202,7 @@ impl BoardState {
             .map(|square| Badge {
                 square,
                 glyph: "#",
-                color: rgb(MATE_BADGE).into(),
+                color: chess::checkmate(),
             });
         let drops = if can_move {
             kchess_domain::position::drop_dests(position)

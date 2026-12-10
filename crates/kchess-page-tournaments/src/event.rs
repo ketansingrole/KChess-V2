@@ -18,6 +18,7 @@ use shakmaty::Color;
 
 use super::{RESULTS_PAGE, TournamentsPage, control};
 use kchess_ui::icon;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::{Palette, radii};
 use kchess_ui_board::board::{BoardState, ChessBoard};
 use kchess_ui_board::widgets::Pressable as _;
@@ -231,12 +232,7 @@ impl TournamentsPage {
                             .child(
                                 h_flex()
                                     .gap(space::S_NUDGE)
-                                    .child(
-                                        div()
-                                            .text_size(font::HEADING)
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .child(summary.name.clone()),
-                                    )
+                                    .child(div().text_heading().child(summary.name.clone()))
                                     .child(widgets::info_tip(
                                         "tournament-system-about",
                                         crate::system_about(summary.system),
@@ -777,11 +773,7 @@ fn podium_place(
         .child(
             icon("trophy")
                 .size(icon_size::LARGE)
-                .text_color(rgb(match index {
-                    0 => 0xd4a017,
-                    1 => 0x9e9e9e,
-                    _ => 0xb0703c,
-                })),
+                .text_color(kchess_ui::theme::medal(index)),
         )
         .child(
             player_link(("podium", index), entry.name.clone(), palette.primary)

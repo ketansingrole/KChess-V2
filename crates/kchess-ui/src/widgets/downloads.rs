@@ -84,9 +84,9 @@ impl RenderOnce for DownloadRow {
                     .items_center()
                     .justify_center()
                     .rounded(radii::BOX)
-                    .bg(self
-                        .tint
-                        .map_or(palette.accented, |color| crate::theme::tint(color, 16.)))
+                    .bg(self.tint.map_or(palette.accented, |color| {
+                        crate::theme::tint(color, crate::theme::Tint::Light)
+                    }))
                     .child(
                         self.glyph
                             .size(icon_size::MEDIUM)

@@ -38,21 +38,9 @@ use shakmaty::{Board, ByColor, ByRole, Color, File, Piece, Position as _, Rank, 
 use crate::settings::SettingsHandle;
 use crate::theme::radii;
 
-/// Chessground's square colors.
-const LAST_MOVE: u32 = 0x9bc70069; // rgba(155, 199, 0, 0.41)
-const SELECTED: u32 = 0x14551e80; // rgba(20, 85, 30, 0.5)
-const DEST_DOT: u32 = 0x14551e80; // rgba(20, 85, 30, 0.5)
-const DEST_CORNER: u32 = 0x1455004d; // rgba(20, 85, 0, 0.3)
 /// The strip right of and below the board that holds coordinates drawn outside it, inside the
 /// board's own bounds so the controls beside it cannot cover them.
 const OUTSIDE_GUTTER: Pixels = px(16.);
-const DEST_HOVER: u32 = 0x14551e4d; // rgba(20, 85, 30, 0.3)
-/// Chessground's queued premove and its targets.
-const PREMOVE: u32 = 0x141e5580; // rgba(20, 30, 85, 0.5)
-const PREMOVE_DOT: u32 = 0x141e5580;
-/// Chessground's premove target under the pointer, and on a piece.
-const PREMOVE_HOVER: u32 = 0x141e5533; // rgba(20, 30, 85, 0.2)
-const PREMOVE_CORNER: u32 = 0x141e5533;
 /// After a click-to-move, a press moves this far before it is a drag (Chessground's
 /// `draggable.distance`); otherwise the piece lifts as it is pressed (`autoDistance`).
 const DRAG_THRESHOLD: Pixels = px(3.);

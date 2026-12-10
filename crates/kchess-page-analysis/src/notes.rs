@@ -19,7 +19,7 @@ use kchess_domain::trainer::analysis_tree;
 use kchess_ui::icon;
 
 use crate::game::tree::{comment_text, move_number};
-use crate::theme::{Palette, radii, tint};
+use crate::theme::{Palette, Tint, radii, tint};
 use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
 
@@ -236,8 +236,8 @@ impl AnalysisPage {
             .cursor_pointer()
             .when(on, |button| {
                 button
-                    .border_color(tint(palette.primary, 60.))
-                    .bg(tint(palette.primary, 22.))
+                    .border_color(tint(palette.primary, Tint::Heavy))
+                    .bg(tint(palette.primary, Tint::Soft))
                     .text_color(palette.highlighted)
             })
             .when(!on, |button| {
