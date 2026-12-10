@@ -222,7 +222,6 @@ fn bind_keys(cx: &mut App) {
         bind("secondary-shift--", ZoomOut, cx),
         bind("secondary-0", ActualSize, cx),
         bind("secondary-/", ShowShortcuts, cx),
-        bind("secondary-?", ShowShortcuts, cx),
         bind("f6", FocusPane, cx),
         bind("shift-f6", FocusPane, cx),
         // Outside a text field, Undo and Redo reach the page (the analysis board's edits); a
@@ -262,9 +261,15 @@ fn bind_keys(cx: &mut App) {
     } else {
         bind("ctrl-b", ToggleSidebar, cx)
     }]);
-    if !cfg!(target_os = "macos") {
-        cx.bind_keys([bind("f1", ShowShortcuts, cx)]);
-    }
+    cx.bind_keys(if cfg!(target_os = "macos") {
+        [bind("cmd-?", crate::help::ShowHelp, cx)].to_vec()
+    } else {
+        [
+            bind("f1", crate::help::ShowHelp, cx),
+            bind("ctrl-?", ShowShortcuts, cx),
+        ]
+        .to_vec()
+    });
     cx.bind_keys([
         KeyBinding::new("?", ShowShortcuts, Some("!Input")),
         KeyBinding::new("z", ToggleZen, Some("!Input")),
@@ -614,6 +619,23 @@ mod tests {
         assert_eq!(disabled(&menus_changed, "Go", "Back"), Some(false));
         let puzzles = crate::pages::Page::Puzzles.info().label;
         assert_eq!(checked(&menus_changed, "Go", puzzles), Some(true));
+    }
+
+    #[gpui_kit::test]
+    fn help_is_on_the_platforms_help_key(cx: &mut gpui_kit::TestAppContext) {
+        use kchess_ui::keys::keystroke;
+        cx.update(|cx| {
+            super::bind_keys(cx);
+            let help = super::keys(&crate::help::ShowHelp, cx);
+            let shortcuts = super::all_keys(&super::ShowShortcuts, cx);
+            if cfg!(target_os = "macos") {
+                assert_eq!(help, Some(keystroke("cmd-?")));
+            } else {
+                assert_eq!(help, Some(keystroke("f1")));
+                assert!(shortcuts.contains(&keystroke("ctrl-?")), "{shortcuts:?}");
+                assert!(!shortcuts.contains(&keystroke("f1")), "{shortcuts:?}");
+            }
+        });
     }
 
     #[test]

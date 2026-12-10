@@ -49,6 +49,7 @@ pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>
                     format!("{} {}", keys(&ZoomIn), keys(&ZoomOut)),
                 ),
                 ("Actual size", keys(&ActualSize)),
+                ("KChess Help", keys(&crate::help::ShowHelp)),
                 (
                     "Keyboard shortcuts",
                     menu::all_keys(&ShowShortcuts, cx).join(" "),
