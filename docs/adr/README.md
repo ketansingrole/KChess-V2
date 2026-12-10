@@ -182,3 +182,4 @@ the old one's status `Superseded by NNNN`.
 | [0172](0172-lichess-tv-move-list-line-up.md) | A TV game's move list is lined up with Lichess's export and never shows a wrong move |
 | [0173](0173-lichess-watch-feeds.md) | Watching a Lichess TV channel or game asks again when its feed goes quiet |
 | [0174](0174-kchess-standin-lichess-one-server.md) | The stand-in Lichess is one server per process, telling tests apart by their login |
+| [0200](0200-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |

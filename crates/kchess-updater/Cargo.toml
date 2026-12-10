@@ -42,6 +42,8 @@ ring = "0.17"
 base64 = "0.23"
 # How long the tests' servers wait for their client to hang up (`HANG_UP_WAIT`).
 kchess-testkit.workspace = true
+# A paused clock that runs the tries' waits at once (`retried`).
+tokio = { version = "1", features = ["macros", "rt", "test-util"] }
 
 [lints]
 workspace = true

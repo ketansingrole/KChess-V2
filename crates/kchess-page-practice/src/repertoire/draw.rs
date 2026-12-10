@@ -16,6 +16,7 @@ use gpui_kit::*;
 use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_nav::page::Page;
 use shakmaty::Color;
 
@@ -318,8 +319,7 @@ pub(super) fn panel_head(help: Popover, palette: &Palette, cx: &mut Context<Repe
         .gap(space::S)
         .child(
             div()
-                .text_size(font::LARGE)
-                .font_weight(FontWeight::MEDIUM)
+                .text_label()
                 .text_color(palette.highlighted)
                 .child("Repertoire"),
         )
@@ -361,6 +361,7 @@ pub(super) fn help_popover(drills_opening: bool) -> Popover {
             Button::new("repertoire-help-button")
                 .ghost()
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("circle-help"))
                 .accessibility_label("How replies are chosen"),
         )

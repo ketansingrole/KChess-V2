@@ -13,6 +13,7 @@ use kchess_contracts::types::{Drill, Judgment, Named};
 use kchess_domain::variant::Variant;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 use shakmaty::{Color, Square};
 
@@ -344,6 +345,7 @@ impl AnalysisPage {
                 Button::new("stop-practice")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("x"))
                     .tooltip("Stop practice")
                     .accessibility_label("Stop practice")
@@ -523,11 +525,7 @@ impl AnalysisPage {
 
 /// One line of the practice card's status.
 fn status_line(text: AnyElement, color: Hsla) -> Div {
-    div()
-        .text_size(font::LARGE)
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(color)
-        .child(text)
+    div().text_label().text_color(color).child(text)
 }
 
 /// The finished practice: the score, and practising again.
