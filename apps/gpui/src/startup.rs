@@ -1,5 +1,4 @@
-//! How the app starts: what it needs before its core (`init`), the same in the app and its tests,
-//! then the startup screen. The app's models start from the settings and library
+//! The startup screen. The app's models start from the settings and library
 //! the core reads from the profile; when the core cannot read them, starting with defaults would
 //! write them over the profile at the next save, so the window says why instead, with Try again.
 
@@ -12,8 +11,6 @@ use kchess_ui::space;
 use crate::core::AppCore;
 use kchess_contracts::{CoreError, calls};
 
-/// What the app needs before its core starts, wherever it runs: its pages, keys and menus, Help
-/// and notices. What follows the machine's own settings (motion, contrast) the app adds itself.
 pub(crate) fn init(cx: &mut App) {
     gpui_kit::init(cx);
     crate::pages::register_pages(cx);

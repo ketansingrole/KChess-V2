@@ -79,7 +79,6 @@ pub struct PageInfo {
 }
 
 impl Page {
-    /// Every page, in the sidebar's order.
     pub const ALL: [Page; 20] = [
         Page::Dashboard,
         Page::Computer,
@@ -139,7 +138,6 @@ impl Page {
     }
 }
 
-/// Each page's name and place, at its `Page`'s place.
 const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Dashboard,
