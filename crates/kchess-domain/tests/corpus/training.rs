@@ -6,6 +6,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use kchess_domain::js;
+use kchess_domain::misc::constants::EngineLevel;
 use kchess_domain::training::clock::{ClockState, SetData, format_clock};
 use kchess_domain::training::data::data;
 use kchess_domain::training::openings::{self, ExplorerMove};
@@ -204,14 +205,20 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
         // Engine levels.
         "engineLadder" => to_value(engine_levels::ladder()),
         "defaultEngineLevels" => to_value(engine_levels::default_levels()),
-        "engineLevelInfo" => {
-            text_arg(args, 0, "id").and_then(|id| to_value(engine_levels::info(id).cloned()))
-        }
-        "engineLevelLabel" => text_arg(args, 0, "id")
-            .and_then(engine_levels::label)
-            .map(Value::String),
-        "normalizeEngineLevels" => value_arg::<Vec<String>>(args, 0, "levels")
-            .and_then(|levels| to_value(engine_levels::normalize(&levels))),
+        "engineLevelInfo" => text_arg(args, 0, "id")
+            .and_then(|id| to_value(EngineLevel::from_key(id).map(engine_levels::info))),
+        "engineLevelLabel" => text_arg(args, 0, "id").and_then(|id| {
+            EngineLevel::from_key(id)
+                .map(|level| Value::String(engine_levels::label(level)))
+                .ok_or_else(|| format!("unknown engine level {id}"))
+        }),
+        "normalizeEngineLevels" => value_arg::<Vec<String>>(args, 0, "levels").and_then(|levels| {
+            let known: Vec<EngineLevel> = levels
+                .iter()
+                .filter_map(|level| EngineLevel::from_key(level))
+                .collect();
+            to_value(engine_levels::normalize(&known))
+        }),
         // UCI `info` lines.
         "parseInfo" => text_arg(args, 0, "text").map(|text| {
             let white_to_move = arg(args, 1).and_then(Value::as_bool).unwrap_or(false);

@@ -1,4 +1,4 @@
-# 0166. Played games are stored one row each, within the limits the single archive document had
+# 0167. Played games are stored one row each, within the limits the single archive document had
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

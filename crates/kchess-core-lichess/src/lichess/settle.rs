@@ -11,27 +11,17 @@ use std::future::Future;
 use std::time::Duration;
 
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
+use kchess_core_base::retry::{Backoff, Retry};
 
-use super::stream::Backoff;
-
-/// How long Lichess is read again, while the reading fails, to settle a write or finish a read.
-const SETTLE_FOR: Duration = Duration::from_secs(30);
-const SETTLE_RETRY: Backoff = Backoff {
-    first: Duration::from_secs(1),
-    most: Duration::from_secs(8),
+const SETTLE: Retry = Retry {
+    backoff: Backoff {
+        first: Duration::from_secs(1),
+        most: Duration::from_secs(8),
+    },
+    budget: Duration::from_secs(30),
 };
 
-/// Whether Lichess may have acted on a request that failed: its answer was lost or late, or
-/// Lichess failed while answering it.
-pub(crate) fn outcome_unknown(cause: &CoreError) -> bool {
-    !cause.aborted
-        && matches!(
-            cause.kind,
-            Some(ErrorKind::Offline | ErrorKind::TimedOut | ErrorKind::Unavailable)
-        )
-}
-
-/// Settles a write that failed with `cause`, whose outcome is unknown: `look` reads Lichess and
+/// Settles a write that failed with `cause`, which `may_have_been_done`: `look` reads Lichess and
 /// finds the write's result there (`Some`) or not (`None`). Its result when found; `cause` when
 /// Lichess shows the write undone, so it may be sent again; and `unsure`, an error saying to look
 /// before trying again, when Lichess cannot be read for a while.
@@ -47,28 +37,13 @@ where
     }
 }
 
-/// Reads Lichess with `read`, again while it fails for want of an answer (offline, timed out,
+/// Reads Lichess with `read`, again while it fails for now (`is_transient`: offline, timed out,
 /// unavailable or rate limited), for a while: for a read nothing else will ask for again. Its
-/// first other failure, or the last once `SETTLE_FOR` has passed.
-pub(crate) async fn read_again<T, F, Fut>(mut read: F) -> CoreResult<T>
+/// first other failure, or the last once `SETTLE`'s budget has passed.
+pub(crate) async fn read_again<T, F, Fut>(read: F) -> CoreResult<T>
 where
     F: FnMut() -> Fut,
     Fut: Future<Output = CoreResult<T>>,
 {
-    let (mut failures, mut waited) = (0, Duration::ZERO);
-    loop {
-        match read().await {
-            Ok(found) => return Ok(found),
-            Err(cause)
-                if !(outcome_unknown(&cause) || cause.kind == Some(ErrorKind::RateLimited))
-                    || waited >= SETTLE_FOR =>
-            {
-                return Err(cause);
-            }
-            Err(_) => {}
-        }
-        let wait = SETTLE_RETRY.after(failures);
-        tokio::time::sleep(wait).await;
-        (failures, waited) = (failures + 1, waited + wait);
-    }
+    SETTLE.run(CoreError::is_transient, read).await
 }

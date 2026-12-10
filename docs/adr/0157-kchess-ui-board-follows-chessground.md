@@ -1,4 +1,4 @@
-# 0156. The board's pointer, own moves and premoves behave as Chessground and lila do
+# 0157. The board's pointer, own moves and premoves behave as Chessground and lila do
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

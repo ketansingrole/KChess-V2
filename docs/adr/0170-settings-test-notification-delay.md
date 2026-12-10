@@ -1,4 +1,4 @@
-# 0169. A test notification is sent five seconds after it is asked for
+# 0170. A test notification is sent five seconds after it is asked for
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

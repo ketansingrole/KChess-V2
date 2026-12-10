@@ -1,4 +1,4 @@
-# 0170. The spectator runs one watch at a time, its token cancelled in the lock that moves it on
+# 0171. The spectator runs one watch at a time, its token cancelled in the lock that moves it on
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

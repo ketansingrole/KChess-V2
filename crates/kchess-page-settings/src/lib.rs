@@ -52,7 +52,6 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, Icon, IndexPath, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_contracts::Level;
 use kchess_contracts::types::{
     AppTheme, Appearance, CloseAction, CoordinateMode, EngineLevel, EngineStatus, PieceAnimation,
     ProfileArea, PromotionMode, Settings,
@@ -67,7 +66,7 @@ use crate::widgets::Pressable as _;
 use crate::widgets::columns;
 use kchess_ui::icon;
 
-pub use kchess_ui_nav::sections::{Section, SectionGroup};
+pub use kchess_ui_nav::sections::{Section, SectionExt, SectionGroup};
 
 pub const APPEARANCES: [(Appearance, &str, &str); 3] = [
     (Appearance::System, "System", "monitor"),
@@ -130,11 +129,8 @@ fn zoom_hint(cx: &App) -> String {
 }
 
 fn kept_section(cx: &App) -> Option<Section> {
-    let label = crate::prefs::get(cx).settings_section.clone()?;
-    SectionGroup::ALL
-        .into_iter()
-        .flat_map(SectionGroup::sections)
-        .find(|section| section.label() == label)
+    crate::prefs::get(cx)
+        .settings_section
         .filter(|section| *section != Section::Appearance)
 }
 
@@ -265,10 +261,6 @@ fn levels_in_ladder_order_keeping_one(
     })
 }
 
-fn level_id(id: &str) -> Result<EngineLevel, String> {
-    EngineLevel::from_key(id).ok_or_else(|| format!("engine level {id}: not one KChess has"))
-}
-
 pub struct SettingsPage {
     section: Section,
     area: Measured,
@@ -336,18 +328,12 @@ fn volume_slider(volume: f64) -> SliderState {
 fn level_ladder() -> Vec<Rung> {
     engine_levels::ladder()
         .iter()
-        .map(|rung| {
-            Ok(Rung {
-                id: level_id(&rung.id)?,
-                label: rung.label.clone(),
-                elo: rung.elo,
-            })
+        .map(|rung| Rung {
+            id: rung.id,
+            label: rung.label.clone(),
+            elo: rung.elo,
         })
-        .collect::<Result<_, String>>()
-        .unwrap_or_else(|cause| {
-            crate::log::write(Level::Warn, "settings", &cause);
-            Vec::new()
-        })
+        .collect()
 }
 
 impl SettingsPage {
@@ -672,7 +658,7 @@ impl SettingsPage {
         self.section = section;
         crate::prefs::keep(
             cx,
-            crate::prefs::ViewPreference::SettingsSection(Some(section.label().to_string())),
+            crate::prefs::ViewPreference::SettingsSection(Some(section)),
         );
         self.reveal = None;
         self.scroll.set_offset(Point::default());

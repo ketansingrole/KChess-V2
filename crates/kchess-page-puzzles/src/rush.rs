@@ -155,7 +155,7 @@ impl PuzzleRush {
             warned: false,
             generation: Epoch::default(),
             board,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
             timers: Vec::new(),
             stats,
             _subscriptions: subscriptions,

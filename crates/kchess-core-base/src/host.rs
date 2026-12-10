@@ -22,6 +22,9 @@ pub trait Host: Send + Sync + 'static {
     fn transport(&self) -> Option<std::sync::Arc<dyn crate::net::Transport>> {
         None
     }
+    fn connectivity(&self) -> Option<std::sync::Arc<crate::connectivity::Connectivity>> {
+        None
+    }
 }
 
 /// Logs that `what`'s `method` failed, as a warning under `scope`: "Game database import failed

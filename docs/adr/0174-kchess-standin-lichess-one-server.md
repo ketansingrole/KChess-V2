@@ -1,4 +1,4 @@
-# 0173. The stand-in Lichess is one server per process, telling tests apart by their login
+# 0174. The stand-in Lichess is one server per process, telling tests apart by their login
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

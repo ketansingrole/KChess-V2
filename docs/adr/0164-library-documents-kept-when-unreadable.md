@@ -1,4 +1,4 @@
-# 0163. A library document that is damaged or from a newer release is kept, not replaced
+# 0164. A library document that is damaged or from a newer release is kept, not replaced
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

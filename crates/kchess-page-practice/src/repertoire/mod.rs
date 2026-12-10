@@ -7,7 +7,9 @@
 //! study: its named line, then the explorer's popular moves for a few more.
 
 use crate::prefs::ViewPreference;
-use kchess_contracts::types::{Keyed, RepertoireMisses, RepertoireSchedule, Study};
+use kchess_contracts::types::{
+    Keyed, RepertoireChapter, RepertoireMisses, RepertoireSchedule, RepertoireStudy, Study,
+};
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::time::Duration;
@@ -47,9 +49,6 @@ use lines::*;
 type Sources = (bool, bool, Vec<(String, String)>);
 /// Your games' database id, as the core names it.
 const OWN_DATABASE: &str = "own";
-/// The repertoire's value when it is the chosen opening rather than a study.
-const OPENING: &str = "opening";
-const ALL_CHAPTERS: &str = "all";
 /// How far past the named line an opening drill goes, in half-moves…
 const EXTRA_PLIES: usize = 6;
 /// …and how many positions it asks the explorer about to get there.
@@ -239,7 +238,9 @@ impl Repertoire {
                     if let SelectEvent::Confirm(Some(value)) = event {
                         crate::prefs::set(
                             cx,
-                            ViewPreference::RepertoireStudy(Some(value.to_string())),
+                            ViewPreference::RepertoireStudy(Some(RepertoireStudy::from(
+                                value.to_string(),
+                            ))),
                         );
                         this.refresh_selects_soon(cx);
                         this.rebuild(cx);
@@ -252,7 +253,9 @@ impl Repertoire {
                     if let SelectEvent::Confirm(Some(value)) = event {
                         crate::prefs::set(
                             cx,
-                            ViewPreference::RepertoireChapter(Some(value.to_string())),
+                            ViewPreference::RepertoireChapter(Some(RepertoireChapter::from(
+                                value.to_string(),
+                            ))),
                         );
                         this.rebuild(cx);
                     }
@@ -285,7 +288,7 @@ impl Repertoire {
             sources: Self::databases(cx),
             reply: None,
             board,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
             move_box,
             voice: VoiceMoves::new(crate::voice::VoiceSource::Repertoire, cx),
             study_select,
@@ -417,17 +420,17 @@ pub(crate) fn train_study(id: String, window: &mut Window, cx: &mut App) {
 /// The repertoire the Openings tab drills next: study `id`'s, or with `color` its lines for that
 /// side from every chapter, where its due lines come first.
 pub(crate) fn choose_study(id: String, color: Option<Color>, cx: &mut App) {
-    crate::prefs::set(cx, ViewPreference::RepertoireStudy(Some(id)));
+    crate::prefs::set(
+        cx,
+        ViewPreference::RepertoireStudy(Some(RepertoireStudy::from(id))),
+    );
     let Some(color) = color else {
         return;
     };
+    crate::prefs::set(cx, ViewPreference::RepertoireColor(Some(color.into())));
     crate::prefs::set(
         cx,
-        ViewPreference::RepertoireColor(Some(kchess_domain::color::name(color).to_string())),
-    );
-    crate::prefs::set(
-        cx,
-        ViewPreference::RepertoireChapter(Some(ALL_CHAPTERS.to_string())),
+        ViewPreference::RepertoireChapter(Some(RepertoireChapter::All)),
     );
 }
 
@@ -436,7 +439,7 @@ pub(crate) fn choose_opening(choice: kchess_ui_board::game::OpeningChoice, cx: &
     crate::prefs::set(cx, ViewPreference::RepertoireOpening(Some(choice)));
     crate::prefs::set(
         cx,
-        ViewPreference::RepertoireStudy(Some("opening".to_string())),
+        ViewPreference::RepertoireStudy(Some(RepertoireStudy::Opening)),
     );
 }
 
@@ -471,7 +474,9 @@ mod tests {
             crate::studies::init(&library, cx);
             crate::prefs::set(
                 cx,
-                crate::prefs::ViewPreference::RepertoireStudy(Some("s1".into())),
+                crate::prefs::ViewPreference::RepertoireStudy(Some(
+                    kchess_contracts::types::RepertoireStudy::Study("s1".into()),
+                )),
             );
             cx.new(|cx| super::Repertoire::new(window, cx))
         });

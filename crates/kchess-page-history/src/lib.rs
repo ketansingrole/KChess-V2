@@ -45,7 +45,7 @@ use shakmaty::Color;
 
 use crate::played::{PlayedGames, PlayedHandle};
 use kchess_ui::icon;
-use kchess_ui_nav::page::Page;
+use kchess_ui_nav::page::{Page, PageExt as _};
 use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, side_padding};
 use replay::GameReplay;
 
@@ -56,6 +56,7 @@ mod replay;
 use crate::theme::Palette;
 use crate::widgets::Pressable as _;
 use crate::widgets::{KeyboardFocus as _, Pill};
+use kchess_contracts::types::{HistoryFilter as Filter, HistorySource as Source};
 use kchess_ui_board::analysis::Opening;
 use kchess_ui_board::game_rows::{
     BADGE_WIDTH, badge, move_count, opening_name, opening_names_shown, opponent,
@@ -64,26 +65,12 @@ use list::*;
 
 const PAGE_SIZE: usize = 20;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Source {
-    Computer,
-    Board,
-    Lichess,
-    /// The online account's games bookmarked on Lichess.
-    Bookmarks,
-    /// The games the online account imported to Lichess.
-    Imported,
+trait SourceExt: Sized {
+    fn label(self) -> &'static str;
+    fn kept(cx: &App) -> Option<Self>;
 }
 
-impl Source {
-    const ALL: [Source; 5] = [
-        Source::Computer,
-        Source::Board,
-        Source::Lichess,
-        Source::Bookmarks,
-        Source::Imported,
-    ];
-
+impl SourceExt for Source {
     fn label(self) -> &'static str {
         match self {
             Source::Computer => "Computer",
@@ -95,10 +82,7 @@ impl Source {
     }
 
     fn kept(cx: &App) -> Option<Source> {
-        let name = kchess_ui_app::prefs::get(cx).history_source.clone()?;
-        Source::ALL
-            .into_iter()
-            .find(|source| format!("{source:?}") == name)
+        kchess_ui_app::prefs::get(cx).history_source
     }
 }
 
@@ -140,24 +124,19 @@ impl Period {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Filter {
-    All,
-    Win,
-    Loss,
-    White,
-    Black,
-    Draw,
-    Unfinished,
+trait FilterExt: Sized {
+    fn kept(source: Source, cx: &App) -> Option<Self>;
+    fn shows(self, outcome: &str) -> bool;
+    fn count(self, outcomes: &[String]) -> usize;
 }
 
-impl Filter {
+impl FilterExt for Filter {
     fn kept(source: Source, cx: &App) -> Option<Filter> {
-        let name = kchess_ui_app::prefs::get(cx).history_filter.clone()?;
+        let kept = kchess_ui_app::prefs::get(cx).history_filter?;
         filters(source)
             .into_iter()
             .map(|(filter, _)| filter)
-            .find(|filter| format!("{filter:?}") == name)
+            .find(|filter| *filter == kept)
     }
 
     /// Whether a game of `outcome` is listed under the filter.
@@ -643,7 +622,7 @@ impl HistoryPage {
         self.filter = Filter::All;
         kchess_ui_app::prefs::set(
             cx,
-            kchess_ui_app::prefs::ViewPreference::HistorySource(Some(format!("{source:?}"))),
+            kchess_ui_app::prefs::ViewPreference::HistorySource(Some(source)),
         );
         kchess_ui_app::prefs::set(
             cx,
@@ -676,7 +655,7 @@ impl HistoryPage {
         self.filter = filter;
         kchess_ui_app::prefs::set(
             cx,
-            kchess_ui_app::prefs::ViewPreference::HistoryFilter(Some(format!("{filter:?}"))),
+            kchess_ui_app::prefs::ViewPreference::HistoryFilter(Some(filter)),
         );
         self.page = 0;
         cx.notify();

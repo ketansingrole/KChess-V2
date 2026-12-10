@@ -10,6 +10,7 @@ use kchess_contracts::types::{
 };
 use std::time::{Duration, Instant};
 
+use kchess_domain::color::ColorChoice;
 use kchess_domain::games::Outcome;
 use kchess_domain::games::archive::Snapshot;
 use kchess_domain::games::computer::{self, ComputerGame, SearchRequest};
@@ -246,9 +247,9 @@ impl Session<'_> {
         self.written(writes).await;
     }
 
-    /// Play as `color` (`white`, `black` or `random`): a new game, as the app's New game starts
-    /// one, unless the game on the board is still being played.
-    async fn choose_color(&mut self, color: &str) -> Result<(), String> {
+    /// Play as `color`: a new game, as the app's New game starts one, unless the game on the
+    /// board is still being played.
+    async fn choose_color(&mut self, color: ColorChoice) -> Result<(), String> {
         let color = kchess_games::draw_color(color)?;
         let Game::Computer(game) = &self.game else {
             return Ok(());
@@ -359,13 +360,9 @@ impl Session<'_> {
                     return;
                 }
             };
-            let Some(level) = EngineLevel::from_key(&request.level) else {
-                eprintln!("Engine: Invalid engine level.");
-                return;
-            };
             let search = self.core.request(calls::BestMove {
                 moves: Moves(request.moves.clone()),
-                level,
+                level: request.level,
                 options: Some((&request.options).into()),
             });
             let reply = search.await;
@@ -463,7 +460,7 @@ impl Session<'_> {
 }
 
 /// What `play` was given: a level, a colour and a variant.
-pub type Choices = (Option<String>, Option<String>, Option<Variant>);
+pub type Choices = (Option<EngineLevel>, Option<ColorChoice>, Option<Variant>);
 
 /// The variant a word names by its Lichess key, in any case (`crazyhouse`, `KingOfTheHill`).
 fn variant_named(word: &str) -> Option<Variant> {
@@ -477,12 +474,16 @@ fn variant_named(word: &str) -> Option<Variant> {
 pub fn choices(words: &[String]) -> Result<Choices, String> {
     let (mut level, mut color, mut variant) = (None, None, None);
     for word in words {
-        match (word.as_str(), variant_named(word)) {
-            ("white" | "black" | "random", _) if color.is_none() => color = Some(word.clone()),
+        match (ColorChoice::from_key(word), variant_named(word)) {
+            (Some(chosen), _) if color.is_none() => color = Some(chosen),
             (_, Some(named)) if variant.is_none() => variant = Some(named),
-            (other, Some(_)) => return Err(format!("Unexpected argument {other}.")),
-            _ if level.is_none() => level = Some(word.clone()),
-            (other, _) => return Err(format!("Unexpected argument {other}.")),
+            (_, Some(_)) => return Err(format!("Unexpected argument {word}.")),
+            _ if level.is_none() => {
+                level = Some(
+                    EngineLevel::from_key(word).ok_or_else(|| format!("Unknown level {word}."))?,
+                );
+            }
+            _ => return Err(format!("Unexpected argument {word}.")),
         }
     }
     Ok((level, color, variant))
@@ -556,14 +557,11 @@ pub fn local_variant(words: &[String]) -> Result<Option<Variant>, String> {
 async fn computer_game(
     core: &CoreClient,
     saved: Option<ComputerSession>,
-    level: Option<String>,
+    level: Option<EngineLevel>,
     variant: Option<Variant>,
 ) -> Result<Game, String> {
     let mut saved: Option<computer::Saved> = saved.map(computer::Saved::from);
     if let Some(level) = level {
-        if EngineLevel::from_key(&level).is_none() {
-            return Err(format!("Unknown level {level}."));
-        }
         saved.get_or_insert_default().level = Some(level);
     }
 
@@ -652,8 +650,8 @@ pub async fn interactive(
     core: &CoreClient,
     events: &mut UnboundedReceiver<ClientEvent>,
     computer: bool,
-    level: Option<String>,
-    color: Option<String>,
+    level: Option<EngineLevel>,
+    color: Option<ColorChoice>,
     variant: Option<Variant>,
     fen: Option<String>,
 ) -> Result<(), String> {
@@ -698,7 +696,7 @@ pub async fn interactive(
     };
     session.written(writes).await;
     if let Some(color) = color.filter(|_| computer) {
-        session.choose_color(&color).await?;
+        session.choose_color(color).await?;
     }
     if variant.is_some() || fen.is_some() {
         let variant = variant.unwrap_or(Variant::Standard);

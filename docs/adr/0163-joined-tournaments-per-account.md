@@ -1,4 +1,4 @@
-# 0162. Joined tournaments belong to an account, and a signed-out account's are forgotten
+# 0163. Joined tournaments belong to an account, and a signed-out account's are forgotten
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

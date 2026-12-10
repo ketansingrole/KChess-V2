@@ -13,6 +13,7 @@ use kchess_delta::hex;
 pub const INFO_FILE: &str = "core.json";
 /// The file in the profile with the token clients send in `hello`.
 pub const TOKEN_FILE: &str = "core.token";
+pub const START_LOCK: &str = "core.start.lock";
 
 /// What `core.json` says about the running core.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]

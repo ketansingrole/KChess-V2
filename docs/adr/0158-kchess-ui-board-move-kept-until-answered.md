@@ -1,4 +1,4 @@
-# 0157. The board keeps the player's move until the page answers it
+# 0158. The board keeps the player's move until the page answers it
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

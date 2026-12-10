@@ -1,4 +1,4 @@
-# 0168. Settings keeps only the latest answer to its storage size and engine reads
+# 0169. Settings keeps only the latest answer to its storage size and engine reads
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

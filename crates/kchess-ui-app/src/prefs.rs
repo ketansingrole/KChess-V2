@@ -380,7 +380,7 @@ mod tests {
             writes: Some(writes),
             ..Preferences::default()
         };
-        prefs.write(WatchTab(Some("games".into())));
+        prefs.write(WatchTab(Some(kchess_contracts::types::WatchTab::Tv)));
         prefs.write(PuzzleMode(None));
         prefs.write(BookPage(Some(1)));
         pool.run_until_stalled();
@@ -401,7 +401,7 @@ mod tests {
             [
                 BookPage(Some(2)),
                 PuzzleMode(None),
-                WatchTab(Some("games".into())),
+                WatchTab(Some(kchess_contracts::types::WatchTab::Tv)),
             ]
         );
         assert!(failed.lock().unwrap().is_empty());
@@ -417,25 +417,36 @@ mod tests {
             writes: Some(writes),
             ..Preferences::default()
         };
-        prefs.values.watch_tab = Some("games".into());
+        prefs.values.watch_tab = Some(kchess_contracts::types::WatchTab::Tv);
         prefs.values.book_page = Some(1);
         let since = prefs.changes;
-        prefs.values.studies_tab = Some("local".into());
-        prefs.write(StudiesTab(Some("local".into())));
+        prefs.values.studies_tab = Some(kchess_contracts::types::StudiesTab::Device);
+        prefs.write(StudiesTab(Some(
+            kchess_contracts::types::StudiesTab::Device,
+        )));
         let saved = ViewPreferences {
-            watch_tab: Some("studies".into()),
-            studies_tab: Some("older".into()),
+            watch_tab: Some(kchess_contracts::types::WatchTab::Broadcasts),
+            studies_tab: Some(kchess_contracts::types::StudiesTab::Lichess),
             chat_open: Some(true),
             ..ViewPreferences::default()
         };
         assert!(prefs.adopt(saved.clone(), since));
-        assert_eq!(prefs.values.watch_tab.as_deref(), Some("studies"));
+        assert_eq!(
+            prefs.values.watch_tab,
+            Some(kchess_contracts::types::WatchTab::Broadcasts)
+        );
         assert_eq!(prefs.values.chat_open, Some(true));
-        assert_eq!(prefs.values.studies_tab.as_deref(), Some("local"));
+        assert_eq!(
+            prefs.values.studies_tab,
+            Some(kchess_contracts::types::StudiesTab::Device)
+        );
         assert_eq!(prefs.values.book_page, None);
         // A read begun after the change still waits for the write's answer.
         assert!(!prefs.adopt(saved, prefs.changes));
-        assert_eq!(prefs.values.studies_tab.as_deref(), Some("local"));
+        assert_eq!(
+            prefs.values.studies_tab,
+            Some(kchess_contracts::types::StudiesTab::Device)
+        );
         prefs.writes = None;
     }
 

@@ -166,8 +166,13 @@ async fn a_lookup_429_pauses_its_origin_for_its_retry_after_on_the_tokio_clock()
             body,
             asked: Arc::clone(&asked),
         };
-        let http =
-            Http::build(http_client_builder(), None, None, Some(Arc::new(transport))).unwrap();
+        let http = Http::build(
+            http_client_builder(),
+            None,
+            None,
+            Some(Arc::new(transport) as Arc<dyn kchess_core_base::net::Transport>),
+        )
+        .unwrap();
         let lookups = lookups_over(http, "http://lookups.test", 1_000_000_000);
         let limited = lookups.service.lookup(kind, fen, None).await.unwrap_err();
         assert!(

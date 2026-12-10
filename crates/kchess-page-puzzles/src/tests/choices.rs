@@ -41,7 +41,7 @@ fn signing_out_forgets_the_account(cx: &mut gpui_kit::TestAppContext) {
             (
                 prefs.puzzle_account.clone(),
                 prefs.puzzle_mode,
-                prefs.puzzle_tab.clone(),
+                prefs.puzzle_tab,
             )
         })
     };
@@ -49,14 +49,18 @@ fn signing_out_forgets_the_account(cx: &mut gpui_kit::TestAppContext) {
         page.in_window(|_, cx| {
             crate::prefs::set(cx, ViewPreference::PuzzleAccount(Some("bob".into())));
             crate::prefs::set(cx, ViewPreference::PuzzleMode(Some(PuzzleTrainMode::Rated)));
-            crate::prefs::set(cx, ViewPreference::PuzzleTab(Some("history".into())));
+            crate::prefs::set(cx, ViewPreference::PuzzleTab(Some(crate::Tab::History)));
         })
     };
     choose(&mut page);
     page.in_window(|_, cx| crate::signed_out(true, cx));
     assert_eq!(
         kept(&mut page),
-        (None, Some(PuzzleTrainMode::Rated), Some("history".into()))
+        (
+            None,
+            Some(PuzzleTrainMode::Rated),
+            Some(crate::Tab::History)
+        )
     );
     choose(&mut page);
     page.in_window(|_, cx| crate::signed_out(false, cx));

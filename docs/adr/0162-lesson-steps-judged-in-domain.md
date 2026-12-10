@@ -1,4 +1,4 @@
-# 0161. Lesson steps are judged in the domain, mate steps by an exhaustive solver held to three moves
+# 0162. Lesson steps are judged in the domain, mate steps by an exhaustive solver held to three moves
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

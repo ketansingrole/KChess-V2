@@ -1,4 +1,4 @@
-# 0160. Lesson moves are UCI with castling written as the king taking its rook
+# 0161. Lesson moves are UCI with castling written as the king taking its rook
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

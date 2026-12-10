@@ -1,4 +1,4 @@
-# 0165. Mistake drills name tactics as Insights counts them, and a tactic adds at most 30 at a time
+# 0166. Mistake drills name tactics as Insights counts them, and a tactic adds at most 30 at a time
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

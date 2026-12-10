@@ -1,4 +1,4 @@
-# 0158. Coordinates drawn outside the board sit in a gutter inside its own bounds
+# 0159. Coordinates drawn outside the board sit in a gutter inside its own bounds
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 
