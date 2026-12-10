@@ -170,10 +170,11 @@ impl PushDialog {
                         window.push_notice(text::board::sent(games(pushed.games)), cx);
                     }
                     Ok(Reply::Done(pushed)) => {
-                        this.sending.show_error(text::board::said::sent_lichess_refused(
-                            games(pushed.games),
-                            pushed.errors.join("; "),
-                        ))
+                        this.sending
+                            .show_error(text::board::said::sent_lichess_refused(
+                                games(pushed.games),
+                                pushed.errors.join("; "),
+                            ))
                     }
                     // Asked to reconnect, or failed: shown through `Loading`.
                     _ => {}

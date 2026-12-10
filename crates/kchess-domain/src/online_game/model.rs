@@ -4,9 +4,9 @@
 use serde::{Deserialize, Serialize};
 
 use crate::named::Named;
-use crate::said::Said;
 use crate::perf::Speed;
 use crate::records::challenge::OnlineOptions;
+use crate::said::Said;
 use crate::variant::Variant;
 
 use super::connection::OnlineConnection;

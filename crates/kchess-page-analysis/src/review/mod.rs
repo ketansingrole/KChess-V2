@@ -18,8 +18,8 @@ use std::rc::Rc;
 use shakmaty::Color;
 
 use crate::game::played::GameOrigin;
-use kchess_contracts::said::Said;
 pub(super) use chart::eval_chart;
+use kchess_contracts::said::Said;
 pub use kchess_ui_board::analysis::{Opening, classification_look, glyph_look};
 
 /// The NAG of a review's judgment: ?! dubious, ? mistake, ?? blunder.

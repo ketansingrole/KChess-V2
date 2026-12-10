@@ -132,7 +132,9 @@ impl WatchPage {
                     .px(space::S)
                     .text_size(font::BODY)
                     .text_color(palette.error)
-                    .child(text::watch::could_not_refresh_followed_players(&text::said(&error)))
+                    .child(text::watch::could_not_refresh_followed_players(
+                        &text::said(&error),
+                    ))
             }))
             .children(self.games.following_error.as_ref().map(|error| {
                 div()

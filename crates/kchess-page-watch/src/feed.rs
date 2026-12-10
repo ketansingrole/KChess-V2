@@ -45,8 +45,7 @@ impl WatchPage {
                         this.channels = channels
                     }
                     Err(cause) => {
-                        this.channels_error =
-                            Some(kchess_ui_app::loading::failed("watch", &cause))
+                        this.channels_error = Some(kchess_ui_app::loading::failed("watch", &cause))
                     }
                 }
                 cx.notify();

@@ -7,7 +7,6 @@ use crate::misc::constants::ErrorKind;
 use crate::said::Said;
 use crate::training::puzzle::{Puzzle, PuzzleColor, PuzzleDifficulty, PuzzleTrainMode};
 
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Selection {
@@ -439,7 +438,11 @@ impl Session<'_> {
                 return;
             }
             if !online {
-                self.fail(selection, crate::said::YOURE_OFFLINE_CHOOSE_DOWNLOADED, Some(ErrorKind::Offline));
+                self.fail(
+                    selection,
+                    crate::said::YOURE_OFFLINE_CHOOSE_DOWNLOADED,
+                    Some(ErrorKind::Offline),
+                );
                 return;
             }
             let request = if !replay.listed {
@@ -482,7 +485,11 @@ impl Session<'_> {
             return;
         }
         if !online {
-            self.fail(selection, crate::said::YOURE_OFFLINE_CHOOSE_DOWNLOADED, Some(ErrorKind::Offline));
+            self.fail(
+                selection,
+                crate::said::YOURE_OFFLINE_CHOOSE_DOWNLOADED,
+                Some(ErrorKind::Offline),
+            );
             return;
         }
         self.call = Some(Call {
@@ -961,10 +968,7 @@ mod tests {
             let message = Said::data(message);
             let mut session = PuzzleSession::new();
             let call = session.load_begin(&selection(), true, "").call.unwrap();
-            let failure = Failure {
-                message,
-                kind,
-            };
+            let failure = Failure { message, kind };
             session.load_settled(call.resume, Err(failure), &selection(), "");
             session.phase()
         };

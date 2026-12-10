@@ -151,7 +151,10 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             let goal: endgames::EndgameGoal = value_arg(args, 3, "goal")?;
             let status = endgames::evaluate(&fen, &moves, player, goal)?;
             let title = status.title.english();
-            let detail = status.detail.as_ref().map(kchess_domain::said::Said::english);
+            let detail = status
+                .detail
+                .as_ref()
+                .map(kchess_domain::said::Said::english);
             let mut value = to_value(status)?;
             value["title"] = json!(title);
             if let Some(detail) = detail {

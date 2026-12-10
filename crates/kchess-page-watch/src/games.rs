@@ -367,8 +367,7 @@ impl WatchPage {
                     return;
                 }
                 if let Err(cause) = answer {
-                    this.games.boards_error =
-                        Some(kchess_ui_app::loading::failed("watch", &cause));
+                    this.games.boards_error = Some(kchess_ui_app::loading::failed("watch", &cause));
                     cx.notify();
                 }
             })

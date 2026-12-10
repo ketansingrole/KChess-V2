@@ -235,7 +235,10 @@ const DOMAIN_DATA: [(&str, &str); 29] = [
     ("coach.rs", "The move missed forced mate in {moves}.\\n"),
     ("coach.rs", "Explain what the player missed, why it matters"),
     ("coach.rs", "Position (FEN): {fen}\\nThe idea: {}\\n"),
-    ("coach.rs", "Position (FEN): {fen}\\n{}Explain why this solution works."),
+    (
+        "coach.rs",
+        "Position (FEN): {fen}\\n{}Explain why this solution works.",
+    ),
     ("coach.rs", "The solution"),
     ("coach.rs", "Explain why the move played fails"),
     ("coach.rs", "The better line"),
@@ -268,7 +271,11 @@ fn string_literals(text: &str) -> Vec<(usize, String)> {
         } else if rest.starts_with("//") {
             at += rest.find('\n').unwrap_or(rest.len());
         } else if bytes[at] == b'\'' {
-            let quoted = rest.char_indices().skip(1).take(3).find(|(_, c)| *c == '\'');
+            let quoted = rest
+                .char_indices()
+                .skip(1)
+                .take(3)
+                .find(|(_, c)| *c == '\'');
             at += match quoted {
                 Some((end, _)) if !rest[1..end].is_empty() => end + 1,
                 _ => 1,
@@ -311,8 +318,14 @@ fn reads_as_a_sentence(literal: &str) -> bool {
     let mut words = literal.splitn(2, [' ', ',']);
     let first = words.next().unwrap_or_default();
     let capitalised = first.chars().next().is_some_and(|c| c.is_ascii_uppercase())
-        && first.chars().skip(1).all(|c| c.is_ascii_lowercase() || c == '\'');
-    capitalised && words.next().is_some_and(|rest| rest.chars().any(|c| c.is_ascii_lowercase()))
+        && first
+            .chars()
+            .skip(1)
+            .all(|c| c.is_ascii_lowercase() || c == '\'');
+    capitalised
+        && words
+            .next()
+            .is_some_and(|rest| rest.chars().any(|c| c.is_ascii_lowercase()))
 }
 
 fn domain_code(text: &str) -> &str {
@@ -405,7 +418,11 @@ fn a_sentence_is_told_apart_from_keys_names_and_documentation() {
     assert_eq!(
         found,
         [
-            ("x.rs".to_string(), 1, "Could not save the game.".to_string()),
+            (
+                "x.rs".to_string(),
+                1,
+                "Could not save the game.".to_string()
+            ),
             ("x.rs".to_string(), 6, "Your move, \"now\"".to_string()),
         ]
     );

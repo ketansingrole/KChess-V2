@@ -14,11 +14,11 @@ use gpui_kit::component::select::{SelectEvent, SelectState};
 use gpui_kit::*;
 
 use crate::AnalysisPage;
-use kchess_contracts::said::Said;
 use crate::game::played::DatabaseGame;
 use crate::game_db::GameDbHandle;
 use crate::studies::{MAX_CHAPTERS, StudyHandle, chapter_items};
 use crate::widgets::Choice;
+use kchess_contracts::said::Said;
 use kchess_contracts::types::{DatabaseSource, Study};
 // What the app's end-to-end tests name.
 #[cfg(feature = "test-support")]

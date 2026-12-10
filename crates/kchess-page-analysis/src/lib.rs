@@ -15,11 +15,11 @@
 )]
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
+use kchess_contracts::said::Said;
 use kchess_contracts::types::AnalysisTool as Tool;
 use kchess_hack as _;
 use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
-use kchess_contracts::said::Said;
 use kchess_ui::text;
 use kchess_ui::theme::font;
 

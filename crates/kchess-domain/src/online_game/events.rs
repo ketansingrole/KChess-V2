@@ -234,18 +234,14 @@ impl Run<'_> {
         self.m.online_id = id;
         self.m.online_color = game.color.unwrap_or(Color::White);
         let opponent = game.opponent.clone().unwrap_or_default();
-        self.m.online_opponent = opponent
-            .username
-            .map_or(said::OPPONENT, Said::data);
+        self.m.online_opponent = opponent.username.map_or(said::OPPONENT, Said::data);
         self.m.online_game_rated = game.rated.unwrap_or(false);
         self.m.opponent_id = opponent.id.unwrap_or_default();
         self.m.online_phase = GamePhase::Playing;
         self.m.online_status = Some(said::GAME_IN_PROGRESS);
         if !game.correspondence() {
-            let body = said::you_are_playing_as(
-                &self.m.online_opponent,
-                color::name(self.m.online_color),
-            );
+            let body =
+                said::you_are_playing_as(&self.m.online_opponent, color::name(self.m.online_color));
             self.notify(NotificationKind::GameEvents, said::GAME_STARTED, body);
         }
     }

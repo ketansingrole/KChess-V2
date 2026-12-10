@@ -146,9 +146,7 @@ impl Render for JoinDialog {
             }))
             .child(Input::new(&self.password).aria_label(text::teams::TEAM_PASSWORD))
             .child(widgets::dialog_footer(
-                self.sending
-                    .error()
-                    .map(|error| ("team-join-error", error)),
+                self.sending.error().map(|error| ("team-join-error", error)),
                 None,
                 buttons,
                 &palette,

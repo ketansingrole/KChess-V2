@@ -106,7 +106,9 @@ where
 
     /// Why the latest read failed, until one succeeds.
     pub fn error(&self) -> Option<SharedString> {
-        self.error.as_ref().map(|error| kchess_ui::text::said(error).into())
+        self.error
+            .as_ref()
+            .map(|error| kchess_ui::text::said(error).into())
     }
 
     /// Whether a read is waiting for its answer.

@@ -470,7 +470,9 @@ pub fn ask_name(
                             });
                             window.close_dialog(cx);
                         }
-                        Err(cause) => dialog.update(cx, |dialog, cx| dialog.fail(kchess_ui::text::said(&cause), cx)),
+                        Err(cause) => dialog.update(cx, |dialog, cx| {
+                            dialog.fail(kchess_ui::text::said(&cause), cx)
+                        }),
                     })
                     .ok();
                 })

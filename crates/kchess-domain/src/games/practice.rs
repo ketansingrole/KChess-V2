@@ -133,7 +133,11 @@ impl Practice {
     /// Practice from the position `moves` reach from `setup`, playing the side to move. Only
     /// positions played by standard rules (Chess960 included) are practised: the ratings are
     /// chess's. An illegal setup or move is refused.
-    pub fn new(setup: Setup, moves: Vec<String>, host: &Host) -> Result<Practice, crate::said::Said> {
+    pub fn new(
+        setup: Setup,
+        moves: Vec<String>,
+        host: &Host,
+    ) -> Result<Practice, crate::said::Said> {
         if !setup.variant.standard_rules() {
             return Err(crate::said::ONLY_CHESS_AND_CHESS960_ARE_PRACTISED);
         }

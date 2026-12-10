@@ -302,9 +302,7 @@ fn a_save_another_window_overtook_keeps_an_unsaved_copy(cx: &mut gpui_kit::TestA
         "an unsaved copy"
     );
     assert_eq!(
-        board
-            .read(|page| page.study_error())
-            .as_deref(),
+        board.read(|page| page.study_error()).as_deref(),
         Some(crate::STALE_COPY.as_str())
     );
     assert!(board.pgn().contains("O-O"), "the board keeps its moves");

@@ -24,7 +24,10 @@ pub struct GameEnd {
     )]
     #[schemars(with = "Option<crate::color::ColorName>")]
     pub winner: Option<Color>,
-    #[serde(deserialize_with = "reason_as_read", serialize_with = "reason_as_written")]
+    #[serde(
+        deserialize_with = "reason_as_read",
+        serialize_with = "reason_as_written"
+    )]
     #[schemars(with = "String")]
     pub reason: Said,
 }

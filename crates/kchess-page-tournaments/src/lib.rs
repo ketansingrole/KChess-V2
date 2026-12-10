@@ -490,8 +490,7 @@ impl TournamentsPage {
                         results = open.shows_results() && open.results.is_none();
                     }
                     Err(cause) => {
-                        open.error =
-                            Some(kchess_ui_app::loading::failed("tournaments", &cause))
+                        open.error = Some(kchess_ui_app::loading::failed("tournaments", &cause))
                     }
                 }
                 this.show_featured(cx);

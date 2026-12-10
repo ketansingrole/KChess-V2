@@ -463,7 +463,6 @@ impl MissedTactic {
         }
     }
 
-
     /// The tactic behind a move, read as `coach::reason` words it: a mate before anything,
     /// then what the opponent's reply wins, then what the better move would have.
     pub(crate) fn of(facts: &MoveFacts) -> Option<MissedTactic> {

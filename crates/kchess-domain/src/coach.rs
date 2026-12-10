@@ -281,8 +281,7 @@ pub(crate) fn reason(facts: &MoveFacts) -> Option<Said> {
         return Some(tactic_words(tactic, true));
     }
     let first = line.san.first()?;
-    (line.material > 0)
-        .then(|| said::coach_missed_winning_material(first.as_str(), line.material))
+    (line.material > 0).then(|| said::coach_missed_winning_material(first.as_str(), line.material))
 }
 
 pub(crate) fn clue(line: &LineFacts) -> Said {

@@ -1,12 +1,12 @@
 //! Settings → Storage's accounts and housekeeping: what KChess downloaded from Lichess for each
 //! account and keeps on this computer, clearing the local scores, and the diagnostics export.
 
-use kchess_contracts::said::Said;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
+use kchess_contracts::said::Said;
 use kchess_contracts::types::{Account, UsageCell, UsageReport};
 use kchess_ui::direction::h_flex;
 use kchess_ui::notice::PushNotice as _;
@@ -508,7 +508,10 @@ impl SettingsPage {
             )
             .row(
                 text::settings::SETTINGS_BACKUP,
-                self.exports.backup_note.as_ref().map(|note| text::said(note).into()),
+                self.exports
+                    .backup_note
+                    .as_ref()
+                    .map(|note| text::said(note).into()),
                 h_flex()
                     .gap(space::S)
                     .child(
@@ -552,15 +555,10 @@ impl SettingsPage {
             )
             .row(
                 text::settings::DIAGNOSTICS,
-                Some(
-                    self.exports
-                        .diagnostics_note
-                        .as_ref()
-                        .map_or_else(
-                            || text::settings::EXPORTS_LOGS_WITHOUT_TOKENS_GAMES_OR.into(),
-                            |note| text::said(note).into(),
-                        ),
-                ),
+                Some(self.exports.diagnostics_note.as_ref().map_or_else(
+                    || text::settings::EXPORTS_LOGS_WITHOUT_TOKENS_GAMES_OR.into(),
+                    |note| text::said(note).into(),
+                )),
                 h_flex().child(
                     Button::new("data-diagnostics")
                         .outline()

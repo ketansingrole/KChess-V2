@@ -69,7 +69,11 @@ impl StudyBar {
                 flushed.await?;
                 let answer = this
                     .update(cx, |_, cx| library.read(cx).command(command))
-                    .map_err(|_| kchess_contracts::said::Said::from(text::analysis::THE_ANALYSIS_BOARD_CLOSED))?;
+                    .map_err(|_| {
+                        kchess_contracts::said::Said::from(
+                            text::analysis::THE_ANALYSIS_BOARD_CLOSED,
+                        )
+                    })?;
                 answer.await
             }
             .await;
@@ -93,7 +97,9 @@ impl StudyBar {
                     cx.notify();
                 }
                 Err(cause) => match &dialog {
-                    Some(dialog) => dialog.update(cx, |dialog, cx| dialog.fail(text::said(&cause), cx)),
+                    Some(dialog) => {
+                        dialog.update(cx, |dialog, cx| dialog.fail(text::said(&cause), cx))
+                    }
                     None => {
                         this.chapter_error = Some(cause);
                         cx.notify();
@@ -418,9 +424,12 @@ impl StudyBar {
                                         );
                                     }
                                 }
-                                Err(cause) => {
-                                    kchess_ui_app::notifications::error(None, text::said(&cause), window, cx)
-                                }
+                                Err(cause) => kchess_ui_app::notifications::error(
+                                    None,
+                                    text::said(&cause),
+                                    window,
+                                    cx,
+                                ),
                             })
                             .ok();
                         })

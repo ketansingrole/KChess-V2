@@ -44,7 +44,9 @@ pub fn info(level: EngineLevel) -> &'static EngineLevelInfo {
 pub fn label(level: EngineLevel) -> crate::said::Said {
     let entry = info(level);
     match entry.elo {
-        Some(elo) => crate::said::engine_level_rated(entry.label.as_str(), js::number_to_string(elo)),
+        Some(elo) => {
+            crate::said::engine_level_rated(entry.label.as_str(), js::number_to_string(elo))
+        }
         None => crate::said::engine_level_full_strength(entry.label.as_str()),
     }
 }

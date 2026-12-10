@@ -5,8 +5,8 @@
 use crate::loading::Loading;
 use futures::FutureExt as _;
 use kchess_contracts::calls;
-use kchess_contracts::said::Said;
 use kchess_contracts::check::LichessId;
+use kchess_contracts::said::Said;
 use kchess_contracts::types::{
     BroadcastGame, BroadcastSection, BroadcastSummary, BroadcastTourDetail, BroadcastUpdate,
     GameResult,

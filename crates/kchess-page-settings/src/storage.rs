@@ -273,7 +273,9 @@ impl SettingsPage {
         )
         .error(
             "storage-leftovers-error",
-            self.leftovers_error.as_ref().map(|error| text::said(error).into()),
+            self.leftovers_error
+                .as_ref()
+                .map(|error| text::said(error).into()),
         )
         .action(
             Button::new("storage-leftovers-remove")

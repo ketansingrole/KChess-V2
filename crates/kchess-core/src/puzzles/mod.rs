@@ -429,11 +429,9 @@ impl PuzzleService {
                 // The decompressed CSV goes straight into the sampler.
                 let mut sampler = Sampler::new(Random::new(seed()));
                 crate::zst::decode(crate::zst::ChannelReader::new(receive), |chunk| {
-                    sampler
-                        .push(chunk)
-                        .map_err(|e| {
-                            std::io::Error::new(std::io::ErrorKind::InvalidData, e.english())
-                        })?;
+                    sampler.push(chunk).map_err(|e| {
+                        std::io::Error::new(std::io::ErrorKind::InvalidData, e.english())
+                    })?;
                     count.store(sampler.count(), Ordering::Relaxed);
                     Ok(())
                 })

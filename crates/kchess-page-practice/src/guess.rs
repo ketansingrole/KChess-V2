@@ -62,8 +62,7 @@ impl Game {
         if crate::game::pgn_variant(pgn) != Some(Variant::Standard) {
             return Err(text::practice::ONLY_STANDARD_CHESS_GAMES_CAN_BE);
         }
-        let root =
-            TreeNode::from_pgn(pgn).ok_or(text::practice::THAT_PGN_COULD_NOT_BE_READ)?;
+        let root = TreeNode::from_pgn(pgn).ok_or(text::practice::THAT_PGN_COULD_NOT_BE_READ)?;
         let mut moves = Vec::new();
         let mut node = &root;
         while let Some(next) = node.children.first() {
@@ -951,30 +950,34 @@ impl GuessMoves {
     fn summary_banner(&self) -> widgets::StatusBanner {
         let judged: Vec<Judged> = self.guesses.iter().map(|guess| guess.judged).collect();
         let summary = guess::summarize(&judged);
-        widgets::StatusBanner::new(Tone::Win, icon("trophy"), text::said(&summary.closeness.label()).into())
-            .detail(
-                if summary.flawed > 0 {
-                    text::practice::guess_summary_flawed(
-                        summary.points,
-                        points_text(summary.most),
-                        summary.percent,
-                        summary.matched,
-                        summary.guesses,
-                        summary.better,
-                        summary.flawed,
-                    )
-                } else {
-                    text::practice::guess_summary(
-                        summary.points,
-                        points_text(summary.most),
-                        summary.percent,
-                        summary.matched,
-                        summary.guesses,
-                    )
-                }
-                .into(),
-            )
-            .announce()
+        widgets::StatusBanner::new(
+            Tone::Win,
+            icon("trophy"),
+            text::said(&summary.closeness.label()).into(),
+        )
+        .detail(
+            if summary.flawed > 0 {
+                text::practice::guess_summary_flawed(
+                    summary.points,
+                    points_text(summary.most),
+                    summary.percent,
+                    summary.matched,
+                    summary.guesses,
+                    summary.better,
+                    summary.flawed,
+                )
+            } else {
+                text::practice::guess_summary(
+                    summary.points,
+                    points_text(summary.most),
+                    summary.percent,
+                    summary.matched,
+                    summary.guesses,
+                )
+            }
+            .into(),
+        )
+        .announce()
     }
 
     /// The banner over the moves: the guess being judged, the last one's score, or the total.
@@ -1006,7 +1009,9 @@ impl GuessMoves {
                 .flaw
                 .filter(|flaw| flaw.went_wrong())
                 .map(|flaw| match last.best.as_ref() {
-                    Some(best) => text::practice::by_todays_engines_best(&text::said(&flaw.label()), best),
+                    Some(best) => {
+                        text::practice::by_todays_engines_best(&text::said(&flaw.label()), best)
+                    }
                     None => text::practice::by_todays_engines(&text::said(&flaw.label())),
                 });
         let played = format!(

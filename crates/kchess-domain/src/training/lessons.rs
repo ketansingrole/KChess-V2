@@ -724,7 +724,10 @@ pub fn group_title(group: &str) -> crate::said::Said {
         .zip(&LESSON_TITLES)
         .chain(ENDGAME_GROUPS.iter().zip(&ENDGAME_TITLES))
         .find(|(key, _)| **key == group)
-        .map_or_else(|| crate::said::Said::data(group), |(_, title)| title.clone())
+        .map_or_else(
+            || crate::said::Said::data(group),
+            |(_, title)| title.clone(),
+        )
 }
 
 fn known_group(group: &str) -> bool {

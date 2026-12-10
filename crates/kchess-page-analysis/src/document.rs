@@ -8,11 +8,11 @@ use crate::game::tree::moves_of;
 use crate::study_bar::StudyBar;
 use crate::widgets;
 use gpui_kit::*;
+use kchess_contracts::said::Said;
 use kchess_domain::result::GameResult;
 use kchess_domain::variant::Setup;
 use kchess_ui::notice::Notice;
 use kchess_ui::notice::PushNotice as _;
-use kchess_contracts::said::Said;
 use kchess_ui::text;
 use shakmaty::Color;
 

@@ -754,9 +754,7 @@ impl BulkPairings {
     fn form_footer(&self, form: &Form, palette: &Palette, cx: &Context<Self>) -> impl IntoElement {
         let busy = self.acting.busy();
         widgets::dialog_footer(
-            self.acting
-                .error()
-                .map(|error| ("bulk-error", error)),
+            self.acting.error().map(|error| ("bulk-error", error)),
             None,
             [
                 Button::new("bulk-back")

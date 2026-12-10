@@ -3,7 +3,6 @@
 use serde::{Deserialize, Serialize};
 use shakmaty::Color;
 
-use crate::said;
 use super::archive::Snapshot;
 use super::session::LocalSession;
 use super::{Board, Clock, Clocking, Outcome, Setup, Times};
@@ -11,6 +10,7 @@ use crate::js;
 use crate::misc::constants::HistoryKind;
 use crate::records::games::GameEnd;
 use crate::result::GameResult;
+use crate::said;
 
 /// Its PGN's `Event`.
 pub const EVENT: &str = "Over the board (KChess)";
@@ -402,7 +402,9 @@ impl LocalGame {
             white: "White".into(),
             black: "Black".into(),
             result: GameResult::from(self.outcome()),
-            reason: result.map_or(said::IN_PROGRESS, |r| r.reason.clone()).english(),
+            reason: result
+                .map_or(said::IN_PROGRESS, |r| r.reason.clone())
+                .english(),
             time_control,
             clock_summary: None,
         }

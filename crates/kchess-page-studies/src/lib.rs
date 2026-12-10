@@ -787,7 +787,10 @@ impl StudiesPage {
         let library = Self::library(cx);
         let (items, error) = {
             let library = library.read(cx);
-            (library.shared_items(), library.error.as_ref().map(text::said))
+            (
+                library.shared_items(),
+                library.error.as_ref().map(text::said),
+            )
         };
         // Named and announced, so a screen reader reads why too.
         let error_line = error.clone().map(|error| {

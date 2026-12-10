@@ -157,13 +157,10 @@ fn answer(method: &str, args: &[Value]) -> Result<Option<Value>, String> {
         "setupPgn" => {
             let (variant, fen) = setup(args, 0)?;
             let headers = header_pairs(arg(args, 2).and_then(Value::as_object))?;
-            Value::String(pgn::setup_pgn(
-                variant,
-                fen,
-                &texts(args, 1, "moves")?,
-                &headers,
+            Value::String(
+                pgn::setup_pgn(variant, fen, &texts(args, 1, "moves")?, &headers)
+                    .map_err(|refusal| refusal.english())?,
             )
-            .map_err(|refusal| refusal.english())?)
         }
         "setupDrawReason" => {
             let (variant, fen) = setup(args, 0)?;

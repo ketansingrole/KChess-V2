@@ -682,17 +682,14 @@ impl PuzzleHistory {
                     .into_any_element(),
             )
         } else {
-            self.loading
-                .error()
-                .filter(|_| has_account)
-                .map(|error| {
-                    div()
-                        .mb(space::S)
-                        .text_size(font::BODY)
-                        .text_color(palette.error)
-                        .child(error)
-                        .into_any_element()
-                })
+            self.loading.error().filter(|_| has_account).map(|error| {
+                div()
+                    .mb(space::S)
+                    .text_size(font::BODY)
+                    .text_color(palette.error)
+                    .child(error)
+                    .into_any_element()
+            })
         }
     }
 }

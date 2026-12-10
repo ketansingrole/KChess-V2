@@ -336,9 +336,7 @@ impl CreateArena {
         cx: &Context<Self>,
     ) -> impl IntoElement {
         kchess_ui_board::widgets::dialog_footer(
-            self.creating
-                .error()
-                .map(|error| ("arena-error", error)),
+            self.creating.error().map(|error| ("arena-error", error)),
             None,
             [
                 Button::new("arena-cancel")

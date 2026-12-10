@@ -142,7 +142,9 @@ impl SettingsPage {
             )
             .error(
                 "storage-voice-error",
-                self.voice_model_error.as_ref().map(|error| text::said(error).into()),
+                self.voice_model_error
+                    .as_ref()
+                    .map(|error| text::said(error).into()),
             )
         };
         if busy {

@@ -580,7 +580,9 @@ async fn computer_game(
         allowed: true,
         ready: true,
     };
-    Ok(Game::Computer(ComputerGame::resume(saved, &host).map_err(|e| e.english())?))
+    Ok(Game::Computer(
+        ComputerGame::resume(saved, &host).map_err(|e| e.english())?,
+    ))
 }
 
 /// What a typed line asks of the game loop.
@@ -674,10 +676,10 @@ pub async fn interactive(
     let game = if computer {
         computer_game(core, sessions.computer.take(), level, variant).await?
     } else {
-        Game::Local(LocalGame::resume(
-            sessions.local.take().map(local::Saved::from),
-            0.0,
-        ).map_err(|e| e.english())?)
+        Game::Local(
+            LocalGame::resume(sessions.local.take().map(local::Saved::from), 0.0)
+                .map_err(|e| e.english())?,
+        )
     };
     let kind = if computer {
         HistoryKind::Computer

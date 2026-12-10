@@ -112,7 +112,13 @@ fn settings_are_backed_up_and_restored_from_files_chosen(cx: &mut gpui_kit::Test
     settings.drawn(|_, _| ());
     let note = settings.app.cx().update({
         let page = settings.page.clone();
-        move |cx| page.read(cx).exports.backup_note.as_ref().map(kchess_ui::text::said)
+        move |cx| {
+            page.read(cx)
+                .exports
+                .backup_note
+                .as_ref()
+                .map(kchess_ui::text::said)
+        }
     });
     assert_eq!(
         note.as_deref(),
