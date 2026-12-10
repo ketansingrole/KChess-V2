@@ -46,7 +46,7 @@ impl OnlineApi for Core {
     }
 
     async fn resume_online(&self) -> Result<Option<Resumed>> {
-        self.services.online().resume().await
+        self.services.online().resume_until_answered().await
     }
 
     async fn assistance_status(&self) -> Result<Assistance> {

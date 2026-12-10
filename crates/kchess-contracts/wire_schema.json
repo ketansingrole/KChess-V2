@@ -6017,6 +6017,16 @@
     "online:ongoing-changed": {
       "type": "null"
     },
+    "online:rechecked": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Resumed"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "online:state": {
       "$ref": "#/$defs/OnlineConnection"
     },

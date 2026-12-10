@@ -37,6 +37,14 @@ pub const RETRY: Retry = Retry {
     budget: std::time::Duration::from_secs(10 * 60),
 };
 
+pub const RECHECK: Retry = Retry {
+    backoff: Backoff {
+        first: std::time::Duration::from_secs(15),
+        most: std::time::Duration::from_secs(5 * 60),
+    },
+    budget: std::time::Duration::MAX,
+};
+
 mod arenas;
 mod lobby;
 mod watchers;

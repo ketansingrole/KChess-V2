@@ -238,6 +238,153 @@ async fn each_change_of_the_assistance_lock_is_reported_once() {
     online.close();
 }
 
+struct Rechecked {
+    playing: Mutex<VecDeque<Value>>,
+    asked: Mutex<Vec<Duration>>,
+    began: tokio::time::Instant,
+}
+
+impl Rechecked {
+    fn answering(playing: Vec<Value>) -> Arc<Rechecked> {
+        Arc::new(Rechecked {
+            playing: Mutex::new(playing.into()),
+            asked: Mutex::default(),
+            began: tokio::time::Instant::now(),
+        })
+    }
+
+    fn asked_at(&self) -> Vec<u64> {
+        self.asked
+            .lock()
+            .unwrap()
+            .iter()
+            .map(Duration::as_secs)
+            .collect()
+    }
+}
+
+impl kchess_core_base::net::Transport for Rechecked {
+    fn execute(&self, request: reqwest::Request) -> kchess_core_base::net::Answer {
+        let url = request.url().clone();
+        let answered = if url.path() == "/api/account/playing" {
+            self.asked.lock().unwrap().push(self.began.elapsed());
+            let next = self.playing.lock().unwrap().pop_front();
+            let (status, body) = match next {
+                Some(Value::Null) | None => (503, json!({ "error": "Unavailable" })),
+                Some(playing) => (200, json!({ "nowPlaying": playing })),
+            };
+            kchess_core_base::net::answer(
+                url,
+                status,
+                &[("content-type", "application/json")],
+                futures_util::stream::iter([Ok(body.to_string().into())]),
+            )
+        } else {
+            kchess_core_base::net::answer(url, 200, &[], futures_util::stream::pending())
+        };
+        Box::pin(async move { answered })
+    }
+}
+
+fn rechecked_session(transport: &Arc<Rechecked>, host: &Arc<Recording>) -> OnlineSession {
+    let (_, store, tokens) = rig(&[("Alice", true)]);
+    let http = kchess_core_base::net::Http::build(
+        kchess_core_lichess::lichess::client::http_client_builder(),
+        None,
+        None,
+        Some(Arc::clone(transport) as Arc<dyn kchess_core_base::net::Transport>),
+    )
+    .unwrap();
+    let policy = Policy::with_timeout(
+        Arc::clone(host) as Arc<dyn Host>,
+        Arc::clone(host) as Arc<dyn kchess_core_store::usage::Meter>,
+        http,
+        CancellationToken::new(),
+        Duration::from_secs(5),
+    );
+    let lichess = Arc::new(Lichess::new(
+        LichessClient::with_base("http://lichess.test", policy),
+        capabilities_for(host),
+        store as Arc<dyn kchess_core_lichess::lichess::accounts::LichessStore>,
+        tokens as Arc<dyn TokenSource>,
+        Arc::clone(host) as Arc<dyn Host>,
+    ));
+    OnlineSession::with_backoff(lichess, Backoff::default())
+}
+
+fn rechecks(host: &Recording) -> Vec<Value> {
+    host.events
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(name, _)| name == "online:rechecked")
+        .map(|(_, payload)| payload.clone())
+        .collect()
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_check_that_fails_for_now_is_tried_again_by_the_core_after_a_growing_wait() {
+    let transport = Rechecked::answering(vec![Value::Null, Value::Null, Value::Null, json!([])]);
+    let host = Arc::new(Recording::default());
+    let online = rechecked_session(&transport, &host);
+    let failed = online.resume_until_answered().await.unwrap_err();
+    assert!(failed.is_transient(), "{failed:?}");
+    assert_eq!(online.assistance(), Assistance::Unverified);
+    until("a check answers", || !rechecks(&host).is_empty()).await;
+    assert_eq!(transport.asked_at(), [0, 15, 45, 105]);
+    assert_eq!(rechecks(&host), [Value::Null]);
+    assert_eq!(online.assistance(), Assistance::Allowed);
+    tokio::time::sleep(Duration::from_secs(60 * 60)).await;
+    assert_eq!(transport.asked.lock().unwrap().len(), 4);
+    online.close();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_check_that_fails_for_now_is_tried_again_once_the_network_returns() {
+    static ROUTE: AtomicBool = AtomicBool::new(true);
+    let connectivity =
+        kchess_core_base::connectivity::Connectivity::looking_with(|| ROUTE.load(Ordering::SeqCst));
+    let game = json!([{ "gameId": "AbCd1234", "speed": "rapid" }]);
+    let transport = Rechecked::answering(vec![Value::Null, game]);
+    let host = Arc::new(Recording::default());
+    *host.connectivity.lock().unwrap() = Some(Arc::clone(&connectivity));
+    let online = rechecked_session(&transport, &host);
+    online.resume_until_answered().await.unwrap_err();
+    ROUTE.store(false, Ordering::SeqCst);
+    connectivity.unreached();
+    until("the network is down", || !connectivity.state().online).await;
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    assert_eq!(transport.asked_at(), [0]);
+    ROUTE.store(true, Ordering::SeqCst);
+    connectivity.answered();
+    until("a check answers", || !rechecks(&host).is_empty()).await;
+    let asked = transport.asked_at();
+    assert_eq!(asked.len(), 2);
+    assert!(
+        asked[1] < 15,
+        "asked again at {asked:?}, not when the network returned"
+    );
+    assert_eq!(
+        rechecks(&host),
+        [json!({ "id": "AbCd1234", "account": "Alice" })]
+    );
+    online.close();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_check_asked_for_again_replaces_the_cores_own() {
+    let transport = Rechecked::answering(vec![Value::Null, json!([])]);
+    let host = Arc::new(Recording::default());
+    let online = rechecked_session(&transport, &host);
+    online.resume_until_answered().await.unwrap_err();
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    assert_eq!(online.resume_until_answered().await.unwrap(), None);
+    tokio::time::sleep(Duration::from_secs(60 * 60)).await;
+    assert_eq!(transport.asked_at(), [0, 5]);
+    assert!(rechecks(&host).is_empty());
+    online.close();
+}
+
 type Senders = Arc<Mutex<Vec<tokio::sync::mpsc::UnboundedSender<String>>>>;
 
 /// Serves each account's event stream, kept open by a sender kept per account (`Bob` or the

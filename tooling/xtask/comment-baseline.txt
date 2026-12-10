@@ -645,9 +645,9 @@ crates/kchess-page-online/src/game_link.rs 11
 crates/kchess-page-online/src/host.rs 8
 crates/kchess-page-online/src/lib.rs 70
 crates/kchess-page-online/src/lists.rs 14
-crates/kchess-page-online/src/state/assistance.rs 18
+crates/kchess-page-online/src/state/assistance.rs 10
 crates/kchess-page-online/src/state/challenges.rs 20
-crates/kchess-page-online/src/state/mod.rs 128
+crates/kchess-page-online/src/state/mod.rs 119
 crates/kchess-page-online/src/state/tests.rs 26
 crates/kchess-page-online/src/tests.rs 24
 crates/kchess-page-players/src/cards.rs 33
