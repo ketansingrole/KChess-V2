@@ -38,6 +38,9 @@ the area records that follow this one; the conventions every area shares are rec
   `removeLeftovers` measure and remove only what the Electron app (2026.11.4 and before) left:
   Chromium's caches and web storage, by exact name, never KChess's own files. `customThemes`
   answers the themes folder's themes with a line per file that could not be used.
+- An `#[assist(..)]` gate is checked twice: before the method runs, and again before its answer
+  is let out, because a live game may have started while it ran. Its refusal has
+  `ErrorKind::Withheld`, which tells a caller to ask again once help is lent.
 
 ## Consequences
 A change to a method's behaviour updates its area's record; a new method whose meaning its
@@ -46,7 +49,7 @@ reading the core.
 
 ## Where
 - `crates/kchess-contracts/src/core_api.rs`: `core_api!`, `SettingsApi`, `AiApi`, `SystemApi`
-- `crates/kchess-contracts/src/api.rs`: `core_api`, `without_trailing_nulls`
+- `crates/kchess-contracts/src/api.rs`: `core_api`, `without_trailing_nulls`, `Assist`, `Assist::refused`
 - `crates/kchess-core/src/facade/settings.rs`
 - `crates/kchess-core/src/facade/ai.rs`
 - `crates/kchess-core/src/facade/system.rs`

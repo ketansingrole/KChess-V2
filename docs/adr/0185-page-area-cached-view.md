@@ -21,6 +21,10 @@ settings without observing them (the board's theme and pieces) would keep its ol
 - The drop zone is always drawn over the page, invisible and taking no clicks or scrolls, and is
   shown by `drag_over` while a file from outside the app is over it, so the drop has somewhere to
   land before it is let go. The page area underneath opens the file (`links::open_dropped`).
+- The Over the board page draws its side panel and each clock face as cached views of their own
+  (`Part`): a clock tick notifies only a face whose text changed (`LocalPage::tick`, `Faces`), not
+  the page. The page observes `PlayedHandle` itself, so a failed save is said on the page
+  (`SessionSaver::problems`) until one succeeds.
 
 ## Consequences
 A new shared model a page reads while rendering is observed in `Workspace::follow_shared` and goes
@@ -32,3 +36,4 @@ it is redrawn by the window's refresh. While a screen reader is connected, the c
 - `apps/gpui/src/shell.rs`: `page_style`, `Workspace::shared_changed`, `Workspace::follow_shared`, `Workspace::follow_window`, `drop_zone`
 - `crates/kchess-ui-nav/src/play_layout.rs`: `page_area_probe`
 - `apps/gpui/src/links.rs`: `open_dropped`
+- `crates/kchess-page-local/src/lib.rs`: `LocalPage::panel`, `LocalPage::faces`, `LocalPage::tick`, `LocalPage::new`

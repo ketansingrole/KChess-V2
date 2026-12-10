@@ -18,6 +18,8 @@ Reconnecting is told only in the game's panel. The failed state is kept (`failed
 replayed when a game start for the same game arrives after it. `failure` is set from the game
 lane's reports, and only raised, never cleared, by the event lane's.
 
+Play on Lichess asks about a loss that came before the page once the shell has shown the page (`window.defer(cx, game::connection_lost)` in its `PageView::shown`).
+
 ## Consequences
 Only a loss the core reported is asked about. A change to the reports' order on launch must keep
 the failure standing.
@@ -25,3 +27,4 @@ the failure standing.
 ## Where
 - `crates/kchess-page-online/src/state/mod.rs`: `OnlineState::alert_if_lost`, `OnlineState::mark_alerted`, `OnlineState::receive`
 - `crates/kchess-page-online/src/game/connection.rs`: `connection_lost`
+- `crates/kchess-page-online/src/lib.rs`: `PageView for OnlinePage`, `shown`

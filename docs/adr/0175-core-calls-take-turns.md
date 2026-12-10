@@ -29,11 +29,16 @@ call, which is always inside a runtime, and starts the alert watches on `tracker
 work in `scope`, so closing stops them and waits for them before the database and the profile are
 let go.
 
+In the generated `runs` functions each method's own future is boxed (`Box::pin`), since the futures of all the methods together would make the dispatch too large for a worker's stack. A typed call (`CoreCall::run`) writes its arguments (`CoreCall::checked`) before its future starts, so the future holds the checked arguments, not the call.
+
 ## Consequences
 A method must take effect up to its first await: work that must be ordered before the next call
 cannot be deferred to a spawned task. A new background task belongs on `tracker` or in `scope`.
 Removing the box around the dispatch future can overflow a worker's stack.
 
+Removing the box in `runs`, or moving the argument writing inside the typed call's future, grows every method's future and can overflow a worker's stack.
+
 ## Where
 - `crates/kchess-core/src/core.rs`: `Core::call_as`, `Core::call_unscoped`, `Core::in_turn`, `Core::host_reply`, `Core::start`, `caught_as`, `Core::turns`, `Core::tracker`, `Core::scope`, `Core::migrating`
 - `crates/kchess-core/src/facade.rs`: `Core::close`
+- `crates/kchess-contracts/src/api.rs`: `core_api`
