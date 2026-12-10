@@ -249,7 +249,7 @@ use crate::tasks::lock;
 
 /// A request Lichess did not answer within its deadline.
 pub(crate) fn timed_out() -> CoreError {
-    CoreError::new("Lichess didn’t answer in time.").with_kind(ErrorKind::TimedOut)
+    CoreError::new("Lichess didn't answer in time.").with_kind(ErrorKind::TimedOut)
 }
 
 use crate::tasks::aborted;
@@ -492,7 +492,7 @@ impl Policy {
                     // Its sources too: reqwest's own text is the same for a refused, reset or
                     // timed-out connection, and only the OS error beneath says which it was.
                     self.host.log(Level::Warn, "request-policy", &format!("Lichess request failed: {}", with_sources(&cause)));
-                    return Err(CoreError::new("Couldn’t reach Lichess").with_kind(ErrorKind::Offline));
+                    return Err(CoreError::new("Could not reach Lichess").with_kind(ErrorKind::Offline));
                 }
                 Err(_) => return Err(timed_out()),
             },

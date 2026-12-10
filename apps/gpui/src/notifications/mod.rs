@@ -13,6 +13,7 @@ use crate::background::in_window;
 use crate::log::ResultExt as _;
 use gpui_kit::App;
 use kchess_contracts::types::{NotificationKind, NotificationLink, Settings};
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui_app::notifications::Announcement;
 
 use crate::pages::Page;
@@ -666,15 +667,12 @@ fn in_app(link: &NotificationLink, title: &str, body: &str, cx: &mut App) {
         return;
     };
     let game = game.clone();
-    let note = gpui_kit::component::notification::Notification::new().title(text);
+    let note = kchess_ui::notice::Notice::new().title(text);
     let note = crate::widgets::action_notification(note, WATCH, "Watch", move |window, cx| {
         crate::pages::watch::watch_game(&game, window, cx)
     });
     window
-        .update(cx, |_, window, cx| {
-            use gpui_kit::component::WindowExt as _;
-            window.push_notification(note, cx)
-        })
+        .update(cx, |_, window, cx| window.push_notice(note, cx))
         .ok();
 }
 

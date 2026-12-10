@@ -193,7 +193,10 @@ impl Render for GameReplay {
                             turn == color && !over,
                             &palette,
                         ))
-                        .child(name(color))
+                        .child(widgets::spoken_as(
+                            ("player-name", usize::from(color == Color::Black)),
+                            name(color),
+                        ))
                         .children(pockets[usize::from(color == Color::Black)].take().or_else(
                             || widgets::material(&fen, color == Color::White, &set, &palette),
                         )),

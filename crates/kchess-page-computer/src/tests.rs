@@ -303,3 +303,27 @@ fn the_export_menu_copies_the_pgn_and_the_fen(cx: &mut gpui_kit::TestAppContext)
         Some("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2")
     );
 }
+
+#[gpui_kit::test]
+fn a_missing_engine_offers_to_download_stockfish_or_choose_one(cx: &mut gpui_kit::TestAppContext) {
+    let mut computer = open_with(cx, None, |script| {
+        script.answer::<calls::EngineStatus>(engine_status(false));
+    });
+    assert!(computer.shows_label(kchess_ui_nav::engine_setup::TITLE));
+    computer.click("engine-setup-choose");
+    assert_eq!(
+        *computer.shell.opened.borrow(),
+        ["Settings", "Settings:Engine"]
+    );
+    computer.click("engine-setup-download");
+    assert_eq!(
+        *computer.shell.opened.borrow(),
+        [
+            "Settings",
+            "Settings:Engine",
+            "Settings",
+            "Settings:Engine",
+            "Settings:DownloadStockfish"
+        ]
+    );
+}

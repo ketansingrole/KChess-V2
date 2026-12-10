@@ -1,12 +1,12 @@
 //! Settings → My accounts: the Lichess accounts on this
 //! computer, connecting another, which one plays online, syncing, and disconnecting.
 
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::Account;
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
@@ -32,7 +32,7 @@ fn ask_remove(username: String, connected: bool, window: &mut Window, cx: &mut A
         (
             "Stop tracking this account?",
             "Stop tracking",
-            format!("@{username} and its synced games will be removed from this device"),
+            format!("@{username} and its synced games will be removed from this device."),
         )
     };
     let handle = cx.global::<AccountsHandle>().0.downgrade();
@@ -52,7 +52,7 @@ fn use_lichess_settings(username: String, window: &mut Window, cx: &mut App) {
         accounts.read_lichess_settings(username.clone(), window, cx, move |prefs, window, cx| {
             let (_, changes) = adopted(&prefs, crate::settings::frontend(cx));
             if changes.is_empty() {
-                window.push_notification("Your settings already match Lichess", cx);
+                window.push_notice("Your settings already match Lichess", cx);
                 return;
             }
             let list: Vec<String> = changes
@@ -352,7 +352,7 @@ impl SettingsPage {
                 card.child(widgets::empty_state(
                     icon("user-x"),
                     "No account connected",
-                    None,
+                    "Connect Lichess to play online, sync your games and see your ratings.",
                     palette,
                 ))
             })
@@ -490,7 +490,7 @@ impl SettingsPage {
 fn ask_remove_chesscom(username: String, window: &mut Window, cx: &mut App) {
     let handle = cx.global::<AccountsHandle>().0.downgrade();
     let description =
-        format!("@{username} and their synced games will be removed from this device");
+        format!("@{username} and their synced games will be removed from this device.");
     crate::widgets::confirm_danger(
         window,
         cx,

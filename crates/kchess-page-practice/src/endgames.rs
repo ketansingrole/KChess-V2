@@ -400,9 +400,9 @@ impl Endgames {
                     widgets::empty_state(
                         icon("history"),
                         "Your endgames",
-                        Some(SharedString::new_static(
+                        SharedString::new_static(
                             "The endgame tablebases find the endgames your games let slip",
-                        )),
+                        ),
                         palette,
                     )
                     .py(space::XXXL)

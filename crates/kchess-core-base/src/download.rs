@@ -54,23 +54,58 @@ pub struct Limits {
 
 /// How one download words its failures for the person who asked for it.
 pub struct Wording {
-    /// A request that failed or timed out.
-    pub network: fn(&crate::net::NetError) -> String,
-    /// An answer other than success, by its status code.
-    pub status: fn(u16) -> String,
-    /// A body larger than `Limits::max_bytes`.
-    pub too_large: &'static str,
+    pub what: &'static str,
+    pub from: &'static str,
 }
 
-/// A request that failed or timed out, in `wording`'s words: an `Offline` (or `TimedOut`) error,
-/// so a caller can tell the person to check the connection only when the connection failed.
-fn network_error(wording: &Wording, cause: &crate::net::NetError) -> CoreError {
-    let kind = if cause.is_timeout() {
-        ErrorKind::TimedOut
-    } else {
-        ErrorKind::Offline
-    };
-    CoreError::new((wording.network)(cause)).with_kind(kind)
+impl Wording {
+    /// A request that failed or timed out: an `Offline` (or `TimedOut`) error, so a caller can
+    /// tell the person to check the connection only when the connection failed.
+    pub fn network(&self, cause: &crate::net::NetError) -> CoreError {
+        let Wording { what, from } = self;
+        let (message, kind) = if cause.is_timeout() {
+            (
+                format!(
+                    "Could not download {what}: {from} took too long to answer. Check your \
+                     connection, then try again."
+                ),
+                ErrorKind::TimedOut,
+            )
+        } else {
+            (
+                format!("Could not download {what}. Check your connection, then try again."),
+                ErrorKind::Offline,
+            )
+        };
+        CoreError::new(message).with_kind(kind).with_detail(cause)
+    }
+
+    pub fn status(&self, status: u16) -> CoreError {
+        let Wording { what, from } = self;
+        let error = match status {
+            429 => CoreError::new(format!(
+                "Could not download {what}: {from} asked KChess to slow down. Try again in a \
+                 minute."
+            ))
+            .with_kind(ErrorKind::RateLimited),
+            500.. => CoreError::new(format!(
+                "Could not download {what}: {from} is having trouble. Try again later."
+            ))
+            .with_kind(ErrorKind::Unavailable),
+            _ => CoreError::new(format!(
+                "Could not download {what}: {from} did not answer as expected. Try again later."
+            )),
+        };
+        error.with_detail(format!("HTTP {status}"))
+    }
+
+    /// A body larger than `Limits::max_bytes`.
+    pub fn too_large(&self) -> CoreError {
+        CoreError::new(format!(
+            "Could not download {}: it is larger than expected. Try again later.",
+            self.what
+        ))
+    }
 }
 
 /// Where a download's traffic is counted.
@@ -107,7 +142,7 @@ pub async fn open<'a>(
         biased;
         () = cancel.cancelled() => Err(crate::tasks::aborted()),
         sent = send_retrying(request, limits.deadline, &mut requests) => {
-            sent.map_err(|cause| network_error(wording, &cause))
+            sent.map_err(|cause| wording.network(&cause))
         }
     };
     let counted = |requests| usage.meter.count("", usage.kind, requests, 0);
@@ -120,12 +155,12 @@ pub async fn open<'a>(
     };
     if !response.status().is_success() {
         counted(requests);
-        return Err(CoreError::new((wording.status)(response.status().as_u16())));
+        return Err(wording.status(response.status().as_u16()));
     }
     let total = response.content_length().filter(|&total| total > 0);
     if total.is_some_and(|total| total > limits.max_bytes) {
         counted(requests);
-        return Err(CoreError::new(wording.too_large));
+        return Err(wording.too_large());
     }
     Ok(Body {
         body: Resumable::new(client, response, limits.deadline),
@@ -158,11 +193,11 @@ impl Body<'_> {
             () = self.cancel.cancelled() => return Err(crate::tasks::aborted()),
             chunk = self.body.chunk() => chunk,
         };
-        let chunk = chunk.map_err(|cause| network_error(self.wording, &cause.into()))?;
+        let chunk = chunk.map_err(|cause| self.wording.network(&cause.into()))?;
         if let Some(chunk) = &chunk {
             self.received += chunk.len() as u64;
             if self.received > self.limits.max_bytes {
-                return Err(CoreError::new(self.wording.too_large));
+                return Err(self.wording.too_large());
             }
         }
         Ok(chunk)

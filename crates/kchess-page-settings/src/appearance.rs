@@ -273,7 +273,7 @@ fn theme_picker(
 }
 
 /// Your own themes: their folder, reloading them, and what is wrong with any.
-fn own_themes(dir: &str, problems: &[String], palette: &Palette) -> Div {
+pub(super) fn own_themes(dir: &str, problems: &[String], palette: &Palette) -> Div {
     let dir = dir.to_string();
     v_flex()
         .gap(space::S)
@@ -287,7 +287,7 @@ fn own_themes(dir: &str, problems: &[String], palette: &Palette) -> Div {
                         .icon(icon("folder-open"))
                         .label("Open themes folder")
                         .tooltip(SharedString::from(format!(
-                            "Copy _template.json there, edit its colors, then reload. {dir}"
+                            "Copy _template.json there, edit its colours, then reload. {dir}"
                         )))
                         .on_click(move |_, _, cx| cx.open_with_system(Path::new(&dir))),
                 )
@@ -395,15 +395,18 @@ impl SettingsPage {
         &self,
         settings: &Settings,
         custom: &[AppTheme],
-        dir: &str,
-        problems: &[String],
+        own: Div,
+        high_contrast: bool,
         window: &Window,
         palette: &Palette,
     ) -> Div {
         let frontend = &settings.frontend;
         let (count, item) = columns(self.inner_width(window), APP_THEME_MIN, OPTION_GAP);
         let themes = theme_list(custom);
-        let own = own_themes(dir, problems, palette);
+        let system_hint = || {
+            high_contrast
+                .then_some("Your system asks for more contrast, so KChess uses High contrast")
+        };
         let appearances = APPEARANCES.map(|(value, name, _)| (value, name));
         let names: Vec<(String, SharedString)> = themes
             .iter()
@@ -437,7 +440,7 @@ impl SettingsPage {
             )
             .stacked(
                 "Light mode theme",
-                None,
+                system_hint(),
                 theme_picker(
                     &themes,
                     custom,
@@ -454,7 +457,7 @@ impl SettingsPage {
             )
             .stacked(
                 "Dark mode theme",
-                None,
+                system_hint(),
                 theme_picker(
                     &themes,
                     custom,

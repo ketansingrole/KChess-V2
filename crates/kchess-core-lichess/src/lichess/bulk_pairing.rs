@@ -5,7 +5,7 @@
 //!
 //! Scheduling is never sent twice: an answer lost on the way, or a failure Lichess may have acted
 //! on, is settled by reading the account's pairings for the one it made. 2026-12-03: it said
-//! "Couldn't reach Lichess" of games Lichess had scheduled, and scheduling them again made each
+//! "Could not reach Lichess" of games Lichess had scheduled, and scheduling them again made each
 //! game twice (`simulation::bulk`).
 
 use serde::Deserialize;
