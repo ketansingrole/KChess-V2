@@ -42,7 +42,13 @@ mod actions {
             GoToPage6,
             GoToPage7,
             GoToPage8,
-            GoToPage9
+            GoToPage9,
+            OpenFileMenu,
+            OpenEditMenu,
+            OpenViewMenu,
+            OpenGoMenu,
+            OpenWindowMenu,
+            OpenHelpMenu
         ]
     );
 }
@@ -86,6 +92,12 @@ fn go_to_page(index: usize, cx: &mut App) {
     if let Some((page, _)) = numbered_pages().nth(index) {
         on_window(cx, move |window, cx| crate::shell::open(page, window, cx));
     }
+}
+
+fn open_menu(name: &'static str, cx: &mut App) {
+    on_window(cx, move |window, cx| {
+        crate::primary_menu::show_named(name, window, cx)
+    });
 }
 
 /// Interface size one step either way, or back to Auto; changed after the key's dispatch.
@@ -202,6 +214,12 @@ fn bind_keys(cx: &mut App) {
             bind("f11", ToggleFullScreen, cx),
             bind("f10", ShowMenu, cx),
             bind("menu", gpui_kit::component::menu::ShowContextMenu, cx),
+            bind("alt-f", OpenFileMenu, cx),
+            bind("alt-e", OpenEditMenu, cx),
+            bind("alt-v", OpenViewMenu, cx),
+            bind("alt-g", OpenGoMenu, cx),
+            bind("alt-w", OpenWindowMenu, cx),
+            bind("alt-h", OpenHelpMenu, cx),
         ]);
     }
     let bindings = [
@@ -288,6 +306,12 @@ fn handle_actions(cx: &mut App) {
         })
     });
     cx.on_action(|_: &ShowMenu, cx| on_window(cx, crate::primary_menu::toggle));
+    cx.on_action(|_: &OpenFileMenu, cx| open_menu("File", cx));
+    cx.on_action(|_: &OpenEditMenu, cx| open_menu("Edit", cx));
+    cx.on_action(|_: &OpenViewMenu, cx| open_menu("View", cx));
+    cx.on_action(|_: &OpenGoMenu, cx| open_menu("Go", cx));
+    cx.on_action(|_: &OpenWindowMenu, cx| open_menu("Window", cx));
+    cx.on_action(|_: &OpenHelpMenu, cx| open_menu("Help", cx));
     cx.on_action(|_: &FocusPane, cx| on_window(cx, crate::shell::focus_other_pane));
     cx.on_action(|_: &ToggleSound, cx| {
         crate::settings::change(cx, |settings| {

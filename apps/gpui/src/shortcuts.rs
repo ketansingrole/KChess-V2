@@ -54,7 +54,24 @@ pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>
                     "Keyboard shortcuts",
                     menu::all_keys(&ShowShortcuts, cx).join(" "),
                 ),
-            ],
+            ]
+            .into_iter()
+            .chain(crate::primary_menu::SHOWN.then(|| {
+                (
+                    "The menus, or one by its letter",
+                    format!(
+                        "{} {} {} {} {} {} {}",
+                        keys(&ShowMenu),
+                        keys(&OpenFileMenu),
+                        keys(&OpenEditMenu),
+                        keys(&OpenViewMenu),
+                        keys(&OpenGoMenu),
+                        keys(&OpenWindowMenu),
+                        keys(&OpenHelpMenu)
+                    ),
+                )
+            }))
+            .collect(),
         ),
         (
             "Boards",

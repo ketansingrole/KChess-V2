@@ -451,6 +451,7 @@ pub(crate) struct Workspace {
     swipe_feedback: Option<SwipeFeedback>,
     /// How far the page follows the fingers.
     swipe_shift: f32,
+    alt_alone: crate::primary_menu::AltAlone,
     /// Going back or forward, which the history must not record as a visit.
     navigating: bool,
     palette: Entity<crate::palette::CommandPalette>,
@@ -653,6 +654,7 @@ impl Workspace {
             swipe: crate::swipe::Swipe::default(),
             swipe_feedback: None,
             swipe_shift: 0.,
+            alt_alone: crate::primary_menu::AltAlone::default(),
             navigating: false,
             palette: crate::palette::init(window, cx),
             pages: Pages::new(window, cx),
@@ -1137,6 +1139,16 @@ impl Render for Workspace {
         h_flex()
             .size_full()
             .relative()
+            .capture_key_down(cx.listener(|this, _: &KeyDownEvent, _, _| this.alt_alone.key()))
+            .on_modifiers_changed(
+                cx.listener(|this, event: &ModifiersChangedEvent, window, cx| {
+                    if this.alt_alone.modifiers(event.modifiers)
+                        && crate::primary_menu::ALT_OPENS_MENU
+                    {
+                        crate::primary_menu::toggle(window, cx);
+                    }
+                }),
+            )
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .when(!zen, |shell| shell.child(self.sidebar_element(window, cx)))

@@ -111,3 +111,4 @@ the old one's status `Superseded by NNNN`.
 | [0103](0103-delete-all-data-erases-before-quitting.md) | Delete all data erases the profile before KChess quits |
 | [0104](0104-f1-opens-help.md) | F1 and ⌘? open KChess Help |
 | [0105](0105-auto-interface-size-follows-system-text-size.md) | Auto interface size follows the system's text size on Windows and Linux |
+| [0106](0106-menu-access-keys.md) | Menus have access keys on Windows and Linux: Alt and a letter, and Alt alone on Windows |

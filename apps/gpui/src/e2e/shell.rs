@@ -113,6 +113,32 @@ fn the_menu_button_lists_the_menus(cx: &mut gpui_kit::TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn alt_and_a_menus_letter_open_it_and_an_items_letter_chooses_it(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    let mut app = Harness::start(cx);
+    if !crate::primary_menu::SHOWN {
+        return;
+    }
+    app.press("alt-h");
+    app.wait_for("the Help menu", |window, _| {
+        window.try_find_by_label("Keyboard Shortcuts").is_some()
+            && window.try_find_by_label("Edit").is_none()
+    });
+    app.press("s");
+    app.wait_for("the shortcuts", |window, cx| {
+        use gpui_kit::component::WindowExt as _;
+        window.has_active_dialog(cx) && window.try_find_by_label("Keyboard Shortcuts").is_none()
+    });
+    app.press("escape");
+    app.press("f10");
+    app.press("v");
+    app.wait_for("View from the menus by its letter", |window, _| {
+        window.try_find_by_label("Zoom In").is_some()
+    });
+}
+
+#[gpui_kit::test]
 fn an_error_stays_and_is_kept_in_the_notification_centre(cx: &mut gpui_kit::TestAppContext) {
     let mut app = Harness::start(cx);
     app.with_window(|window, cx| {
