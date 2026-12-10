@@ -13,8 +13,8 @@ use super::documents::{read_document, write_document};
 use super::json_codec::js_json;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{ViewPreference, ViewPreferences};
+use kchess_domain::js::integral;
 use kchess_domain::js::utf16_len;
-use kchess_domain::misc::value::integral;
 
 /// The document holding every preference, as `{ key: value }`.
 pub(crate) const VIEW_PREFERENCES: &str = "view:preferences";

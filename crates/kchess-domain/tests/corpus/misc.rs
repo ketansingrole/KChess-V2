@@ -1,8 +1,8 @@
 use serde_json::Value;
 
-use kchess_domain::misc::constants::SESSION_KINDS;
-use kchess_domain::misc::value::J;
-use kchess_domain::misc::{self, documents};
+use kchess_domain::games::session::{SESSION_REFUSED, SessionDocument};
+use kchess_domain::misc::constants::{SESSION_KINDS, SessionKind};
+use kchess_domain::misc::documents;
 
 use kchess_contracts::{check, types};
 
@@ -15,7 +15,6 @@ const DOCUMENTS: &[&str] = &[
     "decodeComputerSession",
     "decodeArchiveIdentity",
     "decodeStoredSession",
-    "encodeSession",
     "isSessionKind",
     "decodeJoinedTournaments",
     "decodeRepertoireMisses",
@@ -26,33 +25,33 @@ const DOCUMENTS: &[&str] = &[
 /// An argument's check that is its contract type (`kchess_contracts::check::Validate`): the value
 /// it normalized, as JSON. It reads the argument as JSON carries it: `undefined` properties left
 /// out, NaN, the infinities and binary data as `null`.
-fn typed<T: check::Validate + serde::Serialize>(value: J) -> Out {
-    let checked = T::validate(value.into_value())?;
+fn typed<T: check::Validate + serde::Serialize>(value: Option<Value>) -> Out {
+    let checked = T::validate(value.unwrap_or(Value::Null))?;
     serde_json::to_value(checked)
-        .map(misc::value::integral)
+        .map(kchess_domain::js::integral)
         .map_err(|error| error.to_string())
 }
 
 /// An optional argument's check as the suites called it: absent passes, null does not.
-fn optional<T: check::Validate + serde::Serialize>(value: J) -> Out {
+fn optional<T: check::Validate + serde::Serialize>(value: Option<Value>) -> Out {
     match value {
-        J::Undef => Ok(Value::Null),
+        None => Ok(Value::Null),
         value => typed::<T>(value),
     }
 }
 
-fn broadcast_query(value: J) -> Out {
+fn broadcast_query(value: Option<Value>) -> Out {
     optional::<check::BroadcastQuery>(value)
 }
 
 /// An entry code: an empty one is none.
-fn tournament_password(value: J) -> Out {
+fn tournament_password(value: Option<Value>) -> Out {
     optional::<check::TournamentPassword>(value)
         .map(|code| if code == "" { Value::Null } else { code })
 }
 
 /// A validator of one argument, by the name the recorded suites called it.
-fn validator(method: &str) -> Option<fn(J) -> Out> {
+fn validator(method: &str) -> Option<fn(Option<Value>) -> Out> {
     Some(match method {
         "assertAction" => typed::<types::OnlineAction>,
         "assertActivityMax" => typed::<check::ActivityMax>,
@@ -121,52 +120,74 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             "{method} was called without its lossless arguments"
         )));
     };
-    Some(super::sidecar::inputs(user, sidecar).and_then(|values| answer(method, values)))
+    Some(super::sidecar::json_inputs(user, sidecar).and_then(|values| answer(method, values)))
 }
 
-fn answer(method: &str, values: Vec<J>) -> Out {
-    let arg = |i: usize| values.get(i).unwrap_or(&J::Undef);
-    let kind = || arg(0).str().unwrap_or_default().to_string();
-    let decoded = |kind: &str, raw: &J| -> Out {
-        Ok(documents::decode_stored(kind, raw)?.map_or(Value::Null, J::into_value))
+fn stored_session(kind: SessionKind, stored: &Value) -> Value {
+    SessionDocument::from_stored(kind, stored)
+        .map_or(Ok(Value::Null), serde_json::to_value)
+        .unwrap_or(Value::Null)
+}
+
+fn sent_session(kind: SessionKind, sent: Value) -> Out {
+    let Value::Object(mut fields) = sent else {
+        return Err(SESSION_REFUSED.into());
     };
+    let version = match kind {
+        SessionKind::Analysis | SessionKind::Local => Some(1),
+        SessionKind::Computer => Some(2),
+        SessionKind::ArchiveComputer | SessionKind::ArchiveBoard | SessionKind::ArchiveClock => {
+            None
+        }
+    };
+    if let Some(version) = version
+        && !fields.contains_key("version")
+    {
+        fields.insert("version".into(), version.into());
+    }
+    match stored_session(kind, &Value::Object(fields)) {
+        Value::Null => Err(SESSION_REFUSED.into()),
+        session => Ok(session),
+    }
+}
+
+fn answer(method: &str, values: Vec<Option<Value>>) -> Out {
+    let arg = |i: usize| values.get(i).cloned().flatten().unwrap_or(Value::Null);
+    let kind = || check::check::<SessionKind>(arg(0));
     match method {
-        // The core's argument check, as its method table declares it.
-        "validateCoreArguments" => match values.as_slice() {
-            [J::Str(name), J::Arr(list)] => kchess_contracts::core_api::check_arguments(
-                name,
-                list.iter().cloned().map(J::into_value).collect(),
-            )
-            .unwrap_or_else(|| Err(format!("Invalid argument count for {name}.")))
-            .map(|_| Value::Null),
+        "validateCoreArguments" => match (arg(0), arg(1)) {
+            (Value::String(name), Value::Array(list)) => {
+                kchess_contracts::core_api::check_arguments(&name, list)
+                    .unwrap_or_else(|| Err(format!("Invalid argument count for {name}.")))
+                    .map(|_| Value::Null)
+            }
             _ => Err("The arguments of an argument check are a method name and a list.".into()),
         },
-        "decodeAnalysisSession" => decoded("analysis", arg(0)),
-        "decodeLocalSession" => decoded("local", arg(0)),
-        "decodeComputerSession" => decoded("computer", arg(0)),
-        "decodeArchiveIdentity" => decoded("archive:board", arg(0)),
-        "decodeStoredSession" => decoded(&kind(), arg(1)),
-        "encodeSession" => Ok(documents::encode_session(&kind(), arg(1)).into_value()),
+        "decodeAnalysisSession" => Ok(stored_session(SessionKind::Analysis, &arg(0))),
+        "decodeLocalSession" => Ok(stored_session(SessionKind::Local, &arg(0))),
+        "decodeComputerSession" => Ok(stored_session(SessionKind::Computer, &arg(0))),
+        "decodeArchiveIdentity" => Ok(stored_session(SessionKind::ArchiveBoard, &arg(0))),
+        "decodeStoredSession" => Ok(stored_session(kind()?, &arg(1))),
         "isSessionKind" => Ok(Value::Bool(
-            arg(0).str().is_some_and(|k| SESSION_KINDS.contains(&k)),
+            arg(0).as_str().is_some_and(|k| SESSION_KINDS.contains(&k)),
         )),
-        "decodeJoinedTournaments" => Ok(documents::decode_joined_tournaments(arg(0)).into_value()),
-        "decodeRepertoireMisses" => {
-            serde_json::to_value(documents::decode_repertoire_misses(arg(0)))
+        "decodeJoinedTournaments" => {
+            serde_json::to_value(documents::decode_joined_tournaments(&arg(0)))
                 .map_err(|e| e.to_string())
         }
-        "assertSession" => documents::assert_session(values).map(J::into_value),
+        "decodeRepertoireMisses" => {
+            serde_json::to_value(documents::decode_repertoire_misses(&arg(0)))
+                .map_err(|e| e.to_string())
+        }
+        "assertSession" => sent_session(kind()?, arg(1)),
         "assertWatchTarget" => {
-            let mut values = values.into_iter();
-            let value = values.next().unwrap_or(J::Undef);
-            let channels = values.next().map(J::into_value).unwrap_or_default();
-            let channels: Vec<String> = serde_json::from_value(channels).unwrap_or_default();
+            let channels: Vec<String> = serde_json::from_value(arg(1)).unwrap_or_default();
             let channels: Vec<&str> = channels.iter().map(String::as_str).collect();
-            let target = check::watch_target(value.into_value(), &channels)?;
+            let target = check::watch_target(arg(0), &channels)?;
             serde_json::to_value(target).map_err(|error| error.to_string())
         }
         _ => match validator(method) {
-            Some(check) => check(values.into_iter().next().unwrap_or(J::Undef)),
+            Some(check) => check(values.into_iter().next().flatten()),
             None => Err(format!("unknown rules method {method}")),
         },
     }

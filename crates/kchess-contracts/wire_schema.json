@@ -4336,7 +4336,7 @@
           "name": "session",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/SessionObject"
+            "$ref": "#/$defs/SessionDocument"
           }
         },
         {
@@ -15896,7 +15896,7 @@
         "session": {
           "anyOf": [
             {
-              "$ref": "#/$defs/SessionObject"
+              "$ref": "#/$defs/SessionDocument"
             },
             {
               "type": "null"
@@ -15932,7 +15932,6 @@
         "archive:clock"
       ]
     },
-    "SessionObject": {},
     "Sessions": {
       "type": "object",
       "properties": {
@@ -23503,7 +23502,7 @@
           "session": {
             "anyOf": [
               {
-                "$ref": "#/$defs/SessionObject"
+                "$ref": "#/$defs/SessionDocument"
               },
               {
                 "type": "null"

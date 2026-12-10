@@ -3971,7 +3971,10 @@
       "analysis",
       {
         "pgn": "1. e4 e5 *",
-        "path": "e2e4"
+        "path": "e2e4",
+        "orientation": "white",
+        "study": "",
+        "chapter": ""
       }
     ],
     "answer": null

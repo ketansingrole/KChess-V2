@@ -785,7 +785,7 @@ fn seed_played(cx: &mut HeadlessAppContext, unfinished: bool) {
             cx.global::<crate::core::AppCore>()
                 .request(kchess_contracts::calls::SaveSession {
                     kind: kchess_contracts::types::SessionKind::Computer,
-                    session: kchess_contracts::check::SessionObject::of(&session),
+                    session: session.clone(),
                     based_on: None,
                 })
         });

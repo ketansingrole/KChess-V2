@@ -1011,7 +1011,7 @@ core_api! {
         #[writes(Sessions)]
         SaveSession = "saveSession" fn save_session(
             kind: SessionKind,
-            session: SessionObject;
+            session: SessionDocument;
             based_on: Option<crate::check::SessionBase>
         ) -> ();
         /// Tournaments joined from KChess that have not ended.
