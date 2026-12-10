@@ -1,68 +1,40 @@
-//! What stands on one square: the square's own colour from a band just inside its edges, then
-//! whatever differs from it, filled in where an outline encloses it, as the piece's silhouette;
-//! then that silhouette and the brightness inside it, scaled to a small grid, to compare with the
-//! bundled pieces drawn the same way.
-
 use crate::grid::Grid;
 use crate::picture::{Picture, distance, luma, median, median_colour};
 
-/// The grid a silhouette is compared on, `FEATURE` × `FEATURE`.
 pub(crate) const FEATURE: usize = 24;
-/// The least part of a square a piece covers; less is a mark (a label, a speck), not a piece.
 pub(crate) const PIECE_AREA: f32 = 0.03;
-/// A mark under this part of a square is ignored; between this and `PIECE_AREA` the square is
-/// doubtful.
 const MARK_AREA: f32 = 0.012;
-/// How far a pixel's colour must be from its square's to be part of something on it.
 const DIFFERENT: f32 = 24.;
 
-/// A square of the picture, resampled to `size` × `size` pixels.
 pub(crate) struct Cell {
     pub rgb: Vec<[f32; 3]>,
-    /// The square's own colour, from the band inside its edges.
     pub background: [f32; 3],
-    /// How far that band's colours typically stray from it (the 60th percentile, since a piece
-    /// may reach into the band): a textured board's grain.
     pub spread: f32,
-    /// The width over which the picture was averaged, in the cell's pixels (`texture`).
     pub blur: f32,
-    /// On a textured picture, each pixel's brightness before averaging; else empty.
     pub crisp: Vec<f32>,
-    /// On a textured picture, the brightness below which a pixel of `crisp` is ink.
     pub paper: f32,
-    /// On a textured picture, the least brightness its squares' texture shows once averaged,
-    /// however unevenly its lines are drawn; else 0.
     pub floor: f32,
-    /// Colours laid over the board, see-through, as an arrow drawn across squares is.
     pub overlays: Vec<Overlay>,
 }
 
-/// A colour laid over the board: what shows is `alpha` of `colour` over what is beneath.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Overlay {
     pub alpha: f32,
     pub colour: [f32; 3],
 }
 
-/// How far in from a cell's edges its neighbours' colours reach: a pixel when the board is
-/// placed a pixel off, and half the width a textured picture was averaged over.
 fn inset(size: usize, blur: f32) -> usize {
     ((size as f32 * 0.03).round() as usize).max(1) + (blur / 2.) as usize
 }
 
-/// Whether a pixel of a `size`-pixel cell, by its index, is in the band its colour is taken
-/// from, `inset` to `inset + width` in from its edges. The band is measured once, not for each
-/// pixel asked about.
 fn band(size: usize, blur: f32) -> impl Fn(usize) -> bool + Copy {
     let inset = inset(size, blur);
     let width = ((size as f32 * 0.06).round() as usize).max(2);
     move |index| (inset..inset + width).contains(&from_edge(size, index))
 }
 
-/// The 64 squares `grid` places in `picture`, from the top left, row by row.
 pub(crate) fn cells(picture: &Picture, grid: &Grid, size: usize, blur: f32) -> Vec<Cell> {
     let mut cells = Vec::with_capacity(64);
-    // Several samples a pixel when the picture's squares are larger than `size`.
     let samples = ((grid.width.max(grid.height) / size as f32).ceil() as usize).clamp(1, 4);
     let pixel = |x: f32, y: f32| {
         let x = (x.floor().max(0.) as usize).min(picture.width - 1);
@@ -71,7 +43,6 @@ pub(crate) fn cells(picture: &Picture, grid: &Grid, size: usize, blur: f32) -> V
     };
     for row in 0..8 {
         for column in 0..8 {
-            // Inside the lines drawn between the squares.
             let left = grid.x + column as f32 * grid.width + grid.gap / 2.;
             let top = grid.y + row as f32 * grid.height + grid.gap / 2.;
             let (step_x, step_y) = (
@@ -131,8 +102,6 @@ impl Cell {
     }
 }
 
-/// The board's light and dark colours when `cells` alternate between two as a board's squares do
-/// (a few, such as a highlighted last move, may stray), else `None`.
 pub(crate) fn checkered(cells: &[Cell]) -> Option<[[f32; 3]; 2]> {
     let class = |parity: usize| {
         median_colour(
@@ -162,7 +131,6 @@ pub(crate) fn checkered(cells: &[Cell]) -> Option<[[f32; 3]; 2]> {
             agree += 1;
         }
     }
-    // Most squares sit close to their colour, not merely nearer it than the other.
     let typical = median(&mut stray)?;
     (agree >= 58 && typical < 0.3 * contrast).then(|| {
         if luma(even) >= luma(odd) {
@@ -173,12 +141,6 @@ pub(crate) fn checkered(cells: &[Cell]) -> Option<[[f32; 3]; 2]> {
     })
 }
 
-/// On a textured picture every square takes its colour from the board: the colour its
-/// parity's squares typically show, with the grain they show. Averaged over the texture, a
-/// large piece reaches into the band a square's own colour is taken from, and next to the
-/// board's frame so does the frame; a printed diagram highlights no square. Returns `colours`
-/// (the board's, light and dark, as `checkered` found them nearer the squares' edges) as the
-/// squares now have them.
 pub(crate) fn even_out(cells: &mut [Cell], colours: [[f32; 3]; 2]) -> [[f32; 3]; 2] {
     let mut evened = colours;
     for parity in 0..2 {
@@ -193,8 +155,6 @@ pub(crate) fn even_out(cells: &mut [Cell], colours: [[f32; 3]; 2]) -> [[f32; 3];
         let colour = typical;
         let nearest = usize::from(distance(typical, colours[1]) < distance(typical, colours[0]));
         evened[nearest] = typical;
-        // The grain over every square's band at once: what averaging leaves of a texture
-        // varies across a square slower than one band shows.
         let mut strays: Vec<f32> = (0..cells.len())
             .filter(of_parity)
             .flat_map(|index| {
@@ -212,7 +172,6 @@ pub(crate) fn even_out(cells: &mut [Cell], colours: [[f32; 3]; 2]) -> [[f32; 3];
             .get(strays.len() * 6 / 10)
             .copied()
             .unwrap_or_default();
-        // How dark the texture gets: a little of the bands is a large piece reaching in.
         let mut shades: Vec<f32> = (0..cells.len())
             .filter(of_parity)
             .flat_map(|index| {
@@ -236,28 +195,21 @@ pub(crate) fn even_out(cells: &mut [Cell], colours: [[f32; 3]; 2]) -> [[f32; 3];
     evened
 }
 
-/// What stands on a square: which of its pixels it covers.
 pub(crate) struct Silhouette {
     pub size: usize,
     pub inside: Vec<bool>,
-    /// The part of the square it covers.
     pub area: f32,
-    /// Its bounds, `[left, top, right, bottom)`.
     pub bounds: [usize; 4],
 }
 
-/// A region of a cell, `[left, top, right, bottom)`.
 pub(crate) type Bounds = [usize; 4];
 
-/// A coordinate label on a square: where it is and its colour.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Label {
     pub bounds: Bounds,
     pub colour: [f32; 3],
 }
 
-/// How far `colour` is from the colours between `from` and `to`, as a label's antialiased edge
-/// blends the label into its square.
 fn off_the_way(colour: [f32; 3], from: [f32; 3], to: [f32; 3]) -> f32 {
     let way = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
     let length = way.iter().map(|v| v * v).sum::<f32>();
@@ -276,9 +228,6 @@ fn off_the_way(colour: [f32; 3], from: [f32; 3], to: [f32; 3]) -> f32 {
     )
 }
 
-/// How far `colour` is from `background` under `overlay`, at any share of it from none (an
-/// arrow's edges blend into the square) to the overlay laid twice (where two arrows of its
-/// colour cross).
 fn beneath(colour: [f32; 3], background: [f32; 3], overlay: &Overlay) -> f32 {
     let to = [0, 1, 2].map(|c| overlay.alpha * (overlay.colour[c] - background[c]));
     let along = [0, 1, 2].map(|c| colour[c] - background[c]);
@@ -296,15 +245,8 @@ fn beneath(colour: [f32; 3], background: [f32; 3], overlay: &Overlay) -> f32 {
         .sqrt()
 }
 
-/// How near a pixel must be to a square's colour under an overlay to be the square.
 const OVERLAID: f32 = 15.;
 
-/// The see-through colours laid over the board (an arrow drawn across it, a marked square's
-/// tint), up to `MOST_OVERLAYS`. A piece stays inside its square; what crosses the line between
-/// a light square and a dark one, showing each through it in the same share, is laid over them.
-/// Over a pixel pair either side of the line, `pixel = square + alpha * (colour - square)`, so
-/// their difference is the squares' own times `1 - alpha`. The pairs that bands across the lines
-/// agree on, `AGREEING` of a square's side in all, are an overlay.
 pub(crate) fn overlays(cells: &[Cell], size: usize) -> Vec<Overlay> {
     if cells.len() != 64 {
         return Vec::new();
@@ -322,7 +264,6 @@ pub(crate) fn overlays(cells: &[Cell], size: usize) -> Vec<Overlay> {
             if apart < 400. {
                 continue;
             }
-            // Each pixel pair along the line, in order, and what overlay it shows if any.
             let mut along = Vec::new();
             for t in inset..size - inset {
                 let (ia, ib) = if across {
@@ -340,14 +281,13 @@ pub(crate) fn overlays(cells: &[Cell], size: usize) -> Vec<Overlay> {
                 let differ = [0, 1, 2].map(|c| pa[c] - pb[c]);
                 let through = differ.iter().zip(&between).map(|(d, e)| d * e).sum::<f32>() / apart;
                 let alpha = 1. - through;
-                // What is left of their difference once the squares' share is taken out.
-                let left = differ
+                let unexplained = differ
                     .iter()
                     .zip(&between)
                     .map(|(d, e)| (d - through * e).powi(2))
                     .sum::<f32>()
                     .sqrt();
-                if !(0.15..0.95).contains(&alpha) || left > OVERLAID {
+                if !(0.15..0.95).contains(&alpha) || unexplained > OVERLAID {
                     along.push(None);
                     continue;
                 }
@@ -358,9 +298,6 @@ pub(crate) fn overlays(cells: &[Cell], size: usize) -> Vec<Overlay> {
                 });
                 along.push(Some(Overlay { alpha, colour }));
             }
-            // An overlay crosses the line as a band, the same all the way across it; a piece's
-            // edge reaching over the line crosses it at a pixel or two, blended differently at
-            // each.
             let even = |a: &Option<Overlay>, b: &Option<Overlay>| {
                 a.zip(*b).is_some_and(|(a, b)| {
                     (a.alpha - b.alpha).abs() < 0.05 && distance(a.colour, b.colour) < 20.
@@ -402,20 +339,12 @@ pub(crate) fn overlays(cells: &[Cell], size: usize) -> Vec<Overlay> {
     kept
 }
 
-/// The fewest pixels across that an overlay crossing a line between squares shows.
 const BAND: usize = 3;
 
-/// How many pixel pairs, as a share of a square's side, must agree on an overlay: an arrow
-/// two squares long and a sixth of a square wide crosses lines for about a third of one.
 const AGREEING: f32 = 0.15;
 
-/// The most overlays a board is read with: a website's arrows come in a few colours.
 const MOST_OVERLAYS: usize = 4;
 
-/// Which of a cell's pixels differ from its colour, leaving out the outermost (a neighbour's
-/// colour bleeds into them when the board is placed a pixel off), a coordinate label's in
-/// `labels`, the square's colour under an overlay, and lone specks (a compressed picture's
-/// noise).
 fn differing(size: usize, cell: &Cell, labels: &[Label]) -> Vec<bool> {
     let Cell {
         background, blur, ..
@@ -428,7 +357,6 @@ fn differing(size: usize, cell: &Cell, labels: &[Label]) -> Vec<bool> {
         .iter()
         .enumerate()
         .map(|(index, &colour)| {
-            // The outermost pixels first: nothing else about them counts.
             if from_edge(size, index) < inset {
                 return false;
             }
@@ -439,16 +367,12 @@ fn differing(size: usize, cell: &Cell, labels: &[Label]) -> Vec<bool> {
                     && (top..bottom).contains(&y)
                     && off_the_way(colour, background, label.colour) < 28.
             });
-            // On a textured picture, paper and ink: what is drawn on a square is ink, and
-            // lighter than the square only where an outline encloses it.
             let apart = if blur > 0. {
                 luma(background) - luma(colour)
             } else {
                 distance(colour, background)
             };
-            // Darker than the texture ever is, however much it strays.
             let darker = luma(colour) < cell.floor - DIFFERENT;
-            // Under one overlay, or under one laid over another where two arrows cross.
             let overlaid = cell.overlays.iter().any(|overlay| {
                 beneath(colour, background, overlay) < OVERLAID
                     || cell.overlays.iter().any(|under| {
@@ -478,19 +402,12 @@ fn differing(size: usize, cell: &Cell, labels: &[Label]) -> Vec<bool> {
         .collect()
 }
 
-/// On a textured square, the paper an outline encloses and that outline: a white piece's
-/// inside and the ink just around it. The texture's lines may touch the outline, but the paper
-/// between them reaches the square's edges, and an outline is darker than the texture around
-/// it, where the paper of a gap in the texture is enclosed by the texture's own lines. Nothing
-/// on a square of a picture that is not textured.
 fn enclosed(size: usize, cell: &Cell, inset: usize) -> Vec<bool> {
     let mut found = vec![false; size * size];
     if cell.crisp.len() != size * size {
         return found;
     }
     let paper: Vec<bool> = cell.crisp.iter().map(|&v| v >= cell.paper).collect();
-    // The paper reached from the edges, where a neighbouring square or the board's frame may
-    // reach, past the corners of the texture's diagonal lines.
     let mut open: Vec<bool> = (0..size * size)
         .map(|index| from_edge(size, index) < inset)
         .collect();
@@ -505,8 +422,7 @@ fn enclosed(size: usize, cell: &Cell, inset: usize) -> Vec<bool> {
     }
     let shut: Vec<bool> = (0..size * size).map(|i| paper[i] && !open[i]).collect();
     let least = (size * size).div_ceil(200);
-    // An outline's width.
-    let reach = ((size as f32 * 0.04).round() as usize).max(1);
+    let outline = outline_width(size);
     let mut seen = vec![usize::MAX; size * size];
     for (part, (pixels, _)) in parts(size, &shut).into_iter().enumerate() {
         if pixels.len() < least {
@@ -515,10 +431,9 @@ fn enclosed(size: usize, cell: &Cell, inset: usize) -> Vec<bool> {
         for &index in &pixels {
             seen[index] = part;
         }
-        // The pixels within an outline's width of it.
         let mut ring = Vec::new();
         for &index in &pixels {
-            for near in around(size, index, reach) {
+            for near in around(size, index, outline) {
                 if seen[near] != part {
                     seen[near] = part;
                     ring.push(near);
@@ -538,14 +453,15 @@ fn enclosed(size: usize, cell: &Cell, inset: usize) -> Vec<bool> {
     found
 }
 
-/// How far a pixel of a `size`-pixel cell is from its nearest edge.
+fn outline_width(size: usize) -> usize {
+    ((size as f32 * 0.04).round() as usize).max(1)
+}
+
 fn from_edge(size: usize, index: usize) -> usize {
     let (x, y) = (index % size, index / size);
     x.min(y).min(size - 1 - x).min(size - 1 - y)
 }
 
-/// The pixels of a `size`-pixel cell within `reach` of `index` across and down, itself
-/// included.
 fn around(size: usize, index: usize, reach: usize) -> impl Iterator<Item = usize> {
     let (x, y) = (index % size, index / size);
     (y.saturating_sub(reach)..(y + reach + 1).min(size)).flat_map(move |ny| {
@@ -553,7 +469,6 @@ fn around(size: usize, index: usize, reach: usize) -> impl Iterator<Item = usize
     })
 }
 
-/// The connected parts of `on` (four neighbours), each its pixels and bounds.
 fn parts(size: usize, on: &[bool]) -> Vec<(Vec<usize>, Bounds)> {
     let mut seen = vec![false; size * size];
     let mut parts = Vec::new();
@@ -592,8 +507,6 @@ fn parts(size: usize, on: &[bool]) -> Vec<(Vec<usize>, Bounds)> {
     parts
 }
 
-/// The corner of a cell `bounds` lies in (0 top left, 1 top right, 2 bottom left, 3 bottom
-/// right), if it lies within one.
 fn corner_of(size: usize, [left, top, right, bottom]: Bounds) -> Option<usize> {
     let corner = size as f32 * 0.36;
     let side = |low: usize, high: usize| {
@@ -608,11 +521,7 @@ fn corner_of(size: usize, [left, top, right, bottom]: Bounds) -> Option<usize> {
     Some(side(top, bottom)? * 2 + side(left, right)?)
 }
 
-/// Coordinate labels: marks in the same corner of at least three squares along one edge of the
-/// board. For each cell, the labels to leave out, so a piece standing against one is read
-/// without it.
 pub(crate) fn labels(cells: &[Cell], size: usize) -> Vec<Vec<Label>> {
-    // Each cell's marks standing alone in a corner: the corner, the mark's bounds and its colour.
     let marks: Vec<Vec<(usize, Bounds, [f32; 3])>> = cells
         .iter()
         .map(|cell| {
@@ -646,7 +555,6 @@ pub(crate) fn labels(cells: &[Cell], size: usize) -> Vec<Vec<Label>> {
             .map(|(_, bounds, colour)| (*bounds, *colour))
             .collect()
     };
-    // The labels' colours, from the edges where at least three stand alone.
     let known: Vec<[f32; 3]> = groups()
         .map(|(edge, corner)| alone(edge, corner))
         .filter(|found| found.len() >= 3)
@@ -659,8 +567,6 @@ pub(crate) fn labels(cells: &[Cell], size: usize) -> Vec<Vec<Label>> {
     for (edge, corner) in groups() {
         let mut found = alone(edge, corner);
         if found.len() < 3 {
-            // Along an edge full of pieces a label touches the piece beside it: there, the
-            // pixels of a label's colour in that corner.
             found = edge
                 .iter()
                 .filter_map(|&cell| labelled_pixels(cells.get(cell)?, size, corner, &known))
@@ -683,8 +589,6 @@ pub(crate) fn labels(cells: &[Cell], size: usize) -> Vec<Vec<Label>> {
             (right + 1).min(size),
             (bottom + 1).min(size),
         ];
-        // A label's colour differs on light and dark squares: each square takes the colour
-        // furthest from its own, the one drawn to show on it.
         for &cell in edge {
             let Some(own) = cells.get(cell) else {
                 continue;
@@ -702,8 +606,6 @@ pub(crate) fn labels(cells: &[Cell], size: usize) -> Vec<Vec<Label>> {
     erase
 }
 
-/// The pixels in `corner` of `cell` of one of the `known` label colours, as one mark: its bounds
-/// and colour, when there are enough of them.
 fn labelled_pixels(
     cell: &Cell,
     size: usize,
@@ -741,9 +643,6 @@ fn labelled_pixels(
         .flatten()
 }
 
-/// The bounds of `inside`, less the outermost rows and columns that hold under 1.5% of it each
-/// side: a few stray pixels (a compressed picture's ringing) move a piece's bounds, and so how
-/// its shape is scaled, more than anything else.
 fn trimmed_bounds(size: usize, inside: &[bool]) -> Bounds {
     let mut rows = vec![0usize; size];
     let mut columns = vec![0usize; size];
@@ -776,13 +675,7 @@ fn trimmed_bounds(size: usize, inside: &[bool]) -> Bounds {
     [left, top, right, bottom]
 }
 
-/// What stands on a cell against `background`, leaving out `labels`: `Ok` with its silhouette,
-/// or `Err` with the part of the square the largest mark on it covers (none, a label, a speck).
-pub(crate) fn silhouette(size: usize, cell: &Cell, labels: &[Label]) -> Result<Silhouette, f32> {
-    let blur = cell.blur;
-    let different = differing(size, cell, labels);
-    // What the square's colour reaches from its edges is outside; the rest is something on it,
-    // its outline's inside filled in.
+fn reached_from_edges(size: usize, different: &[bool]) -> Vec<bool> {
     let mut outside = vec![false; size * size];
     let mut stack: Vec<usize> = (0..size * size)
         .filter(|&index| from_edge(size, index) == 0 && !different[index])
@@ -811,12 +704,17 @@ pub(crate) fn silhouette(size: usize, cell: &Cell, labels: &[Label]) -> Result<S
             visit(index + size);
         }
     }
-    // Its parts: a piece, perhaps in pieces, and marks such as a coordinate in a corner.
-    let inner: Vec<bool> = outside.iter().map(|out| !out).collect();
+    outside
+}
+
+pub(crate) fn silhouette(size: usize, cell: &Cell, labels: &[Label]) -> Result<Silhouette, f32> {
+    let blur = cell.blur;
+    let different = differing(size, cell, labels);
+    let inner: Vec<bool> = reached_from_edges(size, &different)
+        .iter()
+        .map(|out| !out)
+        .collect();
     let mut parts = parts(size, &inner);
-    // On a textured picture, what averaging leaves of the texture where its lines are unevenly
-    // spaced (a one-bit picture's lines a pixel thicker here and there) is long and thinner
-    // than the width it was averaged over; anything drawn on a square is wider somewhere.
     if blur > 0. {
         let reach = (blur / 2.).ceil() as usize;
         let mut owner = vec![usize::MAX; size * size];
@@ -835,8 +733,6 @@ pub(crate) fn silhouette(size: usize, cell: &Cell, labels: &[Label]) -> Result<S
         });
     }
     let whole = (size * size) as f32;
-    // A mark: small, in a corner, or a thin strip along an edge (the next square's colour, where
-    // the board was placed a little off).
     let strip = |[left, top, right, bottom]: Bounds| {
         let (thin, near) = (size as f32 * 0.1, size as f32 * 0.15);
         let flat = ((bottom - top) as f32) < thin
@@ -878,12 +774,13 @@ pub(crate) fn silhouette(size: usize, cell: &Cell, labels: &[Label]) -> Result<S
     })
 }
 
-/// How much of what stands on a square is ink rather than paper, from 0 to 1: of the pixels deep
-/// inside either (an outline's width from the other and from the square), the part that is
-/// ink. A black piece is mostly solid dark, however its details are drawn; a white piece is an
-/// outline around a light inside, however thick the outline. Ink is what is darker than halfway
-/// from the piece's darkest to the square's own colour; on a textured picture it is read before
-/// averaging, where the texture's lines are too thin to be deep in anything.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shade {
+    Outside,
+    Ink,
+    Light,
+}
+
 pub(crate) fn inkiness(silhouette: &Silhouette, cell: &Cell) -> f32 {
     let size = silhouette.size;
     let value = |index: usize| {
@@ -903,20 +800,19 @@ pub(crate) fn inkiness(silhouette: &Silhouette, cell: &Cell) -> f32 {
     };
     let square = luma(cell.background);
     let threshold = (darkest + square.max(darkest + 2. * DIFFERENT)) / 2.;
-    // 0 outside, 1 ink, 2 light.
-    let kind: Vec<u8> = (0..size * size)
+    let kind: Vec<Shade> = (0..size * size)
         .map(|index| match silhouette.inside[index] {
-            false => 0,
-            true if value(index) < threshold => 1,
-            true => 2,
+            false => Shade::Outside,
+            true if value(index) < threshold => Shade::Ink,
+            true => Shade::Light,
         })
         .collect();
-    let reach = ((size as f32 * 0.04).round() as usize).max(1);
+    let reach = outline_width(size);
     let (mut ink, mut light) = (0usize, 0usize);
     for index in 0..size * size {
         let own = kind[index];
-        if own != 0 && around(size, index, reach).all(|near| kind[near] == own) {
-            if own == 1 {
+        if own != Shade::Outside && around(size, index, reach).all(|near| kind[near] == own) {
+            if own == Shade::Ink {
                 ink += 1;
             } else {
                 light += 1;
@@ -929,8 +825,6 @@ pub(crate) fn inkiness(silhouette: &Silhouette, cell: &Cell) -> f32 {
     ink as f32 / (ink + light) as f32
 }
 
-/// A silhouette as compared: its shape scaled to fit `FEATURE` × `FEATURE`, centred, the
-/// brightness inside it on the same grid, and its height and width as parts of the square.
 pub(crate) struct Features {
     pub shape: Vec<f32>,
     pub brightness: Vec<f32>,
@@ -938,7 +832,6 @@ pub(crate) struct Features {
     pub width: f32,
 }
 
-/// `silhouette`'s features, its brightness from `rgb`.
 pub(crate) fn features(silhouette: &Silhouette, rgb: &[[f32; 3]]) -> Features {
     const SAMPLES: usize = 3;
     let size = silhouette.size;
@@ -986,8 +879,6 @@ pub(crate) fn features(silhouette: &Silhouette, rgb: &[[f32; 3]]) -> Features {
     }
 }
 
-/// How unlike two silhouettes are: the part of either's shape the other lacks, the difference in
-/// brightness where both cover, and the difference in their size on the square.
 pub(crate) fn unlike(a: &Features, b: &Features) -> f32 {
     let (mut apart, mut either, mut both, mut shade) = (0., 0., 0., 0.);
     for at in 0..FEATURE * FEATURE {
@@ -1003,12 +894,7 @@ pub(crate) fn unlike(a: &Features, b: &Features) -> f32 {
     shape + 1.5 * brightness + 1.5 * ((a.height - b.height).abs() + (a.width - b.width).abs())
 }
 
-/// Which way up the board is by its coordinates, where the squares carry them: `Some(true)`
-/// when White is at the bottom, `None` when none tell. Along a side edge, the rank numbers'
-/// "8" is the one with two holes, and the "1" the narrowest by far; along the top or bottom
-/// edge, the file letters' "a" has a hole and the "h" none.
 pub(crate) fn ones_at_bottom(cells: &[Cell], size: usize) -> Option<bool> {
-    // Each cell's marks alone in a corner: the corner, the width and the holes.
     let marks: Vec<Vec<(usize, usize, usize)>> = cells
         .iter()
         .map(|cell| {
@@ -1046,10 +932,6 @@ pub(crate) fn ones_at_bottom(cells: &[Cell], size: usize) -> Option<bool> {
     (votes != 0).then_some(votes > 0)
 }
 
-/// What a side's rank numbers, each a mark's width and holes from the top row down, say of which
-/// way up the board is: 1 when White is at the bottom, -1 when Black is, 0 when they do not tell.
-/// The "8" is the one with two holes, at the top or the bottom alone; the "1" is the narrowest,
-/// by two pixels and a quarter.
 fn ranks_vote(ranks: &[Option<(usize, usize)>]) -> i32 {
     if ranks.iter().flatten().count() < 4 {
         return 0;
@@ -1080,8 +962,6 @@ fn ranks_vote(ranks: &[Option<(usize, usize)>]) -> i32 {
     votes
 }
 
-/// What a side's file letters, from the left column, say of which way up the board is, as
-/// `ranks_vote`: the "a" has a hole and the "h" none.
 fn files_vote(files: &[Option<(usize, usize)>]) -> i32 {
     if files.iter().flatten().count() < 4 {
         return 0;
@@ -1094,8 +974,6 @@ fn files_vote(files: &[Option<(usize, usize)>]) -> i32 {
     }
 }
 
-/// Which way up the board is by coordinates printed around it, beside each row and below or
-/// above each column, as `ones_at_bottom`: `Some(true)` when White is at the bottom.
 pub(crate) fn margin_ones_at_bottom(picture: &Picture, grid: &Grid) -> Option<bool> {
     let reach = grid.width.min(grid.height) * 0.6;
     let (right, bottom) = (grid.x + 8. * grid.width, grid.y + 8. * grid.height);
@@ -1133,9 +1011,6 @@ pub(crate) fn margin_ones_at_bottom(picture: &Picture, grid: &Grid) -> Option<bo
     (votes != 0).then_some(votes > 0)
 }
 
-/// The largest mark standing alone in a region of `picture` (`[left, top, right, bottom]`, cut
-/// to the picture): its width and how many holes it has. The marks touching the region's edges
-/// (a frame's line, the board, the page beyond) are left out, and specks.
 fn glyph(picture: &Picture, [left, top, right, bottom]: [f32; 4]) -> Option<(usize, usize)> {
     let (left, top) = (left.max(0.).ceil() as usize, top.max(0.).ceil() as usize);
     let right = right.min(picture.width as f32).floor() as usize;
@@ -1147,7 +1022,6 @@ fn glyph(picture: &Picture, [left, top, right, bottom]: [f32; 4]) -> Option<(usi
     let at = |x: usize, y: usize| picture.rgb[(top + y) * picture.width + left + x];
     let background =
         median_colour((0..width * height).map(|index| at(index % width, index / width)))?;
-    // The region's ink in a square as wide as its longer side, as `parts` reads.
     let side = width.max(height);
     let ink: Vec<bool> = (0..side * side)
         .map(|index| {
@@ -1169,19 +1043,15 @@ fn glyph(picture: &Picture, [left, top, right, bottom]: [f32; 4]) -> Option<(usi
     Some((bounds[2] - bounds[0], holes(side, &pixels, bounds)))
 }
 
-/// How far a coordinate's pixels stand from the margin's colour.
 const GLYPH_INK: f32 = 60.;
 
-/// How many holes a mark has: parts of its bounds it does not cover and encloses.
 fn holes(size: usize, pixels: &[usize], [left, top, right, bottom]: Bounds) -> usize {
-    // The bounds with a pixel's border all round, in a square, what the mark covers set.
     let side = (right - left).max(bottom - top) + 2;
     let mut open = vec![true; side * side];
     for &index in pixels {
         let (x, y) = (index % size - left + 1, index / size - top + 1);
         open[y * side + x] = false;
     }
-    // Every open part but the one around the mark.
     parts(side, &open)
         .iter()
         .filter(|(part, _)| !part.contains(&0))

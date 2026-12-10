@@ -1,5 +1,3 @@
-//! `check`, `check-fast` and the pre-push hook.
-
 use std::io::Read;
 use std::path::Path;
 use std::process::Command;
@@ -7,28 +5,10 @@ use std::process::Command;
 use crate::members::{self, APP};
 use crate::util::{Result, available, output, root, run, run_with, say};
 
-/// Coverage floors for the workspace without the GPUI app and this tooling, as whole percentages
-/// rounded down from the measured totals of `cargo llvm-cov` (Linux, 2026-12-09: lines 77.92%,
-/// regions 77.21%, functions 76.01%). They were 95/93/94 until the purge of tests that gave no
-/// clear signal that day (4,165 headless tests to 1,125), which took the drop. The run fails
-/// below a floor. Ratchet them up when the measured totals rise; do not lower them without a
-/// measurement that explains the drop.
-///
-/// The GPUI app's views are checked by running the app (its end-to-end suite), and its unit
-/// tests still run here, outside the coverage totals.
 const FLOORS: [(&str, f64); 3] = [("lines", 77.0), ("regions", 77.0), ("functions", 76.0)];
 
-/// Coverage floors for the app's UI crates (`members::ui`) under their own tests, which CI's
-/// `gpui` job measures on Linux (`ui-tests`): whole percentages rounded down from the totals of
-/// `cargo llvm-cov` over their own tests (2026-12-09, Linux: lines 40.72%, regions 39.53%,
-/// functions 39.88%, after the purge of that day; 82/82/80 before it). Their views are checked
-/// by the app's end-to-end suite, which this leaves out. Ratchet them as `FLOORS`.
 const UI_FLOORS: [(&str, f64); 3] = [("lines", 40.0), ("regions", 39.0), ("functions", 39.0)];
 
-/// Each UI crate's own floor of lines covered, so one crate's lost tests cannot hide behind the
-/// others' in the total: a point under what it measured, rounded down, in the run of `UI_FLOORS`.
-/// Every UI crate has one (`every_ui_crate_has_a_floor_of_its_own`). Ratchet each as its tests
-/// grow.
 const UI_CRATE_FLOORS: [(&str, f64); 28] = [
     ("kchess-page-analysis", 38.0),
     ("kchess-page-books", 0.0),
@@ -69,13 +49,6 @@ fn format() -> Result {
     run("cargo", &["fmt", "--all", "--check"])
 }
 
-/// Every target, with the app's frame benchmarks (`bench`) too: nothing else builds them, and
-/// they once stopped compiling unnoticed when the pages they drive changed. Then the app as it
-/// ships, without `embedded-core` or the tests' features. The first run unifies `bench`, which
-/// turns `embedded-core` on, and the tests' `test-support` into every UI crate, so the app as it
-/// ships was otherwise built only by packaging and never linted: `kchess-ui-app`'s shipped code once
-/// failed clippy unseen on `main`. After the first run it takes 5 s with the UI crates to check,
-/// 2–3 s after a one-file edit in `kchess-ui-app` (this Mac, 2026-12-03).
 fn clippy_workspace() -> Result {
     run(
         "cargo",
@@ -99,28 +72,14 @@ fn clippy_workspace() -> Result {
     )
 }
 
-/// The format and the clippy runs. `unwrap` and `expect` outside tests are denied by each library's
-/// and shipped program's own root (`every_crate_root_denies_unwrap_outside_tests`), not by clippy
-/// runs of their own: from 2026-11-13 to 11-20 two such runs here (`--lib`, then the shipped
-/// programs' `--bins`) found what `check-fast` never ran, and two pull requests went red in CI on
-/// an `expect()`; with their own flags they also made each run re-check every member.
 fn lints() -> Result {
     format()?;
     clippy_workspace()
 }
 
-/// The attribute every library's root and every shipped program's holds, the app's too. What
-/// other crates' tests build (`test-support`) allows `unwrap` item by item: a crate-wide exception
-/// would be off in every workspace run, which builds the tests' features too.
 #[cfg(test)]
 const DENY_UNWRAP: &str = "#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]";
 
-/// The crate roots that must deny `unwrap` and `expect` outside tests, from `cargo metadata`:
-/// every member's library but those only tests link (`members::Role::TestSupport`, whose helpers
-/// fail the test with `expect`), and the programs of every shipped crate (`shipped`), the app's
-/// too. From
-/// the workspace root as the metadata names it: `root()` is canonical, which on Windows is a
-/// `\\?\` path that Cargo's `D:\` paths do not start with.
 #[cfg(test)]
 fn unwrap_free_roots(metadata: &serde_json::Value) -> Vec<String> {
     let repo = Path::new(metadata["workspace_root"].as_str().unwrap_or_default());
@@ -143,17 +102,10 @@ fn unwrap_free_roots(metadata: &serde_json::Value) -> Vec<String> {
     roots
 }
 
-/// Whether cargo-nextest is installed (CI installs it). It runs every test in its own process and
-/// every test binary at once, where `cargo test` runs one binary at a time (2026-11-06: the core's
-/// tests in 7 s against 19 s); `.config/nextest.toml` holds its profiles.
 fn nextest() -> bool {
     available("cargo", &["nextest", "--version"])
 }
 
-/// The commands that run the tests of these packages, or of the whole workspace when there are
-/// none: the app's under `cargo test`, the others under nextest when it is installed. The app's
-/// tests are one binary, so nextest gains no parallelism there, and each test in its own process
-/// starts GPUI afresh (2026-11-06, 546 tests: 60 s under `cargo test`, 74 s under nextest).
 fn test_commands(packages: &[String], nextest: bool) -> Vec<Vec<String>> {
     let app = packages.is_empty() || packages.iter().any(|package| package == APP);
     let others: Vec<&String> = packages.iter().filter(|package| *package != APP).collect();
@@ -193,8 +145,6 @@ fn run_tests(packages: &[String]) -> Result {
     Ok(())
 }
 
-/// `run_tests` as on a CI runner (`slow.rs`): built at full speed, run held to a runner's share
-/// of this machine, then the tests the branch changed `slow.repeat` times over.
 fn run_tests_slowly(packages: &[String], slow: &crate::slow::Slow, base: &str) -> Result {
     let nextest = nextest();
     let commands = test_commands(packages, nextest);
@@ -224,11 +174,6 @@ fn run_tests_slowly(packages: &[String], slow: &crate::slow::Slow, base: &str) -
     Ok(())
 }
 
-/// The members outside the coverage gate whose tests `check` runs: without the app's and its UI
-/// crates' (`app` false) when CI's `gpui` job runs them (`ui_tests`), always this tooling's and
-/// the tests' helpers'. They build GPUI without
-/// coverage's instruments, which that job builds anyway: here it cost 2 min 45 s with a warm cache
-/// and 7 min 38 s without (2026-11-19).
 fn uncovered(app: bool) -> Vec<String> {
     members::uncovered()
         .filter(|package| {
@@ -241,17 +186,6 @@ fn uncovered(app: bool) -> Vec<String> {
         .collect()
 }
 
-/// `ui-tests`: the tests of the app's UI crates, which `check --without-app-tests` leaves to CI's
-/// `gpui` job on Linux (`uncovered`): under their own coverage gate (`UI`) when cargo-llvm-cov is
-/// installed, else plainly.
-///
-/// What the gate costs: a second, instrumented build of GPUI and the UI crates beside the app's
-/// (`uncovered`: 2 min 45 s warm on CI), and slower tests. Here (4 cores shared with another
-/// build, 2026-12-05) the tests took 47 s built plainly and 4 min 48 s instrumented, both warm,
-/// most of it the picture reader's corpus test (`kchess-ui-reader`), 18 s plainly and 164 s
-/// instrumented; nextest runs it beside the others. CI's Linux `gpui` job took 268–360 s before
-/// (`ui-tests` 53–80 s of it, eight green runs of main that day), well under the Windows
-/// `headless` job's 791–893 s that the run waits on.
 pub fn ui_tests(_: &[String]) -> Result {
     if available("cargo", &["llvm-cov", "--version"]) {
         coverage(&UI)
@@ -264,10 +198,6 @@ pub fn ui_tests(_: &[String]) -> Result {
     }
 }
 
-/// The workspace's tests: under the coverage gate when cargo-llvm-cov is installed (CI installs
-/// it), else plainly. No doctests: the workspace has none (`boundaries` refuses a doc-comment
-/// code block), and `cargo test --doc` compiled every library again to run nothing. Without the
-/// app's (`app` false) when another job runs them.
 fn tests(app: bool) -> Result {
     if available("cargo", &["llvm-cov", "--version"]) {
         coverage(&WORKSPACE)?;
@@ -290,25 +220,16 @@ fn tests(app: bool) -> Result {
     Ok(())
 }
 
-/// What `cargo llvm-cov` measures with, for the toolchain `rust-toolchain.toml` pins: left out
-/// of its components so that only the jobs that measure download it.
 const COVERAGE_TOOLS: [&str; 3] = ["component", "add", "llvm-tools-preview"];
 
-/// A coverage gate: the packages `cargo llvm-cov` measures, the floors their totals must meet and
-/// the report it writes (under `test-results/rust-coverage`).
 struct Gate {
-    /// What its message calls the measured code.
     name: &'static str,
-    /// `cargo llvm-cov`'s package arguments.
     packages: fn() -> Vec<&'static str>,
     floors: [(&'static str, f64); 3],
-    /// Each crate's own floor of lines covered, by package name.
     crate_floors: &'static [(&'static str, f64)],
     report: &'static str,
 }
 
-/// The workspace without the app, its UI crates and this tooling (`members::uncovered`), which
-/// `check` measures.
 const WORKSPACE: Gate = Gate {
     name: "Rust",
     packages: covered_packages,
@@ -317,8 +238,6 @@ const WORKSPACE: Gate = Gate {
     report: "summary.json",
 };
 
-/// The app's UI crates (`members::ui`), which `ui-tests` measures: their own tests, not the app's
-/// end-to-end suite.
 const UI: Gate = Gate {
     name: "UI crates'",
     packages: ui_packages,
@@ -339,9 +258,6 @@ fn ui_packages() -> Vec<&'static str> {
     members::ui().flat_map(|package| ["-p", package]).collect()
 }
 
-/// What `coverage` runs, in order. cargo-llvm-cov asks before installing the pinned toolchain's
-/// llvm-tools, which a command run here cannot answer (`util::run`): they are installed first, a
-/// no-op when they are there.
 fn coverage_commands<'a>(
     nextest: bool,
     packages: &[&'a str],
@@ -353,7 +269,6 @@ fn coverage_commands<'a>(
     ]
 }
 
-/// `cargo llvm-cov`'s arguments for these packages: through nextest when it is installed.
 fn coverage_args<'a>(nextest: bool, packages: &[&'a str], report: &'a str) -> Vec<&'a str> {
     let mut args = vec!["llvm-cov"];
     if nextest {
@@ -362,10 +277,6 @@ fn coverage_args<'a>(nextest: bool, packages: &[&'a str], report: &'a str) -> Ve
     args.extend_from_slice(packages);
     args.extend([
         "--locked",
-        // A test process killed while writing its profile leaves a corrupt one, and llvm-profdata
-        // then refuses to merge any: CI's check failed twice with every test passed ("file header
-        // is corrupt … no profile can be merged"). The rest still measure the code; only when
-        // none can be merged is the run refused.
         "--failure-mode",
         "all",
         "--summary-only",
@@ -376,7 +287,6 @@ fn coverage_args<'a>(nextest: bool, packages: &[&'a str], report: &'a str) -> Ve
     args
 }
 
-/// Runs `gate`'s tests under `cargo llvm-cov` and fails when a total is below its floor.
 fn coverage(gate: &Gate) -> Result {
     let report = root().join("test-results/rust-coverage").join(gate.report);
     std::fs::create_dir_all(report.parent().unwrap_or(&root()))
@@ -404,7 +314,6 @@ fn coverage(gate: &Gate) -> Result {
     }
 }
 
-/// The totals of a coverage report, each metric as measured, and those below their floors.
 fn against_floors(
     totals: &serde_json::Value,
     floors: &[(&str, f64)],
@@ -425,9 +334,6 @@ fn against_floors(
     Ok((measured, below))
 }
 
-/// The lines covered of each crate in `floors`, summed over its files under `crates/<name>/` in
-/// the report, as `name 12.34%`, and those below their floors; a crate with a floor and no files
-/// in the report is refused. CI's log lists them all, so a floor is ratcheted from CI's own run.
 fn crates_against_floors(
     files: &serde_json::Value,
     floors: &[(&str, f64)],
@@ -468,8 +374,6 @@ fn crates_against_floors(
     Ok((measured, below))
 }
 
-/// `check [--without-app-tests]`: everything a push to main must pass. CI's check job leaves the
-/// app's and its UI crates' tests to its `gpui` job, which runs them on Linux beside it.
 pub fn check(args: &[String]) -> Result {
     let app = with_app_tests(args);
     crate::sweep::build_folder(false)?;
@@ -485,16 +389,10 @@ pub fn check(args: &[String]) -> Result {
     Ok(())
 }
 
-/// Whether `check` runs the app's and its UI crates' tests: unless `--without-app-tests` says
-/// another job does.
 fn with_app_tests(args: &[String]) -> bool {
     !args.iter().any(|arg| arg == "--without-app-tests")
 }
 
-/// The fuzz targets (`fuzz/`), their own workspace, which nothing else builds: they call the
-/// rules and the readers, and a change to the rules once left every target but one failing to compile until the
-/// weekly Fuzz run. Stable Cargo checks them; only `cargo fuzz run` needs `fuzz/`'s nightly. In
-/// `target/fuzz`, so CI's build cache keeps their dependencies.
 fn fuzz_targets() -> Result {
     let target = root().join("target/fuzz");
     run(
@@ -514,11 +412,8 @@ fn fuzz_targets() -> Result {
     })
 }
 
-/// The members the fuzz targets build on: the rules, and the readers of what the sites send.
 const FUZZED: [&str; 2] = ["kchess-domain", "kchess-readers"];
 
-/// The package a changed file belongs to, by its nearest Cargo.toml: a workspace member, a
-/// vendored crate (`vendor/`) or an excluded one (`fuzz/`).
 fn package_of(file: &str) -> Option<String> {
     let mut dir = std::path::Path::new(file).parent();
     while let Some(current) = dir {
@@ -536,24 +431,14 @@ fn package_of(file: &str) -> Option<String> {
     None
 }
 
-/// What a change to a file asks `check-fast` to run.
 #[derive(Debug, PartialEq)]
 enum Scope {
-    /// Nothing `check-fast` runs reads it: documents, the site, cargo-deny's and the hooks'
-    /// settings.
     Nothing,
-    /// Only the format and lints read it.
     Lints,
-    /// Every package's build or tests read it.
     Everything,
-    /// The tests of these packages and of every workspace member that depends on one of them.
     Packages(Vec<String>),
 }
 
-/// Files outside any package that every build or test run reads: the workspace's manifest and
-/// lock, the toolchain, nextest's profiles, and Cargo's runner on macOS (`.cargo/config.toml`
-/// starts every test binary through it). Anything else under `.cargo/` is Cargo's configuration
-/// too, which can change every build's flags.
 const EVERYTHING: [&str; 5] = [
     "Cargo.toml",
     "Cargo.lock",
@@ -562,7 +447,6 @@ const EVERYTHING: [&str; 5] = [
     "tooling/macos-dev-runner.sh",
 ];
 
-/// rustfmt's and clippy's settings: the format and lints read them, no test does.
 const LINT_SETTINGS: [&str; 4] = [
     "rustfmt.toml",
     ".rustfmt.toml",
@@ -570,13 +454,8 @@ const LINT_SETTINGS: [&str; 4] = [
     ".clippy.toml",
 ];
 
-/// The directories whose Rust sources xtask's tests read, wherever their package
-/// (`boundaries.rs`: the frontends' boundaries, and no doctest anywhere).
 const READ_BY_XTASK: [&str; 3] = ["apps/", "crates/", "tooling/"];
 
-/// What a change to `file` asks `check-fast` to run, `package` being the package it belongs to
-/// (`package_of`). Anything inside a package counts, as `include_str!`, `build.rs` or a test may
-/// read it (a release key once skipped every test this way).
 fn scope_of(file: &str, package: Option<String>) -> Scope {
     if EVERYTHING.contains(&file) || file.starts_with(".cargo/") {
         return Scope::Everything;
@@ -585,8 +464,6 @@ fn scope_of(file: &str, package: Option<String>) -> Scope {
         return Scope::Lints;
     }
     let mut packages: Vec<String> = package.into_iter().collect();
-    // xtask's tests check the workflows' and actions' scripts (`every_workflow_step_parses_in_bash`)
-    // and read every Rust source of the repository's own packages.
     if is_workflow(file)
         || (file.ends_with(".rs") && READ_BY_XTASK.iter().any(|dir| file.starts_with(dir)))
     {
@@ -599,22 +476,14 @@ fn scope_of(file: &str, package: Option<String>) -> Scope {
     }
 }
 
-/// What `check-fast` runs for these changes.
 #[derive(Debug, PartialEq)]
 enum Selection {
-    /// Nothing: no change reaches the workspace's build.
     Nothing,
-    /// The format and lints.
     Lints,
-    /// The format, lints and the tests of these workspace members.
     Packages(Vec<String>),
-    /// The format, lints and every test.
     Everything,
 }
 
-/// The selection for these scopes, from the workspace's packages: a change to a vendored crate
-/// tests the members that depend on it, and one to a crate outside the workspace (`fuzz/`) tests
-/// nothing.
 fn select(scopes: &[Scope], packages: &Packages) -> Selection {
     if scopes.contains(&Scope::Everything) {
         return Selection::Everything;
@@ -641,7 +510,6 @@ fn select(scopes: &[Scope], packages: &Packages) -> Selection {
 }
 
 impl Selection {
-    /// Whether it runs the tests of `package`.
     fn tests(&self, package: &str) -> bool {
         match self {
             Selection::Everything => true,
@@ -653,9 +521,6 @@ impl Selection {
 
 type Check = fn() -> Result;
 
-/// The steps beside the format, lints and tests that `check-fast` runs for these changes: each
-/// when a file it reads changed (the notices, the workspace hack), and the fuzz targets when
-/// they or the rules they call did.
 fn steps_for(files: &[String], selection: &Selection) -> Vec<(&'static str, Check)> {
     let any = |reads: fn(&str) -> bool| files.iter().any(|file| reads(file));
     let mut steps: Vec<(&'static str, Check)> = Vec::new();
@@ -675,8 +540,6 @@ fn steps_for(files: &[String], selection: &Selection) -> Vec<(&'static str, Chec
     steps
 }
 
-/// The files changed since `base`: committed, and with `uncommitted` also those in the working
-/// tree, untracked ones included.
 fn changed_files(repo: &Path, base: &str, uncommitted: bool) -> Result<Vec<String>> {
     let range = if uncommitted {
         base.to_string()
@@ -698,8 +561,6 @@ fn changed_files(repo: &Path, base: &str, uncommitted: bool) -> Result<Vec<Strin
     Ok(files)
 }
 
-/// The Linux libraries GPUI builds against, by `pkg-config` name, with the Debian package that
-/// holds each: `.github/actions/install-gpui-libs` installs the same (`the_install_action_has_them`).
 const GPUI_LIBRARIES: [(&str, &str); 8] = [
     ("alsa", "libasound2-dev"),
     ("fontconfig", "libfontconfig-dev"),
@@ -711,7 +572,6 @@ const GPUI_LIBRARIES: [(&str, &str); 8] = [
     ("vulkan", "libvulkan-dev"),
 ];
 
-/// The packages to install for the libraries `found` says are missing, or none.
 fn missing_gpui_libraries(found: impl Fn(&str) -> bool) -> Vec<&'static str> {
     GPUI_LIBRARIES
         .iter()
@@ -720,9 +580,6 @@ fn missing_gpui_libraries(found: impl Fn(&str) -> bool) -> Vec<&'static str> {
         .collect()
 }
 
-/// On Linux, refuses at once when GPUI's system libraries are missing: the build otherwise fails
-/// minutes in, in a dependency's build script (`alsa-sys`), with nothing saying what to install.
-/// Agents in a fresh Linux container ran into it again and again (2026-12-04).
 fn gpui_libraries() -> Result {
     if !cfg!(target_os = "linux") {
         return Ok(());
@@ -743,11 +600,6 @@ fn gpui_libraries() -> Result {
     ))
 }
 
-/// `check-fast`: format, lints, the steps that read a changed file, and the tests of the packages
-/// changed since main (committed or not). Never a substitute for `check` before a push to main.
-///
-/// With `--slow` (`slow.rs`) the tests run as on a CI runner, and the changed ones `--repeat`
-/// times over.
 pub fn fast(args: &[String]) -> Result {
     let slow = crate::slow::parse(args)?;
     crate::sweep::build_folder(false)?;
@@ -786,8 +638,6 @@ pub fn fast(args: &[String]) -> Result {
     }
 }
 
-/// The workspace's members, and every package of its build (members, vendored crates and
-/// dependencies) with the packages it uses (normal, dev or build, on any platform).
 #[derive(Debug, Default)]
 struct Packages {
     members: Vec<String>,
@@ -804,7 +654,6 @@ pub fn members() -> Result<Vec<String>> {
     Ok(packages_in(&metadata).members)
 }
 
-/// The workspace's packages, from `cargo metadata` with its resolved dependencies (half a second).
 fn workspace_packages() -> Result<Packages> {
     let text = output("cargo", &["metadata", "--format-version", "1", "--locked"])?;
     let metadata: serde_json::Value =
@@ -845,8 +694,6 @@ fn packages_in(metadata: &serde_json::Value) -> Packages {
     Packages { members, uses }
 }
 
-/// The changed packages and every package that depends on one of them, directly or not: a change
-/// to the core runs the app's tests as well as its own.
 fn with_dependents(changed: &[String], dependencies: &[(String, Vec<String>)]) -> Vec<String> {
     let mut packages = changed.to_vec();
     loop {
@@ -865,7 +712,6 @@ fn with_dependents(changed: &[String], dependencies: &[(String, Vec<String>)]) -
     packages
 }
 
-/// The local commits a push sends to main, from the hook's standard input.
 pub fn main_pushes(input: &str) -> Vec<(String, String)> {
     input
         .lines()
@@ -880,8 +726,6 @@ pub fn main_pushes(input: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Why `check` cannot vouch for this push: it runs on the working tree, so the pushed commit must
-/// be HEAD and nothing may be uncommitted or untracked.
 pub fn push_problem(pushes: &[(String, String)], head: &str, status: &str) -> Option<String> {
     if let Some((reference, sha)) = pushes.iter().find(|(_, sha)| sha != head) {
         return Some(format!(
@@ -897,8 +741,6 @@ pub fn push_problem(pushes: &[(String, String)], head: &str, status: &str) -> Op
     })
 }
 
-/// The pre-push hook: pushes to main must pass the full `check` first; other branches push
-/// freely (CI tests them). Skip on purpose with `KCHESS_SKIP_PRE_PUSH=1`.
 pub fn pre_push() -> Result {
     let mut input = String::new();
     std::io::stdin()
@@ -926,7 +768,6 @@ pub fn pre_push() -> Result {
     check(&[]).map_err(|cause| format!("Push to main refused: {cause}"))
 }
 
-/// Point Git at the repository's hooks, unless the clone already uses others on purpose.
 pub fn install_hooks() -> Result {
     let current = output("git", &["config", "--get", "core.hooksPath"]).unwrap_or_default();
     if !current.trim().is_empty() && current.trim() != ".githooks" {
@@ -943,15 +784,12 @@ fn is_workflow(file: &str) -> bool {
     file.starts_with(".github/workflows/") || file.starts_with(".github/actions/")
 }
 
-/// Whether `file` is a document that no build, check or CI job reads: `docs/`, the site and the
-/// top-level Markdown, but the notices (`licenses`).
 pub fn is_document(file: &str) -> bool {
     file.starts_with("docs/")
         || file.starts_with("site/")
         || (!file.contains('/') && file.ends_with(".md") && !crate::licenses::reads(file))
 }
 
-/// Files outside xtask's sources that packaging is made from.
 const PACKAGING_FILES: [&str; 8] = [
     "rust-toolchain.toml",
     ".cargo/config.toml",
@@ -963,17 +801,8 @@ const PACKAGING_FILES: [&str; 8] = [
     ".github/workflows/windows-upgrade.yml",
 ];
 
-/// The manifests packaging reads only in part: a change to one counts when `changes_packaging`
-/// says it does. From 2026-11-13 to 11-20 the packaging jobs ran on 62 of 76 pull request runs,
-/// most of them moving a page out of the app into a crate of its own: that changes both files and
-/// packages nothing new, and the slowest of those jobs, the Windows upgrade's build, is the
-/// longest of a run.
 const PARTLY_PACKAGING: [&str; 2] = ["Cargo.toml", "Cargo.lock"];
 
-/// Whether the change of `file` (one of `PARTLY_PACKAGING`) from `old` to `new` may change a
-/// package: anything in the root manifest but its member list, its members' path dependencies and
-/// its lints (the version, a profile, a patch, an outside dependency), and in the lock, any
-/// package from outside the workspace. A file added or removed counts.
 fn changes_packaging(file: &str, old: Option<&str>, new: Option<&str>) -> bool {
     let (Some(old), Some(new)) = (old, new) else {
         return true;
@@ -985,8 +814,6 @@ fn changes_packaging(file: &str, old: Option<&str>, new: Option<&str>) -> bool {
     }
 }
 
-/// The root manifest's lines packaging reads, each with its section, sorted, without comments,
-/// blank lines, the member list, path-only dependencies on members and the lints' sections.
 fn packaging_lines(manifest: &str) -> Vec<(String, String)> {
     let mut section = String::new();
     let mut in_members = false;
@@ -1025,8 +852,6 @@ fn packaging_lines(manifest: &str) -> Vec<(String, String)> {
     lines
 }
 
-/// The lock's packages from outside the workspace (those with a `source`): name, version, source
-/// and checksum, sorted.
 fn outside_packages(lock: &str) -> Vec<String> {
     let mut packages: Vec<String> = lock
         .split("[[package]]")
@@ -1047,8 +872,6 @@ fn outside_packages(lock: &str) -> Vec<String> {
     packages
 }
 
-/// Folders packaging is made from: the app's icons and bundle files, the shipped speech helper,
-/// the release crate, xtask's packaging and the repository's own actions.
 const PACKAGING_DIRS: [&str; 5] = [
     "apps/gpui/build/",
     "crates/kchess-voice/",
@@ -1057,9 +880,6 @@ const PACKAGING_DIRS: [&str; 5] = [
     ".github/actions/",
 ];
 
-/// The xtask modules packaging runs: those `package/` and `deltas` (the update patches, which
-/// the Windows upgrade test applies) name (`crate::<module>`), and those they name in turn, read
-/// from the sources in `repo`.
 fn packaging_modules(repo: &Path) -> Result<Vec<String>> {
     let src = repo.join("tooling/xtask/src");
     let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(src.join("package"))
@@ -1071,10 +891,7 @@ fn packaging_modules(repo: &Path) -> Result<Vec<String>> {
     let mut modules = vec!["deltas".to_string()];
     while let Some(file) = files.pop() {
         let text = std::fs::read_to_string(&file).map_err(|cause| cause.to_string())?;
-        // What packaging runs: the code before the file's tests, which may name anything.
-        let text = text
-            .find("#[cfg(test)]\nmod tests")
-            .map_or(text.as_str(), |at| &text[..at]);
+        let text = code_before_tests(&text);
         for (at, _) in text.match_indices("crate::") {
             let rest = &text[at + "crate::".len()..];
             let names: Vec<&str> = match rest.strip_prefix('{') {
@@ -1104,11 +921,12 @@ fn packaging_modules(repo: &Path) -> Result<Vec<String>> {
     Ok(modules)
 }
 
-/// Whether a change to `file` may change what packaging makes, `modules` being xtask's
-/// packaging modules (`packaging_modules`).
+fn code_before_tests(text: &str) -> &str {
+    text.find("#[cfg(test)]\nmod tests")
+        .map_or(text, |at| &text[..at])
+}
+
 fn is_packaging(file: &str, modules: &[String]) -> bool {
-    // These actions run tests, report their status, or upload the finished App Store package.
-    // The installer jobs in CI call none of them, so rebuilding installers cannot check them.
     if let Some((action, _)) = file
         .strip_prefix(".github/actions/")
         .and_then(|path| path.split_once('/'))
@@ -1133,9 +951,6 @@ fn is_packaging(file: &str, modules: &[String]) -> bool {
             .is_some_and(|name| modules.iter().any(|module| module == name))
 }
 
-/// `scope <base>`: what the commits since `base` change, for CI's `changes` job: `code=true`
-/// when one changes more than documents (`is_document`), `packaging=true` when one may change a
-/// package (`is_packaging`).
 pub fn scope(args: &[String]) -> Result {
     let base = args
         .first()
@@ -1144,7 +959,6 @@ pub fn scope(args: &[String]) -> Result {
     Ok(())
 }
 
-/// What `scope` prints for the commits of `repo` since `base`.
 fn scope_report(repo: &Path, base: &str) -> Result<String> {
     let files = changed_files(repo, base, false)?;
     let modules = packaging_modules(repo)?;
@@ -1179,10 +993,6 @@ mod tests {
         }
     }
 
-    /// 2026-11-07: dropping kchess-electron-legacy took the notices' only `windows-sys` row with
-    /// it while the app still ships it; `check-fast` passed and CI's notices check failed.
-    /// 2026-11-11: an edit to `.github/dependabot.yml` or `.config/hakari.toml`, both read by the
-    /// workspace hack's check, reported "No change since main reaches the workspace's build".
     #[test]
     fn a_change_runs_each_step_that_reads_it() {
         let steps = |files: &[&str], selection: Selection| {
@@ -1238,9 +1048,6 @@ mod tests {
         );
     }
 
-    /// CI's `changes` job asks `scope`: documents alone run none of CI's code jobs, and each file
-    /// packaging is made from runs the package jobs. A change to the code packaging runs (util.rs,
-    /// the patches, kchess-delta) once skipped the jobs that test it.
     #[test]
     fn scope_tells_documents_and_packaging_apart() {
         for file in [
@@ -1260,7 +1067,6 @@ mod tests {
         ] {
             assert!(!is_document(file), "{file}");
         }
-        // The next release's items are read by the app's tests, which check them.
         let item = "apps/gpui/whats-new/missed-puzzles-return.added.md";
         assert_eq!(
             scope_of(item, package_of(item)),
@@ -1302,8 +1108,7 @@ mod tests {
         }
     }
 
-    /// A build like the workspace's: the app uses the vendored GPUI, which uses its Apple backend.
-    fn packages() -> Packages {
+    fn workspace_like_packages() -> Packages {
         let strings = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let uses = |name: &str, list: &[&str]| (name.to_string(), strings(list));
         Packages {
@@ -1331,11 +1136,6 @@ mod tests {
         }
     }
 
-    /// 2026-11-07: committing the release key (`apps/gpui/update-key.pub`, read by
-    /// `include_str!`) ran no tests, and CI found four the key broke.
-    /// 2026-11-10: a change to `.cargo/config.toml`, `rust-toolchain.toml` or
-    /// `.config/nextest.toml` alone ran nothing ("No Rust changes since main."), and one to
-    /// `vendor/gpui-pre` tested the vendored crate instead of the app that builds it.
     #[test]
     fn each_change_tests_what_reads_it() {
         let all = |member: &[&str]| member.iter().map(|s| s.to_string()).collect();
@@ -1410,12 +1210,14 @@ mod tests {
                 .iter()
                 .map(|file| scope_of(file, package_of(file)))
                 .collect();
-            assert_eq!(select(&scopes, &packages()), expected, "{files:?}");
+            assert_eq!(
+                select(&scopes, &workspace_like_packages()),
+                expected,
+                "{files:?}"
+            );
         }
     }
 
-    /// Every library and shipped program, the app too, denies `unwrap` and `expect` outside its
-    /// tests in its own root, so the clippy runs `check-fast` and `check` share enforce it.
     #[test]
     fn every_crate_root_denies_unwrap_outside_tests() {
         let text = output(
@@ -1438,7 +1240,6 @@ mod tests {
                 "{expected}: {roots:?}"
             );
         }
-        // xtask's program and the core's test helpers may unwrap.
         for allowed in [
             "tooling/xtask/src/main.rs",
             "crates/kchess-core-engine/tests/support/fake_uci.rs",
@@ -1461,7 +1262,6 @@ mod tests {
         );
     }
 
-    /// Each UI crate has a floor of its own, and only they do: a new UI crate names its floor.
     #[test]
     fn every_ui_crate_has_a_floor_of_its_own() {
         let mut floored: Vec<_> = UI
