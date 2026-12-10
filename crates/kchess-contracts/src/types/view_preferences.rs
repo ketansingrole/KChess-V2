@@ -109,6 +109,7 @@ macro_rules! view_preferences {
 view_preferences! {
     // The shell.
     sidebar_open SidebarOpen: bool = "kchess:sidebar-open";
+    sidebar_more SidebarMore: bool = "kchess:sidebar-more";
     /// Whether KChess told the player it keeps running in the background once.
     background_told BackgroundTold: bool = "kchess:background-told";
     /// Quick Pick's latest commands, by id, newest first.

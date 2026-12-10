@@ -111,9 +111,25 @@ impl Page {
         Page::ALL.into_iter()
     }
 
-    /// The pages in the sidebar, in its order.
+    /// The pages in the sidebar, in its order, those under More (`Page::MORE`) included.
     pub fn in_sidebar() -> impl Iterator<Item = Page> {
         Page::all().filter(|page| page.info().group.is_some())
+    }
+
+    pub const MORE: [Page; 5] = [
+        Page::Books,
+        Page::Editor,
+        Page::Insights,
+        Page::Players,
+        Page::Teams,
+    ];
+
+    pub fn under_more(self) -> bool {
+        Page::MORE.contains(&self)
+    }
+
+    pub fn in_sidebar_groups() -> impl Iterator<Item = Page> {
+        Page::in_sidebar().filter(|page| !page.under_more())
     }
 
     /// The page `cargo xtask app --watch` was on before it restarted the app, from

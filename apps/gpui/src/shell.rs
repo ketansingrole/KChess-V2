@@ -425,6 +425,7 @@ struct SwipeFeedback {
 pub(crate) struct Workspace {
     /// Whether the sidebar is open in a window wider than `NARROW_WINDOW`, as kept.
     sidebar_open: bool,
+    more_open: bool,
     /// Whether the window is narrower than `NARROW_WINDOW`.
     narrow: bool,
     /// Whether the sidebar was opened while the window is narrow.
@@ -625,6 +626,7 @@ impl Workspace {
         let sidebar_open = crate::prefs::get(cx).sidebar_open.unwrap_or(true);
         let mut workspace = Workspace {
             sidebar_open,
+            more_open: crate::prefs::get(cx).sidebar_more.unwrap_or(false),
             narrow: false,
             narrow_open: false,
             sidebar_width_from: sidebar_width(sidebar_open),

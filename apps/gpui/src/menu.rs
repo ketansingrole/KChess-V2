@@ -85,7 +85,7 @@ pub(crate) fn numbered_pages() -> impl Iterator<Item = (crate::pages::Page, Box<
         Box::new(GoToPage8),
         Box::new(GoToPage9),
     ];
-    crate::pages::Page::in_sidebar().zip(actions)
+    crate::pages::Page::in_sidebar_groups().zip(actions)
 }
 
 fn go_to_page(index: usize, cx: &mut App) {
@@ -306,6 +306,10 @@ fn handle_actions(cx: &mut App) {
         })
     });
     cx.on_action(|_: &ShowMenu, cx| on_window(cx, crate::primary_menu::toggle));
+    cx.on_action(|go: &GoTo, cx| {
+        let page = go.0;
+        on_window(cx, move |window, cx| crate::shell::open(page, window, cx));
+    });
     cx.on_action(|_: &OpenFileMenu, cx| open_menu("File", cx));
     cx.on_action(|_: &OpenEditMenu, cx| open_menu("Edit", cx));
     cx.on_action(|_: &OpenViewMenu, cx| open_menu("View", cx));
@@ -584,8 +588,33 @@ fn go_menu(state: &MenuState) -> Menu {
             os_action: None,
             checked: state.page == Some(page),
             disabled: false,
-        })),
+        }))
+        .chain(
+            crate::pages::Page::in_sidebar_groups()
+                .skip(numbered_pages().count())
+                .map(|page| go_item(page, state)),
+        )
+        .chain([MenuItem::separator()])
+        .chain(
+            crate::pages::Page::MORE
+                .into_iter()
+                .map(|page| go_item(page, state)),
+        ),
     )
+}
+
+#[derive(Clone, PartialEq, Debug, gpui_kit::Action)]
+#[action(namespace = kchess, no_json)]
+pub(crate) struct GoTo(pub(crate) crate::pages::Page);
+
+fn go_item(page: crate::pages::Page, state: &MenuState) -> MenuItem {
+    MenuItem::Action {
+        name: page.info().label.into(),
+        action: Box::new(GoTo(page)),
+        os_action: None,
+        checked: state.page == Some(page),
+        disabled: false,
+    }
 }
 
 #[cfg(test)]
