@@ -996,7 +996,7 @@ tooling/xtask/src/pinned.rs 29
 tooling/xtask/src/pins.rs 18
 tooling/xtask/src/release.rs 58
 tooling/xtask/src/review_guard.rs 19
-tooling/xtask/src/runner_retry.rs 73
+tooling/xtask/src/runner_retry.rs 72
 tooling/xtask/src/slow.rs 39
 tooling/xtask/src/source_check.rs 61
 tooling/xtask/src/store_notes.rs 23

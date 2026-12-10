@@ -27,11 +27,9 @@
 //!   labelled `hold`. The
 //!   run can end before Mergify has dequeued them (#603 on 2026-12-02: its check still said
 //!   "Running merge queue checks" when this command read it, and "Dequeued — checks failed" 20
-//!   seconds later), so it looks again while Mergify's check is still in progress. Mergify ignores
-//!   a `queue` comment "because it is already running from a previous command" for a while after it
-//!   dequeues a pull request a `queue` command had queued (#669 and #975: 6 to 13 seconds after,
-//!   ignored; 83 seconds after, queued), so the comment waits `SETTLE` after the dequeue, and is
-//!   sent again `SETTLE` after Mergify answers that it ignored it.
+//!   seconds later), so it looks again while Mergify's check is in progress. Then it waits `SETTLE`:
+//!   Mergify ignores `queue` "because it is already running from a previous command" for a while
+//!   after it dequeues one a command queued (#669, #975: ignored 6 to 13 s after, taken 83 s after).
 //! - A run from a fork is left: its `ci.yml` is the fork's own.
 
 use std::time::{Duration, Instant};
@@ -41,24 +39,19 @@ use crate::util::{Result, output, repository, say, unix_now, unix_seconds};
 /// Asks GitHub through `gh` with these arguments; the tests answer it themselves.
 type Gh<'a> = &'a dyn Fn(&[&str]) -> Result<String>;
 
-/// The time in Unix seconds, and a wait of this long that returns false, without waiting, when it
-/// would end past the deadline. The tests answer both themselves.
 struct Clock<'a> {
-    now: &'a dyn Fn() -> i64,
-    wait: &'a dyn Fn(Duration) -> bool,
+    unix_now: &'a dyn Fn() -> i64,
+    wait_unless_past_deadline: &'a dyn Fn(Duration) -> bool,
 }
 
 /// How long the batch's pull requests wait together for Mergify to dequeue them and take them
 /// back. Mergify dequeued #603 20 seconds after its run ended; the workflow's job stops at 25 minutes.
 const PATIENCE: Duration = Duration::from_secs(15 * 60);
 
-/// How long after Mergify dequeues a pull request, or ignores a `queue` comment, the next one waits.
 const SETTLE: Duration = Duration::from_secs(90);
 
-/// How many `queue` comments a pull request gets in one run at most.
 const TRIES: usize = 3;
 
-/// What Mergify answers to a `queue` comment it ignored for an earlier command.
 const STILL_RUNNING: &str = "ignored because it is already running";
 
 /// How long to wait before reading Mergify's check again.
@@ -120,8 +113,8 @@ pub fn run(args: &[String]) -> Result {
         true
     };
     let clock = Clock {
-        now: &now,
-        wait: &wait,
+        unix_now: &now,
+        wait_unless_past_deadline: &wait,
     };
     say(&retry(&repository(), id, attempt, &gh, &clock)?);
     Ok(())
@@ -445,7 +438,7 @@ fn requeue_one(repo: &str, number: u64, run: &Run, gh: Gh, clock: &Clock) -> Res
         if matches!(status, "" | "completed") {
             break (title.to_string(), completed.to_string());
         }
-        if !(clock.wait)(LOOK_AGAIN) {
+        if !(clock.wait_unless_past_deadline)(LOOK_AGAIN) {
             return Ok(format!(
                 "#{number}: Mergify had not decided in time ({title:?}); queue it by hand if it is dequeued."
             ));
@@ -482,8 +475,8 @@ fn requeue_one(repo: &str, number: u64, run: &Run, gh: Gh, clock: &Clock) -> Res
     };
     let mut ready = dequeued + SETTLE.as_secs() as i64;
     for _ in 0..TRIES {
-        let left = ready - (clock.now)();
-        if left > 0 && !(clock.wait)(Duration::from_secs(left as u64)) {
+        let left = ready - (clock.unix_now)();
+        if left > 0 && !(clock.wait_unless_past_deadline)(Duration::from_secs(left as u64)) {
             return Ok(format!(
                 "#{number}: no time was left to queue it again; queue it by hand."
             ));
@@ -498,7 +491,7 @@ fn requeue_one(repo: &str, number: u64, run: &Run, gh: Gh, clock: &Clock) -> Res
         ])?;
         match mergify_answer(repo, number, sha, posted.trim(), gh, clock)? {
             Answer::Queued => return Ok(format!("#{number} is queued again.")),
-            Answer::StillRunning(at) => ready = at + SETTLE.as_secs() as i64,
+            Answer::StillRunningAt(at) => ready = at + SETTLE.as_secs() as i64,
             Answer::Silent => {
                 return Ok(format!(
                     "#{number}: Mergify had not answered `{QUEUE_COMMAND}` in time; check that it is queued."
@@ -514,13 +507,10 @@ fn requeue_one(repo: &str, number: u64, run: &Run, gh: Gh, clock: &Clock) -> Res
 #[derive(Debug, PartialEq)]
 enum Answer {
     Queued,
-    /// It ignored the comment for an earlier command still running, at this time.
-    StillRunning(i64),
+    StillRunningAt(i64),
     Silent,
 }
 
-/// What Mergify did with the `queue` comment sent at `posted` on pull request `number`, whose head
-/// is `sha`: a Mergify check begun since says it queued it.
 fn mergify_answer(
     repo: &str,
     number: u64,
@@ -549,9 +539,9 @@ fn mergify_answer(
             ),
         ])?;
         if let Some(at) = ignored.lines().find_map(unix_seconds) {
-            return Ok(Answer::StillRunning(at));
+            return Ok(Answer::StillRunningAt(at));
         }
-        if !(clock.wait)(LOOK_AGAIN) {
+        if !(clock.wait_unless_past_deadline)(LOOK_AGAIN) {
             return Ok(Answer::Silent);
         }
     }
@@ -605,8 +595,8 @@ mod tests {
             true
         };
         let clock = Clock {
-            now: &clock_now,
-            wait: &wait,
+            unix_now: &clock_now,
+            wait_unless_past_deadline: &wait,
         };
         let run = Run {
             event: "pull_request".into(),
