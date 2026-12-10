@@ -144,3 +144,17 @@ the old one's status `Superseded by NNNN`.
 | [0134](0134-online-presence-poll.md) | Players' presence is polled every five seconds during a real-time game only |
 | [0135](0135-online-start-options-checked-as-core.md) | A game asked for is checked by the core's own validators before it is started |
 | [0136](0136-screenshot-tests-wait-on-app-state.md) | Screenshot tests advance the app's own clock and wait on its state before each picture |
+| [0400](0400-core-calls-take-turns.md) | Core calls start one at a time in the order they came, after the import, and a panic is an answer |
+| [0401](0401-core-clients-share-state-under-locks.md) | State several clients change is changed under one lock, and a client is asked only what it can answer |
+| [0402](0402-e2e-app-started-offline-and-at-rest.md) | The app's end-to-end tests start it over a fresh profile, against stand-ins, online, roomy and without motion |
+| [0403](0403-e2e-harness-waits-on-app-state.md) | The app's end-to-end tests wait on what the window shows, in real time, for up to 30 s |
+| [0404](0404-home-names-games-as-the-game-page-and-rows-do.md) | Home's board card names its game as the game page and the Recent games row do |
+| [0405](0405-home-reads-only-what-its-card-needs.md) | Home reads only the computer session, caches its newest games by revision, and keeps its card when a read fails |
+| [0406](0406-board-squares-on-whole-device-pixels.md) | A board's side is rounded down so each square is a whole number of device pixels |
+| [0407](0407-play-layout-panel-ends-level-with-board-column.md) | A panel beside a board ends level with the board's column |
+| [0408](0408-play-layout-sized-in-the-frame-it-draws.md) | A board page sizes its board and panel in the frame it draws, from the shell's page area |
+| [0409](0409-lichess-request-admission.md) | Lichess requests are admitted through shared lanes, separate 429 cooldowns and a deadline, and only reads are sent again |
+| [0410](0410-page-area-cached-view.md) | The page is drawn as a cached view, told of the shared models it reads |
+| [0411](0411-pages-made-ahead.md) | Local play and the analysis board are made a moment after the window shows |
+| [0412](0412-sidebar-rail-and-narrow-window.md) | The sidebar collapses to a rail on the icons' column, and a narrow window opens it only for the moment |
+| [0413](0413-window-title-bar.md) | The window's title bar answers each press once, and leaves room for each platform's own controls |

@@ -32,7 +32,6 @@ apps/gpui/src/e2e/lichess_play.rs 3
 apps/gpui/src/e2e/live_game.rs 8
 apps/gpui/src/e2e/local.rs 9
 apps/gpui/src/e2e/memory.rs 10
-apps/gpui/src/e2e/mod.rs 141
 apps/gpui/src/e2e/notification_centre.rs 3
 apps/gpui/src/e2e/online.rs 2
 apps/gpui/src/e2e/openings.rs 5
@@ -71,7 +70,6 @@ apps/gpui/src/palette/settings.rs 6
 apps/gpui/src/palette/view.rs 18
 apps/gpui/src/profile.rs 7
 apps/gpui/src/setting_notice.rs 7
-apps/gpui/src/shell.rs 126
 apps/gpui/src/shell/settings_dialog.rs 18
 apps/gpui/src/shell/sidebar.rs 53
 apps/gpui/src/shortcuts.rs 7
@@ -263,7 +261,6 @@ crates/kchess-core-lichess/src/lichess/online/session/start.rs 62
 crates/kchess-core-lichess/src/lichess/online/session/watchers.rs 34
 crates/kchess-core-lichess/src/lichess/online/state.rs 80
 crates/kchess-core-lichess/src/lichess/play.rs 15
-crates/kchess-core-lichess/src/lichess/policy.rs 104
 crates/kchess-core-lichess/src/lichess/puzzles.rs 41
 crates/kchess-core-lichess/src/lichess/reviews.rs 19
 crates/kchess-core-lichess/src/lichess/services.rs 30
@@ -354,7 +351,6 @@ crates/kchess-core-voice/tests/voice/voice_recognizer.rs 6
 crates/kchess-core/examples/fetch_stockfish.rs 7
 crates/kchess-core/examples/http_compression.rs 28
 crates/kchess-core/src/ai.rs 60
-crates/kchess-core/src/core.rs 124
 crates/kchess-core/src/downloads.rs 16
 crates/kchess-core/src/facade.rs 64
 crates/kchess-core/src/facade/accounts.rs 3
@@ -618,7 +614,6 @@ crates/kchess-page-history/src/lichess.rs 31
 crates/kchess-page-history/src/list.rs 21
 crates/kchess-page-history/src/replay.rs 14
 crates/kchess-page-history/src/tests.rs 11
-crates/kchess-page-home/src/lib.rs 101
 crates/kchess-page-home/src/lichess.rs 39
 crates/kchess-page-home/src/tests.rs 12
 crates/kchess-page-local/src/clock.rs 29
@@ -897,7 +892,6 @@ crates/kchess-ui-nav/src/lib.rs 9
 crates/kchess-ui-nav/src/link.rs 39
 crates/kchess-ui-nav/src/page.rs 95
 crates/kchess-ui-nav/src/part.rs 22
-crates/kchess-ui-nav/src/play_layout.rs 97
 crates/kchess-ui-nav/src/sections.rs 7
 crates/kchess-ui-nav/src/shell.rs 25
 crates/kchess-ui-nav/src/swipe.rs 22

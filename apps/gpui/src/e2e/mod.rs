@@ -1,15 +1,3 @@
-//! End-to-end tests of the GPUI app: the whole app (embedded core, models, the workspace window)
-//! started in a headless GPUI window over a fresh profile, then driven by clicks and keys as a
-//! person would, and checked by what the window shows.
-//!
-//! Each test gets its own profile (`profile::TEST_DATA_DIR`), the scripted engine from
-//! `kchess-core` in place of Stockfish (`kchess-fake-uci` in `search` mode: it always answers
-//! `e2e4`), and a stand-in Lichess (`fake_lichess`) that answers only a test that signed in, so
-//! nothing leaves the machine.
-//!
-//! Elements are found by their GPUI `ElementId` among those registered with `.test_support()`
-//! (`gpui_kit::test`); `Harness::paths` lists them when a lookup fails.
-
 mod account;
 mod analysis;
 mod assistance;
@@ -54,30 +42,20 @@ use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt as _};
-// The stand-in Lichess every test that signs in talks to, shared with `cargo xtask bench`.
 use gpui_kit::{
     AnyWindowHandle, App, AppContext as _, ElementId, InputEvent as _, Modifiers, MouseButton,
     MouseDownEvent, MouseUpEvent, Pixels, Point, TestAppContext, Window,
 };
 use kchess_standin::lichess as fake_lichess;
 
-/// How long a step may take to show: real time, since the core answers on its own threads. A
-/// loaded CI runner took over 10 s for an import (2026.10.15); a passing step never waits this out.
 const TIMEOUT: Duration = Duration::from_secs(30);
 
 thread_local! {
-    /// Apps a test started again (`Harness::restart`), held until the test's thread ends.
     static KEPT_APPS: std::cell::RefCell<Vec<TestAppContext>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// The window sizes the audit and the screenshots look at: the minimum, a small laptop's and the
-/// default (`window_state`).
 const SIZES: [(f32, f32); 3] = [(640., 620.), (1024., 768.), (1320., 880.)];
 
-/// Draw the window as it is drawn on screen: the next-frame callbacks the platform's frame
-/// delivers, then only the views that changed, cached ones reused. (`render_frame` redraws every
-/// view, which would hide a view that caching leaves stale.)
-/// One frame, which may ask nothing outside the main thread (`slow_calls`).
 fn draw(window: &mut Window, cx: &mut App) {
     crate::slow_calls::drawing(|| {
         window.simulate_next_frame(cx);
@@ -101,31 +79,23 @@ pub(crate) fn started(cx: &mut TestAppContext) {
         std::thread::sleep(POLL);
     }
 }
-/// How often a wait looks again.
 const POLL: Duration = Duration::from_millis(5);
 
-/// The free space every test's disk has (`room::PinnedFreeSpace`), whatever the real one has.
 const ROOMY: u64 = 1024 * 1024 * 1024 * 1024;
 
-/// The app, started over its own profile in a headless window.
 pub(crate) struct Harness {
     pub cx: TestAppContext,
     pub window: AnyWindowHandle,
-    /// Kept by `restart`, removed with the harness.
     profile: Option<tempfile::TempDir>,
-    /// Whether this harness made the app (`restart`) rather than `#[gpui_kit::test]`.
     owns_app: bool,
-    /// The app has quit already (`restart_while_quitting`): dropping it quits nothing again.
     quit: bool,
 }
 
 impl Harness {
-    /// Start the app as `main` does, over a fresh profile.
     pub(crate) fn start(cx: &mut TestAppContext) -> Harness {
         Self::start_with(cx, |_| {})
     }
 
-    /// Start the app after `prepare` has written to the fresh profile (settings, games).
     pub(crate) fn start_with(cx: &mut TestAppContext, prepare: impl FnOnce(&Path)) -> Harness {
         environment();
         let profile = tempfile::tempdir().expect("a temporary profile");
@@ -133,8 +103,6 @@ impl Harness {
         Self::boot(cx.clone(), profile, false)
     }
 
-    /// Start the app signed in to the stand-in Lichess, its first sync over; `game` puts a game
-    /// under way there.
     pub(crate) fn signed_in(
         cx: &mut TestAppContext,
         game: bool,
@@ -144,14 +112,10 @@ impl Harness {
         (app.synced(), session)
     }
 
-    /// Connect an account as a person would: the core opens the login page (`opened-urls.txt`,
-    /// its test switch) and the "browser" returns with a code.
     pub(crate) fn connect(&mut self, username: &str, game: bool) -> fake_lichess::Handle {
         self.connect_with(username, game, |_| {})
     }
 
-    /// `connect`, with `prepare` setting up what Lichess holds before the app first asks for it
-    /// (set after signing in, it could miss the sign-in's own requests).
     pub(crate) fn connect_with(
         &mut self,
         username: &str,
@@ -166,11 +130,7 @@ impl Harness {
             .expect("the profile")
             .path()
             .join("opened-urls.txt");
-        // Only this sign-in's login page counts.
         let _ = std::fs::remove_file(&opened);
-        // A sign-in asked for while the accounts are busy (an earlier one still syncing) is
-        // dropped, as the disabled button would be: Windows CI, slow enough to ask while the first
-        // account synced, timed out `switching_accounts_moves_the_event_stream` waiting for it.
         self.wait_for("the accounts to be free for a sign-in", |_, cx| {
             !crate::accounts::handle(cx).read(cx).working()
         });
@@ -199,11 +159,6 @@ impl Harness {
         session
     }
 
-    /// Once the sign-in's sync has ended. A sign-in syncs the account's games, and its "Lichess
-    /// games synced" toast covers the window's top right: arriving after a test had cleared the
-    /// toasts, it took the click on a team member's Remove button
-    /// (`a_leader_removes_a_member_once_confirmed`, when slower calls, recorded by `cargo xtask
-    /// calls-corpus`, ended the sync late). A test that watches the sync run connects itself.
     fn synced(mut self) -> Self {
         self.wait_for("the sign-in's sync to end", |_, cx| {
             !crate::accounts::handle(cx).read(cx).working()
@@ -211,13 +166,10 @@ impl Harness {
         self
     }
 
-    /// Take the computer to be on a network, whatever the machine running the test says.
     pub(crate) fn online(&mut self) {
         self.set_online(true);
     }
 
-    /// Take the computer to be on a network or off it for the rest of the test, whatever the
-    /// machine running it says (`network::init` looks at it again every 5 s).
     pub(crate) fn set_online(&mut self, online: bool) {
         self.cx.update(|cx| {
             let network = cx.global::<crate::network::NetworkHandle>().0.clone();
@@ -228,8 +180,6 @@ impl Harness {
         });
     }
 
-    /// Quit the app as a person would (its saves flushed, the core closed), then start it again
-    /// over the same profile.
     pub(crate) fn restart(mut self) -> Harness {
         let profile = self.profile.take().expect("the profile");
         let cx = self.cx.new_app();
@@ -237,8 +187,6 @@ impl Harness {
         Self::boot(cx, profile, true)
     }
 
-    /// `restart`, running `meanwhile` once the quit has asked for its saves and before they are
-    /// waited for: what lands while the app quits (a read that answers late).
     pub(crate) fn restart_while_quitting(
         mut self,
         meanwhile: impl FnOnce(&mut Harness),
@@ -252,23 +200,13 @@ impl Harness {
 
     fn boot(mut cx: TestAppContext, profile: tempfile::TempDir, owns_app: bool) -> Harness {
         crate::profile::TEST_DATA_DIR.set(Some(profile.path().to_path_buf()));
-        // The core answers on its Tokio threads; the test waits for them in real time.
         cx.executor().allow_parking();
         let dir = profile.path().to_path_buf();
         cx.update(|cx| {
             crate::startup::init(cx);
-            // Dialogs and popovers appear at rest: their entrance runs on the real clock, so a
-            // click could otherwise land on a dialog still sliding in and be lost (seen once
-            // dependencies were optimized and the tests outran the 250 ms slide).
             cx.set_reduce_motion(true);
-            // A download asks first when the disk would be left almost full (`room`), and the
-            // disk is the one running the tests: one filled by a build made
-            // `the_broadcast_games_are_downloaded_and_listed` wait for that question until it
-            // timed out. Every test has room, then, unless it pins less.
             cx.set_global(kchess_ui_data::room::PinnedFreeSpace(ROOMY));
         });
-        // A restart opens the profile in the same process, where the earlier core may still be
-        // letting it go (quit waits for it only so long); a relaunched app is a new process.
         let started = Instant::now();
         loop {
             match cx.update(|cx| crate::core::start(dir.clone(), cx)) {
@@ -288,7 +226,6 @@ impl Harness {
         let window = cx
             .update(|cx| cx.windows().first().copied())
             .expect("the main window opened");
-        // In front, as a launched app's window is: menu shortcuts act on the active window.
         cx.update_window(window, |_, window, _| window.activate_window())
             .expect("the main window is open");
         let mut harness = Harness {
@@ -298,25 +235,17 @@ impl Harness {
             owns_app,
             quit: false,
         };
-        // Every test runs on a network, as the fixtures stand in for it: on a runner without a
-        // route out, the app read the machine as offline (`e2e::shell::the_app_starts_on_home`
-        // found Connect Lichess disabled).
         harness.online();
         harness.find("settings");
         harness
     }
 
-    /// Let time pass as it would for a running app: the core's threads in real time, and the
-    /// app's own timers (a save 400 ms after a change, animations) on GPUI's test clock.
     fn tick(&mut self) {
         std::thread::sleep(POLL);
         self.cx.executor().advance_clock(POLL);
         self.cx.run_until_parked();
     }
 
-    /// One look while settling: real time passes, for the core's threads to answer, only while
-    /// the app waits on one of its calls. A page at rest waits on none, and sleeping through
-    /// every look of every settle was 96% of the layout audit's time (17.7 s → 0.7 s alone).
     fn settle_tick(&mut self) {
         let waiting = self
             .cx
@@ -328,11 +257,6 @@ impl Harness {
         self.cx.run_until_parked();
     }
 
-    /// Let the page come to rest: at least 20 looks, then until its controls hold still for 10.
-    /// A fixed number of looks measured a page loading on a loaded machine and loaded on a quiet
-    /// one, so a layout check saw a different page from run to run. A call still unanswered does
-    /// not hold it: a page may keep one open on purpose (a seek on a server that never answers
-    /// waited out the whole timeout).
     pub(crate) fn settle(&mut self) {
         let layout = |app: &mut Harness| {
             app.with_window(|window, _| {
@@ -357,7 +281,6 @@ impl Harness {
         }
     }
 
-    /// Run `f` on the window after a fresh frame.
     pub(crate) fn with_window<R>(&mut self, f: impl FnOnce(&mut Window, &mut App) -> R) -> R {
         self.cx.run_until_parked();
         self.cx
@@ -368,7 +291,6 @@ impl Harness {
             .expect("the main window is open")
     }
 
-    /// Wait, in real time, until `ready` holds for a fresh frame; `what` names it on failure.
     pub(crate) fn wait_for(
         &mut self,
         what: &str,
@@ -404,12 +326,10 @@ impl Harness {
         }
     }
 
-    /// Wait until the app has asked where to save a file (the system's save dialog).
     pub(crate) fn wait_for_save_dialog(&mut self) {
         self.wait_for_prompt("save dialog", |cx| cx.did_prompt_for_new_path());
     }
 
-    /// Wait until the app has asked which files to open (the system's open dialog).
     pub(crate) fn wait_for_open_dialog(&mut self) {
         self.wait_for_prompt("open dialog", |cx| cx.did_prompt_for_paths());
     }
@@ -422,8 +342,6 @@ impl Harness {
         }
     }
 
-    /// Type `text` into the dialog's field labelled `label`, in place of what it holds, once the
-    /// dialog has stopped moving.
     pub(crate) fn fill_in_dialog(&mut self, label: &str, text: &str) {
         use gpui_kit::test::TestQueryExt as _;
         let mut last = None;
@@ -438,16 +356,12 @@ impl Harness {
         self.type_text(text);
     }
 
-    /// Wait until `page` is shown. A page can open after Quick Pick has closed: the analysis
-    /// board opens only once it has read the session it was left with, an answer from the core's
-    /// thread, so a check right after the palette closed saw the page before (2026.11.11).
     pub(crate) fn wait_for_page(&mut self, page: crate::pages::Page) {
         self.wait_for(&format!("the {page:?} page"), |_, cx| {
             crate::shell::current_page(cx) == Some(page)
         });
     }
 
-    /// Wait until the element is shown, then return it.
     pub(crate) fn find(&mut self, id: impl Into<ElementId>) -> ElementSnapshot {
         let id = id.into();
         let mut found = None;
@@ -458,11 +372,6 @@ impl Harness {
         found.expect("found")
     }
 
-    /// Wait until the element is shown, has stopped moving (a dialog slides in) and takes clicks,
-    /// as a person's click would wait for it. A control is disabled until the core answers what
-    /// it needs (the engine switch, until the engine's status is known): clicked at once on a
-    /// loaded machine, the click did nothing and `the_engine_can_be_switched_off_and_on` failed
-    /// (Stress, 2026-11-11, and here under 48 threads, 2026-11-17).
     fn settled(&mut self, id: &ElementId) -> ElementSnapshot {
         let mut last = None;
         let mut found = None;
@@ -482,18 +391,15 @@ impl Harness {
         found.expect("found")
     }
 
-    /// Whether the control takes clicks: kit controls report only being disabled.
     pub(crate) fn enabled(&mut self, id: impl Into<ElementId>) -> bool {
         self.find(id).disabled() != Some(true)
     }
 
-    /// Whether the element is in the current frame.
     pub(crate) fn shows(&mut self, id: impl Into<ElementId>) -> bool {
         let id = id.into();
         self.with_window(|window, _| window.try_find(id).is_some_and(|e| e.visible()))
     }
 
-    /// Wait until the element is no longer shown, as a dialog that closes on the core's answer.
     pub(crate) fn wait_gone(&mut self, id: impl Into<ElementId>) {
         let id = id.into();
         self.wait_for(&format!("{id:?} to go"), |window, _| {
@@ -501,7 +407,6 @@ impl Harness {
         });
     }
 
-    /// Click the element once it is shown.
     pub(crate) fn click(&mut self, id: impl Into<ElementId>) {
         let id = id.into();
         self.settled(&id);
@@ -509,10 +414,6 @@ impl Harness {
         self.cx.run_until_parked();
     }
 
-    /// Open a page from the sidebar by its label ("Play with computer"), once no dialog covers it.
-    /// A dialog waiting on the core (naming a study) stays up until the core answers; a click on
-    /// the sidebar under it landed on the dialog's overlay, so the page never opened, and Linux CI
-    /// timed out in `studies_are_found_by_name` (2026.11.10).
     pub(crate) fn open(&mut self, label: &str) {
         self.wait_for("the dialog to close", |window, cx| {
             use gpui_kit::component::WindowExt as _;
@@ -529,7 +430,6 @@ impl Harness {
         self.click(format!("{group}-{row}"));
     }
 
-    /// Click the element with this accessible name, for elements whose ID is generated (inputs).
     pub(crate) fn click_label(&mut self, label: &str) {
         let mut target = None;
         self.wait_for(&format!("an element named {label:?}"), |window, _| {
@@ -541,7 +441,6 @@ impl Harness {
         self.click_point(target.expect("found").bounds().center());
     }
 
-    /// Press and release at a point of the window, whatever lies there.
     pub(crate) fn click_point(&mut self, position: Point<Pixels>) {
         self.with_window(|window, cx| {
             for event in [
@@ -568,7 +467,6 @@ impl Harness {
         self.cx.run_until_parked();
     }
 
-    /// Where a square ("e2") is in the window, wherever the board's orientation puts it.
     fn square(&mut self, square: &str, white_at_bottom: bool) -> Point<Pixels> {
         let board = self.find("chess-board").bounds();
         let side = board.size.width / 8.;
@@ -582,7 +480,6 @@ impl Harness {
         board.origin + gpui_kit::point(side * (column + 0.5), side * (row + 0.5))
     }
 
-    /// Click a square of the board ("e2").
     pub(crate) fn click_square(&mut self, square: &str, white_at_bottom: bool) {
         let offset =
             self.square(square, white_at_bottom) - self.find("chess-board").bounds().origin;
@@ -590,7 +487,6 @@ impl Harness {
         self.cx.run_until_parked();
     }
 
-    /// Drag a piece from one square to another.
     pub(crate) fn drag_square(&mut self, from: &str, to: &str, white_at_bottom: bool) {
         let (from, to) = (
             self.square(from, white_at_bottom),
@@ -600,7 +496,6 @@ impl Harness {
         self.cx.run_until_parked();
     }
 
-    /// Wait until the move list shows exactly these moves.
     pub(crate) fn wait_for_moves(&mut self, expected: &[&str]) {
         let started = Instant::now();
         loop {
@@ -616,7 +511,6 @@ impl Harness {
         }
     }
 
-    /// The side to move, as the board tells a screen reader: "White" or "Black".
     pub(crate) fn side_to_move(&mut self) -> &'static str {
         let description = self
             .find("chess-board")
@@ -631,7 +525,6 @@ impl Harness {
         }
     }
 
-    /// The moves in the game's move list, in order.
     pub(crate) fn moves(&mut self) -> Vec<String> {
         self.with_window(|window, _| {
             (0usize..)
@@ -641,13 +534,11 @@ impl Harness {
         })
     }
 
-    /// Press a key, as GPUI parses it ("escape", "secondary-,").
     pub(crate) fn press(&mut self, key: &str) {
         self.with_window(|window, cx| window.press(key, cx));
         self.cx.run_until_parked();
     }
 
-    /// The accessible name of a board's square ("e4").
     pub(crate) fn square_name(&mut self, square: &str) -> String {
         let square: shakmaty::Square = square.parse().expect("a square");
         self.find(("square", usize::from(square)))
@@ -656,13 +547,11 @@ impl Harness {
             .to_string()
     }
 
-    /// Type text into the focused input.
     pub(crate) fn type_text(&mut self, text: &str) {
         self.with_window(|window, cx| window.input(text, cx));
         self.cx.run_until_parked();
     }
 
-    /// Every registered element path, for failure messages.
     pub(crate) fn paths(&mut self) -> String {
         self.cx
             .update_window(self.window, |_, window, _| {
@@ -671,7 +560,6 @@ impl Harness {
             .unwrap_or_default()
     }
 
-    /// A typed core call, waited for: the core answers on its own threads.
     pub(crate) fn request<C: kchess_contracts::calls::CoreCall + Send + 'static>(
         &mut self,
         call: C,
@@ -686,8 +574,6 @@ impl Harness {
             .unwrap_or_else(|cause| panic!("{}: {}", C::METHOD, cause.message))
     }
 
-    /// Check that `holds` stays true on every frame for a while (120 looks), as answers held back
-    /// arrive: a state shown for a frame and then covered again by a later read still fails.
     pub(crate) fn holds_for_a_while(
         &mut self,
         what: &str,
@@ -706,8 +592,6 @@ impl Harness {
         );
     }
 
-    /// Hold back the answers to the calls of `C` the app sends until `stop_holding`: they reach
-    /// it once released, after the answers to later calls, as a loaded machine can deliver them.
     pub(crate) fn hold_answers<C: kchess_contracts::calls::CoreCall>(
         &mut self,
     ) -> kchess_ui_app::core::HeldAnswers {
@@ -715,8 +599,6 @@ impl Harness {
             .update(|cx| cx.global::<crate::core::AppCore>().bridge.hold(C::METHOD))
     }
 
-    /// What the core reports when another window wrote `areas` of the profile (that window's
-    /// write itself is the test's to make, with `request`).
     pub(crate) fn changed_elsewhere(&mut self, areas: &[kchess_contracts::types::ProfileArea]) {
         use crate::core::{AppCore, ClientEvent, CoreEvent};
         let areas = areas.to_vec();
@@ -732,7 +614,6 @@ impl Harness {
         });
     }
 
-    /// Wait until the core keeps the view preference as `expected` (`None`: forgotten).
     pub(crate) fn wait_for_view_preference(&mut self, expected: crate::prefs::ViewPreference) {
         let started = Instant::now();
         loop {
@@ -751,8 +632,6 @@ impl Harness {
         }
     }
 
-    /// `wait_for` for an app that may have no window (running in the background): `ready`
-    /// reads the app alone.
     pub(crate) fn wait_for_app(&mut self, what: &str, mut ready: impl FnMut(&mut App) -> bool) {
         let started = Instant::now();
         loop {
@@ -768,7 +647,6 @@ impl Harness {
         }
     }
 
-    /// Open a category of Settings from its dialog's list ("Sound").
     pub(crate) fn open_settings(&mut self, label: &str) {
         if !self.shows(SETTINGS_SHOWN) {
             self.click("settings");
@@ -781,7 +659,6 @@ impl Harness {
             .into_iter()
             .find(|section| section.label() == label)
             .unwrap_or_else(|| panic!("no Settings category {label:?}"));
-        // A block for each group of categories, numbered from 1.
         let group = section.group();
         let block = 1 + SectionGroup::ALL
             .iter()
@@ -795,32 +672,25 @@ impl Harness {
     }
 }
 
-/// A page's tab by name, as its pills are found: `tab("practice-tabs", Tab::Guess)`.
 pub(crate) fn tab<T: crate::pages::PageTab>(tabs: &'static str, tab: T) -> (&'static str, usize) {
     (tabs, tab.index())
 }
 
-/// Settings' dialog, shown while Settings is open.
 pub(crate) const SETTINGS_SHOWN: &str = "settings-dialog";
 
 impl Drop for Harness {
     fn drop(&mut self) {
-        // Saves are flushed and the core closed as at quit, before the profile is removed.
         if !self.quit {
             let quit = self.cx.update(crate::quit::quit);
             self.cx.foreground_executor().block_test(quit);
         }
         if self.owns_app {
-            // `#[gpui_kit::test]` drains the shared scheduler after the test, which runs this
-            // app's tasks too: they need it alive until the test's thread ends.
             KEPT_APPS.with_borrow_mut(|kept| kept.push(self.cx.clone()));
         }
         crate::profile::TEST_DATA_DIR.set(None);
     }
 }
 
-/// The process-wide switches every test shares: the same values for all, set once
-/// (`kchess_host::env`, which the app and its embedded core read in place of the environment).
 fn environment() {
     use kchess_host::env::set;
     static SET: OnceLock<()> = OnceLock::new();
@@ -830,36 +700,24 @@ fn environment() {
         let lichess =
             kchess_host::env::var("KCHESS_E2E_LICHESS").unwrap_or_else(fake_lichess::base);
         set("KCHESS_CORE_MODE", "embedded");
-        // The scripted engine in its `search` mode, which a copy's name chooses.
         set("KCHESS_ENGINE_PATH", &engine);
-        // Never a Fairy-Stockfish this checkout built: the scripted engine stands in for it.
         set("KCHESS_VARIANT_ENGINE_PATH", &engine);
-        // The core's test switch: credentials in a key file in the profile, never the OS
-        // credential store, and the test Lichess origin below honoured.
         set("KCHESS_STORE_DEBUG", "1");
-        // Online features fail fast and offline, unless the test signed in.
         set("KCHESS_TEST_LICHESS_BASE", lichess);
-        // Chess.com is a stand-in too: `e2e…` players exist, nobody else does.
         set("KCHESS_TEST_CHESSCOM_BASE", fake_chesscom::base());
-        // A voice model that cannot be had: never the real download, and voice fails at once.
         set("KCHESS_TEST_VOICE_ARCHIVE", "/nonexistent/voice-model.zip");
         set("KCHESS_TEST_VOICE_NAME", "no-model");
         set("KCHESS_TEST_VOICE_SHA256", "0");
-        // No update feed from the shell the tests run in: Settings → Updates shows one state
-        // everywhere.
         kchess_host::env::unset("KCHESS_UPDATE_FEED");
     });
 }
 
-/// The scripted engine (`kchess-fake-uci`, built once per test run), as the copy
-/// `engine-search` beside it, which the engine reads its mode from.
 fn engine() -> PathBuf {
     let fake = kchess_testkit::build::workspace_binary("kchess-core", "kchess-fake-uci")
         .expect("the scripted engine builds");
     let copy = fake
         .path()
         .with_file_name(format!("engine-search{}", std::env::consts::EXE_SUFFIX));
-    // Under the build lock: no other test's build replaces the engine while this one copies it.
     fake.copy_to(&copy).expect("copy the scripted engine");
     copy
 }

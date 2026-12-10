@@ -1,0 +1,34 @@
+# 0410. The page is drawn as a cached view, told of the shared models it reads
+
+Status: Accepted. Recorded from code comments, 2026-12-10.
+
+## Context
+The shell redraws often on its own: the sidebar, the command palette, the top bar's state, a
+swipe. Drawing the page again each time would cost every page's whole layout. GPUI redraws a
+cached view only when it or a view inside it notifies, so a page that only reads an entity while
+rendering (an update, an account, the network, the library, the puzzle database, voice) or reads
+settings without observing them (the board's theme and pieces) would keep its old frame.
+
+## Decision
+- The page fills its slot as a cached view (`page_style`): a redraw of the shell alone reuses the
+  page's last frame.
+- When a model the shell and the pages read changes, the shell notifies itself and the page's view
+  (`Workspace::shared_changed`).
+- A change to the settings refreshes the window (`window.refresh()` in `Workspace::follow_window`),
+  which redraws cached views too.
+- The page area's probe (`kchess_ui_nav::play_layout::page_area_probe`) is drawn every frame,
+  outside the cached page, so a page opens laid out for the area it opens in.
+- The drop zone is always drawn over the page, invisible and taking no clicks or scrolls, and is
+  shown by `drag_over` while a file from outside the app is over it, so the drop has somewhere to
+  land before it is let go. The page area underneath opens the file (`links::open_dropped`).
+
+## Consequences
+A new shared model a page reads while rendering is observed in `Workspace::follow_shared` and goes
+through `shared_changed`, or the page shows it stale. A new setting a view reads without observing
+it is redrawn by the window's refresh. While a screen reader is connected, the cache is bypassed
+(ADR 0076).
+
+## Where
+- `apps/gpui/src/shell.rs`: `page_style`, `Workspace::shared_changed`, `Workspace::follow_shared`, `Workspace::follow_window`, `drop_zone`
+- `crates/kchess-ui-nav/src/play_layout.rs`: `page_area_probe`
+- `apps/gpui/src/links.rs`: `open_dropped`
