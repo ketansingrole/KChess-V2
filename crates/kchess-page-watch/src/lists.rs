@@ -4,6 +4,7 @@ use super::*;
 use kchess_contracts::types::FEATURED_CHANNEL;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 
 impl WatchPage {
@@ -21,6 +22,7 @@ impl WatchPage {
                 Button::new("watch-channels-refresh")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("refresh-cw"))
                     .accessibility_label("Refresh channels")
                     .on_click(cx.listener(|this, _, _, cx| this.load_channels(cx))),
@@ -224,13 +226,7 @@ fn channel_row(
         .child(
             v_flex()
                 .min_w_0()
-                .child(
-                    div()
-                        .text_size(font::LARGE)
-                        .font_weight(FontWeight::MEDIUM)
-                        .truncate()
-                        .child(channel.label.clone()),
-                )
+                .child(div().text_label().truncate().child(channel.label.clone()))
                 .child(
                     div()
                         .text_size(font::SMALL)
