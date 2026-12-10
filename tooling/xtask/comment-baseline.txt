@@ -267,13 +267,13 @@ crates/kchess-core-lichess/src/lichess/online/session/start.rs 62
 crates/kchess-core-lichess/src/lichess/online/session/watchers.rs 8
 crates/kchess-core-lichess/src/lichess/online/state.rs 78
 crates/kchess-core-lichess/src/lichess/play.rs 15
-crates/kchess-core-lichess/src/lichess/policy.rs 108
+crates/kchess-core-lichess/src/lichess/policy.rs 102
 crates/kchess-core-lichess/src/lichess/puzzles.rs 41
 crates/kchess-core-lichess/src/lichess/reviews.rs 19
 crates/kchess-core-lichess/src/lichess/services.rs 30
 crates/kchess-core-lichess/src/lichess/settle.rs 15
 crates/kchess-core-lichess/src/lichess/social.rs 67
-crates/kchess-core-lichess/src/lichess/stream.rs 33
+crates/kchess-core-lichess/src/lichess/stream.rs 28
 crates/kchess-core-lichess/src/lichess/studies.rs 96
 crates/kchess-core-lichess/src/lichess/teams.rs 49
 crates/kchess-core-lichess/src/lichess/tournaments/arena.rs 20
