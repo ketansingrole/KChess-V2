@@ -111,7 +111,8 @@ fn pills() -> Vec<Pill> {
 /// This crate's widgets, each in the states the pages draw it in.
 pub fn samples() -> Vec<Sample> {
     [
-        token_samples(),
+        type_samples(),
+        token_surface_samples(),
         text_samples(),
         badge_and_button_samples(),
         pill_samples(),
@@ -397,7 +398,7 @@ fn surface_samples() -> Vec<Sample> {
     ]
 }
 
-fn token_samples() -> Vec<Sample> {
+fn type_samples() -> Vec<Sample> {
     vec![
         Sample {
             group: "Tokens",
@@ -461,6 +462,11 @@ fn token_samples() -> Vec<Sample> {
                     .into_any_element()
             },
         },
+    ]
+}
+
+fn token_surface_samples() -> Vec<Sample> {
+    vec![
         Sample {
             group: "Tokens",
             name: "Corner radii and elevation",
