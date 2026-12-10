@@ -1,13 +1,3 @@
-//! A game database's chess rules: a game's main line stored as one byte a move, the key that
-//! finds a position whatever the move order that reached it, a move packed into 16 bits, the
-//! names a search matches, and what of a PGN game a database keeps. The core's game database
-//! (`crates/kchess-core-gamedb/src/gamedb`) stores what these make; nothing here touches a file.
-//!
-//! Both encodings outlive the release that wrote them, so neither may depend on anything a
-//! shakmaty upgrade could change: a move's byte is its index among the position's legal moves in
-//! an order fixed here (`ordered_moves`), and the position key is shakmaty's Zobrist hash, which
-//! shakmaty keeps stable (Polyglot's keys; the tests pin the start position's).
-
 use shakmaty::variant::{Variant, VariantPosition};
 use shakmaty::zobrist::Zobrist64;
 use shakmaty::{Color, EnPassantMode, Move, MoveList, Position, Role};
@@ -22,33 +12,20 @@ mod notes;
 pub mod patterns;
 pub mod standings;
 
-/// The first byte of a game's `extra` when it holds the notes `notes::pack` wrote.
 const EXTRA_NOTES: u8 = 1;
-/// The first byte of a game's `extra` when it holds the game's full PGN text.
 const EXTRA_TEXT: u8 = 2;
 
-/// The headers a database keeps as columns. A game with no other header, comment, NAG or
-/// variation is stored with no `extra` and written again from them (`pgn_of`).
 pub(crate) const KEPT_HEADERS: [&str; 11] = [
     "Event", "Site", "Date", "Round", "White", "Black", "Result", "WhiteElo", "BlackElo", "ECO",
     "Opening",
 ];
 
-/// The longest main line a database keeps, in plies; a longer game is skipped.
 pub(crate) const MAX_PLIES: usize = 1200;
 
-/// The key of a position: equal for equal positions however they were reached, with an en passant
-/// square only when a capture there is legal.
 pub fn position_key(pos: &VariantPosition) -> u64 {
     pos.zobrist_hash::<Zobrist64>(EnPassantMode::Legal).0
 }
 
-/// What only a capture, a pawn move or a promotion changes in a position, in 32 bits: where each
-/// side's pawns stand and how many knights, bishops, rooks and queens each has. A game keeps it
-/// for many moves at a time, so a database indexes the few a game passes through rather than
-/// every position, and a position can only be in the games that passed through its structure.
-/// Stored: computed from bitboards (a1 = bit 0) and fixed constants alone, never from anything a
-/// shakmaty upgrade could change.
 pub fn structure_key(pos: &VariantPosition) -> u32 {
     let board = pos.board();
     let pawns = board.by_role(Role::Pawn);
@@ -76,8 +53,6 @@ pub fn structure_key(pos: &VariantPosition) -> u32 {
     (hash >> 32) as u32
 }
 
-/// A move in 16 bits: from (6), to (6), promotion role (3) and whether it castles (1). Positions
-/// castle king-takes-rook (`rules`), so a castle's `to` is its rook's square.
 pub fn pack_move(m: &Move) -> u16 {
     let from = m.from().map_or(0, |sq| u16::from(u8::from(sq)));
     let to = u16::from(u8::from(m.to()));
@@ -85,23 +60,18 @@ pub fn pack_move(m: &Move) -> u16 {
     from | (to << 6) | (promotion << 12) | (u16::from(m.is_castle()) << 15)
 }
 
-/// The legal move of `pos` that `pack_move` packed as `packed`.
 pub fn unpack_move(pos: &VariantPosition, packed: u16) -> Option<Move> {
     pos.legal_moves()
         .into_iter()
         .find(|m| pack_move(m) == packed)
 }
 
-/// The legal moves in the order a move's byte counts in: by from square, to square and promotion,
-/// which `pack_move` orders the same way.
 fn ordered_moves(pos: &VariantPosition) -> MoveList {
     let mut moves = pos.legal_moves();
     moves.sort_unstable_by_key(order_key);
     moves
 }
 
-/// The move an encoded line's `byte` names in `pos`: the one at that place in `ordered_moves`,
-/// found without sorting them all (no two moves share a place). None when there is no such move.
 pub fn coded_move(pos: &VariantPosition, byte: u8) -> Option<Move> {
     let mut moves = pos.legal_moves();
     let index = usize::from(byte);
@@ -118,8 +88,6 @@ fn order_key(m: &Move) -> (u8, u8, u8) {
     (from, u8::from(m.to()), promotion)
 }
 
-/// A main line as one byte a move: each its index among the position's ordered legal moves (no
-/// position has more than 218, so a byte holds any). None when a move is not legal.
 pub fn encode_line(start: &VariantPosition, moves: &[Move]) -> Option<Vec<u8>> {
     let mut pos = start.clone();
     let mut code = Vec::with_capacity(moves.len());
@@ -131,8 +99,6 @@ pub fn encode_line(start: &VariantPosition, moves: &[Move]) -> Option<Vec<u8>> {
     Some(code)
 }
 
-/// Each move of an encoded line in turn, with the position before it; `visit` returns false to
-/// stop. False when the code names a move the position does not have (a damaged row).
 pub fn walk_line(
     start: &VariantPosition,
     code: &[u8],
@@ -151,7 +117,6 @@ pub fn walk_line(
     true
 }
 
-/// An encoded line's moves; None when the code is damaged.
 pub fn decode_line(start: &VariantPosition, code: &[u8]) -> Option<Vec<Move>> {
     let mut moves = Vec::with_capacity(code.len());
     walk_line(start, code, |_, m| {
@@ -161,8 +126,6 @@ pub fn decode_line(start: &VariantPosition, code: &[u8]) -> Option<Vec<Move>> {
     .then_some(moves)
 }
 
-/// A name as a search matches it: lowercase, letters and digits only, words joined by one space,
-/// so "Carlsen, Magnus", "carlsen magnus" and "CARLSEN,MAGNUS" are alike.
 pub fn fold_name(name: &str) -> String {
     let mut folded = String::with_capacity(name.len());
     for word in name
@@ -177,9 +140,7 @@ pub fn fold_name(name: &str) -> String {
     folded
 }
 
-/// A game's result as a database's `result` column keeps it.
 impl GameResult {
-    /// Its column value: 1 White, 0 a draw, -1 Black, NULL unknown.
     pub fn score(self) -> Option<i8> {
         match self {
             GameResult::WhiteWins => Some(1),
@@ -199,25 +160,18 @@ impl GameResult {
     }
 }
 
-/// Why a game cannot go into a database.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unusable {
-    /// A variant other than standard chess (Chess960 included is standard here).
     Variant,
-    /// Its starting position is not legal.
     Start,
-    /// A main line move is not legal.
     Move,
-    /// Longer than `MAX_PLIES`.
     TooLong,
 }
 
-/// What a database keeps of a game.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stored {
     pub event: Option<String>,
     pub site: Option<String>,
-    /// As written, `YYYY.MM.DD` with `??` for what is unknown.
     pub date: Option<String>,
     pub year: Option<i32>,
     pub month: Option<u8>,
@@ -229,16 +183,12 @@ pub struct Stored {
     pub outcome: GameResult,
     pub eco: Option<String>,
     pub opening: Option<String>,
-    /// The starting FEN when the game does not start from the standard position.
     pub fen: Option<String>,
     pub plies: usize,
     pub moves: Vec<u8>,
-    /// What the columns and moves do not hold (other headers, comments, NAGs, a set-up start):
-    /// none for a plain game, its notes (`notes`), or its full text when it has variations.
     pub extra: Option<Vec<u8>>,
 }
 
-/// The value of a kept header, or None when it is empty or PGN's "unknown" (`?`).
 fn known(game: &Game, name: &str) -> Option<String> {
     game.header(name)
         .map(str::trim)
@@ -254,7 +204,6 @@ fn elo(game: &Game, name: &str) -> Option<u16> {
         .filter(|&elo| (1..=4000).contains(&elo))
 }
 
-/// `YYYY.MM.DD`'s year and month, as far as they are known.
 pub fn date_parts(date: &str) -> (Option<i32>, Option<u8>) {
     let mut parts = date.split(['.', '-', '/']);
     let year = parts
@@ -270,8 +219,6 @@ pub fn date_parts(date: &str) -> (Option<i32>, Option<u8>) {
     (year, month)
 }
 
-/// Whether the columns write the game again as it was: only kept headers, and no comment, NAG,
-/// variation or set-up start.
 fn is_plain(game: &Game) -> bool {
     game.headers
         .iter()
@@ -285,7 +232,6 @@ fn is_plain(game: &Game) -> bool {
         })
 }
 
-/// What a database keeps of `game`.
 pub fn store(game: &Game) -> Result<Stored, Unusable> {
     if rules::pgn_variant(game.header("Variant")) != Some(Variant::Chess) {
         return Err(Unusable::Variant);
@@ -344,7 +290,6 @@ pub fn store(game: &Game) -> Result<Stored, Unusable> {
     Ok(stored)
 }
 
-/// The main line in standard SAN, as a stored game is written.
 fn sans_of(start: &VariantPosition, moves: &[Move]) -> Vec<String> {
     let mut pos = start.clone();
     moves
@@ -353,8 +298,6 @@ fn sans_of(start: &VariantPosition, moves: &[Move]) -> Vec<String> {
         .collect()
 }
 
-/// A game kept as its text, with the players the database names now: their names merged since
-/// it was imported (`names`) replace the text's.
 fn with_players(text: String, stored: &Stored) -> String {
     let Some(mut game) = pgn::parse_pgn(&text).into_iter().next() else {
         return text;
@@ -372,7 +315,6 @@ fn with_players(text: String, stored: &Stored) -> String {
     pgn::make_pgn(&game)
 }
 
-/// A game's starting position: the FEN it was stored with, or the standard start.
 pub fn start_of(fen: Option<&str>) -> Option<VariantPosition> {
     match fen {
         Some(fen) => rules::standard_from_fen(fen),
@@ -380,15 +322,10 @@ pub fn start_of(fen: Option<&str>) -> Option<VariantPosition> {
     }
 }
 
-/// The value of a stored game's header `name` that its columns do not hold (`TimeControl`, say),
-/// from its notes or its text; None when it has none. A header whose value starts as a column's
-/// does (Lichess's `UTCDate`, as its `Date`) needs the columns: `stored_header`.
 pub fn header_of(extra: Option<&[u8]>, name: &str) -> Option<String> {
     header_in(extra, name, None)
 }
 
-/// The value of a stored game's header `name`, from its notes or its text, or from its columns
-/// when a header has a column's value.
 pub fn stored_header(stored: &Stored, name: &str) -> Option<String> {
     header_in(stored.extra.as_deref(), name, Some(stored))
 }
@@ -409,8 +346,6 @@ fn header_in(extra: Option<&[u8]>, name: &str, stored: Option<&Stored>) -> Optio
     }
 }
 
-/// A stored game's PGN: written from its columns and moves, with its notes when it has any, or
-/// its text as imported when it has variations. None when its moves or notes are damaged.
 pub fn pgn_of(stored: &Stored) -> Option<String> {
     let extra = stored.extra.as_deref();
     if let Some((&EXTRA_TEXT, text)) = extra.and_then(<[u8]>::split_first) {
@@ -420,8 +355,6 @@ pub fn pgn_of(stored: &Stored) -> Option<String> {
     Some(pgn::make_pgn(&written(stored)?))
 }
 
-/// A stored game as a PGN game, its headers, comments and clocks with it, as `pgn_of` writes
-/// it. None when its moves or notes are damaged.
 pub fn game_of(stored: &Stored) -> Option<Game> {
     let extra = stored.extra.as_deref();
     if let Some((&EXTRA_TEXT, text)) = extra.and_then(<[u8]>::split_first) {
@@ -433,7 +366,6 @@ pub fn game_of(stored: &Stored) -> Option<Game> {
     written(stored)
 }
 
-/// A game kept as columns, moves and notes, as a PGN game.
 fn written(stored: &Stored) -> Option<Game> {
     let extra = stored.extra.as_deref();
     let start = start_of(stored.fen.as_deref())?;
@@ -487,7 +419,6 @@ mod tests {
             after(&["e4", "e5", "Nf3", "Nc6"]),
             after(&["Nf3", "Nc6", "e4", "e5"])
         );
-        // 1.Nf3 Nf6 2.e4 leaves an en passant square no black pawn can use: it meets 1.e4 Nf6 2.Nf3.
         assert_eq!(after(&["Nf3", "Nf6", "e4"]), after(&["e4", "Nf6", "Nf3"]));
         assert_ne!(after(&["e4"]), after(&["e3"]));
     }
@@ -543,9 +474,6 @@ mod tests {
         assert_eq!(header_of(None, "TimeControl"), None);
     }
 
-    /// A Lichess game's `UTCDate` is its `Date`, a column, so its notes write it as sharing that
-    /// start. Reading the headers stopped there, and the `TimeControl` after it was never found:
-    /// a speed search, and Insights, saw no Lichess download's speed.
     #[test]
     fn a_header_after_one_sharing_a_columns_start_is_found() {
         let text = "[Event \"Rated blitz game\"]\n[Date \"2026.11.01\"]\n[White \"A\"]\n\
@@ -604,7 +532,6 @@ mod tests {
         assert_eq!(extra.first(), Some(&EXTRA_NOTES));
         let text = pgn::make_pgn(&original);
         assert_eq!(pgn_of(&stored).unwrap(), text);
-        // The headers' text and the URLs they share, and four bytes or so a move.
         assert!(
             extra.len() * 4 < text.len(),
             "{} of {}",
@@ -634,7 +561,6 @@ mod tests {
         assert_eq!(pgn_of(&stored), None);
     }
 
-    /// Random games with random evals, clocks, comments and NAGs read back as they were written.
     #[test]
     fn random_annotated_games_read_back_exactly() {
         random::check(300, |rng| {

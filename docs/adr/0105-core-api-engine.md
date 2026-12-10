@@ -39,6 +39,9 @@ it stops.
   window's search; `stop_engine` supersedes them all. Scores are for the side to move, and a
   random move of the weakest levels (`go perft 1`) carries no score, as it is not the line the
   engine scored.
+- `kchess-cli --engine <path>` trusts the path with `trustEnginePath` and saves it as the
+  engine without a fingerprint prompt, as the app's own "your own Stockfish" setting does: an
+  explicit operator path is trusted, and the core still checks the executable when it uses it.
 
 ## Consequences
 A change to which engine plays a variant, or to how a stop matches a search, changes these
@@ -51,3 +54,4 @@ answers for every frontend and must keep a late stop from ending a newer search.
 - `crates/kchess-core-engine/src/engine/provider.rs`
 - `crates/kchess-domain/src/games/human.rs`
 - `crates/kchess-core-engine/src/engine/search.rs`: `Search`, `Found`
+- `apps/cli/src/main.rs`: `with_core`
