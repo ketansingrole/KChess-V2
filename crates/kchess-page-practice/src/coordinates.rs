@@ -367,13 +367,9 @@ impl Coordinates {
         }
         let correct = square == self.target;
         self.flash = Some((square.to_string(), correct));
-        self.flash_timer = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(FLASH).await;
-            this.update(cx, |this, cx| {
-                this.flash = None;
-                this.redraw(cx);
-            })
-            .ok();
+        self.flash_timer = Some(kchess_ui_app::timer::after(FLASH, cx, |this, cx| {
+            this.flash = None;
+            this.redraw(cx);
         }));
         self.tally.record(correct);
         if correct {

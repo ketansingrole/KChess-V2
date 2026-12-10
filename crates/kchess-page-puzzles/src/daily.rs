@@ -109,9 +109,8 @@ impl DailyPuzzle {
     /// Once the day the puzzle is from ends, the next day's.
     fn next_day(&mut self, cx: &mut Context<Self>) {
         let wait = until_tomorrow();
-        self.rollover = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(wait).await;
-            this.update(cx, |this, cx| this.load(false, cx)).ok();
+        self.rollover = Some(kchess_ui_app::timer::after(wait, cx, |this, cx| {
+            this.load(false, cx)
         }));
     }
 

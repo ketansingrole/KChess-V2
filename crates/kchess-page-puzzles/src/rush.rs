@@ -343,16 +343,16 @@ impl PuzzleRush {
             if bonus > 0. {
                 self.bonus = Some(bonus);
                 let generation = self.generation.current();
-                self.timers.push(cx.spawn(async move |this, cx| {
-                    cx.background_executor().timer(BONUS_SHOWN).await;
-                    this.update(cx, |this, cx| {
+                self.timers.push(kchess_ui_app::timer::after(
+                    BONUS_SHOWN,
+                    cx,
+                    move |this, cx| {
                         if this.generation.is_current(generation) {
                             this.bonus = None;
                             cx.notify();
                         }
-                    })
-                    .ok();
-                }));
+                    },
+                ));
             }
         } else {
             self.state.mistake(config);
@@ -381,17 +381,14 @@ impl PuzzleRush {
             .update(cx, |board, cx| board.set_frozen(true, cx));
         let generation = self.generation.current();
         let pause = if solved { AFTER_SOLVE } else { AFTER_MISS };
-        self.timers.push(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(pause).await;
-            this.update(cx, |this, cx| {
+        self.timers
+            .push(kchess_ui_app::timer::after(pause, cx, move |this, cx| {
                 if !this.generation.is_current(generation) || this.stage != Stage::Running {
                     return;
                 }
                 this.locked = false;
                 this.advance(cx);
-            })
-            .ok();
-        }));
+            }));
         cx.notify();
     }
 

@@ -263,9 +263,6 @@ impl EngineLook {
         done: fn(&mut V, &mut Context<V>),
         cx: &mut Context<V>,
     ) -> Task<()> {
-        cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(after).await;
-            this.update(cx, done).ok();
-        })
+        kchess_ui_app::timer::after(after, cx, done)
     }
 }

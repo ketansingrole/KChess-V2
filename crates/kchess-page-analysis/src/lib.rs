@@ -266,7 +266,7 @@ pub struct AnalysisPage {
     study_pgn: String,
     /// Why the study could not be saved (or a recovered session that differs from it).
     study_error: Option<String>,
-    study_save: Option<Task<()>>,
+    study_save: kchess_ui_app::timer::Debounce,
     /// The chapter write not yet answered, and its number: the text counts as saved meanwhile,
     /// so a flush waits for it rather than for nothing.
     study_writing: Option<(u64, StudySave)>,
@@ -459,7 +459,7 @@ impl AnalysisPage {
             chapter: String::new(),
             study_pgn: String::new(),
             study_error: None,
-            study_save: None,
+            study_save: Default::default(),
             study_writing: None,
             study_writes: 0,
             navigation: 0,

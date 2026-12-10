@@ -412,20 +412,16 @@ impl ChessBoard {
         // one while the slide runs), so a 120 Hz screen slides at 120 Hz, in step with its
         // refresh; this only ends the slide, for a window that draws no more frames (hidden,
         // or a test's, which has no frame clock).
-        self._animating = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(duration).await;
-            this.update(cx, |this, cx| {
-                let now = cx.background_executor().now();
-                if this
-                    .animation
-                    .as_ref()
-                    .is_none_or(|animation| animation.ended(now))
-                {
-                    this.animation = None;
-                }
-                cx.notify();
-            })
-            .ok();
+        self._animating = Some(kchess_ui_app::timer::after(duration, cx, |this, cx| {
+            let now = cx.background_executor().now();
+            if this
+                .animation
+                .as_ref()
+                .is_none_or(|animation| animation.ended(now))
+            {
+                this.animation = None;
+            }
+            cx.notify();
         }));
     }
 

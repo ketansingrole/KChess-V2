@@ -80,7 +80,7 @@ pub struct OpeningsPage {
     catalog: Arc<Catalog>,
     search: Entity<InputState>,
     query: String,
-    search_task: Option<Task<()>>,
+    search_task: kchess_ui_app::timer::Debounce,
     expanded: HashSet<String>,
     previews: crate::board::Previews<(String, bool)>,
     area: Measured,
@@ -143,15 +143,11 @@ impl OpeningsPage {
             cx.subscribe(&search, |this, state, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {
                     let text = state.read(cx).value().to_string();
-                    this.search_task = Some(cx.spawn(async move |this, cx| {
-                        cx.background_executor().timer(SEARCH_DELAY).await;
-                        this.update(cx, |this, cx| {
-                            this.query = text;
-                            this.prune_previews(cx);
-                            cx.notify();
-                        })
-                        .ok();
-                    }));
+                    this.search_task.restart(SEARCH_DELAY, cx, |this, cx| {
+                        this.query = text;
+                        this.prune_previews(cx);
+                        cx.notify();
+                    });
                 }
             }),
             cx.subscribe_in(&board, window, |this, _, event: &BoardEvent, window, cx| {
@@ -168,7 +164,7 @@ impl OpeningsPage {
             catalog: catalog(),
             search,
             query: String::new(),
-            search_task: None,
+            search_task: Default::default(),
             expanded: HashSet::new(),
             previews: Default::default(),
             area: Measured::default(),
@@ -255,7 +251,7 @@ impl OpeningsPage {
         };
         if self.line.is_none() {
             self.query.clear();
-            self.search_task = None;
+            self.search_task.cancel();
             self.search
                 .update(cx, |search, cx| search.set_value("", window, cx));
             window.focus(&self.focus, cx);

@@ -832,13 +832,9 @@ impl SettingsPage {
             REVEAL_LIT
         };
         self.reveals += 1;
-        let task = cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(lit).await;
-            this.update(cx, |this, cx| {
-                this.reveal = None;
-                cx.notify();
-            })
-            .ok();
+        let task = kchess_ui_app::timer::after(lit, cx, |this, cx| {
+            this.reveal = None;
+            cx.notify();
         });
         self.reveal = Some(Reveal {
             title,

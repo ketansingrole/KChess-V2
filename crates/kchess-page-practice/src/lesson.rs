@@ -563,15 +563,11 @@ impl Lesson {
         }
         if let Some(reply) = status.reply {
             let at = self.moves.len();
-            self.reply = Some(cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(REPLY).await;
-                this.update(cx, |this, cx| {
-                    this.reply = None;
-                    if this.moves.len() == at {
-                        this.play(reply, cx);
-                    }
-                })
-                .ok();
+            self.reply = Some(kchess_ui_app::timer::after(REPLY, cx, move |this, cx| {
+                this.reply = None;
+                if this.moves.len() == at {
+                    this.play(reply, cx);
+                }
             }));
             return;
         }

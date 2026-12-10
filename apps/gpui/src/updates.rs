@@ -312,9 +312,8 @@ impl Updates {
             "check failed: {cause}; checking again in {} s",
             wait.as_secs()
         ));
-        self._again = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(wait).await;
-            this.update(cx, |this, cx| this.check(cx)).ok();
+        self._again = Some(kchess_ui_app::timer::after(wait, cx, |this, cx| {
+            this.check(cx)
         }));
     }
 

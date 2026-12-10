@@ -10,7 +10,7 @@ use crate::quit::{BoxedSave, Saved};
 use crate::writer::{Store, Writer};
 use futures::StreamExt as _;
 use futures::channel::mpsc;
-use gpui_kit::{App, AppContext as _, Entity, EventEmitter, Global, Task, WeakEntity};
+use gpui_kit::{App, AppContext as _, Entity, EventEmitter, Global, WeakEntity};
 use kchess_contracts::calls::{CustomThemes, DesktopSettings, SaveDesktopSettings};
 pub use kchess_contracts::setting_key::SettingKey;
 use kchess_contracts::types::{AppTheme, CustomThemeReport, Settings};
@@ -40,7 +40,7 @@ pub struct AppSettings {
     queued: Settings,
     /// The last save failed: its edits stay shown and are sent again with the next save.
     failed: bool,
-    save_soon: Option<Task<()>>,
+    save_soon: crate::timer::Debounce,
     writes: Writer<Save>,
     reads: Reads,
     /// The person's latest change, which Undo takes back, and how many changes were recorded.
@@ -132,7 +132,7 @@ pub fn init_for_tests(cx: &mut App) -> Entity<AppSettings> {
         dirty: false,
         pending: 0,
         failed: false,
-        save_soon: None,
+        save_soon: Default::default(),
         writes,
         reads: Reads::default(),
         last_edit: None,
@@ -181,7 +181,7 @@ pub fn init(settings: Settings, themes: Result<CustomThemeReport, CoreError>, cx
         dirty: false,
         pending: 0,
         failed: false,
-        save_soon: None,
+        save_soon: Default::default(),
         writes,
         reads: Reads::default(),
         last_edit: None,
@@ -330,7 +330,7 @@ fn show_saves(
                     match saved {
                         Ok(stored) => {
                             if unchanged {
-                                this.dirty = this.save_soon.is_some() || this.pending > 0;
+                                this.dirty = this.save_soon.is_pending() || this.pending > 0;
                                 this.settings = stored.clone();
                             } else {
                                 // Edited meanwhile: only those edits stay; every other setting takes
@@ -431,16 +431,14 @@ impl AppSettings {
         self.dirty = true;
         cx.emit(SettingsChanged);
         cx.notify();
-        self.save_soon = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(SAVE_DELAY).await;
-            this.update(cx, |this, _| this.save_now()).ok();
-        }));
+        self.save_soon
+            .restart(SAVE_DELAY, cx, |this, _| this.save_now());
     }
 
     /// Send the edits to be saved now: what changed since the newest save still writing, or
     /// else since what is stored.
     fn save_now(&mut self) {
-        self.save_soon = None;
+        self.save_soon.cancel();
         self.reads.edited();
         let base = if self.pending > 0 {
             self.queued.clone()
@@ -458,7 +456,7 @@ impl AppSettings {
     /// Save waiting edits (and those a failed save left) now, and wait for every save so far:
     /// with why the last failed, if it did (before the app quits).
     fn flushed(&mut self) -> BoxedSave {
-        if self.save_soon.is_some() || (self.failed && self.dirty) {
+        if self.save_soon.is_pending() || (self.failed && self.dirty) {
             self.save_now();
         }
         self.sent()

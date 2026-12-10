@@ -261,9 +261,8 @@ impl KnightPaths {
                 self.missed += 1;
             }
             self.notice = Some(notice);
-            self.advance = Some(cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(ADVANCE).await;
-                this.update(cx, |this, cx| this.next_round(cx)).ok();
+            self.advance = Some(kchess_ui_app::timer::after(ADVANCE, cx, |this, cx| {
+                this.next_round(cx)
             }));
         }
         self.redraw(cx);
