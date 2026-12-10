@@ -355,7 +355,10 @@ fn row(
                 })
                 .child(
                     div()
-                        .id(SharedString::from(format!("notification-actions-{}", entry.id)))
+                        .id(SharedString::from(format!(
+                            "notification-actions-{}",
+                            entry.id
+                        )))
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .child(
                             Button::new(SharedString::from(format!(

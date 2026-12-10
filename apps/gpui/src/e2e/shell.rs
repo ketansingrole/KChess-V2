@@ -288,7 +288,10 @@ fn shift_f10_opens_the_menu_of_the_sidebar_row_chosen_by_the_arrows(
             window.try_find(group).and_then(|menu| menu.focused()) == Some(true)
         })
     });
-    assert!(reached, "Tab never reached the computer's group in the sidebar");
+    assert!(
+        reached,
+        "Tab never reached the computer's group in the sidebar"
+    );
     app.press("home");
     for _ in 0..row {
         app.press("down");
