@@ -1,4 +1,4 @@
-# 0405. A write no client's call reported is announced to the windows showing the tables it changed
+# 0210. A write no client's call reported is announced to the windows showing the tables it changed
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

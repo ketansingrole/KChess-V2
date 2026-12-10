@@ -1,4 +1,4 @@
-# 0409. Tournaments' header keeps its controls in place and its key at least two entries wide
+# 0214. Tournaments' header keeps its controls in place and its key at least two entries wide
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

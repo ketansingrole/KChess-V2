@@ -1,4 +1,4 @@
-# 0400. System notifications go through GPUI as KChess, except from a bare macOS binary
+# 0205. System notifications go through GPUI as KChess, except from a bare macOS binary
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

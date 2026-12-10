@@ -1,4 +1,4 @@
-# 0406. The tactic behind a mistake is read in the coach's order, and counted only where there is an answer to practise
+# 0211. The tactic behind a mistake is read in the coach's order, and counted only where there is an answer to practise
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

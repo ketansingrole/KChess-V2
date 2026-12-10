@@ -1,4 +1,4 @@
-# 0407. A tactic is named only when the engine line goes on to collect from it
+# 0212. A tactic is named only when the engine line goes on to collect from it
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

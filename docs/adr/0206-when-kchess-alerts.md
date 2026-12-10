@@ -1,4 +1,4 @@
-# 0401. KChess alerts inside the window while in front, by the system while away, and never about the board in view
+# 0206. KChess alerts inside the window while in front, by the system while away, and never about the board in view
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

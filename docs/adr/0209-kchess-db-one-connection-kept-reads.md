@@ -1,4 +1,4 @@
-# 0404. `kchess.db` has one connection, owned by the core, and its expensive reads are kept until a table they came from changes
+# 0209. `kchess.db` has one connection, owned by the core, and its expensive reads are kept until a table they came from changes
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

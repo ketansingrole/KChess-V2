@@ -1,4 +1,4 @@
-# 0403. A database and its `-wal` and `-shm` files are made readable by their owner alone
+# 0208. A database and its `-wal` and `-shm` files are made readable by their owner alone
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

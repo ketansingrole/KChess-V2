@@ -1,4 +1,4 @@
-# 0410. A tournament is joined only when Lichess would accept it, with the account's battle team, and a failure is a notification
+# 0215. A tournament is joined only when Lichess would accept it, with the account's battle team, and a failure is a notification
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

@@ -1,4 +1,4 @@
-# 0412. An open tournament is read again every 15 seconds while it runs, every minute before it starts, and only while Tournaments is shown
+# 0217. An open tournament is read again every 15 seconds while it runs, every minute before it starts, and only while Tournaments is shown
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

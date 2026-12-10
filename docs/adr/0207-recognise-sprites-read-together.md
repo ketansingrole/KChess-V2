@@ -1,4 +1,4 @@
-# 0402. Squares that show one drawing are read as one sprite, and the sprites together within what a position allows
+# 0207. Squares that show one drawing are read as one sprite, and the sprites together within what a position allows
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

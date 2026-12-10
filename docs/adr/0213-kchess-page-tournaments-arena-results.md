@@ -1,4 +1,4 @@
-# 0408. A finished arena's results are read from the top down to the page shown, at most 1,000
+# 0213. A finished arena's results are read from the top down to the page shown, at most 1,000
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 
