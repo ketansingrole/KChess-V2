@@ -4656,7 +4656,7 @@
           "text": {
             "id": "core-activity-solved-puzzles",
             "args": {
-              "count": 2
+              "count": 2.0
             }
           }
         }

@@ -668,6 +668,11 @@ pub fn service_folder() -> Option<std::path::PathBuf> {
     kchess_client::discovery::runtime_dir()
 }
 
+fn in_words_shown(mut error: CoreError) -> CoreError {
+    error.message = kchess_ui::text::said(&error.said);
+    error
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -699,9 +704,4 @@ mod tests {
             "the work went on after its lookup was dropped"
         );
     }
-}
-
-fn in_words_shown(mut error: CoreError) -> CoreError {
-    error.message = kchess_ui::text::said(&error.said);
-    error
 }
