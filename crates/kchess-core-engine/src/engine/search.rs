@@ -564,7 +564,11 @@ async fn search_under_lease(
     match mv {
         Some(mv) if !mv.is_empty() && mv != "(none)" && mv != "0000" => Ok(Found {
             uci: mv,
-            score: if random { None } else { *lock(&best_line_score) },
+            score: if random {
+                None
+            } else {
+                *lock(&best_line_score)
+            },
         }),
         _ => Err(CoreError::new("Stockfish found no legal move.")),
     }
