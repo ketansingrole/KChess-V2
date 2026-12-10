@@ -25,7 +25,7 @@ use kchess_ui::theme::icon_size;
 
 // The app's services, the design system and the board, under the names this page's modules use.
 use kchess_ui::theme;
-use kchess_ui_app::{accounts, loading, log, network, prefs, settings, timer};
+use kchess_ui_app::{accounts, loading, log, prefs, settings, timer};
 use kchess_ui_board::{board, export, notation, sound, widgets};
 use kchess_ui_nav::{part, play_layout};
 
@@ -191,6 +191,7 @@ impl OnlinePage {
     }
 
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> OnlinePage {
+        crate::prefs::observe(cx, |prefs| (prefs.chat_open, prefs.chat_spectators));
         let online = cx.global::<OnlineHandle>().0.clone();
         let accounts = crate::accounts::handle(cx);
         let board = cx.new(|_| {
@@ -277,7 +278,7 @@ impl OnlinePage {
                 |this, window, cx| this.render_game_panel(window, cx),
                 cx,
             ),
-            layout: PlayLayout::default(),
+            layout: PlayLayout::new(cx),
             focus: cx.focus_handle(),
             wheel: Default::default(),
             pending: None,

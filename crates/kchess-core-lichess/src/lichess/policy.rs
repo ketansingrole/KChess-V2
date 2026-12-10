@@ -13,7 +13,6 @@
 //! on (logout, removal, clearing) is not counted.
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::time::Instant;
@@ -35,8 +34,6 @@ const MAX_ACTIVE: usize = 2;
 const MAX_LOOKUPS: usize = 16;
 const MAX_PICTURES: usize = 8;
 const MAX_WAITING: usize = 500;
-/// A backstop for an export body dropped without being read or cancelled.
-const BULK_HOLD: Duration = Duration::from_secs(600);
 const DEFAULT_COOLDOWN: Duration = Duration::from_secs(60);
 const MAX_COOLDOWN: Duration = Duration::from_secs(300);
 const RESENDS: [Duration; EXTRA_SENDS] = [Duration::from_millis(200), Duration::from_secs(1)];
@@ -167,25 +164,8 @@ impl Drop for BulkWait<'_> {
     }
 }
 
-/// Held for an export body: the bulk lane passes to the next export when this is released.
 pub struct BulkHold {
-    inner: Arc<HoldInner>,
-    /// The backstop timer: it ends with the hold, so it never keeps the policy (and through it
-    /// the host, the HTTP client and the usage database) alive for its ten minutes.
-    backstop: tokio::task::AbortHandle,
-}
-
-struct HoldInner {
     policy: Arc<Policy>,
-    released: AtomicBool,
-}
-
-impl HoldInner {
-    fn release(&self) {
-        if !self.released.swap(true, Ordering::SeqCst) {
-            self.policy.release_bulk();
-        }
-    }
 }
 
 impl std::fmt::Debug for BulkHold {
@@ -196,8 +176,7 @@ impl std::fmt::Debug for BulkHold {
 
 impl Drop for BulkHold {
     fn drop(&mut self) {
-        self.backstop.abort();
-        self.inner.release();
+        self.policy.release_bulk();
     }
 }
 
@@ -701,19 +680,9 @@ impl Policy {
     }
 
     fn hold(self: &Arc<Self>) -> BulkHold {
-        let inner = Arc::new(HoldInner {
+        BulkHold {
             policy: Arc::clone(self),
-            released: AtomicBool::new(false),
-        });
-        let held = Arc::downgrade(&inner);
-        let backstop = crate::tasks::spawn(async move {
-            tokio::time::sleep(BULK_HOLD).await;
-            if let Some(inner) = held.upgrade() {
-                inner.release();
-            }
-        })
-        .abort_handle();
-        BulkHold { inner, backstop }
+        }
     }
 
     /// Pass the export lane to the next export that is waiting, or free it.
@@ -759,6 +728,7 @@ fn url_path(url: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::Ordering;
 
     use crate::test_host::TestHost;
 
@@ -1022,8 +992,6 @@ mod tests {
         assert!(lanes.running.is_empty() && lanes.waiting.is_empty());
     }
 
-    /// A finished export ends its backstop timer: before, the timer held the policy (and a
-    /// closed core's host, HTTP client and usage database with it) for ten minutes.
     #[tokio::test]
     async fn a_released_export_lets_the_policy_go() {
         let policy = quiet_policy();

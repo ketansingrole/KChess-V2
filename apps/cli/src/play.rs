@@ -4,7 +4,7 @@
 //! core's library as the app saves them, so either can carry the game on.
 
 use kchess_contracts::calls::{self, CoreCall};
-use kchess_contracts::check::{ArchivedGame, LibraryId, Moves, SessionBase, SessionObject};
+use kchess_contracts::check::{ArchivedGame, LibraryId, Moves, SessionBase};
 use kchess_contracts::types::{
     ComputerSession, EngineLevel, HistoryKind, PlayedGame, SessionDocument, SessionKind,
 };
@@ -175,7 +175,7 @@ impl Session<'_> {
         let saved = self
             .save(calls::SaveSession {
                 kind,
-                session: SessionObject::of(&session),
+                session: session.clone(),
                 based_on,
             })
             .await;

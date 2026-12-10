@@ -204,7 +204,19 @@ impl Repertoire {
         ]
     }
 
+    fn observe_prefs(cx: &mut Context<Self>) {
+        crate::prefs::observe(cx, |prefs| {
+            (
+                prefs.repertoire_study.clone(),
+                prefs.repertoire_opening.clone(),
+                prefs.repertoire_color,
+                prefs.repertoire_chapter.clone(),
+            )
+        });
+    }
+
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Repertoire {
+        Self::observe_prefs(cx);
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let (move_box, typed) = crate::game::surface::MoveBox::new(Self::typed_move, window, cx);
         let study_select = cx.new(|cx| SelectState::new(Vec::<Choice>::new(), None, window, cx));
@@ -288,7 +300,7 @@ impl Repertoire {
             sources: Self::databases(cx),
             reply: None,
             board,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>, cx),
             move_box,
             voice: VoiceMoves::new(crate::voice::VoiceSource::Repertoire, cx),
             study_select,
@@ -333,7 +345,7 @@ impl Render for Repertoire {
         } else {
             px(0.)
         };
-        let (board_size, panel_height) = self.layout.board_and_panel(around, window);
+        let (board_size, panel_height) = self.layout.board_and_panel(around, window, cx);
         let board_column = v_flex()
             .id("repertoire-column")
             .test_support()

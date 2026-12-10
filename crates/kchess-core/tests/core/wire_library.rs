@@ -455,7 +455,10 @@ async fn library_answers_keep_their_bytes() {
         "saveSession",
         vec![
             json!("analysis"),
-            json!({ "pgn": "1. e4 e5 *", "path": "e2e4" }),
+            json!({
+                "pgn": "1. e4 e5 *", "path": "e2e4", "orientation": "white", "study": "",
+                "chapter": "",
+            }),
         ],
     )
     .await;

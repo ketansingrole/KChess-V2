@@ -6,6 +6,7 @@ use super::*;
 use crate::game::played::GameOrigin;
 use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, LichessId, StudyId};
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 
@@ -23,7 +24,7 @@ impl AnalysisPage {
                 (page.import_error.clone(), page.importing.is_some())
             });
             let (run, text) = (page.clone(), import.clone());
-            dialog.title("Import a position or game").w(px(512.)).child(
+            dialog.title("Import a position or game").w(DialogSize::Medium).child(
                 v_flex()
                     .gap(space::M)
                     .child(

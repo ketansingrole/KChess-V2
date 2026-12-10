@@ -2,7 +2,7 @@
 
 use kchess_contracts::check::{
     ArchivedGame, LibraryId, MissCounts, NotificationId, Position, RepertoireKey, RepertoireLine,
-    ReviewKey, SessionBase, SessionObject, Side,
+    ReviewKey, SessionBase, Side,
 };
 use kchess_contracts::core_api::LibraryApi;
 use kchess_contracts::done_or_reconnect;
@@ -12,8 +12,6 @@ use kchess_contracts::types::{
     RepertoireSchedule, Reply, SessionDocument, SessionKind, Study, StudyCloud, StudyCommand,
     StudyCommandResult, ViewPreference, ViewPreferences,
 };
-use kchess_domain::misc::documents;
-use kchess_domain::misc::value::J;
 
 use crate::core::Core;
 use crate::store::{library, library_import, notifications, studies, view_preferences};
@@ -225,16 +223,14 @@ impl LibraryApi for Core {
     async fn save_session(
         &self,
         kind: SessionKind,
-        session: SessionObject,
+        session: SessionDocument,
         based_on: Option<SessionBase>,
     ) -> Result<()> {
-        let checked =
-            documents::assert_session(vec![J::Str(kind.as_str().into()), J::from(&session.0)]);
-        let value = checked.map(J::into_value).map_err(CoreError::new)?;
-        let based_on = based_on.map(|base| base.session.map(|session| session.0));
+        let session = session.checked(kind).map_err(CoreError::new)?;
+        let based_on = based_on.map(|base| base.session);
         self.database
             .write_async(move |ctx| {
-                library::save_session_over(ctx.host, ctx.db, kind, value, based_on)
+                library::save_session_over(ctx.host, ctx.db, kind, &session, based_on)
             })
             .await
     }

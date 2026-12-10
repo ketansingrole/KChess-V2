@@ -411,10 +411,10 @@ impl Render for EndgameDrills {
         let thinking = self.engine.thinking;
         let missing = self.engine.ready == Some(false);
         let your_turn = self.your_turn();
-        let (board_size, panel_height) = self
-            .play
-            .layout
-            .board_and_panel(widgets::MOVE_BOX_ROW, window);
+        let (board_size, panel_height) =
+            self.play
+                .layout
+                .board_and_panel(widgets::MOVE_BOX_ROW, window, cx);
         let sans = san_from(&self.drill.fen, &self.moves);
         let (tone, glyph, title, detail) = self.banner(&status, missing, thinking);
         let groups = self.training_groups();

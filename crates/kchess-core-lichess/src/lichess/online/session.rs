@@ -37,10 +37,18 @@ pub const RETRY: Retry = Retry {
     budget: std::time::Duration::from_secs(10 * 60),
 };
 
+pub const RECHECK: Retry = Retry {
+    backoff: Backoff {
+        first: std::time::Duration::from_secs(15),
+        most: std::time::Duration::from_secs(5 * 60),
+    },
+    budget: std::time::Duration::MAX,
+};
+
 mod arenas;
 mod lobby;
 mod watchers;
-pub(crate) use watchers::Watcher;
+pub(crate) use watchers::AccountStream;
 mod play;
 mod sessions;
 mod start;
@@ -522,8 +530,7 @@ impl OnlineSession {
     /// The event stream of the account being played: challenges go to the inbox,
     /// a real-time game starting opens it on the board, and the rest is passed on.
     fn start_event_stream(&self, auth: Auth, handle: Handle) {
-        // This account's watcher closes first: Lichess keeps one event stream per account.
-        self.sync_watchers();
+        self.sync_streams();
         let account = self.st().current_account.clone();
         let mut options = self.listen_options(Lane::Events, true, None, None);
         options.challenges = Some(auth.clone());

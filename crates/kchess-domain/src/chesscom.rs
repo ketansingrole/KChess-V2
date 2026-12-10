@@ -5,6 +5,58 @@
 //! `@`), and each game's id is `cc-l<number>` (live) or `cc-d<number>` (daily): a Lichess id has
 //! no dash, so ids from the two sites never meet.
 
+use serde::Deserialize;
+
+use crate::decode::Loose;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Rules {
+    Chess,
+    Chess960,
+    KingOfTheHill,
+    ThreeCheck,
+    Crazyhouse,
+    #[default]
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TimeClass {
+    Bullet,
+    Blitz,
+    Rapid,
+    Daily,
+    #[default]
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct ArchivedGame {
+    #[serde(default)]
+    pub pgn: String,
+    #[serde(default)]
+    pub rated: bool,
+    #[serde(default)]
+    pub rules: Rules,
+    #[serde(default)]
+    pub time_class: TimeClass,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ArchivedMonth {
+    games: Vec<Loose<ArchivedGame>>,
+}
+
+impl ArchivedMonth {
+    pub fn games(&self) -> impl Iterator<Item = &ArchivedGame> {
+        self.games.iter().filter_map(|game| game.0.as_ref())
+    }
+}
+
 /// The suffix of a Chess.com player's account.
 pub const ACCOUNT_SUFFIX: &str = "@chess.com";
 
@@ -80,6 +132,36 @@ pub fn game_id(url: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_archived_month_reads_each_game_it_can_and_skips_the_rest() {
+        let body = serde_json::json!({ "games": [
+            { "pgn": "1. e4", "rated": true, "rules": "chess", "time_class": "blitz" },
+            { "pgn": "1. d4", "rules": "bughouse", "time_class": "hyper" },
+            "not a game",
+            { "rated": "yes" },
+        ] });
+        let month: ArchivedMonth = serde_json::from_value(body).unwrap();
+        let games: Vec<&ArchivedGame> = month.games().collect();
+        assert_eq!(
+            games,
+            [
+                &ArchivedGame {
+                    pgn: "1. e4".into(),
+                    rated: true,
+                    rules: Rules::Chess,
+                    time_class: TimeClass::Blitz,
+                },
+                &ArchivedGame {
+                    pgn: "1. d4".into(),
+                    rated: false,
+                    rules: Rules::Other,
+                    time_class: TimeClass::Other,
+                },
+            ]
+        );
+        assert!(serde_json::from_value::<ArchivedMonth>(serde_json::json!({})).is_err());
+    }
 
     /// Each form of a pasted Chess.com game link reads as the id its synced game is kept under.
     #[test]

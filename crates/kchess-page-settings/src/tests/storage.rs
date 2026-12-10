@@ -96,3 +96,69 @@ fn a_failed_delete_all_data_says_why_and_does_not_quit(cx: &mut gpui_kit::TestAp
     assert_eq!(settings.script.count::<calls::DeleteAllData>(), 1);
     assert_eq!(settings.notifications(), 1);
 }
+
+#[gpui_kit::test]
+fn the_speech_model_row_follows_a_download_from_any_window(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_contracts::events::CoreEvent;
+    use kchess_contracts::types::ProfileArea;
+    use kchess_contracts::voice::{Phase, Progress};
+    use kchess_ui_app::core::{AppCore, ClientEvent};
+    let mut settings = open_with(cx, |_| {});
+    settings.show(Section::Storage);
+    let asked = settings.script.count::<calls::VoiceModelStatus>();
+    let progress = Progress {
+        phase: Phase::Downloading,
+        received: 5,
+        total: Some(10),
+    };
+    settings.app.cx().update(|cx| {
+        let events = cx.global::<AppCore>().events.clone();
+        events.update(cx, |_, cx| {
+            cx.emit(ClientEvent::Event(CoreEvent::VoiceModelProgress(
+                progress.clone(),
+            )))
+        });
+    });
+    settings.drawn(|_, _| ());
+    let page = settings.page.clone();
+    let shown = settings
+        .app
+        .cx()
+        .update(|cx| page.read(cx).voice_model.clone())
+        .expect("the model's status");
+    assert!(shown.busy);
+    assert_eq!(shown.progress, Some(progress));
+
+    settings
+        .app
+        .cx()
+        .executor()
+        .advance_clock(std::time::Duration::from_secs(30));
+    settings.drawn(|_, _| ());
+    assert_eq!(
+        settings.script.count::<calls::VoiceModelStatus>(),
+        asked,
+        "nothing asks again while the download goes on"
+    );
+
+    settings
+        .script
+        .answer::<calls::VoiceModelStatus>(kchess_contracts::voice::Status {
+            installed: true,
+            bytes: 200,
+            busy: false,
+            progress: None,
+        });
+    let script = settings.script.clone();
+    settings
+        .app
+        .cx()
+        .update(|cx| script.changed_elsewhere(cx, vec![ProfileArea::VoiceModel]));
+    settings.drawn(|_, _| ());
+    let installed = settings
+        .app
+        .cx()
+        .update(|cx| page.read(cx).voice_model.clone())
+        .expect("the model's status");
+    assert!(installed.installed && !installed.busy);
+}

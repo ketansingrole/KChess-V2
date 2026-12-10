@@ -32,5 +32,5 @@ Every frontend save path must send what it was based on, and handle a conflict b
 latest. A comparison must stay on content as this release reads it, not on clocks.
 
 ## Where
-- `crates/kchess-core-store/src/store/library.rs`: `session`, `run_study_command`, `save_session_over`, `as_value`, `STALE_SESSION`
+- `crates/kchess-core-store/src/store/library.rs`: `session`, `run_study_command`, `save_session_over`, `stored_form`, `STALE_SESSION`
 - `crates/kchess-core-store/src/store/studies.rs`: `check_based_on`, `STALE_STUDY`

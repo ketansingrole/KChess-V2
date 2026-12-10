@@ -6,10 +6,6 @@ use super::*;
 /// Why engine help is held back now (`OnlineState::pause`), as the board and the pages know it.
 pub use kchess_ui_board::live_game::Pause;
 
-/// The first wait before a failed check for a game in progress is tried again, and the longest.
-pub(super) const RECHECK_FIRST: Duration = Duration::from_secs(15);
-const RECHECK_MAX: Duration = Duration::from_secs(5 * 60);
-
 impl OnlineState {
     /// The engine may help: no live game, none still being looked for, and the core lends it.
     /// (The app's phase alone took a failed check for a game as all clear, while the core kept
@@ -65,70 +61,10 @@ impl OnlineState {
         })
         .detach();
     }
-
-    /// A check for a game in progress failed: try again later, longer each time. A refused login
-    /// waits for the account to be connected again, which checks again itself.
-    pub(super) fn schedule_recheck(&mut self, cx: &mut Context<Self>) {
-        let refused = self
-            .model
-            .online_connection
-            .as_ref()
-            .is_some_and(|connection| connection.phase == OnlinePhase::AuthRequired);
-        if refused {
-            self._recheck = None;
-            return;
-        }
-        let wait = self.recheck_after;
-        self.recheck_after = (wait * 2).min(RECHECK_MAX);
-        self._recheck = Some(cx.spawn(async move |_, cx| {
-            cx.background_executor().timer(wait).await;
-            cx.update(check_again);
-        }));
-    }
-
-    /// Whether a failed check's retry waits on its timer (tests).
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn retry_set(&self) -> bool {
-        self._recheck.is_some()
-    }
-
-    /// Where the retry of a failed check stands, for a test that waits on it to say.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn retry_state(&self) -> String {
-        format!(
-            "timer set: {}, next wait: {:?}, retry waiting on a check: {}, pause: {:?}, phase: {:?}, help: {:?}, checks started: {}, connection: {:?}",
-            self._recheck.is_some(),
-            self.recheck_after,
-            self.recheck_due,
-            self.pause(),
-            self.phase,
-            self.assistance,
-            self.resumes,
-            self.model
-                .online_connection
-                .as_ref()
-                .map(|connection| (connection.lane, connection.phase)),
-        )
-    }
-
-    /// A retry that came due during a check is made once that check has failed too.
-    pub(super) fn retry_if_due(&mut self, cx: &mut Context<Self>) {
-        if !self.recheck_due {
-            return;
-        }
-        match self.pause() {
-            Some(Pause::Unverified) => {
-                self.recheck_due = false;
-                cx.defer(check_again);
-            }
-            None => self.recheck_due = false,
-            _ => {}
-        }
-    }
 }
 
-/// Ask Lichess again for a game in progress after a check that failed (its Check again button,
-/// the retry timer, the network's return): the core lends engine help only once one answers.
+/// Ask Lichess again for a game in progress after a check that failed (its Check again button):
+/// the core lends engine help only once one answers.
 pub(crate) fn check_again(cx: &mut App) {
     let Some(state) = cx
         .try_global::<OnlineHandle>()
@@ -137,18 +73,9 @@ pub(crate) fn check_again(cx: &mut App) {
         return;
     };
     let failed = state.update(cx, |state, cx| {
-        match state.pause() {
-            Some(Pause::Unverified) => {}
-            // A check that is not this app's own (the core's, after reconnecting) may fail
-            // without anything asking again: the retry waits for it to end.
-            Some(Pause::Checking) => {
-                state.recheck_due = true;
-                return false;
-            }
-            _ => return false,
+        if state.pause() != Some(Pause::Unverified) {
+            return false;
         }
-        state.recheck_due = false;
-        state._recheck = None;
         state.transition(Model::checking, None, cx);
         true
     });

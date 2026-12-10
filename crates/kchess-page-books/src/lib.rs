@@ -116,6 +116,15 @@ impl Focusable for BooksPage {
 
 impl BooksPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> BooksPage {
+        crate::prefs::observe(cx, |prefs| {
+            (
+                prefs.book_engine,
+                prefs.books.clone(),
+                prefs.book_path.clone(),
+                prefs.book_split.clone(),
+                prefs.book_stack.clone(),
+            )
+        });
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let split = cx.new(|_| ResizableState::default());
         let stack = cx.new(|_| ResizableState::default());
@@ -258,7 +267,7 @@ fn keep_sizes(
         .iter()
         .map(|size| size.as_f32())
         .collect();
-    crate::prefs::keep(cx, preference(Some(sizes)));
+    crate::prefs::set(cx, preference(Some(sizes)));
 }
 
 impl Render for BooksPage {

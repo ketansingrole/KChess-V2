@@ -10,6 +10,7 @@
 )]
 
 use kchess_hack as _;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 
@@ -132,6 +133,7 @@ fn ago(millis: f64) -> String {
 
 impl FriendsPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> FriendsPage {
+        kchess_ui_app::prefs::observe(cx, |prefs| prefs.players_recent.clone());
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("Lichess username"));
         let accounts = accounts::handle(cx);
         let subscriptions = vec![
@@ -505,7 +507,7 @@ impl FriendsPage {
         widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
                 .title("Import followed players from Lichess")
-                .w(px(560.))
+                .w(DialogSize::Medium)
                 .child(dialog.clone())
         });
     }
