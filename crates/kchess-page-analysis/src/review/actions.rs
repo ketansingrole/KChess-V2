@@ -70,7 +70,7 @@ impl AnalysisPage {
                         );
                         if current {
                             this.review.requested.clear();
-                            this.review.request_error = Some(cause.message);
+                            this.review.request_error = Some(cause.said);
                         }
                     }
                 }

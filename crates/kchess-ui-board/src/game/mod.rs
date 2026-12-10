@@ -76,8 +76,8 @@ pub fn chess960(n: i64) -> String {
 }
 
 /// Why a position cannot be played, in the words the board editor uses.
-pub fn position_problem(fen: &str) -> Option<String> {
-    kchess_domain::position::fen_problem(fen).map(|problem| text::said(&problem.message()))
+pub fn position_problem(fen: &str) -> Option<kchess_contracts::said::Said> {
+    kchess_domain::position::fen_problem(fen).map(|problem| problem.message())
 }
 
 /// An opening chosen to drill or opened lately, kept by the Openings page and Practice's
@@ -96,7 +96,7 @@ pub fn playable(setup: &Setup) -> bool {
 
 /// Why a typed FEN cannot start a new game of `variant`: what is wrong with a standard position,
 /// or that another variant's rules refuse it.
-pub fn setup_problem(variant: Variant, fen: &str) -> Option<String> {
+pub fn setup_problem(variant: Variant, fen: &str) -> Option<kchess_contracts::said::Said> {
     if variant == Variant::Standard
         && let Some(problem) = position_problem(fen)
     {
@@ -104,7 +104,7 @@ pub fn setup_problem(variant: Variant, fen: &str) -> Option<String> {
     }
     kchess_domain::rules::setup_start(variant, fen)
         .is_none()
-        .then(|| text::board::THAT_FEN_IS_NOT_A_LEGAL.to_string())
+        .then(|| text::board::THAT_FEN_IS_NOT_A_LEGAL.into())
 }
 
 /// A position's setup for a game started from it: Chess960 when it can still castle with a king

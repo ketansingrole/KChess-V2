@@ -149,7 +149,7 @@ pub struct ComputerPage {
     /// The player's low-time warning; the computer's clock runs low unannounced.
     low_time: crate::game::low_time::LowTime,
     faces: Faces<[Option<SharedString>; 2]>,
-    error: Option<SharedString>,
+    error: Option<kchess_contracts::said::Said>,
     /// A failed search was searched again once, after the engine check: a second failure in a
     /// row stops there instead of searching on.
     retried: bool,

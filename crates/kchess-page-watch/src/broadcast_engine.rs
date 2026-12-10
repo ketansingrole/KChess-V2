@@ -414,7 +414,7 @@ impl WatchPage {
             return text::watch::ENGINE_UNAVAILABLE.into();
         }
         if let Some(error) = &broadcasts.engine.engine.error {
-            return error.clone();
+            return text::said(error);
         }
         if !crate::prefs::get(cx).broadcast_engine.unwrap_or(false) {
             return text::watch::OFF.into();

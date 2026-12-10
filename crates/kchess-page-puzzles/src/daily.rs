@@ -31,7 +31,7 @@ impl EventEmitter<DailyEvent> for DailyPuzzle {}
 
 pub(crate) struct DailyPuzzle {
     puzzle: Option<Puzzle>,
-    error: Option<String>,
+    error: Option<kchess_contracts::said::Said>,
     pub(crate) loading: bool,
     /// The UTC day the puzzle was fetched on.
     day: String,
@@ -178,7 +178,7 @@ impl DailyPuzzle {
                             "puzzles",
                             &format!("loading a puzzle failed: {}", cause.message),
                         );
-                        this.error = Some(cause.message);
+                        this.error = Some(cause.said);
                     }
                 }
                 cx.notify();
@@ -210,7 +210,7 @@ impl Render for DailyPuzzle {
                     } else {
                         text::puzzles::COULD_NOT_GET_THE_DAILY_PUZZLE
                     },
-                    error.clone(),
+                    text::said(error),
                     &palette,
                 )
                 .child(

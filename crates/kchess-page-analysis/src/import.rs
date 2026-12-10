@@ -22,7 +22,12 @@ impl AnalysisPage {
         crate::widgets::open_dialog(window, cx, move |dialog, _, cx| {
             let (error, importing) = page.upgrade().map_or((None, false), |page| {
                 let page = page.read(cx);
-                (page.import_error.clone(), page.importing.is_some())
+                (
+                    page.import_error
+                        .as_ref()
+                        .map(|error| SharedString::from(text::said(error))),
+                    page.importing.is_some(),
+                )
             });
             let (run, text) = (page.clone(), import.clone());
             dialog
@@ -144,7 +149,7 @@ impl AnalysisPage {
             kchess_domain::editor::EditorSetup::from_fen(&text).map(|setup| setup.fen())
         {
             if let Some(problem) = crate::game::position_problem(&fen) {
-                self.import_error = Some(problem.into());
+                self.import_error = Some(problem);
                 window.refresh();
                 return;
             }
@@ -179,9 +184,8 @@ impl AnalysisPage {
         let pgn = async move {
             match export.await {
                 Ok(pgn) => Ok(Some(pgn)),
-                Err(cause) => Err(text::analysis::could_not_fetch_that_game_2(
-                    kchess_ui_app::loading::failure("analysis", &cause),
-                )),
+                Err(cause) => Err(text::analysis::said::could_not_fetch_that_game_2("")
+                    .with("cause", kchess_ui_app::loading::failed("analysis", &cause))),
             }
         };
         let opening = Opening {
@@ -209,9 +213,8 @@ impl AnalysisPage {
         let pgn = async move {
             match fetch.await {
                 Ok(found) => Ok(Some(found.pgn)),
-                Err(cause) => Err(text::analysis::could_not_fetch_that_study_2(
-                    kchess_ui_app::loading::failure("analysis", &cause),
-                )),
+                Err(cause) => Err(text::analysis::said::could_not_fetch_that_study_2("")
+                    .with("cause", kchess_ui_app::loading::failed("analysis", &cause))),
             }
         };
         self.import_fetched(pgn, Opening::default(), window, cx);
@@ -220,7 +223,7 @@ impl AnalysisPage {
     /// Open a game being fetched for the import (`None` when Lichess sent nothing readable).
     pub(super) fn import_fetched(
         &mut self,
-        pgn: impl std::future::Future<Output = Result<Option<String>, String>> + 'static,
+        pgn: impl std::future::Future<Output = Result<Option<String>, Said>> + 'static,
         mut opening: Opening,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -249,7 +252,7 @@ impl AnalysisPage {
                     }
                     Ok(None) => false,
                     Err(message) => {
-                        this.import_error = Some(message.into());
+                        this.import_error = Some(message);
                         window.refresh();
                         return;
                     }

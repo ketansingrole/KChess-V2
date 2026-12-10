@@ -126,11 +126,11 @@ pub(crate) fn board_column(
 
 /// Why Stockfish could not answer, if it could not.
 pub(crate) fn engine_error(engine: &EngineMove, palette: &Palette) -> Option<Div> {
-    engine.error.clone().map(|error| {
+    engine.error.as_ref().map(|error| {
         div()
             .text_size(font::SMALL)
             .text_color(palette.error)
-            .child(error)
+            .child(text::said(error))
     })
 }
 

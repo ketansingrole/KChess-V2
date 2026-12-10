@@ -82,7 +82,7 @@ pub(crate) struct LichessDialog {
     month: Option<String>,
     size: Option<u64>,
     sizing: Option<Task<()>>,
-    error: Option<SharedString>,
+    error: Option<kchess_contracts::said::Said>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -219,7 +219,7 @@ impl LichessDialog {
         let request = match kchess_contracts::check::lichess_games(&request) {
             Ok(request) => request,
             Err(refusal) => {
-                self.error = Some(refusal.into());
+                self.error = Some(kchess_contracts::said::Said::data(refusal));
                 cx.notify();
                 return;
             }
@@ -268,7 +268,8 @@ impl Render for LichessDialog {
         };
         let error = self
             .error
-            .clone()
+            .as_ref()
+            .map(|error| SharedString::from(text::said(error)))
             .or_else(|| self.months.error())
             .map(|error| ("lichess-error", error));
         v_flex()

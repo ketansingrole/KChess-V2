@@ -41,7 +41,7 @@ pub(crate) struct ComputerPractice {
     /// The search running; dropping it drops its answer.
     search: Option<Task<()>>,
     hinted: bool,
-    error: Option<String>,
+    error: Option<kchess_contracts::said::Said>,
     /// The board's orientation before practice, given back when it stops.
     orientation: Color,
     started: Instant,
@@ -300,7 +300,7 @@ impl AnalysisPage {
                         "practice",
                         &format!("The engine's search failed: {}", cause.message),
                     );
-                    computer.error = Some(cause.message);
+                    computer.error = Some(cause.said);
                 }
                 effects
             }
@@ -456,7 +456,7 @@ impl AnalysisPage {
                     .on_click(cx.listener(|this, _, _, cx| this.stop_computer_practice(cx))),
             );
         let (status, color): (SharedString, Hsla) = if let Some(error) = &computer.error {
-            (error.clone().into(), palette.error)
+            (text::said(error).into(), palette.error)
         } else if let Some(verdict) = practice.game().result() {
             (text::said(&verdict.title).into(), palette.text)
         } else if practice.engine_turn() {

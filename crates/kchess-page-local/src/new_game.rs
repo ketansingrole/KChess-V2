@@ -147,7 +147,7 @@ fn fen_problem(variant: Variant, fen: &str) -> Option<String> {
     if variant == Variant::Chess960 || text.is_empty() {
         return None;
     }
-    crate::game::setup_problem(variant, text)
+    crate::game::setup_problem(variant, text).map(|problem| kchess_ui::text::said(&problem))
 }
 
 /// The start the form has chosen from its variant, Chess960 number and FEN as typed, or `None`

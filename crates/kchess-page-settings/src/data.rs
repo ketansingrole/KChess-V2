@@ -1,6 +1,7 @@
 //! Settings → Storage's accounts and housekeeping: what KChess downloaded from Lichess for each
 //! account and keeps on this computer, clearing the local scores, and the diagnostics export.
 
+use kchess_contracts::said::Said;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -285,7 +286,7 @@ impl SettingsPage {
                             "settings",
                             &format!("Clearing local scores failed: {}", cause.message),
                         );
-                        cause.message.into()
+                        cause.said
                     }
                 });
                 cx.notify();
@@ -321,7 +322,7 @@ impl SettingsPage {
                             "settings",
                             &format!("Diagnostics export failed: {cause}"),
                         );
-                        Some(cause.into())
+                        Some(Said::data(cause))
                     }
                     None => None,
                 };
@@ -341,7 +342,7 @@ impl SettingsPage {
             let path = match chosen.await {
                 Some(Ok(path)) => path,
                 Some(Err(cause)) => {
-                    this.update(cx, |this, cx| this.backed_up(Err(cause), cx))
+                    this.update(cx, |this, cx| this.backed_up(Err(Said::data(cause)), cx))
                         .ok();
                     return;
                 }
@@ -360,7 +361,7 @@ impl SettingsPage {
             let outcome = export
                 .await
                 .map(|()| path)
-                .map_err(|cause| crate::loading::failure("settings", &cause));
+                .map_err(|cause| crate::loading::failed("settings", &cause));
             this.update_in(cx, |this, window, cx| match outcome {
                 Ok(path) => {
                     this.exports.backup_note = None;
@@ -376,8 +377,8 @@ impl SettingsPage {
         }));
     }
 
-    fn backed_up(&mut self, outcome: Result<(), String>, cx: &mut Context<Self>) {
-        self.exports.backup_note = outcome.err().map(SharedString::from);
+    fn backed_up(&mut self, outcome: Result<(), Said>, cx: &mut Context<Self>) {
+        self.exports.backup_note = outcome.err();
         cx.notify();
     }
 
@@ -417,7 +418,7 @@ impl SettingsPage {
                     window.push_notice(text::settings::SETTINGS_RESTORED, cx);
                     cx.notify();
                 }
-                Err(cause) => this.backed_up(Err(crate::loading::failure("settings", &cause)), cx),
+                Err(cause) => this.backed_up(Err(crate::loading::failed("settings", &cause)), cx),
             })
             .ok();
         }));
@@ -492,7 +493,7 @@ impl SettingsPage {
         self.rows()
             .row(
                 text::settings::LOCAL_SCORES,
-                self.runs_note.clone(),
+                self.runs_note.as_ref().map(|note| text::said(note).into()),
                 h_flex().child(
                     Button::new("data-clear-runs")
                         .outline()
@@ -507,7 +508,7 @@ impl SettingsPage {
             )
             .row(
                 text::settings::SETTINGS_BACKUP,
-                self.exports.backup_note.clone(),
+                self.exports.backup_note.as_ref().map(|note| text::said(note).into()),
                 h_flex()
                     .gap(space::S)
                     .child(
@@ -551,9 +552,15 @@ impl SettingsPage {
             )
             .row(
                 text::settings::DIAGNOSTICS,
-                Some(self.exports.diagnostics_note.clone().unwrap_or_else(|| {
-                    text::settings::EXPORTS_LOGS_WITHOUT_TOKENS_GAMES_OR.into()
-                })),
+                Some(
+                    self.exports
+                        .diagnostics_note
+                        .as_ref()
+                        .map_or_else(
+                            || text::settings::EXPORTS_LOGS_WITHOUT_TOKENS_GAMES_OR.into(),
+                            |note| text::said(note).into(),
+                        ),
+                ),
                 h_flex().child(
                     Button::new("data-diagnostics")
                         .outline()
@@ -571,8 +578,8 @@ impl SettingsPage {
 
 #[derive(Default)]
 pub(crate) struct Exports {
-    pub(crate) diagnostics_note: Option<SharedString>,
-    pub(crate) backup_note: Option<SharedString>,
+    pub(crate) diagnostics_note: Option<Said>,
+    pub(crate) backup_note: Option<Said>,
     backup_task: Option<Task<()>>,
     exporting: bool,
 }

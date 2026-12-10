@@ -63,8 +63,8 @@ pub(crate) fn stop_analysis(
 
 /// What a search's failed start shows: nothing for a cancellation (another window took the
 /// engine, or this one asked for something since), else why it failed.
-pub(crate) fn start_error(cause: CoreError) -> Option<String> {
-    (!cause.aborted).then_some(cause.message)
+pub(crate) fn start_error(cause: CoreError) -> Option<kchess_contracts::said::Said> {
+    (!cause.aborted).then_some(cause.said)
 }
 
 #[derive(Default)]
@@ -78,7 +78,7 @@ pub struct PositionEngine {
     latest_id: u64,
     /// The latest update for the search asked for.
     pub update: Option<AnalysisUpdate>,
-    pub error: Option<String>,
+    pub error: Option<kchess_contracts::said::Said>,
     pub busy: bool,
     _start: Option<Task<()>>,
 }
@@ -191,7 +191,7 @@ impl PositionEngine {
             return false;
         }
         self.latest_id = update.id;
-        self.error = update.error.as_ref().map(kchess_ui::text::said);
+        self.error.clone_from(&update.error);
         self.update = self.error.is_none().then(|| update.clone());
         self.busy = !update.done;
         true

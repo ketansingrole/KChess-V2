@@ -94,7 +94,7 @@ pub(crate) struct ReviewState {
     /// The main line it was last looked up for.
     looked_up: String,
     /// Why the review asked for could not even be queued.
-    pub request_error: Option<String>,
+    pub request_error: Option<Said>,
     /// Asked for in this visit and not started yet: another review is ahead of it.
     requested: String,
     /// The latest review asked for (`request_review`), until another document takes the board:

@@ -316,7 +316,7 @@ pub struct SettingsPage {
     mic_test: Option<voice::MicTest>,
     /// The microphone the test is opening; dropped, its answer goes nowhere.
     mic_opening: Option<Task<()>>,
-    mic_error: Option<SharedString>,
+    mic_error: Option<kchess_ui_board::voice::capture::CaptureError>,
     /// What the system says about the microphone.
     mic: crate::microphone::Host,
     mic_asking: bool,
@@ -335,7 +335,7 @@ pub struct SettingsPage {
     leftovers_busy: bool,
     leftovers_error: Option<kchess_contracts::said::Said>,
     /// Storage: what clearing the scores and exporting diagnostics said.
-    runs_note: Option<SharedString>,
+    runs_note: Option<kchess_contracts::said::Said>,
     exports: data::Exports,
     voice_history: Option<Entity<voice_history::VoiceHistory>>,
     /// The offline speech model, and whether this page is downloading it.

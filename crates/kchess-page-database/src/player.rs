@@ -119,7 +119,7 @@ pub(crate) struct PlayerDialog {
     names: NameMatches,
     /// The name last picked from the suggestions, so it is not searched again.
     picked: Option<String>,
-    error: Option<SharedString>,
+    error: Option<kchess_contracts::said::Said>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -312,7 +312,7 @@ impl PlayerDialog {
         let request = match kchess_contracts::check::player_games(&self.request(cx)) {
             Ok(request) => request,
             Err(refusal) => {
-                self.error = Some(refusal.into());
+                self.error = Some(kchess_contracts::said::Said::data(refusal));
                 cx.notify();
                 return;
             }
@@ -439,7 +439,9 @@ impl Render for PlayerDialog {
             .child(self.render_speeds(cx))
             .child(rated)
             .child(widgets::dialog_footer(
-                self.error.clone().map(|error| ("player-error", error)),
+                self.error
+                    .as_ref()
+                    .map(|error| ("player-error", text::said(error).into())),
                 None,
                 [
                     Button::new("player-cancel")

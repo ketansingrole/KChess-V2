@@ -58,12 +58,12 @@ struct Game {
 
 impl Game {
     /// The mainline of a standard game's PGN, or why it cannot be guessed.
-    fn from_pgn(pgn: &str) -> Result<Game, &'static str> {
+    fn from_pgn(pgn: &str) -> Result<Game, text::Message> {
         if crate::game::pgn_variant(pgn) != Some(Variant::Standard) {
-            return Err(text::practice::ONLY_STANDARD_CHESS_GAMES_CAN_BE.as_str());
+            return Err(text::practice::ONLY_STANDARD_CHESS_GAMES_CAN_BE);
         }
         let root =
-            TreeNode::from_pgn(pgn).ok_or(text::practice::THAT_PGN_COULD_NOT_BE_READ.as_str())?;
+            TreeNode::from_pgn(pgn).ok_or(text::practice::THAT_PGN_COULD_NOT_BE_READ)?;
         let mut moves = Vec::new();
         let mut node = &root;
         while let Some(next) = node.children.first() {
@@ -71,12 +71,12 @@ impl Game {
             node = next;
         }
         if moves.is_empty() {
-            return Err(text::practice::THAT_GAME_HAS_NO_MOVES.as_str());
+            return Err(text::practice::THAT_GAME_HAS_NO_MOVES);
         }
         let setup = Setup::standard_at(root.fen.clone());
         let sans = view::sans(&setup, &moves);
         if sans.len() != moves.len() {
-            return Err(text::practice::THAT_PGN_COULD_NOT_BE_READ.as_str());
+            return Err(text::practice::THAT_PGN_COULD_NOT_BE_READ);
         }
         let header = |key: &str| {
             root.header(key)
@@ -170,7 +170,7 @@ pub struct GuessMoves {
     /// waits for the answer: judged at once, it scored as if there were no engine (Windows CI,
     /// 2026-11-10: `d5`, not `d5?!`).
     engine_ready: Option<bool>,
-    error: Option<String>,
+    error: Option<kchess_contracts::said::Said>,
     board: Entity<ChessBoard>,
     layout: PlayLayout,
     move_box: crate::game::surface::MoveBox,
@@ -885,7 +885,8 @@ impl GuessMoves {
                         self.side_pills("guess-side", cx, palette),
                         palette,
                     ))
-                    .children(self.error.clone().map(|error| {
+                    .children(self.error.as_ref().map(|error| {
+                        let error = SharedString::from(text::said(error));
                         div()
                             .id("guess-error")
                             .test_support()
@@ -1239,7 +1240,7 @@ impl Render for GuessMoves {
 
 /// A PGN's moves and start as guessing would play them through, or why it cannot be guessed;
 /// Visualise reads the famous games with it too.
-pub(crate) fn loaded(pgn: &str) -> Result<(Vec<String>, Setup), &'static str> {
+pub(crate) fn loaded(pgn: &str) -> Result<(Vec<String>, Setup), text::Message> {
     Game::from_pgn(pgn).map(|game| (game.moves, game.setup))
 }
 

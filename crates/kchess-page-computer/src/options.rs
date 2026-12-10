@@ -266,7 +266,7 @@ impl GameOptions {
         if self.start == Start::Variant {
             let variant = self.variant_text(cx)?;
             let fen = self.variant_fen(cx)?;
-            return crate::game::setup_problem(variant, &fen).map(SharedString::from);
+            return crate::game::setup_problem(variant, &fen).map(|problem| text::said(&problem).into());
         }
         if self.start != Start::Fen {
             return None;
@@ -275,7 +275,7 @@ impl GameOptions {
         if text.is_empty() {
             return Some(text::computer::PASTE_A_FEN_OR_SET_UP.into());
         }
-        crate::game::setup_problem(Variant::Standard, &text).map(SharedString::from)
+        crate::game::setup_problem(Variant::Standard, &text).map(|problem| text::said(&problem).into())
     }
 
     fn number_problem(&self, cx: &App) -> Option<SharedString> {

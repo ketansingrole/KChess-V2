@@ -293,7 +293,7 @@ impl AnalysisPage {
                             "analysis",
                             &format!("cloud evaluation failed: {}", cause.message),
                         );
-                        this.cloud_error = Some(cause.message);
+                        this.cloud_error = Some(cause.said);
                     }
                 }
                 this.redraw(cx);
@@ -391,7 +391,7 @@ impl AnalysisPage {
             Some(true) => {}
         }
         if let Some(error) = &self.search.error {
-            return error.clone();
+            return text::said(error);
         }
         if !Self::engine_on(cx) {
             return text::analysis::ENGINE_OFF.into();
@@ -554,7 +554,8 @@ impl AnalysisPage {
                 text::analysis::ASKING_LICHESS_CLOUD.to_string()
             } else {
                 self.cloud_error
-                    .clone()
+                    .as_ref()
+                    .map(text::said)
                     .unwrap_or_else(|| text::analysis::LICHESS_CLOUD_HAS_NO_EVALUATION_OF.into())
             })
             .into_any_element(),

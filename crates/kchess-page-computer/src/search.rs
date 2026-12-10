@@ -219,7 +219,7 @@ impl ComputerPage {
             Err(cause) => {
                 if !cause.aborted {
                     self.log_warn(&text::computer::engine_operation_failed(&cause.message));
-                    self.error = Some(cause.message.into());
+                    self.error = Some(cause.said);
                 }
                 self.game.search_failed(request)
             }

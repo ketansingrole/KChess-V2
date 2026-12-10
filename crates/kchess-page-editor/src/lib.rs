@@ -110,7 +110,7 @@ pub struct EditorPage {
     tool: EditTool,
     board: Entity<ChessBoard>,
     fen_input: Entity<InputState>,
-    fen_error: Option<SharedString>,
+    fen_error: Option<kchess_contracts::said::Said>,
     ep_select: Entity<SelectState<Vec<SharedString>>>,
     ep_squares: Vec<String>,
     layout: PlayLayout,
@@ -338,7 +338,7 @@ impl EditorPage {
     fn problem(&self) -> Option<String> {
         let fen = self.fen();
         if self.variant.standard_rules() {
-            return position_problem(&fen);
+            return position_problem(&fen).map(|problem| text::said(&problem));
         }
         kchess_domain::rules::setup_start(self.variant, &fen)
             .is_none()

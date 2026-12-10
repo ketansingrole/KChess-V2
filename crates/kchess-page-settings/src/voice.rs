@@ -86,7 +86,7 @@ impl SettingsPage {
                 if cause == CaptureError::Denied {
                     self.mic = crate::microphone::host(cx);
                 }
-                self.mic_error = Some(cause.message().into());
+                self.mic_error = Some(cause);
             }
         }
         cx.notify();
@@ -216,7 +216,7 @@ impl SettingsPage {
         let running = test.is_some() || self.mic_opening.is_some();
         let heard = test.and_then(|test| capture::heard(test.loudest, test.chunks));
         let status: Option<SharedString> = match (&self.mic_error, test, heard) {
-            (Some(error), _, _) => Some(error.clone()),
+            (Some(error), _, _) => Some(error.message().into()),
             (None, Some(test), Some(heard)) => Some(heard.message(&test.device).into()),
             (None, Some(test), None) if !test.device.is_empty() => {
                 Some(text::settings::speak_now(&test.device).into())

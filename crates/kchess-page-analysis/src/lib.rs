@@ -302,7 +302,7 @@ pub struct AnalysisPage {
     move_box: crate::game::surface::MoveBox,
     lines_choice: Entity<SelectState<Vec<SharedString>>>,
     import: Entity<TextareaState>,
-    import_error: Option<SharedString>,
+    import_error: Option<Said>,
     /// A Lichess game being fetched for the import, by its turn: a later import replaces it.
     importing: Option<u64>,
     import_turn: u64,
@@ -321,7 +321,7 @@ pub struct AnalysisPage {
     search: crate::position_engine::PositionEngine,
     cloud: Option<kchess_contracts::types::CloudEval>,
     cloud_busy: bool,
-    cloud_error: Option<String>,
+    cloud_error: Option<Said>,
     /// The cloud lookup under way: replacing it drops the one before, whose answer never lands.
     cloud_task: Option<Task<()>>,
     /// The main line's novelty in the game databases.

@@ -305,11 +305,11 @@ impl EditorPage {
                             .on_click(cx.listener(|this, _, window, cx| this.copy_fen(window, cx))),
                     ),
             )
-            .children(self.fen_error.clone().map(|error| {
+            .children(self.fen_error.as_ref().map(|error| {
                 div()
                     .text_size(font::SMALL)
                     .text_color(palette.error)
-                    .child(error)
+                    .child(text::said(error))
             }))
     }
 

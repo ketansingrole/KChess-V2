@@ -89,7 +89,7 @@ impl AnalysisPage {
         let progress = store.progress(key).cloned();
         let failure = store
             .failure(key)
-            .or_else(|| self.review.request_error.clone());
+            .or_else(|| self.review.request_error.as_ref().map(text::said));
         let complete = review.is_some_and(|review| review.complete && self.review_whole(review));
         let queued =
             self.review.requested == key && progress.is_none() && !complete && failure.is_none();

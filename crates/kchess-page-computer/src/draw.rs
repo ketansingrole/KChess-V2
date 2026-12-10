@@ -491,7 +491,8 @@ impl ComputerPage {
     /// could not be read, a save that failed.
     fn errors(&self, cx: &App) -> Vec<SharedString> {
         self.error
-            .clone()
+            .as_ref()
+            .map(|error| SharedString::from(text::said(error)))
             .into_iter()
             .chain(self.saver.problems(cx))
             .collect()

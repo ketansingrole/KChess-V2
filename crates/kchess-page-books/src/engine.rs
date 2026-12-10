@@ -86,7 +86,7 @@ impl BooksPage {
         } else if !self.engine_ready {
             text::books::ENGINE_UNAVAILABLE.into()
         } else if let Some(error) = &self.engine.error {
-            error.clone().into()
+            text::said(error).into()
         } else if !on {
             text::books::OFF.into()
         } else if self.study.is_none() {
