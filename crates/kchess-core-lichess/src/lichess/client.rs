@@ -252,6 +252,7 @@ pub struct Request<'c> {
     max_bytes: Option<(usize, &'static str)>,
     /// `lines` passes keep-alive blank lines on as empty lines (`heartbeats`).
     heartbeats: bool,
+    kept_alive: bool,
 }
 
 impl<'c> Request<'c> {
@@ -315,6 +316,12 @@ impl<'c> Request<'c> {
     /// stream is alive.
     pub(crate) fn heartbeats(mut self) -> Self {
         self.heartbeats = true;
+        self
+    }
+
+    #[doc(hidden)]
+    pub fn kept_alive(mut self) -> Self {
+        self.kept_alive = true;
         self
     }
 
@@ -554,8 +561,13 @@ impl<'c> Request<'c> {
             .client
             .policy
             .metered(response.bytes_stream(), &self.auth.usage);
+        let idle = if self.kept_alive {
+            self.client.stream_idle.min(super::stream::KEPT_ALIVE_IDLE)
+        } else {
+            self.client.stream_idle
+        };
         let options = LineOptions {
-            idle: self.client.stream_idle,
+            idle,
             heartbeats: self.heartbeats,
             ..LineOptions::default()
         };
@@ -693,6 +705,7 @@ impl LichessClient {
             cancel: self.policy.lifetime().clone(),
             max_bytes: None,
             heartbeats: false,
+            kept_alive: false,
         }
     }
 
@@ -877,5 +890,58 @@ mod tests {
         assert_eq!(began.elapsed(), super::super::stream::IDLE);
         let stalled = stalled.await.unwrap().unwrap_err();
         assert_eq!(stalled.kind, Some(ErrorKind::TimedOut));
+    }
+
+    struct FallsSilent;
+
+    impl kchess_core_base::net::Transport for FallsSilent {
+        fn execute(&self, request: reqwest::Request) -> kchess_core_base::net::Answer {
+            let opened = futures_util::stream::iter([Ok("\n".into())]);
+            let answered = kchess_core_base::net::answer(
+                request.url().clone(),
+                200,
+                &[],
+                opened.chain(futures_util::stream::pending()),
+            );
+            Box::pin(async move { answered })
+        }
+    }
+
+    async fn silent_for(kept_alive: bool) -> Duration {
+        let http = crate::net::Http::build(
+            http_client_builder(),
+            None,
+            None,
+            Some(Arc::new(FallsSilent) as Arc<dyn kchess_core_base::net::Transport>),
+        )
+        .unwrap();
+        let policy = Policy::new(
+            TestHost::quiet(),
+            Arc::new(Unmetered),
+            http,
+            CancellationToken::new(),
+        );
+        let client = LichessClient::with_base("http://lichess.test", policy);
+        let auth = client.anonymous(UsageKind::Other);
+        let mut request = client
+            .get("/api/stream/event", &auth)
+            .lane(Lane::Live)
+            .heartbeats();
+        if kept_alive {
+            request = request.kept_alive();
+        }
+        let began = tokio::time::Instant::now();
+        let stalled = request.lines(|| {}, |_| Ok(())).await.unwrap_err();
+        assert!(stalled.message.contains("stalled"), "{}", stalled.message);
+        began.elapsed()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_stream_lichess_keeps_alive_is_given_up_after_three_missed_keep_alives() {
+        assert_eq!(
+            silent_for(true).await,
+            super::super::stream::KEPT_ALIVE_IDLE
+        );
+        assert_eq!(silent_for(false).await, super::super::stream::IDLE);
     }
 }

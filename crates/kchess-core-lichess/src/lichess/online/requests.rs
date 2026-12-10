@@ -17,6 +17,7 @@ pub(crate) struct StreamRequest {
     pub(crate) query: Vec<(&'static str, String)>,
     pub(crate) auth: Auth,
     pub(crate) form: Option<Vec<(&'static str, String)>>,
+    pub(crate) kept_alive: bool,
 }
 
 impl StreamRequest {
@@ -27,6 +28,14 @@ impl StreamRequest {
             query: Vec::new(),
             auth: auth.clone(),
             form: None,
+            kept_alive: false,
+        }
+    }
+
+    pub(crate) fn kept_alive(self) -> StreamRequest {
+        StreamRequest {
+            kept_alive: true,
+            ..self
         }
     }
 }

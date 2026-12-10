@@ -386,6 +386,7 @@ async fn bad_networks_stalled_event_stream() {
     let ended = client
         .get("/api/stream/event", &auth)
         .lane(kchess_core_lichess::lichess::client::Lane::Live)
+        .kept_alive()
         .lines(|| {}, |_| Ok(()))
         .await;
     dropping.abort();

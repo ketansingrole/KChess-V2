@@ -222,6 +222,9 @@ impl OnlineSession {
         if let Some(form) = &request.form {
             built = built.form(form);
         }
+        if request.kept_alive {
+            built = built.kept_alive();
+        }
         built.lines(on_open, on_line).await
     }
 
@@ -524,7 +527,7 @@ impl OnlineSession {
     }
 
     fn events_request(auth: &Auth) -> StreamRequest {
-        StreamRequest::get("/api/stream/event", auth)
+        StreamRequest::get("/api/stream/event", auth).kept_alive()
     }
 
     /// The event stream of the account being played: challenges go to the inbox,

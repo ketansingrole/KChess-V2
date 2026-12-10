@@ -349,6 +349,7 @@ impl OnlineSession {
             query: Vec::new(),
             auth,
             form: Some(form),
+            kept_alive: false,
         };
         let emit_self = self.clone();
         let emit: Emitter = Arc::new(move |event| {

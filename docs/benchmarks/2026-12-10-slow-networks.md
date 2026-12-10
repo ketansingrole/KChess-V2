@@ -35,7 +35,7 @@ looks frozen.
 | 3G, 2 MB answer           | **failed** at 30 s                             | read in 44 s                                  |
 | Hotel: resets             | **13/120 failed**, 114 sent                    | 0/120 failed, 127 sent                        |
 | Hotel: roam               | 2/120 failed, p95 26 s, **frozen 30.5 s**      | 0/120 failed, p95 2.1 s, frozen 5.5 s         |
-| Stalled stream            | noticed after 41 s                             | unchanged (see below)                         |
+| Stalled stream            | noticed after 41 s                             | noticed after 18 s (follow-up, ADR 0156)      |
 
 ## What changed
 
@@ -56,12 +56,9 @@ looks frozen.
 
 ## Left as it is
 
-- **A dead live stream takes 41 s to notice** (the 45 s stall deadline). Lichess sends a
-  keep-alive on the event and board streams, and the simulation (`lichess_sim.rs`) sends one
-  every 6 s, but Lichess's actual interval could not be confirmed from here. Once it is, the
-  deadline of the streams that carry keep-alives (`.heartbeats()`) could be about three
-  intervals (around 20 s), which would halve the time a live game sits on a dead connection.
-  TV and watched games have no keep-alive and must keep the longer deadline.
+- **A dead live stream took 41 s to notice** (the 45 s stall deadline). Lichess's event and board
+  game streams send a keep-alive every 7 s, so these two now stall after 22 s (ADR 0156) and a
+  dead one is noticed after 18 s. The seek stream, TV and watched games keep 45 s.
 - reqwest's own socket settings already suit these networks: TCP keep-alive after 15 s idle,
   every 15 s, 3 probes; `TCP_USER_TIMEOUT` 30 s on Linux; idle pooled connections dropped after
   90 s.

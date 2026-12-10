@@ -17,6 +17,7 @@ use kchess_contracts::error::CoreError;
 pub(crate) const MAX_LINE_BYTES: usize = 2_000_000;
 /// The default idle deadline between chunks.
 pub const IDLE: Duration = Duration::from_secs(45);
+pub const KEPT_ALIVE_IDLE: Duration = Duration::from_secs(22);
 
 pub use kchess_core_base::retry::Backoff;
 
