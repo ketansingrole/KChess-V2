@@ -9,6 +9,9 @@ on engine help: it says what help it lends (`online:assistance` reports, the `as
 call), and it keeps help locked as it starts, until a check for a game in progress answers. When
 a check fails, nothing else in the core asks again.
 
+The core's automatic game reviews are held by the same lock. The flag the online state hook
+keeps (`Core::busy`) starts clear, so a core whose first call never checked for a live game (a
+command line's first call) once ran reviews while the account was playing on Lichess.
 The core holds that lock for every game an account may be playing, not only the one on the
 board. The Board API cannot play some real-time games (a bullet game on the website): they never
 open in KChess, yet once left help lent all game long. A check of Lichess's games can begin
@@ -22,6 +25,8 @@ locked (`Assistance::Unverified`), and treats the core's lock as the one that co
 phase. After a failed check it schedules its own retry, and the network's return or a page's
 Check again triggers one at once.
 
+The core's reviews ask `Core::engines_blocked`, which is blocked when either that flag or the
+online session's own check (`assistance_blocked`) says help is withheld.
 - Real-time games played elsewhere (`State::elsewhere`) lock help as a game on the board does,
   until they finish. Each carries the change (`State::elsewhere_changes`) that added it, counted
   by what the game streams tell (`State::started_elsewhere`, `State::finished_elsewhere`) and by
@@ -52,6 +57,7 @@ check must keep a failed check retried by the app, or help stays locked for good
 ## Where
 - `crates/kchess-page-online/src/state/mod.rs`: `OnlineState::assistance`, `resume_quietly`, `init`
 - `crates/kchess-page-online/src/state/assistance.rs`: `OnlineState::pause`, `OnlineState::schedule_recheck`, `check_again`
+- `crates/kchess-core/src/core.rs`: `Core::review_bridge`, `Core::engines_blocked`
 - `crates/kchess-core-lichess/src/lichess/online/state.rs`: `State::elsewhere`, `State::elsewhere_changes`, `State::finished`, `State::found_elsewhere`, `State::accounts_unchecked`, `State::watch_established`, `State::watch_refused`, `State::arenas`, `reports_live_game`, `StateHook`
 - `crates/kchess-core-lichess/src/lichess/online/session/watchers.rs`: `State::others_watched`
 - `crates/kchess-core-lichess/src/lichess/online/session/arenas.rs`: `OnlineSession::set_arenas`
