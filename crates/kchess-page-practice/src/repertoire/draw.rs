@@ -397,9 +397,11 @@ pub(super) fn color_pills(
             move |index, _, cx| {
                 crate::prefs::set(
                     cx,
-                    ViewPreference::RepertoireColor(Some(
-                        if index == 1 { "black" } else { "white" }.to_string(),
-                    )),
+                    ViewPreference::RepertoireColor(Some(if index == 1 {
+                        Color::Black.into()
+                    } else {
+                        Color::White.into()
+                    })),
                 );
                 page.update(cx, |page, cx| page.rebuild(cx)).ok();
             }

@@ -1,5 +1,6 @@
 //! The app's menus and their shortcuts: macOS's menu bar, and the top bar's menu button elsewhere.
 
+use crate::pages::PageExt as _;
 use gpui_kit::component::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
 use gpui_kit::*;
 
@@ -564,6 +565,7 @@ fn go_menu(state: &MenuState) -> Menu {
 #[cfg(test)]
 mod tests {
     use super::{MenuState, menus};
+    use crate::pages::PageExt as _;
     use gpui_kit::{Menu, MenuItem};
 
     fn item<'a>(menus: &'a [Menu], menu: &str, name: &str) -> Option<&'a MenuItem> {

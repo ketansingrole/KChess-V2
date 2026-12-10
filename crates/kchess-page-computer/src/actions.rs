@@ -7,7 +7,7 @@ use super::*;
 impl ComputerPage {
     /// Show the game's level in the picker (a resumed game, or one started from the options).
     pub(crate) fn select_level(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let row = self.levels.iter().position(|id| id == self.game.level());
+        let row = self.levels.iter().position(|id| *id == self.game.level());
         self.level.update(cx, |state, cx| {
             state.set_selected_index(row.map(IndexPath::new), window, cx)
         });
@@ -19,7 +19,7 @@ impl ComputerPage {
             setup: self.game.setup().clone(),
             clock: self.game.clock(),
             color: self.user_color(),
-            level: self.game.level().to_string(),
+            level: self.game.level(),
             opponent: self.game.opponent(),
         };
         let page = cx.entity().downgrade();
@@ -56,7 +56,7 @@ impl ComputerPage {
                     setup,
                     clock: this.game.clock(),
                     color,
-                    level: this.game.level().to_string(),
+                    level: this.game.level(),
                     opponent: Opponent::Engine,
                 };
                 this.start_chosen(chosen, window, cx);
@@ -66,12 +66,11 @@ impl ComputerPage {
         );
     }
 
-    /// Play Stockfish at `level` as `color` (`white`, `black` or `random`) from the start, with the
-    /// clock chosen last.
+    /// Play Stockfish at `level` as `color` from the start, with the clock chosen last.
     pub(crate) fn play_level(
         &mut self,
-        level: &str,
-        color: &str,
+        level: EngineLevel,
+        color: ColorChoice,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -79,7 +78,6 @@ impl ComputerPage {
             Ok(color) => color,
             Err(cause) => return self.log_warn(&cause),
         };
-        let level = level.to_string();
         SessionSaver::when_read(
             self,
             move |this, window, cx| {
@@ -108,7 +106,7 @@ impl ComputerPage {
     }
 
     fn begin(&mut self, chosen: Chosen, window: &mut Window, cx: &mut Context<Self>) {
-        self.game.set_level(&chosen.level);
+        self.game.set_level(chosen.level);
         self.game.set_opponent(chosen.opponent);
         self.out_of_games = None;
         self.game.set_color(chosen.color);

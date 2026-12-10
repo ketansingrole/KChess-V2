@@ -14,7 +14,7 @@ by hand, and the copies had drifted (some skipped `help::init`).
 
 ## Decision
 - A page's name, short name, icon, sidebar group and search words are constants in
-  `kchess-ui-nav` (`Page::info`, `Page::ALL`); a `PageView` names only its `PAGE`. Asking about a
+  `kchess-ui-nav` (`PageExt::info`, read from `PAGE_INFO`); a `PageView` names only its `PAGE`. Asking about a
   page needs nothing registered and cannot panic.
 - What a page does is still registered by the app, as a GPUI global on each `App`
   (`page::set_registry(registry, cx)`), not a process-wide static: no test can lean on one that
@@ -23,11 +23,13 @@ by hand, and the copies had drifted (some skipped `help::init`).
   and notices. Only what follows the machine's own settings (motion, contrast) is the app's alone.
 
 ## Consequences
-A new page adds its `Page` variant and its `PageInfo` in `kchess-ui-nav/src/page.rs`, away from its
-view; the build fails if `Page::ALL` or the app's registry is out of order. A new start-up step
+A new page adds its `Page` variant in `kchess-contracts` (where view preferences keep it) and its
+`PageInfo` in `kchess-ui-nav/src/page.rs`, away from its view; the build fails if `PAGE_INFO` or
+the app's registry is out of order. A new start-up step
 goes in `startup::init` once and reaches the app and its tests together.
 
 ## Where
-- `crates/kchess-ui-nav/src/page.rs`: `Page::ALL`, `Page::info`, `Registry`, `set_registry`
+- `crates/kchess-contracts/src/types/view_preferences.rs`: `Page`, `Page::ALL`
+- `crates/kchess-ui-nav/src/page.rs`: `PAGE_INFO`, `PageExt`, `Registry`, `set_registry`
 - `apps/gpui/src/startup.rs`: `init`
 - `apps/gpui/src/pages/mod.rs`: `register_pages`

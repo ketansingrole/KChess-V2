@@ -147,9 +147,9 @@ fn continue_line(session: &ComputerSession) -> Option<Unfinished> {
         },
         |reached| (reached.turn(), reached.fullmoves().get() as usize),
     );
-    let level = crate::game::engine_level(game.level());
-    let name = level.map_or("", |level| level.label.as_str());
-    let strength = level.map(|level| match level.elo {
+    let level = kchess_domain::training::engine_levels::info(game.level());
+    let name = level.label.as_str();
+    let strength = Some(match level.elo {
         Some(elo) => format!("~{}", kchess_domain::js::number_to_string(elo)),
         None => "Full strength".to_string(),
     });

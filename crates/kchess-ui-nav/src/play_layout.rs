@@ -206,7 +206,7 @@ impl Measured {
 
 /// The rows of the tabs of a page drawn above its body (Practice, Puzzles), in the page's width
 /// inside its side padding.
-fn tab_rows<T: PageTab>(window: &Window) -> widgets::PillRows {
+fn tab_rows<T: PageTab<V>, V>(window: &Window) -> widgets::PillRows {
     let page = page_area(window).map_or(window.viewport_size().width, |area| area.width);
     widgets::PillRows::new(&T::pills(), page - side_padding(window) * 2., window)
 }
@@ -215,17 +215,17 @@ fn tab_rows<T: PageTab>(window: &Window) -> widgets::PillRows {
 /// tabs' rows. Known as the page draws, so the board under it is sized for the room it has in
 /// its first frame: sized from the whole page, or from the tabs' rows at another width, a board
 /// as tall as the room under them moved once they had been laid out.
-pub fn tab_bar_height<T: PageTab>(window: &Window) -> Pixels {
-    PAGE_TOP + tab_rows::<T>(window).height()
+pub fn tab_bar_height<T: PageTab<V>, V>(window: &Window) -> Pixels {
+    PAGE_TOP + tab_rows::<T, V>(window).height()
 }
 
 /// A page's tabs above its body, `tab_bar_height` tall: choosing one keeps it and redraws the
 /// page.
-pub fn tab_bar<T: PageTab>(
+pub fn tab_bar<T: PageTab<V>, V: 'static>(
     id: &'static str,
     window: &Window,
     cx: &App,
-) -> impl IntoElement + use<T> {
+) -> impl IntoElement + use<T, V> {
     let palette = cx.global::<kchess_ui::theme::Palette>();
     div()
         .flex_none()
@@ -234,7 +234,7 @@ pub fn tab_bar<T: PageTab>(
         .child(widgets::pill_bar(
             id,
             T::pills(),
-            &tab_rows::<T>(window),
+            &tab_rows::<T, V>(window),
             T::stored(cx).index(),
             |index, window, cx| {
                 T::ALL[index].store(cx);

@@ -393,9 +393,14 @@ async fn install(
     let pending_version = dir.join(format!("{VERSION_FILE}.pending"));
     let version_text = format!("{}\n", release.tag);
     let prepared = async {
-        tokio::fs::copy(&source, &pending).await.map_err(|cause| {
-            CoreError::caused_by("Could not stage the Stockfish executable.", cause)
-        })?;
+        let (from, to) = (source.clone(), pending.clone());
+        tokio::task::spawn_blocking(move || kchess_host::executables::copy_executable(&from, &to))
+            .await
+            .map_err(std::io::Error::other)
+            .and_then(|copied| copied)
+            .map_err(|cause| {
+                CoreError::caused_by("Could not stage the Stockfish executable.", cause)
+            })?;
         set_executable(&pending)?;
         // Verify UCI before replacing the working engine; this catches wrong architecture and
         // broken downloads.

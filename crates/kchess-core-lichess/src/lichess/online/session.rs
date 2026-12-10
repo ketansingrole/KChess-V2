@@ -17,6 +17,7 @@ use crate::lichess::stream::Backoff;
 use crate::time::now_ms;
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 use kchess_contracts::types::UsageKind;
+use kchess_core_base::retry::Retry;
 
 use super::requests::{Emitter, Listen, Quiet, StreamRequest};
 use super::state::{
@@ -25,23 +26,16 @@ use super::state::{
     lock,
 };
 
-/// A request whose answer was lost or failed for now (no connection, Lichess unavailable or
-/// busy) is sent again after these waits, until `RETRY_FOR` has passed; one Lichess answered for
-/// good (not found, refused, no login) is not.
-pub const RETRY: Backoff = Backoff {
-    first: std::time::Duration::from_secs(1),
-    most: std::time::Duration::from_secs(60),
+/// A request that failed for now (`is_transient`: no connection, Lichess unavailable or busy) is
+/// sent again after these waits, for ten minutes; one Lichess answered for good (not found,
+/// refused, no login) is not.
+pub const RETRY: Retry = Retry {
+    backoff: Backoff {
+        first: std::time::Duration::from_secs(1),
+        most: std::time::Duration::from_secs(60),
+    },
+    budget: std::time::Duration::from_secs(10 * 60),
 };
-pub const RETRY_FOR: std::time::Duration = std::time::Duration::from_secs(10 * 60);
-
-/// Whether a failed request is worth sending again (`RETRY`).
-pub fn worth_retrying(cause: &CoreError) -> bool {
-    !cause.aborted
-        && !matches!(
-            cause.kind,
-            Some(ErrorKind::NotFound | ErrorKind::Refused | ErrorKind::Login)
-        )
-}
 
 mod arenas;
 mod lobby;

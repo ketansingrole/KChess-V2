@@ -15,7 +15,7 @@ use serde::de::IgnoredAny;
 use super::accounts::{Lichess, Reply, path_segment};
 use super::client::{Auth, Lane};
 use super::decode::{List, Loose, Millis, Text, each};
-use super::settle::{outcome_unknown, settle};
+use super::settle::settle;
 use super::tournaments::{team_arenas, team_swiss};
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{
@@ -406,7 +406,7 @@ pub async fn answer_team_request(
                 .await;
             match sent {
                 Ok(_) => Ok(true),
-                Err(cause) if outcome_unknown(&cause) => {
+                Err(cause) if cause.may_have_been_done() => {
                     let unsure = "Lichess may have answered this request. Check the requests \
                                   before answering again.";
                     settle(cause, unsure, || async {
@@ -463,7 +463,7 @@ pub async fn message_team(
                 .await;
             match sent {
                 Ok(_) => Ok(true),
-                Err(cause) if outcome_unknown(&cause) => {
+                Err(cause) if cause.may_have_been_done() => {
                     // As Lichess keeps it: its line ends `\n`.
                     let kept = text.replace("\r\n", "\n").replace('\r', "\n");
                     let unsure = "Lichess may have sent this message. Check the team's messages \

@@ -8,6 +8,15 @@ union!(#[doc = "Whether watching Lichess TV or a specific game."] WatchSource { 
 
 union!(#[doc = "Time section of a broadcast list."] BroadcastSection { Active = "active", Upcoming = "upcoming", Past = "past" });
 
+union!(PictureFormat { Png = "png", Jpeg = "jpeg", Gif = "gif", Webp = "webp" });
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LichessPicture {
+    pub format: PictureFormat,
+    pub base64: String,
+}
+
 /// Connection health of the TV/game feed, scoped to its watch session.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]

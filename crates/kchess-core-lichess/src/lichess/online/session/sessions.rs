@@ -638,22 +638,21 @@ impl OnlineSession {
                 this.inner.challenges.listing_ended(&account);
                 crate::tasks::lock(&this.inner.listing_challenges).remove(&account);
             });
-            let (mut failures, mut waited) = (0, std::time::Duration::ZERO);
-            while let Err(cause) = this.sync_challenges(&account, &auth).await {
-                if !super::worth_retrying(&cause)
-                    || waited >= super::RETRY_FOR
-                    || !this.has_event_stream(&account)
-                {
-                    break;
-                }
-                let wait = super::RETRY.after(failures);
-                tokio::time::sleep(wait).await;
-                (failures, waited) = (failures + 1, waited + wait);
-                // The listing asked again tells what Lichess holds from now: what the stream
-                // said before it is older (a challenge the stream replayed as open, then
-                // withdrawn with its answer lost, stayed in the inbox for good).
-                this.inner.challenges.listing_started(&account);
-            }
+            let mut listed_before = false;
+            let _ = super::RETRY
+                .run(
+                    |cause: &CoreError| cause.is_transient() && this.has_event_stream(&account),
+                    || {
+                        // A listing asked again tells what Lichess holds from now: what the
+                        // stream said before it is older (a challenge it replayed as open, then
+                        // withdrawn with its answer lost, stayed in the inbox for good).
+                        if std::mem::replace(&mut listed_before, true) {
+                            this.inner.challenges.listing_started(&account);
+                        }
+                        this.sync_challenges(&account, &auth)
+                    },
+                )
+                .await;
         });
     }
 

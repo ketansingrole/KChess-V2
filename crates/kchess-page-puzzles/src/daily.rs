@@ -79,7 +79,7 @@ impl DailyPuzzle {
             _subscriptions: vec![cx.observe(&board, |_, _, cx| cx.notify())],
             board,
             themes,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
             rollover: None,
         };
         daily.load(false, cx);

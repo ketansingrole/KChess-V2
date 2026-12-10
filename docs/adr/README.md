@@ -162,4 +162,5 @@ the old one's status `Superseded by NNNN`.
 | [0152](0152-rust-caches.md) | A job restores its Rust cache itself through the repository's action, keyed by the build, and only main saves one |
 | [0153](0153-workflow-files-checked.md) | Every workflow and repository action is checked by xtask's tests before it reaches GitHub |
 | [0154](0154-xtask-program-cache.md) | CI's `changes` job and the release tag's jobs run xtask's program from a cache keyed by every source it is built from |
+| [0155](0155-executables-written-and-started-under-one-lock.md) | An executable is written and a child process started under one lock |
 | [0200](0200-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |

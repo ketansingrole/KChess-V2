@@ -2666,6 +2666,16 @@
     "answer": []
   },
   {
+    "method": "lichessPicture",
+    "args": [
+      "https://image.lichess.org/display?fmt=png&h=400&op=thumbnail&path=cover.png&w=800"
+    ],
+    "answer": {
+      "format": "png",
+      "base64": "iVBORw0KGgo="
+    }
+  },
+  {
     "method": "lichessServer",
     "args": [],
     "answer": {
@@ -2973,6 +2983,13 @@
         "finished": false
       }
     ]
+  },
+  {
+    "method": "network",
+    "args": [],
+    "answer": {
+      "online": true
+    }
   },
   {
     "method": "notifications",

@@ -262,14 +262,15 @@ const ONE_NAME_PER_ACTION: [(&str, &str); 8] = [
     ("Retry", "Try again"),
 ];
 
-fn settings_section_labels(sections_rs: &str) -> Vec<String> {
-    sections_rs
+fn settings_section_labels(view_preferences_rs: &str) -> Vec<String> {
+    view_preferences_rs
         .lines()
+        .skip_while(|line| !line.starts_with("union!(SettingsSection {"))
+        .skip(1)
+        .take_while(|line| !line.starts_with("});"))
         .filter_map(|line| {
-            let (_, after) = line.trim().split_once("=> (\"")?;
-            line.trim()
-                .starts_with("Section::")
-                .then(|| after.split('"').next().unwrap_or_default().to_string())
+            let (_, label) = line.split_once("= \"")?;
+            Some(label.split('"').next().unwrap_or_default().to_string())
         })
         .collect()
 }
@@ -371,8 +372,8 @@ fn inconsistent_wording(files: &[(String, String)], sections: &[String]) -> Vec<
     found
 }
 
-fn sections_rs() -> String {
-    std::fs::read_to_string(root().join("crates/kchess-ui-nav/src/sections.rs"))
+fn settings_sections_rs() -> String {
+    std::fs::read_to_string(root().join("crates/kchess-contracts/src/types/view_preferences.rs"))
         .expect("Settings' sections")
 }
 
@@ -382,13 +383,13 @@ fn the_app_writes_one_way() {
     for dir in APP_SOURCES.iter().chain(&PLAYER_TEXT_BEYOND_THE_APP) {
         sources_under(&root(), dir, &mut files).expect("the sources");
     }
-    let found = inconsistent_wording(&files, &settings_section_labels(&sections_rs()));
+    let found = inconsistent_wording(&files, &settings_section_labels(&settings_sections_rs()));
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
 #[test]
 fn settings_sections_are_read_from_their_labels() {
-    let labels = settings_section_labels(&sections_rs());
+    let labels = settings_section_labels(&settings_sections_rs());
     assert!(labels.contains(&"Chess engine".to_string()), "{labels:?}");
     assert!(labels.contains(&"Accounts".to_string()), "{labels:?}");
 }

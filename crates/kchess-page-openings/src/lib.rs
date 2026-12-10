@@ -53,14 +53,15 @@ const BROWSER_MAX: Pixels = px(1100.);
 const CARD_MIN: Pixels = px(150.);
 const CARD_GAP: Pixels = kchess_ui::space::CARD_GAP;
 
-const GROUPS: [(&str, &str, &[&str]); 4] = [
-    ("e4", "1.e4", &["e2e4"]),
-    ("d4", "1.d4", &["d2d4"]),
-    ("flank", "1.c4 / 1.Nf3", &["c2c4", "g1f3"]),
-    ("other", "Other", &[]),
+const GROUPS: [(OpeningsGroup, &str, &[&str]); 4] = [
+    (OpeningsGroup::E4, "1.e4", &["e2e4"]),
+    (OpeningsGroup::D4, "1.d4", &["d2d4"]),
+    (OpeningsGroup::Flank, "1.c4 / 1.Nf3", &["c2c4", "g1f3"]),
+    (OpeningsGroup::Other, "Other", &[]),
 ];
 
 pub(crate) use kchess_contracts::types::OpeningChoice;
+use kchess_contracts::types::OpeningsGroup;
 
 mod catalog;
 mod draw;

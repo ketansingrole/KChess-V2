@@ -185,12 +185,9 @@ impl ComputerPage {
 
     /// The engine's search for the computer's move.
     fn engine_search(&mut self, request: SearchRequest, cx: &mut Context<Self>) {
-        let Some(level) = EngineLevel::from_key(&request.level) else {
-            return self.log_warn("Invalid engine level.");
-        };
         let search = cx.global::<AppCore>().request(calls::BestMove {
             moves: Moves(request.moves.clone()),
-            level,
+            level: request.level,
             options: Some((&request.options).into()),
         });
         cx.notify();

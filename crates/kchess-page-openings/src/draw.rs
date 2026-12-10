@@ -346,8 +346,7 @@ impl OpeningsPage {
     ) -> Div {
         let group = crate::prefs::get(cx)
             .openings_group
-            .clone()
-            .unwrap_or_else(|| "e4".into());
+            .unwrap_or(OpeningsGroup::E4);
         let families: Vec<AnyElement> = catalog
             .tree
             .iter()
@@ -370,13 +369,10 @@ impl OpeningsPage {
                         .collect(),
                     GROUPS
                         .iter()
-                        .position(|(key, _, _)| *key == group)
+                        .position(|(shown, _, _)| *shown == group)
                         .unwrap_or(0),
                     |index, window, cx| {
-                        crate::prefs::set(
-                            cx,
-                            ViewPreference::OpeningsGroup(Some(GROUPS[index].0.into())),
-                        );
+                        crate::prefs::set(cx, ViewPreference::OpeningsGroup(Some(GROUPS[index].0)));
                         window.refresh();
                     },
                     palette,

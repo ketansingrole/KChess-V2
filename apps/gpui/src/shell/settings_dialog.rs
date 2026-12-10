@@ -11,6 +11,7 @@ use kchess_ui_nav::size_class::SizeClass;
 
 use super::{NavBlock, TOPBAR_HEIGHT, Workspace, nav_item, page_style};
 use crate::assets::icon;
+use crate::pages::settings::SectionExt as _;
 use crate::pages::settings::{Section, SectionGroup, SettingsPage};
 use crate::theme::Palette;
 use crate::theme::font::TextRole as _;

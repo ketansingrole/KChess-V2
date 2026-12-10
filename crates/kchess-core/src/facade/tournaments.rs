@@ -16,12 +16,12 @@ use kchess_contracts::types::{
 use crate::core::Core;
 use crate::host::Level;
 use crate::lichess::online::OnlineSession;
-use crate::lichess::online::session::{RETRY, RETRY_FOR, worth_retrying};
+use crate::lichess::online::session::RETRY;
 use crate::lichess::tournaments;
 use crate::store::Database;
 use crate::store::library;
 use crate::time::now_ms;
-use kchess_contracts::error::Result;
+use kchess_contracts::error::{CoreError, Result};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -103,16 +103,13 @@ impl Core {
         let (database, memberships) = (Arc::clone(&self.database), Arc::clone(&self.memberships));
         let (online, host) = (self.services.online().clone(), Arc::clone(&self.host));
         crate::tasks::spawn(async move {
-            let (mut failures, mut waited) = (0, std::time::Duration::ZERO);
-            let detail = loop {
-                let wait = RETRY.after(failures);
-                tokio::time::sleep(wait).await;
-                (failures, waited) = (failures + 1, waited + wait);
-                match tournaments::tournament(&lichess, system, &id, &account, 1).await {
-                    Ok(detail) => break detail,
-                    Err(cause) if worth_retrying(&cause) && waited < RETRY_FOR => {}
-                    Err(_) => return,
-                }
+            let read = RETRY
+                .run_after_a_failure(CoreError::is_transient, || {
+                    tournaments::tournament(&lichess, system, &id, &account, 1)
+                })
+                .await;
+            let Ok(detail) = read else {
+                return;
             };
             let Some(until) = detail.summary.finishes_at else {
                 return;
@@ -339,7 +336,7 @@ impl TournamentsApi for Core {
                         cause.message
                     ),
                 );
-                worth_retrying(&cause)
+                cause.is_transient()
             }
         };
         if !current() {

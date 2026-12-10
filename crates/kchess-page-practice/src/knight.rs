@@ -188,7 +188,7 @@ impl KnightPaths {
             notice: None,
             level_select,
             board,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
             advance: None,
             square_box,
             voice: Control::new(false, cx),

@@ -174,7 +174,7 @@ impl Mistakes {
             show_all: false,
             now: kchess_games::now_ms() as f64,
             puzzle,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
             _clock: clock,
             _subscriptions: subscriptions,
         };

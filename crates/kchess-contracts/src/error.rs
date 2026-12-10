@@ -168,6 +168,25 @@ impl CoreError {
     }
 }
 
+impl CoreError {
+    pub fn is_transient(&self) -> bool {
+        !self.aborted
+            && matches!(
+                self.kind,
+                Some(
+                    ErrorKind::Offline
+                        | ErrorKind::TimedOut
+                        | ErrorKind::Unavailable
+                        | ErrorKind::RateLimited
+                )
+            )
+    }
+
+    pub fn may_have_been_done(&self) -> bool {
+        self.is_transient() && self.kind != Some(ErrorKind::RateLimited)
+    }
+}
+
 /// `{}` is what a person is told, the message alone; `{:#}` is what a log line says, the message
 /// with the cause behind it: `"{message} ({detail})"`.
 impl fmt::Display for CoreError {
@@ -269,6 +288,31 @@ mod tests {
             std::io::ErrorKind::StorageFull,
             "no space left",
         ))
+    }
+
+    #[test]
+    fn only_a_failure_for_now_is_transient_and_only_an_unanswered_one_may_have_been_done() {
+        let transient = [
+            ErrorKind::Offline,
+            ErrorKind::TimedOut,
+            ErrorKind::Unavailable,
+            ErrorKind::RateLimited,
+        ];
+        for kind in ErrorKind::ALL.iter().copied() {
+            let failed = CoreError::new("failed").with_kind(kind);
+            assert_eq!(failed.is_transient(), transient.contains(&kind), "{kind:?}");
+            assert_eq!(
+                failed.may_have_been_done(),
+                transient.contains(&kind) && kind != ErrorKind::RateLimited,
+                "{kind:?}"
+            );
+            let cancelled = CoreError::aborted("cancelled").with_kind(kind);
+            assert!(!cancelled.is_transient(), "{kind:?}");
+            assert!(!cancelled.may_have_been_done(), "{kind:?}");
+        }
+        let unkinded = CoreError::new("Lichess sent an unreadable response.");
+        assert!(!unkinded.is_transient());
+        assert!(!unkinded.may_have_been_done());
     }
 
     #[test]
