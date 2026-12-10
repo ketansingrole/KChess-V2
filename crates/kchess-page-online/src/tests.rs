@@ -27,9 +27,7 @@ const GAME: &str = "Game1234";
 
 fn data(accounts: &[&str]) -> AppData {
     AppData {
-        settings: kchess_contracts::defaults::default_settings()
-            .expect("the default settings")
-            .core,
+        settings: kchess_contracts::defaults::default_settings().core,
         accounts: accounts
             .iter()
             .map(|username| Account {

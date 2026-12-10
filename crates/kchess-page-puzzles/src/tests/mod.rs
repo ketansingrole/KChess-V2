@@ -80,9 +80,7 @@ pub(super) fn drawn(puzzle: Puzzle) -> Reply<PuzzleDraw> {
 /// The profile's data with `accounts` connected.
 pub(super) fn data(accounts: &[&str]) -> AppData {
     AppData {
-        settings: kchess_contracts::defaults::default_settings()
-            .expect("the default settings")
-            .core,
+        settings: kchess_contracts::defaults::default_settings().core,
         accounts: accounts
             .iter()
             .map(|username| Account {

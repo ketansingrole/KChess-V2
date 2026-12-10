@@ -65,17 +65,7 @@ const OTHERS: [(SettingKey, &str, Section); 15] = [
 const KEPT: [SettingKey; 1] = [SettingKey::EnginePath];
 
 /// The settings a new profile starts with.
-static DEFAULTS: LazyLock<Option<Settings>> = LazyLock::new(|| {
-    kchess_contracts::defaults::default_settings()
-        .map_err(|cause| {
-            crate::log::write(
-                kchess_contracts::Level::Warn,
-                "settings",
-                &format!("The default settings could not be read: {cause}"),
-            )
-        })
-        .ok()
-});
+static DEFAULTS: LazyLock<Settings> = LazyLock::new(kchess_contracts::defaults::default_settings);
 
 /// The stored setting each of `TOGGLES` turns on and off, in their order.
 static TOGGLE_KEYS: LazyLock<Vec<Option<SettingKey>>> =
@@ -83,7 +73,7 @@ static TOGGLE_KEYS: LazyLock<Vec<Option<SettingKey>>> =
 
 /// The stored setting `toggle` turns on and off.
 fn flipped_key(toggle: &Toggle) -> Option<SettingKey> {
-    let defaults = DEFAULTS.as_ref()?;
+    let defaults = &*DEFAULTS;
     let mut flipped = defaults.clone();
     (toggle.set)(&mut flipped, !(toggle.on)(defaults));
     match crate::settings::changes(defaults, &flipped).as_slice() {
@@ -181,17 +171,14 @@ impl Shown {
         if KEPT.contains(&key) || is_default(key, &self.0) {
             return None;
         }
-        let default = describe(DEFAULTS.as_ref()?);
+        let default = describe(&DEFAULTS);
         Some(
             crate::widgets::setting_reset_button(
                 SharedString::from(format!("reset-{}", key.stored_name())),
                 format!("Reset to default: {default}").into(),
                 format!("Reset {title} to default: {default}").into(),
                 move |_, _, cx| {
-                    let Some(defaults) = DEFAULTS.as_ref() else {
-                        return;
-                    };
-                    let (defaults, keys) = (defaults.clone(), [key]);
+                    let (defaults, keys) = (DEFAULTS.clone(), [key]);
                     crate::settings::change(cx, move |settings| {
                         *settings = crate::settings::reset(settings, &defaults, &keys);
                     });
@@ -204,9 +191,7 @@ impl Shown {
 
 /// Whether `settings` holds `key` as a new profile has it.
 pub fn is_default(key: SettingKey, settings: &Settings) -> bool {
-    DEFAULTS
-        .as_ref()
-        .is_some_and(|defaults| key.same(settings, defaults))
+    key.same(settings, &DEFAULTS)
 }
 
 /// Restore defaults for `section` (Settings' header), while any of its settings differs from a
@@ -216,7 +201,7 @@ pub fn restore(section: Section, settings: &Settings) -> Option<impl IntoElement
     if keys.iter().all(|key| is_default(*key, settings)) {
         return None;
     }
-    let defaults = DEFAULTS.clone()?;
+    let defaults = DEFAULTS.clone();
     Some(
         Button::new("restore-defaults")
             .ghost()

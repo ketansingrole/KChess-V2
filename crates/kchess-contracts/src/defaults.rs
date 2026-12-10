@@ -12,9 +12,9 @@ const DEFAULT_CORRESPONDENCE_POLL_MINUTES: f64 = 5.0;
 const DEFAULT_SOUND_VOLUME: f64 = 0.7;
 
 /// The default preferences. The engine levels are the domain's data (`training` data).
-pub fn default_settings() -> Result<Settings, String> {
+pub fn default_settings() -> Settings {
     let engine_levels = engine_levels::default_levels().to_vec();
-    Ok(Settings {
+    Settings {
         core: CoreSettings {
             engine_path: String::new(),
             voice_history: true,
@@ -73,5 +73,5 @@ pub fn default_settings() -> Result<Settings, String> {
             reduce_motion: false,
             confirm_every_move: false,
         },
-    })
+    }
 }

@@ -314,7 +314,7 @@ crates/kchess-core-store/src/store/chesscom.rs 15
 crates/kchess-core-store/src/store/decode.rs 5
 crates/kchess-core-store/src/store/documents.rs 15
 crates/kchess-core-store/src/store/engine_provider.rs 4
-crates/kchess-core-store/src/store/games.rs 76
+crates/kchess-core-store/src/store/games.rs 74
 crates/kchess-core-store/src/store/import.rs 119
 crates/kchess-core-store/src/store/insights.rs 112
 crates/kchess-core-store/src/store/json_codec.rs 8
@@ -821,7 +821,7 @@ crates/kchess-ui-app/src/reviews.rs 24
 crates/kchess-ui-app/src/runs.rs 24
 crates/kchess-ui-app/src/scripted.rs 41
 crates/kchess-ui-app/src/setting_notice.rs 10
-crates/kchess-ui-app/src/settings.rs 80
+crates/kchess-ui-app/src/settings.rs 79
 crates/kchess-ui-app/src/slow_calls.rs 13
 crates/kchess-ui-app/src/studies.rs 67
 crates/kchess-ui-app/src/tests.rs 25
