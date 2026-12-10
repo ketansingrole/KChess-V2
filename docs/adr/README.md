@@ -194,3 +194,10 @@ the old one's status `Superseded by NNNN`.
 | [0243](0243-online-recovery-check.md) | A check for games in progress takes the board only for a real-time Board API game, and every other real-time game locks engine help |
 | [0244](0244-online-session-end.md) | Ending an online session is one step under the state lock, and withdraws its own challenge by id |
 | [0245](0245-board-page-tests-scripted-or-real-core.md) | Board and page tests run over a scripted core on GPUI's clock, or a real core waited for in real time |
+| [0246](0246-online-core-engine-help-lock.md) | The core locks engine help while a Lichess game is on the board, played elsewhere or about to open, and reports each change at once |
+| [0247](0247-analysis-newest-request-wins.md) | An analysis ends with one final update, the newest request wins, and a late start or stop changes nothing |
+| [0248](0248-analysis-lichess-registered-engine.md) | Analysis by an engine registered on Lichess reads as this computer's engine's lines |
+| [0249](0249-computer-search-warm-engine.md) | Computer moves come from one warm engine, every search sets all its options, and a search takes its place in line when it is called |
+| [0250](0250-player-search-pointer-and-layout.md) | A player search's list is drawn deferred and picks on mouse down, and a name link stops its click |
+| [0251](0251-view-preferences-read-one-by-one.md) | Each view preference is declared once and read on its own, so one unreadable value never loses the others |
+| [0252](0252-library-documents-read-as-written.md) | Library documents are read as the earlier release wrote them, and written back in the form they were read |

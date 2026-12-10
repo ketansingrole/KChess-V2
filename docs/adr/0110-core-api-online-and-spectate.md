@@ -40,6 +40,25 @@ players the spectators' chat only once their game is over.
   round or `round_id` alone, announced on `broadcast:round-started`; a round already under way is
   not announced. `updateBroadcast` replaces the whole tournament; `pushBroadcastRound` is for a
   round with no source of its own; `resetBroadcastRound` removes every game of the round.
+- Moves are serialised across every window (`MoveInFlight`): while one is unanswered, another is
+  refused, never queued, so it cannot land on a later position nobody chose it for. A move or an
+  action is sent once on the interactive lane; an ambiguous answer is an error, never a retry.
+- A correspondence reply's turn (`turn_at`) is read in two steps: `/api/account/playing` gives
+  whether it is the account's move and the placement, then the game's board stream opens with
+  the game in full, whose move count tells a later turn at the same position apart. That stream
+  never ends, so the read stops at its first record. A game that moved on, even back to the same
+  position, refuses the reply.
+- `chat` keeps the players' room's last 200 lines (a user cut to 40 UTF-16 units, a line to 400),
+  then, once the game is over, the spectators'. Lichess shows a player the spectators' room only
+  then (`Round.getWatcherChat`) and streams it only to a bot, since during the game spectators
+  could tell the player what to play. The board reads the chat whenever the game's stream starts,
+  as Lichess never sends again what the stream missed, and once the game ends; nothing else asks
+  again, so each room is read again (`read_again`) while Lichess does not answer. Both rooms are
+  read at once. The spectators' room is a courtesy: when it cannot be read, the failure is
+  logged, the players' lines come alone, and the board keeps the spectators' lines it shows.
+- The chat of the game that last ended on the board stays open after it is over (`chat_login`).
+- "+15 seconds" sends `ADDED_SECONDS` (15) to `/api/round/{id}/add-time/{seconds}`, the time
+  Lichess's own button gives.
 
 ## Consequences
 A retry added to a move, a correspondence reply or a chat line must first learn whether the
@@ -51,4 +70,5 @@ watch.
 - `crates/kchess-core/src/facade/online.rs`
 - `crates/kchess-core/src/facade/spectate.rs`
 - `crates/kchess-core-lichess/src/lichess/online/session/play.rs`
+- `crates/kchess-core-lichess/src/lichess/online/session/play.rs`: `MoveInFlight`, `OnlineSession::move_uci`, `OnlineSession::turn_at`, `OnlineSession::chat`, `OnlineSession::chat_login`, `OnlineSession::send_chat`, `ADDED_SECONDS`
 - `crates/kchess-domain/src/online_game.rs`: `move_uci`, `settle_move`, `an_unconfirmed_move_fails_and_is_not_retried`
