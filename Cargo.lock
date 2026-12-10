@@ -4973,6 +4973,7 @@ dependencies = [
  "kchess-domain",
  "kchess-hack",
  "kchess-testkit",
+ "kchess-upstream",
  "rusqlite",
  "serde",
  "serde_json",
