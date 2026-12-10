@@ -142,7 +142,7 @@ fn alt_and_a_menus_letter_open_it_and_an_items_letter_chooses_it(
 fn every_page_is_reached_from_the_sidebar_the_go_menu_and_quick_pick(
     cx: &mut gpui_kit::TestAppContext,
 ) {
-    use crate::pages::Page;
+    use crate::pages::{Page, PageExt as _};
     let mut app = Harness::start(cx);
     let menus = crate::menu::menus(&crate::menu::MenuState::default());
     let go: Vec<String> = menus

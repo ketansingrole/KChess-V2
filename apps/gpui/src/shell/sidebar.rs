@@ -270,10 +270,9 @@ impl Workspace {
     ) -> NavBlock {
         let shown = self.more_shown();
         let toggle = nav_item(
-            if shown { "Fewer" } else { "More" },
+            if shown { "Fewer pages" } else { "More pages" },
             icon(if shown { "chevron-up" } else { "ellipsis" }),
         )
-        .accessibility_label(if shown { "Fewer pages" } else { "More pages" })
         .on_click(cx.listener(|this, _, _, cx| this.toggle_more(cx)));
         let pages = Page::MORE.into_iter().filter(|_| shown).map(|page| {
             let info = page.info();

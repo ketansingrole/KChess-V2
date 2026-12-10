@@ -63,7 +63,7 @@ pub struct Pictures {
 
 fn unavailable(url: &Url, why: impl std::fmt::Display) -> CoreError {
     CoreError::wrap(
-        "Lichess didn't send this picture.",
+        "Lichess did not send this picture.",
         format_args!("{url}: {why}"),
     )
     .with_kind(ErrorKind::Unavailable)

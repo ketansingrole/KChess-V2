@@ -244,7 +244,7 @@ fn a_cover_is_asked_of_the_core_once_and_shown(cx: &mut gpui_kit::TestAppContext
                     Ok(from(json!({ "format": "png", "base64": "iVBORw0KGgo=" })))
                 } else {
                     Err(kchess_contracts::error::CoreError::new(
-                        "Lichess didn't send this picture.",
+                        "Lichess did not send this picture.",
                     ))
                 }
             });

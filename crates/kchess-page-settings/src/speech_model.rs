@@ -26,9 +26,8 @@ impl SettingsPage {
                     match status {
                         Ok(status) => this.voice_model = Some(status),
                         Err(cause) => {
-                            this.voice_model_error = Some(
-                                kchess_ui_app::loading::failure("speech-model", &cause).into(),
-                            )
+                            this.voice_model_error =
+                                Some(kchess_ui_app::loading::failure("speech-model", &cause).into())
                         }
                     }
                 }
