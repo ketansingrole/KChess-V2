@@ -1,5 +1,3 @@
-//! The live online game: its stream, moves, chat, presence, actions, logout and close.
-
 use kchess_contracts::CoreEvent;
 use kchess_domain::online_game::server::ServerEvent;
 use kchess_domain::perf::Speed;
@@ -29,12 +27,8 @@ use crate::lichess::online::state::{
     PresenceReport, UserPresence,
 };
 
-/// The seconds "+15 seconds" gives the opponent (`/api/round/{id}/add-time/{seconds}`).
 const ADDED_SECONDS: u32 = 15;
 
-/* ── What Lichess sends (a key of another shape reads as absent) ── */
-
-/// `/api/account/playing`: the account's games in progress.
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PlayingRaw {
@@ -53,7 +47,6 @@ struct NowPlayingRaw {
     is_my_turn: Loose<bool>,
 }
 
-/// The first record of a game's stream.
 #[derive(Default, Deserialize)]
 struct GameFullRaw {
     #[serde(default, rename = "type")]
@@ -70,14 +63,12 @@ struct GameStateRaw {
     moves: Loose<String>,
 }
 
-/// A chat line: kept only with its user and text.
 #[derive(Deserialize)]
 struct ChatRaw {
     user: String,
     text: String,
 }
 
-/// A row of `/api/users/status`: kept only with its id.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct StatusRaw {
@@ -92,7 +83,6 @@ struct StatusRaw {
     signal: Loose<Number>,
 }
 
-/// The one move being sent; released when its answer arrives or the call is dropped.
 struct MoveInFlight<'a> {
     session: &'a OnlineSession,
 }
@@ -115,8 +105,6 @@ impl Drop for MoveInFlight<'_> {
 }
 
 impl OnlineSession {
-    /// Start the board's stream of game `id`. The state is set before this returns,
-    /// so the game counts as played at once; the stream itself runs on a task.
     pub(super) fn begin_game(&self, id: &str, auth: &Auth) {
         let (handle, account, session) = {
             let mut st = self.st();
@@ -131,10 +119,7 @@ impl OnlineSession {
             });
             st.protected_game = id.to_string();
             st.protected_account = st.current_account.clone();
-            // On the board now, the board's game locks help: kept as played elsewhere too, its
-            // finish on the board alone would leave help locked.
             st.elsewhere.remove(id);
-            // A recovery checking meanwhile is older than this game: it applies nothing.
             st.resume_attempt += 1;
             (handle, st.current_account.clone(), st.epoch)
         };
@@ -163,15 +148,12 @@ impl OnlineSession {
         let handle_id = handle.id;
         crate::tasks::spawn(async move {
             this.listen(request, cancel, emit, options).await;
-            // The live game ends when its stream ended for a finished game, and this
-            // stream is still the game's controller.
             this.st()
                 .stream_ended(&game_id, handle_id, finished.load(Ordering::SeqCst));
         });
     }
 
     fn on_game_event(&self, game_id: &str, finished: &AtomicBool, event: Value) {
-        // Lichess closes the game stream when the game ends; don't reconnect then.
         let event = ServerEvent::read(&event).for_game(game_id);
         let status = match &event {
             ServerEvent::GameFull(full) => {
@@ -180,7 +162,6 @@ impl OnlineSession {
                     .as_ref()
                     .is_some_and(|speed| *speed == Speed::Correspondence);
                 let mut st = self.st();
-                // A replaced game's last event must not describe the game opened since.
                 if let Some(game) = st.live.as_mut().filter(|game| game.id == game_id) {
                     game.correspondence = correspondence;
                 }
@@ -207,18 +188,11 @@ impl OnlineSession {
         self.emit(CoreEvent::OnlineEvent(event));
     }
 
-    /// Sets the hook run before each state is reported, given whether a live game is in progress
-    /// and whether assistance is blocked (see `Inner::state_hook`).
     #[doc(hidden)]
     pub fn set_state_hook(&self, hook: Arc<dyn Fn(bool, bool) + Send + Sync>) {
         *crate::tasks::lock(&self.inner.state_hook) = Some(hook);
     }
 
-    /// A game just stopped being live or protected: the engines' busy state follows now. It
-    /// was taken only from the next state report, so reviews stayed paused after a game ended.
-    /// Called without the state lock held.
-    /// A game Lichess says started that the Board API cannot play: a real-time one locks
-    /// assistance until it finishes (`State::elsewhere`).
     pub(super) fn started_elsewhere(&self, id: &str, correspondence: bool) {
         if correspondence || id.is_empty() {
             return;
@@ -228,8 +202,6 @@ impl OnlineSession {
         }
     }
 
-    /// The board's game ended: a real-time game of its account that started meanwhile
-    /// (`State::queued_game`) comes to the board now, unless it finished first.
     pub(super) fn open_queued(&self) {
         let (account, id) = {
             let mut st = self.st();
@@ -250,13 +222,11 @@ impl OnlineSession {
                     );
                     this.report(&cause, None);
                 }
-                // Not on the board: a check finds whether it is still played.
                 this.ongoing_changed();
             }
         });
     }
 
-    /// A game Lichess says finished: one played elsewhere no longer locks assistance.
     pub(super) fn finished_elsewhere(&self, id: &str) {
         if self.st().finished_elsewhere(id) {
             self.refresh_assistance();
@@ -267,10 +237,6 @@ impl OnlineSession {
         self.run_state_hook(false);
     }
 
-    /// Runs the state hook, if any, and reports the assistance when it changed; called without
-    /// the state lock held. One run at a time, each reading whether help is blocked once it is
-    /// its turn: a run that read it and then stalled once overwrote a newer run's answer, and
-    /// lent the engines to reviews in the middle of another account's game.
     pub(super) fn run_state_hook(&self, live_game: bool) {
         let hook = crate::tasks::lock(&self.inner.state_hook).clone();
         if let Some(hook) = hook {
@@ -280,8 +246,6 @@ impl OnlineSession {
         self.report_assistance();
     }
 
-    /// Tells every frontend the assistance lent now, when it is not what they were last told: a
-    /// check for a game that failed left help locked while the app took it as lent.
     fn report_assistance(&self) {
         let mut reported = crate::tasks::lock(&self.inner.assistance_reported);
         let now = self.assistance();
@@ -291,20 +255,15 @@ impl OnlineSession {
         }
     }
 
-    /// Whether a game is being played: the board, or a protected game not yet verified gone.
     pub fn playing(&self) -> bool {
         let st = self.st();
         st.live.is_some() || !st.protected_game.is_empty()
     }
 
-    /// Unknown startup or recovery state also blocks assistance, even before a game id is known.
     pub fn assistance_blocked(&self) -> bool {
         self.assistance() != Assistance::Allowed
     }
 
-    /// Whether assistance is lent, and why not: a game on the board or one not yet seen to end
-    /// comes first, then an arena an account is in and not paused; otherwise a check for a game
-    /// that has not answered (or failed).
     pub fn assistance(&self) -> Assistance {
         let st = self.st();
         if st.live.is_some() || !st.protected_game.is_empty() || !st.elsewhere.is_empty() {
@@ -321,7 +280,6 @@ impl OnlineSession {
         }
     }
 
-    /// The login of the live game's account.
     async fn live_login(&self, id: &str, what: &str) -> CoreResult<Auth> {
         let account = {
             let st = self.st();
@@ -338,8 +296,6 @@ impl OnlineSession {
             .await
     }
 
-    /// The login of the game on the board for its chat, or of the game that last ended there: its
-    /// chat stays open once it is over.
     async fn chat_login(&self, id: &str, what: &str) -> CoreResult<(Auth, String, bool)> {
         let ended = {
             let st = self.st();
@@ -365,7 +321,6 @@ impl OnlineSession {
         }
     }
 
-    /// Sends a game action (a move, a resignation…) as `auth`, ahead of background requests.
     async fn send_action(&self, auth: &Auth, path: &str, form: &[(&str, &str)]) -> CoreResult<()> {
         self.inner
             .lichess
@@ -378,11 +333,6 @@ impl OnlineSession {
             .map(|_| ())
     }
 
-    /// Send one move (`move`). The move is sent once: an ambiguous answer is an error, never a
-    /// retry.
-    ///
-    /// Moves are serialised across every window: while one is unanswered, another is refused,
-    /// never queued, so it cannot land on a later position nobody chose it for.
     pub async fn move_uci(&self, id: &str, uci: &str) -> CoreResult<()> {
         let _sending = MoveInFlight::claim(self)?;
         let auth = self.live_login(id, "sending a move").await?;
@@ -394,9 +344,6 @@ impl OnlineSession {
         self.send_action(&auth, &path, &[]).await
     }
 
-    /// The moves played so far in a correspondence game still on this account's move at `fen`:
-    /// the turn a reply typed into its notification is for, which `move_correspondence` checks
-    /// again before it sends the reply.
     pub async fn correspondence_turn(&self, account: &str, id: &str, fen: &str) -> CoreResult<u32> {
         let auth = self
             .inner
@@ -406,11 +353,6 @@ impl OnlineSession {
         self.turn_at(&auth, id, fen).await
     }
 
-    /// Send one move to a correspondence game that is not on the board: a reply typed into its
-    /// notification. The move goes only while the game is still on this account's move at `fen`
-    /// after the `plies` moves it had when the reply was typed (`correspondence_turn`): a game
-    /// that moved on, even back to the same position, refuses it rather than playing it. Like any
-    /// move it is sent once: an ambiguous answer is an error, never a retry.
     pub async fn move_correspondence(
         &self,
         account: &str,
@@ -436,9 +378,6 @@ impl OnlineSession {
         self.send_action(&auth, &path, &[]).await
     }
 
-    /// The moves played so far in game `id`, refused unless it is on this account's move at
-    /// `fen`. Lichess's list of the account's games gives whose move it is and the placement; the
-    /// game's own stream opens with its moves, which tell a later turn at the same position apart.
     async fn turn_at(&self, auth: &Auth, id: &str, fen: &str) -> CoreResult<u32> {
         let client = self.inner.lichess.client();
         let playing: Loose<PlayingRaw> = client
@@ -460,7 +399,6 @@ impl OnlineSession {
         if game.is_my_turn.0 != Some(true) || placement(current) != placement(fen) {
             return Err(moved_on());
         }
-        // The stream never ends: the read stops at its first record, the game in full.
         let mut full: Option<Loose<GameFullRaw>> = None;
         let read = client
             .get(
@@ -494,14 +432,6 @@ impl OnlineSession {
         Ok(u32::try_from(moves.split_whitespace().count()).unwrap_or(u32::MAX))
     }
 
-    /// The game's chat so far: the players' room (the last 200 lines), then, once the game is
-    /// over, the spectators'. Lichess shows a player the spectators' room only then
-    /// (`Round.getWatcherChat`), and streams it only to a bot: during the game they could tell
-    /// the player what to play. The board reads it whenever the game's stream starts, as Lichess
-    /// never sends again what the stream missed, and once the game ends; nothing asks again: each
-    /// room is read again while Lichess does not answer, for a while. The spectators' room is a
-    /// courtesy: when it can't be read, the players' lines come alone, and the board keeps the
-    /// spectators' lines it shows.
     pub async fn chat(&self, id: &str) -> CoreResult<Vec<ChatLine>> {
         let (auth, _, over) = self.chat_login(id, "reading the chat").await?;
         let spectators = async {
@@ -511,7 +441,6 @@ impl OnlineSession {
                 None
             }
         };
-        // Both rooms at once, so neither read waits for the other to start.
         let (players, spectators) =
             futures_util::future::join(read_again(|| self.players_chat(id, &auth)), spectators)
                 .await;
@@ -539,7 +468,6 @@ impl OnlineSession {
         Ok(lines)
     }
 
-    /// Every line of game `id`'s players' chat, as `auth` reads it.
     async fn players_chat(&self, id: &str, auth: &Auth) -> CoreResult<Vec<ChatRaw>> {
         let path = format!("/api/board/game/{}/chat", path_segment(id));
         let lines: Loose<Vec<Loose<ChatRaw>>> = self
@@ -557,7 +485,6 @@ impl OnlineSession {
             .collect())
     }
 
-    /// How many times `account` has said `text` in `room` of game `id`.
     async fn times_said(
         &self,
         id: &str,
@@ -586,13 +513,9 @@ impl OnlineSession {
             .count())
     }
 
-    /// Send a chat line to a room of the live game. A send whose answer was lost or late, or that
-    /// Lichess failed while answering, may have been said: the chat is read to tell, as sending it
-    /// again would say it twice.
     pub async fn send_chat(&self, id: &str, room: &str, text: &str) -> CoreResult<()> {
         let (auth, account, _) = self.chat_login(id, "chatting").await?;
         let path = format!("/api/board/game/{}/chat", path_segment(id));
-        // How often it was said before, to tell a send that went through from an earlier line.
         let before = self.times_said(id, room, &auth, &account, text).await.ok();
         let sent = self
             .inner
@@ -613,7 +536,6 @@ impl OnlineSession {
                 })
                 .await
             }
-            // The chat could not be read first, so it cannot tell.
             (Err(cause), None) if cause.may_have_been_done() => {
                 Err(CoreError::new(unsure).with_kind(ErrorKind::Unavailable))
             }
@@ -621,8 +543,6 @@ impl OnlineSession {
         }
     }
 
-    /// Lichess's online/playing/signal flags for some users, plus how long the request took. Works
-    /// with no game in progress too (the Friends page), just without a login.
     pub async fn presence(&self, usernames: &[String]) -> CoreResult<PresenceReport> {
         let account = self.st().current_account.clone();
         let mut ids: Vec<String> = usernames.iter().map(|name| name.to_lowercase()).collect();
@@ -686,8 +606,6 @@ impl OnlineSession {
         Ok(PresenceReport { users, latency_ms })
     }
 
-    /// An action on the live game: resign, abort, draw, takeback, claim, berserk, time for the
-    /// opponent. Each is sent once.
     pub async fn action(&self, id: &str, action: OnlineAction) -> CoreResult<()> {
         let auth = self.live_login(id, "sending an action").await?;
         let game = path_segment(id);
@@ -727,8 +645,6 @@ impl OnlineSession {
         self.send_action(&auth, &path, &form).await
     }
 
-    /// Forget the session after an explicit logout, including recovery and game identity. With
-    /// `accounts`, only a session that uses one of them is forgotten.
     pub fn logout(&self, accounts: Option<&[String]>) {
         if let Some(accounts) = accounts {
             let names: HashSet<String> = accounts.iter().map(|name| name.to_lowercase()).collect();
@@ -762,7 +678,6 @@ impl OnlineSession {
         self.emit_state(session, "", "", Lane::Game, OnlinePhase::Idle, None);
     }
 
-    /// Stop everything for good (the app is quitting).
     pub fn close(&self) {
         self.st().lobby_account.clear();
         self.st().watched.clear();
@@ -775,7 +690,6 @@ impl OnlineSession {
     }
 }
 
-/// The refusal of a correspondence reply whose turn has passed.
 fn moved_on() -> CoreError {
     CoreError::new("The game has moved on. Open it to see where it stands.")
 }
