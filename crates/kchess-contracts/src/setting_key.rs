@@ -153,7 +153,7 @@ mod tests {
     /// setting added to the contracts and not here fails.
     #[test]
     fn every_stored_setting_is_one_key_in_stored_order() {
-        let defaults = crate::defaults::default_settings().expect("the defaults");
+        let defaults = crate::defaults::default_settings();
         let stored = serde_json::to_value(&defaults).expect("settings as JSON");
         let names: Vec<&str> = stored
             .as_object()
@@ -179,7 +179,7 @@ mod tests {
     /// Copying a setting changes that one alone.
     #[test]
     fn a_copied_setting_changes_alone() {
-        let defaults = crate::defaults::default_settings().expect("the defaults");
+        let defaults = crate::defaults::default_settings();
         let mut other = defaults.clone();
         other.frontend.sound_volume = 0.25;
         other.frontend.zen_mode = !defaults.frontend.zen_mode;
