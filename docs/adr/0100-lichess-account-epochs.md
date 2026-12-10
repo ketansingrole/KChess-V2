@@ -23,6 +23,11 @@ between, and whatever that work then writes would belong to an account that is g
   logout came in between.
 - Cached profile reads (`cached_fetch`) are keyed by the account epoch, and their result is
   refused when the epoch moved during the request.
+- `Policy` counts each request and its body's bytes against a lowercased account and kind,
+  with the account's usage epoch when the work started; `forget_usage` moves the epoch of
+  accounts logged out, removed or cleared, so traffic still arriving for them is not counted.
+- In the app, signing out starts every page afresh at Home (`restart_pages`), so nothing a page
+  kept for an account outlives it.
 
 ## Consequences
 A new Lichess write takes `current` and passes it to the store; a new long-running read notes
@@ -34,3 +39,5 @@ usernames, as the Following list compares them.
 - `crates/kchess-core-lichess/src/lichess/accounts/mod.rs`: `Lichess`, `LichessStore`, `Lichess::account_epoch`, `Lichess::invalidate_login`, `Lichess::cancel_account_syncs`, `Lichess::followed_users`, `Lichess::prime_profiles`
 - `crates/kchess-core-lichess/src/lichess/accounts/sync.rs`
 - `crates/kchess-core-lichess/src/lichess/adapters.rs`
+- `crates/kchess-core-lichess/src/lichess/policy.rs`: `Usage`, `Policy::usage`, `Policy::epoch`, `Policy::forget_usage`
+- `apps/gpui/src/shell.rs`: `restart_pages`
