@@ -9,7 +9,8 @@ goes out with, or what a call leaves alone. Frontends draw lists and empty state
 facts.
 
 ## Decision
-- **Studies and openings.** `lichessStudies` lists the studies an account owns or belongs to;
+- **Studies and openings.** `lichessStudies` lists the studies an account owns or belongs to,
+  its private ones too when its login has `study:read`, most recently updated first;
   `lichessStudyChapters` every chapter the account can read, with when Lichess says the study
   last changed; `lichessStudiesExport` every study with its chapters in one download, at most
   300; `lichessStudyModified` that time in milliseconds without downloading, none when Lichess
@@ -74,3 +75,4 @@ limit changes the constant in the Lichess client and this record together.
 - `crates/kchess-core-lichess/src/lichess/puzzles.rs`
 - `crates/kchess-core/src/facade/tournaments.rs`: `tournament_results`
 - `crates/kchess-core/src/facade/games.rs`: `stay_connected`
+- `crates/kchess-core-lichess/src/lichess/studies.rs`: `lichess_studies`

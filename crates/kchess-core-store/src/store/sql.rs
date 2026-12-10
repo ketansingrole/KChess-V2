@@ -1,7 +1,3 @@
-//! What every SQLite file of the core shares: the lane a connection is used on, transactions and
-//! the conversion of SQLite's errors. `kchess.db` (`super::Database`) and `puzzles.db`
-//! (`crate::puzzles`) each own one lane.
-
 use std::future::Future;
 use std::panic::Location;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,7 +12,6 @@ use tokio_util::task::TaskTracker;
 use crate::host::{Host, Level};
 use kchess_contracts::error::{CoreError, Result};
 
-/// Carries SQLite's failures as the core's errors with `?`.
 pub trait Sql<T> {
     fn sql(self) -> Result<T>;
 }
@@ -27,9 +22,6 @@ impl<T> Sql<T> for rusqlite::Result<T> {
     }
 }
 
-/// SQLite's failure as a person is told it: what happened to KChess's data in plain words, chosen
-/// by SQLite's error code, with SQLite's own words (a table, a constraint, a statement) kept for
-/// the log (`CoreError::detail`) and SQLite's error itself behind it (`CoreError::source`).
 pub(crate) fn failure(cause: rusqlite::Error) -> CoreError {
     use rusqlite::ErrorCode;
     let message = match cause.sqlite_error_code() {
@@ -51,8 +43,6 @@ pub(crate) fn failure(cause: rusqlite::Error) -> CoreError {
     CoreError::caused_by(message, cause)
 }
 
-/// A JSON number bound as SQL: a whole number as an integer, any other as a real, and anything
-/// that is no number as NULL.
 pub(crate) fn number(value: Option<&serde_json::Value>) -> rusqlite::types::Value {
     use rusqlite::types::Value as Sql;
     match value.and_then(serde_json::Value::as_f64) {
@@ -62,9 +52,6 @@ pub(crate) fn number(value: Option<&serde_json::Value>) -> rusqlite::types::Valu
     }
 }
 
-/// Runs `work` inside `BEGIN IMMEDIATE`, committing on success and rolling back on any failure.
-/// The caller sees the failure that ended the work; a ROLLBACK that fails too joins its cause, for
-/// the log (`CoreError::with_rollback_failure`).
 pub fn transaction<T>(db: &Connection, work: impl FnOnce() -> Result<T>) -> Result<T> {
     db.execute_batch("BEGIN IMMEDIATE").sql()?;
     match work().and_then(|value| db.execute_batch("COMMIT").sql().map(|()| value)) {
@@ -76,7 +63,6 @@ pub fn transaction<T>(db: &Connection, work: impl FnOnce() -> Result<T>) -> Resu
     }
 }
 
-/// How many of its migrations a file has had: its `user_version`.
 pub fn schema_version(db: &Connection) -> Result<usize> {
     let version: i64 = db
         .query_row("PRAGMA user_version", [], |row| row.get(0))
@@ -84,9 +70,6 @@ pub fn schema_version(db: &Connection) -> Result<usize> {
     Ok(usize::try_from(version).unwrap_or(0))
 }
 
-/// Applies the `migrations` the file has not had, each with its new `user_version` in one
-/// transaction. A file a newer release migrated, past the list, is refused with `newer` rather
-/// than changed.
 pub fn migrate(db: &Connection, migrations: &[&str], newer: &str) -> Result<()> {
     let start = schema_version(db)?;
     if start > migrations.len() {
@@ -95,7 +78,6 @@ pub fn migrate(db: &Connection, migrations: &[&str], newer: &str) -> Result<()> 
     for (index, sql) in migrations.iter().enumerate().skip(start) {
         transaction(db, || {
             db.execute_batch(sql).sql()?;
-            // `index` is a loop counter, not user input: PRAGMA takes no bound parameters.
             db.execute_batch(&format!("PRAGMA user_version = {}", index + 1))
                 .sql()
         })?;
@@ -103,16 +85,10 @@ pub fn migrate(db: &Connection, migrations: &[&str], newer: &str) -> Result<()> 
     Ok(())
 }
 
-/// A call slower than this is logged: one connection serializes all of a file's work, so a slow
-/// call holds up every read behind it.
 const SLOW_CALL: Duration = Duration::from_millis(500);
 
-/// How many of SQLite's steps a statement takes between looks at whether its caller gave up
-/// (`Lane::run_stoppable`): a look is an atomic read, and a thousand steps take microseconds.
 const STEPS_BETWEEN_LOOKS: std::ffi::c_int = 1000;
 
-/// Interrupts the statements `db` runs once `stopped` is raised: for a connection opened for one
-/// read its caller may give up on. A lane's shared connection uses `Lane::run_stoppable`.
 pub fn stop_when(db: &mut Connection, stopped: Arc<AtomicBool>) -> Result<()> {
     db.progress_handler(
         STEPS_BETWEEN_LOOKS,
@@ -121,36 +97,19 @@ pub fn stop_when(db: &mut Connection, stopped: Arc<AtomicBool>) -> Result<()> {
     .sql()
 }
 
-/// What a call cancelled by its caller fails with (`Lane::run_stoppable`).
 const STOPPED: &str = "The read stopped.";
 
-/// The stop flag of the call on a lane that its caller may give up on, if one runs.
 type Watched = Arc<Mutex<Option<Arc<AtomicBool>>>>;
 
-/// How a lane opens its file.
 type Opener = Box<dyn Fn(&dyn Host) -> Result<Connection> + Send + Sync>;
 
-/// The messages a lane's callers see.
 pub struct LaneMessages {
-    /// After `close`: the file is released and no more work is admitted.
     pub closed: &'static str,
-    /// The worker running a call failed (it panicked).
     pub stopped: &'static str,
 }
 
-/// The most a file's write-ahead log keeps on disk once a checkpoint has emptied it.
 pub(crate) const WAL_KEPT: i64 = 4 * 1024 * 1024;
 
-/// How a lane's connection lets go of its file. Closed, a WAL connection checkpoints its log into
-/// the database and flushes both to disk. On a loaded Windows runner one flush took 1.3 to 1.4 s
-/// and each close 1.6 to 1.9 s (2026-11-26, measured on CI). The core's close releases
-/// `puzzles.db` and then `kchess.db`, so it took over 2 s, and as long as 22 s under more load.
-/// Now the log stays beside the database: its transactions are committed, the next open reads them
-/// back, and the checkpoints SQLite runs as the log grows still copy it into the database on the
-/// lane. `synchronous = NORMAL` never flushes a commit, so a power cut just after a close may
-/// lose that session's last writes, as it could during the session. It never corrupts the file.
-/// Once a checkpoint has emptied the log, it keeps at most `WAL_KEPT`, so one large transaction
-/// does not leave a large file behind.
 fn release_without_checkpoint(db: &Connection) -> Result<()> {
     db.set_db_config(
         rusqlite::config::DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE,
@@ -160,10 +119,6 @@ fn release_without_checkpoint(db: &Connection) -> Result<()> {
     db.pragma_update(None, "journal_size_limit", WAL_KEPT).sql()
 }
 
-/// One SQLite file's connection, opened on first use and used by one call at a time. Async calls
-/// queue for admission and then run on a blocking worker, which owns its admission, so dropping
-/// the awaiting future can neither cancel a write half way nor let `close` release the file under
-/// it. `close` refuses new work, waits for the admitted work, then releases the file.
 pub struct Lane {
     scope: &'static str,
     messages: LaneMessages,
@@ -173,9 +128,7 @@ pub struct Lane {
     execution: Arc<Semaphore>,
     work: TaskTracker,
     closed: AtomicBool,
-    /// A call slower than this is logged (`SLOW_CALL`).
     slow_call: Duration,
-    /// The running call's stop flag, which the connection's progress handler reads.
     watched: Watched,
 }
 
@@ -200,8 +153,6 @@ impl Lane {
         }
     }
 
-    /// Runs `work` on this thread, opening the file first. Blocking: it must never run on an async
-    /// executor thread.
     pub(crate) fn run_here<T>(&self, work: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
         let mut db = usable_connection(&self.connection, self.host.as_ref(), self.scope);
         if self.closed.load(Ordering::SeqCst) {
@@ -210,8 +161,6 @@ impl Lane {
         if db.is_none() {
             let mut connection = (self.open)(self.host.as_ref())?;
             release_without_checkpoint(&connection)?;
-            // The handler reads the flag of the call running now, set by `run_stoppable` alone:
-            // a call any other way never stops, as before.
             let watched = Arc::clone(&self.watched);
             connection
                 .progress_handler(
@@ -224,7 +173,6 @@ impl Lane {
                     }),
                 )
                 .sql()?;
-            // A close that began while the file opened keeps it released.
             if self.closed.load(Ordering::SeqCst) {
                 return Err(CoreError::new(self.messages.closed));
             }
@@ -236,9 +184,6 @@ impl Lane {
         }
     }
 
-    /// `run`, for a read its caller may give up on: once `stopped` is raised the statement running
-    /// for it is interrupted, and the call fails as cancelled (`CoreError::aborted`) rather than
-    /// holding up every call behind it. One stopped before the lane admits it never starts.
     #[track_caller]
     pub fn run_stoppable<T, F>(
         self: &Arc<Self>,
@@ -265,7 +210,6 @@ impl Lane {
         })
     }
 
-    /// Runs `work` on a blocking worker once the lane admits it.
     #[track_caller]
     pub fn run<T, F>(self: &Arc<Self>, work: F) -> impl Future<Output = Result<T>> + use<T, F>
     where
@@ -275,9 +219,6 @@ impl Lane {
         self.run_admitted(move || Ok(work))
     }
 
-    /// Runs the work `prepare` returns once the lane admits it. `prepare` runs at admission, on
-    /// the caller's task: a write that is only wanted while its caller is still current checks
-    /// that here, after waiting its turn, and fails rather than writing.
     #[track_caller]
     pub(crate) fn run_admitted<T, W, P>(
         self: &Arc<Self>,
@@ -296,9 +237,6 @@ impl Lane {
             let work = prepare()?;
             let started = Instant::now();
             let worker = Arc::clone(&lane);
-            // A boxed job, its answer sent back, so tokio's blocking task is compiled once rather
-            // than once per kind of work (133 copies in the service's build). The job has ended,
-            // its permit released, before its answer is read; one that panicked sends none.
             let (answer, answered) = tokio::sync::oneshot::channel();
             let job: Box<dyn FnOnce() + Send> = Box::new(move || {
                 let (_permit, _tracked) = (permit, tracked);
@@ -326,7 +264,6 @@ impl Lane {
         }
     }
 
-    /// The lane's admission, held until the permit drops: no other async call runs meanwhile.
     pub(crate) async fn hold(&self) -> Result<OwnedSemaphorePermit> {
         Arc::clone(&self.execution)
             .acquire_owned()
@@ -334,7 +271,6 @@ impl Lane {
             .map_err(|_| CoreError::new(self.messages.closed))
     }
 
-    /// Refuses new work, waits for the admitted work to end, then releases the file.
     pub async fn close(self: &Arc<Self>) {
         self.closed.store(true, Ordering::SeqCst);
         self.execution.close();
@@ -350,14 +286,11 @@ impl Lane {
         }
     }
 
-    /// Releases the file; the next call opens it again (unless the lane is closed).
     pub(crate) fn release(&self) {
         usable_connection(&self.connection, self.host.as_ref(), self.scope).take();
     }
 }
 
-/// The stop flag of the call running on a lane, while it runs: dropped (the call ended, or
-/// panicked), the next call's statements are not stopped by it.
 struct Watching<'a>(&'a Watched);
 
 impl<'a> Watching<'a> {
@@ -377,10 +310,6 @@ fn lock_watched(watched: &Watched) -> MutexGuard<'_, Option<Arc<AtomicBool>>> {
     crate::tasks::lock(watched)
 }
 
-/// The connection behind `slot`, as a call may use it. A call that panicked holding the lock may
-/// have left its transaction open, and a ROLLBACK that failed leaves one open too: either way the
-/// connection is dropped (SQLite rolls the transaction back) and the next call opens the file
-/// again, rather than every later call failing or joining a transaction nobody will commit.
 fn usable_connection<'a>(
     slot: &'a Mutex<Option<Connection>>,
     host: &dyn Host,
@@ -419,8 +348,6 @@ fn usable_connection<'a>(
 mod tests {
     use super::*;
 
-    /// SQLite's failures, made for real: each tells the person what happened in plain words and
-    /// keeps SQLite's own for the log.
     #[test]
     fn sqlites_failures_are_told_in_plain_words_with_sqlites_kept_for_the_log() {
         let folder = tempfile::tempdir().unwrap();
@@ -492,13 +419,10 @@ mod tests {
         }))
     }
 
-    /// A ROLLBACK that fails must not hide why the work failed: the person reads that, and the
-    /// failed rollback joins its cause in the log.
     #[test]
     fn a_failed_rollback_is_added_to_the_cause_not_put_in_its_place() {
         let db = Connection::open_in_memory().expect("open");
         let failed = transaction(&db, || -> Result<()> {
-            // Ends the transaction, so the helper's own ROLLBACK fails.
             db.execute_batch("COMMIT").sql()?;
             Err(CoreError::new("disk failure"))
         })
@@ -532,7 +456,8 @@ mod tests {
         assert_eq!(count, 1);
     }
 
-    /// Counts to `n` in SQLite: a statement of about `6 n` steps.
+    const MINUTES_OF_COUNTING_UNLESS_STOPPED: i64 = 1_000_000_000;
+
     fn count_to(db: &Connection, n: i64) -> Result<i64> {
         db.query_row(
             "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < ?1)
@@ -543,20 +468,15 @@ mod tests {
         .sql()
     }
 
-    /// A read its caller gave up on used to run to its end: a search typed a letter later
-    /// counted every game of the first letter's, holding up every read of the file behind it.
-    /// Stopped while its statement runs, it ends there as cancelled; the lane's next calls run
-    /// whole, the stopped flag no longer read; and one stopped before its turn never starts.
     #[tokio::test]
     async fn a_read_stopped_by_its_caller_ends_and_frees_the_lane() {
         let lane = memory_lane(Arc::new(AtomicUsize::new(0)));
         let stopped = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&stopped);
-        // A billion: minutes of counting were the statement not stopped.
         let error = lane
             .run_stoppable(Arc::clone(&stopped), move |db| {
                 flag.store(true, Ordering::Relaxed);
-                count_to(db, 1_000_000_000)
+                count_to(db, MINUTES_OF_COUNTING_UNLESS_STOPPED)
             })
             .await
             .expect_err("stopped");
@@ -585,9 +505,6 @@ mod tests {
         assert_eq!(counted, 100_000);
     }
 
-    /// A read on a connection of its own (insights, a repertoire check) used to stop only between
-    /// the games it walked: a long statement ran to its end for nobody. Stopped while it runs,
-    /// it ends there; nothing stopped, the same statement runs whole.
     #[test]
     fn a_read_on_its_own_connection_stops_mid_statement() {
         let stopped = Arc::new(AtomicBool::new(false));
@@ -595,12 +512,9 @@ mod tests {
         stop_when(&mut db, Arc::clone(&stopped)).expect("watched");
         assert_eq!(count_to(&db, 100_000).expect("not stopped"), 100_000);
         stopped.store(true, Ordering::Relaxed);
-        // A billion: minutes of counting were the statement not stopped.
-        assert!(count_to(&db, 1_000_000_000).is_err());
+        assert!(count_to(&db, MINUTES_OF_COUNTING_UNLESS_STOPPED).is_err());
     }
 
-    /// A call that panicked holding the connection used to leave the lock poisoned, so every
-    /// later call failed until the app restarted, and its open transaction stayed open.
     #[test]
     fn a_call_that_panicked_holding_the_connection_does_not_disable_the_lane() {
         let opens = Arc::new(AtomicUsize::new(0));
@@ -623,8 +537,6 @@ mod tests {
         assert_eq!(opens.load(Ordering::SeqCst), 2, "opened afresh");
     }
 
-    /// A connection a failed ROLLBACK left inside its transaction is opened again, so later
-    /// writes are not lost inside a transaction nobody commits.
     #[test]
     fn a_connection_left_inside_a_transaction_is_opened_again() {
         let opens = Arc::new(AtomicUsize::new(0));
@@ -657,12 +569,6 @@ mod tests {
         std::fs::metadata(wal).ok().map(|meta| meta.len())
     }
 
-    /// Closing a lane does not checkpoint its file. That checkpoint flushed the log and the
-    /// database to disk, and on a loaded Windows runner each close took up to 1.9 s. The core's
-    /// close released two files one after the other and overran its 2 s
-    /// (`engine_admission::close_drains_and_cancels_a_pending_analysis_start`, 2026-11-25 and
-    /// 2026-11-26). A checkpoint on close would have emptied the log and deleted it. The next
-    /// open reads the writes back from the log.
     #[tokio::test]
     async fn a_closed_lane_leaves_its_log_for_the_next_open() {
         let dir = tempfile::tempdir().expect("dir");

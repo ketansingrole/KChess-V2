@@ -11,5 +11,11 @@ Google's Rust style guide says never to reach inside a poisoned mutex. In KChess
 ## Consequences
 Every holder of such a lock must leave its data whole between statements, so what a panic leaves is usable.
 
+A SQLite lane's connection slot keeps the lock but not its data: a call that panicked holding it
+may have left its transaction open, and a failed ROLLBACK leaves one open too, so
+`usable_connection` drops the connection (SQLite rolls the transaction back) and the next call
+opens the file again.
+
 ## Where
 - `crates/kchess-host/src/lib.rs`: `lock`
+- `crates/kchess-core-store/src/store/sql.rs`: `usable_connection`

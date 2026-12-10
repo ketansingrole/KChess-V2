@@ -14,6 +14,9 @@ upload was on its way are not on Lichess, and clearing "structure changed" on th
 by the upload's answer let a later upload write them over the Lichess chapters by index
 (2026-11-15). The upload's own time on Lichess is not known to KChess.
 
+Lichess adds a `Site` header to every chapter it sends and writes each chapter's name into a
+`ChapterName` header, so a study compared header for header never matches its download.
+
 ## Decision
 `study_matches` compares the study's name (by either the cloud's name or its copy's), each
 chapter's name (from `ChapterName`, else `Event`, else "Chapter N") and the moves. `tag_value`
@@ -22,6 +25,9 @@ reads a tag's value with `\"` and `\\` unescaped, as the PGN reader does. `MarkC
 (`Studies::restructured_since`), and leaves `lichess_modified` empty, so the next check downloads.
 An offline copy keeps `lichess_modified` as Lichess said it.
 
+`study_content` compares the moves and annotations with `Site` and `ChapterName` left out; names
+are compared on their own by `study_matches`.
+
 ## Consequences
 A change to the comparison must keep names part of it, and a change to uploads must keep sending
 the uploaded chapter ids. A download without one tagged chapter name cannot tell names apart from
@@ -29,3 +35,4 @@ moves. After an upload, the next check always downloads once.
 
 ## Where
 - `crates/kchess-core-store/src/store/studies.rs`: `study_matches`, `tag_value`, `chapter_name`, `study_name`, `offline`, `Studies::restructured_since`, `apply` (`StudyCommand::MarkCloud`)
+- `crates/kchess-domain/src/pgn.rs`: `study_matches`, `study_content`, `study_document_pgn`
