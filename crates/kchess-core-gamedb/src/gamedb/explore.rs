@@ -814,11 +814,7 @@ mod tests {
         )
         .unwrap();
         let reachable = Reachable::of(&open);
-        assert!(
-            reachable.can_follow(&rules::default_position(
-                shakmaty::variant::Variant::Chess
-            ))
-        );
+        assert!(reachable.can_follow(&rules::default_position(shakmaty::variant::Variant::Chess)));
         assert!(reachable.can_follow(&open));
         let d4 =
             rules::standard_from_fen("rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1")
