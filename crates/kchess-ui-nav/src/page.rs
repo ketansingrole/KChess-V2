@@ -841,5 +841,5 @@ pub use actions::*;
     reason = "GPUI builds an action from its JSON in a keymap (Action::build)"
 )]
 mod actions {
-    gpui_kit::actions!(kchess, [New, OpenSettings]);
+    gpui_kit::actions!(kchess, [New, OpenSettings, ReportProblem]);
 }

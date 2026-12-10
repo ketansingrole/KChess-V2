@@ -238,6 +238,7 @@ impl HistoryPage {
                             Button::new(("history-unbookmark", index))
                                 .ghost()
                                 .small()
+                                .size(kchess_ui::widgets::ICON_TARGET)
                                 .icon(icon("x"))
                                 .accessibility_label(format!(
                                     "Remove the bookmark of the game against {}",

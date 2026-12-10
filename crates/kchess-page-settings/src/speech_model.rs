@@ -153,6 +153,7 @@ impl SettingsPage {
                 Button::new("storage-voice-delete")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("trash-2"))
                     .accessibility_label("Delete the speech model")
                     .on_click(

@@ -163,19 +163,20 @@ the old one's status `Superseded by NNNN`.
 | [0153](0153-workflow-files-checked.md) | Every workflow and repository action is checked by xtask's tests before it reaches GitHub |
 | [0154](0154-xtask-program-cache.md) | CI's `changes` job and the release tag's jobs run xtask's program from a cache keyed by every source it is built from |
 | [0155](0155-executables-written-and-started-under-one-lock.md) | An executable is written and a child process started under one lock |
-| [0189](0189-lichess-cloud-eval-cache.md) | A cloud evaluation is cached for ten minutes, a missing one too, and keeps only its legal moves |
-| [0190](0190-lichess-position-lookups.md) | Position lookups are validated, saved under stable keys, shared while in flight and shown stale when a refresh fails |
-| [0191](0191-managed-stockfish-guards-outlive-dropped-call.md) | Replacing or removing the downloaded Stockfish holds its lock, the engines' suspension and the core's tracker until the files are done |
-| [0192](0192-managed-stockfish-verified-replacement.md) | The downloaded Stockfish comes only from the official release, is verified and probed before it replaces the working one |
-| [0193](0193-stockfish-universal-builds.md) | The downloaded Stockfish is the official universal build for the platform |
-| [0194](0194-page-hooks-on-the-entity.md) | Page hooks that may reach other views run on the entity, outside any update |
-| [0195](0195-quick-pick-ids-kept.md) | A page action's id and a tab place's id are stored names, kept fixed |
-| [0196](0196-tab-place-kept-before-shown.md) | A tab chosen in Quick Pick is kept before its page is shown |
-| [0197](0197-watch-remembers-page.md) | A watch restart reopens the page it was on, on a best effort |
-| [0198](0198-pgn-reading-follows-chessops-and-never-panics.md) | PGN is read as chessops reads it, by a hand-written lexer that cannot panic and holds one bounded game at a time |
-| [0199](0199-pgn-writing-follows-chessops.md) | PGN is written as chessops writes it, with variant names other PGN readers know |
-| [0200](0200-sqlite-close-without-checkpoint.md) | Closing a SQLite file leaves its write-ahead log for the next open |
-| [0201](0201-sqlite-lane.md) | Each SQLite file of the core is used through one lane: one connection, one call at a time |
-| [0202](0202-sqlite-migrations-user-version.md) | A SQLite file's migrations are counted by its user_version, each in its own transaction |
-| [0203](0203-study-change-time-is-lichess-last-modified.md) | A study's change time is Lichess's own `Last-Modified`, never this computer's clock |
-| [0204](0204-study-upload-checks-baseline-and-resumes.md) | A study upload takes turns per study, writes only over the baseline, and resumes where an earlier one stopped |
+| [0200](0200-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |
+| [0201](0201-lichess-cloud-eval-cache.md) | A cloud evaluation is cached for ten minutes, a missing one too, and keeps only its legal moves |
+| [0202](0202-lichess-position-lookups.md) | Position lookups are validated, saved under stable keys, shared while in flight and shown stale when a refresh fails |
+| [0203](0203-managed-stockfish-guards-outlive-dropped-call.md) | Replacing or removing the downloaded Stockfish holds its lock, the engines' suspension and the core's tracker until the files are done |
+| [0204](0204-managed-stockfish-verified-replacement.md) | The downloaded Stockfish comes only from the official release, is verified and probed before it replaces the working one |
+| [0205](0205-stockfish-universal-builds.md) | The downloaded Stockfish is the official universal build for the platform |
+| [0206](0206-page-hooks-on-the-entity.md) | Page hooks that may reach other views run on the entity, outside any update |
+| [0207](0207-quick-pick-ids-kept.md) | A page action's id and a tab place's id are stored names, kept fixed |
+| [0208](0208-tab-place-kept-before-shown.md) | A tab chosen in Quick Pick is kept before its page is shown |
+| [0209](0209-watch-remembers-page.md) | A watch restart reopens the page it was on, on a best effort |
+| [0210](0210-pgn-reading-follows-chessops-and-never-panics.md) | PGN is read as chessops reads it, by a hand-written lexer that cannot panic and holds one bounded game at a time |
+| [0211](0211-pgn-writing-follows-chessops.md) | PGN is written as chessops writes it, with variant names other PGN readers know |
+| [0212](0212-sqlite-close-without-checkpoint.md) | Closing a SQLite file leaves its write-ahead log for the next open |
+| [0213](0213-sqlite-lane.md) | Each SQLite file of the core is used through one lane: one connection, one call at a time |
+| [0214](0214-sqlite-migrations-user-version.md) | A SQLite file's migrations are counted by its user_version, each in its own transaction |
+| [0215](0215-study-change-time-is-lichess-last-modified.md) | A study's change time is Lichess's own `Last-Modified`, never this computer's clock |
+| [0216](0216-study-upload-checks-baseline-and-resumes.md) | A study upload takes turns per study, writes only over the baseline, and resumes where an earlier one stopped |
