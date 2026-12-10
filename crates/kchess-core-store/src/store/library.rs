@@ -33,8 +33,8 @@ pub(crate) const BROADCAST_ALERTS: &str = "broadcasts:alerts";
 /// The repertoire lines' spaced-repetition schedule (`kchess_domain::training::repetition`).
 pub(crate) const SCHEDULE: &str = "repertoire:schedule";
 
-const GAMES_FULL: &str = "This game was not saved: Your games is full. Export the games you \
-                          want to keep, then delete them in Your games to make room.";
+const GAMES_FULL: &str = "This game was not saved because Your games has no room left. Export \
+                          the games you want to keep, then delete them in Your games to make room.";
 
 /// The unfinished session of a page, or null: a page resuming its session reads that alone, as
 /// the library replays every played game.
@@ -754,7 +754,8 @@ mod tests {
         for n in 0..MAX_ARCHIVED_GAMES {
             write_game(&db, &game(n)).expect("room for it");
         }
-        let refused = write_game(&db, &game(MAX_ARCHIVED_GAMES)).expect_err("Your games is full");
+        let refused =
+            write_game(&db, &game(MAX_ARCHIVED_GAMES)).expect_err("Your games has no room left");
         assert!(
             refused.message.contains("was not saved"),
             "{}",
