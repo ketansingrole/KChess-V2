@@ -648,14 +648,7 @@ impl PageAction for Action {
 }
 
 impl PageView for EditorPage {
-    const INFO: PageInfo = PageInfo {
-        page: Page::Editor,
-        label: "Board editor",
-        short: "Board editor",
-        icon: "pencil-ruler",
-        group: Some(NavGroup::Review),
-        keywords: "setup position fen",
-    };
+    const PAGE: Page = Page::Editor;
 
     type Action = Action;
 

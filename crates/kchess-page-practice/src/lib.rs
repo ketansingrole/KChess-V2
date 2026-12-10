@@ -664,14 +664,7 @@ impl PageAction for Action {
 }
 
 impl PageView for PracticePage {
-    const INFO: PageInfo = PageInfo {
-        page: Page::Practice,
-        label: "Practice",
-        short: "Practice",
-        icon: "graduation-cap",
-        group: Some(NavGroup::Train),
-        keywords: "",
-    };
+    const PAGE: Page = Page::Practice;
 
     type Action = Action;
 

@@ -72,7 +72,6 @@ use kchess_ui_nav::{interface_zoom, part, swipe};
 use pages::online::state as online;
 
 fn main() {
-    pages::register_pages();
     let data_dir = match profile::data_dir() {
         Ok(dir) => dir,
         Err(cause) => {
@@ -112,13 +111,10 @@ fn main() {
         cx.activate(true);
     });
     app.run(move |cx| {
-        gpui_kit::init(cx);
+        startup::init(cx);
         cx.set_global(kchess_ui::Logger(log::write));
         motion::init(cx);
         kchess_ui::contrast::init(cx);
-        menu::init(cx);
-        help::init(cx);
-        notifications::init(cx);
         if let Err(message) = core::start(data_dir.clone(), cx) {
             log::write(Level::Error, "app", &message);
             explain_and_quit(message, cx);

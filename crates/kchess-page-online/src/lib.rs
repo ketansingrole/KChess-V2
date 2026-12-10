@@ -834,14 +834,7 @@ fn shows_game(cx: &App) -> bool {
 }
 
 impl PageView for OnlinePage {
-    const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
-        page: Page::Online,
-        label: "Play on Lichess",
-        short: "Play online",
-        icon: "globe",
-        group: Some(kchess_ui_nav::page::NavGroup::Lichess),
-        keywords: "lichess seek pairing",
-    };
+    const PAGE: Page = Page::Online;
 
     type Action = game::LiveAction;
 

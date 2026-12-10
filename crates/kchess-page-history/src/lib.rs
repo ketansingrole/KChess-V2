@@ -1080,14 +1080,7 @@ impl kchess_ui_nav::page::PageAction for Action {
 }
 
 impl PageView for HistoryPage {
-    const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
-        page: Page::History,
-        label: "Your games",
-        short: "Your games",
-        icon: "history",
-        group: Some(kchess_ui_nav::page::NavGroup::Review),
-        keywords: "game history past games archive",
-    };
+    const PAGE: Page = Page::History;
 
     type Action = Action;
 
@@ -1178,7 +1171,7 @@ impl PageView for HistoryPage {
                 "history",
                 "synced online played",
             ),
-            detail: Some(Self::INFO.label.into()),
+            detail: Some(Self::PAGE.info().label.into()),
             run: std::rc::Rc::new(open_lichess),
         }]
     }

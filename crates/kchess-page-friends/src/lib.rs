@@ -1074,14 +1074,7 @@ impl PageAction for Action {
 }
 
 impl PageView for FriendsPage {
-    const INFO: PageInfo = PageInfo {
-        page: Page::Friends,
-        label: "Following",
-        short: "Following",
-        icon: "users",
-        group: Some(NavGroup::Lichess),
-        keywords: "following players",
-    };
+    const PAGE: Page = Page::Friends;
 
     type Action = Action;
 

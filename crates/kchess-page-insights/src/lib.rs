@@ -65,14 +65,7 @@ impl Focusable for InsightsPage {
 }
 
 impl PageView for InsightsPage {
-    const INFO: PageInfo = PageInfo {
-        page: Page::Insights,
-        label: "Insights",
-        short: "Insights",
-        icon: "chart-pie",
-        group: Some(NavGroup::Lichess),
-        keywords: "stats openings performance",
-    };
+    const PAGE: Page = Page::Insights;
 
     type Action = std::convert::Infallible;
 

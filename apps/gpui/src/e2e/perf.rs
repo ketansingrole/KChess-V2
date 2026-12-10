@@ -96,9 +96,7 @@ fn timed_start(cx: TestAppContext, profile: tempfile::TempDir) -> (Harness, [f64
     cx.executor().allow_parking();
     let dir = profile.path().to_path_buf();
     cx.update(|cx| {
-        gpui_kit::init(cx);
-        crate::menu::init(cx);
-        crate::notifications::init(cx);
+        crate::startup::init(cx);
         cx.set_reduce_motion(true);
     });
     let started = Instant::now();

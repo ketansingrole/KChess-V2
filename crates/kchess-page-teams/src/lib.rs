@@ -459,14 +459,7 @@ impl Render for TeamsPage {
 }
 
 impl PageView for TeamsPage {
-    const INFO: PageInfo = PageInfo {
-        page: Page::Teams,
-        label: "Teams",
-        short: "Teams",
-        icon: "people-team",
-        group: Some(NavGroup::Lichess),
-        keywords: "team club members join",
-    };
+    const PAGE: Page = Page::Teams;
 
     type Action = std::convert::Infallible;
 

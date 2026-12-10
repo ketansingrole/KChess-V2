@@ -486,14 +486,7 @@ impl PageAction for Action {
 }
 
 impl PageView for OpeningsPage {
-    const INFO: PageInfo = PageInfo {
-        page: Page::Openings,
-        label: "Openings",
-        short: "Openings",
-        icon: "book-database",
-        group: Some(NavGroup::Train),
-        keywords: "eco gambit defense variation explorer repertoire",
-    };
+    const PAGE: Page = Page::Openings;
 
     type Action = Action;
 

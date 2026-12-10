@@ -273,14 +273,7 @@ impl Steps for WatchPage {
 }
 
 impl PageView for WatchPage {
-    const INFO: PageInfo = PageInfo {
-        page: Page::Watch,
-        label: "Watch",
-        short: "Watch",
-        icon: "tv",
-        group: Some(NavGroup::Lichess),
-        keywords: "tv broadcast",
-    };
+    const PAGE: Page = Page::Watch;
 
     type Action = Action;
 
