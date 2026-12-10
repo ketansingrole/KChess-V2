@@ -62,15 +62,15 @@ impl SettingsPage {
         };
         let (received, total) = (status.bytes, status.total_bytes);
         self.tablebase_error = None;
-        self.tablebase_download
-            .update(cx, |download, cx| download.started(received, total, cx));
+        self.downloads
+            .update(cx, |download, cx| download.tablebases_started(received, total, cx));
         cx.notify();
         let install = cx.global::<AppCore>().request(calls::TablebaseInstall {});
         cx.spawn(async move |this, cx| {
             let installed = install.await;
             this.update(cx, |this, cx| {
-                this.tablebase_download
-                    .update(cx, |download, cx| download.ended(cx));
+                this.downloads
+                    .update(cx, |download, cx| download.tablebases_ended(cx));
                 match installed {
                     Ok(status) => this.tablebases_changed(status, cx),
                     Err(cause) => {
@@ -160,10 +160,10 @@ impl SettingsPage {
         let Some(status) = self.tablebase_status(cx).cloned() else {
             return row("Checking…".into());
         };
-        let download = self.tablebase_download.read(cx);
-        let downloading = (download.progress().is_some() || status.busy).then(|| {
-            download.progress_line().unwrap_or_else(|| {
-                kchess_ui_data::tablebase_download::line(status.bytes, status.total_bytes)
+        let download = self.downloads.read(cx);
+        let downloading = (download.tablebases().is_some() || status.busy).then(|| {
+            download.tablebases_line().unwrap_or_else(|| {
+                kchess_ui_data::downloads::line(status.bytes, status.total_bytes)
             })
         });
         if let Some((share, line)) = downloading {

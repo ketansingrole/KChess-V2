@@ -178,7 +178,7 @@ fn start_models(profile: startup::Profile, cx: &mut App) {
     ai::init(cx);
     lichess_engines::init(cx);
     puzzle_db::init(cx);
-    kchess_ui_data::tablebase_download::handle(cx);
+    kchess_ui_data::downloads::handle(cx);
     game_db::init(cx);
     updates::init(cx);
     sound::init(cx);

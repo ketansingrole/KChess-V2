@@ -333,7 +333,7 @@ pub struct SettingsPage {
     voice_downloading: bool,
     /// The endgame tablebases, a download's progress and what went wrong.
     tablebases: Entity<kchess_ui_app::live::Live<kchess_contracts::calls::TablebaseStatus>>,
-    tablebase_download: Entity<kchess_ui_data::tablebase_download::TablebaseDownload>,
+    downloads: Entity<kchess_ui_data::downloads::Downloads>,
     /// Why the last download or delete failed, until the next one.
     tablebase_error: Option<SharedString>,
     /// The reads of `engine`, in any order as `size_reads`. A read from before a new engine
@@ -499,7 +499,7 @@ impl SettingsPage {
         cx: &mut Context<Self>,
     ) -> Vec<Subscription> {
         let page = cx.entity().downgrade();
-        let download = kchess_ui_data::tablebase_download::handle(cx);
+        let download = kchess_ui_data::downloads::handle(cx);
         vec![
             crate::core::profile_changes(cx, &[ProfileArea::Engine], {
                 let page = page.clone();
@@ -672,7 +672,7 @@ impl SettingsPage {
             voice_model_error: None,
             voice_downloading: false,
             tablebases,
-            tablebase_download: kchess_ui_data::tablebase_download::handle(cx),
+            downloads: kchess_ui_data::downloads::handle(cx),
             tablebase_error: None,
             lichess_server: None,
             engine_reads: crate::loading::Epoch::default(),

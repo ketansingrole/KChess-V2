@@ -5,7 +5,7 @@ use futures::StreamExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::*;
-use kchess_contracts::voice::{Phase, Progress, Status};
+use kchess_contracts::voice::{Progress, Status};
 
 use super::{Section, SettingsPage};
 use crate::widgets::{self, DownloadRow};
@@ -98,6 +98,8 @@ impl SettingsPage {
             let (outcome, ()) = futures::join!(download, watch);
             this.update(cx, |this, cx| {
                 this.voice_downloading = false;
+                this.downloads
+                    .update(cx, |downloads, cx| downloads.speech_ended(cx));
                 let failed = match outcome {
                     Some(Ok(())) => None,
                     Some(Err(cause)) => Some(cause),
@@ -161,12 +163,11 @@ impl SettingsPage {
                 .error("storage-voice-error", self.voice_model_error.clone())
         };
         if busy {
-            let progress = status.and_then(|status| status.progress.as_ref());
-            let share = progress.and_then(|progress| {
-                let total = progress.total.filter(|total| *total > 0)?;
-                Some((progress.received as f64 / total as f64).min(1.) as f32)
-            });
-            return row(progress_text(progress)).progress(share);
+            let (share, line) = status
+                .and_then(|status| status.progress.as_ref())
+                .map(kchess_ui_data::downloads::speech_line)
+                .unwrap_or((None, "Checking the speech model…".to_string()));
+            return row(line).progress(share);
         }
         match status {
             None => row("Checking the speech model…".into()),
@@ -196,24 +197,5 @@ impl SettingsPage {
                     })),
             ),
         }
-    }
-}
-
-/// How far the model's download has come, in words.
-fn progress_text(progress: Option<&Progress>) -> String {
-    match progress {
-        None => "Checking the speech model…".to_string(),
-        Some(progress) => match progress.phase {
-            Phase::Checking => "Checking the speech model…".to_string(),
-            Phase::Preparing => "Preparing offline speech recognition…".to_string(),
-            Phase::Downloading => format!(
-                "Downloading… {}{}",
-                widgets::format_bytes(progress.received as f64),
-                progress
-                    .total
-                    .map(|total| format!(" of {}", widgets::format_bytes(total as f64)))
-                    .unwrap_or_default()
-            ),
-        },
     }
 }

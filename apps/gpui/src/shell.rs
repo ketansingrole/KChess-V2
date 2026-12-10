@@ -493,7 +493,7 @@ impl Workspace {
     /// Redraws on a change to the state every window shares: updates, accounts, the network,
     /// the library, the puzzle database and voice.
     fn follow_shared(cx: &mut Context<Self>) -> Vec<Subscription> {
-        let tablebases = kchess_ui_data::tablebase_download::handle(cx);
+        let downloads = kchess_ui_data::downloads::handle(cx);
         vec![
             cx.observe(
                 &cx.global::<crate::updates::UpdatesHandle>().0.clone(),
@@ -525,7 +525,7 @@ impl Workspace {
                 &cx.global::<crate::puzzle_db::PuzzleDbHandle>().0.clone(),
                 |this, _, cx| this.shared_changed(cx),
             ),
-            cx.observe(&tablebases, |this, _, cx| this.shared_changed(cx)),
+            cx.observe(&downloads, |this, _, cx| this.shared_changed(cx)),
             cx.observe(&crate::voice::handle(cx), |this, _, cx| {
                 this.shared_changed(cx)
             }),
