@@ -33,6 +33,12 @@ it stops.
   with this computer's provider secret. `serveLichessEngines` answers whether this computer
   serves now; while the person plays a live game it answers no request: the search in progress
   ends and serving waits for the game to end.
+- Computer moves are searched per connection (each window plays its own computer game): a new
+  search supersedes only the one the same connection asked for, waits in line behind other
+  connections' searches, and `stop_connection` (a window's takeback or teardown) stops only that
+  window's search; `stop_engine` supersedes them all. Scores are for the side to move, and a
+  random move of the weakest levels (`go perft 1`) carries no score, as it is not the line the
+  engine scored.
 
 ## Consequences
 A change to which engine plays a variant, or to how a stop matches a search, changes these
@@ -44,3 +50,4 @@ answers for every frontend and must keep a late stop from ending a newer search.
 - `crates/kchess-core/src/facade/lichess_engines.rs`
 - `crates/kchess-core-engine/src/engine/provider.rs`
 - `crates/kchess-domain/src/games/human.rs`
+- `crates/kchess-core-engine/src/engine/search.rs`: `Search`, `Found`

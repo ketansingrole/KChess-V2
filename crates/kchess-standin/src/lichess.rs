@@ -1,8 +1,8 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use kchess_testkit::Request;
@@ -138,57 +138,67 @@ impl Handle {
     }
 }
 
-struct Server {
+pub struct Lichess {
     http: kchess_testkit::Server,
+    stand: Arc<Stand>,
+}
+
+struct Stand {
     next: AtomicUsize,
     sessions: Mutex<HashMap<String, Handle>>,
     played: Mutex<HashMap<String, u64>>,
+    every_scope: String,
+    unknown: Mutex<BTreeSet<String>>,
+    batches_drawn: AtomicUsize,
+    puzzles_drawn: AtomicUsize,
+    tv_line: Mutex<Option<&'static [(&'static str, &'static str)]>>,
 }
 
-#[allow(
-    clippy::expect_used,
-    reason = "without a port there is no stand-in, and every test reaching it fails"
-)]
-fn server() -> &'static Server {
-    static SERVER: OnceLock<Server> = OnceLock::new();
-    SERVER.get_or_init(|| Server {
-        http: kchess_testkit::Server::start(serve).expect("a port for Lichess"),
-        next: AtomicUsize::new(0),
-        sessions: Mutex::new(HashMap::new()),
-        played: Mutex::new(HashMap::new()),
-    })
-}
+impl Lichess {
+    pub fn start(every_scope: &[&str]) -> std::io::Result<Lichess> {
+        let stand = Arc::new(Stand {
+            next: AtomicUsize::new(0),
+            sessions: Mutex::new(HashMap::new()),
+            played: Mutex::new(HashMap::new()),
+            every_scope: every_scope.join(","),
+            unknown: Mutex::new(BTreeSet::new()),
+            batches_drawn: AtomicUsize::new(0),
+            puzzles_drawn: AtomicUsize::new(0),
+            tv_line: Mutex::new(None),
+        });
+        let serving = Arc::clone(&stand);
+        let http =
+            kchess_testkit::Server::start(move |request, out| serve(&serving, request, out))?;
+        Ok(Lichess { http, stand })
+    }
 
-pub fn play(name: &str, seconds: u64) {
-    *kchess_host::lock(&server().played)
-        .entry(name.to_lowercase())
-        .or_default() += seconds;
-}
+    pub fn base(&self) -> &str {
+        self.http.base()
+    }
 
-pub fn base() -> String {
-    server().http.base().to_string()
-}
+    pub fn play(&self, name: &str, seconds: u64) {
+        *kchess_host::lock(&self.stand.played)
+            .entry(name.to_lowercase())
+            .or_default() += seconds;
+    }
 
-static EVERY_SCOPE: OnceLock<String> = OnceLock::new();
+    pub fn session(&self, username: &str, game: bool) -> (String, Handle) {
+        let code = self.stand.next.fetch_add(1, Ordering::SeqCst).to_string();
+        let session = Handle(Arc::new(Mutex::new(Session {
+            username: username.to_string(),
+            game,
+            ..Session::default()
+        })));
+        kchess_host::lock(&self.stand.sessions).insert(code.clone(), session.clone());
+        (code, session)
+    }
 
-pub fn grant_every_scope(scopes: &[&str]) {
-    EVERY_SCOPE.get_or_init(|| scopes.join(","));
-}
-
-fn every_scope() -> String {
-    EVERY_SCOPE.get().cloned().unwrap_or_default()
-}
-
-pub fn session(username: &str, game: bool) -> (String, Handle) {
-    let server = server();
-    let code = server.next.fetch_add(1, Ordering::SeqCst).to_string();
-    let session = Handle(Arc::new(Mutex::new(Session {
-        username: username.to_string(),
-        game,
-        ..Session::default()
-    })));
-    kchess_host::lock(&server.sessions).insert(code.clone(), session.clone());
-    (code, session)
+    pub fn unknown(&self) -> Vec<String> {
+        kchess_host::lock(&self.stand.unknown)
+            .iter()
+            .cloned()
+            .collect()
+    }
 }
 
 #[allow(
@@ -244,7 +254,7 @@ fn login(request: &Request) -> Option<String> {
         .map(str::to_string)
 }
 
-fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
+fn serve(stand: &Stand, request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     if let Some(answer) = token(&request, out) {
         return answer;
     }
@@ -252,24 +262,24 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
         return answer;
     }
     let session = login(&request).and_then(|login| {
-        let sessions = kchess_host::lock(&server().sessions);
+        let sessions = kchess_host::lock(&stand.sessions);
         sessions.get(&login).cloned()
     });
-    if let Some(answer) = public_accounts(&request, out)
+    if let Some(answer) = public_accounts(stand, &request, out)
         .or_else(|| public_players(&request, session.as_ref(), out))
-        .or_else(|| public_rankings(&request, session.as_ref(), out))
-        .or_else(|| public_games(&request, out))
-        .or_else(|| public_archives(&request, session.as_ref(), out))
+        .or_else(|| public_rankings(stand, &request, session.as_ref(), out))
+        .or_else(|| public_games(stand, &request, out))
+        .or_else(|| public_archives(stand, &request, session.as_ref(), out))
         .or_else(|| public_broadcasts(&request, out))
         .or_else(|| public_events(&request, out))
     {
         return answer;
     }
     let Some(session) = session else {
-        unknown_path(&request);
+        stand.unknown_path(&request);
         return Ok(());
     };
-    signed_in(&request, &session, out)
+    signed_in(stand, &request, &session, out)
 }
 
 fn token(request: &Request, out: &mut TcpStream) -> Option<std::io::Result<()>> {
@@ -287,14 +297,19 @@ fn token(request: &Request, out: &mut TcpStream) -> Option<std::io::Result<()>> 
     None
 }
 
-fn signed_in(request: &Request, session: &Handle, out: &mut TcpStream) -> std::io::Result<()> {
+fn signed_in(
+    stand: &Stand,
+    request: &Request,
+    session: &Handle,
+    out: &mut TcpStream,
+) -> std::io::Result<()> {
     if session.lock().revoked {
         return unauthorized(out);
     }
     if let Some(answer) = external_engines(out, request, session) {
         return answer;
     }
-    if let Some(answer) = bulk_pairings(out, request, session) {
+    if let Some(answer) = bulk_pairings(stand, out, request, session) {
         return answer;
     }
     let path = request.path();
@@ -326,8 +341,7 @@ fn signed_in(request: &Request, session: &Handle, out: &mut TcpStream) -> std::i
                 &json!({ "rounds": [{ "id": id, "win": true, "ratingDiff": 7 }] }),
             );
         }
-        static DRAWN: AtomicUsize = AtomicUsize::new(0);
-        let drawn = DRAWN.fetch_add(1, Ordering::Relaxed);
+        let drawn = stand.batches_drawn.fetch_add(1, Ordering::Relaxed);
         return reply(
             out,
             &json!({
@@ -368,7 +382,7 @@ fn signed_in(request: &Request, session: &Handle, out: &mut TcpStream) -> std::i
         .or_else(|| team_signed(session, request, out))
         .or_else(|| broadcast_write(session, request, out))
         .unwrap_or_else(|| {
-            unknown_path(request);
+            stand.unknown_path(request);
             not_found(out)
         })
 }
@@ -385,15 +399,10 @@ fn unauthorized(out: &mut TcpStream) -> std::io::Result<()> {
     kchess_testkit::json(out, 401, &json!({ "error": "No such token" }))
 }
 
-static UNKNOWN: Mutex<std::collections::BTreeSet<String>> =
-    Mutex::new(std::collections::BTreeSet::new());
-
-fn unknown_path(request: &Request) {
-    kchess_host::lock(&UNKNOWN).insert(format!("{} {}", request.method, request.path()));
-}
-
-pub fn unknown() -> Vec<String> {
-    kchess_host::lock(&UNKNOWN).iter().cloned().collect()
+impl Stand {
+    fn unknown_path(&self, request: &Request) {
+        kchess_host::lock(&self.unknown).insert(format!("{} {}", request.method, request.path()));
+    }
 }
 
 fn not_found(out: &mut TcpStream) -> std::io::Result<()> {
