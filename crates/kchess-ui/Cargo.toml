@@ -27,7 +27,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 
 # The system's reduced-motion and high-contrast settings (`SystemParametersInfoW`).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101", features = ["Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 # Headless windows and app contexts for the tests (`#[gpui_kit::test]`).
