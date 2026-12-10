@@ -603,6 +603,7 @@ said! {
     fn has_no_games_that_match(username) = "core-has-no-games-that-match";
     fn invalid_answer_of(method) = "core-invalid-answer-of";
     fn is_not_connected_connect_it_in_settings(wanted) = "core-is-not-connected-connect-it-in-settings";
+    fn kchess_cannot_play(variant) = "core-kchess-cannot-play";
     fn kchess_cannot_show_variant_games_yet(variant) = "core-kchess-cannot-show-variant-games-yet";
     fn kchess_could_not_finish(method) = "core-kchess-could-not-finish";
     fn lichess_added_no_chapters_a_study_holds(max_chapters) = "core-lichess-added-no-chapters-a-study-holds";
@@ -610,6 +611,7 @@ said! {
     fn lichess_blocks_even_for_direct_challenges_the(perf, label) = "core-lichess-blocks-even-for-direct-challenges-the";
     fn lichess_blocks_for_public_seeks_the_board(perf, label) = "core-lichess-blocks-for-public-seeks-the-board";
     fn lichess_did_not(what) = "core-lichess-did-not";
+    fn lichess_does_not_let_apps_play(speed) = "core-lichess-does-not-let-apps-play";
     fn lichess_has_no_games_for(month) = "core-lichess-has-no-games-for";
     fn lichess_has_no_games_for_yet(wanted) = "core-lichess-has-no-games-for-yet";
     fn lichess_has_not_yet_allowed_kchess_to(scopes) = "core-lichess-has-not-yet-allowed-kchess-to";

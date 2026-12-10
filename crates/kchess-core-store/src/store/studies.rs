@@ -821,7 +821,7 @@ fn finish_studies(
                 db,
                 STUDIES,
                 &json!({ "version": 3 }),
-                &kchess_contracts::said::Said::data(""),
+                &kchess_contracts::said::THE_STUDY_COULD_NOT_BE_SAVED,
             )?;
         }
         for item in original {

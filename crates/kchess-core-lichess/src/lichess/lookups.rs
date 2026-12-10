@@ -668,7 +668,7 @@ fn master_game_error(cause: CoreError) -> CoreError {
     match cause.kind {
         Some(ErrorKind::RateLimited | ErrorKind::TimedOut) => cause,
         _ if cause.aborted => cause,
-        Some(ErrorKind::Login) => explorer_error(cause, kchess_contracts::said::Said::data("")),
+        Some(ErrorKind::Login) => explorer_error(cause, kchess_contracts::said::THE_MASTER_GAME_COULD_NOT_BE_LOADED),
         _ => cause.with_message(kchess_contracts::said::THE_MASTER_GAME_COULD_NOT_BE_LOADED),
     }
 }

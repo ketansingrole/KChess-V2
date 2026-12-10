@@ -336,11 +336,11 @@ fn incoming_row(
                     })),
             )
             .child(widgets::caption(sub, palette))
-            .children(challenge.problem.clone().map(|problem| {
+            .children(challenge.problem.as_ref().map(|problem| {
                 div()
                     .text_size(font::SMALL)
                     .text_color(palette.warning)
-                    .child(problem)
+                    .child(text::said(problem))
             })),
     )
     .child(

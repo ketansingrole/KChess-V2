@@ -115,7 +115,6 @@ impl OnlineApi for Core {
         {
             let problem = challenge
                 .problem
-                .map(kchess_contracts::said::Said::data)
                 .unwrap_or(kchess_contracts::said::ONLY_CHALLENGES_SENT_TO_YOU_CAN_BE);
             return Err(CoreError::new(problem));
         }

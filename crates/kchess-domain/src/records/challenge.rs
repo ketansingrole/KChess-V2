@@ -109,7 +109,7 @@ pub struct ChallengeInfo {
     pub initial_fen: Option<String>,
     pub playable: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub problem: Option<String>,
+    pub problem: Option<crate::said::Said>,
     /// Milliseconds since the Unix epoch.
     pub received_at: i64,
 }
@@ -357,11 +357,10 @@ pub fn read_challenge_event(account: &str, raw: &Value, now: i64) -> Option<Chal
         .unwrap_or_else(|| parsed.variant_key.clone());
     let variant = Named::<Variant>::from(parsed.variant_key);
     let problem = if variant.played().is_none() {
-        Some(format!("KChess cannot play {variant_name}."))
+        Some(crate::said::kchess_cannot_play(&variant_name))
     } else if !board_ok {
-        Some(format!(
-            "Lichess does not let third-party apps play {} games.",
-            parsed.speed
+        Some(crate::said::lichess_does_not_let_apps_play(
+            parsed.speed.to_string(),
         ))
     } else {
         None
@@ -482,7 +481,7 @@ mod tests {
         .unwrap()
         .info;
         assert!(!unknown.playable);
-        assert!(unknown.problem.unwrap().contains("Bughouse"));
+        assert!(unknown.problem.unwrap().english().contains("Bughouse"));
         let mut bullet = challenge(json!({}));
         bullet["compat"] = json!({ "board": false });
         assert!(
