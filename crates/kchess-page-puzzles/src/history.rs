@@ -94,7 +94,7 @@ fn mode_look(mode: &str) -> (&'static str, Icon, &'static str) {
             icon("cloud-upload"),
             "Counted in your Lichess puzzle rating",
         ),
-        "retry" => ("Retry", icon("rotate-ccw"), "Tried again: not counted"),
+        "retry" => ("Retried", icon("rotate-ccw"), "Tried again: not counted"),
         "lichess" => (
             "Lichess",
             icon("cloud-download"),

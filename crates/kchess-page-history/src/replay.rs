@@ -244,7 +244,6 @@ impl Render for GameReplay {
                 self.moves.len(),
                 select,
                 widgets::TurnButton::Flip(flip),
-                cx,
             ));
         surface::keys(div().size_full(), &self.focus, cx)
             .on_action(cx.listener(|this, _: &FlipBoard, _, cx| this.flip(cx)))

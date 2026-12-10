@@ -203,7 +203,7 @@ impl AnalysisPage {
                     .ghost()
                     .small()
                     .icon(icon("arrow-up-down"))
-                    .tooltip(kchess_ui_board::flip_label(cx))
+                    .tooltip_with_action("Flip board", &kchess_ui_board::FlipBoard, None)
                     .accessibility_label("Flip board")
                     .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
             )
@@ -260,12 +260,14 @@ fn edit_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState
     menu.item(
         PopupMenuItem::new("Undo")
             .icon(icon("undo-2"))
+            .action(Box::new(gpui_kit::component::input::Undo))
             .disabled(!state.can_undo)
             .on_click(page_action(page, |page, window, cx| page.undo(window, cx))),
     )
     .item(
         PopupMenuItem::new("Redo")
             .icon(icon("redo-2"))
+            .action(Box::new(gpui_kit::component::input::Redo))
             .disabled(!state.can_redo)
             .on_click(page_action(page, |page, window, cx| page.redo(window, cx))),
     )
@@ -280,6 +282,7 @@ fn edit_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState
     .item(
         PopupMenuItem::new("Copy PGN")
             .icon(icon("file-text"))
+            .action(Box::new(gpui_kit::component::input::Copy))
             .on_click(page_action(page, |page, window, cx| {
                 page.copy_pgn(window, cx)
             })),

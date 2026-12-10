@@ -162,11 +162,11 @@ pub(crate) fn takeback_button(id: &'static str, enabled: bool) -> Button {
 }
 
 /// Flip board, `id`, its key in its tooltip.
-pub(crate) fn flip_button(id: &'static str, cx: &App) -> Button {
+pub(crate) fn flip_button(id: &'static str) -> Button {
     Button::new(id)
         .outline()
         .icon(icon("arrow-up-down"))
-        .tooltip(kchess_ui_board::flip_label(cx))
+        .tooltip_with_action("Flip board", &kchess_ui_board::FlipBoard, None)
         .accessibility_label("Flip board")
 }
 

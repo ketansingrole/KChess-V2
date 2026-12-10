@@ -4,6 +4,7 @@
 //! read; it closes again without leaving the page, so it never takes you away from a game.
 
 use crate::theme::font;
+use crate::theme::font::TextRole as _;
 use crate::theme::icon_size;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -179,13 +180,7 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
         .gap(space::XS)
         .px(space::S)
         .pb(space::XS)
-        .child(
-            div()
-                .flex_1()
-                .text_size(font::LARGE)
-                .font_weight(FontWeight::SEMIBOLD)
-                .child("Notifications"),
-        )
+        .child(div().flex_1().text_label().child("Notifications"))
         .when(unread > 0, |header| {
             header.child(
                 crate::widgets::text_button("notifications-mark-read")

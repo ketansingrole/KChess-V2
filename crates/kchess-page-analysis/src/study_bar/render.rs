@@ -10,6 +10,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 
 use super::{STUDY_BAR, StudyBar};
 use crate::studies::MAX_CHAPTERS;
@@ -114,8 +115,7 @@ impl StudyBar {
             .child(
                 div()
                     .w(px(280.))
-                    .text_size(font::LARGE)
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_label()
                     .text_color(palette.highlighted)
                     .child(
                         Input::new(&self.name)

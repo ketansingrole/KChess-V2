@@ -3,6 +3,7 @@
 use super::*;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 
 /// A switch with its label beside it: the switch is a 24 px target (WCAG 2.5.8) named by the
 /// label, which takes the row's text size and toggles it too.
@@ -74,10 +75,6 @@ fn switch_parts(
 pub fn view_toggles(cx: &App) -> impl IntoElement {
     let frontend = crate::settings::frontend(cx);
     let (blindfold, zen) = (frontend.blindfold, frontend.zen_mode);
-    let zen_label: SharedString = match crate::keys(&crate::ToggleZen, cx) {
-        Some(key) => format!("Zen mode ({key})").into(),
-        None => "Zen mode".into(),
-    };
     let toggle =
         |id: &'static str, glyph: gpui_kit::component::Icon, label: SharedString, on: bool| {
             Button::new(id)
@@ -102,9 +99,11 @@ pub fn view_toggles(cx: &App) -> impl IntoElement {
             }),
         )
         .child(
-            toggle("zen", icon("maximize"), zen_label, zen).on_click(|_, _, cx| {
-                crate::settings::change(cx, |s| s.frontend.zen_mode = !s.frontend.zen_mode)
-            }),
+            toggle("zen", icon("maximize"), "Zen mode".into(), zen)
+                .tooltip_with_action("Zen mode", &crate::ToggleZen, None)
+                .on_click(|_, _, cx| {
+                    crate::settings::change(cx, |s| s.frontend.zen_mode = !s.frontend.zen_mode)
+                }),
         )
 }
 
@@ -125,8 +124,7 @@ pub fn setting_info(
                     title.clone(),
                 ))
                 .test_support()
-                .text_size(font::LARGE)
-                .font_weight(FontWeight::MEDIUM)
+                .text_label()
                 .text_color(palette.highlighted)
                 .child(title),
         )
@@ -216,8 +214,7 @@ pub fn field(
         .gap(space::S)
         .child(
             div()
-                .text_size(font::LARGE)
-                .font_weight(FontWeight::MEDIUM)
+                .text_label()
                 .text_color(palette.highlighted)
                 .child(label),
         )

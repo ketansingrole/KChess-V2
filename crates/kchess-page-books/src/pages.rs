@@ -3,6 +3,7 @@
 
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use std::path::PathBuf;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -346,8 +347,7 @@ impl BooksPage {
                 div()
                     .min_w_0()
                     .truncate()
-                    .text_size(font::LARGE)
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_label()
                     .text_color(palette.highlighted)
                     .child(title)
             }))

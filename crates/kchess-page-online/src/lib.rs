@@ -21,6 +21,7 @@
 use kchess_hack as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 
 // The app's services, the design system and the board, under the names this page's modules use.
@@ -693,7 +694,7 @@ impl OnlinePage {
                 .w(px(420.))
                 .items_center()
                 .gap(space::M)
-                .child(widgets::spinner(px(28.)).color(palette.primary))
+                .child(widgets::spinner(widgets::SpinnerSize::Page).color(palette.primary))
                 .child(widgets::heading(status, palette))
                 .child(widgets::hint(summary(&online.form, label), palette))
                 .child(
@@ -1028,8 +1029,7 @@ fn form_field(label: &str, hint: Option<String>, control: AnyElement, palette: &
         .child(
             h_flex()
                 .gap(space::XS)
-                .text_size(font::LARGE)
-                .font_weight(FontWeight::MEDIUM)
+                .text_label()
                 .child(label.to_string())
                 .children(hint.map(|hint| {
                     div()
@@ -1077,12 +1077,7 @@ fn time_grid(minutes_now: f64, palette: &Palette) -> Div {
                 .cursor_pointer()
                 .when(!chosen, |cell| cell.pressable_tile(palette))
                 .on_click(set_form(|form, value| form.minutes = value, *minutes))
-                .child(
-                    div()
-                        .text_size(font::LARGE)
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(format!("{minutes} min")),
-                )
+                .child(div().text_label().child(format!("{minutes} min")))
                 .child(
                     div()
                         .text_size(font::CAPTION)

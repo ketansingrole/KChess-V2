@@ -420,8 +420,7 @@ impl OpeningsPage {
                             .id("opening-title")
                             .test_support()
                             .aria_label(title.clone())
-                            .text_size(font::LARGE)
-                            .font_weight(FontWeight::MEDIUM)
+                            .text_label()
                             .text_color(palette.highlighted)
                             .child(title),
                     )
@@ -530,13 +529,11 @@ impl OpeningsPage {
                 .when(more, |section| {
                     section.child(
                         h_flex().child(
-                            Button::new("description-more")
-                                .link()
-                                .small()
+                            widgets::text_button("description-more")
                                 .label(if self.full_description {
-                                    "Less"
+                                    "Show less"
                                 } else {
-                                    "More"
+                                    "Show more"
                                 })
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.full_description = !this.full_description;
@@ -628,7 +625,7 @@ fn detail_head(cx: &Context<OpeningsPage>) -> Div {
                 .ghost()
                 .small()
                 .icon(icon("arrow-up-down"))
-                .tooltip(kchess_ui_board::flip_label(cx))
+                .tooltip_with_action("Flip board", &kchess_ui_board::FlipBoard, None)
                 .accessibility_label("Flip board")
                 .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
         )

@@ -756,7 +756,7 @@ fn friend_actions(
                 .small()
                 .ghost()
                 .icon(icon("ellipsis"))
-                .accessibility_label("More")
+                .accessibility_label("More actions")
                 .dropdown_menu(move |menu, _, _| {
                     more_menu(menu, &more_name, (games, stored), syncing)
                 }),
@@ -886,7 +886,9 @@ impl FriendsPage {
                         widgets::format_bytes(stored),
                         widgets::format_bytes(downloaded)
                     ))
-                    .when(self.loading, |row| row.child(widgets::spinner(px(14.)))),
+                    .when(self.loading, |row| {
+                        row.child(widgets::spinner(widgets::SpinnerSize::BesideText))
+                    }),
             )
             .child(
                 widgets::card_part(widgets::CardPart::Top, palette)
@@ -1012,7 +1014,9 @@ impl FriendsPage {
             player_search::NameSearch {
                 id: "friends-match",
                 field: widgets::search_input(&self.input, "Lichess username to follow")
-                    .when(busy, |field| field.suffix(widgets::spinner(px(14.))))
+                    .when(busy, |field| {
+                        field.suffix(widgets::spinner(widgets::SpinnerSize::BesideText))
+                    })
                     .into_any_element(),
                 typed: &typed_name,
                 typed_hint: Some("Follow"),
@@ -1099,7 +1103,6 @@ impl FriendsPage {
                     card.child(
                         h_flex().child(
                             widgets::text_button("friends-timeline-more")
-                                .small()
                                 .label("Show more")
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.timeline_shown += TIMELINE_MORE;

@@ -465,7 +465,6 @@ impl LocalPage {
                 moves.len(),
                 select,
                 widgets::TurnButton::Flip(flip),
-                cx,
             ))
             .child(self.render_actions(narrow, cx))
             .when(!frontend.zen_mode, |panel| {

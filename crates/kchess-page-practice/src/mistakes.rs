@@ -5,6 +5,7 @@
 use kchess_contracts::calls;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_app::log::ResultExt as _;
 use std::time::Duration;
 
@@ -673,13 +674,7 @@ impl Mistakes {
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(font::LARGE)
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(title(game)),
-                    )
+                    .child(div().truncate().text_label().child(title(game)))
                     .child(widgets::caption(sub, palette)),
             )
             .child(

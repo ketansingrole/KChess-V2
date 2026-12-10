@@ -9,6 +9,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 use kchess_ui_app::log::ResultExt as _;
 
@@ -437,8 +438,7 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
                 .bg(palette.bg)
                 .child(
                     div()
-                        .text_size(font::LARGE)
-                        .font_weight(FontWeight::MEDIUM)
+                        .text_label()
                         .text_color(palette.highlighted)
                         .child("Puzzle database"),
                 )

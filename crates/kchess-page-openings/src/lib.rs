@@ -51,7 +51,7 @@ const LIMIT: usize = 60;
 const SEARCH_DELAY: Duration = Duration::from_millis(120);
 const BROWSER_MAX: Pixels = px(1100.);
 const CARD_MIN: Pixels = px(150.);
-const CARD_GAP: Pixels = px(16.);
+const CARD_GAP: Pixels = kchess_ui::space::CARD_GAP;
 
 const GROUPS: [(&str, &str, &[&str]); 4] = [
     ("e4", "1.e4", &["e2e4"]),

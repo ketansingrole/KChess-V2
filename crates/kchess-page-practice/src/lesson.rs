@@ -819,15 +819,12 @@ impl Lesson {
                         )
                     })
                     .child(
-                        flip_button("lesson-flip", cx)
+                        flip_button("lesson-flip")
                             .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
                     )
                     .child(
-                        Button::new("lesson-retry")
-                            .when(over && !success, |button| button.primary())
+                        widgets::try_again("lesson-retry")
                             .when(!(over && !success), |button| button.outline())
-                            .icon(icon("rotate-cw"))
-                            .label("Try again")
                             .disabled(self.moves.is_empty())
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.open_step(this.step, this.chapter, cx)

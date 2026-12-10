@@ -70,7 +70,7 @@ use crate::widgets::Pill;
 const SORTS: [(&str, &str); 2] = [("recent", "Recently edited"), ("name", "Name")];
 /// The cards' columns.
 const CARD_MIN: Pixels = px(210.);
-const CARD_GAP: Pixels = px(16.);
+const CARD_GAP: Pixels = kchess_ui::space::CARD_GAP;
 /// "Edited 2 min ago" is redrawn this often.
 const CLOCK: Duration = Duration::from_secs(60);
 
