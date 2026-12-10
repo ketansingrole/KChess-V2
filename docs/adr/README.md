@@ -107,10 +107,10 @@ the old one's status `Superseded by NNNN`.
 | [0097](0097-xtask-fuzz-targets-checked.md) | `check` compiles the fuzz targets on stable Cargo |
 | [0098](0098-xtask-gpui-libraries-first.md) | On Linux, `check` refuses at once when GPUI's system libraries are missing |
 | [0099](0099-xtask-ci-changes-scope.md) | CI runs its code jobs only for more than documents, and its packaging jobs only for what packaging reads |
-| [0102](0102-linux-window-keeps-its-smallest-size.md) | Linux's window keeps the smallest size too, through a vendored Linux backend |
-| [0103](0103-delete-all-data-erases-before-quitting.md) | Delete all data erases the profile before KChess quits |
-| [0104](0104-f1-opens-help.md) | F1 and ⌘? open KChess Help |
-| [0105](0105-auto-interface-size-follows-system-text-size.md) | Auto interface size follows the system's text size on Windows and Linux |
-| [0106](0106-menu-access-keys.md) | Menus have access keys on Windows and Linux: Alt and a letter, and Alt alone on Windows |
-| [0107](0107-sidebar-more.md) | Five rarely used pages fold under More in the sidebar; every page stays in the Go menu and Quick Pick |
-| [0108](0108-performance-budgets-and-the-real-window.md) | Launch, move and page-switch budgets held on every CI runner; a real window at 200% keeps its smallest size under Xvfb |
+| [0140](0140-linux-window-keeps-its-smallest-size.md) | Linux's window keeps the smallest size too, through a vendored Linux backend |
+| [0141](0141-delete-all-data-erases-before-quitting.md) | Delete all data erases the profile before KChess quits |
+| [0142](0142-f1-opens-help.md) | F1 and ⌘? open KChess Help |
+| [0143](0143-auto-interface-size-follows-system-text-size.md) | Auto interface size follows the system's text size on Windows and Linux |
+| [0144](0144-menu-access-keys.md) | Menus have access keys on Windows and Linux: Alt and a letter, and Alt alone on Windows |
+| [0145](0145-sidebar-more.md) | Five rarely used pages fold under More in the sidebar; every page stays in the Go menu and Quick Pick |
+| [0146](0146-performance-budgets-and-the-real-window.md) | Launch, move and page-switch budgets held on every CI runner; a real window at 200% keeps its smallest size under Xvfb |

@@ -1,4 +1,4 @@
-# 0106. Menus have access keys on Windows and Linux
+# 0144. Menus have access keys on Windows and Linux
 
 Status: Accepted, 2026-12-10. Adds to 0080.
 

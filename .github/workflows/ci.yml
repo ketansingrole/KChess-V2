@@ -342,7 +342,7 @@ jobs:
           retention-days: 14
       # Launch, a move on the board and a page switch, timed headless from the test build above
       # (seconds): the main thread's share on each platform, kept as an artifact and held to CI's
-      # budgets (docs/benchmarks/platforms.md, docs/adr/0108-performance-budgets-and-the-real-window.md).
+      # budgets (docs/benchmarks/platforms.md, docs/adr/0146-performance-budgets-and-the-real-window.md).
       - run: cargo test -p kchess-gpui --locked --bin KChess e2e::perf::launch_and_a_move_on_this_platform -- --ignored --exact --nocapture
         env:
           KCHESS_PERF_OUT: ${{ runner.temp }}/perf.json
@@ -355,7 +355,7 @@ jobs:
           retention-days: 14
       # A real window under Xvfb and Openbox, which honours its size hints: at 200% interface size
       # it is asked down to 480x360 and back up, and fails unless it keeps the smallest size 200%
-      # allows (docs/adr/0108-performance-budgets-and-the-real-window.md). A debug build: it times
+      # allows (docs/adr/0146-performance-budgets-and-the-real-window.md). A debug build: it times
       # nothing. Its own core, not a `kchess-service` the cache may hold from another build; no
       # engine, as the scenario starts none.
       - if: runner.os == 'Linux'

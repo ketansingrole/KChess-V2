@@ -61,7 +61,6 @@ const BUDGETS: [(&str, f64); 4] = [
     ("page_open_ms_p95", 100.),
 ];
 
-
 struct Options {
     builds: Vec<(String, PathBuf)>,
     runs: usize,
@@ -658,8 +657,10 @@ mod tests {
         assert!(within_budgets(&options, &[run([480., 360.])]).is_err());
         assert_eq!(
             over_budget(&options, &[run([480., 360.])]),
-            ["window-resize run 1: asked for [480.0,360.0] at 200%, the window's content was \
-              [480.0,360.0] against its smallest [1280.0,1240.0]"]
+            [
+                "window-resize run 1: asked for [480.0,360.0] at 200%, the window's content was \
+              [480.0,360.0] against its smallest [1280.0,1240.0]"
+            ]
         );
     }
 }

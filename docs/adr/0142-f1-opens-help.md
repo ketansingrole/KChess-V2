@@ -1,4 +1,4 @@
-# 0104. F1 and ⌘? open KChess Help
+# 0142. F1 and ⌘? open KChess Help
 
 Status: Accepted, 2026-12-10. Supersedes the F1 and ⌘?/Ctrl+? bindings of 0080.
 
