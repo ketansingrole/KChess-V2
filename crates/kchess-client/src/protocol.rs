@@ -60,6 +60,8 @@ pub enum Frame {
     Refuse {
         reason: RefuseReason,
         message: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        said: Option<kchess_contracts::said::Said>,
         sole: bool,
         clients: Vec<ClientSummary>,
     },
@@ -159,19 +161,40 @@ impl From<CoreError> for Answer {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(tag = "start", rename_all = "camelCase")]
 pub enum StartReport {
     Ready,
     AlreadyRunning,
-    Failed { message: String },
+    Failed {
+        message: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        said: Option<kchess_contracts::said::Said>,
+    },
 }
 
 impl StartReport {
+    pub fn failed(said: kchess_contracts::said::Said) -> StartReport {
+        StartReport::Failed {
+            message: said.english(),
+            said: Some(said),
+        }
+    }
+
+    pub fn said(&self) -> Option<kchess_contracts::said::Said> {
+        match self {
+            StartReport::Failed { said: Some(said), .. } => Some(said.clone()),
+            StartReport::Failed { message, said: None } => {
+                Some(kchess_contracts::said::Said::data(message.clone()))
+            }
+            StartReport::Ready | StartReport::AlreadyRunning => None,
+        }
+    }
+
     pub fn line(&self) -> String {
         let mut line = serde_json::to_string(self).unwrap_or_else(|_| {
             String::from(
-                r#"{"start":"failed","message":"The KChess core could not say it started."}"#,
+                r#"{"start":"failed","message":"The KChess core could not say it started.","said":{"id":"core-the-kchess-core-could-not-say-it-started"}}"#,
             )
         });
         line.push('\n');
@@ -308,9 +331,10 @@ mod tests {
         for report in [
             StartReport::Ready,
             StartReport::AlreadyRunning,
-            StartReport::Failed {
-                message: "Could not lock the profile.\nNot a directory".into(),
-            },
+            StartReport::failed(kchess_contracts::said::file_problem(
+                "Could not lock the profile.",
+                kchess_contracts::said::Said::data("Not a directory"),
+            )),
         ] {
             let line = report.line();
             assert_eq!(line.matches('\n').count(), 1, "{line}");

@@ -272,18 +272,16 @@ async fn hold_start_lock(profile: &Path) -> Result<std::fs::File, StartReport> {
 }
 
 fn failed(error: &CoreError) -> StartReport {
-    StartReport::Failed {
-        message: error.message.clone(),
-    }
+    StartReport::failed(error.said.clone())
 }
 
-fn failed_with(message: String) -> StartReport {
-    StartReport::Failed { message }
+fn failed_with(said: kchess_contracts::said::Said) -> StartReport {
+    StartReport::failed(said)
 }
 
 pub async fn start(options: ServeOptions) -> Result<Serving, StartReport> {
     let profile: PathBuf = discovery::canonical(&options.config.data_dir)
-        .map_err(|error| failed_with(format!("The profile is unavailable: {error}")))?;
+        .map_err(|error| failed_with(kchess_contracts::said::the_profile_is_unavailable(error.to_string())))?;
     let starting = hold_start_lock(&profile).await?;
     let host = Arc::new(ServiceHost::new(&profile));
     let mut config = options.config;
@@ -303,9 +301,9 @@ pub async fn start(options: ServeOptions) -> Result<Serving, StartReport> {
     let _ = std::fs::remove_file(profile.join(discovery::INFO_FILE));
     let _ = std::fs::remove_file(profile.join(discovery::TOKEN_FILE));
     let socket = discovery::socket_path(&profile)
-        .map_err(|error| failed_with(format!("The socket folder is unavailable: {error}")))?;
+        .map_err(|error| failed_with(kchess_contracts::said::the_socket_folder_is_unavailable(error.to_string())))?;
     let listener = Listener::bind(&socket)
-        .map_err(|error| failed_with(format!("The socket could not open: {error}")))?;
+        .map_err(|error| failed_with(kchess_contracts::said::the_socket_could_not_open(error.to_string())))?;
     // Removed while the closing core still holds the lock: once it is released, a successor may
     // bind the same socket path and write its own discovery files, which a removal after the close
     // took away, leaving the new core unreachable.
@@ -319,9 +317,9 @@ pub async fn start(options: ServeOptions) -> Result<Serving, StartReport> {
         });
     }
     let token =
-        discovery::new_token().map_err(|error| failed_with(format!("No token: {error}")))?;
+        discovery::new_token().map_err(|error| failed_with(kchess_contracts::said::no_token(error.to_string())))?;
     discovery::write_private(&profile.join(discovery::TOKEN_FILE), token.as_bytes())
-        .map_err(|error| failed_with(format!("The token could not be written: {error}")))?;
+        .map_err(|error| failed_with(kchess_contracts::said::the_token_could_not_be_written(error.to_string())))?;
     let info = CoreInfo {
         pid: std::process::id(),
         socket: socket.to_string_lossy().to_string(),
@@ -329,9 +327,14 @@ pub async fn start(options: ServeOptions) -> Result<Serving, StartReport> {
         protocol: protocol::protocol(),
         started_at: u64::try_from(kchess_core::time::now_ms()).unwrap_or(0),
     };
-    let text = serde_json::to_vec_pretty(&info).map_err(|error| failed_with(error.to_string()))?;
+    let text = serde_json::to_vec_pretty(&info).map_err(|error| failed_with(kchess_contracts::said::Said::data(error.to_string())))?;
     discovery::write_private(&profile.join(discovery::INFO_FILE), &text)
-        .map_err(|error| failed_with(format!("core.json could not be written: {error}")))?;
+        .map_err(|error| {
+            failed_with(kchess_contracts::said::file_could_not_be_written(
+                "core.json",
+                error.to_string(),
+            ))
+        })?;
     drop(starting);
     host.log(
         Level::Info,
@@ -434,13 +437,11 @@ async fn idle_watch(state: Arc<State>, idle: Duration) {
 
 /// Why a client of another protocol is refused: its release, or, when both sides are the same
 /// release, a different build of it (a development build after the contracts changed).
-fn version_refusal(core: &str, client: &str) -> String {
+fn version_refusal(core: &str, client: &str) -> kchess_contracts::said::Said {
     if core == client {
-        format!(
-            "Another build of KChess {core} runs this profile's core. Quit it to open this app."
-        )
+        kchess_contracts::said::another_build_runs_this_profiles_core(core)
     } else {
-        format!("KChess {core} runs this profile's core; this app is {client}.")
+        kchess_contracts::said::another_release_runs_this_profiles_core(core, client)
     }
 }
 
@@ -471,7 +472,8 @@ pub(crate) async fn handle(state: Arc<State>, stream: Stream, same_user: bool) {
             &mut writer,
             &Frame::Refuse {
                 reason: RefuseReason::Unauthorized,
-                message: "This client may not use the KChess core.".into(),
+                message: kchess_contracts::said::THIS_CLIENT_MAY_NOT_USE_THE_CORE.english(),
+                said: Some(kchess_contracts::said::THIS_CLIENT_MAY_NOT_USE_THE_CORE),
                 sole: false,
                 clients: Vec::new(),
             },
@@ -636,11 +638,13 @@ async fn refuse_version<W: tokio::io::AsyncWrite + Unpin>(
         *closing |= sole;
         (clients, sole)
     };
+    let refusal = version_refusal(&state.release, release);
     let _ = write_frame(
         writer,
         &Frame::Refuse {
             reason: RefuseReason::Version,
-            message: version_refusal(&state.release, release),
+            message: refusal.english(),
+            said: Some(refusal),
             sole,
             clients,
         },

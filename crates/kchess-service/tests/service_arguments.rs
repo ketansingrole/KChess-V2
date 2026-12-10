@@ -22,7 +22,7 @@ async fn a_service_started_with_wrong_arguments_says_why_as_it_stops() {
         assert_eq!(ran.status.code(), Some(2), "{wrong:?}");
         let line = String::from_utf8(ran.stdout).expect("text");
         match StartReport::read(&line) {
-            Some(StartReport::Failed { message }) => assert!(
+            Some(StartReport::Failed { message, .. }) => assert!(
                 message.starts_with("The KChess core could not start: ") && message.contains(said),
                 "{message}"
             ),
@@ -36,8 +36,8 @@ async fn a_service_started_with_wrong_arguments_says_why_as_it_stops() {
         .expect("ran");
     assert_eq!(
         StartReport::read(&String::from_utf8(ran.stdout).expect("text")),
-        Some(StartReport::Failed {
-            message: "The KChess core could not start: --profile is required".into()
-        })
+        Some(StartReport::failed(
+            kchess_contracts::said::the_kchess_core_could_not_start("--profile is required")
+        ))
     );
 }

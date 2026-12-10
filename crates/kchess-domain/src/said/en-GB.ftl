@@ -17,6 +17,82 @@ core-a-study-must-keep-at-least-one = A study must keep at least one chapter.
 core-a-tablebase-file-did-not-download-correctly = A tablebase file did not download correctly. Try again.
 core-a-tablebase-probe-failed = A tablebase probe failed.
 core-account-was-logged-out = Account was logged out.
+core-activity-correspondence-moves =
+    { $moves ->
+         [one] Played { $moves } move
+        *[other] Played { $moves } moves
+    } in { $games ->
+         [one] { $games } correspondence game
+        *[other] { $games } correspondence games
+    }
+core-activity-created-study = Created the study { $name }
+core-activity-draws =
+    { $count ->
+         [one] { $count } draw
+        *[other] { $count } draws
+    }
+core-activity-failed-puzzles =
+    { $count ->
+         [one] Failed { $count } puzzle
+        *[other] Failed { $count } puzzles
+    }
+core-activity-finished-correspondence = Finished correspondence games: { $score }
+core-activity-gained-followers =
+    { $count ->
+         [one] Gained { $count } follower
+        *[other] Gained { $count } followers
+    }
+core-activity-joined-team = Joined the team { $name }
+core-activity-losses =
+    { $count ->
+         [one] { $count } loss
+        *[other] { $count } losses
+    }
+core-activity-played-games =
+    { $count ->
+         [one] Played { $count } { $perf } game: { $score }
+        *[other] Played { $count } { $perf } games: { $score }
+    }
+core-activity-posted-in = Posted in { $name }
+core-activity-practised = Practised { $name }
+core-activity-puzzle-runs =
+    { $count ->
+         [one] Played { $name }: { $count } run, best { $best }
+        *[other] Played { $name }: { $count } runs, best { $best }
+    }
+core-activity-ranked =
+    { $games ->
+         [one] Ranked #{ $rank } in { $name } · { $games } game
+        *[other] Ranked #{ $rank } in { $name } · { $games } games
+    }
+core-activity-ranked-top =
+    { $games ->
+         [one] Ranked #{ $rank } in { $name } (top { $percent }%) · { $games } game
+        *[other] Ranked #{ $rank } in { $name } (top { $percent }%) · { $games } games
+    }
+core-activity-solved-and-failed =
+    { $solved ->
+         [one] Solved { $solved } puzzle, failed { $failed }
+        *[other] Solved { $solved } puzzles, failed { $failed }
+    }
+core-activity-solved-puzzles =
+    { $count ->
+         [one] Solved { $count } puzzle
+        *[other] Solved { $count } puzzles
+    }
+core-activity-started-following = Started following { $name }
+core-activity-streamed = Streamed on Lichess
+core-activity-supported-lichess =
+    { $months ->
+         [one] Supported Lichess for { $months } month
+        *[other] Supported Lichess for { $months } months
+    }
+core-activity-took-part-in-simul = Took part in the simul { $name }
+core-activity-wins =
+    { $count ->
+         [one] { $count } win
+        *[other] { $count } wins
+    }
 core-alpha-cephei = Alpha Cephei
 core-already-has = { $name } already has { $wanted }.
 core-an-argument-of-could-not-be-written = An argument of { $method } could not be written.
@@ -24,10 +100,22 @@ core-an-engine-search-is-already-active = An engine search is already active.
 core-analysis-is-unavailable-during-a-live-lichess = Analysis is unavailable during a live Lichess game.
 core-analysis-is-unavailable-until-your-lichess-game = Analysis is unavailable until your Lichess game status is verified.
 core-analysis-is-unavailable-while-you-play-in = Analysis is unavailable while you play in a Lichess arena.
+core-another-build-runs-this-profiles-core = Another build of KChess { $core } runs this profile's core. Quit it to open this app.
 core-another-database-is-named = Another database is named “{ $name }”.
 core-another-import-is-running-wait-for-it = Another import is running. Wait for it or cancel it first.
+core-another-kchess-core-still-holds-this-profile = Another KChess core still holds this profile.
 core-another-program-is-using-the-file = Another program is using the file. Close it, then try again.
+core-another-release-runs-this-profiles-core = KChess { $core } runs this profile's core; this app is { $client }.
 core-attachment-cancelled = Attachment cancelled.
+core-band-20-to-39-moves = 20–39 moves
+core-band-40-to-59-moves = 40–59 moves
+core-band-60-moves-or-more = 60 moves or more
+core-band-much-stronger = Much stronger (+200 or more)
+core-band-much-weaker = Much weaker (−200 or less)
+core-band-similar = Similar (±49)
+core-band-stronger = Stronger (+50 to +199)
+core-band-under-20-moves = Under 20 moves
+core-band-weaker = Weaker (−199 to −50)
 core-cancel-the-download-before-deleting-puzzles = Cancel the download before deleting puzzles.
 core-cancel-the-import-into-this-database-first = Cancel the import into this database first.
 core-cancelled-2 = Cancelled.
@@ -60,6 +148,7 @@ core-choose-the-stockfish-executable-with-the-file = Choose the Stockfish execut
 core-choose-whose-games-to-explore = Choose whose games to explore.
 core-choose-your-games-or-a-players-games = Choose Your games or a player's games.
 core-cloud-evaluation-is-off-turn-it-on = Cloud evaluation is off. Turn it on in Settings › Cloud evaluation first.
+core-comma-listed = { $what }, { $more }
 core-connect-a-lichess-account-in-settings-accounts = Connect a Lichess account in Settings › Accounts to use the opening explorer.
 core-connect-in-kchess-to-pair-them = Connect @{ $name } in KChess to pair them.
 core-connect-your-lichess-account-in-settings-accounts = Connect your Lichess account in Settings › Accounts first.
@@ -198,6 +287,7 @@ core-explanations-are-unavailable-during-a-live-lichess = Explanations are unava
 core-explanations-are-unavailable-until-your-lichess-game = Explanations are unavailable until your Lichess game status is verified.
 core-explanations-are-unavailable-while-you-play-in = Explanations are unavailable while you play in a Lichess arena.
 core-fairy-stockfish-which-plays-this-variant-is = Fairy-Stockfish, which plays this variant, is missing.
+core-file-could-not-be-written = { $name } could not be written: { $reason }
 core-file-problem = { $name }: { $problem }
 core-finish-the-game-on-the-board-before = Finish the game on the board before opening another.
 core-finish-the-game-on-the-board-before-2 = Finish the game on the board before accepting another.
@@ -297,12 +387,14 @@ core-lichess-saved-the-swiss-event-but-sent = Lichess saved the Swiss event but 
 core-lichess-sent-a-challenge-kchess-cannot-read = Lichess sent a challenge KChess cannot read.
 core-lichess-sent-a-puzzle-kchess-could-not = Lichess sent a puzzle KChess could not read.
 core-lichess-sent-an-analysis-request-kchess-cant = Lichess sent an analysis request KChess can't read.
+core-lichess-sent-an-invalid-move-list = Lichess sent an invalid move list.
 core-lichess-sent-an-oversized-stream-record = Lichess sent an oversized stream record.
 core-lichess-sent-an-unexpectedly-large-response = Lichess sent an unexpectedly large response.
 core-lichess-sent-an-unreadable = Lichess sent an unreadable { $what }.
 core-lichess-sent-an-unreadable-broadcast = Lichess sent an unreadable broadcast.
 core-lichess-sent-an-unreadable-cloud-evaluation = Lichess sent an unreadable cloud evaluation.
 core-lichess-sent-an-unreadable-fide = Lichess sent an unreadable FIDE { $what }.
+core-lichess-sent-an-unreadable-game-event = Lichess sent an unreadable game event. Reconnect to refresh the board.
 core-lichess-sent-an-unreadable-game-record = Lichess sent an unreadable game record.
 core-lichess-sent-an-unreadable-record = Lichess sent an unreadable { $what } record.
 core-lichess-sent-an-unreadable-response = Lichess sent an unreadable response.
@@ -335,12 +427,14 @@ core-no-game-could-be-read-from-that = No game could be read from that PGN.
 core-no-game-in-progress = No game in progress.
 core-no-game-in-progress-find-another = No game in progress. You can find another game.
 core-no-games-to-merge = No games to merge.
+core-no-kchess-core-runs-for-this-profile = No KChess core runs for this profile.
 core-no-kchess-window-can-answer-now = No KChess window can answer { $kind } now.
 core-no-lichess-player-is-called = No Lichess player is called { $username }.
 core-no-lichess-player-named = No Lichess player named "{ $player }".
 core-no-pinned-stockfish-download-for-this-platform = No pinned Stockfish download for this platform.
 core-no-such-lichess-user = No such Lichess user "{ $username }".
 core-no-temporary-folder = No temporary folder.
+core-no-token = No token: { $reason }
 core-none-of-these-games-could-be-merged = None of these games could be merged.
 core-not-a-picture-on-lichess = Not a picture on Lichess.
 core-only-challenges-sent-to-you-can-be = Only challenges sent to you can be accepted.
@@ -503,8 +597,15 @@ core-the-host-answered-with-something-other-than = The host answered with someth
 core-the-host-closed-before-answering = The host closed before answering.
 core-the-host-did-not-answer = The host did not answer { $kind }.
 core-the-import-stopped-try-again = The import stopped. Try again.
+core-the-kchess-core-could-not-say-it-started = The KChess core could not say it started.
+core-the-kchess-core-could-not-start = The KChess core could not start: { $reason }
+core-the-kchess-core-did-not-answer = The KChess core did not answer.
+core-the-kchess-core-did-not-say-whether-it-started = The KChess core did not say whether it started: { $line }
+core-the-kchess-core-did-not-start-in-time = The KChess core did not start in time.
 core-the-kchess-core-is-closed = The KChess core is closed.
 core-the-kchess-core-stopped = The KChess core stopped.
+core-the-kchess-core-stopped-as-it-started = The KChess core stopped as it started.
+core-the-kchess-core-stopped-as-it-started-with = The KChess core stopped as it started ({ $status }).
 core-the-kchess-credential-key-is-unavailable-reconnect = The KChess credential key is unavailable. Reconnect your account.
 core-the-lichess-games = the Lichess games
 core-the-lichess-games-of-did-not-arrive = The Lichess games of { $month } did not arrive intact. Try again.
@@ -523,6 +624,8 @@ core-the-opening-description-returned-too-much-data = The opening description re
 core-the-os-credential-key-could-not-be = The OS credential key could not be saved. Retry login.
 core-the-players-games-could-not-be-read = The player's games could not be read. Try again.
 core-the-profile-import-stopped = The profile import stopped.
+core-the-profile-is-unavailable = The profile is unavailable: { $reason }
+core-the-profiles-lock-could-not-be-read = The profile's lock could not be read: { $reason }
 core-the-profiles-size-could-not-be-read = The profile's size could not be read.
 core-the-puzzle-database = the puzzle database
 core-the-puzzle-database-is-already-downloading = The puzzle database is already downloading.
@@ -534,6 +637,8 @@ core-the-search-failed = The search failed.
 core-the-search-stopped = The search stopped.
 core-the-seek-ended-try-again = The seek ended. Try finding a game again.
 core-the-settings-are-not-an-object = The settings are not an object.
+core-the-socket-could-not-open = The socket could not open: { $reason }
+core-the-socket-folder-is-unavailable = The socket folder is unavailable: { $reason }
 core-the-stockfish-download-is-not-from-the = The Stockfish download is not from the official release.
 core-the-stockfish-release-has-no-sha-256 = The Stockfish release has no SHA-256 digest, so it cannot be verified.
 core-the-study-could-not-be-saved = The study could not be saved.
@@ -541,6 +646,7 @@ core-the-study-library-is-full-export-and = The study library is full. Export an
 core-the-tablebases = the tablebases
 core-the-tablebases-are-already-downloading = The tablebases are already downloading.
 core-the-tablebases-are-still-downloading = The tablebases are still downloading.
+core-the-token-could-not-be-written = The token could not be written: { $reason }
 core-the-tournament-report-is-too-large = The tournament report is too large.
 core-the-voice-model = the voice model
 core-the-voice-model-is-still-downloading = The voice model is still downloading.
@@ -552,6 +658,7 @@ core-this-account-was-removed-during-sync = This account was removed during sync
 core-this-account-was-saved-by-an-older = This account was saved by an older KChess. Reconnect your account.
 core-this-account-was-saved-by-another-kchess = This account was saved by another KChess app. Reconnect your account.
 core-this-bulk-pairing-has-no-games-yet = This bulk pairing has no games yet.
+core-this-client-may-not-use-the-core = This client may not use the KChess core.
 core-this-database-was-written-by-a-newer = This database was written by a newer KChess. Update KChess to open it.
 core-this-event-has-too-many-games-for = This event has too many games for one table.
 core-this-game-cannot-be-saved = This game cannot be saved.

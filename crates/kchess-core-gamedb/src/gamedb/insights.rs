@@ -505,7 +505,7 @@ mod tests {
             report
                 .by_opponent
                 .iter()
-                .find(|band| band.label.starts_with(label))
+                .find(|band| band.label.english().starts_with(label))
                 .map(|band| band.record)
         };
         assert_eq!(band("Weaker"), Some(games(0, 0, 1)));

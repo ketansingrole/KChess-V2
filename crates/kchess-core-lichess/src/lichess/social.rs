@@ -5,6 +5,8 @@
 
 use std::collections::HashMap;
 
+use kchess_contracts::said::{self, Said};
+
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::Value;
@@ -612,11 +614,7 @@ fn label(perf: &str) -> String {
         .map_or_else(|| perf.to_string(), |(_, name)| (*name).to_string())
 }
 
-fn plural(n: u64, one: &str, many: &str) -> String {
-    format!("{n} {}", if n == 1 { one } else { many })
-}
-
-fn item(kind: ActivityKind, text: String) -> ActivityItem {
+fn item(kind: ActivityKind, text: Said) -> ActivityItem {
     ActivityItem {
         kind,
         text,
@@ -627,19 +625,18 @@ fn item(kind: ActivityKind, text: String) -> ActivityItem {
 }
 
 /// A score as "7 wins, 3 losses, 2 draws", leaving out the noughts.
-fn score_text(score: &ScoreRaw) -> String {
-    let parts: Vec<String> = [
-        (&score.win, "win", "wins"),
-        (&score.loss, "loss", "losses"),
-        (&score.draw, "draw", "draws"),
-    ]
-    .into_iter()
-    .filter_map(|(n, one, many)| {
+fn score_text(score: &ScoreRaw) -> Option<Said> {
+    let parts: [(_, fn(u64) -> Said); 3] = [
+        (&score.win, said::activity_wins),
+        (&score.loss, said::activity_losses),
+        (&score.draw, said::activity_draws),
+    ];
+    let mut said = parts.into_iter().filter_map(|(n, words)| {
         let n = count(n);
-        (n > 0).then(|| plural(n, one, many))
-    })
-    .collect();
-    parts.join(", ")
+        (n > 0).then(|| words(n))
+    });
+    let first = said.next()?;
+    Some(said.fold(first, said::comma_listed_pair))
 }
 
 /// `rp: { before, after }`, rounded.
@@ -724,19 +721,14 @@ fn game_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
     for (perf, score) in games {
         let Some(score) = &score.0 else { continue };
         let n = count(&score.win) + count(&score.loss) + count(&score.draw);
-        if n == 0 {
+        let Some(said) = score_text(score) else {
             continue;
-        }
-        let name = label(perf);
+        };
         items.push(ActivityItem {
             rating: rating_change(&score.rp),
             ..item(
                 ActivityKind::Games,
-                format!(
-                    "Played {}: {}",
-                    plural(n, &format!("{name} game"), &format!("{name} games")),
-                    score_text(score),
-                ),
+                said::activity_played_games(n, label(perf), said),
             )
         });
     }
@@ -753,14 +745,11 @@ fn puzzle_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
         let solved = count(&puzzles.win);
         let failed = count(&puzzles.loss);
         if solved + failed > 0 {
-            let mut text = if solved == 0 {
-                format!("Failed {}", plural(failed, "puzzle", "puzzles"))
-            } else {
-                format!("Solved {}", plural(solved, "puzzle", "puzzles"))
+            let text = match (solved, failed) {
+                (0, failed) => said::activity_failed_puzzles(failed),
+                (solved, 0) => said::activity_solved_puzzles(solved),
+                (solved, failed) => said::activity_solved_and_failed(solved, failed),
             };
-            if solved > 0 && failed > 0 {
-                text.push_str(&format!(", failed {failed}"));
-            }
             items.push(ActivityItem {
                 rating: rating_change(&puzzles.rp),
                 ..item(ActivityKind::Puzzles, text)
@@ -777,11 +766,7 @@ fn puzzle_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
         if n > 0 {
             items.push(item(
                 ActivityKind::Puzzles,
-                format!(
-                    "Played {name}: {}, best {}",
-                    plural(n, "run", "runs"),
-                    count(&runs.score)
-                ),
+                said::activity_puzzle_runs(name, n, count(&runs.score)),
             ));
         }
     }
@@ -798,14 +783,11 @@ fn event_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
         let Some(name) = best.tournament.0.as_ref().and_then(|t| text(&t.name)) else {
             continue;
         };
-        let mut text = format!("Ranked #{} in {name}", count(&best.rank));
-        if let Some(percent) = best.rank_percent.0 {
-            text.push_str(&format!(" (top {percent}%)"));
-        }
-        text.push_str(&format!(
-            " · {}",
-            plural(count(&best.nb_games), "game", "games")
-        ));
+        let (rank, games) = (count(&best.rank), count(&best.nb_games));
+        let text = match best.rank_percent.0 {
+            Some(percent) => said::activity_ranked_top(rank, name, percent, games),
+            None => said::activity_ranked(rank, name, games),
+        };
         items.push(item(ActivityKind::Tournament, text));
     }
     if let Some(moves) = &day.correspondence_moves.0
@@ -814,11 +796,7 @@ fn event_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
         let games = moves.games.0.as_ref().map_or(0, Vec::len) as u64;
         items.push(item(
             ActivityKind::Correspondence,
-            format!(
-                "Played {} in {}",
-                plural(count(&moves.nb), "move", "moves"),
-                plural(games, "correspondence game", "correspondence games")
-            ),
+            said::activity_correspondence_moves(count(&moves.nb), games),
         ));
     }
     let ends = day.correspondence_ends.0.iter().flat_map(|ends| &ends.0);
@@ -827,12 +805,11 @@ fn event_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
             .0
             .as_ref()
             .and_then(|ended| ended.score.0.as_ref())
-            .map(score_text)
-            .unwrap_or_default();
-        if !score.is_empty() {
+            .and_then(score_text);
+        if let Some(score) = score {
             items.push(item(
                 ActivityKind::Correspondence,
-                format!("Finished correspondence games: {score}"),
+                said::activity_finished_correspondence(score),
             ));
         }
     }
@@ -849,7 +826,7 @@ fn follow_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
         if gained > 0 {
             items.push(item(
                 ActivityKind::Follow,
-                format!("Gained {}", plural(gained, "follower", "followers")),
+                said::activity_gained_followers(gained),
             ));
         }
     }
@@ -861,7 +838,7 @@ fn follow_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
     for name in followed.filter(|name| !name.is_empty()) {
         items.push(ActivityItem {
             username: Some(name.clone()),
-            ..item(ActivityKind::Follow, format!("Started following {name}"))
+            ..item(ActivityKind::Follow, said::activity_started_following(name))
         });
     }
 }
@@ -872,40 +849,28 @@ fn community_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
         each(list).filter_map(|entry| text(&entry.name)).collect()
     };
     for name in named(&day.studies) {
-        items.push(item(
-            ActivityKind::Study,
-            format!("Created the study {name}"),
-        ));
+        items.push(item(ActivityKind::Study, said::activity_created_study(name)));
     }
     for name in named(&day.teams) {
-        items.push(item(ActivityKind::Team, format!("Joined the team {name}")));
+        items.push(item(ActivityKind::Team, said::activity_joined_team(name)));
     }
     for name in each(&day.posts).filter_map(|topic| text(&topic.topic_name)) {
-        items.push(item(ActivityKind::Post, format!("Posted in {name}")));
+        items.push(item(ActivityKind::Post, said::activity_posted_in(name)));
     }
     for name in named(&day.simuls) {
-        items.push(item(
-            ActivityKind::Simul,
-            format!("Took part in the simul {name}"),
-        ));
+        items.push(item(ActivityKind::Simul, said::activity_took_part_in_simul(name)));
     }
     for name in named(&day.practice) {
-        items.push(item(ActivityKind::Puzzles, format!("Practised {name}")));
+        items.push(item(ActivityKind::Puzzles, said::activity_practised(name)));
     }
     if let Some(months) = day.patron.0.as_ref().and_then(|patron| patron.months.0) {
         items.push(item(
             ActivityKind::Patron,
-            format!(
-                "Supported Lichess for {}",
-                plural(months, "month", "months")
-            ),
+            said::activity_supported_lichess(months),
         ));
     }
     if day.stream.0 == Some(true) {
-        items.push(item(
-            ActivityKind::Stream,
-            "Streamed on Lichess".to_string(),
-        ));
+        items.push(item(ActivityKind::Stream, said::ACTIVITY_STREAMED));
     }
 }
 

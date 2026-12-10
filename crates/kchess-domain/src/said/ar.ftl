@@ -19,6 +19,88 @@ core-a-study-must-keep-at-least-one = يجب أن تحتفظ الدراسة بف
 core-a-tablebase-file-did-not-download-correctly = لم يُنزَّل ملف قاعدة النهايات بشكل صحيح. حاول مرة أخرى.
 core-a-tablebase-probe-failed = فشل استعلام قاعدة النهايات.
 core-account-was-logged-out = تم تسجيل خروج الحساب.
+core-activity-correspondence-moves =
+    لعب { $moves } نقلات في { $games } مباريات بالمراسلة
+core-activity-created-study = أنشأ الدراسة { $name }
+core-activity-draws =
+    { $count ->
+         [one] تعادل واحد
+         [two] تعادلان
+        *[other] { $count } تعادلات
+    }
+core-activity-failed-puzzles =
+    { $count ->
+         [one] أخفق في لغز واحد
+         [two] أخفق في لغزين
+        *[other] أخفق في { $count } ألغاز
+    }
+core-activity-finished-correspondence = مباريات مراسلة منتهية: { $score }
+core-activity-gained-followers =
+    { $count ->
+         [one] اكتسب متابعاً واحداً
+         [two] اكتسب متابعَين
+        *[other] اكتسب { $count } متابعين
+    }
+core-activity-joined-team = انضم إلى الفريق { $name }
+core-activity-losses =
+    { $count ->
+         [one] خسارة واحدة
+         [two] خسارتان
+        *[other] { $count } خسارات
+    }
+core-activity-played-games =
+    { $count ->
+         [one] لعب مباراة { $perf } واحدة: { $score }
+         [two] لعب مباراتي { $perf }: { $score }
+        *[other] لعب { $count } مباريات { $perf }: { $score }
+    }
+core-activity-posted-in = نشر في { $name }
+core-activity-practised = تدرّب على { $name }
+core-activity-puzzle-runs =
+    { $count ->
+         [one] لعب { $name }: جولة واحدة، الأفضل { $best }
+         [two] لعب { $name }: جولتان، الأفضل { $best }
+        *[other] لعب { $name }: { $count } جولات، الأفضل { $best }
+    }
+core-activity-ranked =
+    { $games ->
+         [one] المركز { $rank } في { $name } · مباراة واحدة
+         [two] المركز { $rank } في { $name } · مباراتان
+        *[other] المركز { $rank } في { $name } · { $games } مباريات
+    }
+core-activity-ranked-top =
+    { $games ->
+         [one] المركز { $rank } في { $name } (أفضل { $percent }٪) · مباراة واحدة
+         [two] المركز { $rank } في { $name } (أفضل { $percent }٪) · مباراتان
+        *[other] المركز { $rank } في { $name } (أفضل { $percent }٪) · { $games } مباريات
+    }
+core-activity-solved-and-failed =
+    { $solved ->
+         [one] حلّ لغزاً واحداً وأخفق في { $failed }
+         [two] حلّ لغزين وأخفق في { $failed }
+        *[other] حلّ { $solved } ألغاز وأخفق في { $failed }
+    }
+core-activity-solved-puzzles =
+    { $count ->
+         [one] حلّ لغزاً واحداً
+         [two] حلّ لغزين
+        *[other] حلّ { $count } ألغاز
+    }
+core-activity-started-following = بدأ متابعة { $name }
+core-activity-streamed = بثّ على Lichess
+core-activity-supported-lichess =
+    { $months ->
+         [one] دعم Lichess لمدة شهر
+         [two] دعم Lichess لمدة شهرين
+        *[other] دعم Lichess لمدة { $months } أشهر
+    }
+core-activity-took-part-in-simul = شارك في المباراة المتزامنة { $name }
+core-activity-wins =
+    { $count ->
+         [one] فوز واحد
+         [two] فوزان
+        *[other] { $count } انتصارات
+    }
 core-alpha-cephei = Alpha Cephei
 core-already-has = لدى { $name } بالفعل { $wanted }.
 core-an-argument-of-could-not-be-written = تعذّرت كتابة وسيط للأمر { $method }.
@@ -26,10 +108,22 @@ core-an-engine-search-is-already-active = يجري بحث المحرك بالف�
 core-analysis-is-unavailable-during-a-live-lichess = التحليل غير متاح أثناء مباراة Lichess مباشرة.
 core-analysis-is-unavailable-until-your-lichess-game = التحليل غير متاح حتى يتم التحقق من حالة مباراتك على Lichess.
 core-analysis-is-unavailable-while-you-play-in = التحليل غير متاح أثناء لعبك في ساحة Lichess.
+core-another-build-runs-this-profiles-core = إصدار آخر من KChess { $core } يشغّل نواة هذا الملف الشخصي. أغلقه لفتح هذا التطبيق.
 core-another-database-is-named = توجد قاعدة بيانات أخرى باسم «{ $name }».
 core-another-import-is-running-wait-for-it = يجري استيراد آخر. انتظره أو ألغه أولاً.
+core-another-kchess-core-still-holds-this-profile = لا تزال نواة KChess أخرى تستخدم هذا الملف الشخصي.
 core-another-program-is-using-the-file = برنامج آخر يستخدم الملف. أغلقه ثم حاول مرة أخرى.
+core-another-release-runs-this-profiles-core = يشغّل KChess { $core } نواة هذا الملف الشخصي؛ وهذا التطبيق هو { $client }.
 core-attachment-cancelled = أُلغي الإرفاق.
+core-band-20-to-39-moves = 20–39 نقلة
+core-band-40-to-59-moves = 40–59 نقلة
+core-band-60-moves-or-more = 60 نقلة أو أكثر
+core-band-much-stronger = أقوى بكثير (+200 أو أكثر)
+core-band-much-weaker = أضعف بكثير (−200 أو أقل)
+core-band-similar = متقارب (±49)
+core-band-stronger = أقوى (+50 إلى +199)
+core-band-under-20-moves = أقل من 20 نقلة
+core-band-weaker = أضعف (−199 إلى −50)
 core-cancel-the-download-before-deleting-puzzles = ألغِ التنزيل قبل حذف الألغاز.
 core-cancel-the-import-into-this-database-first = ألغِ الاستيراد إلى قاعدة البيانات هذه أولاً.
 core-cancelled-2 = أُلغي.
@@ -62,6 +156,7 @@ core-choose-the-stockfish-executable-with-the-file = اختر ملف Stockfish �
 core-choose-whose-games-to-explore = اختر مباريات من تريد استكشافها.
 core-choose-your-games-or-a-players-games = اختر «مبارياتك» أو مباريات لاعب.
 core-cloud-evaluation-is-off-turn-it-on = التقييم السحابي متوقف. شغّله أولاً من الإعدادات › التقييم السحابي.
+core-comma-listed = { $what }، { $more }
 core-connect-a-lichess-account-in-settings-accounts = اربط حساب Lichess من الإعدادات › الحسابات لاستخدام مستكشف الافتتاحيات.
 core-connect-in-kchess-to-pair-them = اربط ‎@{ $name } في KChess لإقرانهم.
 core-connect-your-lichess-account-in-settings-accounts = اربط حسابك على Lichess أولاً من الإعدادات › الحسابات.
@@ -200,6 +295,7 @@ core-explanations-are-unavailable-during-a-live-lichess = الشروحات غي�
 core-explanations-are-unavailable-until-your-lichess-game = الشروحات غير متاحة حتى يتم التحقق من حالة مباراتك على Lichess.
 core-explanations-are-unavailable-while-you-play-in = الشروحات غير متاحة أثناء لعبك في ساحة Lichess.
 core-fairy-stockfish-which-plays-this-variant-is = Fairy-Stockfish، الذي يلعب هذا النوع، غير موجود.
+core-file-could-not-be-written = تعذّرت كتابة { $name }: { $reason }
 core-file-problem = { $name }: { $problem }
 core-finish-the-game-on-the-board-before = أنهِ المباراة على الرقعة قبل فتح أخرى.
 core-finish-the-game-on-the-board-before-2 = أنهِ المباراة على الرقعة قبل قبول أخرى.
@@ -299,12 +395,14 @@ core-lichess-saved-the-swiss-event-but-sent = حفظ Lichess البطولة ال
 core-lichess-sent-a-challenge-kchess-cannot-read = أرسل Lichess تحدياً لا يستطيع KChess قراءته.
 core-lichess-sent-a-puzzle-kchess-could-not = أرسل Lichess لغزاً تعذّر على KChess قراءته.
 core-lichess-sent-an-analysis-request-kchess-cant = أرسل Lichess طلب تحليل لا يستطيع KChess قراءته.
+core-lichess-sent-an-invalid-move-list = أرسل Lichess قائمة نقلات غير صالحة.
 core-lichess-sent-an-oversized-stream-record = أرسل Lichess سجل بث كبيراً جداً.
 core-lichess-sent-an-unexpectedly-large-response = أرسل Lichess رداً كبيراً على غير المتوقع.
 core-lichess-sent-an-unreadable = أرسل Lichess بيانات غير مقروءة: { $what }.
 core-lichess-sent-an-unreadable-broadcast = أرسل Lichess بثاً غير مقروء.
 core-lichess-sent-an-unreadable-cloud-evaluation = أرسل Lichess تقييماً سحابياً غير مقروء.
 core-lichess-sent-an-unreadable-fide = أرسل Lichess بيانات FIDE غير مقروءة: { $what }.
+core-lichess-sent-an-unreadable-game-event = أرسل Lichess حدث مباراة غير مقروء. أعد الاتصال لتحديث الرقعة.
 core-lichess-sent-an-unreadable-game-record = أرسل Lichess سجل مباراة غير مقروء.
 core-lichess-sent-an-unreadable-record = أرسل Lichess سجلاً غير مقروء: { $what }.
 core-lichess-sent-an-unreadable-response = أرسل Lichess رداً غير مقروء.
@@ -337,12 +435,14 @@ core-no-game-could-be-read-from-that = تعذّرت قراءة أي مباراة
 core-no-game-in-progress = لا توجد مباراة جارية.
 core-no-game-in-progress-find-another = لا توجد مباراة جارية. يمكنك البحث عن مباراة أخرى.
 core-no-games-to-merge = لا توجد مباريات للدمج.
+core-no-kchess-core-runs-for-this-profile = لا تعمل أي نواة KChess لهذا الملف الشخصي.
 core-no-kchess-window-can-answer-now = لا توجد نافذة KChess تستطيع الإجابة عن { $kind } الآن.
 core-no-lichess-player-is-called = لا يوجد لاعب على Lichess باسم { $username }.
 core-no-lichess-player-named = لا يوجد لاعب على Lichess باسم "{ $player }".
 core-no-pinned-stockfish-download-for-this-platform = لا يوجد تنزيل مثبَّت لـ Stockfish لهذا النظام.
 core-no-such-lichess-user = لا يوجد مستخدم على Lichess باسم "{ $username }".
 core-no-temporary-folder = لا يوجد مجلد مؤقت.
+core-no-token = لا يوجد رمز: { $reason }
 core-none-of-these-games-could-be-merged = تعذّر دمج أي من هذه المباريات.
 core-not-a-picture-on-lichess = ليست صورة على Lichess.
 core-only-challenges-sent-to-you-can-be = يمكن قبول التحديات المرسلة إليك فقط.
@@ -505,8 +605,15 @@ core-the-host-answered-with-something-other-than = أجاب المضيف بشي�
 core-the-host-closed-before-answering = أُغلق المضيف قبل الإجابة.
 core-the-host-did-not-answer = لم يُجب المضيف عن { $kind }.
 core-the-import-stopped-try-again = توقف الاستيراد. حاول مرة أخرى.
+core-the-kchess-core-could-not-say-it-started = تعذّر على نواة KChess الإبلاغ عن بدء تشغيلها.
+core-the-kchess-core-could-not-start = تعذّر بدء نواة KChess: { $reason }
+core-the-kchess-core-did-not-answer = لم تُجب نواة KChess.
+core-the-kchess-core-did-not-say-whether-it-started = لم تُبلغ نواة KChess هل بدأت أم لا: { $line }
+core-the-kchess-core-did-not-start-in-time = لم تبدأ نواة KChess في الوقت المحدد.
 core-the-kchess-core-is-closed = نواة KChess مغلقة.
 core-the-kchess-core-stopped = توقفت نواة KChess.
+core-the-kchess-core-stopped-as-it-started = توقفت نواة KChess أثناء بدء تشغيلها.
+core-the-kchess-core-stopped-as-it-started-with = توقفت نواة KChess أثناء بدء تشغيلها ({ $status }).
 core-the-kchess-credential-key-is-unavailable-reconnect = مفتاح بيانات دخول KChess غير متاح. أعد ربط حسابك.
 core-the-lichess-games = مباريات Lichess
 core-the-lichess-games-of-did-not-arrive = لم تصل مباريات Lichess لشهر { $month } سليمة. حاول مرة أخرى.
@@ -525,6 +632,8 @@ core-the-opening-description-returned-too-much-data = أعاد استعلام و
 core-the-os-credential-key-could-not-be = تعذّر حفظ مفتاح بيانات الدخول في النظام. أعد تسجيل الدخول.
 core-the-players-games-could-not-be-read = تعذّرت قراءة مباريات اللاعب. حاول مرة أخرى.
 core-the-profile-import-stopped = توقف استيراد الملف الشخصي.
+core-the-profile-is-unavailable = الملف الشخصي غير متاح: { $reason }
+core-the-profiles-lock-could-not-be-read = تعذّرت قراءة قفل الملف الشخصي: { $reason }
 core-the-profiles-size-could-not-be-read = تعذّرت قراءة حجم الملف الشخصي.
 core-the-puzzle-database = قاعدة بيانات الألغاز
 core-the-puzzle-database-is-already-downloading = يجري تنزيل قاعدة بيانات الألغاز بالفعل.
@@ -536,6 +645,8 @@ core-the-search-failed = فشل البحث.
 core-the-search-stopped = توقف البحث.
 core-the-seek-ended-try-again = انتهى البحث. حاول البحث عن مباراة مرة أخرى.
 core-the-settings-are-not-an-object = الإعدادات ليست كائناً.
+core-the-socket-could-not-open = تعذّر فتح المقبس: { $reason }
+core-the-socket-folder-is-unavailable = مجلد المقبس غير متاح: { $reason }
 core-the-stockfish-download-is-not-from-the = تنزيل Stockfish ليس من الإصدار الرسمي.
 core-the-stockfish-release-has-no-sha-256 = لا يحمل إصدار Stockfish خلاصة SHA-256، لذا لا يمكن التحقق منه.
 core-the-study-could-not-be-saved = تعذّر حفظ الدراسة.
@@ -543,6 +654,7 @@ core-the-study-library-is-full-export-and = مكتبة الدراسات ممتل
 core-the-tablebases = قواعد بيانات النهايات
 core-the-tablebases-are-already-downloading = يجري تنزيل قواعد بيانات النهايات بالفعل.
 core-the-tablebases-are-still-downloading = لا يزال تنزيل قواعد بيانات النهايات جارياً.
+core-the-token-could-not-be-written = تعذّرت كتابة الرمز: { $reason }
 core-the-tournament-report-is-too-large = تقرير البطولة كبير جداً.
 core-the-voice-model = نموذج الصوت
 core-the-voice-model-is-still-downloading = لا يزال تنزيل نموذج الصوت جارياً.
@@ -554,6 +666,7 @@ core-this-account-was-removed-during-sync = أُزيل هذا الحساب أث�
 core-this-account-was-saved-by-an-older = حُفظ هذا الحساب بإصدار أقدم من KChess. أعد ربط حسابك.
 core-this-account-was-saved-by-another-kchess = حُفظ هذا الحساب بتطبيق KChess آخر. أعد ربط حسابك.
 core-this-bulk-pairing-has-no-games-yet = لا توجد مباريات في هذا الإقران الجماعي بعد.
+core-this-client-may-not-use-the-core = لا يُسمح لهذا العميل باستخدام نواة KChess.
 core-this-database-was-written-by-a-newer = كُتبت قاعدة البيانات هذه بإصدار أحدث من KChess. حدّث KChess لفتحها.
 core-this-event-has-too-many-games-for = في هذا الحدث مباريات أكثر من أن يضمها جدول واحد.
 core-this-game-cannot-be-saved = لا يمكن حفظ هذه المباراة.

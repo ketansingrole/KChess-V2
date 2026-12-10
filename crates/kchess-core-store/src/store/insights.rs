@@ -31,23 +31,24 @@ use kchess_domain::review::MoveVerdict;
 use kchess_domain::tactics::{self, MissedTactic};
 use kchess_domain::time_use::{PHASES, TimeUse, time_use};
 use kchess_domain::variant::{VARIANTS, Variant};
+use kchess_contracts::said::{self, Said};
 
 const NEG_INF: f64 = f64::NEG_INFINITY;
 const INF: f64 = f64::INFINITY;
 
-const RATING_BANDS: [(&str, f64, f64); 5] = [
-    ("Much weaker (−200 or less)", NEG_INF, -200.0),
-    ("Weaker (−199 to −50)", -199.0, -50.0),
-    ("Similar (±49)", -49.0, 49.0),
-    ("Stronger (+50 to +199)", 50.0, 199.0),
-    ("Much stronger (+200 or more)", 200.0, INF),
+const RATING_BANDS: [(Said, f64, f64); 5] = [
+    (said::BAND_MUCH_WEAKER, NEG_INF, -200.0),
+    (said::BAND_WEAKER, -199.0, -50.0),
+    (said::BAND_SIMILAR, -49.0, 49.0),
+    (said::BAND_STRONGER, 50.0, 199.0),
+    (said::BAND_MUCH_STRONGER, 200.0, INF),
 ];
 
-const LENGTH_BANDS: [(&str, f64, f64); 4] = [
-    ("Under 20 moves", 0.0, 39.0),
-    ("20–39 moves", 40.0, 79.0),
-    ("40–59 moves", 80.0, 119.0),
-    ("60 moves or more", 120.0, INF),
+const LENGTH_BANDS: [(Said, f64, f64); 4] = [
+    (said::BAND_UNDER_20_MOVES, 0.0, 39.0),
+    (said::BAND_20_TO_39_MOVES, 40.0, 79.0),
+    (said::BAND_40_TO_59_MOVES, 80.0, 119.0),
+    (said::BAND_60_MOVES_OR_MORE, 120.0, INF),
 ];
 
 pub const DAY_MS: f64 = 86_400_000.0;
@@ -377,8 +378,8 @@ impl Tally {
         let mut by_ending = self.endings.into_items();
         by_ending.sort_by_key(|a| std::cmp::Reverse(a.1.total));
 
-        let band = |(label, _, _): &(&str, f64, f64), record: &GameRecord| BandRecord {
-            label: (*label).to_string(),
+        let band = |(label, _, _): &(Said, f64, f64), record: &GameRecord| BandRecord {
+            label: label.clone(),
             record: *record,
         };
         InsightsReport {

@@ -25,12 +25,15 @@ pub(crate) fn test_switches(cx: &App) -> Option<&TestSwitches> {
 /// What the person reads when another KChess release has this profile open
 /// (`docs/shared-core.md`, "Version check").
 fn refusal(error: &ConnectError) -> String {
-    let ConnectError::Refused { clients, .. } = error else {
-        return error.to_string();
+    let ConnectError::Refused {
+        clients, message, ..
+    } = error
+    else {
+        return in_words(error);
     };
     let ours = kchess_client::protocol::release();
     let Some(other) = clients.first() else {
-        return error.to_string();
+        return text::said(message);
     };
     let app = match other.kind.as_str() {
         "gpui" => "GPUI",
@@ -40,6 +43,16 @@ fn refusal(error: &ConnectError) -> String {
         text::app::kchess_is_open_on_this_profile(&other.release, app, &other.release)
     } else {
         text::app::kchess_is_open_on_this_profile_2(&other.release, app, &ours)
+    }
+}
+
+fn in_words(error: &ConnectError) -> String {
+    match error {
+        ConnectError::NotRunning => {
+            text::said(&kchess_contracts::said::NO_KCHESS_CORE_RUNS_FOR_THIS_PROFILE)
+        }
+        ConnectError::Refused { message, .. } => text::said(message),
+        ConnectError::Failed(said) => text::said(said),
     }
 }
 

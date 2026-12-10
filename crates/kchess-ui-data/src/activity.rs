@@ -113,7 +113,7 @@ fn glyph(kind: ActivityKind) -> &'static str {
 
 /// What happened, a name in it a profile link.
 fn line(id: (&'static str, usize), item: &ActivityItem, palette: &Palette) -> Div {
-    let text = item.text.clone();
+    let text = text::said(&item.text);
     let named = item
         .username
         .as_deref()

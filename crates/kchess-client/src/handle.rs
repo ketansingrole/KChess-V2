@@ -129,8 +129,8 @@ impl CoreHandle {
         let focused: Arc<AtomicU8> = Arc::default();
         let (client, incoming, owned, restart) = match mode {
             Mode::Embedded => {
-                let core = embed(Embedding { config, log }).map_err(ConnectError::Failed)?;
-                let (stream, token) = core.connect().map_err(ConnectError::Failed)?;
+                let core = embed(Embedding { config, log }).map_err(|error| ConnectError::Failed(kchess_contracts::said::Said::data(error)))?;
+                let (stream, token) = core.connect().map_err(|error| ConnectError::Failed(kchess_contracts::said::Said::data(error)))?;
                 let (client, incoming) = match Client::over(stream, token, &hello).await {
                     Ok(connected) => connected,
                     Err(error) => {

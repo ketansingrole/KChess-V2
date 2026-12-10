@@ -409,7 +409,7 @@ impl OnlineSession {
         let mut received = false;
         // A malformed line ends the read the way a thrown error does: the line error wins.
         let line_cancel = cancel.child_token();
-        let mut line_error: Option<String> = None;
+        let mut line_error: Option<Said> = None;
         let mut on_open = || {
             if options.quiet.is_some() {
                 self.listen_state(options, cancel, OnlinePhase::Connected, None);
@@ -430,7 +430,7 @@ impl OnlineSession {
             }
             let parsed = match serde_json::from_str::<Value>(line) {
                 Ok(raw) => kchess_readers::lichess::events::validate(&raw),
-                Err(cause) => Err(cause.to_string()),
+                Err(_) => Err(said::LICHESS_SENT_AN_UNREADABLE_GAME_EVENT),
             };
             match parsed {
                 Ok(Some(event)) => {
@@ -453,7 +453,7 @@ impl OnlineSession {
         // or the stream would reconnect about once a second forever.
         let malformed = line_error.is_some();
         let outcome = match line_error.take() {
-            Some(message) => Err(CoreError::new(kchess_contracts::said::Said::data(message))),
+            Some(message) => Err(CoreError::new(message)),
             None => outcome,
         };
         StreamRead {

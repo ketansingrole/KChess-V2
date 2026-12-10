@@ -459,7 +459,7 @@ union!(
 #[serde(rename_all = "camelCase")]
 pub struct ActivityItem {
     pub kind: ActivityKind,
-    pub text: String,
+    pub text: crate::said::Said,
     /// A player the line is about, for a profile link.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,

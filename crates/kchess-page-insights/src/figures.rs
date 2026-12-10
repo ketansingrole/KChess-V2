@@ -102,7 +102,7 @@ pub(crate) fn result_parts(report: &InsightsReport) -> Vec<(text::Message, Rows)
     let bands = |bands: &[kchess_contracts::types::BandRecord]| -> Rows {
         bands
             .iter()
-            .map(|band| (band.label.clone(), record(&band.record)))
+            .map(|band| (text::said(&band.label), record(&band.record)))
             .collect()
     };
     vec![
