@@ -178,6 +178,13 @@ the old one's status `Superseded by NNNN`.
 | [0187](0187-sidebar-rail-and-narrow-window.md) | The sidebar collapses to a rail on the icons' column, and a narrow window opens it only for the moment |
 | [0188](0188-window-title-bar.md) | The window's title bar answers each press once, and leaves room for each platform's own controls |
 | [0200](0200-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |
+| [0246](0246-online-core-engine-help-lock.md) | The core locks engine help while a Lichess game is on the board, played elsewhere or about to open, and reports each change at once |
+| [0247](0247-analysis-newest-request-wins.md) | An analysis ends with one final update, the newest request wins, and a late start or stop changes nothing |
+| [0248](0248-analysis-lichess-registered-engine.md) | Analysis by an engine registered on Lichess reads as this computer's engine's lines |
+| [0249](0249-computer-search-warm-engine.md) | Computer moves come from one warm engine, every search sets all its options, and a search takes its place in line when it is called |
+| [0250](0250-player-search-pointer-and-layout.md) | A player search's list is drawn deferred and picks on mouse down, and a name link stops its click |
+| [0251](0251-view-preferences-read-one-by-one.md) | Each view preference is declared once and read on its own, so one unreadable value never loses the others |
+| [0252](0252-library-documents-read-as-written.md) | Library documents are read as the earlier release wrote them, and written back in the form they were read |
 | [0266](0266-realtime-game-holds-online-board.md) | A real-time game holds the online board; a correspondence game gives way to one |
 | [0267](0267-voice-model-cache-trusted-by-its-marker.md) | The voice model is trusted only while its marker lists every file's size and SHA-256 |
 | [0268](0268-voice-model-one-shared-preparation.md) | Voice model preparation is one shared task that only its deadline or the core closing stops |
