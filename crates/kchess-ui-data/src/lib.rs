@@ -1,7 +1,7 @@
 //! The app's lists and databases, over GPUI: the game databases (`game_db`), their list
 //! (`game_db_list`) and the database or study a page saves games to (`database_target`), the
 //! puzzle database (`puzzle_db`), the room a download needs on the disk (`room`), finding players
-//! (`player_search`), a player's rating history (`rating_history`), Lichess activity by day
+//! (`player_search`), the downloads Activity shows (`downloads`), a player's rating history (`rating_history`), Lichess activity by day
 //! (`activity`) and a tournament's row (`event_rows`).
 //! It depends on the design system (`kchess-ui`) and the app's services (`kchess-ui-app`), never on
 //! the board, so it builds beside the board rather than inside it.
@@ -23,6 +23,7 @@ use kchess_hack as _;
 
 pub mod activity;
 pub mod database_target;
+pub mod downloads;
 pub mod event_rows;
 pub mod game_db;
 pub mod game_db_list;

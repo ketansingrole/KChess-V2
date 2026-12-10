@@ -43,7 +43,13 @@ mod actions {
             GoToPage6,
             GoToPage7,
             GoToPage8,
-            GoToPage9
+            GoToPage9,
+            OpenFileMenu,
+            OpenEditMenu,
+            OpenViewMenu,
+            OpenGoMenu,
+            OpenWindowMenu,
+            OpenHelpMenu
         ]
     );
 }
@@ -80,13 +86,19 @@ pub(crate) fn numbered_pages() -> impl Iterator<Item = (crate::pages::Page, Box<
         Box::new(GoToPage8),
         Box::new(GoToPage9),
     ];
-    crate::pages::Page::in_sidebar().zip(actions)
+    crate::pages::Page::in_sidebar_groups().zip(actions)
 }
 
 fn go_to_page(index: usize, cx: &mut App) {
     if let Some((page, _)) = numbered_pages().nth(index) {
         on_window(cx, move |window, cx| crate::shell::open(page, window, cx));
     }
+}
+
+fn open_menu(name: &'static str, cx: &mut App) {
+    on_window(cx, move |window, cx| {
+        crate::primary_menu::show_named(name, window, cx)
+    });
 }
 
 /// Interface size one step either way, or back to Auto; changed after the key's dispatch.
@@ -203,6 +215,12 @@ fn bind_keys(cx: &mut App) {
             bind("f11", ToggleFullScreen, cx),
             bind("f10", ShowMenu, cx),
             bind("menu", gpui_kit::component::menu::ShowContextMenu, cx),
+            bind("alt-f", OpenFileMenu, cx),
+            bind("alt-e", OpenEditMenu, cx),
+            bind("alt-v", OpenViewMenu, cx),
+            bind("alt-g", OpenGoMenu, cx),
+            bind("alt-w", OpenWindowMenu, cx),
+            bind("alt-h", OpenHelpMenu, cx),
         ]);
     }
     let bindings = [
@@ -223,7 +241,6 @@ fn bind_keys(cx: &mut App) {
         bind("secondary-shift--", ZoomOut, cx),
         bind("secondary-0", ActualSize, cx),
         bind("secondary-/", ShowShortcuts, cx),
-        bind("secondary-?", ShowShortcuts, cx),
         bind("f6", FocusPane, cx),
         bind("shift-f6", FocusPane, cx),
         // Outside a text field, Undo and Redo reach the page (the analysis board's edits); a
@@ -263,9 +280,15 @@ fn bind_keys(cx: &mut App) {
     } else {
         bind("ctrl-b", ToggleSidebar, cx)
     }]);
-    if !cfg!(target_os = "macos") {
-        cx.bind_keys([bind("f1", ShowShortcuts, cx)]);
-    }
+    cx.bind_keys(if cfg!(target_os = "macos") {
+        [bind("cmd-?", crate::help::ShowHelp, cx)].to_vec()
+    } else {
+        [
+            bind("f1", crate::help::ShowHelp, cx),
+            bind("ctrl-?", ShowShortcuts, cx),
+        ]
+        .to_vec()
+    });
     cx.bind_keys([
         KeyBinding::new("?", ShowShortcuts, Some("!Input")),
         KeyBinding::new("z", ToggleZen, Some("!Input")),
@@ -284,6 +307,16 @@ fn handle_actions(cx: &mut App) {
         })
     });
     cx.on_action(|_: &ShowMenu, cx| on_window(cx, crate::primary_menu::toggle));
+    cx.on_action(|go: &GoTo, cx| {
+        let page = go.0;
+        on_window(cx, move |window, cx| crate::shell::open(page, window, cx));
+    });
+    cx.on_action(|_: &OpenFileMenu, cx| open_menu("File", cx));
+    cx.on_action(|_: &OpenEditMenu, cx| open_menu("Edit", cx));
+    cx.on_action(|_: &OpenViewMenu, cx| open_menu("View", cx));
+    cx.on_action(|_: &OpenGoMenu, cx| open_menu("Go", cx));
+    cx.on_action(|_: &OpenWindowMenu, cx| open_menu("Window", cx));
+    cx.on_action(|_: &OpenHelpMenu, cx| open_menu("Help", cx));
     cx.on_action(|_: &FocusPane, cx| on_window(cx, crate::shell::focus_other_pane));
     cx.on_action(|_: &ToggleSound, cx| {
         crate::settings::change(cx, |settings| {
@@ -558,8 +591,41 @@ fn go_menu(state: &MenuState) -> Menu {
             os_action: None,
             checked: state.page == Some(page),
             disabled: false,
-        })),
+        }))
+        .chain(
+            crate::pages::Page::in_sidebar_groups()
+                .skip(numbered_pages().count())
+                .map(|page| go_item(page, state)),
+        )
+        .chain([MenuItem::separator()])
+        .chain(
+            crate::pages::Page::MORE
+                .into_iter()
+                .map(|page| go_item(page, state)),
+        ),
     )
+}
+
+#[expect(
+    clippy::disallowed_types,
+    reason = "GPUI's Action derive writes every action's JSON form, even one built with no_json"
+)]
+mod go_to {
+    #[derive(Clone, PartialEq, Debug, gpui_kit::Action)]
+    #[action(namespace = kchess, no_json)]
+    pub(crate) struct GoTo(pub(crate) crate::pages::Page);
+}
+
+pub(crate) use go_to::GoTo;
+
+fn go_item(page: crate::pages::Page, state: &MenuState) -> MenuItem {
+    MenuItem::Action {
+        name: page.info().label.into(),
+        action: Box::new(GoTo(page)),
+        os_action: None,
+        checked: state.page == Some(page),
+        disabled: false,
+    }
 }
 
 #[cfg(test)]
@@ -618,6 +684,23 @@ mod tests {
         assert_eq!(disabled(&menus_changed, "Go", "Back"), Some(false));
         let puzzles = crate::pages::Page::Puzzles.info().label;
         assert_eq!(checked(&menus_changed, "Go", puzzles), Some(true));
+    }
+
+    #[gpui_kit::test]
+    fn help_is_on_the_platforms_help_key(cx: &mut gpui_kit::TestAppContext) {
+        use kchess_ui::keys::keystroke;
+        cx.update(|cx| {
+            super::bind_keys(cx);
+            let help = super::keys(&crate::help::ShowHelp, cx);
+            let shortcuts = super::all_keys(&super::ShowShortcuts, cx);
+            if cfg!(target_os = "macos") {
+                assert_eq!(help, Some(keystroke("cmd-?")));
+            } else {
+                assert_eq!(help, Some(keystroke("f1")));
+                assert!(shortcuts.contains(&keystroke("ctrl-?")), "{shortcuts:?}");
+                assert!(!shortcuts.contains(&keystroke("f1")), "{shortcuts:?}");
+            }
+        });
     }
 
     #[test]

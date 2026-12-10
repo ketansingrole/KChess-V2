@@ -48,6 +48,7 @@ mod gamedb_tidy;
 mod gamedb_tournament;
 mod lichess_bulk_pairing;
 mod lichess_external_engine;
+mod lichess_permissions;
 mod profile_lock;
 mod settings_backup;
 mod simulation;

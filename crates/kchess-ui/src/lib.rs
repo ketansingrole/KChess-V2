@@ -33,6 +33,7 @@ pub mod name_dialog;
 pub mod notice;
 pub mod quick_pick;
 pub mod space;
+pub mod text_scale;
 pub mod theme;
 pub mod widgets;
 

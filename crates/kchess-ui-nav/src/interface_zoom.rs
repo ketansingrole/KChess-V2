@@ -92,14 +92,15 @@ impl Setting {
 
 /// What `auto` picks for a work area: 100% up to a 1440p-sized workspace, then the largest step
 /// that keeps the interface's share of the screen; never below 100%.
-pub(crate) fn auto_percent(width: f32, height: f32) -> u16 {
+pub(crate) fn auto_percent(width: f32, height: f32, text_scale: f32) -> u16 {
     let (long, short) = (width.max(height), width.min(height));
     let ratio = (long / DESIGN_LONG_SIDE).min(short / DESIGN_SHORT_SIDE) * 100.;
+    let wanted = ratio.max(100.) * text_scale;
     // A few percent of slack: a taskbar along the long side must not cost a step.
     PERCENTS
         .into_iter()
         .rev()
-        .find(|step| *step >= 100 && f32::from(*step) <= ratio + 3.)
+        .find(|step| *step >= 100 && f32::from(*step) <= wanted + 3.)
         .unwrap_or(100)
 }
 
@@ -156,7 +157,11 @@ pub fn init(profile: &Path, cx: &mut App) {
 pub fn auto_for(window: &Window, cx: &App) -> u16 {
     window.display(cx).map_or(100, |display| {
         let area = display.visible_bounds().size;
-        auto_percent(area.width.as_f32(), area.height.as_f32())
+        auto_percent(
+            area.width.as_f32(),
+            area.height.as_f32(),
+            kchess_ui::text_scale::scale(cx),
+        )
     })
 }
 
@@ -257,7 +262,17 @@ mod tests {
             (5120., 2850.),
             (7680., 4280.),
         ] {
-            assert!(auto_percent(width, height) <= super::largest_fitting(width, height));
+            assert!(auto_percent(width, height, 1.) <= super::largest_fitting(width, height));
         }
+    }
+
+    #[test]
+    fn auto_grows_with_the_systems_text_size() {
+        assert_eq!(auto_percent(1920., 1040., 1.), 100);
+        assert_eq!(auto_percent(1920., 1040., 1.25), 125);
+        assert_eq!(auto_percent(1920., 1040., 1.5), 150);
+        assert_eq!(auto_percent(3840., 2120., 1.), 150);
+        assert_eq!(auto_percent(3840., 2120., 1.25), 175);
+        assert_eq!(auto_percent(1920., 1040., 1.1), 110);
     }
 }

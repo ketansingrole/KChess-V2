@@ -6,7 +6,8 @@ use std::sync::atomic::Ordering;
 
 use kchess_contracts::calls;
 
-use super::{Section, open_with};
+use super::{Section, engine_status, open, open_with, voice_model};
+use kchess_contracts::types::EngineStatus;
 
 /// Clear local scores asks first, then says they were cleared; a failure says why.
 #[gpui_kit::test]
@@ -161,4 +162,121 @@ fn the_speech_model_row_follows_a_download_from_any_window(cx: &mut gpui_kit::Te
         .update(|cx| page.read(cx).voice_model.clone())
         .expect("the model's status");
     assert!(installed.installed && !installed.busy);
+}
+
+#[gpui_kit::test]
+fn a_tablebase_download_from_another_window_shows_here_and_app_wide(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    use kchess_contracts::types::{TablebasePhase, TablebaseProgress};
+    let mut settings = open_with(cx, |_| {});
+    settings.show(Section::Storage);
+    assert!(!settings.shows("storage-tablebases-cancel"));
+    let report = |phase| {
+        kchess_ui_app::core::CoreEvent::TablebaseProgress(TablebaseProgress {
+            phase,
+            received: 500_000_000,
+            total: 1_000_000_000,
+            message: None,
+        })
+    };
+    let script = settings.script.clone();
+    settings
+        .app
+        .cx()
+        .update(|cx| script.emit(cx, report(TablebasePhase::Downloading)));
+    assert!(settings.shows("storage-tablebases-cancel"));
+    let line = |settings: &mut super::Settings| {
+        settings.app.cx().update(|cx| {
+            kchess_ui_data::downloads::handle(cx)
+                .read(cx)
+                .tablebases_line()
+        })
+    };
+    let (share, _) = line(&mut settings).expect("the download, app-wide");
+    assert_eq!(share, Some(0.5));
+    settings
+        .app
+        .cx()
+        .update(|cx| script.emit(cx, report(TablebasePhase::Done)));
+    assert_eq!(line(&mut settings), None);
+}
+
+fn downloads<R>(
+    settings: &mut super::Settings,
+    read: impl FnOnce(&kchess_ui_data::downloads::Downloads) -> R,
+) -> R {
+    settings
+        .app
+        .cx()
+        .update(|cx| read(kchess_ui_data::downloads::handle(cx).read(cx)))
+}
+
+#[gpui_kit::test]
+fn a_stockfish_download_shows_app_wide_until_it_ends(cx: &mut gpui_kit::TestAppContext) {
+    let mut settings = open_with(cx, |script| {
+        script.answer::<calls::EngineStatus>(EngineStatus {
+            can_download: true,
+            ..engine_status(true)
+        });
+    });
+    settings.show(Section::Storage);
+    let install = settings.script.hold::<calls::InstallEngine>();
+    settings
+        .script
+        .fail::<calls::InstallEngine>("Lichess is down");
+    settings.click("storage-engine-download");
+    assert!(downloads(&mut settings, |downloads| downloads.stockfish()));
+    install.release();
+    settings.drawn(|_, _| ());
+    assert!(!downloads(&mut settings, |downloads| downloads.stockfish()));
+}
+
+#[gpui_kit::test]
+fn a_speech_model_download_from_voice_input_shows_app_wide_until_the_model_is_ready(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    use kchess_contracts::types::ProfileArea;
+    use kchess_contracts::voice::{Phase, Progress};
+    let mut settings = open(cx);
+    settings.show(Section::Storage);
+    let script = settings.script.clone();
+    settings.app.cx().update(|cx| {
+        script.emit(
+            cx,
+            kchess_ui_app::core::CoreEvent::VoiceModelProgress(Progress {
+                phase: Phase::Downloading,
+                received: 25 * 1024 * 1024,
+                total: Some(50 * 1024 * 1024),
+            }),
+        )
+    });
+    let line = downloads(&mut settings, |downloads| downloads.speech_line());
+    let (share, text) = line.expect("the speech model's download, app-wide");
+    assert_eq!(share, Some(0.5));
+    assert!(text.starts_with("Downloading… "), "{text}");
+    let asked = script.count::<calls::VoiceModelStatus>();
+    settings
+        .app
+        .cx()
+        .executor()
+        .advance_clock(std::time::Duration::from_secs(30));
+    settings.drawn(|_, _| ());
+    assert!(downloads(&mut settings, |downloads| downloads
+        .speech()
+        .is_some()));
+    assert_eq!(
+        script.count::<calls::VoiceModelStatus>(),
+        asked,
+        "nothing asks again while the download goes on"
+    );
+    script.answer::<calls::VoiceModelStatus>(voice_model(true));
+    settings
+        .app
+        .cx()
+        .update(|cx| script.changed_elsewhere(cx, vec![ProfileArea::VoiceModel]));
+    settings.drawn(|_, _| ());
+    assert!(downloads(&mut settings, |downloads| downloads
+        .speech()
+        .is_none()));
 }

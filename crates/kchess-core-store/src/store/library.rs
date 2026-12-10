@@ -32,8 +32,8 @@ pub(crate) const BROADCAST_ALERTS: &str = "broadcasts:alerts";
 /// The repertoire lines' spaced-repetition schedule (`kchess_domain::training::repetition`).
 pub(crate) const SCHEDULE: &str = "repertoire:schedule";
 
-const GAMES_FULL: &str =
-    "Game history is full. Export saved games before making room for new games.";
+const GAMES_FULL: &str = "This game was not saved because Your games has no room left. Export \
+                          the games you want to keep, then delete them in Your games to make room.";
 
 /// The unfinished session of a page, or null: a page resuming its session reads that alone, as
 /// the library replays every played game.
@@ -736,6 +736,39 @@ mod tests {
     use crate::store::library_import::read_studies;
 
     use crate::test_host::QUIET;
+
+    #[test]
+    fn a_game_past_a_full_your_games_is_refused_with_how_to_make_room() {
+        let db = Connection::open_in_memory().expect("database");
+        crate::store::migrations::migrate(&db).expect("schema");
+        let game = |n: usize| {
+            kchess_domain::library::decode_archived_game(&json!({
+                "id": format!("game-{n}"), "source": "computer", "startedAt": n,
+                "updatedAt": n, "white": "You", "black": "Stockfish", "result": "*",
+                "reason": "Unfinished", "timeControl": "-", "finished": false,
+                "setup": { "variant": "standard",
+                    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" },
+                "moves": ["e2e4"],
+            }))
+            .expect("a played game")
+        };
+        for n in 0..MAX_ARCHIVED_GAMES {
+            write_game(&db, &game(n)).expect("room for it");
+        }
+        let refused =
+            write_game(&db, &game(MAX_ARCHIVED_GAMES)).expect_err("Your games has no room left");
+        assert!(
+            refused.message.contains("was not saved"),
+            "{}",
+            refused.message
+        );
+        assert!(
+            refused.message.contains("delete them in Your games"),
+            "{}",
+            refused.message
+        );
+        write_game(&db, &game(0)).expect("replacing a kept game needs no room");
+    }
 
     // The store's calls with what the window sends and reads: JSON in, JSON out.
 

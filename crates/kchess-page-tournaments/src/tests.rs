@@ -346,3 +346,24 @@ fn bulk_pairings_cancel_and_schedule(cx: &mut gpui_kit::TestAppContext) {
     assert!(!page.shows("bulk-schedule"), "back to the list");
     assert!(page.shows(("bulk-cancel", 0usize)));
 }
+
+#[gpui_kit::test]
+fn a_finished_arena_draws_one_page_of_results_after_a_later_one(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open(cx, &[ACCOUNT], false);
+    page.open_event("arena", DONE);
+    assert!(page.shows(("standing", 24usize)));
+    assert!(!page.shows(("standing", 25usize)));
+    page.on_page(|page, _, cx| page.go_to_page(2, cx));
+    page.settle();
+    assert!(page.shows(("standing", 4usize)));
+    assert!(!page.shows(("standing", 5usize)));
+    page.on_page(|page, _, cx| page.go_to_page(1, cx));
+    page.settle();
+    assert_eq!(
+        page.script.count::<calls::TournamentResults>(),
+        2,
+        "the first page is read from the rows already held"
+    );
+    assert!(page.shows(("standing", 24usize)));
+    assert!(!page.shows(("standing", 25usize)));
+}

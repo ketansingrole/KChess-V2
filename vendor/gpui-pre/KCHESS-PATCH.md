@@ -65,9 +65,9 @@ stay centred on its top bar.
 A patch adds `Window::set_min_size` (`src/window.rs`, with its `PlatformWindow` method in
 `src/platform.rs`), so the window's smallest size can follow the interface size after the window
 opened (ADR 0081): `vendor/gpui-pre-macos` sets the content's minimum size, `vendor/gpui-pre-windows`
-keeps it in a `Cell` its `WM_GETMINMAXINFO` reads, the test platform records it
-(`Window::min_size`), and Linux, whose backend is not patched, keeps the size the window opened
-with.
+keeps it in a `Cell` its `WM_GETMINMAXINFO` reads, `vendor/gpui-pre-linux` writes X11's
+`WM_NORMAL_HINTS` and Wayland's `xdg_toplevel.set_min_size`, and the test platform records it
+(`Window::min_size`).
 
 ## Reusing cached views
 

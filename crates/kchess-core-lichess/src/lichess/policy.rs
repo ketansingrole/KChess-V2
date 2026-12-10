@@ -233,7 +233,8 @@ use crate::tasks::lock;
 
 /// A request Lichess did not answer within its deadline.
 pub(crate) fn timed_out() -> CoreError {
-    CoreError::new("Lichess didn't answer in time.").with_kind(ErrorKind::TimedOut)
+    CoreError::new("Lichess did not answer in time. Try again in a moment.")
+        .with_kind(ErrorKind::TimedOut)
 }
 
 use crate::tasks::aborted;
@@ -558,7 +559,7 @@ impl Policy {
                         );
                         if attempts.is_empty() {
                             let Some(wait) = resend else {
-                                return Err(CoreError::new("Could not reach Lichess").with_kind(ErrorKind::Offline));
+                                return Err(CoreError::new("Could not reach Lichess. Check your connection, then try again.").with_kind(ErrorKind::Offline));
                             };
                             next_send = Some(Instant::now() + *wait);
                         }
