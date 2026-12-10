@@ -570,7 +570,7 @@ pub fn read_game_file(path: &std::path::Path) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    #[cfg(any())]
+    #[cfg(unix)]
     use super::read_game_file;
     use super::{PlayedGame, game_pgn, shown_fen};
     use kchess_domain::variant::{Setup, Variant};
@@ -632,7 +632,7 @@ mod tests {
     }
 
     /// A FIFO named `.pgn` is refused at once: opening it waited for a writer that never came.
-    #[cfg(any())]
+    #[cfg(unix)]
     #[test]
     #[expect(
         clippy::disallowed_methods,
@@ -655,7 +655,7 @@ mod tests {
     }
 
     /// A `.pgn` symlink to `/dev/zero` reported a length of 0 and was read until memory ran out.
-    #[cfg(any())]
+    #[cfg(unix)]
     #[test]
     fn a_device_behind_a_game_name_is_refused() {
         let folder = tempfile::tempdir().unwrap();
