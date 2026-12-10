@@ -58,7 +58,6 @@ labels! {
     WIN_OR_HOLD_AGAINST_STOCKFISH = "practice-win-or-hold-against-stockfish";
     WIN_OR_HOLD_WHAT_YOUR_GAMES = "practice-win-or-hold-what-your-games";
     NEEDS_THE_ENDGAME_TABLEBASES = "practice-needs-the-endgame-tablebases";
-    N1_DUE_AGAIN = "practice-1-due-again";
     DRILLS = "practice-drills";
     ONLY_STANDARD_CHESS_GAMES_CAN_BE = "practice-only-standard-chess-games-can-be";
     THAT_PGN_COULD_NOT_BE_READ = "practice-that-pgn-could-not-be-read";
@@ -171,9 +170,6 @@ labels! {
     REVIEW_A_GAME = "practice-review-a-game";
     CHECK_AGAINST_DATABASES = "practice-check-against-databases";
     CHECKING_YOUR_MOVES = "practice-checking-your-moves";
-    MOVE_CHECKED = "practice-move-checked";
-    MOVES_CHECKED = "practice-moves-checked";
-    TO_LOOK_AT = "practice-to-look-at";
     ALL_CHAPTERS = "practice-all-chapters";
     FROM_GAMES = "practice-from-games";
     BROWSE_OPENINGS = "practice-browse-openings";
@@ -215,9 +211,6 @@ labels! {
     LOADING_POPULAR_REPLIES = "practice-loading-popular-replies";
     NO_ANSWER_IN_THE_REPERTOIRE = "practice-no-answer-in-the-repertoire";
     CHECK_AGAINST_YOUR_GAMES = "practice-check-against-your-games";
-    LEFT_IT = "practice-left-it";
-    MOVE_WITHOUT_AN_ANSWER = "practice-move-without-an-answer";
-    MOVES_WITHOUT_AN_ANSWER = "practice-moves-without-an-answer";
     GOING_THROUGH_YOUR_GAMES = "practice-going-through-your-games";
     N1_MIN = "practice-1-min";
     N2_MIN = "practice-2-min";
@@ -258,7 +251,6 @@ messages! {
     fn best(name: impl Argument, length: impl Argument, best: impl Argument) = "practice-best";
     fn moves(div_ceil: impl Argument, join: impl Argument) = "practice-moves";
     fn against_you_played_here_which(opponent: impl Argument, number: impl Argument, dots: impl Argument, san: impl Argument, outcome: impl Argument) = "practice-against-you-played-here-which";
-    fn due_again(due: impl Argument) = "practice-due-again";
     fn played(played: impl Argument) = "practice-played";
     fn your_is_better(san: impl Argument, verdict: impl Argument, points: impl Argument) = "practice-your-is-better";
     fn your(format: impl Argument, san: impl Argument, grade: impl Argument, points: impl Argument) = "practice-your";
@@ -286,7 +278,6 @@ messages! {
     fn vs(opponent: impl Argument) = "practice-vs";
     fn due_saved(due: impl Argument, pool_count: impl Argument) = "practice-due-saved";
     fn show_all_games(games_count: impl Argument) = "practice-show-all-games";
-    fn due(due: impl Argument) = "practice-due";
     fn practice(game: impl Argument, played_at: impl Argument) = "practice-practice";
     fn most_played(san: impl Argument, games: impl Argument) = "practice-most-played";
     fn no_game_played_it_of(games: impl Argument, most_played: impl Argument) = "practice-no-game-played-it-of";
@@ -331,4 +322,11 @@ messages! {
     fn your_move(san: impl Argument, grade: impl Argument, points: impl Argument) = "practice-your-move";
     fn verdict_your_move(verdict: impl Argument, san: impl Argument, grade: impl Argument, points: impl Argument) = "practice-verdict-your-move";
     fn by_todays_engines(flaw: impl Argument) = "practice-by-todays-engines";
+    fn due_again(due: Count) = "practice-due-again";
+    fn moves_checked(count: Count) = "practice-moves-checked";
+    fn to_look_at(count: Count) = "practice-to-look-at";
+    fn left_it(count: Count) = "practice-left-it";
+    fn moves_without_an_answer(count: Count) = "practice-moves-without-an-answer";
+    fn game_positions(date: impl Argument, positions: Count) = "practice-game-positions";
+    fn game_positions_due(date: impl Argument, positions: Count, due: Count) = "practice-game-positions-due";
 }

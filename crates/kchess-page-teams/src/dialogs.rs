@@ -8,6 +8,7 @@ use kchess_contracts::check::{MessageText, TeamId, TeamJoinMessage, TeamPassword
 use kchess_contracts::types::{LichessTeam, Reply};
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use super::{TeamsPage, members};
 use crate::core::AppCore;
@@ -39,13 +40,13 @@ impl JoinDialog {
             cx.new(|cx| {
                 TextareaState::new(window, cx)
                     .rows(4)
-                    .placeholder("A few words for the leaders")
+                    .placeholder(text::teams::A_FEW_WORDS_FOR_THE_LEADERS)
             })
         });
         let password = cx.new(|cx| {
             InputState::new(window, cx)
                 .masked(true)
-                .placeholder("Password (if any)")
+                .placeholder(text::teams::PASSWORD_IF_ANY)
         });
         let mut subscriptions = vec![cx.observe(&password, |_, _, cx| cx.notify())];
         if let Some(message) = &message {
@@ -114,16 +115,16 @@ impl Render for JoinDialog {
         let buttons = [
             Button::new("team-join-cancel")
                 .ghost()
-                .label("Cancel")
+                .label(text::CANCEL)
                 .on_click(|_, window, cx| window.close_dialog(cx))
                 .into_any_element(),
             Button::new("team-join-send")
                 .primary()
                 .icon(icon("log-in"))
                 .label(if self.team.open {
-                    "Join"
+                    text::teams::JOIN
                 } else {
-                    "Ask to join"
+                    text::teams::ASK_TO_JOIN
                 })
                 .loading(self.sending.busy())
                 .disabled(unsaid)
@@ -135,16 +136,14 @@ impl Render for JoinDialog {
             .when(self.sending.needs_reconnect(), |dialog| {
                 dialog.child(crate::widgets::reconnect_banner(
                     "team-join-reconnect",
-                    format!("Connect @{} again to allow joining teams", self.account),
+                    text::teams::connect_again_to_allow_joining_teams(&self.account),
                     true,
                 ))
             })
-            .children(
-                self.message
-                    .as_ref()
-                    .map(|message| Textarea::new(message).aria_label("Message to the leaders")),
-            )
-            .child(Input::new(&self.password).aria_label("Team password"))
+            .children(self.message.as_ref().map(|message| {
+                Textarea::new(message).aria_label(text::teams::MESSAGE_TO_THE_LEADERS)
+            }))
+            .child(Input::new(&self.password).aria_label(text::teams::TEAM_PASSWORD))
             .child(widgets::dialog_footer(
                 self.sending
                     .error()
@@ -175,7 +174,7 @@ impl MessageMembersDialog {
         let text = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(5)
-                .placeholder("Write a message")
+                .placeholder(text::teams::WRITE_A_MESSAGE)
         });
         let subscriptions = vec![cx.observe(&text, |_, _, cx| cx.notify())];
         MessageMembersDialog {
@@ -195,13 +194,9 @@ impl MessageMembersDialog {
         widgets::confirm_danger(
             window,
             cx,
-            "Send to every member?",
-            format!(
-                "All {} of {} get this message on Lichess.",
-                members(self.team.nb_members),
-                self.team.name
-            ),
-            "Send",
+            text::teams::SEND_TO_EVERY_MEMBER,
+            text::teams::all_of_get_this_message_on(members(self.team.nb_members), &self.team.name),
+            text::teams::SEND,
             move |window, cx| {
                 dialog.update(cx, |dialog, cx| dialog.send(window, cx)).ok();
             },
@@ -228,7 +223,7 @@ impl MessageMembersDialog {
                 }
                 if let Ok(Reply::Done(_)) = answer {
                     window.close_dialog(cx);
-                    window.push_notice(format!("Message sent to {}", this.team.name), cx);
+                    window.push_notice(text::teams::message_sent_to(&this.team.name), cx);
                 }
                 cx.notify();
             })
@@ -245,13 +240,13 @@ impl Render for MessageMembersDialog {
         let buttons = [
             Button::new("team-message-cancel")
                 .ghost()
-                .label("Cancel")
+                .label(text::CANCEL)
                 .on_click(|_, window, cx| window.close_dialog(cx))
                 .into_any_element(),
             Button::new("team-message-send")
                 .primary()
                 .icon(icon("send"))
-                .label("Send")
+                .label(text::teams::SEND)
                 .loading(self.sending.busy())
                 .disabled(empty)
                 .on_click(cx.listener(|this, _, window, cx| this.ask(window, cx)))
@@ -262,14 +257,11 @@ impl Render for MessageMembersDialog {
             .when(self.sending.needs_reconnect(), |dialog| {
                 dialog.child(crate::widgets::reconnect_banner(
                     "team-message-reconnect",
-                    format!(
-                        "Connect @{} again to allow messaging your team",
-                        self.account
-                    ),
+                    text::teams::connect_again_to_allow_messaging_your(&self.account),
                     true,
                 ))
             })
-            .child(Textarea::new(&self.text).aria_label("Message"))
+            .child(Textarea::new(&self.text).aria_label(text::teams::MESSAGE))
             .child(widgets::dialog_footer(
                 self.sending
                     .error()

@@ -21,6 +21,7 @@
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 use kchess_ui::space;
+use kchess_ui::text;
 
 mod cards;
 mod chesscom;
@@ -108,7 +109,7 @@ fn hours(seconds: f64) -> String {
     if hours >= 1. {
         format!("{} h", hours.round())
     } else {
-        format!("{} min", (seconds / 60.).round())
+        text::players::min(&((seconds / 60.).round()))
     }
 }
 
@@ -155,7 +156,7 @@ pub struct PlayersPage {
     /// `Crosstable` between the active account and the player.
     record: Option<Crosstable>,
     /// What could not be read beside the profile, so "none" is not implied.
-    extras_failed: Vec<&'static str>,
+    extras_failed: Vec<text::Message>,
     games: Option<Vec<LichessGame>>,
     games_error: bool,
     /// The tournaments they played and organised.
@@ -272,13 +273,14 @@ impl PlayersPage {
         let fide_search = kchess_ui_app::prefs::get(cx).players_fide == Some(true);
         let input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(if fide_search {
-                "FIDE player"
+                text::players::FIDE_PLAYER
             } else {
-                "Lichess username"
+                text::players::LICHESS_USERNAME
             })
         });
         let perf_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
-        let history = cx.new(|cx| RatingSpeeds::new("Built from the last 200 rated games", cx));
+        let history =
+            cx.new(|cx| RatingSpeeds::new(text::players::BUILT_FROM_THE_LAST_200_RATED, cx));
         let fide_history = cx.new(RatingSpeeds::fide);
         let accounts = kchess_ui_app::accounts::handle(cx);
         let board_perf: String = kchess_ui_app::prefs::get(cx)
@@ -286,7 +288,7 @@ impl PlayersPage {
             .clone()
             .unwrap_or_else(|| "blitz".into());
         let board_items: Vec<Choice> =
-            std::iter::once(Choice::new(ALL_CATEGORIES, "All categories"))
+            std::iter::once(Choice::new(ALL_CATEGORIES, text::players::ALL_CATEGORIES))
                 .chain(board_perfs().map(|perf| Choice::new(perf.key(), perf.label())))
                 .collect();
         let chosen = SharedString::from(board_perf.clone());
@@ -526,9 +528,9 @@ impl PlayersPage {
             // This search replaces one still on its way: its answer would show that profile
             // under this error and put its name back in the box over what was typed.
             self.profile_loading.refuse(if name.is_empty() {
-                "Enter a Lichess username"
+                text::players::ENTER_A_LICHESS_USERNAME
             } else {
-                "Lichess usernames are 2–30 letters, digits, - or _"
+                text::players::LICHESS_USERNAMES_ARE_230_LETTERS_DIGITS
             });
             cx.notify();
             return;
@@ -675,9 +677,9 @@ impl PlayersPage {
         kchess_ui_board::widgets::confirm_danger(
             window,
             cx,
-            format!("Block {name}?"),
-            format!("@{account} stops seeing their messages, challenges and chat on Lichess."),
-            "Block",
+            text::players::block_2(&name),
+            text::players::stops_seeing_their_messages_challenges_and(&account),
+            text::players::BLOCK,
             apply,
         );
     }
@@ -701,7 +703,7 @@ impl PlayersPage {
                     Ok(report) => this.status = report.users.get(&key).cloned(),
                     Err(cause) => {
                         kchess_ui_app::loading::failure("players", &cause);
-                        this.extras_failed.push("online status");
+                        this.extras_failed.push(text::players::ONLINE_STATUS);
                     }
                 }
                 cx.notify();
@@ -733,7 +735,8 @@ impl PlayersPage {
         let account_epoch = self.account_epoch.start();
         self.record = None;
         self.relation = None;
-        self.extras_failed.retain(|failed| *failed != "your record");
+        self.extras_failed
+            .retain(|failed| *failed != text::players::YOUR_RECORD);
         self.extras_account = Self::active_account(cx);
         self.notes = None;
         self.notes_loading.stop();
@@ -780,7 +783,7 @@ impl PlayersPage {
                     Ok(record) => this.record = Some(record),
                     Err(cause) => {
                         kchess_ui_app::loading::failure("players", &cause);
-                        this.extras_failed.push("your record");
+                        this.extras_failed.push(text::players::YOUR_RECORD);
                     }
                 }
                 cx.notify();
@@ -887,7 +890,7 @@ impl PlayersPage {
                 page.update(cx, |page, cx| page.load_activity(cx)).ok();
             });
             (
-                SharedString::from("Lichess isn't sending this player's rating history right now"),
+                SharedString::from(text::players::LICHESS_ISNT_SENDING_THIS_PLAYERS_RATING),
                 retry,
             )
         })
@@ -940,7 +943,7 @@ impl PlayersPage {
         let field = dialog.read(cx).text.clone();
         kchess_ui_board::widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
-                .title(format!("Message {username}"))
+                .title(text::players::message_2(&username))
                 .w(px(480.))
                 .child(dialog.clone())
         });
@@ -969,9 +972,9 @@ fn title_choices(board: &[LeaderboardEntry], chosen: &str) -> Vec<Choice> {
             .count()
     };
     let titled = held("titled");
-    let mut choices = vec![Choice::new("all", "All players")];
+    let mut choices = vec![Choice::new("all", text::players::ALL_PLAYERS)];
     if titled > 0 || chosen == "titled" {
-        choices.push(Choice::new("titled", format!("Titled ({titled})")));
+        choices.push(Choice::new("titled", text::players::titled(titled)));
     }
     choices.extend(TITLES.iter().filter_map(|title| {
         let count = held(title);
@@ -1080,19 +1083,27 @@ impl kchess_ui_nav::page::PageAction for Action {
     fn info(&self) -> kchess_ui_nav::page::ActionInfo {
         use kchess_ui_nav::page::ActionInfo;
         match self {
-            Action::Follow => {
-                ActionInfo::new("players:follow", "Follow player", "user-plus", "friend add")
-            }
+            Action::Follow => ActionInfo::new(
+                "players:follow",
+                text::players::FOLLOW_PLAYER,
+                "user-plus",
+                "friend add",
+            ),
             Action::Challenge => ActionInfo::new(
                 "players:challenge",
-                "Challenge",
+                text::players::CHALLENGE,
                 "swords",
                 "play game invite",
             ),
-            Action::Message => {
-                ActionInfo::new("players:message", "Message", "message-circle", "send write")
+            Action::Message => ActionInfo::new(
+                "players:message",
+                text::players::MESSAGE,
+                "message-circle",
+                "send write",
+            ),
+            Action::Watch => {
+                ActionInfo::new("players:watch", text::PAGE_WATCH, "tv", "spectate game")
             }
-            Action::Watch => ActionInfo::new("players:watch", "Watch", "tv", "spectate game"),
         }
     }
 }

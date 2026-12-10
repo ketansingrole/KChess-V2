@@ -2,6 +2,7 @@
 
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -13,9 +14,9 @@ impl WatchPage {
                 widgets::StatusBanner::new(
                     widgets::Tone::Alert,
                     icon("swords"),
-                    "You are in a game".into(),
+                    text::watch::YOU_ARE_IN_A_GAME.into(),
                 )
-                .detail("Watching is paused while your game uses the connection".into())
+                .detail(text::watch::WATCHING_IS_PAUSED_WHILE_YOUR_GAME.into())
                 .into_any_element(),
             );
         }
@@ -59,7 +60,7 @@ impl WatchPage {
                     .child(
                         widgets::text_button("watch-retry")
                             .icon(icon("rotate-cw"))
-                            .label("Try again")
+                            .label(text::TRY_AGAIN)
                             .on_click(retry),
                     )
                     .into_any_element(),
@@ -149,7 +150,7 @@ impl WatchPage {
                 widgets::empty_state(
                     icon("triangle-alert"),
                     message,
-                    "Lichess TV needs a connection. Try again once you are back online.",
+                    text::watch::LICHESS_TV_NEEDS_A_CONNECTION_TRY,
                     palette,
                 )
                 .child(h_flex().justify_center().mt(space::S).child(
@@ -174,7 +175,7 @@ impl WatchPage {
 
 /// The page's badge for a live game.
 pub(crate) fn live_badge(palette: &Palette) -> Div {
-    widgets::badge("Live", Look::Error, palette)
+    widgets::badge(text::watch::LIVE, Look::Error, palette)
         .gap(space::XS)
         .child(icon("radio").size(icon_size::TINY))
 }

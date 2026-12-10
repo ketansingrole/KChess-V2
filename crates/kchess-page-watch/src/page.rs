@@ -3,6 +3,7 @@
 
 use super::*;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 
 /// Clocks are looked at this often while something is being watched: slower than
 /// `timer::TICK`, as a broadcast's tick redraws every board of the round.
@@ -32,10 +33,9 @@ impl WatchPage {
                     } = event
                     {
                         window.push_notice(
-                            kchess_ui::notice::Notice::success(format!(
-                                "{} saved to {}",
-                                widgets::format_counted(*added as f64, "game", "games"),
-                                database.name
+                            kchess_ui::notice::Notice::success(text::watch::saved_to(
+                                text::games_count(text::Count::of(*added as f64)),
+                                &database.name,
                             )),
                             cx,
                         );

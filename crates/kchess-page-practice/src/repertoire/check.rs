@@ -487,16 +487,8 @@ impl Render for RepertoireCheck {
             .sum();
         let listed = self.listed(checks);
         let summary = [
-            Some(widgets::format_counted(
-                moves as f64,
-                text::practice::MOVE_CHECKED.as_str(),
-                text::practice::MOVES_CHECKED.as_str(),
-            )),
-            Some(widgets::format_counted(
-                listed.len() as f64,
-                text::practice::TO_LOOK_AT.as_str(),
-                text::practice::TO_LOOK_AT.as_str(),
-            )),
+            Some(text::practice::moves_checked(text::Count::from(moves))),
+            Some(text::practice::to_look_at(text::Count::from(listed.len()))),
             (unjudged > 0).then(|| {
                 text::practice::with_too_few_games_to_judge(text::practice::moves_count(
                     text::Count::of(unjudged as f64),

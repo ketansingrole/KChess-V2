@@ -53,13 +53,39 @@ areas! {
     computer,
     database,
     editor,
+    friends,
     history,
+    insights,
     local,
+    online,
     openings,
+    players,
     practice,
     puzzles,
     settings,
     studies,
+    teams,
+    tournaments,
+    watch,
+}
+
+fn known_speed(name: &str) -> Option<Message> {
+    match name.to_ascii_lowercase().as_str() {
+        "bullet" => Some(SPEED_BULLET),
+        "blitz" => Some(SPEED_BLITZ),
+        "rapid" => Some(SPEED_RAPID),
+        "classical" => Some(SPEED_CLASSICAL),
+        "correspondence" => Some(SPEED_CORRESPONDENCE),
+        _ => None,
+    }
+}
+
+pub fn speed_named(name: &'static str) -> Message {
+    known_speed(name).unwrap_or(Message::verbatim(name))
+}
+
+pub fn speed_text(name: &str) -> SharedString {
+    known_speed(name).map_or_else(|| SharedString::from(name.to_string()), Message::text)
 }
 
 pub struct Area {

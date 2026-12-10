@@ -4,6 +4,7 @@
 //! FIDE card draws its standard, rapid and blitz ratings the same way (`RatingSpeeds::fide`).
 
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::collections::HashSet;
 
@@ -40,23 +41,32 @@ const VARIANT_SLOT: usize = 8;
 /// The ranges a chart offers, as labels and days (0 for all of it), and what it says with no
 /// line to draw.
 pub(crate) struct Wording {
-    ranges: &'static [(&'static str, f64)],
-    none: &'static str,
-    too_few: &'static str,
+    ranges: &'static [(text::Message, f64)],
+    none: text::Message,
+    too_few: text::Message,
 }
 
 /// A Lichess player's: ratings change game by game.
 const LICHESS: Wording = Wording {
-    ranges: &[("1M", 31.), ("3M", 92.), ("1Y", 366.), ("All", 0.)],
-    none: "No rated games yet",
-    too_few: "Not enough rated games in this range",
+    ranges: &[
+        (text::Message::verbatim("1M"), 31.),
+        (text::Message::verbatim("3M"), 92.),
+        (text::Message::verbatim("1Y"), 366.),
+        (text::players::ALL, 0.),
+    ],
+    none: text::players::NO_RATED_GAMES_YET,
+    too_few: text::players::NOT_ENOUGH_RATED_GAMES_IN_THIS,
 };
 
 /// A FIDE player's: FIDE publishes ratings once a month.
 const FIDE: Wording = Wording {
-    ranges: &[("1Y", 366.), ("5Y", 1827.), ("All", 0.)],
-    none: "No FIDE ratings yet",
-    too_few: "Not enough ratings in this range",
+    ranges: &[
+        (text::Message::verbatim("1Y"), 366.),
+        (text::Message::verbatim("5Y"), 1827.),
+        (text::players::ALL, 0.),
+    ],
+    none: text::players::NO_FIDE_RATINGS_YET,
+    too_few: text::players::NOT_ENOUGH_RATINGS_IN_THIS_RANGE,
 };
 
 /// The speed whose colour a line takes: FIDE's standard is classical chess.
@@ -170,7 +180,7 @@ pub(crate) struct RatingSpeeds {
     /// The player's ratings now by perf key.
     current: BTreeMap<String, UserPerf>,
     hidden: HashSet<String>,
-    range: &'static str,
+    range: text::Message,
     chart: Entity<LineChart>,
     /// Said under a chart drawn from games.
     games_hint: SharedString,
@@ -204,7 +214,7 @@ impl RatingSpeeds {
             fallback: Vec::new(),
             current: BTreeMap::new(),
             hidden: HashSet::new(),
-            range: "All",
+            range: text::players::ALL,
             wording,
             chart: cx.new(|_| LineChart::new(CHART_HEIGHT, |rating| format!("{}", rating.round()))),
             games_hint: games_hint.into(),
@@ -279,7 +289,7 @@ impl RatingSpeeds {
         self.draw(cx);
     }
 
-    fn choose_range(&mut self, range: &'static str, cx: &mut Context<Self>) {
+    fn choose_range(&mut self, range: text::Message, cx: &mut Context<Self>) {
         self.range = range;
         self.draw(cx);
     }
@@ -316,8 +326,7 @@ impl RatingSpeeds {
             .collect();
         let values = rows.iter().flat_map(|(_, values)| values.iter().flatten());
         let domain = rating_domain(values.copied());
-        let summary = format!(
-            "Rating history: {}",
+        let summary = text::players::rating_history(
             shown
                 .iter()
                 .map(|speed| {
@@ -329,7 +338,7 @@ impl RatingSpeeds {
                     )
                 })
                 .collect::<Vec<_>>()
-                .join(", ")
+                .join(", "),
         );
         self.chart.update(cx, |chart, cx| {
             chart.set_series(dates, series, domain, summary, cx)
@@ -351,7 +360,11 @@ impl RatingSpeeds {
             .filter(|change| *change != 0);
         let key = speed.key.clone();
         let color = slot_color(speed.slot, palette.dark);
-        let action = if hidden { "Show" } else { "Hide" };
+        let action = if hidden {
+            text::ACTIVITY_SHOW
+        } else {
+            text::players::HIDE
+        };
         h_flex()
             .id(SharedString::from(format!("speed-{}", speed.key)))
             .test_support()
@@ -486,7 +499,7 @@ impl Render for RatingSpeeds {
         let empty = |text: SharedString| area(text.into_any_element());
         v_flex()
             .gap(space::M)
-            .child(widgets::heading("Rating history", &palette))
+            .child(widgets::heading(text::players::RATING_HISTORY_2, &palette))
             .child(
                 h_flex()
                     .flex_wrap()
@@ -499,7 +512,7 @@ impl Render for RatingSpeeds {
             .map(|card| {
                 if !self.loaded {
                     card.child(area(
-                        widgets::loading("Loading…", &palette).into_any_element(),
+                        widgets::loading(text::players::LOADING, &palette).into_any_element(),
                     ))
                 } else if all.is_empty() {
                     card.child(match &self.withheld {
@@ -518,7 +531,7 @@ impl Render for RatingSpeeds {
                         None => empty(self.wording.none.into()),
                     })
                 } else if shown == 0 {
-                    card.child(empty("Pick a speed to show".into()))
+                    card.child(empty(text::players::PICK_A_SPEED_TO_SHOW.into()))
                 } else if !enough {
                     card.child(empty(self.wording.too_few.into()))
                 } else {

@@ -8,6 +8,7 @@ use gpui_kit::component::select::SelectState;
 use gpui_kit::*;
 use kchess_contracts::error::CoreError;
 use kchess_contracts::types::{Reply, TournamentSummary};
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui_app::loading::{Loading, Turn};
 use kchess_ui_board::widgets::{self, Choice, StatusBanner};
@@ -50,7 +51,7 @@ pub(super) fn start_input<T: 'static>(
     };
     cx.new(|cx| {
         InputState::new(window, cx)
-            .placeholder("YYYY-MM-DD HH:MM")
+            .placeholder(text::tournaments::YYYY_MM_DD_HH_MM)
             .default_value(start)
     })
 }
@@ -75,13 +76,13 @@ pub(super) fn text_fields<T: 'static>(
     (
         cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Leave empty for a random name")
+                .placeholder(text::tournaments::LEAVE_EMPTY_FOR_A_RANDOM_NAME)
                 .default_value(name)
         }),
         cx.new(|cx| {
             InputState::new(window, cx)
                 .masked(true)
-                .placeholder("Players need it to join")
+                .placeholder(text::tournaments::PLAYERS_NEED_IT_TO_JOIN)
         }),
         cx.new(|cx| {
             let area = TextareaState::new(window, cx).rows(2);
@@ -107,7 +108,7 @@ pub(super) fn rated_switch<T: 'static>(
 ) -> Div {
     widgets::switch_row(
         id,
-        "Rated",
+        text::tournaments::RATED,
         checked,
         false,
         cx.listener(move |this, checked: &bool, _, cx| {
@@ -122,7 +123,7 @@ pub(super) fn rated_switch<T: 'static>(
 pub(super) fn reconnect(id: &'static str, account: &str) -> StatusBanner {
     widgets::reconnect_banner(
         id,
-        format!("Connect @{account} again to allow creating tournaments"),
+        text::tournaments::connect_again_to_allow_creating_tournaments(account),
         true,
     )
 }

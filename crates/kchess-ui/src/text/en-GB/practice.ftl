@@ -79,8 +79,6 @@ practice-endgame-drills = Endgame drills
 practice-win-or-hold-against-stockfish = Win or hold against Stockfish
 practice-win-or-hold-what-your-games = Win or hold what your games let slip
 practice-needs-the-endgame-tablebases = Needs the endgame tablebases
-practice-1-due-again = 1 due again
-practice-due-again = { $due } due again
 practice-drills = Drills
 
 ## Guess
@@ -230,7 +228,6 @@ practice-due-saved = { $due } due · { $pool_count } saved
 practice-position-completed-your-next-revisit-has = Position completed. Your next revisit has been scheduled.
 practice-practice-your-mistakes = Practice your mistakes
 practice-show-all-games = Show all { $games_count } games
-practice-due = {" "}· { $due } due
 practice-practice = Practice { $game }, { $played_at }
 practice-due-now = Due now
 practice-learning = Learning
@@ -251,9 +248,6 @@ practice-scores-in-scores-in = Scores { $played }% in { $games } · { $san } sco
 practice-check-against-databases = Check against databases
 practice-add-to-the-repertoire = Add { $san } to the repertoire
 practice-checking-your-moves = Checking your moves…
-practice-move-checked = move checked
-practice-moves-checked = moves checked
-practice-to-look-at = to look at
 practice-with-too-few-games-to-judge = { $f64 } with too few games to judge
 
 ## Choices
@@ -343,10 +337,7 @@ practice-check-against = Check against { $name }
 practice-none-of-your-games-as = None of your games as { $side }
 practice-as-3 = { $f64 } as { $side }
 practice-in-the-repertoire = { $reached } in the repertoire
-practice-left-it = left it
 practice-none-of-s-games-as = None of { $name }'s games as { $side }
-practice-move-without-an-answer = move without an answer
-practice-moves-without-an-answer = moves without an answer
 practice-going-through-your-games = Going through your games…
 practice-going-through-s-games = Going through { $name }'s games…
 
@@ -417,3 +408,22 @@ practice-by-todays-engines-best = { $flaw } by today’s engines, { $best } was 
 practice-your-move = Your { $san }: { $grade } · { $points }
 practice-verdict-your-move = { $verdict }. Your { $san }: { $grade } · { $points }
 practice-by-todays-engines = { $flaw } by today’s engines
+practice-due-again = { $due } due again
+practice-moves-checked = { $count ->
+    [one] { $count } move checked
+   *[other] { $count } moves checked
+}
+practice-to-look-at = { $count } to look at
+practice-left-it = { $count } left it
+practice-moves-without-an-answer = { $count ->
+    [one] { $count } move without an answer
+   *[other] { $count } moves without an answer
+}
+practice-game-positions = { $date } · { $positions ->
+    [one] { $positions } position
+   *[other] { $positions } positions
+}
+practice-game-positions-due = { $date } · { $positions ->
+    [one] { $positions } position
+   *[other] { $positions } positions
+} · { $due } due

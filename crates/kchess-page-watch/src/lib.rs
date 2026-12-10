@@ -18,6 +18,7 @@
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
+use kchess_ui::text;
 use kchess_ui::{dates, theme};
 use kchess_ui_app::prefs::{ViewPreference, ViewPreferences};
 use kchess_ui_app::{accounts, core, loading, log, prefs, settings, timer};
@@ -104,39 +105,45 @@ impl PageTab for Tab {
 
     fn info(self) -> TabInfo {
         let (key, label, title, icon, keywords) = match self {
-            Tab::Tv => ("tv", "TV", "Lichess TV", "tv", "channels top rated"),
+            Tab::Tv => (
+                "tv",
+                text::watch::TV,
+                text::watch::LICHESS_TV,
+                "tv",
+                "channels top rated",
+            ),
             Tab::Friends => (
                 "friends",
-                "Following",
-                "Following games",
+                text::PAGE_FRIENDS,
+                text::watch::FOLLOWING_GAMES,
                 "users",
                 "friends players live",
             ),
             Tab::Streamers => (
                 "streamers",
-                "Streamers",
-                "Streamers",
+                text::watch::STREAMERS,
+                text::watch::STREAMERS,
                 "video-person",
                 "streaming live stream twitch youtube",
             ),
             Tab::Simuls => (
                 "simuls",
-                "Simuls",
-                "Simuls",
+                text::watch::SIMULS,
+                text::watch::SIMULS,
                 "simul",
                 "simul simultaneous exhibition host",
             ),
             Tab::Boards => (
                 "boards",
-                "Boards",
-                "Boards side by side",
+                text::watch::BOARDS,
+                text::watch::BOARDS_SIDE_BY_SIDE,
                 "layout-grid",
                 "multi board several games side by side",
             ),
             Tab::Broadcasts => (
                 "broadcasts",
-                "Broadcasts",
-                "Broadcasts",
+                text::watch::BROADCASTS,
+                text::watch::BROADCASTS,
                 "radio",
                 "over the board events rounds",
             ),
@@ -226,17 +233,24 @@ impl PageAction for Action {
             Action::Live(action) => {
                 let (id, label, glyph, keywords) = match action {
                     live::Action::Flip => return ActionInfo::flip("watch:flip"),
-                    live::Action::AllBoards => {
-                        ("all-boards", "All boards", "layout-grid", "round broadcast")
+                    live::Action::AllBoards => (
+                        "all-boards",
+                        text::watch::ALL_BOARDS,
+                        "layout-grid",
+                        "round broadcast",
+                    ),
+                    live::Action::Analyse => {
+                        ("analyse", text::watch::ANALYSE, "microscope", "analysis")
                     }
-                    live::Action::Analyse => ("analyse", "Analyse", "microscope", "analysis"),
-                    live::Action::Stop => ("stop", "Stop watching", "square", "close end"),
+                    live::Action::Stop => {
+                        ("stop", text::watch::STOP_WATCHING, "square", "close end")
+                    }
                 };
                 ActionInfo::new(format!("watch:{id}"), label, glyph, keywords)
             }
             Action::Channel(key, name) => ActionInfo::new(
                 format!("watch:channel:{key}"),
-                format!("Watch {name}"),
+                text::watch::watch_3(name),
                 "tv",
                 "tv channel",
             ),

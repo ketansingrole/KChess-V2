@@ -2,6 +2,7 @@ use crate::loading::{Epoch, Loading};
 use kchess_contracts::calls;
 use kchess_contracts::check::OptionalAccount;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
@@ -645,7 +646,7 @@ impl OnlineState {
     fn prepare_for_game(&mut self, account: &str, id: &str) {
         self.model.online_account = account.to_string();
         self.model.online_id = id.to_string();
-        self.model.online_status = "Starting the game…".into();
+        self.model.online_status = text::online::STARTING_THE_GAME.into();
     }
 
     fn start_ticking(&mut self, cx: &mut Context<Self>) {
@@ -674,8 +675,8 @@ impl OnlineState {
                 let opponent = &self.model.online_opponent;
                 crate::host::desktop(
                     NotificationKind::LowTime,
-                    "Low on time",
-                    &format!("{left} left against {opponent}"),
+                    text::online::LOW_ON_TIME.as_str(),
+                    &text::online::left_against(&left, opponent),
                     cx,
                 );
             }
@@ -1014,7 +1015,7 @@ fn resume_quietly(state: Entity<OnlineState>, quiet_first: bool, cx: &mut App) {
 
 fn typed<T: Validate>(sent: &impl serde::Serialize) -> Result<T, CoreError> {
     let sent = serde_json::to_value(sent)
-        .map_err(|cause| CoreError::wrap("Could not check the game.", cause))?;
+        .map_err(|cause| CoreError::wrap(text::online::COULD_NOT_CHECK_THE_GAME, cause))?;
     T::validate(sent).map_err(CoreError::new)
 }
 
@@ -1069,14 +1070,9 @@ fn reply<T: 'static>(
 
 fn correspondence_started(target: Option<String>, computer: bool) -> String {
     match target {
-        _ if computer => {
-            "Correspondence game against Lichess AI started. It appears under your games.".into()
-        }
-        Some(target) => format!(
-            "Correspondence challenge sent to @{target}. It appears under your games once accepted."
-        ),
-        None => "Correspondence seek created on Lichess. It stays open there until someone joins."
-            .into(),
+        _ if computer => text::online::CORRESPONDENCE_GAME_AGAINST_LICHESS_AI_STARTED.into(),
+        Some(target) => text::online::correspondence_challenge_sent_to_it_appears(&target),
+        None => text::online::CORRESPONDENCE_SEEK_CREATED_ON_LICHESS_IT.into(),
     }
 }
 

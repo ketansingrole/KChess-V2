@@ -15,6 +15,7 @@ use gpui_kit::*;
 use kchess_contracts::types::{BroadcastSection, BroadcastSummary};
 use kchess_ui::icon;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
@@ -26,13 +27,21 @@ impl WatchPage {
     fn directory_sections(&self, searching: bool) -> Vec<Section> {
         let broadcasts = &self.broadcasts;
         if searching {
-            vec![(None, "Search results", broadcasts.results.clone())]
+            vec![(
+                None,
+                text::watch::SEARCH_RESULTS,
+                broadcasts.results.clone(),
+            )]
         } else if broadcasts.directory.filter == Filter::Mine {
             let mine = broadcasts.directory.mine();
             if mine.is_empty() {
                 Vec::new()
             } else {
-                vec![(Some(BroadcastSection::Past), "Your broadcasts", mine)]
+                vec![(
+                    Some(BroadcastSection::Past),
+                    text::watch::YOUR_BROADCASTS,
+                    mine,
+                )]
             }
         } else {
             let list = match broadcasts.directory.filter {
@@ -41,9 +50,9 @@ impl WatchPage {
             }
             .unwrap_or_default();
             [
-                (BroadcastSection::Active, "Live now"),
-                (BroadcastSection::Upcoming, "Coming up"),
-                (BroadcastSection::Past, "Recently finished"),
+                (BroadcastSection::Active, text::watch::LIVE_NOW),
+                (BroadcastSection::Upcoming, text::watch::COMING_UP),
+                (BroadcastSection::Past, text::watch::RECENTLY_FINISHED),
             ]
             .into_iter()
             .map(|(key, title)| {
@@ -68,7 +77,11 @@ impl WatchPage {
             .justify_between()
             .flex_wrap()
             .gap(space::M)
-            .child(div().text_heading().child("Tournament broadcasts"))
+            .child(
+                div()
+                    .text_heading()
+                    .child(text::watch::TOURNAMENT_BROADCASTS),
+            )
             .child(
                 h_flex()
                     .gap(space::S)
@@ -77,7 +90,7 @@ impl WatchPage {
                     })
                     .child(div().w(px(300.)).child(widgets::search_input(
                         &broadcasts.query,
-                        "Search broadcasts",
+                        text::watch::SEARCH_BROADCASTS,
                     ))),
             )
     }
@@ -127,7 +140,12 @@ impl WatchPage {
                 !searching
                     && broadcasts.directory.filter != Filter::Top
                     && broadcasts.directory.busy(),
-                |body| body.child(widgets::loading("Reading the broadcasts…", palette)),
+                |body| {
+                    body.child(widgets::loading(
+                        text::watch::READING_THE_BROADCASTS,
+                        palette,
+                    ))
+                },
             )
             .when_some(
                 broadcasts

@@ -6,7 +6,7 @@ use super::{Finding, line, macro_exprs};
 
 pub(super) const LINT: &str = "literal_text";
 
-pub(crate) const MIGRATED: [&str; 18] = [
+pub(crate) const MIGRATED: [&str; 25] = [
     "crates/kchess-ui/src/widgets/",
     "crates/kchess-page-home/src/",
     "apps/gpui/src/shell.rs",
@@ -25,6 +25,13 @@ pub(crate) const MIGRATED: [&str; 18] = [
     "crates/kchess-page-studies/src/",
     "crates/kchess-page-history/src/",
     "crates/kchess-page-database/src/",
+    "crates/kchess-page-online/src/",
+    "crates/kchess-page-tournaments/src/",
+    "crates/kchess-page-watch/src/",
+    "crates/kchess-page-insights/src/",
+    "crates/kchess-page-friends/src/",
+    "crates/kchess-page-players/src/",
+    "crates/kchess-page-teams/src/",
 ];
 
 const SINKS: [&str; 15] = [
@@ -72,7 +79,7 @@ const QUIET_MACROS: [&str; 22] = [
 
 const DATA_FIELDS: [&str; 7] = ["keywords", "pgn", "fen", "players", "san", "uci", "url"];
 
-const QUIET_METHODS: [&str; 9] = [
+const QUIET_METHODS: [&str; 13] = [
     "expect",
     "context",
     "with_context",
@@ -82,6 +89,10 @@ const QUIET_METHODS: [&str; 9] = [
     "header",
     "set_header",
     "tag",
+    "strip_prefix",
+    "strip_suffix",
+    "starts_with",
+    "ends_with",
 ];
 
 pub(crate) fn migrated(path: &str) -> bool {
@@ -308,6 +319,15 @@ impl<'ast> Visit<'ast> for LiteralText {
         }
     }
 
+    fn visit_expr_binary(&mut self, binary: &'ast syn::ExprBinary) {
+        let compared = matches!(binary.op, syn::BinOp::Eq(_) | syn::BinOp::Ne(_));
+        for side in [&binary.left, &binary.right] {
+            if !(compared && matches!(**side, syn::Expr::Lit(_))) {
+                self.visit_expr(side);
+            }
+        }
+    }
+
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
         let method = call.method.to_string();
         if QUIET_METHODS.contains(&method.as_str()) {
@@ -395,6 +415,8 @@ fn act() {
     ActionInfo::new("home:review", text::REVIEW_LAST_GAME, "microscope", "analyse recent");
     let (id, label, icon, words) = ("copy", text::COPY, "copy", "Duplicate study");
     game.header("Event");
+    full.strip_suffix(" Arena");
+    let real = name != "Anonymous";
     quick("showLegalMoves", "locate", "legal dots hints");
     Message::verbatim("1.c4 / 1.Nf3");
     let game = Classic { players: "Anderssen–Kieseritzky", pgn: "[Event \"London\"]\n1. e4 *" };

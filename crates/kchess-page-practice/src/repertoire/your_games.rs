@@ -166,11 +166,7 @@ impl YourGamesCheck {
                         side,
                     ),
                     text::practice::in_the_repertoire(answer.reached),
-                    widgets::format_counted(
-                        left as f64,
-                        text::practice::LEFT_IT.as_str(),
-                        text::practice::LEFT_IT.as_str(),
-                    ),
+                    text::practice::left_it(text::Count(left)),
                 ]
                 .join(" · ")
             }
@@ -186,11 +182,7 @@ impl YourGamesCheck {
                         side,
                     ),
                     text::practice::in_the_repertoire(answer.reached),
-                    widgets::format_counted(
-                        unanswered as f64,
-                        text::practice::MOVE_WITHOUT_AN_ANSWER.as_str(),
-                        text::practice::MOVES_WITHOUT_AN_ANSWER.as_str(),
-                    ),
+                    text::practice::moves_without_an_answer(text::Count::from(unanswered)),
                 ]
                 .join(" · ")
             }

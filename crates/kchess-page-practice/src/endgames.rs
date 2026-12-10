@@ -497,11 +497,7 @@ impl Endgames {
                     DUE,
                     icon("refresh-cw"),
                     text::MISSED_ENDGAMES.into(),
-                    if due == 1 {
-                        text::practice::N1_DUE_AGAIN.into()
-                    } else {
-                        text::practice::due_again(due)
-                    },
+                    text::practice::due_again(text::Count::from(due)),
                     None,
                     card_width,
                     Self::open,

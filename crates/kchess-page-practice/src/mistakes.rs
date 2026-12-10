@@ -653,20 +653,16 @@ impl Mistakes {
             .filter(|item| item.due_at_ms() <= self.now)
             .count();
         let positions = items.len();
-        let sub = format!(
-            "{} · {positions} {}{}",
-            crate::game::game_date(game.played_at),
-            if positions == 1 {
-                "position"
-            } else {
-                "positions"
-            },
-            if due > 0 {
-                text::practice::due(due)
-            } else {
-                String::new()
-            }
-        );
+        let date = crate::game::game_date(game.played_at);
+        let sub = if due > 0 {
+            text::practice::game_positions_due(
+                &date,
+                text::Count::from(positions),
+                text::Count::from(due),
+            )
+        } else {
+            text::practice::game_positions(&date, text::Count::from(positions))
+        };
         let side = game.player;
         h_flex()
             .gap(space::S)

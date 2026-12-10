@@ -9,6 +9,7 @@ use kchess_domain::perf::Speed;
 use kchess_domain::training::clock::format_clock;
 use kchess_domain::variant::{Setup, Variant};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 use std::collections::BTreeMap;
@@ -52,7 +53,7 @@ fn speed_icon(speed: Speed) -> gpui_kit::component::Icon {
 /// "Black won · Checkmate", or "Live" while the game goes on.
 pub(crate) fn result_line(frame: &WatchFrame) -> String {
     if !frame.finished {
-        return "Live".into();
+        return text::watch::LIVE.into();
     }
     let how = frame
         .status
@@ -60,20 +61,19 @@ pub(crate) fn result_line(frame: &WatchFrame) -> String {
         .map(kchess_domain::records::games::status_label)
         .unwrap_or_default();
     match frame.winner {
-        Some(winner) => format!(
-            "{} won{}",
-            if winner == Color::White {
-                "White"
+        Some(winner) => {
+            let side = if winner == Color::White {
+                text::SIDE_WHITE
             } else {
-                "Black"
-            },
+                text::SIDE_BLACK
+            };
             if how.is_empty() {
-                String::new()
+                text::watch::side_won(side)
             } else {
-                format!(" · {how}")
+                text::watch::side_won_how(side, how)
             }
-        ),
-        None if how.is_empty() => "Finished".into(),
+        }
+        None if how.is_empty() => text::watch::FINISHED.into(),
         None => how.to_string(),
     }
 }
@@ -109,7 +109,14 @@ pub(crate) fn info_line(
         ));
     }
     if let Some(rated) = frame.rated {
-        parts.push(if rated { "Rated" } else { "Casual" }.into());
+        parts.push(
+            if rated {
+                text::watch::RATED
+            } else {
+                text::watch::CASUAL
+            }
+            .into(),
+        );
     }
     if let Some(speed) = frame
         .speed
@@ -158,9 +165,9 @@ fn past_result(entry: &TvPastGame) -> &'static str {
     match (entry.winner, status) {
         (Some(Color::White), _) => "1–0",
         (Some(_), _) => "0–1",
-        (None, None) => "Result pending",
-        (None, Some(Some(status))) if status.in_progress() => "Result pending",
-        (None, Some(Some(status))) if status.aborted() => "Aborted",
+        (None, None) => text::watch::RESULT_PENDING.as_str(),
+        (None, Some(Some(status))) if status.in_progress() => text::watch::RESULT_PENDING.as_str(),
+        (None, Some(Some(status))) if status.aborted() => text::watch::ABORTED.as_str(),
         (None, Some(_)) => "½–½",
     }
 }
@@ -512,7 +519,7 @@ impl Live {
                         .text_color(palette.text_muted)
                         .child(past_result(entry))
                         .into_any_element(),
-                    "Open game on the analysis board".into(),
+                    text::watch::OPEN_GAME_ON_THE_ANALYSIS_BOARD.into(),
                     move |_, window, cx| {
                         kchess_ui_board::analysis::open(
                             kchess_ui_board::analysis::Open::Exported {
@@ -533,7 +540,10 @@ impl Live {
         Some(
             v_flex()
                 .gap(space::M)
-                .child(widgets::heading("Previously on this channel", palette))
+                .child(widgets::heading(
+                    text::watch::PREVIOUSLY_ON_THIS_CHANNEL,
+                    palette,
+                ))
                 .child(h_flex().flex_wrap().gap(space::M).children(cells))
                 .into_any_element(),
         )
@@ -562,7 +572,7 @@ impl WatchPage {
         let (title, detail) = if finished {
             (result_line(frame), (!info.is_empty()).then_some(info))
         } else if info.is_empty() {
-            ("Live game".into(), None)
+            (text::watch::LIVE_GAME.into(), None)
         } else {
             (info, None)
         };
@@ -572,7 +582,7 @@ impl WatchPage {
                     .small()
                     .ghost()
                     .icon(icon("radio"))
-                    .label("Back to live")
+                    .label(text::watch::BACK_TO_LIVE)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.live.ply = None;
                         this.live.redraw(cx);
@@ -715,7 +725,7 @@ impl WatchPage {
             ))
             .when(frame.source == WatchSource::Game, |panel| {
                 panel.child(widgets::hint(
-                    "Moves shown with Lichess's anti-cheat delay",
+                    text::watch::MOVES_SHOWN_WITH_LICHESSS_ANTI_CHEAT,
                     palette,
                 ))
             })
@@ -775,7 +785,7 @@ impl WatchPage {
             .child(widgets::card(palette).flex_1().child(widgets::empty_state(
                 icon("tv"),
                 placeholder(self.target.is_some(), self.phase),
-                "A game shown here follows the board live, with both clocks.",
+                text::watch::A_GAME_SHOWN_HERE_FOLLOWS_THE,
                 palette,
             )))
             .into_any_element()
@@ -950,7 +960,10 @@ impl WatchPage {
                 setup.variant,
                 &setup.fen,
                 &self.live.moves(),
-                &[("White", &frame.white.name), ("Black", &frame.black.name)],
+                &[
+                    (text::SIDE_WHITE.as_str(), &frame.white.name),
+                    (text::SIDE_BLACK.as_str(), &frame.black.name),
+                ],
             );
             if let Ok(pgn) = pgn {
                 let ply = self.live.shown_ply();
@@ -1003,11 +1016,11 @@ pub enum Action {
 /// by its id, a TV game's come once Lichess's delayed export lines up, unless that failed.
 fn moves_placeholder(frame: &WatchFrame) -> SharedString {
     if frame.source != WatchSource::Tv {
-        SharedString::new_static("Lichess does not send this game's moves")
+        text::watch::LICHESS_DOES_NOT_SEND_THIS_GAMES.text()
     } else if let Some(error) = &frame.moves_error {
         error.clone().into()
     } else {
-        SharedString::new_static("Loading moves…")
+        text::watch::LOADING_MOVES.text()
     }
 }
 
@@ -1016,8 +1029,8 @@ fn moves_placeholder(frame: &WatchFrame) -> SharedString {
 fn behind_hint(behind: u32, palette: &Palette) -> Option<AnyElement> {
     let text = match behind {
         0 => return None,
-        1 => SharedString::new_static("The last move shows after the next one"),
-        n => format!("The last {n} moves show after the next one").into(),
+        1 => text::watch::THE_LAST_MOVE_SHOWS_AFTER_THE.text(),
+        n => text::watch::the_last_moves_show_after_the(n).into(),
     };
     Some(
         widgets::hint(text, palette)
@@ -1031,20 +1044,20 @@ fn behind_hint(behind: u32, palette: &Palette) -> Option<AnyElement> {
 /// What the board's place says before a game arrives: a failed feed is not still connecting.
 fn placeholder(target: bool, phase: Option<WatchPhase>) -> &'static str {
     match (target, phase) {
-        (false, _) => "Pick something to watch",
-        (true, Some(WatchPhase::Error)) => "Not connected",
-        (true, _) => "Connecting…",
+        (false, _) => text::watch::PICK_SOMETHING_TO_WATCH.as_str(),
+        (true, Some(WatchPhase::Error)) => text::watch::NOT_CONNECTED.as_str(),
+        (true, _) => text::watch::CONNECTING.as_str(),
     }
 }
 
 // Who leads, in green, and who trails, in red, column by column, as Lichess's
 // crosstable shows them; the current match's column stands out.
 fn head_to_head(table: &CrossRows, palette: &Palette) -> impl IntoElement + use<> {
-    let games = |count: i64| widgets::format_counted(count as f64, "game", "games");
+    let games = |count: i64| text::games_count(text::Count::of(count as f64));
     let current_tip: Option<SharedString> = table
         .current_games
-        .map(|count| format!("This match · {}", games(count)).into());
-    let all_tip: SharedString = format!("All time · {}", games(table.games)).into();
+        .map(|count| text::watch::this_match(games(count)).into());
+    let all_tip: SharedString = text::watch::all_time(games(table.games)).into();
     let [top, bottom] = &table.rows;
     let rows =
         [(top, bottom), (bottom, top)]
@@ -1085,18 +1098,18 @@ fn h2h_row(
     h_flex()
         .id(("watch-h2h-row", index))
         .test_support()
-        .aria_label(format!(
-            "{}{}: {}all time {}",
-            row.title
-                .as_deref()
-                .map(|title| format!("{title} "))
-                .unwrap_or_default(),
-            row.name,
-            row.current
-                .map(|current| format!("this match {}, ", points(current)))
-                .unwrap_or_default(),
-            points(row.all_time),
-        ))
+        .aria_label({
+            let player = match row.title.as_deref() {
+                Some(title) => format!("{title} {}", row.name),
+                None => row.name.clone(),
+            };
+            match row.current {
+                Some(current) => {
+                    text::watch::head_to_head_match(&player, points(current), points(row.all_time))
+                }
+                None => text::watch::head_to_head(&player, points(row.all_time)),
+            }
+        })
         .h(px(28.))
         .gap(space::S_NUDGE)
         .child(
@@ -1187,7 +1200,7 @@ fn live_actions(frame: &WatchFrame, palette: &Palette, cx: &Context<WatchPage>) 
                 .outline()
                 .w_full()
                 .icon(icon("microscope"))
-                .label("Analyse")
+                .label(text::watch::ANALYSE)
                 .disabled(!plays_variant(frame))
                 .on_click(cx.listener(|this, _, window, cx| this.analyse(window, cx)))
                 .into_any_element()
@@ -1196,7 +1209,7 @@ fn live_actions(frame: &WatchFrame, palette: &Palette, cx: &Context<WatchPage>) 
                 .outline()
                 .w_full()
                 .icon(icon("square"))
-                .label("Stop")
+                .label(text::watch::STOP)
                 .on_click(cx.listener(|this, _, _, cx| this.stop(cx)))
                 .into_any_element()
                 .into(),

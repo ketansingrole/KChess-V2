@@ -9,6 +9,7 @@ use gpui_kit::*;
 use kchess_contracts::Speed;
 use kchess_contracts::types::{TournamentStatus, TournamentSummary, TournamentSystem};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 use super::{TournamentsPage, control};
@@ -47,11 +48,11 @@ pub(crate) enum Category {
     Variant,
 }
 
-const CATEGORIES: [(Category, &str, usize); 4] = [
-    (Category::Standard, "Hourly & player-made", 6),
-    (Category::Special, "Special events", 1),
-    (Category::Capped, "Rating-limited", 7),
-    (Category::Variant, "Variants", 2),
+const CATEGORIES: [(Category, kchess_ui::text::Message, usize); 4] = [
+    (Category::Standard, text::tournaments::HOURLY_PLAYER_MADE, 6),
+    (Category::Special, text::tournaments::SPECIAL_EVENTS, 1),
+    (Category::Capped, text::tournaments::RATING_LIMITED, 7),
+    (Category::Variant, text::tournaments::VARIANTS, 2),
 ];
 
 pub(crate) fn category_of(arena: &TournamentSummary) -> Category {
@@ -277,7 +278,7 @@ impl TournamentsPage {
                 .when(self.loading.error().is_none(), |body| {
                     body.child(widgets::loading_rows(
                         "tournaments-loading",
-                        "Loading…",
+                        text::tournaments::LOADING,
                         5,
                         palette,
                     ))
@@ -289,7 +290,10 @@ impl TournamentsPage {
         if arenas.is_empty() {
             return match swiss {
                 Some(swiss) => body.child(swiss),
-                None => body.child(widgets::hint("No arenas to show right now", palette)),
+                None => body.child(widgets::hint(
+                    text::tournaments::NO_ARENAS_TO_SHOW_RIGHT_NOW,
+                    palette,
+                )),
             }
             .into_any_element();
         }
@@ -349,7 +353,7 @@ impl TournamentsPage {
                 widgets::empty_state(
                     icon("triangle-alert"),
                     error,
-                    "Tournaments come from Lichess. Try again once you are back online.",
+                    text::tournaments::TOURNAMENTS_COME_FROM_LICHESS_TRY_AGAIN,
                     palette,
                 )
                 .child(
@@ -412,7 +416,11 @@ impl TournamentsPage {
         let sub = format!(
             "{} {}",
             control(&arena.clock),
-            if arena.rated { "Rated" } else { "Casual" }
+            if arena.rated {
+                text::tournaments::RATED
+            } else {
+                text::tournaments::CASUAL
+            }
         );
         h_flex()
             .id(("arena", index))
@@ -507,7 +515,7 @@ impl TournamentsPage {
                 .child(
                     h_flex()
                         .gap(space::S_NUDGE)
-                        .child(widgets::heading("Swiss", palette))
+                        .child(widgets::heading(text::tournaments::SWISS, palette))
                         .child(widgets::info_tip(
                             "swiss-about",
                             crate::system_about(TournamentSystem::Swiss),

@@ -11,6 +11,7 @@
 
 use kchess_hack as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -63,7 +64,7 @@ impl Focusable for TeamsPage {
 }
 
 fn members(count: u64) -> String {
-    widgets::format_counted(count as f64, "member", "members")
+    text::teams::members_count(text::Count::of(count as f64))
 }
 
 fn ago(millis: i64) -> String {
@@ -140,7 +141,8 @@ fn update_row(id: impl Into<ElementId>, update: &TeamUpdate, palette: &Palette) 
 
 impl TeamsPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> TeamsPage {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search teams"));
+        let search =
+            cx.new(|cx| InputState::new(window, cx).placeholder(text::teams::SEARCH_TEAMS));
         let accounts = crate::accounts::handle(cx);
         let subscriptions = vec![
             cx.subscribe_in(
@@ -288,7 +290,7 @@ impl TeamsPage {
         Self::account(cx)?;
         let card = widgets::card(palette)
             .gap(space::S)
-            .child(widgets::heading("Your teams", palette));
+            .child(widgets::heading(text::teams::YOUR_TEAMS, palette));
         let page = cx.entity().downgrade();
         let open = move |id: &str| {
             let (page, id) = (page.clone(), id.to_string());
@@ -307,12 +309,14 @@ impl TeamsPage {
                 cx.listener(|this, _, _, cx| this.load_account(cx)),
             ),
             Some(
-                widgets::loading("Loading…", palette)
+                widgets::loading(text::teams::LOADING, palette)
                     .id("teams-mine-loading")
                     .test_support()
                     .role(Role::Status),
             ),
-            ("You're not in a team yet", |teams| teams.is_empty()),
+            (text::teams::YOURE_NOT_IN_A_TEAM_YET.as_str(), |teams| {
+                teams.is_empty()
+            }),
             |card, teams| {
                 card.child(
                     v_flex().children(teams.iter().enumerate().map(|(index, team)| {
@@ -328,11 +332,11 @@ impl TeamsPage {
         let account = Self::account(cx)?;
         let card = widgets::card(palette)
             .gap(space::S)
-            .child(widgets::heading("Messages", palette));
+            .child(widgets::heading(text::teams::MESSAGES_HEADING, palette));
         if self.updates_loading.needs_reconnect() {
             return Some(card.child(crate::widgets::reconnect_banner(
                 "teams-updates-reconnect",
-                format!("Connect @{account} again to allow reading your teams' messages"),
+                text::teams::connect_again_to_allow_reading_your(&account),
                 false,
             )));
         }
@@ -345,11 +349,13 @@ impl TeamsPage {
             ),
             Some(widgets::loading_rows(
                 "teams-updates-loading",
-                "Loading…",
+                text::teams::LOADING,
                 2,
                 palette,
             )),
-            ("No messages", |updates| updates.updates.is_empty()),
+            (text::NO_MESSAGES.as_str(), |updates| {
+                updates.updates.is_empty()
+            }),
             |card, updates| {
                 card.child(v_flex().children(
                     updates.updates.iter().enumerate().map(|(index, update)| {
@@ -372,9 +378,9 @@ impl TeamsPage {
     fn found_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let card = widgets::card(palette).gap(space::S).child(widgets::heading(
             if self.searched.is_empty() {
-                "Popular teams"
+                text::teams::POPULAR_TEAMS
             } else {
-                "Teams found"
+                text::teams::TEAMS_FOUND
             },
             palette,
         ));
@@ -394,11 +400,13 @@ impl TeamsPage {
             ),
             Some(widgets::loading_rows(
                 "teams-found-loading",
-                "Loading…",
+                text::teams::LOADING,
                 4,
                 palette,
             )),
-            ("No teams found", |found| found.teams.is_empty()),
+            (text::teams::NO_TEAMS_FOUND.as_str(), |found| {
+                found.teams.is_empty()
+            }),
             |card, found| {
                 card.child(v_flex().children(found.teams.iter().enumerate().map(
                     |(index, team)| team_row(("teams-found", index), team, open(&team.id), palette),
@@ -423,7 +431,7 @@ impl Render for TeamsPage {
         let body = if self.view.id.is_some() {
             self.team_view(window, cx, &palette)
         } else {
-            let search = widgets::search_input(&self.search, "Search teams");
+            let search = widgets::search_input(&self.search, text::teams::SEARCH_TEAMS);
             v_flex()
                 .gap(space::L)
                 .child(kchess_ui_data::player_search::centred_search(search, None))

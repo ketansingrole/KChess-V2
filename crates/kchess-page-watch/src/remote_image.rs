@@ -6,6 +6,7 @@
 //! covers of a page share a connection (over HTTP/2, one for all of them) instead of a handshake
 //! each. With a local stand-in for Lichess (`TestLichessOrigin`) the same addresses are read there.
 
+use kchess_ui::text;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -59,7 +60,7 @@ fn routed(url: &Url, origin: Option<&str>) -> Result<Url, String> {
     let Some(origin) = origin else {
         return Ok(url.clone());
     };
-    let mut at = Url::parse(origin).map_err(|error| format!("the stand-in {origin}: {error}"))?;
+    let mut at = Url::parse(origin).map_err(|error| text::watch::the_stand_in(origin, &error))?;
     if allowed(&at) {
         return Ok(url.clone());
     }
@@ -148,19 +149,19 @@ async fn fetch(
             .headers()
             .get(reqwest::header::CONTENT_TYPE)
             .and_then(|kind| kind.to_str().ok())
-            .unwrap_or("no type")
+            .unwrap_or(text::watch::NO_TYPE.as_str())
             .to_string();
         if status.is_redirection() {
             let location = response
                 .headers()
                 .get(reqwest::header::LOCATION)
                 .and_then(|location| location.to_str().ok())
-                .ok_or_else(|| format!("{status} with nowhere to go"))?;
+                .ok_or_else(|| text::watch::with_nowhere_to_go(&status))?;
             let next = url
                 .join(location)
-                .map_err(|error| format!("{status} to {location}: {error}"))?;
+                .map_err(|error| text::watch::to(&status, location, &error))?;
             if !allowed(&next) {
-                return Err(format!("{status} to {next}, off Lichess's hosts"));
+                return Err(text::watch::to_off_lichesss_hosts(&status, &next));
             }
             url = next;
             continue;
@@ -172,19 +173,19 @@ async fn fetch(
             .content_length()
             .is_some_and(|length| length as usize > MAX_BYTES)
         {
-            return Err(format!("over {MAX_BYTES} bytes"));
+            return Err(text::watch::over_bytes(MAX_BYTES));
         }
         let mut bytes = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(|error| error.to_string())? {
             bytes.extend_from_slice(&chunk);
             if bytes.len() > MAX_BYTES {
-                return Err(format!("over {MAX_BYTES} bytes"));
+                return Err(text::watch::over_bytes(MAX_BYTES));
             }
         }
-        let format = format_of(&bytes).ok_or_else(|| format!("not a picture ({kind})"))?;
+        let format = format_of(&bytes).ok_or_else(|| text::watch::not_a_picture(&kind))?;
         return Ok((format, bytes));
     }
-    Err(format!("more than {MAX_REDIRECTS} redirects"))
+    Err(text::watch::more_than_redirects(MAX_REDIRECTS))
 }
 
 impl RemoteImages {
@@ -218,15 +219,16 @@ impl RemoteImages {
                 });
             }
             _ => {
-                done.send(Err("no runtime to read pictures on".into())).ok();
+                done.send(Err(text::watch::NO_RUNTIME_TO_READ_PICTURES_ON.into()))
+                    .ok();
             }
         }
         let url = url.to_string();
         cx.spawn(async move |this, cx| {
             let read = answer
                 .await
-                .unwrap_or_else(|_| Err("the read was dropped".into()))
-                .map_err(|why| format!("The picture {url} could not be had: {why}"));
+                .unwrap_or_else(|_| Err(text::watch::THE_READ_WAS_DROPPED.into()))
+                .map_err(|why| text::watch::the_picture_could_not_be_had(&url, &why));
             this.update(cx, |images, cx| {
                 let state = read.warn_on_err().map_or(State::Failed, |(format, bytes)| {
                     State::Ready(Arc::new(Image::from_bytes(format, bytes)))

@@ -131,8 +131,8 @@ impl PageTab for Tab {
         };
         TabInfo {
             key,
-            label: label.as_str(),
-            title: title.as_str(),
+            label,
+            title,
             icon,
             keywords,
         }

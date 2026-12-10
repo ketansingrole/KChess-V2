@@ -9,6 +9,7 @@ use kchess_contracts::check::{GameId, Username};
 use kchess_contracts::types::{ChallengeColor, GameLinks, OnlineOptions, Reply};
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui_app::loading::Loading;
 
@@ -109,7 +110,7 @@ impl OnlinePage {
         } else {
             widgets::card(palette)
                 .gap(space::S)
-                .child(widgets::heading("Game link", palette))
+                .child(widgets::heading(text::online::GAME_LINK, palette))
         };
         match &link.links {
             None => {
@@ -118,16 +119,19 @@ impl OnlinePage {
                         .outline()
                         .w_full()
                         .icon(icon("link"))
-                        .label("Create a game link")
+                        .label(text::online::CREATE_A_GAME_LINK)
                         .loading(busy)
                         .on_click(cx.listener(|page, _, _, cx| page.create_game_link(cx))),
                 );
             }
             Some((_, links)) => {
+                use text::online::{
+                    ANYONE, COPY_BLACKS_LINK, COPY_THE_GAME_LINK, COPY_WHITES_LINK,
+                };
                 let rows = [
-                    ("Anyone", links.url.clone(), "Copy the game link"),
-                    ("White", links.url_white.clone(), "Copy White's link"),
-                    ("Black", links.url_black.clone(), "Copy Black's link"),
+                    (ANYONE, links.url.clone(), COPY_THE_GAME_LINK),
+                    (text::SIDE_WHITE, links.url_white.clone(), COPY_WHITES_LINK),
+                    (text::SIDE_BLACK, links.url_black.clone(), COPY_BLACKS_LINK),
                 ];
                 for (index, (label, url, copy)) in rows.into_iter().enumerate() {
                     let copied = url.clone();
@@ -153,7 +157,7 @@ impl OnlinePage {
                                         cx.write_to_clipboard(ClipboardItem::new_string(
                                             copied.clone(),
                                         ));
-                                        window.push_notice("Link copied", cx);
+                                        window.push_notice(text::online::LINK_COPIED, cx);
                                     }),
                             ),
                     );
@@ -164,7 +168,7 @@ impl OnlinePage {
                         .outline()
                         .danger()
                         .icon(icon("x"))
-                        .label("Cancel link")
+                        .label(text::online::CANCEL_LINK)
                         .loading(busy)
                         .on_click(cx.listener(|_, _, window, cx| {
                             let page = cx.entity().downgrade();
@@ -172,9 +176,9 @@ impl OnlinePage {
                                 window,
                                 cx,
                                 gpui_kit::component::button::ButtonVariant::Danger,
-                                "Cancel this game link?",
-                                "Nobody can join the game through it after this.",
-                                ("Cancel link", "Keep link"),
+                                text::online::CANCEL_THIS_GAME_LINK,
+                                text::online::NOBODY_CAN_JOIN_THE_GAME_THROUGH,
+                                (text::online::CANCEL_LINK, text::online::KEEP_LINK),
                                 move |_, cx| {
                                     page.update(cx, |page, cx| page.cancel_game_link(cx)).ok();
                                 },
@@ -186,7 +190,7 @@ impl OnlinePage {
         if let Some(account) = &link.reconnect {
             card = card.child(widgets::reconnect_banner(
                 "online-link-reconnect",
-                format!("Connect @{account} again to allow game links"),
+                text::online::connect_again_to_allow_game_links(account),
                 false,
             ));
         }

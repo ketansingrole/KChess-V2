@@ -20,6 +20,7 @@
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -62,13 +63,13 @@ mod lists;
 pub mod state;
 
 /// The time controls offered.
-const TIME_CONTROLS: [(f64, &str); 6] = [
-    (3., "Blitz"),
-    (5., "Blitz"),
-    (10., "Rapid"),
-    (15., "Rapid"),
-    (30., "Classical"),
-    (60., "Classical"),
+const TIME_CONTROLS: [(f64, kchess_ui::text::Message); 6] = [
+    (3., text::SPEED_BLITZ),
+    (5., text::SPEED_BLITZ),
+    (10., text::SPEED_RAPID),
+    (15., text::SPEED_RAPID),
+    (30., text::SPEED_CLASSICAL),
+    (60., text::SPEED_CLASSICAL),
 ];
 const INCREMENTS: [f64; 7] = [0., 1., 2., 3., 5., 10., 20.];
 
@@ -79,14 +80,14 @@ pub(crate) fn summary(form: &crate::state::Form, variant_label: Option<&str>) ->
         .map(|label| format!("{label} · "))
         .unwrap_or_default();
     let variant = if form.computer {
-        format!("Lichess AI level {} · {variant}", form.level)
+        text::online::lichess_ai_level(form.level, &variant)
     } else {
         variant
     };
     let mode = if form.rated && !form.computer {
-        "Rated"
+        text::online::RATED
     } else {
-        "Casual"
+        text::online::CASUAL
     };
     if form.correspondence {
         format!(
@@ -203,7 +204,7 @@ impl OnlinePage {
         let form = online.read(cx).form.clone();
         let target = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Lichess username")
+                .placeholder(text::online::LICHESS_USERNAME)
                 .default_value(form.target.clone())
         });
         let variant_select = cx.new(|cx| {
@@ -221,8 +222,8 @@ impl OnlinePage {
             select.set_selected_value(&SharedString::from(form.variant.as_str()), window, cx)
         });
         let account_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
-        let chat_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Message your opponent"));
+        let chat_input = cx
+            .new(|cx| InputState::new(window, cx).placeholder(text::online::MESSAGE_YOUR_OPPONENT));
         let settings = cx.global::<crate::settings::SettingsHandle>().0.clone();
         let [target_sub, variant_sub, account_sub] =
             Self::follow_form(&target, &variant_select, &account_select, cx);
@@ -332,7 +333,7 @@ impl OnlinePage {
     ) {
         let online = crate::state::handle(cx);
         if online.read(cx).busy_with_game() {
-            crate::state::notice(cx, "Finish or cancel your game before starting another");
+            crate::state::notice(cx, text::online::FINISH_OR_CANCEL_YOUR_GAME_BEFORE);
             return;
         }
         let username = username.to_string();
@@ -515,10 +516,10 @@ impl OnlinePage {
             .child(opponent_head(form.computer, palette));
         if connected.len() > 1 {
             card = card.child(form_field(
-                "Account",
+                text::online::ACCOUNT.as_str(),
                 None,
                 Select::new(&self.account_select)
-                    .accessibility_label("Account")
+                    .accessibility_label(text::online::ACCOUNT)
                     .into_any_element(),
                 palette,
             ));
@@ -543,13 +544,13 @@ impl OnlinePage {
         palette: &Palette,
     ) -> Div {
         card = card.child(form_field(
-            "Kind of game",
+            text::online::KIND_OF_GAME.as_str(),
             None,
             form_pills(
                 "online-mode",
                 vec![
-                    (Some(icon("timer")), "Real time".into()),
-                    (Some(icon("mail")), "Correspondence".into()),
+                    (Some(icon("timer")), text::online::REAL_TIME.into()),
+                    (Some(icon("mail")), text::SPEED_CORRESPONDENCE.into()),
                 ],
                 usize::from(form.correspondence),
                 |form, index| form.correspondence = index == 1,
@@ -559,7 +560,7 @@ impl OnlinePage {
         ));
         if form.computer {
             card = card.child(form_field(
-                "Level",
+                text::online::LEVEL.as_str(),
                 None,
                 form_pills(
                     "online-level",
@@ -572,16 +573,16 @@ impl OnlinePage {
             ));
         }
         card = card.child(form_field(
-            "Variant",
+            text::online::VARIANT.as_str(),
             Some(form.variant.hint().to_string()),
             Select::new(&self.variant_select)
-                .accessibility_label("Variant")
+                .accessibility_label(text::online::VARIANT)
                 .into_any_element(),
             palette,
         ));
         if form.correspondence {
             card = card.child(form_field(
-                "Days per move",
+                text::online::DAYS_PER_MOVE.as_str(),
                 None,
                 form_pills(
                     "online-days",
@@ -606,13 +607,13 @@ impl OnlinePage {
         } else {
             card = card
                 .child(form_field(
-                    "Time control",
+                    text::online::TIME_CONTROL.as_str(),
                     None,
                     time_grid(form.minutes, palette).into_any_element(),
                     palette,
                 ))
                 .child(form_field(
-                    "Increment per move",
+                    text::online::INCREMENT_PER_MOVE.as_str(),
                     None,
                     form_pills(
                         "online-increment",
@@ -633,14 +634,14 @@ impl OnlinePage {
     /// The side to play, and for a person, rated or casual and whom to challenge.
     fn with_side_fields(&self, mut card: Div, form: &crate::state::Form, palette: &Palette) -> Div {
         card = card.child(form_field(
-            "Play as",
+            text::online::PLAY_AS.as_str(),
             None,
             form_pills(
                 "online-color",
                 vec![
-                    (Some(icon("shuffle")), "Random".into()),
-                    (Some(icon("circle")), "White".into()),
-                    (Some(icon("circle-dot")), "Black".into()),
+                    (Some(icon("shuffle")), text::online::RANDOM.into()),
+                    (Some(icon("circle")), text::SIDE_WHITE.into()),
+                    (Some(icon("circle-dot")), text::SIDE_BLACK.into()),
                 ],
                 ChallengeColor::ALL
                     .iter()
@@ -655,13 +656,13 @@ impl OnlinePage {
         if !form.computer {
             card = card
                 .child(form_field(
-                    "Game type",
+                    text::online::GAME_TYPE.as_str(),
                     None,
                     form_pills(
                         "online-rated",
                         vec![
-                            (Some(icon("coffee")), "Casual".into()),
-                            (Some(icon("trophy")), "Rated".into()),
+                            (Some(icon("coffee")), text::online::CASUAL.into()),
+                            (Some(icon("trophy")), text::online::RATED.into()),
                         ],
                         usize::from(form.rated),
                         |form, index| form.rated = index == 1,
@@ -670,8 +671,8 @@ impl OnlinePage {
                     palette,
                 ))
                 .child(form_field(
-                    "Challenge a specific player",
-                    Some("optional, unlocks Blitz".into()),
+                    text::online::CHALLENGE_A_SPECIFIC_PLAYER.as_str(),
+                    Some(text::online::OPTIONAL_UNLOCKS_BLITZ.into()),
                     Input::new(&self.target)
                         .prefix(icon("user-search").size(icon_size::SMALL))
                         .into_any_element(),
@@ -684,7 +685,7 @@ impl OnlinePage {
     fn seeking(&self, online: &OnlineState, palette: &Palette) -> Div {
         let status = Some(online.model().online_status.as_str())
             .filter(|status| !status.is_empty())
-            .unwrap_or("Looking for an opponent…")
+            .unwrap_or(text::online::LOOKING_FOR_AN_OPPONENT.as_str())
             .to_string();
         let label = Some(online.form.variant.label());
         h_flex().flex_1().items_center().justify_center().child(
@@ -699,7 +700,7 @@ impl OnlinePage {
                     Button::new("online-cancel")
                         .outline()
                         .icon(icon("x"))
-                        .label("Cancel")
+                        .label(text::CANCEL)
                         .on_click(|_, _, cx| {
                             crate::state::handle(cx).update(cx, |online, cx| online.stop(cx))
                         }),
@@ -726,9 +727,10 @@ impl Render for OnlinePage {
                 .child(
                     widgets::empty_state(
                         icon("globe"),
-                        "No Lichess account connected",
-                        "Playing people online needs a Lichess account. The computer and over-the-board games work without one.",
-                        &palette)
+                        text::online::NO_LICHESS_ACCOUNT_CONNECTED,
+                        text::online::PLAYING_PEOPLE_ONLINE_NEEDS_A_LICHESS,
+                        &palette,
+                    )
                     .child(
                         h_flex()
                             .justify_center()
@@ -738,7 +740,7 @@ impl Render for OnlinePage {
                             .child(
                                 Button::new("online-computer")
                                     .outline()
-                                    .label("Play the computer")
+                                    .label(text::PLAY_THE_COMPUTER)
                                     .on_click(|_, window, cx| {
                                         kchess_ui_nav::shell::open(Page::Computer, window, cx)
                                     }),
@@ -783,32 +785,47 @@ impl kchess_ui_nav::page::PageAction for game::LiveAction {
         use game::LiveAction;
         use kchess_ui_nav::page::{ActionInfo, ActionRole};
         let (id, label, glyph, keywords) = match self {
-            LiveAction::Berserk => ("berserk", "Berserk", "flame", "arena half time"),
-            LiveAction::Takeback => ("takeback", "Takeback", "undo-2", "undo take back"),
-            LiveAction::OfferDraw => ("draw", "Offer draw", "handshake", "agree"),
+            LiveAction::Berserk => ("berserk", text::online::BERSERK, "flame", "arena half time"),
+            LiveAction::Takeback => (
+                "takeback",
+                text::online::TAKEBACK,
+                "undo-2",
+                "undo take back",
+            ),
+            LiveAction::OfferDraw => ("draw", text::online::OFFER_DRAW, "handshake", "agree"),
             LiveAction::AddTime => (
                 "add-time",
-                "+15 seconds",
+                text::online::N15_SECONDS,
                 "timer",
                 "give time opponent clock",
             ),
-            LiveAction::Resign => ("resign", "Resign", "flag", "give up"),
-            LiveAction::Abort => ("abort", "Abort", "ban", "cancel"),
-            LiveAction::Rematch => ("rematch", "Rematch", "repeat", "again"),
+            LiveAction::Resign => ("resign", text::online::RESIGN, "flag", "give up"),
+            LiveAction::Abort => ("abort", text::online::ABORT, "ban", "cancel"),
+            LiveAction::Rematch => ("rematch", text::online::REMATCH, "repeat", "again"),
             LiveAction::NewOpponent => (
                 "new-opponent",
-                "New opponent",
+                text::online::NEW_OPPONENT,
                 "users",
                 "seek again same time control",
             ),
-            LiveAction::Analyse => ("analyse", "Analyse", "microscope", "analysis review"),
-            LiveAction::NewGame => ("new-game", "New game", "plus", "another seek"),
-            LiveAction::CancelSeek => ("cancel-seek", "Cancel seek", "x", "stop waiting"),
+            LiveAction::Analyse => (
+                "analyse",
+                text::online::ANALYSE,
+                "microscope",
+                "analysis review",
+            ),
+            LiveAction::NewGame => ("new-game", text::online::NEW_GAME, "plus", "another seek"),
+            LiveAction::CancelSeek => (
+                "cancel-seek",
+                text::online::CANCEL_SEEK,
+                "x",
+                "stop waiting",
+            ),
             LiveAction::Flip => return ActionInfo::flip("online:flip"),
             LiveAction::CopyPgn => {
                 return ActionInfo::new(
                     "online:copy-pgn",
-                    "Copy PGN",
+                    text::online::COPY_PGN,
                     "copy",
                     "game moves clipboard",
                 )
@@ -900,7 +917,7 @@ pub fn play(minutes: f64, increment: f64, rated: bool, window: &mut Window, cx: 
     kchess_ui_nav::shell::open(Page::Online, window, cx);
     let online = crate::state::handle(cx);
     if online.read(cx).busy_with_game() {
-        crate::state::notice(cx, "Finish or cancel your game before starting another");
+        crate::state::notice(cx, text::online::FINISH_OR_CANCEL_YOUR_GAME_BEFORE);
         return;
     }
     online.update(cx, |online, cx| online.seek(minutes, increment, rated, cx));
@@ -954,9 +971,9 @@ fn ask_reconnect(account: String, window: &mut Window, cx: &mut App) {
     widgets::ask_connect(
         window,
         cx,
-        format!("Connect @{account} again"),
-        "Lichess needs a new permission to show this challenge.",
-        ("Reconnect", "Close"),
+        text::online::connect_again(&account),
+        text::online::LICHESS_NEEDS_A_NEW_PERMISSION_TO,
+        (text::online::RECONNECT, text::online::CLOSE.as_str()),
     );
 }
 
@@ -1073,7 +1090,7 @@ fn time_grid(minutes_now: f64, palette: &Palette) -> Div {
                     div()
                         .text_size(font::LARGE)
                         .font_weight(FontWeight::MEDIUM)
-                        .child(format!("{minutes} min")),
+                        .child(text::online::min(minutes)),
                 )
                 .child(
                     div()
@@ -1101,19 +1118,19 @@ fn opponent_head(computer: bool, palette: &Palette) -> Div {
     h_flex()
         .justify_between()
         .gap(space::M)
-        .child(widgets::heading("Find a game", palette))
+        .child(widgets::heading(text::online::FIND_A_GAME, palette))
         .child(widgets::pills(
             "online-opponent",
             vec![
                 Pill {
                     icon: Some(icon("users")),
-                    label: SharedString::new_static("A person"),
+                    label: text::online::A_PERSON.text(),
                     badge: None,
                     disabled: false,
                 },
                 Pill {
                     icon: Some(icon("cpu")),
-                    label: SharedString::new_static("Lichess AI"),
+                    label: text::online::LICHESS_AI.text(),
                     badge: None,
                     disabled: false,
                 },
@@ -1138,18 +1155,30 @@ fn limit_banner(form: &crate::state::Form, direct: bool) -> Option<widgets::Stat
         && can_direct_challenge(form.minutes, form.increment);
     let perf = perf_for(form.minutes, form.increment);
     if !allowed {
-        Some(widgets::StatusBanner::new(widgets::Tone::Alert, icon("triangle-alert"), format!(
-                    "Lichess blocks {perf} ({}+{}) here",
-                    form.minutes, form.increment
-                )
-                .into()).detail(if blitz_needs_target {
-                        "Add a username above to send it as a direct challenge, or pick a longer control"
-                    } else {
-                        "Pick Blitz or slower for a direct challenge, Rapid or slower for the public pool"
-                    }
-                    .into(),))
+        Some(
+            widgets::StatusBanner::new(
+                widgets::Tone::Alert,
+                icon("triangle-alert"),
+                text::online::lichess_blocks_here(perf, &form.minutes, &form.increment).into(),
+            )
+            .detail(
+                if blitz_needs_target {
+                    text::online::ADD_A_USERNAME_ABOVE_TO_SEND
+                } else {
+                    text::online::PICK_BLITZ_OR_SLOWER_FOR_A
+                }
+                .into(),
+            ),
+        )
     } else if form.correspondence && !direct {
-        Some(widgets::StatusBanner::new(widgets::Tone::Plain, icon("info"), "A public correspondence seek stays open on Lichess".into()).detail("Lichess has no way for apps to withdraw it; it closes when someone joins. Add a username to send a challenge you can withdraw instead.".into()))
+        Some(
+            widgets::StatusBanner::new(
+                widgets::Tone::Plain,
+                icon("info"),
+                text::online::A_PUBLIC_CORRESPONDENCE_SEEK_STAYS_OPEN.into(),
+            )
+            .detail(text::online::LICHESS_HAS_NO_WAY_FOR_APPS.into()),
+        )
     } else {
         None
     }
@@ -1182,18 +1211,12 @@ fn form_footer(
                 .child(div().font_weight(FontWeight::MEDIUM).child(summary_line))
                 .when(!form.correspondence, |column| {
                     column.child(widgets::caption(
-                        format!(
-                            "~{} min estimated",
-                            kchess_ui::locale::decimal(estimated, 1)
-                        ),
+                        text::online::min_estimated(kchess_ui::locale::decimal(estimated, 1)),
                         palette,
                     ))
                 })
                 .child(widgets::caption(
-                    format!(
-                        "Data used so far by @{active}: {}",
-                        widgets::format_bytes(downloaded)
-                    ),
+                    text::online::data_used_so_far_by(active, widgets::format_bytes(downloaded)),
                     palette,
                 )),
         )
@@ -1210,13 +1233,13 @@ fn form_footer(
                     icon("search")
                 })
                 .label(if form.computer {
-                    "Play Lichess AI"
+                    text::online::PLAY_LICHESS_AI
                 } else if targeted {
-                    "Send challenge"
+                    text::online::SEND_CHALLENGE
                 } else if form.correspondence {
-                    "Create seek"
+                    text::online::CREATE_SEEK
                 } else {
-                    "Find opponent"
+                    text::online::FIND_OPPONENT
                 })
                 .loading(online.busy)
                 .disabled(!allowed || online.busy)

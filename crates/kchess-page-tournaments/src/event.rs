@@ -10,6 +10,7 @@ use kchess_contracts::types::{
 };
 use kchess_domain::training::clock::format_clock;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use kchess_ui_nav::link::{Link, follow};
@@ -38,15 +39,15 @@ pub(crate) fn status_line(detail: &TournamentDetail) -> String {
             .map(|seconds| (seconds / 60.).ceil())
     };
     if detail.summary.status == TournamentStatus::Finished {
-        "Finished".into()
+        text::tournaments::FINISHED.into()
     } else if let Some(m) = minutes(&detail.seconds_to_start) {
-        format!("Starts in {m} min")
+        text::tournaments::starts_in_min(&m)
     } else if let Some(m) = minutes(&detail.seconds_to_finish) {
-        format!("{m} min left")
+        text::tournaments::min_left(&m)
     } else if let Some(m) = minutes(&detail.next_round_in) {
-        format!("Next round in {m} min")
+        text::tournaments::next_round_in_min(&m)
     } else {
-        "Under way".into()
+        text::tournaments::UNDER_WAY.into()
     }
 }
 
@@ -57,14 +58,21 @@ pub(crate) fn facts(detail: &TournamentDetail) -> Vec<String> {
     if summary.variant != kchess_domain::variant::Variant::Standard {
         facts.push(summary.variant_name.clone());
     }
-    facts.push(if summary.rated { "Rated" } else { "Casual" }.into());
+    facts.push(
+        if summary.rated {
+            text::tournaments::RATED
+        } else {
+            text::tournaments::CASUAL
+        }
+        .into(),
+    );
     if let Some(minutes) = number(summary.minutes.as_ref()) {
-        facts.push(format!("{minutes} min"));
+        facts.push(text::tournaments::min(&minutes));
     } else if let Some(rounds) = number(summary.nb_rounds.as_ref()) {
-        facts.push(format!("{rounds} rounds"));
+        facts.push(text::tournaments::rounds(&rounds));
     }
     if detail.berserkable == Some(true) {
-        facts.push("Berserk allowed".into());
+        facts.push(text::tournaments::BERSERK_ALLOWED.into());
     }
     facts
 }
@@ -87,7 +95,7 @@ impl TournamentsPage {
             Button::new("tournament-back")
                 .ghost()
                 .icon(icon("arrow-left"))
-                .label("All tournaments")
+                .label(text::tournaments::ALL_TOURNAMENTS)
                 .on_click(cx.listener(|this, _, _, cx| this.close_event(cx))),
         );
         let open = self.open.as_ref();
@@ -102,7 +110,7 @@ impl TournamentsPage {
                 None => widgets::card(palette)
                     .child(widgets::loading_rows(
                         "tournament-event-loading",
-                        "Loading…",
+                        text::tournaments::LOADING,
                         4,
                         palette,
                     ))
@@ -158,15 +166,22 @@ impl TournamentsPage {
                 .gap(space::S)
                 .children(self.battle_teams(detail, cx, palette))
                 .when(account.is_some(), |row| {
-                    row.child(div().w(px(180.)).child(
-                        widgets::secret_input(&self.password, "Tournament entry code", cx).small(),
-                    ))
+                    row.child(
+                        div().w(px(180.)).child(
+                            widgets::secret_input(
+                                &self.password,
+                                text::tournaments::TOURNAMENT_ENTRY_CODE,
+                                cx,
+                            )
+                            .small(),
+                        ),
+                    )
                 })
                 .child(
                     Button::new("tournament-join")
                         .primary()
                         .icon(icon("log-in"))
-                        .label("Join")
+                        .label(text::tournaments::JOIN)
                         .loading(self.acting.busy())
                         .disabled(!self.may_join(cx))
                         .on_click(cx.listener(|this, _, window, cx| this.join(window, cx))),
@@ -176,16 +191,21 @@ impl TournamentsPage {
             let game = me.and_then(|me| me.game_id.clone());
             h_flex()
                 .gap(space::S)
-                .child(widgets::badge("You are in", Look::Success, palette))
-                .children(
-                    number(me.and_then(|me| me.rank.as_ref()))
-                        .map(|rank| div().text_size(font::BODY).child(format!("Rank {rank}"))),
-                )
+                .child(widgets::badge(
+                    text::tournaments::YOU_ARE_IN,
+                    Look::Success,
+                    palette,
+                ))
+                .children(number(me.and_then(|me| me.rank.as_ref())).map(|rank| {
+                    div()
+                        .text_size(font::BODY)
+                        .child(text::tournaments::rank(&rank))
+                }))
                 .children(game.map(|id| {
                     Button::new("tournament-game")
                         .primary()
                         .icon(icon("swords"))
-                        .label("Go to your game")
+                        .label(text::tournaments::GO_TO_YOUR_GAME)
                         .on_click(move |_, window, cx| {
                             follow(Link::OnlineGame(id.clone()), window, cx)
                         })
@@ -193,7 +213,11 @@ impl TournamentsPage {
                 .child(
                     Button::new("tournament-leave")
                         .outline()
-                        .label(if arena { "Pause" } else { "Withdraw" })
+                        .label(if arena {
+                            text::tournaments::PAUSE
+                        } else {
+                            text::tournaments::WITHDRAW
+                        })
                         .disabled(self.acting.busy())
                         .on_click(cx.listener(|this, _, window, cx| this.leave(window, cx))),
                 )
@@ -212,9 +236,8 @@ impl TournamentsPage {
         let started = summary.status == TournamentStatus::Started;
         let actions = (!finished).then(|| self.head_actions(detail, joined, palette, cx));
         let mut line = facts(detail).join(" · ");
-        line.push_str(&format!(
-            " · {} players · ",
-            summary.nb_players.as_f64().unwrap_or_default()
+        line.push_str(&text::tournaments::players(
+            &summary.nb_players.as_f64().unwrap_or_default(),
         ));
         let tools = self.tools(detail, cx);
         widgets::card(palette)
@@ -307,7 +330,11 @@ impl TournamentsPage {
                 h_flex()
                     .justify_between()
                     .child(widgets::heading(
-                        if results { "Results" } else { "Standings" },
+                        if results {
+                            text::tournaments::RESULTS
+                        } else {
+                            text::tournaments::STANDINGS
+                        },
                         palette,
                     ))
                     .when(pages > 1, |header| {
@@ -341,7 +368,7 @@ impl TournamentsPage {
             .when(waiting && failed.is_none(), |card| {
                 card.child(widgets::loading_rows(
                     "tournament-results-loading",
-                    "Loading…",
+                    text::tournaments::LOADING,
                     4,
                     palette,
                 ))
@@ -355,7 +382,7 @@ impl TournamentsPage {
                 )
             }))
             .when(rows.is_empty() && !waiting, |card| {
-                card.child(widgets::hint("No players yet", palette))
+                card.child(widgets::hint(text::tournaments::NO_PLAYERS_YET, palette))
             })
             .children(widgets::standings_rows("standing", &rows, palette))
     }
@@ -371,7 +398,8 @@ impl TournamentsPage {
         let battle = detail.team_battle.as_ref()?;
         if super::needs_battle_team(detail) {
             return Some(
-                widgets::hint("Only the battle's teams can play", palette).into_any_element(),
+                widgets::hint(text::tournaments::ONLY_THE_BATTLES_TEAMS_CAN_PLAY, palette)
+                    .into_any_element(),
             );
         }
         if battle.join_with.len() < 2 || detail.me.is_some() {
@@ -449,9 +477,9 @@ impl TournamentsPage {
         Some(
             widgets::card(palette)
                 .gap(space::XS)
-                .child(widgets::heading("Teams", palette))
+                .child(widgets::heading(text::PAGE_TEAMS, palette))
                 .when(rows.is_empty(), |card| {
-                    card.child(widgets::hint("No teams yet", palette))
+                    card.child(widgets::hint(text::tournaments::NO_TEAMS_YET, palette))
                 })
                 .children(widgets::standings_rows("team", &rows, palette)),
         )
@@ -531,7 +559,7 @@ impl TournamentsPage {
         Some(
             widgets::card(palette)
                 .gap(space::S)
-                .child(widgets::heading("Top game", palette))
+                .child(widgets::heading(text::tournaments::TOP_GAME, palette))
                 .child(side(!orientation, 0))
                 .child(
                     div()
@@ -539,7 +567,7 @@ impl TournamentsPage {
                         .test_support()
                         .role(Role::Button)
                         .keyboard_focus(palette.primary)
-                        .aria_label("Watch the top game")
+                        .aria_label(text::tournaments::WATCH_THE_TOP_GAME)
                         .w_full()
                         .h(px(298.))
                         .cursor_pointer()
@@ -599,10 +627,10 @@ fn duels(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
     Some(
         widgets::card(palette)
             .gap(space::XS)
-            .child(widgets::heading("Playing now", palette))
+            .child(widgets::heading(text::tournaments::PLAYING_NOW, palette))
             .children(duels.into_iter().enumerate().map(|(index, duel)| {
                 let id = duel.id.clone();
-                let label = format!("Watch {} against {}", duel.white.name, duel.black.name);
+                let label = text::tournaments::watch_against(&duel.white.name, &duel.black.name);
                 let side = |player: &TournamentPlayer, slot: usize| {
                     h_flex()
                         .gap(space::S)
@@ -660,9 +688,9 @@ fn totals(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
     let stats = detail.extras.stats.as_ref()?;
     let number = |value: &Number| value.as_f64().unwrap_or_default();
     let rows = [
-        ("Games", number(&stats.games).to_string()),
+        (text::GAMES, number(&stats.games).to_string()),
         (
-            "White · draws · Black",
+            text::tournaments::WHITE_DRAWS_BLACK,
             format!(
                 "{} · {} · {}",
                 number(&stats.white_wins),
@@ -670,13 +698,19 @@ fn totals(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
                 number(&stats.black_wins)
             ),
         ),
-        ("Berserks", number(&stats.berserks).to_string()),
-        ("Average rating", number(&stats.average_rating).to_string()),
+        (
+            text::tournaments::BERSERKS,
+            number(&stats.berserks).to_string(),
+        ),
+        (
+            text::tournaments::AVERAGE_RATING,
+            number(&stats.average_rating).to_string(),
+        ),
     ];
     Some(
         widgets::card(palette)
             .gap(space::XS)
-            .child(widgets::heading("Totals", palette))
+            .child(widgets::heading(text::tournaments::TOTALS, palette))
             .children(rows.into_iter().map(|(label, value)| {
                 h_flex()
                     .justify_between()
@@ -741,7 +775,7 @@ fn standing_rows(
             name: row.name.clone(),
             rating: number(row.rating.as_ref()).map(|rating| rating as i64),
             detail: number(row.performance.as_ref())
-                .map(|performance| SharedString::from(format!("perf {performance}")))
+                .map(|performance| SharedString::from(text::tournaments::perf(&performance)))
                 .or_else(|| row.sheet.clone().map(SharedString::from)),
             score: number(row.score.as_ref())
                 .map_or(String::new(), |score| score.to_string())
@@ -759,9 +793,9 @@ fn podium_place(
     entry: &kchess_contracts::types::TournamentPodium,
     palette: &Palette,
 ) -> Div {
-    let mut line = format!("{} pts", number(entry.score.as_ref()).unwrap_or_default());
+    let mut line = text::tournaments::pts(&number(entry.score.as_ref()).unwrap_or_default());
     if let Some(performance) = number(entry.performance.as_ref()) {
-        line.push_str(&format!(" · perf {performance}"));
+        line.push_str(&text::tournaments::perf_2(&performance));
     }
     v_flex()
         .flex_1()

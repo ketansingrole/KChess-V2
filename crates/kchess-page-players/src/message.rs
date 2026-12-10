@@ -3,6 +3,7 @@
 use super::*;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 /// The message dialog: a private message from the active account.
@@ -26,7 +27,7 @@ impl MessageDialog {
         let text = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(5)
-                .placeholder("Write a message")
+                .placeholder(text::players::WRITE_A_MESSAGE)
         });
         let subscriptions = vec![cx.observe(&text, |_, _, cx| cx.notify())];
         MessageDialog {
@@ -60,7 +61,7 @@ impl MessageDialog {
                 }
                 if let Ok(Reply::Done(_)) = answer {
                     window.close_dialog(cx);
-                    window.push_notice(format!("Message sent to {}", this.username), cx);
+                    window.push_notice(text::players::message_sent_to(&this.username), cx);
                 }
                 cx.notify();
             })
@@ -77,17 +78,17 @@ impl Render for MessageDialog {
         v_flex()
             .gap(space::M)
             .child(widgets::hint(
-                format!("Sent from @{} as a Lichess private message", self.account),
+                text::players::sent_from_as_a_lichess_private(&self.account),
                 &palette,
             ))
             .when(self.sending.needs_reconnect(), |dialog| {
                 dialog.child(widgets::reconnect_banner(
                     "message-reconnect",
-                    format!("Connect @{} again to allow sending messages", self.account),
+                    text::players::connect_again_to_allow_sending_messages(&self.account),
                     true,
                 ))
             })
-            .child(Textarea::new(&self.text).aria_label("Message"))
+            .child(Textarea::new(&self.text).aria_label(text::players::MESSAGE))
             .children(self.sending.error().cloned().map(|error| {
                 div()
                     .text_size(font::BODY)
@@ -101,14 +102,14 @@ impl Render for MessageDialog {
                     .child(
                         Button::new("message-cancel")
                             .ghost()
-                            .label("Cancel")
+                            .label(text::CANCEL)
                             .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
                     .child(
                         Button::new("message-send")
                             .primary()
                             .icon(icon("send"))
-                            .label("Send")
+                            .label(text::players::SEND)
                             .loading(self.sending.busy())
                             .disabled(empty)
                             .on_click(cx.listener(|this, _, window, cx| this.send(window, cx))),

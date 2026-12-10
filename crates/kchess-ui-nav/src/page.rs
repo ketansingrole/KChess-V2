@@ -572,9 +572,9 @@ pub trait PageTab: Copy + PartialEq + 'static {
 
 pub struct TabInfo {
     pub key: &'static str,
-    pub label: &'static str,
+    pub label: kchess_ui::text::Message,
     /// Its name in Quick Pick, beside the page's.
-    pub title: &'static str,
+    pub title: kchess_ui::text::Message,
     pub icon: &'static str,
     pub keywords: &'static str,
 }

@@ -11,6 +11,7 @@
 
 use kchess_hack as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 use kchess_contracts::calls;
@@ -132,7 +133,8 @@ fn ago(millis: f64) -> String {
 
 impl FriendsPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> FriendsPage {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Lichess username"));
+        let input =
+            cx.new(|cx| InputState::new(window, cx).placeholder(text::friends::LICHESS_USERNAME));
         let accounts = accounts::handle(cx);
         let subscriptions = vec![
             player_search::follow_name_field(
@@ -151,7 +153,7 @@ impl FriendsPage {
                 let count = accounts.read(cx).tracked().len();
                 if count != this.followed {
                     this.followed = count;
-                    this.load_profiles("the players followed changed", cx);
+                    this.load_profiles(text::friends::THE_PLAYERS_FOLLOWED_CHANGED.as_str(), cx);
                     this.refresh_status(cx);
                     this.load_timeline(cx);
                 }
@@ -239,7 +241,7 @@ impl FriendsPage {
             self.sort(cx);
         }
         accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
-        self.load_profiles("the page was shown", cx);
+        self.load_profiles(text::friends::THE_PAGE_WAS_SHOWN.as_str(), cx);
         self.refresh_status(cx);
         self.load_versus(cx);
         self.load_timeline(cx);
@@ -285,10 +287,9 @@ impl FriendsPage {
     ) {
         #[cfg(any(test, feature = "test-support"))]
         let read = {
-            let read = format!(
-                "page {} read {}",
-                cx.entity_id(),
-                READS_STARTED.replace(READS_STARTED.get() + 1)
+            let read = text::friends::page_read(
+                &cx.entity_id(),
+                READS_STARTED.replace(READS_STARTED.get() + 1),
             );
             note(format!("{read}: {cause}"));
             read
@@ -315,7 +316,7 @@ impl FriendsPage {
             let mut fresh = HashSet::new();
             for name in &names {
                 #[cfg(any(test, feature = "test-support"))]
-                note(format!("{read}: asks for the saved profile of {name}"));
+                note(text::friends::asks_for_the_saved_profile_of(&read, name));
                 if let Some(saved) = core
                     .request(calls::CachedProfile {
                         username: Username(name.clone()),
@@ -344,7 +345,7 @@ impl FriendsPage {
                 .collect();
             for chunk in stale.chunks(PROFILES_CHUNK) {
                 #[cfg(any(test, feature = "test-support"))]
-                note(format!("{read}: asks Lichess for {chunk:?}"));
+                note(text::friends::asks_lichess_for(&read, format!("{chunk:?}")));
                 if let Some(users) = core
                     .request(calls::Profiles {
                         usernames: FriendList(chunk.to_vec()),
@@ -362,7 +363,7 @@ impl FriendsPage {
                 }
             }
             #[cfg(any(test, feature = "test-support"))]
-            note(format!("{read}: ends"));
+            note(text::friends::ends(&read));
             this.update(cx, |this, cx| {
                 this.loading = false;
                 accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
@@ -436,7 +437,7 @@ impl FriendsPage {
                 if added {
                     input.update(cx, |input, cx| input.set_value("", window, cx));
                     page.update(cx, |page, cx| {
-                        page.load_profiles("a follow ended", cx);
+                        page.load_profiles(text::friends::A_FOLLOW_ENDED.as_str(), cx);
                         page.refresh_status(cx);
                     })
                     .ok();
@@ -447,20 +448,19 @@ impl FriendsPage {
 
     fn ask_remove(name: String, games: f64, stored: f64, window: &mut Window, cx: &mut App) {
         let account = accounts::handle(cx).read(cx).active(cx);
-        let description = format!(
-            "@{name} and their {} stored games ({}) will be deleted from this device. They stay removed until you add them again.{}",
-            widgets::format_count(games),
-            widgets::format_bytes(stored),
-            account.as_ref().map_or(String::new(), |account| format!(
-                " @{account} stops following them on Lichess."
-            ))
-        );
+        let (count, size) = (text::Count::of(games), widgets::format_bytes(stored));
+        let description = match account.as_ref() {
+            Some(account) => {
+                text::friends::remove_description_unfollow(&name, count, &size, account)
+            }
+            None => text::friends::remove_description(&name, count, &size),
+        };
         widgets::confirm_danger(
             window,
             cx,
-            "Stop following this player?",
+            text::friends::STOP_FOLLOWING_THIS_PLAYER,
             description,
-            "Remove",
+            text::friends::REMOVE,
             move |window, cx| {
                 let name = name.clone();
                 accounts::handle(cx).update(cx, |accounts, cx| accounts.remove(name, window, cx));
@@ -469,17 +469,17 @@ impl FriendsPage {
     }
 
     fn ask_clear(name: String, games: f64, stored: f64, window: &mut Window, cx: &mut App) {
-        let description = format!(
-            "Deletes @{name}'s {} stored games and cached profile ({}) from this device. They stay in Following, and syncing again downloads everything afresh.",
+        let description = text::friends::deletes_s_stored_games_and_cached(
+            &name,
             widgets::format_count(games),
-            widgets::format_bytes(stored)
+            widgets::format_bytes(stored),
         );
         widgets::confirm_danger(
             window,
             cx,
-            "Clear this player's synced data?",
+            text::friends::CLEAR_THIS_PLAYERS_SYNCED_DATA,
             description,
-            "Clear data",
+            text::friends::CLEAR_DATA,
             move |window, cx| {
                 let name = name.clone();
                 accounts::handle(cx)
@@ -504,7 +504,7 @@ impl FriendsPage {
         self.importer = Some(dialog.clone());
         widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
-                .title("Import followed players from Lichess")
+                .title(text::friends::IMPORT_FOLLOWED_PLAYERS_FROM_LICHESS)
                 .w(px(560.))
                 .child(dialog.clone())
         });
@@ -539,10 +539,12 @@ impl FriendsPage {
                 .id(("friend-new-games", index))
                 .test_support()
                 .tooltip(|window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new("New games to sync")
-                        .build(window, cx)
+                    gpui_kit::component::tooltip::Tooltip::new(
+                        text::friends::NEW_GAMES_TO_SYNC.text(),
+                    )
+                    .build(window, cx)
                 })
-                .child(widgets::badge("New", Look::Primary, palette))
+                .child(widgets::badge(text::friends::NEW, Look::Primary, palette))
         });
         let cell = |width: f32| div().w(px(width)).text_center();
         h_flex()
@@ -588,16 +590,16 @@ impl FriendsPage {
         let profile = self.profiles.get(&key(name)).cloned().unwrap_or_default();
         let presence = self.status.get(&key(name)).cloned();
         let (label, dot) = match &presence {
-            None => ("Status unknown", palette.text_muted),
-            Some(presence) if presence.playing => ("Playing now", palette.success),
-            Some(presence) if presence.online => ("Online", palette.success),
-            Some(_) => ("Offline", palette.border_accented),
+            None => (text::friends::STATUS_UNKNOWN, palette.text_muted),
+            Some(presence) if presence.playing => (text::friends::PLAYING_NOW, palette.success),
+            Some(presence) if presence.online => (text::friends::ONLINE, palette.success),
+            Some(_) => (text::OFFLINE, palette.border_accented),
         };
         let seen = presence
             .as_ref()
             .filter(|presence| !presence.online)
             .and(profile.seen_at)
-            .map(|seen| format!(" · seen {}", ago(seen as f64)));
+            .map(|seen| text::friends::seen(ago(seen as f64)));
         h_flex()
             .flex_1()
             .min_w(px(180.))
@@ -662,7 +664,7 @@ fn synced_column(
                 .child(
                     h_flex()
                         .gap(space::S_NUDGE)
-                        .child(widgets::format_counted(games, "game", "games"))
+                        .child(text::games_count(text::Count::of(games)))
                         .children(new_badge.take()),
                 )
                 .child(widgets::caption(
@@ -678,11 +680,11 @@ fn synced_column(
                 .child(
                     h_flex()
                         .gap(space::S_NUDGE)
-                        .child("No games")
+                        .child(text::friends::NO_GAMES)
                         .children(new_badge.take()),
                 )
                 .child(widgets::caption(ago(at), palette)),
-            None => column.child(widgets::caption("Not synced", palette)),
+            None => column.child(widgets::caption(text::friends::NOT_SYNCED, palette)),
         })
 }
 
@@ -706,7 +708,7 @@ fn friend_actions(
                     .small()
                     .outline()
                     .icon(icon("tv"))
-                    .label("Watch")
+                    .label(text::PAGE_WATCH)
                     .on_click(move |_, window, cx| {
                         follow(Link::WatchPlayer(watched.clone()), window, cx)
                     }),
@@ -719,9 +721,9 @@ fn friend_actions(
                 .ghost()
                 .icon(icon(if on { "bell-ring" } else { "bell" }))
                 .accessibility_label(if on {
-                    "Stop alerts when they play"
+                    text::friends::STOP_ALERTS_WHEN_THEY_PLAY
                 } else {
-                    "Alert me when they play"
+                    text::friends::ALERT_ME_WHEN_THEY_PLAY
                 })
                 .on_click(move |_, window, cx| {
                     let name = name.clone();
@@ -735,7 +737,7 @@ fn friend_actions(
                 .small()
                 .ghost()
                 .icon(icon("swords"))
-                .label("Challenge")
+                .label(text::friends::CHALLENGE)
                 .on_click(move |_, window, cx| {
                     follow(Link::ChallengePlayer(challenge_name.clone()), window, cx)
                 }),
@@ -745,7 +747,7 @@ fn friend_actions(
                 .small()
                 .ghost()
                 .icon(icon("history"))
-                .label("Games")
+                .label(text::GAMES)
                 .disabled(games <= 0.)
                 .on_click(move |_, window, cx| {
                     follow(Link::LichessAccount(games_name.clone()), window, cx)
@@ -756,7 +758,7 @@ fn friend_actions(
                 .small()
                 .ghost()
                 .icon(icon("ellipsis"))
-                .accessibility_label("More")
+                .accessibility_label(text::friends::MORE)
                 .dropdown_menu(move |menu, _, _| {
                     more_menu(menu, &more_name, (games, stored), syncing)
                 }),
@@ -767,7 +769,7 @@ fn more_menu(menu: PopupMenu, name: &str, (games, stored): (f64, f64), syncing: 
     let (sync_name, clear_name, remove_name) =
         (name.to_string(), name.to_string(), name.to_string());
     menu.item(
-        PopupMenuItem::new("Sync")
+        PopupMenuItem::new(text::friends::SYNC)
             .icon(icon("refresh-cw"))
             .disabled(syncing)
             .on_click(move |_, window, cx| {
@@ -777,7 +779,7 @@ fn more_menu(menu: PopupMenu, name: &str, (games, stored): (f64, f64), syncing: 
             }),
     )
     .item(
-        PopupMenuItem::new("Clear data")
+        PopupMenuItem::new(text::friends::CLEAR_DATA)
             .icon(icon("eraser"))
             .disabled(games <= 0. && stored <= 0.)
             .on_click(move |_, window, cx| {
@@ -786,7 +788,7 @@ fn more_menu(menu: PopupMenu, name: &str, (games, stored): (f64, f64), syncing: 
     )
     .separator()
     .item(
-        PopupMenuItem::new("Remove")
+        PopupMenuItem::new(text::friends::REMOVE)
             .icon(icon("user-minus"))
             .on_click(move |_, window, cx| {
                 FriendsPage::ask_remove(remove_name.clone(), games, stored, window, cx)
@@ -817,8 +819,8 @@ impl FriendsPage {
                 Button::new("friends-import")
                     .outline()
                     .icon(icon("download"))
-                    .label("Import from Lichess")
-                    .tooltip("Adds players without downloading their games")
+                    .label(text::friends::IMPORT_FROM_LICHESS)
+                    .tooltip(text::friends::ADDS_PLAYERS_WITHOUT_DOWNLOADING_THEIR_GAMES)
                     .on_click(cx.listener(|this, _, window, cx| this.open_import(window, cx)))
                     .into_any_element(),
             );
@@ -829,13 +831,13 @@ impl FriendsPage {
                     .outline()
                     .icon(icon("refresh-cw"))
                     .label(match new_games {
-                        0 => "Sync all".to_string(),
-                        count => format!("Sync all · {count} new"),
+                        0 => text::friends::SYNC_ALL.to_string(),
+                        count => text::friends::sync_all_new(count),
                     })
                     .when(new_games > 0, |button| {
                         button.tooltip(match new_games {
-                            1 => "1 player has new games".to_string(),
-                            count => format!("{count} players have new games"),
+                            1 => text::friends::N1_PLAYER_HAS_NEW_GAMES.to_string(),
+                            count => text::friends::players_have_new_games(count),
                         })
                     })
                     .loading(syncing)
@@ -875,16 +877,11 @@ impl FriendsPage {
                     .gap(space::S)
                     .text_size(font::BODY)
                     .text_color(palette.text_muted)
-                    .child(format!(
-                        "{} {} · {online_count} online · {} on this computer · {} downloaded",
-                        widgets::format_count(friends.len() as f64),
-                        if friends.len() == 1 {
-                            "player"
-                        } else {
-                            "players"
-                        },
+                    .child(text::friends::players_summary(
+                        text::Count::from(friends.len()),
+                        online_count,
                         widgets::format_bytes(stored),
-                        widgets::format_bytes(downloaded)
+                        widgets::format_bytes(downloaded),
                     ))
                     .when(self.loading, |row| row.child(widgets::spinner(px(14.)))),
             )
@@ -901,13 +898,13 @@ impl FriendsPage {
                             .text_color(palette.text_muted)
                             .border_b_1()
                             .border_color(palette.border)
-                            .child(div().flex_1().min_w(px(180.)).child("Player"))
-                            .child(head_cell("Bullet", 60.))
-                            .child(head_cell("Blitz", 60.))
-                            .child(head_cell("Rapid", 60.))
-                            .child(head_cell("Classical", 70.))
-                            .child(head_cell("You vs them", 100.))
-                            .child(div().w(px(130.)).child("Synced"))
+                            .child(div().flex_1().min_w(px(180.)).child(text::friends::PLAYER))
+                            .child(head_cell(text::SPEED_BULLET.as_str(), 60.))
+                            .child(head_cell(text::SPEED_BLITZ.as_str(), 60.))
+                            .child(head_cell(text::SPEED_RAPID.as_str(), 60.))
+                            .child(head_cell(text::SPEED_CLASSICAL.as_str(), 70.))
+                            .child(head_cell(text::friends::YOU_VS_THEM.as_str(), 100.))
+                            .child(div().w(px(130.)).child(text::friends::SYNCED))
                             .child(div().w(px(218.))),
                     ),
             )
@@ -1011,13 +1008,16 @@ impl FriendsPage {
         let search = player_search::name_search(
             player_search::NameSearch {
                 id: "friends-match",
-                field: widgets::search_input(&self.input, "Lichess username to follow")
-                    .when(busy, |field| field.suffix(widgets::spinner(px(14.))))
-                    .into_any_element(),
+                field: widgets::search_input(
+                    &self.input,
+                    text::friends::LICHESS_USERNAME_TO_FOLLOW,
+                )
+                .when(busy, |field| field.suffix(widgets::spinner(px(14.))))
+                .into_any_element(),
                 typed: &typed_name,
-                typed_hint: Some("Follow"),
+                typed_hint: Some(text::friends::FOLLOW.as_str()),
                 known: vec![player_search::NameGroup::new(
-                    "Recent",
+                    text::friends::RECENT.as_str(),
                     "friends-recent",
                     player_search::recent(kchess_contracts::types::GameSite::Lichess, cx),
                 )],
@@ -1042,8 +1042,8 @@ impl FriendsPage {
             widgets::card(palette)
                 .child(widgets::empty_state(
                     icon("users"),
-                    "Follow your first player",
-                    "See when the players you follow are online and watch their games.",
+                    text::friends::FOLLOW_YOUR_FIRST_PLAYER,
+                    text::friends::SEE_WHEN_THE_PLAYERS_YOU_FOLLOW,
                     palette,
                 ))
                 .into_any_element()
@@ -1066,7 +1066,7 @@ impl FriendsPage {
         }
         let card = widgets::card(palette)
             .gap(space::S)
-            .child(widgets::heading("Timeline", palette));
+            .child(widgets::heading(text::friends::TIMELINE, palette));
         Some(match (self.timeline_loading.error(), &self.timeline) {
             (Some(error), _) => {
                 let page = cx.entity().downgrade();
@@ -1081,12 +1081,12 @@ impl FriendsPage {
             }
             (None, None) => card.child(widgets::loading_rows(
                 "friends-timeline-loading",
-                "Loading…",
+                text::friends::LOADING,
                 4,
                 palette,
             )),
             (None, Some(entries)) if entries.is_empty() => {
-                card.child(widgets::hint("Nothing new", palette))
+                card.child(widgets::hint(text::friends::NOTHING_NEW, palette))
             }
             (None, Some(entries)) => card
                 .child(activity::activity_list(
@@ -1100,7 +1100,7 @@ impl FriendsPage {
                         h_flex().child(
                             widgets::text_button("friends-timeline-more")
                                 .small()
-                                .label("Show more")
+                                .label(text::friends::SHOW_MORE)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.timeline_shown += TIMELINE_MORE;
                                     cx.notify();
@@ -1115,18 +1115,24 @@ impl FriendsPage {
 impl PageAction for Action {
     fn info(&self) -> ActionInfo {
         match self {
-            Action::Follow => {
-                ActionInfo::new("following:follow", "Follow player", "plus", "friend add")
-            }
+            Action::Follow => ActionInfo::new(
+                "following:follow",
+                text::friends::FOLLOW_PLAYER,
+                "plus",
+                "friend add",
+            ),
             Action::Import => ActionInfo::new(
                 "following:import",
-                "Import from Lichess",
+                text::friends::IMPORT_FROM_LICHESS,
                 "download",
                 "followed players",
             ),
-            Action::Sync => {
-                ActionInfo::new("following:sync", "Sync all", "refresh-cw", "games download")
-            }
+            Action::Sync => ActionInfo::new(
+                "following:sync",
+                text::friends::SYNC_ALL,
+                "refresh-cw",
+                "games download",
+            ),
         }
     }
 }
