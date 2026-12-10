@@ -195,13 +195,13 @@ const PILL_GAP: Pixels = px(4.);
 const PILL_HEIGHT: Pixels = px(26.);
 const PILL_PADDING: Pixels = px(12.);
 const PILL_INNER_GAP: Pixels = px(8.);
-const PILL_ICON: Pixels = px(18.);
+const PILL_ICON: Pixels = crate::theme::icon_size::NAV;
 const PILL_TEXT: Pixels = crate::theme::font::LARGE;
 /// A segment's side padding, the gap between its parts, its icon and its text: smaller than a
 /// tab's, so a panel's five lengths or two modes with icons share one row of a 300 px panel.
 const SEGMENT_PADDING: Pixels = px(8.);
 const SEGMENT_INNER_GAP: Pixels = px(6.);
-const SEGMENT_ICON: Pixels = px(16.);
+const SEGMENT_ICON: Pixels = crate::theme::icon_size::MEDIUM;
 const SEGMENT_TEXT: Pixels = crate::theme::font::BODY;
 const BADGE_TEXT: Pixels = crate::theme::font::CAPTION;
 const BADGE_PADDING: Pixels = px(4.);
@@ -384,9 +384,7 @@ fn pill<Choose: Fn(usize, &mut Window, &mut App) + 'static>(
         segments,
     } = look;
     let chosen = index == selected;
-    let (gap, padding, icon_size, text_size) = if compact {
-        (px(6.), px(10.), PILL_ICON, px(13.))
-    } else if segments {
+    let (gap, padding, icon_size, text_size) = if compact || segments {
         (
             SEGMENT_INNER_GAP,
             SEGMENT_PADDING,

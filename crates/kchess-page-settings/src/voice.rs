@@ -8,6 +8,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 
 use super::SettingsPage;
 use crate::microphone::Access;
@@ -156,8 +157,7 @@ impl SettingsPage {
                     .gap(space::S)
                     .child(
                         div()
-                            .text_size(font::LARGE)
-                            .font_weight(FontWeight::MEDIUM)
+                            .text_label()
                             .text_color(palette.highlighted)
                             .child("Microphone access"),
                     )
@@ -256,8 +256,7 @@ impl SettingsPage {
                     .gap(space::XS)
                     .child(
                         div()
-                            .text_size(font::LARGE)
-                            .font_weight(FontWeight::MEDIUM)
+                            .text_label()
                             .text_color(palette.highlighted)
                             .child("Test your microphone"),
                     )

@@ -159,11 +159,7 @@ pub(crate) const RECENT: usize = 10;
 /// How many times a download that stops part way picks up again before it fails.
 pub(crate) const RESUMES: u32 = 4;
 /// The wait before the first resume; each later one waits twice as long.
-pub(crate) const RESUME_AFTER: Duration = if cfg!(test) {
-    Duration::from_millis(10)
-} else {
-    Duration::from_secs(2)
-};
+pub(crate) const RESUME_AFTER: Duration = Duration::from_secs(2);
 
 /// The wait before try (or resume) `attempt`, counting from 1: `RESUME_AFTER`, doubled each time.
 pub(crate) fn backoff(attempt: u32) -> Duration {

@@ -1,17 +1,3 @@
-//! Lichess request admission and accounting.
-//!
-//! Admission: at most two requests are in flight, interactive requests (game moves and their
-//! resign/abort/draw/takeback family) go before the rest, a 429 starts a cooldown that the next
-//! request waits out (`Retry-After`, capped at 5 minutes, 60 seconds when absent) without holding
-//! a lane, and that interactive requests wait out only when one of them was refused, a request
-//! that is not a stream has its deadline to answer, and game exports hold a lane of their own
-//! until their body is read, cancelled or fails. Nothing here retries: an ambiguous mutation is
-//! never replayed. The caller says which [`Lane`] a request belongs to.
-//!
-//! Accounting: each request and the bytes of its body are counted against the account and kind
-//! of its [`Usage`], through its [`Meter`]. Traffic from an account whose epoch moved
-//! on (logout, removal, clearing) is not counted.
-
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -27,7 +13,6 @@ use crate::host::{Host, Level};
 use crate::usage::{Meter, Unmetered};
 use kchess_contracts::error::{CoreError, ErrorKind, Result};
 
-/// A request may take this long to answer (its headers, and its body unless it is a stream).
 pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const ORDINARY_AT_ONCE: usize = 1;
 const ACTIONS_BESIDE: usize = 1;
@@ -37,28 +22,16 @@ const MAX_WAITING: usize = 500;
 const DEFAULT_COOLDOWN: Duration = Duration::from_secs(60);
 const MAX_COOLDOWN: Duration = Duration::from_secs(300);
 const RESENDS: [Duration; 2] = [Duration::from_millis(200), Duration::from_secs(1)];
-/// The shortest cooldown: `Retry-After: 0` must not let a refused burst repeat at once.
 const MIN_COOLDOWN: Duration = Duration::from_secs(1);
 
-/// Which kind of request this is: how it is admitted and how long its answer may take.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[doc(hidden)]
 pub enum Lane {
-    /// A game action (move, resign, abort, takeback, draw, claim, berserk) or a sign-out's revoke:
-    /// it goes beside the ordinary request, and waits out only a cooldown its kind caused.
     Interactive,
-    /// An ordinary request, answered within the deadline.
     Background,
-    /// A game export: one at a time, its body read without a deadline.
     Export,
-    /// A long body read as it arrives, without a deadline.
     Feed,
-    /// A live stream (events, games, seeks, TV feeds): no deadline, and an uncompressed body,
-    /// since a compressor on the way would buffer the lines until it had a block.
     Live,
-    /// An engine provider's long poll for work, or its analysis streamed up as it goes: Lichess
-    /// answers once the request or the search ends, so neither the headers nor the body have a
-    /// deadline. Its own cancellation ends it.
     Provide,
 }
 
@@ -67,7 +40,6 @@ impl Lane {
         self == Lane::Interactive
     }
 
-    /// Whether the body is read without the request deadline.
     pub(crate) fn streamed(self) -> bool {
         matches!(self, Lane::Export | Lane::Feed | Lane::Live | Lane::Provide)
     }
@@ -81,8 +53,6 @@ impl Lane {
     }
 }
 
-/// Who a request is counted against: the account (lowercase), the kind, and the account's epoch
-/// when the work started.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[doc(hidden)]
 pub struct Usage {
@@ -91,8 +61,6 @@ pub struct Usage {
     pub epoch: u64,
 }
 
-/// A permit of the interactive/background lanes, from the moment it is queued; returned to the
-/// pool (or taken out of the queue) when dropped, including by a caller dropped mid-admission.
 struct Slot {
     policy: Arc<Policy>,
     id: u64,
@@ -119,7 +87,6 @@ struct Waiter {
 
 #[derive(Default)]
 struct Lanes {
-    /// How many requests run at once.
     max_ordinary: usize,
     max_actions: usize,
     active: usize,
@@ -131,7 +98,6 @@ struct Lanes {
     bulk_waiting: VecDeque<(u64, oneshot::Sender<()>)>,
 }
 
-/// Hands the freed slots to the highest-priority waiters (stable among equal priorities).
 fn pump(lanes: &mut Lanes) {
     lanes.waiting.sort_by_key(|a| std::cmp::Reverse(a.priority));
     let mut next = 0;
@@ -151,7 +117,6 @@ fn pump(lanes: &mut Lanes) {
         lanes.ordinary_active += usize::from(ordinary);
         lanes.running.insert(waiter.id, ordinary);
         if waiter.start.send(()).is_err() {
-            // The waiter gave up while it was being started: the slot is not used.
             lanes.running.remove(&waiter.id);
             lanes.active -= 1;
             lanes.ordinary_active -= usize::from(ordinary);
@@ -161,7 +126,6 @@ fn pump(lanes: &mut Lanes) {
 
 const ACTION: u8 = 2;
 
-/// A place in the bulk lane's queue until it is answered.
 struct BulkWait<'a> {
     policy: &'a Arc<Policy>,
     id: u64,
@@ -181,7 +145,6 @@ impl Drop for BulkWait<'_> {
         {
             lanes.bulk_waiting.remove(at);
         } else {
-            // The lane was handed over before the wait ended.
             drop(lanes);
             self.policy.release_bulk();
         }
@@ -236,7 +199,6 @@ struct Accounting {
     epochs: HashMap<String, u64>,
 }
 
-/// The shared admission state of one Lichess client. One per process; every client shares its cooldown and lanes.
 pub struct Policy {
     host: Arc<dyn Host>,
     meter: Arc<dyn Meter>,
@@ -244,25 +206,16 @@ pub struct Policy {
     lifetime: CancellationToken,
     timeout: Duration,
     lanes: Mutex<Lanes>,
-    /// When (by `now`, in milliseconds) a 429 answered to a background request (a sync, an
-    /// export) ends: background requests wait until then.
     cooldown_until: Mutex<Option<i64>>,
-    /// When a 429 answered to an interactive request ends: every request waits until then.
     interactive_cooldown_until: Mutex<Option<i64>>,
-    /// The position lookups' policy: a request during a cooldown is refused instead of waiting
-    /// it out (a saved answer is shown), they run side by side, and they are not metered.
     lookups: bool,
     now: Clock,
     accounting: Mutex<Accounting>,
     wanted_scopes: super::oauth::scopes::WantedScopes,
 }
 
-/// A clock in milliseconds.
 pub(crate) type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
 
-/// Milliseconds on Tokio's clock since the clock was made: each policy's own, so a paused test
-/// clock moves it and nothing else does. A process-wide start, taken on the first runtime that
-/// asked, once let the real time between two tests' runtimes into the second one's cooldowns.
 fn monotonic_clock() -> Clock {
     let start = Instant::now();
     Arc::new(move || millis(start.elapsed()))
@@ -274,15 +227,12 @@ fn millis(duration: Duration) -> i64 {
 
 use crate::tasks::lock;
 
-/// A request Lichess did not answer within its deadline.
 pub(crate) fn timed_out() -> CoreError {
     CoreError::new("Lichess didn't answer in time.").with_kind(ErrorKind::TimedOut)
 }
 
 use crate::tasks::aborted;
 
-/// The cooldown a 429 starts: `Retry-After` in seconds, at most 5 minutes; 60 seconds when the
-/// header is missing or not a number, and at least a second when it says 0.
 pub(crate) fn cooldown_for(headers: &HeaderMap) -> Duration {
     crate::net::retry_after(headers).map_or(DEFAULT_COOLDOWN, |wait| {
         wait.clamp(MIN_COOLDOWN, MAX_COOLDOWN)
@@ -290,13 +240,10 @@ pub(crate) fn cooldown_for(headers: &HeaderMap) -> Duration {
 }
 
 impl Policy {
-    /// A failure for the log: what a person is told is worded elsewhere.
     pub(crate) fn log_warning(&self, message: &str) {
         self.host.log(Level::Warn, "lichess", message);
     }
 
-    /// `host` receives the warnings and `meter` the traffic; `lifetime` ends the accounting when
-    /// the core closes.
     pub fn new(
         host: Arc<dyn Host>,
         meter: Arc<dyn Meter>,
@@ -306,7 +253,6 @@ impl Policy {
         Policy::with_timeout(host, meter, http, lifetime, REQUEST_TIMEOUT)
     }
 
-    /// As `new`, with another request deadline (tests use a short one).
     pub fn with_timeout(
         host: Arc<dyn Host>,
         meter: Arc<dyn Meter>,
@@ -342,18 +288,12 @@ impl Policy {
         )
     }
 
-    /// The policy of one lookup origin (the explorer, the tablebase): a request during a
-    /// cooldown fails at once with how long is left. Its cooldowns are timed on its own Tokio
-    /// clock, as every policy's are, never the wall clock that stamps the saved lookups: a
-    /// computer's clock set back once kept an origin refused for as long as it went back, and a
-    /// paused test clock never ended a cooldown.
     pub(crate) fn for_lookups(
         host: Arc<dyn Host>,
         http: impl Into<crate::net::Http>,
         lifetime: CancellationToken,
         timeout: Duration,
     ) -> Arc<Policy> {
-        // A lookup counts no traffic (`record`).
         Policy::build(
             host,
             Arc::new(Unmetered),
@@ -406,12 +346,10 @@ impl Policy {
         &self.http
     }
 
-    /// Ends with the core: requests are cancelled by it unless given another token.
     pub(crate) fn lifetime(&self) -> &CancellationToken {
         &self.lifetime
     }
 
-    /// The epoch of `account` (lowercase). Usage started under an older epoch is dropped.
     pub(crate) fn epoch(&self, account: &str) -> u64 {
         lock(&self.accounting)
             .epochs
@@ -420,7 +358,6 @@ impl Policy {
             .unwrap_or(0)
     }
 
-    /// The usage of work for `account` and `kind` starting now.
     pub fn usage(&self, account: &str, kind: UsageKind) -> Usage {
         let account = account.to_lowercase();
         Usage {
@@ -441,7 +378,6 @@ impl Policy {
             .count(&usage.account, usage.kind, requests, bytes);
     }
 
-    /// Traffic still arriving for these accounts is no longer counted.
     #[doc(hidden)]
     pub fn forget_usage(&self, accounts: &[String]) {
         let mut accounting = lock(&self.accounting);
@@ -450,7 +386,6 @@ impl Policy {
         }
     }
 
-    /// The body of a response, passed through with its bytes counted against `usage`.
     pub(crate) fn metered<S, B, E>(
         self: &Arc<Self>,
         body: S,
@@ -465,9 +400,6 @@ impl Policy {
         body.inspect_ok(move |chunk| policy.record(&usage, 0, chunk.as_ref().len() as u64))
     }
 
-    /// Admit `request` in `lane` under the lanes, the cooldown and the deadline, and count it
-    /// against `usage`. `cancel` ends the wait, the request and (for a stream) the body hand-off,
-    /// with an abort.
     #[doc(hidden)]
     pub async fn send(
         self: &Arc<Self>,
@@ -494,7 +426,6 @@ impl Policy {
         self.record(usage, 1, 0);
         let place = place.filter(|_| lane.keeps_its_place_while_read());
         if !response.status().is_success() {
-            // A failed export does not keep the lane.
             drop(hold);
             return Ok(Admitted {
                 response,
@@ -538,8 +469,6 @@ impl Policy {
                 reqwest::header::HeaderValue::from_static("identity"),
             );
         }
-        // The deadline covers the headers; `read_body` extends it to the body of a non-stream.
-        // A provider's request is answered when it ends, however long that is.
         let deadline = if lane == Lane::Provide {
             Duration::MAX
         } else {
@@ -619,9 +548,6 @@ impl Policy {
         }
     }
 
-    /// What is left of the cooldown a request of this kind waits out. A background request that
-    /// Lichess rate-limited (a game sync during a blitz game) must not hold up the player's moves,
-    /// which have limits of their own.
     fn cooldown_left(&self, interactive: bool) -> Option<Duration> {
         let mut until = *lock(&self.interactive_cooldown_until);
         if !interactive {
@@ -631,8 +557,6 @@ impl Policy {
         (left > 0).then(|| Duration::from_millis(left.unsigned_abs()))
     }
 
-    /// A lane for a request, once its cooldown is over. The cooldown is waited out without a lane,
-    /// so requests sleeping through it never keep the ones it does not apply to from running.
     async fn admit(
         self: &Arc<Self>,
         interactive: bool,
@@ -642,7 +566,6 @@ impl Policy {
         loop {
             self.cooled_down(interactive, cancel).await?;
             let slot = self.acquire_slot(priority, cancel).await?;
-            // A 429 that arrived while this waited for its lane starts another wait.
             if self.cooldown_left(interactive).is_none() {
                 return Ok(slot);
             }
@@ -686,7 +609,6 @@ impl Policy {
             pump(&mut lanes);
             (id, receive)
         };
-        // Owns the place in the queue or the started slot: a cancelled or dropped wait gives it back.
         let slot = Slot {
             policy: Arc::clone(self),
             id,
@@ -717,7 +639,6 @@ impl Policy {
             lanes.bulk_waiting.push_back((id, start));
             (id, receive)
         };
-        // A cancelled or dropped wait leaves the queue, or passes on a lane already handed to it.
         let mut waiting = BulkWait {
             policy: self,
             id,
@@ -741,7 +662,6 @@ impl Policy {
         }
     }
 
-    /// Pass the export lane to the next export that is waiting, or free it.
     fn release_bulk(&self) {
         let mut lanes = lock(&self.lanes);
         while let Some((_, start)) = lanes.bulk_waiting.pop_front() {
@@ -753,7 +673,6 @@ impl Policy {
     }
 }
 
-/// A lookup refused while its origin's cooldown runs: the message says how long is left.
 fn rate_limited(left: Duration) -> CoreError {
     let seconds = left.as_millis().div_ceil(1000).max(1);
     let unit = if seconds == 1 { "second" } else { "seconds" };
@@ -761,7 +680,6 @@ fn rate_limited(left: Duration) -> CoreError {
         .with_kind(ErrorKind::RateLimited)
 }
 
-/// `cause` followed by each error beneath it, as `a: b: c`.
 fn with_sources(cause: &dyn std::error::Error) -> String {
     let mut text = cause.to_string();
     let mut source = cause.source();
@@ -773,7 +691,6 @@ fn with_sources(cause: &dyn std::error::Error) -> String {
     text
 }
 
-/// The path of a URL, without its origin or query (for logs).
 fn url_path(url: &str) -> &str {
     let after_scheme = url.find("://").map_or(url, |at| &url[at + 3..]);
     let path_start = after_scheme.find('/').unwrap_or(after_scheme.len());
@@ -986,8 +903,6 @@ mod tests {
         assert_eq!(silent.kind, Some(ErrorKind::TimedOut));
     }
 
-    /// Lichess takes players' logins in the query of `start-clocks`: a failed request is
-    /// logged without it.
     #[tokio::test]
     async fn a_failed_request_is_logged_without_its_query() {
         let port = std::net::TcpListener::bind("127.0.0.1:0")
@@ -1011,13 +926,6 @@ mod tests {
         assert!(text.contains("/start-clocks"), "{text}");
     }
 
-    /// A cooldown lasts its time on a runtime that starts after another one's clock moved on.
-    /// The clock's start was once one for the whole process, taken by the first runtime to read
-    /// it: a later runtime's paused clock, started a moment later in real time, read as before
-    /// that start until it caught up, and a minute's cooldown there lasted as long as the first
-    /// runtime's clock had moved, less the real time between them, which load lengthens: seed 41
-    /// of kchess-core's `random_correspondence_challenges_are_played_out` ran otherwise after
-    /// the seeds before it than alone, and failed on a loaded machine.
     #[test]
     fn a_cooldown_on_a_later_runtime_lasts_its_time() {
         let cooldown = Duration::from_secs(60);
@@ -1037,7 +945,6 @@ mod tests {
                 started.elapsed()
             })
         };
-        // The first runtime's clock is an hour on when its policy first reads it.
         let first = run(Duration::from_secs(3600));
         let later = run(Duration::ZERO);
         for waited in [first, later] {
@@ -1057,8 +964,7 @@ mod tests {
         )
     }
 
-    /// Polls `future` once, so it queues, without waiting for it.
-    async fn queue<F: std::future::Future + Unpin>(future: &mut F) {
+    async fn poll_once_to_queue<F: std::future::Future + Unpin>(future: &mut F) {
         tokio::select! {
             biased;
             _ = future => panic!("admitted at once"),
@@ -1066,8 +972,6 @@ mod tests {
         }
     }
 
-    /// A request dropped after its slot was granted but before it ran again (a client that went
-    /// away, its call aborted) gives the slot back instead of keeping it forever.
     #[tokio::test]
     async fn a_dropped_wait_returns_a_slot_granted_to_it() {
         let policy = quiet_policy();
@@ -1078,7 +982,7 @@ mod tests {
             .await
             .expect("second slot");
         let mut third = Box::pin(policy.acquire_slot(1, &cancel));
-        queue(&mut third).await;
+        poll_once_to_queue(&mut third).await;
         drop(first);
         assert_eq!(lock(&policy.lanes).running.len(), 2, "granted to the third");
         drop(third);
@@ -1106,13 +1010,13 @@ mod tests {
         let cancel = CancellationToken::new();
         let reading = policy.acquire_slot(1, &cancel).await.expect("a slot");
         let mut next_read = Box::pin(policy.acquire_slot(1, &cancel));
-        queue(&mut next_read).await;
+        poll_once_to_queue(&mut next_read).await;
         let moving = policy
             .acquire_slot(ACTION, &cancel)
             .await
             .expect("a move goes beside the read");
         let mut next_move = Box::pin(policy.acquire_slot(ACTION, &cancel));
-        queue(&mut next_move).await;
+        poll_once_to_queue(&mut next_move).await;
         drop(moving);
         next_move.await.expect("the next move");
         drop(reading);

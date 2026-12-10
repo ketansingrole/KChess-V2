@@ -16,7 +16,7 @@ use crate::widgets::{self, KeyboardFocus as _};
 use kchess_ui::icon;
 
 /// The landing page, the source and the issue tracker, under the version.
-pub use kchess_delta::{ISSUES, SOURCE, WEBSITE};
+pub use kchess_delta::{SOURCE, WEBSITE};
 
 impl SettingsPage {
     pub(super) fn updates(
@@ -73,12 +73,13 @@ impl SettingsPage {
                 SOURCE.into(),
                 palette,
             ))
-            .child(external_link(
-                "about-issues",
-                "Report a problem",
-                ISSUES.into(),
-                palette,
-            ))
+            .child(
+                link("about-issues", "Report a problem…", palette)
+                    .on_click(|_, window, cx| {
+                        window.dispatch_action(Box::new(kchess_ui_nav::page::ReportProblem), cx)
+                    })
+                    .test_support(),
+            )
             .children(self.lichess_server.as_ref().map(|server| {
                 let line = lichess_server_line(server);
                 div()

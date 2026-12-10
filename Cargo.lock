@@ -2655,8 +2655,6 @@ dependencies = [
 [[package]]
 name = "gpui-component"
 version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e2e4f712c3556b092e2865b46ad21f24f991161420ecdba3ca86ad065c3e9406"
 dependencies = [
  "anyhow",
  "core-text",
@@ -4832,6 +4830,7 @@ dependencies = [
  "kchess-domain",
  "kchess-hack",
  "kchess-host",
+ "kchess-upstream",
  "keyring",
  "reqwest",
  "rustix",
@@ -4884,6 +4883,7 @@ dependencies = [
  "kchess-domain",
  "kchess-hack",
  "kchess-host",
+ "kchess-upstream",
  "reqwest",
  "rustix",
  "serde",
@@ -5505,7 +5505,6 @@ version = "2026.11.11"
 dependencies = [
  "futures",
  "gpui-kit",
- "jiff 1.1.0",
  "kchess-contracts",
  "kchess-delta",
  "kchess-domain",
@@ -5516,7 +5515,6 @@ dependencies = [
  "kchess-ui-board",
  "kchess-ui-data",
  "kchess-ui-nav",
- "serde",
  "serde_json",
  "shakmaty",
 ]
@@ -5840,6 +5838,13 @@ dependencies = [
  "sha2 0.11.3",
  "tar",
  "tokio",
+]
+
+[[package]]
+name = "kchess-upstream"
+version = "2026.11.11"
+dependencies = [
+ "kchess-hack",
 ]
 
 [[package]]
@@ -11382,8 +11387,10 @@ dependencies = [
  "kchess-hack",
  "kchess-standin",
  "kchess-testkit",
+ "kchess-upstream",
  "kchess-voice",
  "lzma-rust2",
+ "notify",
  "proc-macro2",
  "quote",
  "ring",

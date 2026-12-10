@@ -31,10 +31,7 @@ use crate::store::{Database, chesscom, games};
 use kchess_contracts::error::Result;
 
 /// How often the battery reading is refreshed while the core runs.
-#[cfg(not(test))]
 const REFRESH_EVERY: Duration = Duration::from_secs(15);
-#[cfg(test)]
-const REFRESH_EVERY: Duration = Duration::from_millis(10);
 
 /// How the battery is read: `crate::power::on_battery` outside tests.
 pub(crate) type PowerReader = Arc<dyn Fn() -> bool + Send + Sync>;
@@ -271,5 +268,32 @@ impl EngineHandoff for EngineOwners {
             let _ = tokio::time::timeout(SETTLE_DEADLINE, self.analysis.settled()).await;
             Ok(Box::new(hold) as EngineGuard)
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use tokio::time::Instant;
+
+    #[tokio::test(start_paused = true)]
+    async fn the_battery_is_read_again_every_refresh_interval_until_closed() {
+        let (read, mut reads) = tokio::sync::mpsc::unbounded_channel();
+        let battery = Battery::reading(Arc::new(move || {
+            read.send(Instant::now()).ok();
+            true
+        }));
+        let started = Instant::now();
+        battery.start_refreshing();
+
+        let first = reads.recv().await.unwrap();
+        assert_eq!(first - started, REFRESH_EVERY);
+        let second = reads.recv().await.unwrap();
+        assert_eq!(second - first, REFRESH_EVERY);
+
+        battery.close();
+        let after_close = tokio::time::timeout(REFRESH_EVERY * 2, reads.recv()).await;
+        assert!(after_close.is_err(), "no read once closed");
     }
 }

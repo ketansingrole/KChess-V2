@@ -195,6 +195,7 @@ impl SettingsPage {
             Button::new("storage-tablebases-delete")
                 .ghost()
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("trash-2"))
                 .accessibility_label("Delete the endgame tablebases")
                 .on_click(cx.listener(|this, _, window, cx| this.ask_delete_tablebases(window, cx)))

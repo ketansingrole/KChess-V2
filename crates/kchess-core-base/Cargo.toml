@@ -15,6 +15,8 @@ kchess-delta.workspace = true
 kchess-domain.workspace = true
 # The `KCHESS_*` switches, development overrides and the App Store sandbox.
 kchess-host.workspace = true
+# Every third-party address the core reaches (`sources`).
+kchess-upstream.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util", "process", "net"] }

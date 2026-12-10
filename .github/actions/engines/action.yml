@@ -15,7 +15,7 @@ runs:
         path: |
           ${{ runner.temp }}/stockfish
           target/fairy-stockfish/bin
-        key: engines-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/kchess-core-engine/src/engine/managed/shipped.rs', 'tooling/xtask/src/pinned.rs') }}
+        key: engines-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/kchess-upstream/src/stockfish.rs', 'tooling/xtask/src/pinned.rs') }}
     - shell: bash
       env:
         GH_TOKEN: ${{ github.token }}

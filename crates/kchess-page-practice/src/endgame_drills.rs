@@ -577,6 +577,7 @@ impl EndgameDrills {
                         Button::new("drills-back")
                             .ghost()
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("chevron-left"))
                             .accessibility_label("All courses")
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -606,9 +607,7 @@ impl EndgameDrills {
                 takeback_button("drill-takeback", !self.moves.is_empty() && !thinking)
                     .on_click(cx.listener(|this, _, _, cx| this.takeback(cx))),
             )
-            .child(
-                flip_button("drill-flip", cx).on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
-            )
+            .child(flip_button("drill-flip").on_click(cx.listener(|this, _, _, cx| this.flip(cx))))
             .child(
                 Button::new("drill-restart")
                     .when(over, |button| button.primary())
