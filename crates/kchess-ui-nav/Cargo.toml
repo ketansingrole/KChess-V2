@@ -11,7 +11,7 @@ publish.workspace = true
 test-support = []
 
 [dependencies]
-# `KCHESS_PAGE_FILE`, as a test sets it in memory too.
+# `KCHESS_PAGE_FILE`, read as every switch is.
 kchess-host.workspace = true
 kchess-ui-app.workspace = true
 kchess-contracts.workspace = true
