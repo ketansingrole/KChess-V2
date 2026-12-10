@@ -293,6 +293,20 @@ pub fn check() -> Result {
         .filter(|(name, fluent)| fluent.is_none() && !drawing(name).exists())
         .map(|(name, _)| *name)
         .collect();
+    let stroked: Vec<&str> = ICONS
+        .iter()
+        .filter(|(name, fluent)| {
+            fluent.is_none()
+                && std::fs::read_to_string(drawing(name)).is_ok_and(|svg| svg.contains("stroke"))
+        })
+        .map(|(name, _)| *name)
+        .collect();
+    if !stroked.is_empty() {
+        return Err(format!(
+            "KChess's own icons {stroked:?} are drawn with strokes: draw them as filled \
+             outlines, as Fluent's are."
+        ));
+    }
     if missing.is_empty() && unused.is_empty() && unmapped.is_empty() && undrawn.is_empty() {
         say(&format!("Icons: {} up to date.", wanted.len()));
         return Ok(());

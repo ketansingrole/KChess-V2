@@ -15,6 +15,7 @@ use kchess_ui::space;
 use super::{Phase, Updates, UpdatesHandle};
 use crate::assets::icon;
 use crate::theme::Palette;
+use crate::theme::font::TextRole as _;
 use crate::widgets::{self, Look};
 
 /// What a restart now would cost: a real-time Lichess game's clock keeps running, and a timed
@@ -398,8 +399,7 @@ fn update_head(
                         .gap_y(space::XS)
                         .child(
                             div()
-                                .text_size(font::HEADING)
-                                .font_weight(FontWeight::MEDIUM)
+                                .text_heading()
                                 .text_color(palette.highlighted)
                                 .child(format!(
                                     "KChess {}",

@@ -1122,7 +1122,10 @@ fn h2h_row(
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(crate::theme::tint(palette.info, 18.))
+                .bg(crate::theme::tint(
+                    palette.info,
+                    kchess_ui::theme::Tint::Light,
+                ))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(lead(mine, theirs))
                 .when_some(current_tip.clone(), |cell, tip| {

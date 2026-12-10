@@ -8,7 +8,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
 
-use gpui_kit::{App, Global, Hsla, Task, Window, rgb};
+use gpui_kit::{App, Global, Hsla, Task, Window};
 use kchess_contracts::types::{Drill, LichessGame, MistakeGame, Puzzle, PuzzleWrongMove};
 use kchess_domain::variant::Setup;
 use shakmaty::Color;
@@ -19,12 +19,11 @@ use kchess_domain::links::GameLink;
 
 /// A move's classification as a review shows it: its name, its mark and its colour.
 pub fn classification_look(classification: &str, dark: bool) -> (&'static str, &'static str, Hsla) {
-    let fixed = |hex: u32| -> Hsla { rgb(hex).into() };
     match classification {
-        "brilliant" => ("Brilliant", "!!", fixed(0x168c9c)),
-        "best" => ("Best", "★", fixed(0x538425)),
-        "excellent" => ("Excellent", "✓", fixed(0x658443)),
-        "good" => ("Good", "•", fixed(0x697f51)),
+        "brilliant" => ("Brilliant", "!!", chess::brilliant()),
+        "best" => ("Best", "★", chess::best()),
+        "excellent" => ("Excellent", "✓", chess::excellent()),
+        "good" => ("Good", "•", chess::good()),
         "inaccuracy" => ("Inaccuracy", "?!", judgment_color("inaccuracy", dark)),
         "mistake" => ("Mistake", "?", judgment_color("mistake", dark)),
         _ => ("Blunder", "??", judgment_color("blunder", dark)),
@@ -41,8 +40,8 @@ pub fn glyph_look(glyph: &str, dark: bool) -> Option<(&'static str, Hsla)> {
     };
     Some(match glyph {
         "!!" => review("brilliant"),
-        "!" => ("!", rgb(chess::GOOD_MOVE).into()),
-        "!?" => ("!?", rgb(chess::INTERESTING_MOVE).into()),
+        "!" => ("!", chess::good_move()),
+        "!?" => ("!?", chess::interesting_move()),
         "?!" => review("inaccuracy"),
         "?" => review("mistake"),
         "??" => review("blunder"),

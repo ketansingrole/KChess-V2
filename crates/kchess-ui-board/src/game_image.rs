@@ -126,10 +126,7 @@ fn board_pixmap(surface: &looks::Surface, size: u32) -> Result<Pixmap, String> {
     let image = match surface {
         looks::Surface::Colors { light, dark } => {
             let mut board = Pixmap::new(size, size).ok_or_else(made)?;
-            let paint = |color: u32| {
-                let [_, r, g, b] = color.to_be_bytes();
-                Paint::from_rgba8(r, g, b, 255)
-            };
+            let paint = |color: u32| paint_of(kchess_ui::theme::data_color(color));
             board.fill(paint(*light));
             let square = size / 8;
             let mut fill = resvg::tiny_skia::Paint::default();
@@ -239,7 +236,7 @@ impl Painter {
     fn draw_pockets(&self, frame: &mut Pixmap, pockets: &ByColor<ByRole<u8>>) {
         let width = frame.width();
         let mut tile_paint = resvg::tiny_skia::Paint::default();
-        tile_paint.set_color(Paint::from_rgba8(0xc8, 0xc4, 0xbe, 255));
+        tile_paint.set_color(paint_of(kchess_ui::theme::chess::pocket_tile()));
         for color in Color::ALL {
             let top = (color == Color::White) == self.flipped;
             let bar_top = if top { 0 } else { BAR + 8 * self.square };
@@ -298,7 +295,7 @@ impl Painter {
             .flatten()
             .filter_map(|name| name.parse::<Square>().ok());
         let mut highlight = resvg::tiny_skia::Paint::default();
-        highlight.set_color(Paint::from_rgba8(155, 199, 0, 105));
+        highlight.set_color(paint_of(kchess_ui::theme::chess::last_move()));
         for square in squares {
             let (x, y) = self.at(square);
             if let Some(rect) =
@@ -352,7 +349,12 @@ fn positions(options: &ImageOptions, up_to: usize) -> Result<Vec<Shown>, String>
     Ok(list)
 }
 
-fn rgba(frame: Pixmap) -> Result<RgbaImage, String> {
+fn paint_of(color: gpui_kit::Hsla) -> Paint {
+    let color = color.to_rgb();
+    Paint::from_rgba(color.r, color.g, color.b, color.a).unwrap_or(Paint::BLACK)
+}
+
+fn rgba_image(frame: Pixmap) -> Result<RgbaImage, String> {
     let (width, height) = (frame.width(), frame.height());
     // The frames are opaque, so their premultiplied pixels are the plain ones.
     RgbaImage::from_raw(width, height, frame.take())
@@ -451,7 +453,7 @@ pub fn position_image(options: &ImageOptions, ply: usize) -> Result<RgbaImage, S
     let shown = positions(options, ply)?
         .pop()
         .ok_or("That game cannot be replayed")?;
-    rgba(paint.draw(&shown))
+    rgba_image(paint.draw(&shown))
 }
 
 /// A PNG of the position after `ply` moves.
@@ -502,7 +504,7 @@ pub(crate) fn game_gif(
                 delay
             };
             let frame = Frame::from_parts(
-                rgba(paint.draw(shown))?,
+                rgba_image(paint.draw(shown))?,
                 0,
                 0,
                 Delay::from_numer_denom_ms(hundredths * 10, 1),

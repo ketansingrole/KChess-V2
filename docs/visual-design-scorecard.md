@@ -48,6 +48,9 @@ Largest gain first in each row.
   heading 20, display 28) replaces 430 sizes written out across 134 files. Teams' heading (18 px)
   and Tournaments' (20 px) are one heading; Home's rating (26 px), Practice's score (32 px) and
   Puzzle Rush's (28 px) are one display figure. The `raw_text_size` lint keeps it so.
+- Done: a title, heading or figure takes its role (`text_title()`, `text_heading()`,
+  `text_display()`…) with one weight, where 36 of them chose medium or semibold page by page; the
+  `raw_text_role` lint keeps it so.
 
 ### Visual hierarchy (9.5)
 
@@ -88,6 +91,8 @@ Largest gain first in each row.
 - Done: one icon scale (`theme::icon_size`: 12, 14, 16, 18 for navigation, 20, 24, 28, 48) in
   place of sizes written out; 13 and 22 px icons are 14 and 24. The `raw_icon_size` lint keeps it
   so.
+- Done: KChess's own 17 icons are filled outlines, as Fluent's are, where they were strokes;
+  `cargo xtask icons --check` refuses a stroked one.
 
 ### Color and theming (9.5)
 
@@ -95,6 +100,12 @@ Largest gain first in each row.
   discs, the explorer's result bar, the light square, good and interesting moves, the hint) are
   named once in `theme::chess`; the player line's discs and its avatar's had two whites and two
   blacks, and have one of each.
+- Done: every colour is a role or a named chess colour, and the `raw_color` lint refuses one written
+  out; tints take one of seven steps and fades one of two (`raw_opacity`); the tournament timeline's
+  categories take the categorical palette's dark colours in dark mode; a board badge's mark is
+  white or black, whichever reads on it; the explorer's draw share is dark on grey (6.4:1, was
+  2.7:1). Floating panels cast one of two shadows, GPUI Kit's own, and a border instead in High
+  contrast (`ad_hoc_shadow`, ADR 0085).
 
 ### Board and game visuals (9.5)
 
@@ -119,3 +130,4 @@ Largest gain first in each row.
 | #971: one icon scale and the `raw_icon_size` lint, chess colors named once, labels in full | Iconography, Color and theming, Board and game visuals, Fit at every window size |
 | Section titles at the title size; what stays as it is, and why | Typography, Visual hierarchy, Layout and use of space, Component consistency, Motion and feedback |
 | #967: one spacing scale and the `literal_spacing` lint | Spacing and alignment |
+| Visual design (`wt/visual2`): colour roles, tint and fade steps, two elevation levels, heading roles, outlined icons | Typography, Iconography, Color and theming |
