@@ -149,7 +149,15 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             let player: String = value_arg(args, 2, "player")?;
             let player = kchess_domain::color::from_name(&player).ok_or("Invalid player.")?;
             let goal: endgames::EndgameGoal = value_arg(args, 3, "goal")?;
-            to_value(endgames::evaluate(&fen, &moves, player, goal)?)
+            let status = endgames::evaluate(&fen, &moves, player, goal)?;
+            let title = status.title.english();
+            let detail = status.detail.as_ref().map(kchess_domain::said::Said::english);
+            let mut value = to_value(status)?;
+            value["title"] = json!(title);
+            if let Some(detail) = detail {
+                value["detail"] = json!(detail);
+            }
+            Ok(value)
         })(),
         "sanFrom" => (|| {
             let fen: String = value_arg(args, 0, "fen")?;

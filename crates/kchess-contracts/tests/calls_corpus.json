@@ -4759,67 +4759,99 @@
     "answer": [
       {
         "key": "best",
-        "label": "Top rated"
+        "label": {
+          "id": "core-tv-best"
+        }
       },
       {
         "key": "bullet",
-        "label": "Bullet"
+        "label": {
+          "id": "core-tv-bullet"
+        }
       },
       {
         "key": "blitz",
-        "label": "Blitz"
+        "label": {
+          "id": "core-tv-blitz"
+        }
       },
       {
         "key": "rapid",
-        "label": "Rapid"
+        "label": {
+          "id": "core-tv-rapid"
+        }
       },
       {
         "key": "classical",
-        "label": "Classical"
+        "label": {
+          "id": "core-tv-classical"
+        }
       },
       {
         "key": "ultraBullet",
-        "label": "UltraBullet"
+        "label": {
+          "id": "core-tv-ultra-bullet"
+        }
       },
       {
         "key": "chess960",
-        "label": "Chess960"
+        "label": {
+          "id": "core-tv-chess960"
+        }
       },
       {
         "key": "kingOfTheHill",
-        "label": "King of the Hill"
+        "label": {
+          "id": "core-tv-king-of-the-hill"
+        }
       },
       {
         "key": "threeCheck",
-        "label": "Three-check"
+        "label": {
+          "id": "core-tv-three-check"
+        }
       },
       {
         "key": "antichess",
-        "label": "Antichess"
+        "label": {
+          "id": "core-tv-antichess"
+        }
       },
       {
         "key": "atomic",
-        "label": "Atomic"
+        "label": {
+          "id": "core-tv-atomic"
+        }
       },
       {
         "key": "horde",
-        "label": "Horde"
+        "label": {
+          "id": "core-tv-horde"
+        }
       },
       {
         "key": "racingKings",
-        "label": "Racing Kings"
+        "label": {
+          "id": "core-tv-racing-kings"
+        }
       },
       {
         "key": "crazyhouse",
-        "label": "Crazyhouse"
+        "label": {
+          "id": "core-tv-crazyhouse"
+        }
       },
       {
         "key": "bot",
-        "label": "Bots"
+        "label": {
+          "id": "core-tv-bot"
+        }
       },
       {
         "key": "computer",
-        "label": "Computer"
+        "label": {
+          "id": "core-tv-computer"
+        }
       }
     ]
   },

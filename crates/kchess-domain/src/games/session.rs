@@ -837,7 +837,7 @@ mod tests {
             Some(json!({
                 "setup": { "variant": "standard", "fen": START }, "moves": [], "clock": null,
                 "times": { "white": 0, "black": 0 },
-                "result": { "reason": { "id": "said-data", "args": { "text": "Agreed" } } },
+                "result": { "reason": "Agreed" },
             }))
         );
         assert_eq!(

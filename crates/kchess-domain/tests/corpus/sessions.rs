@@ -624,9 +624,17 @@ fn computer_view(inputs: &[Value], reads: &mut Reads) -> Result<Done, String> {
     {
         "over" => json!(game.over()),
         "winner" => json!(game.winner().map(color::name)),
-        "result" => to_value(&game.result()),
+        "result" => {
+            let verdict = game.result();
+            let mut value = to_value(&verdict);
+            if let Some(verdict) = &verdict {
+                value["title"] = json!(verdict.title.english());
+                value["detail"] = json!(verdict.detail.english());
+            }
+            value
+        }
         "running" => json!(game.running()),
-        "draw" => json!(game.draw()),
+        "draw" => json!(game.draw().map(kchess_domain::said::Said::english)),
         "remaining" => {
             let color = side(
                 query

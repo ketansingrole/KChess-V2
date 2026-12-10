@@ -11463,9 +11463,13 @@
           }
         },
         "studyError": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Said"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -18584,7 +18588,7 @@
           "type": "string"
         },
         "label": {
-          "type": "string"
+          "$ref": "#/$defs/Said"
         },
         "game_id": {
           "type": [
