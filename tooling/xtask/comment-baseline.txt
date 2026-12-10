@@ -246,7 +246,6 @@ crates/kchess-core-lichess/src/lichess/online/ongoing.rs 19
 crates/kchess-core-lichess/src/lichess/online/requests.rs 13
 crates/kchess-core-lichess/src/lichess/online/session.rs 59
 crates/kchess-core-lichess/src/lichess/online/session/arenas.rs 15
-crates/kchess-core-lichess/src/lichess/online/session/sessions.rs 85
 crates/kchess-core-lichess/src/lichess/online/session/start.rs 62
 crates/kchess-core-lichess/src/lichess/online/session/watchers.rs 8
 crates/kchess-core-lichess/src/lichess/play.rs 15
@@ -453,7 +452,6 @@ crates/kchess-domain/src/misc/constants.rs 35
 crates/kchess-domain/src/misc/patterns.rs 33
 crates/kchess-domain/src/misc/unicode_tables.rs 2
 crates/kchess-domain/src/named.rs 23
-crates/kchess-domain/src/online_game.rs 88
 crates/kchess-domain/src/online_game/connection.rs 12
 crates/kchess-domain/src/online_game/events.rs 58
 crates/kchess-domain/src/online_game/model.rs 67
@@ -461,7 +459,6 @@ crates/kchess-domain/src/online_game/server.rs 26
 crates/kchess-domain/src/pasted.rs 17
 crates/kchess-domain/src/perf.rs 11
 crates/kchess-domain/src/pgn.rs 94
-crates/kchess-domain/src/position.rs 85
 crates/kchess-domain/src/puzzle.rs 49
 crates/kchess-domain/src/records.rs 9
 crates/kchess-domain/src/records/accounts.rs 4
@@ -621,7 +618,6 @@ crates/kchess-page-online/src/tests.rs 24
 crates/kchess-page-players/src/cards.rs 33
 crates/kchess-page-players/src/chesscom.rs 13
 crates/kchess-page-players/src/fide.rs 20
-crates/kchess-page-players/src/lib.rs 87
 crates/kchess-page-players/src/message.rs 6
 crates/kchess-page-players/src/notes.rs 7
 crates/kchess-page-players/src/rating_speeds.rs 34
@@ -843,7 +839,6 @@ crates/kchess-ui-board/src/live_game.rs 42
 crates/kchess-ui-board/src/notation.rs 12
 crates/kchess-ui-board/src/position_engine.rs 43
 crates/kchess-ui-board/src/puzzle_board.rs 63
-crates/kchess-ui-board/src/testing.rs 86
 crates/kchess-ui-board/src/testing/analysis_board.rs 19
 crates/kchess-ui-board/src/widgets/mod.rs 6
 crates/kchess-ui-board/src/widgets/moves.rs 51
@@ -896,7 +891,6 @@ crates/kchess-ui/src/widgets/pills.rs 39
 crates/kchess-ui/src/widgets/scroll.rs 30
 crates/kchess-ui/src/widgets/status.rs 45
 crates/kchess-ui/src/widgets/tests.rs 1
-crates/kchess-updater/src/download.rs 86
 crates/kchess-updater/src/install.rs 73
 crates/kchess-updater/src/lib.rs 47
 crates/kchess-updater/src/log.rs 15
