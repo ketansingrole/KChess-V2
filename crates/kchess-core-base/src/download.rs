@@ -225,10 +225,7 @@ impl Drop for Body<'_> {
 }
 
 /// How long `send_retrying` waits before each further attempt (three attempts in all).
-#[cfg(not(test))]
 const SEND_WAITS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(3)];
-#[cfg(test)]
-const SEND_WAITS: [Duration; 2] = [Duration::from_millis(1); 2];
 
 /// The longest `Retry-After` a 429 may ask for and still be waited out.
 const MAX_RETRY_AFTER: Duration = Duration::from_secs(10);
@@ -291,14 +288,11 @@ fn retry_after(headers: &HeaderMap) -> Option<Duration> {
 }
 
 /// How often one download may resume, and how long it waits before each attempt.
-#[cfg(not(test))]
 const RESUME_WAITS: [Duration; 3] = [
     Duration::from_secs(1),
     Duration::from_secs(3),
     Duration::from_secs(8),
 ];
-#[cfg(test)]
-const RESUME_WAITS: [Duration; 3] = [Duration::from_millis(1); 3];
 
 /// A download body read chunk by chunk, resumed after a dropped connection.
 pub(crate) struct Resumable {
@@ -436,6 +430,7 @@ mod tests {
         Drop,
         /// Answers as asked: the whole file, or the requested range.
         Whole,
+        Unavailable,
     }
 
     struct Fixture {
@@ -477,6 +472,9 @@ mod tests {
                     ""
                 };
                 let answer = match (start, serve) {
+                    (_, Serve::Unavailable) => {
+                        b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+                    }
                     (Some(from), Serve::Whole | Serve::Drop) => {
                         let rest = &body[from..];
                         let sent = if serve == Serve::Drop {
@@ -520,9 +518,12 @@ mod tests {
         (0..200_000u32).map(|n| (n % 251) as u8).collect()
     }
 
+    fn client() -> crate::net::Http {
+        crate::net::Http::direct(kchess_host::http::client().no_proxy().build().unwrap())
+    }
+
     async fn read_all(fixture: &Fixture) -> (reqwest::Result<Vec<u8>>, usize) {
-        let client =
-            crate::net::Http::direct(kchess_host::http::client().no_proxy().build().unwrap());
+        let client = client();
         let response = client.get(&fixture.url).send().await.unwrap();
         let mut body = Resumable::new(&client, response, None);
         let mut bytes = Vec::new();
@@ -535,15 +536,37 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_dropped_download_resumes_from_the_byte_it_reached() {
         let fixture = fixture(file(), vec![Serve::Drop, Serve::Whole], true).await;
+        let started = Instant::now();
         let (bytes, resumed) = read_all(&fixture).await;
         assert_eq!(bytes.unwrap(), file());
         assert_eq!(resumed, 1);
+        assert!(
+            started.elapsed() >= RESUME_WAITS[0],
+            "waited before resuming"
+        );
         let requests = fixture.requests.lock().unwrap();
         assert_eq!(requests.len(), 2);
         assert!(requests[1].contains(&format!("range: bytes={}-", file().len() / 2)));
         assert!(requests[1].contains("if-range: \"v1\""));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_unavailable_server_is_asked_again_after_a_wait() {
+        let fixture = fixture(file(), vec![Serve::Unavailable, Serve::Whole], false).await;
+        let client = client();
+        let started = Instant::now();
+        let mut attempts = 0;
+        let response = send_retrying(|| client.get(&fixture.url), None, &mut attempts)
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(attempts, 2);
+        assert!(
+            started.elapsed() >= SEND_WAITS[0],
+            "waited before asking again"
+        );
     }
 }
