@@ -692,9 +692,11 @@ impl PlayersPage {
         let epoch = self.profile_loading.current();
         let core = cx.global::<AppCore>().clone();
         self.load_account_extras(username, cx);
-        let presence = core.lookup(calls::Presence {
-            usernames: PresenceUsers(vec![username.to_string()]),
-        });
+        let presence = core.lookup(calls::build(|| {
+            Ok(calls::Presence {
+                usernames: PresenceUsers::new(vec![username.to_string()])?,
+            })
+        }));
         let key = username.to_lowercase();
         let task = cx.spawn(async move |this, cx| {
             let answer = presence.await;

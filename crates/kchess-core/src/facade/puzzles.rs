@@ -31,7 +31,7 @@ impl PuzzlesApi for Core {
     }
 
     async fn puzzle_by_id(&self, id: PuzzleId) -> Result<Puzzle> {
-        lichess::puzzle_by_id(self.services.lichess(), &id.0).await
+        lichess::puzzle_by_id(self.services.lichess(), id.as_str()).await
     }
 
     async fn puzzle_dashboard(
@@ -56,11 +56,11 @@ impl PuzzlesApi for Core {
         days: Days,
         theme: PuzzleAngle,
     ) -> Result<Reply<PuzzleReplay>> {
-        lichess::puzzle_replay(self.services.lichess(), &account.0, days.0, &theme.0).await
+        lichess::puzzle_replay(self.services.lichess(), &account.0, days.0, theme.as_str()).await
     }
 
     async fn puzzle_race(&self, id: RacerId) -> Result<PuzzleRace> {
-        lichess::puzzle_race(self.services.lichess(), &id.0).await
+        lichess::puzzle_race(self.services.lichess(), id.as_str()).await
     }
 
     async fn storm_dashboard(&self, username: Username, days: Days) -> Result<StormDashboard> {

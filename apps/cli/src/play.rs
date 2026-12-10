@@ -360,11 +360,13 @@ impl Session<'_> {
                     return;
                 }
             };
-            let search = self.core.request(calls::BestMove {
-                moves: Moves(request.moves.clone()),
-                level: request.level,
-                options: Some((&request.options).into()),
-            });
+            let search = self.core.request(calls::build(|| {
+                Ok(calls::BestMove {
+                    moves: Moves::new(request.moves.clone())?,
+                    level: request.level,
+                    options: Some((&request.options).into()),
+                })
+            }));
             let reply = search.await;
             let host = self.host();
             let Game::Computer(game) = &mut self.game else {

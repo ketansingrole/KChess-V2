@@ -148,12 +148,12 @@ fn script_core(script: &Script, kept: &Kept) {
         .on::<calls::Profiles>(|call| {
             Ok(call
                 .usernames
-                .0
+                .into_vec()
                 .iter()
                 .map(|name| profile(name, 1900, 600))
                 .collect())
         })
-        .on::<calls::Presence>(|call| Ok(report(&call.usernames.0, &[], &[DANA])))
+        .on::<calls::Presence>(|call| Ok(report(call.usernames.as_slice(), &[], &[DANA])))
         .answer::<calls::GameLibraryOverview>(GameLibraryOverview {
             by_account: BTreeMap::new(),
             versus: won_once(),
@@ -175,7 +175,7 @@ fn script_core(script: &Script, kept: &Kept) {
             Ok(follows.data())
         })
         .on::<calls::AddFriends>(move |call| {
-            for name in &call.usernames.0 {
+            for name in call.usernames.as_slice() {
                 imports.add(name);
             }
             Ok(imports.data())

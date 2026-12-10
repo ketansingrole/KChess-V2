@@ -102,7 +102,9 @@ async fn gamedb_scale() {
     let imported = games
         .import(
             file.clone(),
-            kchess_contracts::check::PgnFilePath(file.clone()).packing(),
+            kchess_contracts::check::PgnFilePath::new(file.clone())
+                .unwrap()
+                .packing(),
             None,
             Some("Scale".into()),
             DatabaseSource::Imported,

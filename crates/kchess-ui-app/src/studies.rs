@@ -181,12 +181,19 @@ impl Saving {
         reply: Option<oneshot::Sender<Result<StudyCommandResult, CoreError>>>,
     ) {
         let based_on = saved_chapter(&command).and_then(|key| self.bases.get(&key).cloned());
-        let call = calls::StudyCommand {
-            command: command.clone(),
-            incremental: Some(true),
-            based_on: based_on.map(kchess_contracts::check::ChapterPgn),
+        let call = based_on
+            .map(kchess_contracts::check::ChapterPgn::new)
+            .transpose()
+            .map(|based_on| calls::StudyCommand {
+                command: command.clone(),
+                incremental: Some(true),
+                based_on,
+            });
+        let result = match call {
+            Ok(call) => (self.send)(call).await,
+            Err(refused) => Err(refused),
         };
-        let result = (self.send)(call).await.inspect_err(|cause| {
+        let result = result.inspect_err(|cause| {
             let op = command.op();
             crate::log::write(
                 Level::Warn,

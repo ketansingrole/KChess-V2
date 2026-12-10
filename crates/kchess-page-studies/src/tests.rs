@@ -523,7 +523,12 @@ fn lichess_takes_uploads(page: &Studies, remote: &str) -> Sent {
     let remote = remote.to_string();
     page.script
         .on::<calls::ExportToLichessStudy>(move |call| {
-            lock(&exported).push((call.account.0, call.study_id.0, call.name.0, call.pgn.0));
+            lock(&exported).push((
+                call.account.0,
+                call.study_id.into_string(),
+                call.name.into_string(),
+                call.pgn.0,
+            ));
             Ok(Reply::Done(StudyExport { id: remote.clone() }))
         })
         .answer::<calls::LichessStudyChapters>(Reply::Done(LichessStudyDownload {

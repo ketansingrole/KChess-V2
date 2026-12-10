@@ -120,13 +120,13 @@ impl YourGamesCheck {
                 steps: sent,
                 color: Side(color),
             })),
-            Whose::Player { database, .. } => {
-                Box::pin(core.lookup(calls::GameDbRepertoirePlayer {
+            Whose::Player { database, .. } => Box::pin(core.lookup(calls::build(|| {
+                Ok(calls::GameDbRepertoirePlayer {
                     steps: sent,
                     color: Side(color),
-                    database: DatabaseId(database.clone()),
-                }))
-            }
+                    database: DatabaseId::new(database.clone())?,
+                })
+            }))),
         };
         let mut this = YourGamesCheck {
             list_scroll: widgets::NestedScroll::new(),

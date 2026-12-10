@@ -239,9 +239,13 @@ impl HistoryPage {
             let summaries = if ids.is_empty() {
                 None
             } else {
-                core.lookup(calls::ReviewSummaries { ids: GameIds(ids) })
-                    .await
-                    .warn_on_err()
+                core.lookup(calls::build(|| {
+                    Ok(calls::ReviewSummaries {
+                        ids: GameIds::new(ids)?,
+                    })
+                }))
+                .await
+                .warn_on_err()
             };
             this.update(cx, |this, cx| {
                 let tab = &mut this.lichess;
@@ -333,10 +337,12 @@ impl HistoryPage {
         let read = if game.pgn.is_some() {
             None
         } else {
-            Some(cx.global::<AppCore>().lookup(calls::GamePgn {
-                account: GameAccount(game.account.clone()),
-                id: GameId(game.id.clone()),
-            }))
+            Some(cx.global::<AppCore>().lookup(calls::build(|| {
+                Ok(calls::GamePgn {
+                    account: GameAccount::new(game.account.clone())?,
+                    id: GameId(game.id.clone()),
+                })
+            })))
         };
         let task = cx.spawn_in(window, async move |this, cx| {
             let pgn = match read {

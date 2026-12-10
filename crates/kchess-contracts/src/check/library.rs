@@ -88,9 +88,9 @@ impl TryFrom<Value> for ArchivedGame {
 }
 
 /// A repertoire's key (`studyId:color`): 1 to 200 characters.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct RepertoireKey(pub String);
+pub struct RepertoireKey(String);
 
 impl TryFrom<Value> for RepertoireKey {
     type Error = Refusal;
@@ -104,9 +104,9 @@ impl TryFrom<Value> for RepertoireKey {
 }
 
 /// A repertoire line: its UCI moves, as the spaced-repetition schedule names lines.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct RepertoireLine(pub String);
+pub struct RepertoireLine(String);
 
 impl TryFrom<Value> for RepertoireLine {
     type Error = Refusal;
@@ -181,9 +181,9 @@ fn study_pgn(pgn: &str, path: &str) -> Result<(), Refusal> {
 }
 
 /// A study's or a chapter's name to give: 1 to 120 characters, trimmed, as a chapter keeps it.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct StudyName(pub String);
+pub struct StudyName(String);
 
 impl TryFrom<Value> for StudyName {
     type Error = Refusal;
@@ -200,9 +200,9 @@ impl TryFrom<Value> for StudyName {
 /// A study chapter's PGN, as large as a chapter may be (`MAX_DOCUMENT`): what a save is based
 /// on. It was a game's `PgnText`, capped at 500,000 characters, so every save of a larger chapter
 /// was refused, and the editor tried it again for ever.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct ChapterPgn(pub String);
+pub struct ChapterPgn(String);
 
 impl TryFrom<Value> for ChapterPgn {
     type Error = Refusal;
@@ -516,3 +516,5 @@ parsed!(
     StudyCommand
 );
 shaped!(crate::types::ViewPreference);
+
+text!(RepertoireKey, RepertoireLine, StudyName, ChapterPgn);

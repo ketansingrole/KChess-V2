@@ -41,7 +41,7 @@ impl SocialApi for Core {
         let sent = self
             .services
             .lichess()
-            .send_message(&account.0, &username.0, &text.0)
+            .send_message(&account.0, &username.0, text.as_str())
             .await?;
         Ok(sent.map(|()| MessageSent { sent: true }))
     }
@@ -72,7 +72,7 @@ impl SocialApi for Core {
     }
 
     async fn profiles(&self, usernames: FriendList) -> Result<Vec<LichessUser>> {
-        self.services.lichess().profiles(&usernames.0).await
+        self.services.lichess().profiles(usernames.as_slice()).await
     }
 
     async fn leaderboard(&self, perf: PerfType) -> Result<Vec<LeaderboardEntry>> {
@@ -84,7 +84,10 @@ impl SocialApi for Core {
     }
 
     async fn search_fide_players(&self, query: FideQuery) -> Result<Vec<FidePlayer>> {
-        self.services.lichess().search_fide_players(&query.0).await
+        self.services
+            .lichess()
+            .search_fide_players(query.as_str())
+            .await
     }
 
     async fn fide_player(&self, id: FideId) -> Result<FidePlayer> {
@@ -156,7 +159,7 @@ impl SocialApi for Core {
         let done = self
             .services
             .lichess()
-            .add_player_note(&account.0, &username.0, &text.0)
+            .add_player_note(&account.0, &username.0, text.as_str())
             .await?;
         Ok(done.map(|()| true))
     }

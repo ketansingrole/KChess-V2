@@ -234,9 +234,11 @@ impl WatchPage {
         // Every chunk of one read is the same turn.
         let turn = self.presence_polls.start();
         for chunk in names.chunks(50) {
-            let presence = core.lookup(calls::Presence {
-                usernames: PresenceUsers(chunk.to_vec()),
-            });
+            let presence = core.lookup(calls::build(|| {
+                Ok(calls::Presence {
+                    usernames: PresenceUsers::new(chunk.to_vec())?,
+                })
+            }));
             let task = cx.spawn(async move |this, cx| {
                 let answer = presence.await;
                 this.update(cx, |this, cx| {

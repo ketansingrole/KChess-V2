@@ -86,13 +86,13 @@ impl GamesApi for Core {
 
     async fn game_rating_history(&self, account: GameAccount) -> Result<Vec<RatingSeries>> {
         self.database
-            .read_async(move |ctx| games::rating_history(ctx.db, &account.0))
+            .read_async(move |ctx| games::rating_history(ctx.db, account.as_str()))
             .await
     }
 
     async fn game_pgn(&self, account: GameAccount, id: GameId) -> Result<Option<String>> {
         self.database
-            .read_async(move |ctx| games::game_pgn(ctx.db, &account.0, &id.0))
+            .read_async(move |ctx| games::game_pgn(ctx.db, account.as_str(), &id.0))
             .await
     }
 
@@ -163,7 +163,7 @@ impl GamesApi for Core {
     }
 
     async fn add_friends(&self, usernames: FriendList) -> Result<AppData> {
-        let names = usernames.0;
+        let names = usernames.into_vec();
         let list = names.clone();
         let data = self
             .database

@@ -106,7 +106,7 @@ fn chesscom_players_are_added_and_removed(cx: &mut gpui_kit::TestAppContext) {
             .on::<calls::AddChesscomAccount>(move |call| {
                 let mut players = add.lock().unwrap();
                 players.push(ChesscomAccount {
-                    username: call.username.0,
+                    username: call.username.into_string(),
                     added_at: 0,
                     last_synced_at: Some(0),
                 });
@@ -114,7 +114,7 @@ fn chesscom_players_are_added_and_removed(cx: &mut gpui_kit::TestAppContext) {
             })
             .on::<calls::RemoveChesscomAccount>(move |call| {
                 let mut players = remove.lock().unwrap();
-                players.retain(|player| player.username != call.username.0);
+                players.retain(|player| player.username != call.username.as_str());
                 Ok(players.clone())
             });
     });

@@ -266,12 +266,12 @@ impl Search {
         configured: &str,
         options: Value,
     ) -> BoxFuture<'static, Result<Found>> {
-        let checked = check::<Moves>(moves).and_then(|Moves(moves)| {
+        let checked = check::<Moves>(moves).and_then(|moves| {
             let options = match options {
                 Value::Null => BestMoveOptions::default(),
                 options => check::<BestMoveOptions>(options)?,
             };
-            Ok((moves, options))
+            Ok((moves.into_vec(), options))
         });
         let (moves, options) = match checked {
             Ok(checked) => checked,

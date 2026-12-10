@@ -297,9 +297,11 @@ impl NameMatches {
         let query = typed.trim().to_string();
         let asked = query.chars().count() >= 3;
         self.run(asked, matches, cx, async move |core| {
-            let found = core.lookup(calls::SearchFidePlayers {
-                query: FideQuery(query),
-            });
+            let found = core.lookup(calls::build(|| {
+                Ok(calls::SearchFidePlayers {
+                    query: FideQuery::new(query)?,
+                })
+            }));
             Some(
                 found
                     .await

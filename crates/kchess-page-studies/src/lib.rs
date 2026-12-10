@@ -899,12 +899,14 @@ async fn push_to_lichess(
     } else {
         let name: String = study.name.chars().take(100).collect();
         let exported = core
-            .request(calls::ExportToLichessStudy {
-                account: Username(account.to_string()),
-                study_id: StudyId::default(),
-                name: ChapterName(name),
-                pgn: PgnText(pgn),
-            })
+            .request(calls::build(|| {
+                Ok(calls::ExportToLichessStudy {
+                    account: Username(account.to_string()),
+                    study_id: StudyId::default(),
+                    name: ChapterName::new(name)?,
+                    pgn: PgnText(pgn),
+                })
+            }))
             .await
             .map_err(|cause| cause.message)?;
         (exported.done().ok_or_else(reconnect)?.id, None)

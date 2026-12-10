@@ -522,11 +522,13 @@ impl Repertoire {
         }
         self.schedule = schedule;
         let turn = self.misses_read.start();
-        let saved = cx.global::<AppCore>().request(calls::ReviewRepertoireLine {
-            key: RepertoireKey(key),
-            line: RepertoireLine(line),
-            correct,
-        });
+        let saved = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::ReviewRepertoireLine {
+                key: RepertoireKey::new(key)?,
+                line: RepertoireLine::new(line)?,
+                correct,
+            })
+        }));
         cx.spawn(async move |this, cx| match saved.await {
             Ok(schedule) => {
                 this.update(cx, |this, cx| {

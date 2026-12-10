@@ -329,11 +329,13 @@ pub async fn run(core: &CoreClient, events: &mut ClientEvents, db: Db) -> Result
     match db {
         Db::List => print_json(&core.request(calls::GameDbStatus {}).await?),
         Db::Import { path, into, name } => {
-            let import = core.request(calls::GameDbImport {
-                path: PgnFilePath(path),
-                into: into.map(DatabaseId),
-                name: name.map(DatabaseName),
-            });
+            let import = core.request(calls::build(|| {
+                Ok(calls::GameDbImport {
+                    path: PgnFilePath::new(path)?,
+                    into: into.map(DatabaseId::new).transpose()?,
+                    name: name.map(DatabaseName::new).transpose()?,
+                })
+            }));
             print_json(&follow(core, events, import).await?);
         }
         Db::Broadcasts { months } => {
@@ -363,26 +365,32 @@ pub async fn run(core: &CoreClient, events: &mut ClientEvents, db: Db) -> Result
         Db::Game { database, game } => {
             core.request(calls::ResumeOnline {}).await?;
             let pgn = core
-                .request(calls::GameDbGame {
-                    database: DatabaseId(database),
-                    game: GameDbGameId(game),
-                })
+                .request(calls::build(|| {
+                    Ok(calls::GameDbGame {
+                        database: DatabaseId::new(database)?,
+                        game: GameDbGameId(game),
+                    })
+                }))
                 .await?;
             print(pgn.trim_end());
         }
         Db::Rename { database, name } => print_json(
             &core
-                .request(calls::GameDbRename {
-                    database: DatabaseId(database),
-                    name: DatabaseName(name),
-                })
+                .request(calls::build(|| {
+                    Ok(calls::GameDbRename {
+                        database: DatabaseId::new(database)?,
+                        name: DatabaseName::new(name)?,
+                    })
+                }))
                 .await?,
         ),
         Db::Delete { database } => print_json(
             &core
-                .request(calls::GameDbDelete {
-                    database: DatabaseId(database),
-                })
+                .request(calls::build(|| {
+                    Ok(calls::GameDbDelete {
+                        database: DatabaseId::new(database)?,
+                    })
+                }))
                 .await?,
         ),
     }

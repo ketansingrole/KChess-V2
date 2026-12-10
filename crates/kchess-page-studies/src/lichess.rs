@@ -535,12 +535,14 @@ impl StudiesPage {
         self.lichess.busy = true;
         self.lichess.message.clear();
         cx.notify();
-        let sent = cx.global::<AppCore>().request(calls::ExportToLichessStudy {
-            account: Username(account.clone()),
-            study_id: StudyId(target.clone()),
-            name: ChapterName(chapter_name.clone()),
-            pgn: PgnText(pgn),
-        });
+        let sent = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::ExportToLichessStudy {
+                account: Username(account.clone()),
+                study_id: StudyId::new(target.clone())?,
+                name: ChapterName::new(chapter_name.clone())?,
+                pgn: PgnText(pgn),
+            })
+        }));
         cx.spawn_in(window, async move |this, cx| {
             let result = sent.await;
             this.update_in(cx, |this, window, cx| {

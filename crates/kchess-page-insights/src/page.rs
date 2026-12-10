@@ -194,10 +194,12 @@ impl InsightsPage {
         let core = cx.global::<AppCore>();
         let call = match self.player_database() {
             Some(database) => core
-                .lookup(calls::GameDbInsights {
-                    database: DatabaseId(database.to_string()),
-                    filters: self.filters(cx),
-                })
+                .lookup(calls::build(|| {
+                    Ok(calls::GameDbInsights {
+                        database: DatabaseId::new(database.to_string())?,
+                        filters: self.filters(cx),
+                    })
+                }))
                 .boxed_local(),
             None => core
                 .lookup(calls::Insights {

@@ -176,11 +176,13 @@ impl NoteDialog {
         }
         let turn = self.saving.start();
         cx.notify();
-        let save = cx.global::<AppCore>().request(calls::AddPlayerNote {
-            account: Username(self.account.clone()),
-            username: Username(self.username.clone()),
-            text: NoteText(text.clone()),
-        });
+        let save = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::AddPlayerNote {
+                account: Username(self.account.clone()),
+                username: Username(self.username.clone()),
+                text: NoteText::new(text.clone())?,
+            })
+        }));
         cx.spawn_in(window, async move |this, cx| {
             let answer = save.await;
             this.update_in(cx, |this, window, cx| {

@@ -537,10 +537,12 @@ async fn linked_pgn(core: &CoreClient, link: &str) -> Result<String, String> {
             .await?)
     } else if let Some((study, chapter)) = study_link(link) {
         let chapter = core
-            .request(calls::LichessStudyChapter {
-                id: LichessId(study),
-                chapter: StudyId(chapter),
-            })
+            .request(calls::build(|| {
+                Ok(calls::LichessStudyChapter {
+                    id: LichessId(study),
+                    chapter: StudyId::new(chapter)?,
+                })
+            }))
             .await?;
         Ok(chapter.pgn)
     } else {

@@ -122,10 +122,12 @@ impl WatchPage {
         let Some(tour) = self.broadcasts.tour.as_ref() else {
             return;
         };
-        let call = cx.global::<AppCore>().lookup(calls::BroadcastPlayerGames {
-            tour_id: LichessId(tour.id.clone()),
-            player: BroadcastPlayerId(player),
-        });
+        let call = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::BroadcastPlayerGames {
+                tour_id: LichessId(tour.id.clone()),
+                player: BroadcastPlayerId::new(player)?,
+            })
+        }));
         self.broadcasts.tabs.reads.load(
             cx,
             "watch",

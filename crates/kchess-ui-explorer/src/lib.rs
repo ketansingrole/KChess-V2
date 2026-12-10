@@ -653,10 +653,12 @@ impl PositionExplorer {
                 let database = self.looked_up.database.clone();
                 match id.parse::<u64>() {
                     Ok(game) => core
-                        .lookup(calls::GameDbGame {
-                            database: DatabaseId(database),
-                            game: GameDbGameId(game),
-                        })
+                        .lookup(calls::build(|| {
+                            Ok(calls::GameDbGame {
+                                database: DatabaseId::new(database)?,
+                                game: GameDbGameId(game),
+                            })
+                        }))
                         .boxed_local(),
                     Err(_) => {
                         futures::future::ready(Err(CoreError::new("That game is not listed.")))

@@ -253,10 +253,12 @@ impl AnalysisPage {
                 return false;
             }
         };
-        let search = cx.global::<AppCore>().request(calls::BestLine {
-            moves: Moves(request.moves.clone()),
-            options: Some((&request.options).into()),
-        });
+        let search = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::BestLine {
+                moves: Moves::new(request.moves.clone())?,
+                options: Some((&request.options).into()),
+            })
+        }));
         computer.search = Some(cx.spawn(async move |this, cx| {
             let reply = search.await;
             this.update(cx, |this, cx| this.computer_answer(&request, reply, cx))

@@ -17,9 +17,9 @@ use crate::types::{
 
 /// The account synced games are kept under: a Lichess username, or a Chess.com player's
 /// `name@chess.com`. Trimmed.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct GameAccount(pub String);
+pub struct GameAccount(String);
 
 impl TryFrom<Value> for GameAccount {
     type Error = Refusal;
@@ -39,9 +39,9 @@ fn game_account(text: &str, path: &str) -> Result<String, Refusal> {
 const CHESSCOM_USERNAME: &str = "Enter a valid Chess.com username.";
 
 /// A Chess.com username, trimmed.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct ChesscomUsername(pub String);
+pub struct ChesscomUsername(String);
 
 impl TryFrom<Value> for ChesscomUsername {
     type Error = Refusal;
@@ -61,9 +61,9 @@ impl TryFrom<Value> for ChesscomUsername {
 }
 
 /// Players to add or look up at once: 1 to 1,000 Lichess usernames, each trimmed.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct FriendList(pub Vec<String>);
+pub struct FriendList(Vec<String>);
 
 impl TryFrom<Value> for FriendList {
     type Error = Refusal;
@@ -89,9 +89,9 @@ impl TryFrom<Value> for FriendList {
 }
 
 /// A private message to send, trimmed: 1 to 8,000 characters.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct MessageText(pub String);
+pub struct MessageText(String);
 
 impl TryFrom<Value> for MessageText {
     type Error = Refusal;
@@ -111,9 +111,9 @@ impl TryFrom<Value> for MessageText {
 }
 
 /// A private note about a player, trimmed: 1 to 2,000 characters.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct NoteText(pub String);
+pub struct NoteText(String);
 
 impl TryFrom<Value> for NoteText {
     type Error = Refusal;
@@ -149,9 +149,9 @@ impl TryFrom<Value> for FideId {
 }
 
 /// A FIDE player's name to search for, trimmed: at most 100 characters.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct FideQuery(pub String);
+pub struct FideQuery(String);
 
 impl TryFrom<Value> for FideQuery {
     type Error = Refusal;
@@ -368,9 +368,9 @@ fn theme_setting(id: &str, msg: &'static str) -> Result<(), Refusal> {
     matches(id, patterns::theme_id, Some(msg), "", "")
 }
 
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct SettingsFilePath(pub String);
+pub struct SettingsFilePath(String);
 
 impl TryFrom<Value> for SettingsFilePath {
     type Error = Refusal;
@@ -612,3 +612,14 @@ parsed!(
 );
 
 shaped!(GamePageQuery);
+
+text!(
+    GameAccount,
+    ChesscomUsername,
+    MessageText,
+    NoteText,
+    FideQuery,
+    SettingsFilePath
+);
+
+list!(FriendList);

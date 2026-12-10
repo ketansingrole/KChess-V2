@@ -188,9 +188,11 @@ impl LichessDialog {
         if month != self.month || self.size.is_none() {
             self.size = None;
             self.sizing = month.clone().map(|month| {
-                let request = cx.global::<AppCore>().request(calls::GameDbLichessSize {
-                    month: LichessMonth(month),
-                });
+                let request = cx.global::<AppCore>().request(calls::build(|| {
+                    Ok(calls::GameDbLichessSize {
+                        month: LichessMonth::new(month)?,
+                    })
+                }));
                 cx.spawn(async move |this, cx| {
                     let size = request.await.warn_on_err().flatten();
                     this.update(cx, |this, cx| {

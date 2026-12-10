@@ -91,7 +91,7 @@ impl StudiesApi for Core {
     }
 
     async fn lichess_study_chapter(&self, id: LichessId, chapter: StudyId) -> Result<ChapterInput> {
-        studies::public_study_chapter(self.services.lichess(), &id.0, &chapter.0).await
+        studies::public_study_chapter(self.services.lichess(), &id.0, chapter.as_str()).await
     }
 
     async fn sync_lichess_study(
@@ -111,8 +111,8 @@ impl StudiesApi for Core {
         let exported = studies::export_to_lichess_study(
             self.services.lichess(),
             &account.0,
-            &study_id.0,
-            &name.0,
+            study_id.as_str(),
+            name.as_str(),
             &pgn.0,
         )
         .await?;
@@ -128,11 +128,17 @@ impl StudiesApi for Core {
     }
 
     async fn opening_description(&self, moves: Moves) -> Result<Option<OpeningDescription>> {
-        self.services.lookups().opening_description(&moves.0).await
+        self.services
+            .lookups()
+            .opening_description(moves.as_slice())
+            .await
     }
 
     async fn opening_popularity(&self, moves: Moves) -> Result<Vec<PopularityMonth>> {
-        self.services.lookups().opening_popularity(&moves.0).await
+        self.services
+            .lookups()
+            .opening_popularity(moves.as_slice())
+            .await
     }
 
     async fn cloud_eval(&self, fen: Position, lines: Bounded<1, 5>) -> Result<Option<CloudEval>> {

@@ -541,10 +541,12 @@ impl Voice {
                         rate,
                         epoch,
                     } => (
-                        core.request(calls::VoiceStart {
-                            grammar: VoiceGrammar(grammar),
-                            sample_rate: SampleRate(rate),
-                        })
+                        core.request(calls::build(|| {
+                            Ok(calls::VoiceStart {
+                                grammar: VoiceGrammar::new(grammar)?,
+                                sample_rate: SampleRate(rate),
+                            })
+                        }))
                         .map(|started| started.map(|()| None))
                         .boxed_local(),
                         Some(epoch),

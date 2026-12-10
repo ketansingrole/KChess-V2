@@ -139,9 +139,9 @@ impl TryFrom<Value> for VoiceAudio {
 }
 
 /// Users whose presence is asked: trimmed Lichess usernames, at most 50.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct PresenceUsers(pub Vec<String>);
+pub struct PresenceUsers(Vec<String>);
 
 impl TryFrom<Value> for PresenceUsers {
     type Error = Refusal;
@@ -163,9 +163,9 @@ impl TryFrom<Value> for PresenceUsers {
 
 /// Players whose games against each other are streamed: 1 to 300 trimmed Lichess usernames, as
 /// Lichess's stream of users' games takes.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct StreamUsers(pub Vec<String>);
+pub struct StreamUsers(Vec<String>);
 
 impl TryFrom<Value> for StreamUsers {
     type Error = Refusal;
@@ -188,7 +188,7 @@ impl TryFrom<Value> for StreamUsers {
 /// One of the TV channels KChess lists, by its key.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct TvChannelKey(pub String);
+pub struct TvChannelKey(String);
 
 impl TryFrom<Value> for TvChannelKey {
     type Error = Refusal;
@@ -204,9 +204,9 @@ impl TryFrom<Value> for TvChannelKey {
 
 /// The phrases speech recognition listens for: 1 to 4,096 of at most 200 characters, as the
 /// `kchess-voice` helper accepts.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct VoiceGrammar(pub Vec<String>);
+pub struct VoiceGrammar(Vec<String>);
 
 impl TryFrom<Value> for VoiceGrammar {
     type Error = Refusal;
@@ -598,3 +598,7 @@ parsed!(
     NewArena,
     NewBulkPairing
 );
+
+text!(TvChannelKey);
+
+list!(PresenceUsers, StreamUsers, VoiceGrammar);

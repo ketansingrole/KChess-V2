@@ -56,7 +56,7 @@ impl SpectateApi for Core {
     }
 
     async fn tv_channel_games(&self, channel: TvChannelKey) -> Result<Vec<LiveGame>> {
-        watch::tv_channel_games(self.services.lichess(), &channel.0).await
+        watch::tv_channel_games(self.services.lichess(), channel.as_str()).await
     }
 
     async fn live_streamers(&self) -> Result<Vec<LiveStreamer>> {
@@ -77,12 +77,15 @@ impl SpectateApi for Core {
             .services
             .spectator()
             .games()
-            .follow_players(usernames.0))
+            .follow_players(usernames.into_vec()))
     }
 
     async fn watch_games(&self, ids: GameIds) -> Result<u64> {
         self.refuse_watch_while_playing()?;
-        self.services.spectator().games().follow_boards(ids.0)
+        self.services
+            .spectator()
+            .games()
+            .follow_boards(ids.into_vec())
     }
 
     async fn add_watched_games(&self, session: WatchSession, ids: GameIds) -> Result<()> {
@@ -90,7 +93,7 @@ impl SpectateApi for Core {
         self.services
             .spectator()
             .games()
-            .add_boards(session.0, ids.0)
+            .add_boards(session.0, ids.into_vec())
             .await
     }
 
@@ -169,7 +172,7 @@ impl SpectateApi for Core {
         tour_id: LichessId,
         player: BroadcastPlayerId,
     ) -> Result<BroadcastPlayerDetail> {
-        watch::broadcast_player_games(self.services.lichess(), &tour_id.0, &player.0).await
+        watch::broadcast_player_games(self.services.lichess(), &tour_id.0, player.as_str()).await
     }
 
     async fn broadcast_teams(&self, tour_id: LichessId) -> Result<Vec<BroadcastTeam>> {

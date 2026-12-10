@@ -134,11 +134,13 @@ impl ComputerPage {
 
     /// The move people of `band` would play here, from the engine's lines.
     fn human_search(&mut self, request: SearchRequest, band: u32, cx: &mut Context<Self>) {
-        let search = cx.global::<AppCore>().request(calls::HumanMove {
-            moves: Moves(request.moves.clone()),
-            rating: Bounded(u64::from(band)),
-            options: Some((&request.options).into()),
-        });
+        let search = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::HumanMove {
+                moves: Moves::new(request.moves.clone())?,
+                rating: Bounded(u64::from(band)),
+                options: Some((&request.options).into()),
+            })
+        }));
         cx.notify();
         self.search = Some(cx.spawn(async move |this, cx| {
             let reply = search.await;
@@ -185,11 +187,13 @@ impl ComputerPage {
 
     /// The engine's search for the computer's move.
     fn engine_search(&mut self, request: SearchRequest, cx: &mut Context<Self>) {
-        let search = cx.global::<AppCore>().request(calls::BestMove {
-            moves: Moves(request.moves.clone()),
-            level: request.level,
-            options: Some((&request.options).into()),
-        });
+        let search = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::BestMove {
+                moves: Moves::new(request.moves.clone())?,
+                level: request.level,
+                options: Some((&request.options).into()),
+            })
+        }));
         cx.notify();
         self.search = Some(cx.spawn(async move |this, cx| {
             let reply = search.await;

@@ -220,11 +220,13 @@ impl MessageMembersDialog {
         let turn = self.sending.start();
         cx.notify();
         let send = cx.global::<AppCore>().request(calls::build(|| {
-            Ok(calls::MessageTeam {
-                account: Username(self.account.clone()),
-                id: TeamId::new(self.team.id.clone())?,
-                text: MessageText(text),
-            })
+            Ok(calls::build(|| {
+                Ok(calls::MessageTeam {
+                    account: Username(self.account.clone()),
+                    id: TeamId::new(self.team.id.clone())?,
+                    text: MessageText::new(text)?,
+                })
+            }))
         }));
         cx.spawn_in(window, async move |this, cx| {
             let answer = send.await;

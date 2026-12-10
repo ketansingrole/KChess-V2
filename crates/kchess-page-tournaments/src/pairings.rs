@@ -239,11 +239,13 @@ impl BulkPairings {
             "Bulk pairing {}",
             kchess_ui::dates::start_field(bulk.pair_at as f64)
         );
-        let request = cx.global::<AppCore>().request(calls::BulkPairingGames {
-            account: Username(self.account.clone()),
-            id: LichessId(bulk.id.clone()),
-            name: DatabaseName(name),
-        });
+        let request = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::BulkPairingGames {
+                account: Username(self.account.clone()),
+                id: LichessId(bulk.id.clone()),
+                name: DatabaseName::new(name)?,
+            })
+        }));
         self.act(
             request,
             |_, saved, window, cx| {

@@ -94,11 +94,13 @@ fn the_timeline() {
             cx.update(|cx| {
                 crate::settings::change(cx, move |s| s.frontend.appearance = appearance)
             });
-            let players = kchess_contracts::check::FriendList(
-                ["thibault", "EricRosen", "DrNykterstein", "penguingim1"]
-                    .map(String::from)
-                    .to_vec(),
-            );
+            let players = kchess_contracts::check::FriendList::new([
+                "thibault",
+                "EricRosen",
+                "DrNykterstein",
+                "penguingim1",
+            ])
+            .expect("Lichess usernames");
             let added = cx.update(|cx| {
                 cx.global::<crate::core::AppCore>()
                     .request(kchess_contracts::calls::AddFriends { usernames: players })
@@ -716,13 +718,14 @@ fn seed_due(cx: &mut HeadlessAppContext) {
         .expect("its id");
     for line in ["e2e4 e7e5 g1f3 b8c6 f1b5", "e2e4 e7e5 g1f3 d7d6"] {
         let answered = cx.update(|cx| {
-            cx.global::<crate::core::AppCore>().request(
-                kchess_contracts::calls::ReviewRepertoireLine {
-                    key: RepertoireKey(format!("{study}:white")),
-                    line: RepertoireLine(line.into()),
-                    correct: false,
-                },
-            )
+            cx.global::<crate::core::AppCore>()
+                .request(kchess_contracts::calls::build(|| {
+                    Ok(kchess_contracts::calls::ReviewRepertoireLine {
+                        key: RepertoireKey::new(format!("{study}:white"))?,
+                        line: RepertoireLine::new(line)?,
+                        correct: false,
+                    })
+                }))
         });
         cx.foreground_executor()
             .block_test(answered)
@@ -1714,11 +1717,13 @@ fn repertoire_check() {
         cx.update(|cx| crate::settings::change(cx, move |s| s.frontend.appearance = appearance));
         let imported = cx.update(|cx| {
             cx.global::<crate::core::AppCore>()
-                .request(calls::GameDbImport {
-                    path: PgnFilePath(path.to_string_lossy().into_owned()),
-                    into: None,
-                    name: Some(DatabaseName("Club".into())),
-                })
+                .request(calls::build(|| {
+                    Ok(calls::GameDbImport {
+                        path: PgnFilePath::new(path.to_string_lossy().into_owned())?,
+                        into: None,
+                        name: Some(DatabaseName::new("Club")?),
+                    })
+                }))
         });
         cx.foreground_executor()
             .block_test(imported)
@@ -2335,11 +2340,13 @@ fn event_table() {
         cx.update(|cx| crate::settings::change(cx, move |s| s.frontend.appearance = appearance));
         let imported = cx.update(|cx| {
             cx.global::<crate::core::AppCore>()
-                .request(calls::GameDbImport {
-                    path: PgnFilePath(path.to_string_lossy().into_owned()),
-                    into: None,
-                    name: Some(DatabaseName("Tata Steel".into())),
-                })
+                .request(calls::build(|| {
+                    Ok(calls::GameDbImport {
+                        path: PgnFilePath::new(path.to_string_lossy().into_owned())?,
+                        into: None,
+                        name: Some(DatabaseName::new("Tata Steel")?),
+                    })
+                }))
         });
         let database = cx
             .foreground_executor()

@@ -28,12 +28,12 @@ impl Repertoire {
         } else {
             "Black"
         };
-        let made = cx
-            .global::<AppCore>()
-            .request(calls::GameDbRepertoireBuild {
+        let made = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::GameDbRepertoireBuild {
                 color: kchess_contracts::check::Side(color),
-                database: kchess_contracts::check::DatabaseId(database),
-            });
+                database: kchess_contracts::check::DatabaseId::new(database)?,
+            })
+        }));
         let library = cx.global::<StudyHandle>().0.clone();
         self.making = true;
         cx.notify();

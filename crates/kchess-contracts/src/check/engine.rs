@@ -7,14 +7,14 @@ use super::*;
 use crate::types::{AnalysisRequest, BestMoveOptions};
 
 /// The id of an engine registered on Lichess: `eei_` and up to 32 letters and digits.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct LichessEngineId(pub String);
+pub struct LichessEngineId(String);
 
 /// An engine's name on Lichess, trimmed: 3 to 200 characters.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct LichessEngineName(pub String);
+pub struct LichessEngineName(String);
 
 impl TryFrom<Value> for LichessEngineId {
     type Error = Refusal;
@@ -168,6 +168,8 @@ impl TryFrom<Value> for AnalysisRequest {
 parsed!(LichessEngineId, LichessEngineName);
 
 shaped!(BestMoveOptions, AnalysisRequest);
+
+text!(LichessEngineId, LichessEngineName);
 
 #[cfg(test)]
 mod tests {

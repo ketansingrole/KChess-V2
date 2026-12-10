@@ -11,9 +11,9 @@ use crate::types::ReviewRequest;
 const HISTORY: &str = "Invalid game position or move history.";
 
 /// Up to one history page of Lichess game ids.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct GameIds(pub Vec<String>);
+pub struct GameIds(Vec<String>);
 
 impl TryFrom<Value> for GameIds {
     type Error = Refusal;
@@ -94,14 +94,14 @@ impl TryFrom<Value> for ReviewRequest {
 /// `reviewGet`'s position and moves: without a variant the position alone is checked first, as
 /// analysis would take it; then they must make a review.
 pub(crate) fn review_get(
-    (Fen(fen), Moves(moves), variant): &(Fen, Moves, Option<Variant>),
+    (Fen(fen), moves, variant): &(Fen, Moves, Option<Variant>),
 ) -> Result<(), Refusal> {
     if variant.is_none() {
         analysis_position(fen, None)?;
     }
     review_request(ReviewRequest {
         fen: fen.clone(),
-        moves: moves.clone(),
+        moves: moves.to_vec(),
         variant: *variant,
         game_id: None,
         account: None,
@@ -113,6 +113,8 @@ parsed!(GameIds);
 
 shaped!(ReviewRequest);
 
+list!(GameIds);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -120,11 +122,11 @@ mod tests {
     #[test]
     fn a_review_of_moves_that_do_not_replay_is_refused() {
         let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-        let asked = (Fen(start.into()), Moves(vec!["e2e5".into()]), None);
+        let asked = (Fen(start.into()), Moves::new(["e2e5"]).unwrap(), None);
         assert_eq!(review_get(&asked), Err(HISTORY.into()));
         let asked = (
             Fen(start.into()),
-            Moves(vec!["e2e4".into()]),
+            Moves::new(["e2e4"]).unwrap(),
             Some(Variant::Chess960),
         );
         assert_eq!(review_get(&asked), Ok(()));

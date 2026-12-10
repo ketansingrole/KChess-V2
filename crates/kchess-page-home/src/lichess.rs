@@ -156,9 +156,11 @@ impl LichessActivity {
                 ..GamePageQuery::default()
             },
         });
-        let fallback = core.lookup(calls::GameRatingHistory {
-            account: GameAccount(account.to_string()),
-        });
+        let fallback = core.lookup(calls::build(|| {
+            Ok(calls::GameRatingHistory {
+                account: GameAccount::new(account.to_string())?,
+            })
+        }));
         if let Source::Chesscom(_) = self.source {
             // No profile to ask for: each speed's games come from the synced games' report.
             let speeds = core.lookup(calls::Insights {

@@ -556,7 +556,7 @@ impl TournamentsApi for Core {
         }
         let saved = self
             .gamedb
-            .add_games(crate::gamedb::edit::Into::New(name.0), pgn)
+            .add_games(crate::gamedb::edit::Into::New(name.into_string()), pgn)
             .await?;
         Ok(Reply::Done(saved))
     }

@@ -102,7 +102,7 @@ impl OnlineApi for Core {
     }
 
     async fn presence(&self, usernames: PresenceUsers) -> Result<PresenceReport> {
-        self.services.online().presence(&usernames.0).await
+        self.services.online().presence(usernames.as_slice()).await
     }
 
     async fn challenges(&self) -> Result<Vec<ChallengeInfo>> {

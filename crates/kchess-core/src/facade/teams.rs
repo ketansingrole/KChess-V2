@@ -111,6 +111,12 @@ impl TeamsApi for Core {
         id: TeamId,
         text: MessageText,
     ) -> Result<Reply<bool>> {
-        teams::message_team(self.services.lichess(), &account.0, id.as_str(), &text.0).await
+        teams::message_team(
+            self.services.lichess(),
+            &account.0,
+            id.as_str(),
+            text.as_str(),
+        )
+        .await
     }
 }

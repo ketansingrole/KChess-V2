@@ -165,9 +165,11 @@ impl Accounts {
         self.busy = true;
         cx.notify();
         let sent = self.reads.edits();
-        let added = cx.global::<AppCore>().request(calls::AddFriends {
-            usernames: FriendList(names),
-        });
+        let added = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::AddFriends {
+                usernames: FriendList::new(names)?,
+            })
+        }));
         cx.spawn_in(window, async move |this, cx| {
             let result = added.await;
             this.update_in(cx, |this, window, cx| {

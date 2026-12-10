@@ -795,15 +795,15 @@ impl OnlineState {
         }
         let opponent = self.model.opponent_id.clone();
         let ids = if opponent.is_empty() {
-            PresenceUsers(vec![me])
+            PresenceUsers::new([me])
         } else {
-            PresenceUsers(vec![me, opponent])
+            PresenceUsers::new([me, opponent])
         };
         let epoch = self.presence_epoch.current();
         self.presence_pending = true;
         let call = cx
             .global::<AppCore>()
-            .request(calls::Presence { usernames: ids });
+            .request(ids.map(|usernames| calls::Presence { usernames }));
         cx.spawn(async move |this, cx| {
             let answer = call.await;
             this.update(cx, |this, cx| {

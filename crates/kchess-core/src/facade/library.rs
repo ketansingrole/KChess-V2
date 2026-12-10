@@ -66,7 +66,7 @@ impl LibraryApi for Core {
         let (incremental, now) = (incremental == Some(true), now_ms() as f64);
         self.database
             .write_async(move |ctx| {
-                let based_on = based_on.as_ref().map(|pgn| pgn.0.as_str());
+                let based_on = based_on.as_ref().map(|pgn| pgn.as_str());
                 library::run_study_command(ctx.db, command, now, incremental, based_on)
             })
             .await
@@ -288,14 +288,16 @@ impl LibraryApi for Core {
     ) -> Result<RepertoireMisses> {
         self.database
             .write_async(move |ctx| {
-                library::record_repertoire_miss(ctx.host, ctx.db, &key.0, &fen.0)
+                library::record_repertoire_miss(ctx.host, ctx.db, key.as_str(), &fen.0)
             })
             .await
     }
 
     async fn clear_repertoire_misses(&self, key: RepertoireKey) -> Result<ClearedMisses> {
         self.database
-            .write_async(move |ctx| library::clear_repertoire_misses(ctx.host, ctx.db, &key.0))
+            .write_async(move |ctx| {
+                library::clear_repertoire_misses(ctx.host, ctx.db, key.as_str())
+            })
             .await
     }
 
@@ -306,7 +308,7 @@ impl LibraryApi for Core {
     ) -> Result<RepertoireMisses> {
         self.database
             .write_async(move |ctx| {
-                library::restore_repertoire_misses(ctx.host, ctx.db, &key.0, &misses.0)
+                library::restore_repertoire_misses(ctx.host, ctx.db, key.as_str(), &misses.0)
             })
             .await
     }
@@ -320,7 +322,14 @@ impl LibraryApi for Core {
         let now = now_ms() as f64;
         self.database
             .write_async(move |ctx| {
-                library::review_repertoire_line(ctx.host, ctx.db, &key.0, &line.0, correct, now)
+                library::review_repertoire_line(
+                    ctx.host,
+                    ctx.db,
+                    key.as_str(),
+                    line.as_str(),
+                    correct,
+                    now,
+                )
             })
             .await
     }

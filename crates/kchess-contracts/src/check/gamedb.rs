@@ -15,9 +15,9 @@ const MATERIAL: &str = "Write the material as each side's pieces, like R vs B.";
 const PIECES: &str = "Write the pieces as each side's, like Nd5 vs e6.";
 
 /// A database's id, as `gameDbStatus` lists it: 1 to 40 lowercase letters, digits and dashes.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct DatabaseId(pub String);
+pub struct DatabaseId(String);
 
 /// Whether `id` is a database id as the core makes them.
 pub fn is_database_id(id: &str) -> bool {
@@ -38,9 +38,9 @@ impl TryFrom<Value> for DatabaseId {
 }
 
 /// A database's name as shown: 1 to 80 characters, trimmed.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct DatabaseName(pub String);
+pub struct DatabaseName(String);
 
 impl TryFrom<Value> for DatabaseName {
     type Error = Refusal;
@@ -93,9 +93,9 @@ impl TryFrom<Value> for RepertoireSteps {
 }
 
 /// A player's name as a game's header gives it: 1 to 200 characters, trimmed.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct PlayerName(pub String);
+pub struct PlayerName(String);
 
 impl TryFrom<Value> for PlayerName {
     type Error = Refusal;
@@ -115,9 +115,9 @@ impl TryFrom<Value> for PlayerName {
 }
 
 /// Names of players to merge into another: 1 to 100 of them, each kept once.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct PlayerNames(pub Vec<String>);
+pub struct PlayerNames(Vec<String>);
 
 impl TryFrom<Value> for PlayerNames {
     type Error = Refusal;
@@ -188,9 +188,9 @@ impl TryFrom<Value> for GameDbGameIds {
 }
 
 /// Where to write a PGN file the user chose: an absolute path ending in `.pgn`.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct PgnSavePath(pub String);
+pub struct PgnSavePath(String);
 
 impl TryFrom<Value> for PgnSavePath {
     type Error = Refusal;
@@ -214,9 +214,9 @@ impl TryFrom<Value> for PgnSavePath {
 /// A PGN file chosen to import: an absolute path ending in `.pgn`, `.pgn.zst`, `.zip` or `.7z`
 /// (an archive: the PGN files it holds). The core opens it itself (it may be gigabytes), and checks there that it is a
 /// readable file outside the profile.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct PgnFilePath(pub String);
+pub struct PgnFilePath(String);
 
 /// How a chosen file holds its PGN text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -313,7 +313,9 @@ impl TryFrom<Value> for PlayerGames {
         })?;
         let username = match sent.site {
             GameSite::Lichess => username(&sent.username)?,
-            GameSite::Chesscom => ChesscomUsername::try_from(Value::String(sent.username))?.0,
+            GameSite::Chesscom => {
+                ChesscomUsername::try_from(Value::String(sent.username))?.into_string()
+            }
         };
         if let Some(months) = sent.months {
             within(months, 1, 600, Some(MONTHS), "")?;
@@ -342,7 +344,7 @@ impl TryFrom<Value> for PlayerGames {
 /// A month of Lichess's archive, `YYYY-MM`, from its first (2013-01).
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct LichessMonth(pub String);
+pub struct LichessMonth(String);
 
 const MONTH: &str = "Invalid month.";
 
@@ -555,6 +557,17 @@ parsed!(
     LichessGames,
     GameDbQuery
 );
+
+text!(
+    DatabaseId,
+    DatabaseName,
+    PlayerName,
+    PgnSavePath,
+    PgnFilePath,
+    LichessMonth
+);
+
+list!(PlayerNames);
 
 #[cfg(test)]
 mod tests {

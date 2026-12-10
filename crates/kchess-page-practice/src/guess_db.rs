@@ -162,10 +162,12 @@ impl DatabaseFinder {
             return;
         };
         let side = self.typed(cx).and_then(|typed| side_of(game, &typed));
-        let request = cx.global::<AppCore>().lookup(calls::GameDbGame {
-            database: DatabaseId(database),
-            game: GameDbGameId(game.id),
-        });
+        let request = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::GameDbGame {
+                database: DatabaseId::new(database)?,
+                game: GameDbGameId(game.id),
+            })
+        }));
         let epoch = self.open_epoch.start();
         self.opening = Some(index);
         self.open_error = None;

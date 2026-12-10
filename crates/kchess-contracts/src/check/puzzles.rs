@@ -47,9 +47,9 @@ fn narrow(n: u64) -> u32 {
 /* ── Lichess puzzles ── */
 
 /// A puzzle's id, as a lichess.org/training link names it.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct PuzzleId(pub String);
+pub struct PuzzleId(String);
 
 impl TryFrom<Value> for PuzzleId {
     type Error = Refusal;
@@ -63,9 +63,9 @@ impl TryFrom<Value> for PuzzleId {
 }
 
 /// A puzzle theme's or opening's key, as Lichess names them (`fork`, `mix`).
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct PuzzleAngle(pub String);
+pub struct PuzzleAngle(String);
 
 impl TryFrom<Value> for PuzzleAngle {
     type Error = Refusal;
@@ -78,9 +78,9 @@ impl TryFrom<Value> for PuzzleAngle {
 }
 
 /// A Lichess puzzle race's id, as a lichess.org/racer link names it.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct RacerId(pub String);
+pub struct RacerId(String);
 
 impl TryFrom<Value> for RacerId {
     type Error = Refusal;
@@ -605,3 +605,5 @@ parsed!(
     VoiceAttemptInput,
     VoiceUpdate
 );
+
+text!(PuzzleId, PuzzleAngle, RacerId);

@@ -12,9 +12,9 @@ use crate::types::{
 pub type BroadcastPageNumber = Bounded<1, 1000>;
 
 /// A player of a broadcast tournament, as Lichess finds them: their FIDE id, or else their name.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct BroadcastPlayerId(pub String);
+pub struct BroadcastPlayerId(String);
 
 impl TryFrom<Value> for BroadcastPlayerId {
     type Error = Refusal;
@@ -212,3 +212,5 @@ impl TryFrom<Value> for BroadcastRoundForm {
 parsed!(BroadcastPlayerId);
 
 shaped!(BroadcastForm, BroadcastRoundForm);
+
+text!(BroadcastPlayerId);

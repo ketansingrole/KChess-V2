@@ -13,23 +13,23 @@ use crate::types::StudySyncRequest;
 /// A Lichess study's id, or empty for a new study (or a study's first chapter).
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct StudyId(pub String);
+pub struct StudyId(String);
 
 impl TryFrom<Value> for StudyId {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         if matches!(&value, Value::String(text) if text.is_empty()) {
-            return Ok(StudyId::default());
+            return Ok(StudyId(String::new()));
         }
         check::<LichessId>(value).map(|LichessId(id)| StudyId(id))
     }
 }
 
 /// A chapter's name, trimmed: 1 to 100 characters.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct ChapterName(pub String);
+pub struct ChapterName(String);
 
 impl TryFrom<Value> for ChapterName {
     type Error = Refusal;
@@ -62,7 +62,7 @@ pub(crate) fn move_list(moves: &[String]) -> Result<(), Refusal> {
 /// A line of UCI moves.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct Moves(pub Vec<String>);
+pub struct Moves(Vec<String>);
 
 impl TryFrom<Value> for Moves {
     type Error = Refusal;
@@ -125,3 +125,7 @@ impl TryFrom<Value> for StudySyncRequest {
 }
 
 parsed!(StudyId, ChapterName, Moves, StudySyncRequest);
+
+text!(StudyId, ChapterName);
+
+list!(Moves);

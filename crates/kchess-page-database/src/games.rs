@@ -160,12 +160,14 @@ impl DatabasePage {
                 Some(Err(cause)) => Err(cause),
                 Some(Ok(path)) => {
                     let (games, search) = chosen.parts();
-                    let export = calls::GameDbExport {
-                        database: DatabaseId(database),
-                        path: PgnSavePath(path.to_string_lossy().into_owned()),
-                        games,
-                        search,
-                    };
+                    let export = calls::build(|| {
+                        Ok(calls::GameDbExport {
+                            database: DatabaseId::new(database)?,
+                            path: PgnSavePath::new(path.to_string_lossy().into_owned())?,
+                            games,
+                            search,
+                        })
+                    });
                     // The window closed while the place was asked: nothing was asked of the core.
                     let Ok(request) = cx.update(|_, cx| cx.global::<AppCore>().request(export))
                     else {
@@ -241,10 +243,12 @@ impl DatabasePage {
         let Some(database) = self.database.clone() else {
             return;
         };
-        let request = cx.global::<AppCore>().request(calls::GameDbGame {
-            database: DatabaseId(database),
-            game: GameDbGameId(row.id),
-        });
+        let request = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::GameDbGame {
+                database: DatabaseId::new(database)?,
+                game: GameDbGameId(row.id),
+            })
+        }));
         let side = if row.result == GameResult::BlackWins {
             shakmaty::Color::Black
         } else {

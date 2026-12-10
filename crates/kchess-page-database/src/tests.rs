@@ -238,7 +238,7 @@ fn a_database_is_deleted_after_asking(cx: &mut gpui_kit::TestAppContext) {
         core.databases
             .lock()
             .expect("the databases")
-            .retain(|info| info.id != call.database.0);
+            .retain(|info| info.id != call.database.as_str());
         Ok(core.status())
     });
     page.click("database-delete");
