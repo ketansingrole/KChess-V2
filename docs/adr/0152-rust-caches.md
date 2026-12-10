@@ -1,4 +1,4 @@
-# 0315. A job restores its Rust cache itself through the repository's action, keyed by the build, and only main saves one
+# 0152. A job restores its Rust cache itself through the repository's action, keyed by the build, and only main saves one
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

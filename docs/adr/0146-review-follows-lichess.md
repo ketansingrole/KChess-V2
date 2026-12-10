@@ -1,4 +1,4 @@
-# 0309. A review judges moves by Lichess's curve, and reads Lichess's own analysis where it exists
+# 0146. A review judges moves by Lichess's curve, and reads Lichess's own analysis where it exists
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

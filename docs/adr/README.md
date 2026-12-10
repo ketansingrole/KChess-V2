@@ -86,8 +86,8 @@ the old one's status `Superseded by NNNN`.
 | [0073](0073-kchess-voice-library-outlives-functions.md) | libvosk stays loaded for as long as the functions taken from it |
 | [0074](0074-kchess-voice-pipe-protocol.md) | The voice helper answers framed requests on stdin with one JSON line each on stdout |
 | [0075](0075-kchess-ui-spacing-scale.md) | Space takes a step of one spacing scale |
-| [0080](0080-platform-menus-dialogs-and-keys.md) | One set of menus, dialogs and key names, each in the platform's own form |
 | [0076](0076-a11y-spoken-text-contrast-floors.md) | Page text is spoken, notices go through one live region, and every theme meets contrast floors |
+| [0080](0080-platform-menus-dialogs-and-keys.md) | One set of menus, dialogs and key names, each in the platform's own form |
 | [0081](0081-window-minimum-follows-interface-size.md) | The smallest window follows the interface size, and one size class lays out every page |
 | [0082](0082-privacy-permissions-policy-and-deleting-data.md) | Lichess permissions are asked when a feature needs them, the privacy policy is made from the core's sources, and Delete all data removes the profile and its keychain key |
 | [0083](0083-launch-window-before-the-core.md) | The window opens before the core, files are written off the main thread, and long lists draw only what shows |
@@ -107,21 +107,38 @@ the old one's status `Superseded by NNNN`.
 | [0097](0097-xtask-fuzz-targets-checked.md) | `check` compiles the fuzz targets on stable Cargo |
 | [0098](0098-xtask-gpui-libraries-first.md) | On Linux, `check` refuses at once when GPUI's system libraries are missing |
 | [0099](0099-xtask-ci-changes-scope.md) | CI runs its code jobs only for more than documents, and its packaging jobs only for what packaging reads |
-| [0300](0300-gamedb-import-all-or-nothing.md) | A game database import leaves the database as it was when it fails or is cancelled |
-| [0301](0301-packed-pgn-reading.md) | Packed PGN files are read as one stream of PGN text, with archive limits set by what 7-Zip, zip and bzip2 tools write |
-| [0302](0302-what-a-game-adds-to-the-indexes.md) | The opening tree leaves out unfinished games, and the position index records each pawn structure of a game once |
-| [0303](0303-insights-grouping-hash-index.md) | Insights groups games in first-seen order through a hash index |
-| [0304](0304-insights-report-cache-key.md) | An Insights report is kept by its filter, tablebases and time zone, and its games are replayed off the database |
-| [0305](0305-insights-standard-leaves-out-variants.md) | Standard chess Insights leave out the games Lichess files under a variant |
-| [0306](0306-review-brilliant-moves.md) | A brilliant move is a deep, sound, accepted piece sacrifice in standard rules, shown only |
-| [0307](0307-review-end-check-skipped.md) | A review's analysis skips the game-end check when every position has a score |
-| [0308](0308-review-figures-match-v8.md) | Review figures are computed bit for bit as V8 computes them |
-| [0309](0309-review-follows-lichess.md) | A review judges moves by Lichess's curve, and reads Lichess's own analysis where it exists |
-| [0310](0310-xtask-sweep-superseded-units.md) | The build sweep deletes a compiled unit only when Cargo's own records say no current build may use it |
-| [0311](0311-move-tree-bounded-and-flat.md) | The analysis move tree is addressed by UCI paths, bounded, and never walked by recursion |
-| [0312](0312-tree-pgn-round-trip.md) | A move tree written as PGN reads back as the same tree |
-| [0313](0313-asc-pinned.md) | Workflows install asc only through the repository's action, at its pinned release |
-| [0314](0314-release-commit-builds.md) | A push to main of an untagged version is a release commit, and only its push builds with the release profile, thin LTO on macOS |
-| [0315](0315-rust-caches.md) | A job restores its Rust cache itself through the repository's action, keyed by the build, and only main saves one |
-| [0316](0316-workflow-files-checked.md) | Every workflow and repository action is checked by xtask's tests before it reaches GitHub |
-| [0317](0317-xtask-program-cache.md) | CI's `changes` job and the release tag's jobs run xtask's program from a cache keyed by every source it is built from |
+| [0120](0120-time-out-is-final.md) | A time-out in a computer game is final and cannot be taken back |
+| [0121](0121-gamedb-position-lookup-at-any-depth.md) | A database position lookup sums the opening tree and the position index, and replays games when filtered |
+| [0122](0122-gamedb-position-search-cache.md) | The games a position search found are kept for its pages, keyed by the search and the last finished import |
+| [0123](0123-gamedb-replay-reading.md) | A lookup's replay reads a few games by their index and many in file order, on every core, a batch at a time |
+| [0124](0124-earlier-database-import-deferred.md) | An earlier database that cannot be read defers its import to later starts, which add only what the profile lacks |
+| [0125](0125-earlier-database-logins-sealed-then-removed.md) | The earlier database's plaintext logins wait to be sealed, at most three starts, then are removed with secure_delete |
+| [0126](0126-earlier-release-import.md) | An earlier release's data is imported once into an empty profile, read as that release read it |
+| [0127](0127-online-challenges-kept-until-listed.md) | A challenge opened by its link or just received stays listed until Lichess lists or answers it |
+| [0128](0128-online-check-again-after-restart-or-connect.md) | A restarted core or a newly connected account checks for a live game afresh |
+| [0129](0129-online-engine-help-held-until-checked.md) | Engine help stays off while a Lichess game is live, sought or not yet known to be over |
+| [0130](0130-online-game-follows-lichess-cues.md) | The live game sounds, opens and warns as lichess.org does |
+| [0131](0131-online-latest-answer-wins.md) | The live game's state keeps only the latest answer to each kind of request |
+| [0132](0132-online-lost-connection-asked-once.md) | A game connection lost for good is put to the player in one dialog per loss |
+| [0133](0133-online-notice-after-update.md) | A notice from the live game is pushed once the current update is over |
+| [0134](0134-online-presence-poll.md) | Players' presence is polled every five seconds during a real-time game only |
+| [0135](0135-online-start-options-checked-as-core.md) | A game asked for is checked by the core's own validators before it is started |
+| [0136](0136-screenshot-tests-wait-on-app-state.md) | Screenshot tests advance the app's own clock and wait on its state before each picture |
+| [0137](0137-gamedb-import-all-or-nothing.md) | A game database import leaves the database as it was when it fails or is cancelled |
+| [0138](0138-packed-pgn-reading.md) | Packed PGN files are read as one stream of PGN text, with archive limits set by what 7-Zip, zip and bzip2 tools write |
+| [0139](0139-what-a-game-adds-to-the-indexes.md) | The opening tree leaves out unfinished games, and the position index records each pawn structure of a game once |
+| [0140](0140-insights-grouping-hash-index.md) | Insights groups games in first-seen order through a hash index |
+| [0141](0141-insights-report-cache-key.md) | An Insights report is kept by its filter, tablebases and time zone, and its games are replayed off the database |
+| [0142](0142-insights-standard-leaves-out-variants.md) | Standard chess Insights leave out the games Lichess files under a variant |
+| [0143](0143-review-brilliant-moves.md) | A brilliant move is a deep, sound, accepted piece sacrifice in standard rules, shown only |
+| [0144](0144-review-end-check-skipped.md) | A review's analysis skips the game-end check when every position has a score |
+| [0145](0145-review-figures-match-v8.md) | Review figures are computed bit for bit as V8 computes them |
+| [0146](0146-review-follows-lichess.md) | A review judges moves by Lichess's curve, and reads Lichess's own analysis where it exists |
+| [0147](0147-xtask-sweep-superseded-units.md) | The build sweep deletes a compiled unit only when Cargo's own records say no current build may use it |
+| [0148](0148-move-tree-bounded-and-flat.md) | The analysis move tree is addressed by UCI paths, bounded, and never walked by recursion |
+| [0149](0149-tree-pgn-round-trip.md) | A move tree written as PGN reads back as the same tree |
+| [0150](0150-asc-pinned.md) | Workflows install asc only through the repository's action, at its pinned release |
+| [0151](0151-release-commit-builds.md) | A push to main of an untagged version is a release commit, and only its push builds with the release profile, thin LTO on macOS |
+| [0152](0152-rust-caches.md) | A job restores its Rust cache itself through the repository's action, keyed by the build, and only main saves one |
+| [0153](0153-workflow-files-checked.md) | Every workflow and repository action is checked by xtask's tests before it reaches GitHub |
+| [0154](0154-xtask-program-cache.md) | CI's `changes` job and the release tag's jobs run xtask's program from a cache keyed by every source it is built from |

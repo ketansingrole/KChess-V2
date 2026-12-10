@@ -1,4 +1,4 @@
-# 0302. The opening tree leaves out unfinished games, and the position index records each pawn structure of a game once
+# 0139. The opening tree leaves out unfinished games, and the position index records each pawn structure of a game once
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

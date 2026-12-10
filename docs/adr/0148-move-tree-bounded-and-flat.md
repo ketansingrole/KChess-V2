@@ -1,4 +1,4 @@
-# 0311. The analysis move tree is addressed by UCI paths, bounded, and never walked by recursion
+# 0148. The analysis move tree is addressed by UCI paths, bounded, and never walked by recursion
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

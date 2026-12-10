@@ -1,4 +1,4 @@
-# 0301. Packed PGN files are read as one stream of PGN text, with archive limits set by what 7-Zip, zip and bzip2 tools write
+# 0138. Packed PGN files are read as one stream of PGN text, with archive limits set by what 7-Zip, zip and bzip2 tools write
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

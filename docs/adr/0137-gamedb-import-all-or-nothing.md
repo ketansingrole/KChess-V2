@@ -1,4 +1,4 @@
-# 0300. A game database import leaves the database as it was when it fails or is cancelled
+# 0137. A game database import leaves the database as it was when it fails or is cancelled
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

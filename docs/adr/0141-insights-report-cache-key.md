@@ -1,4 +1,4 @@
-# 0304. An Insights report is kept by its filter, tablebases and time zone, and its games are replayed off the database
+# 0141. An Insights report is kept by its filter, tablebases and time zone, and its games are replayed off the database
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

@@ -1,4 +1,4 @@
-# 0314. A push to main of an untagged version is a release commit, and only its push builds with the release profile, thin LTO on macOS
+# 0151. A push to main of an untagged version is a release commit, and only its push builds with the release profile, thin LTO on macOS
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

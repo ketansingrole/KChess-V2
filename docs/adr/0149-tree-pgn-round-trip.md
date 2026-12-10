@@ -1,4 +1,4 @@
-# 0312. A move tree written as PGN reads back as the same tree
+# 0149. A move tree written as PGN reads back as the same tree
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

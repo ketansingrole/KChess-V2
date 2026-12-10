@@ -1,4 +1,4 @@
-# 0316. Every workflow and repository action is checked by xtask's tests before it reaches GitHub
+# 0153. Every workflow and repository action is checked by xtask's tests before it reaches GitHub
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

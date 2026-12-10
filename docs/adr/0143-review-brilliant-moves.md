@@ -1,4 +1,4 @@
-# 0306. A brilliant move is a deep, sound, accepted piece sacrifice in standard rules, shown only
+# 0143. A brilliant move is a deep, sound, accepted piece sacrifice in standard rules, shown only
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

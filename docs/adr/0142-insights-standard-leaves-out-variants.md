@@ -1,4 +1,4 @@
-# 0305. Standard chess Insights leave out the games Lichess files under a variant
+# 0142. Standard chess Insights leave out the games Lichess files under a variant
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

@@ -1,4 +1,4 @@
-# 0313. Workflows install asc only through the repository's action, at its pinned release
+# 0150. Workflows install asc only through the repository's action, at its pinned release
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

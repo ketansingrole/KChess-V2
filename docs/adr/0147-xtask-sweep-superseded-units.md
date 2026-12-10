@@ -1,4 +1,4 @@
-# 0310. The build sweep deletes a compiled unit only when Cargo's own records say no current build may use it
+# 0147. The build sweep deletes a compiled unit only when Cargo's own records say no current build may use it
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

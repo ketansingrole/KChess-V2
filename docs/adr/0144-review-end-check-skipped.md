@@ -1,4 +1,4 @@
-# 0307. A review's analysis skips the game-end check when every position has a score
+# 0144. A review's analysis skips the game-end check when every position has a score
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

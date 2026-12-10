@@ -1,4 +1,4 @@
-# 0303. Insights groups games in first-seen order through a hash index
+# 0140. Insights groups games in first-seen order through a hash index
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 
