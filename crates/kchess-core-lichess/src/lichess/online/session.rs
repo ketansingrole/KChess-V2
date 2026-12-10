@@ -398,25 +398,29 @@ impl OnlineSession {
                 Some("Connection interrupted. Reconnecting…"),
             );
             // Backing off ends early when the session is cancelled; the loop then exits.
-            let connectivity = self.inner.host.connectivity();
-            if let Some(connectivity) = &connectivity {
-                connectivity.watch(Arc::clone(&self.inner.host));
+            self.reconnect_wait(failures, network, cancel).await;
+        }
+    }
+
+    async fn reconnect_wait(&self, failures: u32, network: bool, cancel: &CancellationToken) {
+        let connectivity = self.inner.host.connectivity();
+        if let Some(connectivity) = &connectivity {
+            connectivity.watch(Arc::clone(&self.inner.host));
+        }
+        let returned = connectivity
+            .as_ref()
+            .filter(|_| network)
+            .map(|connectivity| connectivity.back_online());
+        let back_online = async move {
+            match returned {
+                Some(returned) => returned.await,
+                None => std::future::pending().await,
             }
-            let returned = connectivity
-                .as_ref()
-                .filter(|_| network)
-                .map(|connectivity| connectivity.back_online());
-            let back_online = async move {
-                match returned {
-                    Some(returned) => returned.await,
-                    None => std::future::pending().await,
-                }
-            };
-            tokio::select! {
-                _ = cancel.cancelled() => {}
-                _ = tokio::time::sleep(self.inner.backoff.after(failures)) => {}
-                () = back_online => {}
-            }
+        };
+        tokio::select! {
+            _ = cancel.cancelled() => {}
+            _ = tokio::time::sleep(self.inner.backoff.after(failures)) => {}
+            () = back_online => {}
         }
     }
 
