@@ -178,3 +178,16 @@ the old one's status `Superseded by NNNN`.
 | [0187](0187-sidebar-rail-and-narrow-window.md) | The sidebar collapses to a rail on the icons' column, and a narrow window opens it only for the moment |
 | [0188](0188-window-title-bar.md) | The window's title bar answers each press once, and leaves room for each platform's own controls |
 | [0200](0200-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |
+| [0276](0276-app-updates-checked-staged-and-installed-after-saving.md) | The app checks for updates itself, retries soon after a failed check, and installs a staged update only once every document is saved |
+| [0277](0277-update-release-page-own-repository.md) | An update's release page opens only on KChess's own repository |
+| [0278](0278-update-patches-rebuild-installed-files.md) | An update patch rebuilds the new release's files from the installed ones, each checked by its digest |
+| [0279](0279-lichess-failed-answers-worded.md) | A failed Lichess answer reaches people as a worded error of a kind, and its technical form only the log |
+| [0280](0280-lichess-web-page-answers.md) | Lichess requests name KChess and ask for JSON, and a redirect to a web page is a failure |
+| [0281](0281-database-room-three-times-download.md) | A download or import needs free disk space of three times its size |
+| [0282](0282-game-db-list-read-again-after-every-change.md) | The game database list is read again whenever an import, download or edit ends, and deletes and renames go through `Live::write` |
+| [0283](0283-game-list-reads-through-indexes.md) | The game list and its overview read through indexes, and keep their counts until the games change |
+| [0284](0284-store-keeps-logins-sealed.md) | kchess.db stores Lichess logins only sealed; the caller seals them with the system's credential store |
+| [0285](0285-account-removal-deletes-what-was-downloaded.md) | Removing or clearing an account deletes what was downloaded for it, and only a removed friend is remembered |
+| [0286](0286-kchess-updater-bridge-folder.md) | An installation left in the Electron bridge's folder moves to KChess.app |
+| [0287](0287-kchess-updater-install-lock.md) | One installer at a time holds an installation, until the install is done |
+| [0288](0288-kchess-updater-replacing-an-installation.md) | An update replaces only a packaged installation, never leaving no app to open |

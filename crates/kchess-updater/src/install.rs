@@ -1,10 +1,5 @@
-//! Where the app is installed and how an update replaces it: the bundle or AppImage swapped in,
-//! the installer or the package manager run, on restart or once KChess quits, and what is left
-//! tidied the next time it starts.
-
 use super::*;
 
-/// How the running app was installed, if it was.
 pub fn installed() -> Option<Install> {
     let appimage = kchess_host::env::var_os("APPIMAGE").map(PathBuf::from);
     detect(
@@ -14,12 +9,8 @@ pub fn installed() -> Option<Install> {
     )
 }
 
-/// Where 2026.10.18's Electron bridge left KChess: ShipIt names the folder it installs after the
-/// update's executable, which was the bridge's, so Spotlight found no KChess.
 pub(crate) const BRIDGE_FOLDER: &str = "kchess-electron-bridge.app";
 
-/// Move an installation in the bridge's folder to `KChess.app` and reopen it from there; whether
-/// this process should exit before it starts anything.
 pub fn leave_bridge_folder() -> bool {
     if cfg!(debug_assertions) {
         return false;
@@ -27,7 +18,6 @@ pub fn leave_bridge_folder() -> bool {
     leave_bridge(&Tools::system(), installed())
 }
 
-/// `leave_bridge_folder` for `install`, reopening with `tools`.
 pub(crate) fn leave_bridge(tools: &Tools, install: Option<Install>) -> bool {
     let Some(Install {
         package: Package::MacZip,
@@ -50,7 +40,6 @@ pub(crate) fn leave_bridge(tools: &Tools, install: Option<Install>) -> bool {
     }
 }
 
-/// The new place of `bundle` when it was the bridge's folder, never over a `KChess.app` beside it.
 pub(crate) fn rename_bridge_folder(bundle: &Path) -> std::io::Result<Option<PathBuf>> {
     if bundle.file_name() != Some(BRIDGE_FOLDER.as_ref()) {
         return Ok(None);
@@ -63,9 +52,6 @@ pub(crate) fn rename_bridge_folder(bundle: &Path) -> std::io::Result<Option<Path
     Ok(Some(target))
 }
 
-/// The installation `exe` runs from on `os`. Only a package counts: a `.app` bundle; a folder
-/// the Windows installer made (its uninstaller beside the app); an AppImage (`$APPIMAGE`, set by
-/// the AppImage itself); or the .deb's folder under `/opt`. Never a build's `target`.
 pub(crate) fn detect(os: &str, exe: &Path, appimage: Option<PathBuf>) -> Option<Install> {
     let built = exe.components().any(|part| part.as_os_str() == "target");
     match os {
@@ -105,8 +91,6 @@ pub(crate) fn detect(os: &str, exe: &Path, appimage: Option<PathBuf>) -> Option<
     }
 }
 
-/// Put the staged update in place of `install`, which `lock` holds; with `reopen`, open the new
-/// KChess once this one has quit.
 pub fn apply(
     staged: &Path,
     install: &Install,
@@ -116,7 +100,6 @@ pub fn apply(
     apply_with(&Tools::system(), staged, install, lock, reopen)
 }
 
-/// `apply`, running `tools`.
 #[allow(
     clippy::disallowed_methods,
     reason = "off the UI thread (`on_runtime`), or at quit once the windows are closed; allowed, not expected, since some platforms' builds have no such call"
@@ -136,10 +119,7 @@ pub(crate) fn apply_with(
             }
         }
         Package::WindowsInstaller => {
-            // Silently over this installation, which it closes, so
-            // only once this app has saved and closed its core (`apply_on_quit`).
             let mut installer = installer_command(staged, reopen);
-            // It runs on after this app exits: the installation stays locked until it is done.
             installer.stdin(lock.inherited()?);
             installer
                 .spawn()
@@ -170,9 +150,6 @@ pub(crate) fn apply_with(
     Ok(())
 }
 
-/// The Windows installer `staged`, run silently over the installation as an update
-/// (`--updated`, which keeps its shortcuts as they are), and with `reopen` opening the app it
-/// installed.
 pub(crate) fn installer_command(staged: &Path, reopen: bool) -> Command {
     let mut installer = Command::new(staged);
     installer.args(["--updated", "/S"]);
@@ -182,7 +159,6 @@ pub(crate) fn installer_command(staged: &Path, reopen: bool) -> Command {
     installer
 }
 
-/// Where earlier releases kept the old bundle while the new one went in place.
 pub(crate) fn aside(installed: &Path) -> PathBuf {
     installed.with_file_name(format!(
         ".{}-old",
@@ -193,8 +169,6 @@ pub(crate) fn aside(installed: &Path) -> PathBuf {
     ))
 }
 
-/// Where `replace` puts the new bundle, and `swap_file` the new AppImage, before it takes the old
-/// one's name.
 pub(crate) fn incoming(installed: &Path) -> PathBuf {
     installed.with_file_name(format!(
         ".{}.new",
@@ -205,16 +179,10 @@ pub(crate) fn incoming(installed: &Path) -> PathBuf {
     ))
 }
 
-/// Put `staged` where the running app is. The new bundle is first put whole beside the installed
-/// one, on its disk; then the two trade places in one step, so an interruption at any point leaves
-/// a complete app where KChess opens from. What is left beside it goes on the next start (`tidy`).
 pub(crate) fn replace(staged: &Path, installed: &Path) -> Result<(), String> {
     replace_by(staged, installed, exchange)
 }
 
-/// `replace`, trading places with `exchange`. Where the disk cannot exchange two paths in one
-/// step, the installed app stays as it is: moving it aside first would leave nothing where KChess
-/// opens from if the app stopped between the two moves.
 pub(crate) fn replace_by(
     staged: &Path,
     installed: &Path,
@@ -234,7 +202,6 @@ pub(crate) fn replace_by(
         })?;
     }
     let exchanged = exchange(&incoming, installed);
-    // `incoming` now holds the old bundle, or (not exchanged) the new one: neither is needed.
     std::fs::remove_dir_all(&incoming)
         .ok_if_missing()
         .warn_on_err();
@@ -243,7 +210,6 @@ pub(crate) fn replace_by(
     })
 }
 
-/// Swap the entries at `a` and `b` in one step (`renamex_np` with `RENAME_SWAP`).
 #[cfg(target_os = "macos")]
 pub(crate) fn exchange(a: &Path, b: &Path) -> std::io::Result<()> {
     use rustix::fs::{CWD, RenameFlags, renameat_with};
@@ -255,7 +221,6 @@ pub(crate) fn exchange(_: &Path, _: &Path) -> std::io::Result<()> {
     Err(std::io::ErrorKind::Unsupported.into())
 }
 
-/// Replace the file at `installed` with `staged`, executable, in one rename on the same disk.
 pub(crate) fn swap_file(staged: &Path, installed: &Path) -> Result<(), String> {
     let incoming = incoming(installed);
     let fail = |cause: std::io::Error| format!("The update could not be installed ({cause})");
@@ -288,8 +253,6 @@ pub(crate) fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Open the app at `target` once `tools.after` (this process) has exited, so the two never run
-/// together.
 pub(crate) fn reopen_after_exit(tools: &Tools, target: &Path) {
     let result = reopen_command(target, tools.after)
         .stdin(Stdio::null())
@@ -301,8 +264,6 @@ pub(crate) fn reopen_after_exit(tools: &Tools, target: &Path) {
     }
 }
 
-/// A shell that waits for process `after` to exit, then opens the app at `target`: as a new
-/// instance on macOS (`open -n`, as Finder would), elsewhere by running it.
 pub(crate) fn reopen_command(target: &Path, after: u32) -> Command {
     let open = if cfg!(target_os = "macos") {
         "open -n \"$0\""
@@ -320,19 +281,13 @@ pub(crate) fn reopen_command(target: &Path, after: u32) -> Command {
     shell
 }
 
-/// What a KChess process, or the helper installing after it quits, holds while an update goes in
-/// place of an installation: one installer at a time for each installation, across every KChess
-/// process, and no start tidies what an installer is still using. In the downloads root, beside
-/// the packages a helper installs from (`INSTALLING`).
 pub struct InstallLock {
     pub(crate) held: std::fs::File,
 }
 
-/// Names in the downloads root that belong to installations, not to running apps' folders.
 pub(crate) const INSTALLING: &str = ".install-";
 
 impl InstallLock {
-    /// The lock file for `installed`, by its canonical path.
     pub(crate) fn path(root: &Path, installed: &Path) -> PathBuf {
         let installed = std::fs::canonicalize(installed).unwrap_or_else(|_| installed.into());
         let digest = Sha256::digest(installed.as_os_str().as_encoded_bytes());
@@ -343,7 +298,6 @@ impl InstallLock {
         root.join(format!("{INSTALLING}{name}.lock"))
     }
 
-    /// Take the installation, or say another KChess is installing into it.
     pub fn take(root: &Path, installed: &Path) -> Result<Self, String> {
         let file = std::fs::File::options()
             .create(true)
@@ -362,9 +316,6 @@ impl InstallLock {
         }
     }
 
-    /// The lock for a process that finishes the installation after this app exits, as its
-    /// standard input: the installation stays locked, with no moment free for another KChess to
-    /// take it, until that process (and this app) has closed it (`File::lock`).
     pub(crate) fn inherited(&self) -> Result<Stdio, String> {
         self.held
             .try_clone()
@@ -373,8 +324,6 @@ impl InstallLock {
     }
 }
 
-/// Remove the folders of apps no longer running: their lock is free (or they left no lock).
-/// Installations' locks and packages are their installers' (`InstallLock`).
 pub(crate) fn clear_stopped(root: &Path) {
     let Ok(entries) = std::fs::read_dir(root) else {
         return;
@@ -402,8 +351,6 @@ pub(crate) fn clear_stopped(root: &Path) {
     }
 }
 
-/// What an interrupted install left beside the app: the old bundle, or a new one not yet in place.
-/// Only while no KChess is installing into it (`InstallLock`): a running installer's new copy stays.
 pub fn tidy(install: Option<&Install>, root: Option<&Path>) {
     let _installing = match (install, root) {
         (Some(install), Some(root)) => match InstallLock::take(root, &install.path) {
@@ -436,10 +383,10 @@ pub fn tidy(install: Option<&Install>, root: Option<&Path>) {
             package: Package::Deb,
             path,
         }) => {
-            // What a helper stopped before it finished left: its package, a half-written outcome.
             if let Some(root) = root {
                 let held = InstallLock::path(root, path);
-                for left in ["deb", "outcome.log", "outcome.new"] {
+                let unfinished_helper_files = ["deb", "outcome.log", "outcome.new"];
+                for left in unfinished_helper_files {
                     std::fs::remove_file(held.with_extension(left))
                         .ok_if_missing()
                         .warn_on_err();
@@ -450,10 +397,6 @@ pub fn tidy(install: Option<&Install>, root: Option<&Path>) {
     }
 }
 
-/// Install once the saves are done and the core has closed: on quit, or (`reopen`) to restart into
-/// the update. The installation is this app's (`InstallLock`) until it exits, and stays locked
-/// by the Windows installer, or the helper running the package manager (which asks for a
-/// password), until it is done.
 pub fn apply_on_quit(staged: &Path, install: &Install, reopen: bool) -> Result<(), String> {
     apply_on_quit_in(
         &Tools::system(),
@@ -464,7 +407,6 @@ pub fn apply_on_quit(staged: &Path, install: &Install, reopen: bool) -> Result<(
     )
 }
 
-/// `apply_on_quit` with the downloads root `root`, running `tools`.
 pub(crate) fn apply_on_quit_in(
     tools: &Tools,
     root: &Path,
@@ -478,14 +420,14 @@ pub(crate) fn apply_on_quit_in(
     } else {
         deb_helper(root, staged, install, &lock, tools.after, &tools.elevate)?;
     }
-    // Held until this process exits; the installer or helper holds it from the start.
-    std::mem::forget(lock);
+    hold_until_exit(lock);
     Ok(())
 }
 
-/// Hand the staged .deb and the installation's `lock` to a helper that installs it with
-/// `elevate dpkg -i` once process `after` (this app) has exited, and records how that went for
-/// the next start (`last_install_error`).
+fn hold_until_exit(lock: InstallLock) {
+    std::mem::forget(lock);
+}
+
 pub(crate) fn deb_helper(
     root: &Path,
     staged: &Path,
@@ -496,7 +438,6 @@ pub(crate) fn deb_helper(
 ) -> Result<std::process::Child, String> {
     let held = InstallLock::path(root, &install.path);
     let package = held.with_extension("deb");
-    // Out of this app's download folder, which the next start may clear: the helper's now.
     std::fs::rename(staged, &package)
         .map_err(|cause| format!("The update could not be installed ({cause})"))?;
     let helper = Command::new("sh")
@@ -517,13 +458,8 @@ pub(crate) fn deb_helper(
     })
 }
 
-/// The extension of the file a .deb helper records its outcome in, beside the installation's lock.
 pub(crate) const OUTCOME: &str = "outcome";
 
-/// Installs the .deb (`$1`) with `$4 dpkg -i` once KChess (`$2`) has exited, and records the exit
-/// status and what the package manager said (`$3`) for the next start. Its standard input is the
-/// installation's lock (`InstallLock::inherited`), kept on descriptor 9 until the package
-/// manager is done, the outcome recorded and the package removed.
 pub(crate) const DEB_HELPER: &str = r#"exec 9<&0 0</dev/null
 while kill -0 "$2" 2>/dev/null; do sleep 0.2; done
 "$4" dpkg -i "$1" 9<&- >/dev/null 2>"$3.log"
@@ -532,19 +468,15 @@ tail -c 2000 "$3.log" >> "$3.new"
 mv -f "$3.new" "$3"
 rm -f "$1" "$3.log""#;
 
-/// `pkexec`'s status when the person dismissed its password prompt.
-pub(crate) const DISMISSED: &str = "126";
+pub(crate) const PKEXEC_PROMPT_DISMISSED: &str = "126";
 
-/// What the helper installing a .deb on quit left for this start: the error to show when the
-/// package manager failed. An update installed, or a password prompt dismissed, shows nothing.
-/// A helper still running records its outcome for a later start.
 pub fn last_install_error(install: Option<&Install>, root: Option<&Path>) -> Option<String> {
     let (Some(install), Some(root)) = (install, root) else {
         return None;
     };
     let held = InstallLock::path(root, &install.path);
-    // What the helpers of earlier versions left: a failure, without its cause.
-    if std::fs::remove_file(held.with_extension("failed")).is_ok() {
+    let earlier_helper_failure = held.with_extension("failed");
+    if std::fs::remove_file(earlier_helper_failure).is_ok() {
         log("the last update was not installed");
         return Some("The last update was not installed".into());
     }
@@ -557,7 +489,7 @@ pub fn last_install_error(install: Option<&Install>, root: Option<&Path>) -> Opt
             log("the update was installed");
             None
         }
-        DISMISSED => {
+        PKEXEC_PROMPT_DISMISSED => {
             log("the update was not installed: permission was not given");
             None
         }
