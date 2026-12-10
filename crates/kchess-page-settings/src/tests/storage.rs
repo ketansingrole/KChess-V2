@@ -96,3 +96,41 @@ fn a_failed_delete_all_data_says_why_and_does_not_quit(cx: &mut gpui_kit::TestAp
     assert_eq!(settings.script.count::<calls::DeleteAllData>(), 1);
     assert_eq!(settings.notifications(), 1);
 }
+
+#[gpui_kit::test]
+fn a_tablebase_download_from_another_window_shows_here_and_app_wide(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    use kchess_contracts::types::{TablebasePhase, TablebaseProgress};
+    let mut settings = open_with(cx, |_| {});
+    settings.show(Section::Storage);
+    assert!(!settings.shows("storage-tablebases-cancel"));
+    let report = |phase| {
+        kchess_ui_app::core::CoreEvent::TablebaseProgress(TablebaseProgress {
+            phase,
+            received: 500_000_000,
+            total: 1_000_000_000,
+            message: None,
+        })
+    };
+    let script = settings.script.clone();
+    settings
+        .app
+        .cx()
+        .update(|cx| script.emit(cx, report(TablebasePhase::Downloading)));
+    assert!(settings.shows("storage-tablebases-cancel"));
+    let line = |settings: &mut super::Settings| {
+        settings.app.cx().update(|cx| {
+            kchess_ui_data::tablebase_download::handle(cx)
+                .read(cx)
+                .progress_line()
+        })
+    };
+    let (share, _) = line(&mut settings).expect("the download, app-wide");
+    assert_eq!(share, Some(0.5));
+    settings
+        .app
+        .cx()
+        .update(|cx| script.emit(cx, report(TablebasePhase::Done)));
+    assert_eq!(line(&mut settings), None);
+}

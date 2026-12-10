@@ -493,6 +493,7 @@ impl Workspace {
     /// Redraws on a change to the state every window shares: updates, accounts, the network,
     /// the library, the puzzle database and voice.
     fn follow_shared(cx: &mut Context<Self>) -> Vec<Subscription> {
+        let tablebases = kchess_ui_data::tablebase_download::handle(cx);
         vec![
             cx.observe(
                 &cx.global::<crate::updates::UpdatesHandle>().0.clone(),
@@ -524,6 +525,7 @@ impl Workspace {
                 &cx.global::<crate::puzzle_db::PuzzleDbHandle>().0.clone(),
                 |this, _, cx| this.shared_changed(cx),
             ),
+            cx.observe(&tablebases, |this, _, cx| this.shared_changed(cx)),
             cx.observe(&crate::voice::handle(cx), |this, _, cx| {
                 this.shared_changed(cx)
             }),
@@ -556,12 +558,20 @@ impl Workspace {
                     crate::motion::refresh(cx);
                     kchess_ui::locale::refresh();
                     kchess_ui::contrast::refresh(cx);
+                    kchess_ui::text_scale::refresh(cx);
                     this.follow_in_menus(window, cx);
                 }
             }),
             cx.observe_global_in::<kchess_ui::contrast::SystemContrast>(window, |_, window, cx| {
                 crate::theme::apply(window, cx);
             }),
+            cx.observe_global_in::<kchess_ui::text_scale::SystemTextScale>(
+                window,
+                |this, window, cx| {
+                    crate::interface_zoom::apply(window, cx);
+                    this.fit_window(window, cx);
+                },
+            ),
             cx.subscribe_in(settings, window, |_, _, _: &SettingsChanged, window, cx| {
                 crate::theme::apply(window, cx);
                 crate::motion::choose(crate::settings::frontend(cx).reduce_motion, cx);

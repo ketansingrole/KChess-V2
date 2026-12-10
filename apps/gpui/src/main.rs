@@ -118,6 +118,7 @@ fn main() {
         cx.set_global(kchess_ui::Logger(log::write));
         motion::init(cx);
         kchess_ui::contrast::init(cx);
+        kchess_ui::text_scale::init(cx);
         kchess_ui::locale::follow_system();
         menu::init(cx);
         help::init(cx);
@@ -181,6 +182,7 @@ fn start_models(profile: startup::Profile, cx: &mut App) {
     ai::init(cx);
     lichess_engines::init(cx);
     puzzle_db::init(cx);
+    kchess_ui_data::tablebase_download::handle(cx);
     game_db::init(cx);
     updates::init(cx);
     sound::init(cx);

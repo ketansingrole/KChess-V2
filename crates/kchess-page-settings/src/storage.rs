@@ -399,7 +399,7 @@ impl SettingsPage {
             }
         }
         let tablebases = self.tablebase_row(cx);
-        let downloading = self.tablebase_progress.is_some()
+        let downloading = self.tablebase_download.read(cx).progress().is_some()
             || self.tablebase_status(cx).is_some_and(|status| status.busy);
         if measured.tablebases > 0 && !downloading {
             kept.push((measured.tablebases, (Kind::Tablebases, tablebases)));

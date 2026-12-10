@@ -98,6 +98,18 @@ pub(crate) fn running(cx: &App) -> Vec<Activity> {
             });
         }
     }
+    if let Some((share, line)) = cx
+        .try_global::<kchess_ui_data::tablebase_download::TablebaseDownloadHandle>()
+        .and_then(|handle| handle.0.read(cx).progress_line())
+    {
+        list.push(Activity {
+            id: "activity-tablebases",
+            icon: "chess-king",
+            label: format!("Endgame tablebases · {line}"),
+            share,
+            open: open_storage,
+        });
+    }
     if let Some(handle) = cx.try_global::<crate::reviews::ReviewHandle>() {
         let status = &handle.0.read(cx).status;
         if let Some(current) = &status.current {
