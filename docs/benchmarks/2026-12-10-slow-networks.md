@@ -54,12 +54,34 @@ looks frozen.
   3G link failed every answer over about 1.4 MB while it was still arriving. It now may go 30 s
   without a chunk, and take 5 minutes in all.
 
+## Second round
+
+- **A live stream gave up after six failed reconnects** (waits of 1, 2, 4, 8, 15 and 15 s), so a
+  network down for 45 s left a game Disconnected until the player reconnected by hand. A failure
+  for now (offline, timed out, stalled, Lichess unavailable) now keeps reconnecting for ten
+  minutes, as other Lichess requests do, and a reconnect waiting out its backoff goes as soon as
+  the core hears the network is back (`Connectivity::back_online`)
+  (`the_event_stream_rides_out_a_long_outage_and_reconnects_once_the_network_returns`: still
+  reconnecting after a two-minute outage, connected within 2 s of the network's return; before,
+  Disconnected after six tries).
+- **The seek stream** sends a keep-alive every 10 s (lila `BoardApiHookStream.scala`), so each
+  stream's stall deadline now follows its own interval: 22 s for the event and game streams, 31 s
+  for the seek (ADR 0156).
+- **Chess.com** had one 60 s limit for a whole request and asked again only on a 429. An answer
+  now has 60 s to start and may then go 60 s without a chunk (ten minutes in all), and a read
+  whose connection broke is asked again after 0.2 s, then 1 s
+  (`a_read_is_asked_again_when_its_connection_breaks`,
+  `an_answer_still_arriving_is_read_past_the_deadline` in `chesscom.rs`, both failing before).
+- **Explorer and tablebase lookups** already stop when their page moves on: the explorer drops
+  the call, which ends its request to Lichess. Nothing pinned it;
+  `a_lookup_its_caller_leaves_stops_asking_lichess` does now.
+
 ## Left as it is
 
-- **A dead live stream took 41 s to notice** (the 45 s stall deadline). Lichess's event and board
-  game streams send a keep-alive every 7 s, so these two now stall after 22 s (ADR 0156) and a
-  dead one is noticed after 18 s. The seek stream, TV and watched games keep 45 s.
+- **A dead live stream took 41 s to notice** (the 45 s stall deadline). The event and board game
+  streams send a keep-alive every 7 s, so they now stall after 22 s (ADR 0156) and a dead one is
+  noticed after 18 s. TV and watched games keep 45 s: they have no keep-alive.
 - reqwest's own socket settings already suit these networks: TCP keep-alive after 15 s idle,
   every 15 s, 3 probes; `TCP_USER_TIMEOUT` 30 s on Linux; idle pooled connections dropped after
   90 s.
-- Chess.com and downloads have their own resend rules and were not measured here.
+- Downloads already resume and resend, and were not measured here.
