@@ -465,7 +465,7 @@ const COMMANDS: &[Command] = &[
         name: "source-check",
         forms: &[(
             "",
-            "Fail when a third-party download (crates/kchess-core-base/src/sources.rs) no longer \
+            "Fail when a third-party download (crates/kchess-upstream/src/sources.rs) no longer \
              serves what KChess reads, naming the source and its owner; the weekly Sources \
              workflow runs it",
         )],

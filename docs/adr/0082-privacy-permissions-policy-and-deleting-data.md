@@ -28,7 +28,7 @@ with its reason, and for a way to delete what an app keeps.
   `loginChecks` reports only a missing sign-in scope, so Settings does not ask everyone to
   reconnect. One account's grants are asked for every account signed in afterwards: the browser
   chooses the account, after the scopes are sent.
-- **The policy is made from the sources.** Each `Source` in `kchess-core-base/src/sources.rs`
+- **The policy is made from the sources.** Each `Source` in `kchess-upstream/src/sources.rs`
   says what KChess sends it (`sends`); picture hosts and GitHub's downloads joined as
   `OTHER_ADDRESSES`. `cargo xtask privacy-policy` writes the list into the in-app policy
   (`apps/gpui/help/privacy-hosts.md`) and between the `hosts` markers of `site/privacy.html`;
@@ -53,7 +53,7 @@ Deleting is complete only when KChess quits.
 
 ## Where
 - `crates/kchess-core-lichess/src/lichess/oauth/scopes.rs`, `oauth.rs`, `client.rs`, `policy.rs`
-- `crates/kchess-core-base/src/sources.rs`, `tooling/xtask/src/privacy_policy.rs`
+- `crates/kchess-upstream/src/sources.rs`, `tooling/xtask/src/privacy_policy.rs`
 - `apps/gpui/help/privacy.md`, `apps/gpui/help/privacy-hosts.md`, `site/privacy.html`
 - `crates/kchess-page-settings/src/updates.rs`, `ai.rs`, `data.rs`, `host.rs`
 - `crates/kchess-core-base/src/profile_lock.rs`, `secrets.rs`, `capabilities.rs`

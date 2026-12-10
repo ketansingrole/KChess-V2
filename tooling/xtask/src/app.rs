@@ -3,10 +3,12 @@
 //! stop a copy someone runs on their real profile). `--watch` stays in the foreground and does it
 //! again whenever a source changes: GPUI views are compiled, so a change shows after a restart.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use notify::Watcher as _;
 
 use crate::util::{Result, modified, root, say};
 
@@ -266,66 +268,92 @@ fn start(profile: &Path, args: &[String]) -> Result {
     Ok(())
 }
 
-/// What a build is made from, and whether it changed: a file's time and size.
-type Sources = BTreeMap<PathBuf, (SystemTime, u64)>;
-
-fn add_sources(path: &Path, sources: &mut Sources) {
-    let Ok(metadata) = std::fs::metadata(path) else {
-        return;
-    };
-    if metadata.is_file() {
-        if let Ok(modified) = metadata.modified() {
-            sources.insert(path.to_path_buf(), (modified, metadata.len()));
-        }
-        return;
-    }
-    let Ok(entries) = std::fs::read_dir(path) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        if !is_output(&name.to_string_lossy()) {
-            add_sources(&entry.path(), sources);
-        }
-    }
-}
-
 /// A folder or file under `apps` or `crates` that no build reads.
 fn is_output(name: &str) -> bool {
     name.starts_with('.') || name == "target" || name == "dist"
 }
 
-fn sources() -> Sources {
-    let mut sources = Sources::new();
-    for path in ["apps", "crates", "Cargo.toml", "Cargo.lock"] {
-        add_sources(&root().join(path), &mut sources);
-    }
-    sources
-}
-
-/// The sources once a save has settled, when they differ from `known`.
-fn changed_sources(known: &Sources) -> Option<Sources> {
-    let mut found = sources();
-    if found == *known {
-        return None;
-    }
-    loop {
-        std::thread::sleep(Duration::from_millis(300));
-        let settled = sources();
-        if settled == found {
-            return Some(found);
-        }
-        found = settled;
+fn is_source(root: &Path, path: &Path) -> bool {
+    let Ok(inside) = path.strip_prefix(root) else {
+        return false;
+    };
+    let mut parts = inside
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy().into_owned());
+    match parts.next().as_deref() {
+        Some("apps" | "crates") => parts.all(|part| !is_output(&part)),
+        Some("Cargo.toml" | "Cargo.lock") => parts.next().is_none(),
+        _ => false,
     }
 }
 
-/// Stops the app this watch started and waits for it, which also frees its window's place.
-fn stop_child(app: &mut Option<Child>) -> Result {
-    if let Some(mut child) = app.take() {
-        terminate(child.id())?;
-        child.wait().map_err(|cause| cause.to_string())?;
+fn changes_content(kind: notify::EventKind) -> bool {
+    use notify::event::{EventKind, MetadataKind, ModifyKind};
+    !matches!(
+        kind,
+        EventKind::Access(_) | EventKind::Modify(ModifyKind::Metadata(MetadataKind::AccessTime))
+    )
+}
+
+enum Heard {
+    Saved,
+    Ended {
+        pid: u32,
+        status: std::result::Result<ExitStatus, String>,
+    },
+    Lost(String),
+}
+
+/// How long the sources stay unchanged before a save (often of many files) counts as done.
+const SETTLED: Duration = Duration::from_millis(300);
+
+/// Tells `heard` of each change to a source under `root` until the watcher returned drops.
+fn watch_sources(root: &Path, heard: Sender<Heard>) -> Result<notify::RecommendedWatcher> {
+    let root = root.canonicalize().map_err(|cause| cause.to_string())?;
+    let inside = root.clone();
+    let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+        let news = match event {
+            Ok(event)
+                if changes_content(event.kind)
+                    && event.paths.iter().any(|path| is_source(&inside, path)) =>
+            {
+                Heard::Saved
+            }
+            Ok(_) => return,
+            Err(cause) => Heard::Lost(cause.to_string()),
+        };
+        heard.send(news).ok();
+    })
+    .map_err(|cause| cause.to_string())?;
+    let watched = [
+        ("apps", notify::RecursiveMode::Recursive),
+        ("crates", notify::RecursiveMode::Recursive),
+        ("", notify::RecursiveMode::NonRecursive),
+    ];
+    for (folder, mode) in watched {
+        let folder = root.join(folder);
+        watcher
+            .watch(&folder, mode)
+            .map_err(|cause| format!("Cannot watch {}: {cause}", folder.display()))?;
     }
-    Ok(())
+    Ok(watcher)
+}
+
+fn launch_watched(
+    binary: &Path,
+    profile: &Path,
+    engine: &Path,
+    args: &[String],
+    heard: &Sender<Heard>,
+) -> Result<u32> {
+    let mut child = launch(binary, profile, engine, args, true)?;
+    let pid = child.id();
+    let heard = heard.clone();
+    std::thread::spawn(move || {
+        let status = child.wait().map_err(|cause| cause.to_string());
+        heard.send(Heard::Ended { pid, status }).ok();
+    });
+    Ok(pid)
 }
 
 /// The executables a running app holds, in `binary`'s folder: Windows refuses a build that
@@ -391,38 +419,70 @@ fn remove_quietly(path: &Path) {
     }
 }
 
-/// Starts the app, then rebuilds and restarts it whenever a source changes, until it is quit or
-/// stopped. A build that fails leaves the running app alone, and the next save tries again.
-fn watch(profile: &Path, args: &[String]) -> Result {
-    let profile = &check_startable(profile)?;
-    let engine = engine()?;
-    let mut known = sources();
-    let mut binary = build()?;
-    let mut app = Some(launch(&binary, profile, &engine, args, true)?);
-    say("Watching apps/ and crates/. Stop with Ctrl-C or `cargo xtask app --stop`.");
-    loop {
-        std::thread::sleep(Duration::from_millis(250));
-        if let Some(child) = app.as_mut()
-            && let Some(status) = child.try_wait().map_err(|cause| cause.to_string())?
-        {
-            app = None;
-            if status.success() || !pid_file().exists() {
-                let _ = std::fs::remove_file(pid_file());
-                say("KChess quit; no longer watching.");
-                return Ok(());
-            }
-            say(&format!(
-                "KChess stopped ({status}); see .data/gpui.log. Save to rebuild."
-            ));
+struct Watch<'a> {
+    profile: &'a Path,
+    engine: PathBuf,
+    args: &'a [String],
+    binary: PathBuf,
+    app: Option<u32>,
+    tell: Sender<Heard>,
+    heard: Receiver<Heard>,
+    saved: bool,
+}
+
+impl Watch<'_> {
+    /// The next thing heard; with a save waiting, `None` once the sources have settled.
+    fn next(&self) -> Result<Option<Heard>> {
+        let closed = || "The watch stopped hearing its sources.".to_string();
+        if !self.saved {
+            return self.heard.recv().map(Some).map_err(|_| closed());
         }
-        let Some(changed) = changed_sources(&known) else {
-            continue;
+        match self.heard.recv_timeout(SETTLED) {
+            Ok(heard) => Ok(Some(heard)),
+            Err(RecvTimeoutError::Timeout) => Ok(None),
+            Err(RecvTimeoutError::Disconnected) => Err(closed()),
+        }
+    }
+
+    /// Whether the watch ends with the app that ended as `pid`.
+    fn ended(&mut self, pid: u32, status: std::result::Result<ExitStatus, String>) -> bool {
+        if self.app != Some(pid) {
+            return false;
+        }
+        self.app = None;
+        if status.as_ref().is_ok_and(ExitStatus::success) || !pid_file().exists() {
+            let _ = std::fs::remove_file(pid_file());
+            say("KChess quit; no longer watching.");
+            return true;
+        }
+        let status = status.map_or_else(|cause| cause, |status| status.to_string());
+        say(&format!(
+            "KChess stopped ({status}); see .data/gpui.log. Save to rebuild."
+        ));
+        false
+    }
+
+    /// Stops the app this watch started and waits for it, which also frees its window's place.
+    fn stop_app(&mut self) -> Result {
+        let Some(pid) = self.app.take() else {
+            return Ok(());
         };
-        known = changed;
-        let before = modified(&binary);
-        // Windows cannot replace a running executable, but can rename it.
+        terminate(pid)?;
+        loop {
+            match self.heard.recv() {
+                Ok(Heard::Ended { pid: ended, .. }) if ended == pid => return Ok(()),
+                Ok(Heard::Ended { .. }) => {}
+                Ok(Heard::Saved) => self.saved = true,
+                Ok(Heard::Lost(cause)) => return Err(cause),
+                Err(_) => return Err("The watch stopped hearing the app.".into()),
+            }
+        }
+    }
+
+    fn rebuild(&mut self) -> Result {
+        let before = modified(&self.binary);
         let mut aside = if cfg!(windows) {
-            SetAside::new(&binary)
+            SetAside::new(&self.binary)
         } else {
             SetAside::default()
         };
@@ -431,24 +491,69 @@ fn watch(profile: &Path, args: &[String]) -> Result {
         let built = build();
         aside.put_back();
         match built {
-            Ok(built) => binary = built,
+            Ok(built) => self.binary = built,
             Err(cause) => {
                 say(&format!("{cause} Save to try again."));
-                continue;
+                return Ok(());
             }
         }
-        // A test or a doc changes no executable: the running app is already current.
-        if app.is_some() && modified(&binary) == before {
+        if self.app.is_some() && modified(&self.binary) == before {
             say("Nothing in the app changed.");
-            continue;
+            return Ok(());
         }
-        stop_child(&mut app)?;
+        self.stop_app()?;
         aside.remove();
-        app = Some(launch(&binary, profile, &engine, args, true)?);
+        self.app = Some(launch_watched(
+            &self.binary,
+            self.profile,
+            &self.engine,
+            self.args,
+            &self.tell,
+        )?);
         say(&format!(
             "Restarted in {:.1}s.",
             began.elapsed().as_secs_f32()
         ));
+        Ok(())
+    }
+}
+
+/// Starts the app, then rebuilds and restarts it whenever a source changes, until it is quit or
+/// stopped. A build that fails leaves the running app alone, and the next save tries again.
+fn watch(profile: &Path, args: &[String]) -> Result {
+    let profile = &check_startable(profile)?;
+    let engine = engine()?;
+    let (tell, heard) = std::sync::mpsc::channel();
+    let _watcher = watch_sources(&root(), tell.clone())?;
+    let binary = build()?;
+    let app = Some(launch_watched(&binary, profile, &engine, args, &tell)?);
+    let mut watch = Watch {
+        profile,
+        engine,
+        args,
+        binary,
+        app,
+        tell,
+        heard,
+        saved: false,
+    };
+    say("Watching apps/ and crates/. Stop with Ctrl-C or `cargo xtask app --stop`.");
+    loop {
+        match watch.next()? {
+            None => {
+                watch.saved = false;
+                watch.rebuild()?;
+            }
+            Some(Heard::Saved) => watch.saved = true,
+            Some(Heard::Ended { pid, status }) => {
+                if watch.ended(pid, status) {
+                    return Ok(());
+                }
+            }
+            Some(Heard::Lost(cause)) => {
+                return Err(format!("Watching the sources failed: {cause}"));
+            }
+        }
     }
 }
 
@@ -499,6 +604,36 @@ pub fn run(args: &[String]) -> Result {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_build_reads_the_sources_and_not_their_outputs() {
+        let root = Path::new("/repo");
+        let read = |path: &str| is_source(root, &root.join(path));
+        assert!(read("crates/kchess-ui/src/lib.rs"));
+        assert!(read("apps/gpui/build.rs"));
+        assert!(read("Cargo.toml"));
+        assert!(read("Cargo.lock"));
+        assert!(!read("crates/kchess-ui/target/debug/x"));
+        assert!(!read("apps/gpui/dist/KChess.app"));
+        assert!(!read("crates/kchess-ui/.DS_Store"));
+        assert!(!read("target/debug/KChess"));
+        assert!(!read("docs/README.md"));
+        assert!(!read("tooling/Cargo.toml"));
+        assert!(!is_source(root, Path::new("/elsewhere/crates/x.rs")));
+    }
+
+    #[test]
+    fn a_saved_source_is_heard() {
+        let repository = tempfile::tempdir().unwrap();
+        for folder in ["apps", "crates/kchess-x/src"] {
+            std::fs::create_dir_all(repository.path().join(folder)).unwrap();
+        }
+        let (tell, heard) = std::sync::mpsc::channel();
+        let _watcher = watch_sources(repository.path(), tell).unwrap();
+        std::fs::write(repository.path().join("crates/kchess-x/src/lib.rs"), "").unwrap();
+        let saved = heard.recv_timeout(Duration::from_secs(30)).unwrap();
+        assert!(matches!(saved, Heard::Saved));
+    }
 
     /// 2026-11-11: the guard named `~/.config/KChess` itself, so on Linux with
     /// `XDG_CONFIG_HOME` set the real profile, which the app keeps there, was not refused.

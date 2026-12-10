@@ -38,10 +38,7 @@ pub const RELEASE_URL: &str = crate::sources::STOCKFISH.url;
 /// Where every official asset downloads from: `<tag>/<asset name>` follows.
 const DOWNLOAD_BASE: &str = crate::sources::STOCKFISH_DOWNLOADS;
 
-// The pin has a file of its own: CI keys its engine cache on it, and `cargo xtask pins --check`
-// reads it (`tooling/xtask/src/pinned.rs`).
-mod shipped;
-pub(crate) use shipped::{PinnedRelease, SHIPPED};
+pub(crate) use kchess_upstream::stockfish::{PinnedRelease, SHIPPED};
 
 /// Whether `url` may be downloaded for `asset` of release `tag`, found at `release_url`: an
 /// official release's asset comes from the official repository's downloads alone, whatever
