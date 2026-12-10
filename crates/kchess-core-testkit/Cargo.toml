@@ -20,7 +20,7 @@ engine = ["store", "dep:kchess-core-engine", "dep:futures-util"]
 [dependencies]
 # The test host (`kchess_core_base::test_host`) and the loopback connections' close.
 kchess-core-base = { workspace = true, features = ["test-support"] }
-# `KCHESS_WRITE_WIRE` (`wire`) and the engine paths (`engines`), as a test sets them in memory too.
+# `KCHESS_WRITE_WIRE` (`wire`) and the engine paths (`engines`), read as every switch is.
 kchess-host.workspace = true
 # The loopback fixture's request parsing and response heads (`loopback_http`).
 kchess-testkit.workspace = true

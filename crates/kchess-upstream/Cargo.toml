@@ -1,6 +1,6 @@
 [package]
 name = "kchess-upstream"
-description = "What KChess fetches from others: every third-party address the core reaches, with who runs it, and the Stockfish release it ships, pinned by digest. Plain data, which xtask checks against upstream."
+description = "What KChess fetches from others: every third-party address the core reaches, with who runs it, the Stockfish release it ships, pinned by digest, and the endgame tables it downloads, each pinned by size and digest. Plain data, which xtask checks against upstream."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
