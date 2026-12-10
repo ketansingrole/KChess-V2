@@ -56,6 +56,7 @@ enum Scenario {
     /// each costs (`page_open_ms`).
     PagesTour,
     LocalMove,
+    WindowResize,
 }
 
 impl Scenario {
@@ -72,6 +73,7 @@ impl Scenario {
             "lichess-tv" => Scenario::LichessTv,
             "pages-tour" => Scenario::PagesTour,
             "local-move" => Scenario::LocalMove,
+            "window-resize" => Scenario::WindowResize,
             _ => return None,
         })
     }
@@ -165,6 +167,12 @@ pub(crate) fn start(window: AnyWindowHandle, cx: &mut App) {
             .zip(cpu_before)
             .map(|(after, before)| after - before);
         let mut report = totals.report(&name, started.elapsed());
+        if scenario == Scenario::WindowResize {
+            let measured = window_settled(window, ply, cx).await;
+            if let (Value::Object(report), Value::Object(measured)) = (&mut report, measured) {
+                report.extend(measured);
+            }
+        }
         cx.update(|cx| ended(&mut report, first_opens, cx));
         let written = serde_json::to_string_pretty(&report)
             .map_err(|cause| cause.to_string())
@@ -186,6 +194,49 @@ impl Scenario {
     }
 }
 
+const WINDOW_PERCENT: u16 = 200;
+const TOO_SMALL: (f32, f32) = (480., 360.);
+const ROOMY: (f32, f32) = (1600., 1400.);
+const SETTLE: Duration = Duration::from_secs(2);
+
+async fn window_settled(window: AnyWindowHandle, mut ply: usize, cx: &mut AsyncApp) -> Value {
+    if ply.is_multiple_of(2) {
+        window
+            .update(cx, |_, window, cx| {
+                step(Scenario::WindowResize, &mut ply, window, cx);
+            })
+            .ok();
+        cx.background_executor().timer(SETTLE).await;
+    }
+    window
+        .update(cx, |_, window, cx| window_report(window, cx))
+        .unwrap_or(Value::Null)
+}
+
+fn window_report(window: &mut Window, cx: &mut App) -> Value {
+    use kchess_ui_nav::interface_zoom::{SMALLEST_WINDOW_AT_100, percent, smallest_window};
+    let percent = percent(window, cx);
+    let (width, height) = smallest_window(percent);
+    let viewport = window.viewport_size();
+    let content = (
+        f32::from(viewport.width * window.zoom()),
+        f32::from(viewport.height * window.zoom()),
+    );
+    let page = (f32::from(viewport.width), f32::from(viewport.height));
+    let held = content.0 >= width - 0.5
+        && content.1 >= height - 0.5
+        && page.0 >= SMALLEST_WINDOW_AT_100.0 - 0.5
+        && page.1 >= SMALLEST_WINDOW_AT_100.1 - 0.5;
+    json!({
+        "window_percent": percent,
+        "window_asked": [TOO_SMALL.0, TOO_SMALL.1],
+        "window_content": [content.0, content.1],
+        "window_smallest": [width, height],
+        "window_page": [page.0, page.1],
+        "window_min_held": held,
+    })
+}
+
 fn ended(report: &mut Value, first_opens: BTreeMap<&'static str, f64>, cx: &App) {
     report["page"] = json!(shell::current_page(cx).map(|page| format!("{page:?}")));
     report["account"] = json!(crate::accounts::handle(cx).read(cx).active(cx));
@@ -205,6 +256,7 @@ fn step_every(scenario: Scenario) -> Duration {
         Scenario::LocalMove => Duration::from_millis(500),
         Scenario::OpeningsShell => Duration::from_millis(100),
         Scenario::PagesTour => Duration::from_secs(1),
+        Scenario::WindowResize => Duration::from_secs(2),
         _ => Duration::from_secs(3600),
     }
 }
@@ -212,6 +264,13 @@ fn step_every(scenario: Scenario) -> Duration {
 fn set_up(scenario: Scenario, window: &mut Window, cx: &mut App) {
     match scenario {
         Scenario::HomeIdle => {}
+        Scenario::WindowResize => {
+            kchess_ui_nav::interface_zoom::choose(
+                kchess_ui_nav::interface_zoom::Setting::Percent(WINDOW_PERCENT),
+                window,
+                cx,
+            );
+        }
         Scenario::LocalMove => {
             shell::open(Page::Local, window, cx);
             if let Some(local) = shell::view::<LocalPage>(cx) {
@@ -392,6 +451,11 @@ fn standard_start() -> kchess_domain::variant::Setup {
 
 fn step(scenario: Scenario, ply: &mut usize, window: &mut Window, cx: &mut App) {
     match scenario {
+        Scenario::WindowResize => {
+            *ply += 1;
+            let asked = if *ply % 2 == 1 { TOO_SMALL } else { ROOMY };
+            window.resize(size(px(asked.0), px(asked.1)));
+        }
         Scenario::LocalMove => {
             if let Some(local) = shell::view::<LocalPage>(cx) {
                 local.update(cx, |local, cx| {

@@ -415,7 +415,19 @@ impl Harness {
             use gpui_kit::component::WindowExt as _;
             !window.has_active_dialog(cx)
         });
-        let (group, row) = crate::shell::nav_groups()
+        let groups = crate::shell::nav_groups();
+        if let Some(row) = crate::pages::Page::MORE
+            .iter()
+            .position(|page| page.info().label == label)
+        {
+            let more = groups.len();
+            if !self.shows(format!("{more}-{}", row + 1)) {
+                self.click(format!("{more}-0"));
+            }
+            self.click(format!("{more}-{}", row + 1));
+            return;
+        }
+        let (group, row) = groups
             .iter()
             .enumerate()
             .find_map(|(group, (_, pages))| {

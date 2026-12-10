@@ -30,7 +30,9 @@ const CURRENT_MARK: Pixels = px(3.);
 pub(crate) fn nav_groups() -> Vec<(NavGroup, Vec<Page>)> {
     let mut groups: Vec<(NavGroup, Vec<Page>)> = Vec::new();
     // The sidebar's pages are the pages with a group (`Page::in_sidebar`).
-    for (page, group) in Page::all().filter_map(|page| Some((page, page.info().group?))) {
+    for (page, group) in
+        Page::in_sidebar_groups().filter_map(|page| Some((page, page.info().group?)))
+    {
         match groups.last_mut() {
             Some((last, pages)) if *last == group => pages.push(page),
             _ => groups.push((group, vec![page])),
@@ -171,6 +173,7 @@ pub(super) struct SidebarInputs {
     current: Page,
     section: Option<Section>,
     back: Page,
+    more_open: bool,
     game_mark: Option<GameMark>,
     account: crate::account_menu::MenuInputs,
 }
@@ -186,6 +189,7 @@ impl SidebarInputs {
                 .get::<crate::pages::settings::SettingsPage>()
                 .map(|page| page.read(cx).section()),
             back: workspace.back,
+            more_open: workspace.more_open,
             game_mark: game_mark(cx),
             account: crate::account_menu::MenuInputs::of(cx),
         }
@@ -247,7 +251,52 @@ impl Workspace {
                     mark,
                 )
             })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .chain([self.more_block(open, current, marker, cx)])
             .collect()
+    }
+
+    pub(super) fn more_shown(&self) -> bool {
+        self.more_open || self.shown_page().under_more()
+    }
+
+    fn more_block(
+        &self,
+        open: bool,
+        current: Page,
+        marker: Hsla,
+        cx: &mut Context<Self>,
+    ) -> NavBlock {
+        let shown = self.more_shown();
+        let toggle = nav_item(
+            if shown { "Fewer pages" } else { "More pages" },
+            icon(if shown { "chevron-up" } else { "ellipsis" }),
+        )
+        .on_click(cx.listener(|this, _, _, cx| this.toggle_more(cx)));
+        let pages = Page::MORE.into_iter().filter(|_| shown).map(|page| {
+            let info = page.info();
+            nav_item(if open { info.short } else { info.label }, icon(info.icon))
+                .accessibility_label(info.label)
+                .active(current == page)
+                .when(current == page, |item| current_mark(item, marker))
+                .on_click(cx.listener(move |this, _, window, cx| this.choose(page, window, cx)))
+        });
+        NavBlock::Menu(
+            None,
+            Box::new(
+                SidebarMenu::new()
+                    .gap_0()
+                    .children(std::iter::once(toggle).chain(pages)),
+            ),
+            None,
+        )
+    }
+
+    pub(super) fn toggle_more(&mut self, cx: &mut Context<Self>) {
+        self.more_open = !self.more_shown();
+        crate::prefs::set(cx, ViewPreference::SidebarMore(Some(self.more_open)));
+        cx.notify();
     }
 
     /// Whether the sidebar is open as shown: in a narrow window, only while opened there.
