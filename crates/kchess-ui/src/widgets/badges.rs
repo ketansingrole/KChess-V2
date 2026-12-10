@@ -15,23 +15,12 @@ pub fn action_notification(
     note.action(id, label, run)
 }
 
-/// "100,000".
 pub fn format_count(count: f64) -> String {
-    let digits = (count.max(0.).round() as u64).to_string();
-    let mut out = String::new();
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
+    crate::locale::count(count.max(0.).round() as u64)
 }
 
-/// A count with its noun: "1 request", "2,048 requests".
 pub fn format_counted(count: f64, one: &str, many: &str) -> String {
-    let shown = format_count(count);
-    format!("{shown} {}", if shown == "1" { one } else { many })
+    crate::locale::counted(count.max(0.).round() as u64, one, many)
 }
 
 /// A percentage, `percent` out of 100: whole, "42%", but to one decimal under 10%, "7.5%",
@@ -39,9 +28,9 @@ pub fn format_counted(count: f64, one: &str, many: &str) -> String {
 pub fn format_percent(percent: f64) -> String {
     let tenths = (percent * 10.).round() / 10.;
     if tenths < 10. && tenths.fract() != 0. {
-        format!("{tenths:.1}%")
+        format!("{}%", crate::locale::decimal(tenths, 1))
     } else {
-        format!("{}%", percent.round())
+        format!("{}%", crate::locale::decimal(percent, 0))
     }
 }
 
@@ -53,11 +42,12 @@ pub fn format_bytes(bytes: f64) -> String {
     let units = ["B", "KB", "MB", "GB"];
     let exponent = ((bytes.ln() / 1024f64.ln()).floor() as usize).min(units.len() - 1);
     let value = bytes / 1024f64.powi(exponent as i32);
-    if exponent == 0 || value >= 100. {
-        format!("{} {}", value.round(), units[exponent])
-    } else {
-        format!("{value:.1} {}", units[exponent])
-    }
+    let digits = if exponent == 0 || value >= 100. { 0 } else { 1 };
+    format!(
+        "{} {}",
+        crate::locale::decimal(value, digits),
+        units[exponent]
+    )
 }
 
 /// "just now", "5 min ago", "3 h ago", "2 days ago", else the date.
@@ -81,8 +71,7 @@ pub fn time_ago(timestamp: f64, now: f64) -> String {
     if days < 31. {
         return format!("{days} day{} ago", if days == 1. { "" } else { "s" });
     }
-    // The numeric date, 12/30/2025.
-    crate::dates::local_format(timestamp, "%-m/%-d/%Y")
+    crate::dates::local_format(timestamp, crate::locale::Form::NumericDate)
 }
 
 /// How a badge is drawn: its color and fill.

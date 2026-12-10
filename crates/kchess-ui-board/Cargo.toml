@@ -39,7 +39,6 @@ serde.workspace = true
 serde_json.workspace = true
 shakmaty.workspace = true
 futures = "0.3"
-jiff = "1.0"
 # The boards and pieces, embedded (`src/assets.rs`).
 rust-embed = "8"
 # Pictures of a game (`src/game_image.rs`): the board and pieces drawn (resvg), encoded as PNG or

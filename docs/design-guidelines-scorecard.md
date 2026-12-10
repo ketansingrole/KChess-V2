@@ -36,15 +36,15 @@ reviews hold are cited from the published texts as their reviewers know them.
 | Consistency and design system | 7 | 8 | 9.5 |
 | Platform conventions | 6 | 9 | 9.5 |
 | Input and efficiency | 7.5 | 8.5 | 9.5 |
-| Layout and adaptivity | 7.5 | 7.5 | 9.5 |
+| Layout and adaptivity | 7.5 | 9 | 9.5 |
 | Navigation and structure | 7.5 | 9 | 9.5 |
 | Feedback and status | 8 | 9 | 9.5 |
 | Error prevention and recovery | 7 | 9 | 9.5 |
 | Onboarding and help | 6.5 | 8.5 | 9.5 |
 | Writing | 7 | 9 | 9.5 |
-| Perceived performance | 8 | 8 | 9.5 |
-| Privacy and trust | 7.5 | 7.5 | 9.5 |
-| Localization | 2 | 2 | 9.5 |
+| Perceived performance | 8 | 9 | 9.5 |
+| Privacy and trust | 7.5 | 9 | 9.5 |
+| Localization | 2 | 4 | 9.5 |
 
 ## What holds it up
 
@@ -135,12 +135,17 @@ Largest gain first in each row.
 - The sidebar's footer and Settings' categories are not in the Tab order; F6 between panes.
 - Icon-only buttons at the 24 px minimum; no grab cursor while dragging a piece.
 
-### Layout and adaptivity (7.5)
+### Layout and adaptivity (9)
 
-- The minimum window (640×620) ignores interface zoom: at 300% the page has 213×207 points.
-- Narrow layouts break at 620, 720, 800 and 900, against the window or the page: one size class
-  measured from the page, at Material's 600, 840 and 1200.
-- History's tables do not reflow; Settings keeps its 232 px category list beside a narrow page.
+The smallest window is 640×620 of the app's pixels at every interface size, and the interface
+size is held to the largest step whose smallest window fits the display; one size class, measured
+from the page at Material's steps, lays out every page; History drops its secondary columns and
+Settings shows its list or one category when compact (ADR 0081). What remains:
+
+- Linux's GPUI backend has no minimum size of its own: the window grows to it on each zoom change
+  but can be dragged below it. Patch the X11 and Wayland windows as macOS and Windows are.
+- The minimum-size patch is tested headless only: resize a real window at 200% on macOS and
+  Windows.
 
 ### Navigation and structure (7.5)
 
@@ -177,32 +182,49 @@ Largest gain first in each row.
   separate a path; Could not and Couldn't both used; Toggle in menu titles; sentence case in a
   title-case menu bar; Puzzles' Solution cut to Sol…; Avg.; "white" for the side.
 
-### Perceived performance (8)
+### Perceived performance (9)
 
-- No window until the core has started, with four blocking calls after; launch has no budget.
-- Exports are written on the main thread.
-- Every figure is from one Apple M5: low-end Windows and Linux are not measured; no
-  input-to-frame scenario; Database draws 200 rows at once.
+The window now opens before the core, in its last place and theme, and fills in as the profile
+loads; exports write off the main thread; Database and Friends draw only the rows in view; `local-move` times
+a move to its frame; and launch has budgets (ADR 0083). What remains:
 
-### Privacy and trust (7.5)
+- The budgets (500 ms to the window, 2 s to ready, 50 ms from a move to its frame) rest on the
+  M5's figures: run `cargo xtask bench --budgets` on a low-end Windows laptop and a Linux desktop
+  without a discrete GPU. CI times only the main thread's share, headless, on each platform
+  (`docs/benchmarks/platforms.md`).
+- A tournament's results (up to 1,000) and a team's members still draw every row: give them
+  the list Database and Friends use (`widgets::fit_long_list`).
 
-- The first Lichess sign-in asks for 20 scopes, email and messaging among them: ask for each
-  when a feature first needs it (HIG Privacy).
-- The privacy policy leaves out Chess.com, TCEC through GitHub, the cloud evaluation host and
-  image hosts: build it from the registry of hosts.
-- About has no Privacy link; the ChatGPT row does not say what goes to OpenAI.
-- No Delete all data, which would also remove the key from the keychain.
+### Privacy and trust (9)
 
-### Localization (2)
+Lichess is asked for each permission when a feature first needs it, never for email; the privacy
+policy is built from the registry of hosts and opens inside KChess from About; the ChatGPT row
+says what goes to OpenAI; Delete all data signs out, removes the keychain key and erases the
+profile (ADR 0082). What remains:
+
+- An end-to-end test of a feature's permission asked after sign-in, through the browser.
+- Delete all data erases the profile when KChess quits: erase it before quitting, so a crash in
+  between cannot leave it.
+
+### Localization (4)
+
+Dates, times, numbers and plural forms now follow the system's region, through ICU4X's CLDR
+formatters (ADR 0084): the region is read on macOS (with its 24-hour switch), Windows (with its
+short time) and Linux (`LC_ALL`, `LC_TIME`, `LANG`); the 58 fixed `strftime` pattern strings, Database's
+and Insights' own month and weekday names, and the "," grouping in counts, percentages and sizes
+go through one module (`kchess_ui::locale`), and a boundary test refuses a new fixed pattern.
+What remains:
 
 - No string catalog: about 4,000 user-visible strings and 1,100 formatted ones in the app,
   and 1,000 or more messages composed in the core. Estimated 30–45 engineer-days to externalize.
-- 37 fixed date patterns in four orders, 12- and 24-hour times, "," grouping always, nothing read
-  from the system locale; plurals in English's two forms only.
+  Plurals keep English's two forms, chosen by `icu_plurals`, until the catalog brings the others.
+- The formats are English's in the system's region (`en-DE` for `de-DE`), so month and weekday
+  names stay English until real locales arrive; numbers written with `{:.1}` outside the shared
+  helpers still use ".", and about five nouns still add "s" by hand.
 - 167 physical edges and no logical ones, though GPUI Kit offers both.
-- The stages: the system locale with formats from ICU4X (dates, numbers, plurals); a Fluent
-  catalog with a pseudo-locale run of the layout audit; every page through it; logical edges and
-  a right-to-left audit; two real locales.
+- The stages left: a Fluent catalog with a pseudo-locale run of the layout audit (stage 2); every
+  page through it (stage 3); logical edges and a right-to-left audit (stage 4); two real locales
+  (stage 5).
 
 ## Progress
 
@@ -210,3 +232,5 @@ Largest gain first in each row.
 | --- | --- |
 | #967 | Consistency (one spacing scale, with a lint) |
 | #975 | Accessibility, Motion, Platform, Input, Navigation, Feedback, Errors, Onboarding, Writing |
+| This pull request | Layout, Perceived performance, Privacy |
+| Localization stage 1 (`wt/l10n`) | Localization (the system's formats) |

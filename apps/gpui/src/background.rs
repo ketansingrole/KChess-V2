@@ -134,7 +134,7 @@ pub(crate) fn starts_hidden(cx: &App) -> bool {
     started_at_login() && keeps_running(cx)
 }
 
-fn started_at_login() -> bool {
+pub(crate) fn started_at_login() -> bool {
     !cfg!(test) && std::env::args_os().skip(1).any(|arg| arg == QUIET)
 }
 

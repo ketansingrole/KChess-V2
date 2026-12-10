@@ -19,6 +19,14 @@ static CLAIMS: AtomicU64 = AtomicU64::new(1);
 
 /// The lock file a live core holds in its profile directory.
 const PROFILE_LOCK: &str = "profile.lock";
+const DELETE_ALL_DATA: &str = "delete-all-data";
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Erased {
+    NotAsked,
+    All,
+    AllBut(Vec<String>),
+}
 
 /// One core's claim on its profile directory.
 pub struct ProfileClaim {
@@ -64,6 +72,45 @@ impl ProfileClaim {
         })
     }
 
+    pub fn ask_to_erase(&self) -> Result<()> {
+        std::fs::write(self.path.join(DELETE_ALL_DATA), b"")
+            .map_err(|cause| CoreError::caused_by("Could not delete KChess's data.", cause))
+    }
+
+    pub fn erase_if_asked(&self, last_try: bool) -> Erased {
+        let marker = self.path.join(DELETE_ALL_DATA);
+        if !marker.exists() {
+            return Erased::NotAsked;
+        }
+        let mut left = Vec::new();
+        if let Ok(entries) = std::fs::read_dir(&self.path) {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if name == PROFILE_LOCK || name == DELETE_ALL_DATA {
+                    continue;
+                }
+                let folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
+                let removed = if folder {
+                    std::fs::remove_dir_all(entry.path())
+                } else {
+                    std::fs::remove_file(entry.path())
+                };
+                if removed.is_err() {
+                    left.push(name);
+                }
+            }
+        }
+        if left.is_empty() || last_try {
+            let _ = std::fs::remove_file(&marker);
+        }
+        if left.is_empty() {
+            Erased::All
+        } else {
+            left.sort();
+            Erased::AllBut(left)
+        }
+    }
+
     /// Frees the profile, once the core has closed it.
     pub fn release(&self) {
         let mut profiles = lock(&PROFILES);
@@ -88,6 +135,28 @@ impl Drop for ProfileClaim {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn erasing_removes_everything_but_the_lock_and_only_when_asked() {
+        let dir = std::env::temp_dir().join(format!("kchess-erase-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("logs/old")).unwrap();
+        std::fs::write(dir.join("kchess.sqlite"), b"games").unwrap();
+        std::fs::write(dir.join("logs/old/app.log"), b"lines").unwrap();
+        let claim = ProfileClaim::claim(&dir).unwrap();
+        assert_eq!(claim.erase_if_asked(false), Erased::NotAsked);
+        assert!(dir.join("kchess.sqlite").exists());
+        claim.ask_to_erase().unwrap();
+        assert_eq!(claim.erase_if_asked(false), Erased::All);
+        let left: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(left, vec![PROFILE_LOCK.to_string()]);
+        assert_eq!(claim.erase_if_asked(false), Erased::NotAsked);
+        claim.release();
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     /// A claim whose lock a panicking holder poisoned is still released: the profile opens again.
     /// Its release skipped a poisoned lock (`if let Ok(..) = ….lock()`), so the OS lock stayed

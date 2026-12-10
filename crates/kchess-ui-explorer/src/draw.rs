@@ -689,7 +689,10 @@ impl PositionExplorer {
         palette: &Palette,
     ) -> Div {
         let total = result.saved.total.filter(|total| *total > 0);
-        let fetched = crate::dates::local_format(result.saved.fetched_at as f64, "%b %-d, %Y");
+        let fetched = crate::dates::local_format(
+            result.saved.fetched_at as f64,
+            kchess_ui::locale::Form::Date,
+        );
         let empty = result.saved.moves.is_empty();
         v_flex()
             .gap(space::S)

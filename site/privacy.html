@@ -34,7 +34,7 @@
   <main id="main" class="legal">
     <div class="container legal-inner">
       <h1>Privacy</h1>
-      <p class="legal-date">Effective 4 November 2026</p>
+      <p class="legal-date">Effective 9 December 2026</p>
 
       <p>KChess is a desktop app. It has no KChess account, no analytics, no advertising and no
         tracking, and its developer receives none of your data.</p>
@@ -42,24 +42,50 @@
       <h2>What stays on your computer</h2>
       <p>Your games, studies, repertoire notes, puzzle progress, training drills and settings are
         stored only in KChess's folder on your computer. Lichess sign-ins are encrypted with a key
-        kept in your system's credential store (Keychain on macOS). Deleting KChess's data folder
-        removes all of it.</p>
+        kept in your system's credential store (Keychain on macOS). Delete all data, below, removes
+        all of it.</p>
 
       <h2>What KChess sends, and only when you use it</h2>
+      <p>KChess connects to these addresses only when you use what needs them. Each one sees your
+        IP address, as with any connection. This list is made from the addresses KChess itself
+        keeps, so it names every one.</p>
+      <!-- hosts -->
       <ul>
-        <li><strong>Lichess</strong> (lichess.org and its explorer, tablebase and puzzle-database
-          servers): when you sign in, play, follow players, import games, look up an opening or an
-          endgame, or download puzzles. What Lichess does with it is covered by the
-          <a href="https://lichess.org/privacy">Lichess privacy policy</a>.</li>
-        <li><strong>Wikibooks</strong>: the name of an opening, to show its description.</li>
-        <li><strong>OpenAI</strong>: only if you sign in with ChatGPT and ask for an explanation;
-          the position or game you ask about is sent with your question. See the
-          <a href="https://openai.com/policies/privacy-policy/">OpenAI privacy policy</a>.</li>
-        <li><strong>Downloads</strong>: the voice model from alphacephei.com when you turn voice
-          input on, and, in the versions downloaded from GitHub, update checks and new Stockfish
-          releases from GitHub. Versions from the Mac App Store are updated by the App Store.</li>
+        <li><strong>database.lichess.org</strong>, Lichess broadcast games, run by Lichess: The monthly broadcast archives you download, and nothing about you.</li>
+        <li><strong>database.lichess.org</strong>, Lichess rated games, run by Lichess: The monthly archives of rated games you download into a database, and nothing about you.</li>
+        <li><strong>database.lichess.org</strong>, Lichess puzzles, run by Lichess: A request for the puzzle database when you install it, and nothing about you.</li>
+        <li><strong>lichess.org</strong>, Lichess, run by Lichess: Your sign-in, your moves, challenges and messages, the players you look up, follow or download games of, and, with cloud evaluation on, each position you analyse.</li>
+        <li><strong>api.github.com</strong>, TCEC engine games, run by TCEC, the Top Chess Engine Championship: A request for TCEC's latest games, asked of GitHub's API, when you download them.</li>
+        <li><strong>api.github.com</strong>, Stockfish, run by The Stockfish developers: A request for the latest Stockfish release, asked of GitHub's API, when you install or update Stockfish.</li>
+        <li><strong>alphacephei.com</strong>, Vosk English speech model, run by Alpha Cephei, Vosk's authors: A request for the speech model when you turn voice input on. Your voice never leaves this computer.</li>
+        <li><strong>tablebase.lichess.ovh</strong>, Syzygy endgame tables, run by Lichess: Requests for the endgame table files you download.</li>
+        <li><strong>api.chess.com</strong>, Chess.com games, run by Chess.com: The Chess.com usernames you add, to download their public games.</li>
+        <li><strong>explorer.lichess.org</strong>, Lichess opening explorer, run by Lichess: Each position you look up in the opening explorer, with your Lichess sign-in.</li>
+        <li><strong>tablebase.lichess.org</strong>, Lichess tablebase lookup, run by Lichess: Each endgame position you look up.</li>
+        <li><strong>engine.lichess.ovh</strong>, Lichess external engine host, run by Lichess: The positions an engine you share on Lichess, or use from it, analyses.</li>
+        <li><strong>en.wikibooks.org</strong>, Wikibooks opening descriptions, run by The Wikimedia Foundation: The name of an opening, to show its description.</li>
+        <li><strong>auth.openai.com</strong>, OpenAI sign-in, run by OpenAI: Your ChatGPT sign-in, when you connect ChatGPT.</li>
+        <li><strong>api.openai.com</strong>, OpenAI API, run by OpenAI: The position, the move and the engine's best line you ask the AI coach to explain.</li>
+        <li><strong>github.com</strong>, GitHub release downloads, run by GitHub: Requests for the Stockfish and TCEC files you download.</li>
+        <li><strong>image.lichess.org</strong>, Lichess pictures, run by Lichess: Requests for the broadcast cover pictures you see.</li>
+        <li><strong>image.lichess1.org</strong>, Lichess pictures, older address, run by Lichess: Requests for the broadcast cover pictures you see.</li>
       </ul>
-      <p>These services see your IP address, as with any connection.</p>
+      <!-- /hosts -->
+      <p>Versions downloaded from GitHub also ask api.github.com and github.com for updates, as
+        Settings allow. Versions from the Mac App Store are updated by the App Store.</p>
+      <p>What Lichess, Chess.com and OpenAI do with what they receive is covered by their own
+        privacy policies.</p>
+
+      <h2>Lichess permissions</h2>
+      <p>Signing in to Lichess asks only for what playing, puzzles, studies and your settings
+        need. KChess never asks for your email address. When you first use something that needs
+        more, such as messages, teams, tournaments or sharing an engine, KChess says what it needs
+        and asks you to allow it on lichess.org.</p>
+
+      <h2>Deleting your data</h2>
+      <p><strong>Settings › Storage › Delete all data</strong> signs your accounts out on Lichess
+        and ChatGPT, removes KChess's key from your system's credential store, and deletes
+        everything KChess keeps on this computer when it quits.</p>
 
       <h2>Microphone</h2>
       <p>Voice input is optional. Speech is recognized on your computer; audio is never recorded,

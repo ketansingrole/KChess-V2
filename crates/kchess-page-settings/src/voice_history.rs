@@ -221,7 +221,7 @@ fn percent(confidence: f64) -> String {
 }
 
 fn when(at: f64) -> String {
-    crate::dates::local_format(at, "%b %-d, %-I:%M %p")
+    crate::dates::local_format(at, kchess_ui::locale::Form::DayTime)
 }
 
 pub(crate) struct VoiceHistory {
@@ -272,10 +272,7 @@ impl VoiceHistory {
                     &cause,
                 ))),
                 Ok(text) => {
-                    let name = format!(
-                        "kchess-voice-history-{}.json",
-                        crate::dates::today("%Y-%m-%d")
-                    );
+                    let name = format!("kchess-voice-history-{}.json", crate::dates::today_iso());
                     match cx.update(|_, cx| crate::export::save_text(&name, text, cx)) {
                         Ok(saving) => saving.await,
                         Err(_) => None,

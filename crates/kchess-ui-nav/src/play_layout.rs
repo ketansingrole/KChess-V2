@@ -1,7 +1,7 @@
 //! The playing surface every board page shares: the board as large
 //! as the window's height and the page's width allow, and a side panel beside it, centred. A
-//! narrow page (620px or less, or a portrait window up to 900px, which a large interface size
-//! makes common) stacks the panel under the board instead.
+//! compact page (`size_class`), or a portrait window's page short of expanded, which a large
+//! interface size makes common, stacks the panel under the board instead.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -244,11 +244,6 @@ pub fn tab_bar<T: PageTab>(
         ))
 }
 
-/// Below this page width the panel goes under the board (`@container page (max-width: 620px)`).
-const STACK_WIDTH: f32 = 620.;
-/// A portrait window stacks up to this width (`@media (max-width: 900px) and (orientation:
-/// portrait)`).
-const PORTRAIT_STACK_WIDTH: f32 = 900.;
 /// What a stacked board leaves of the window's height for the rest.
 const STACKED_CHROME: f32 = 260.;
 const STACKED_BOARD_MAX: f32 = 760.;
@@ -362,7 +357,8 @@ impl PlayLayout {
         } - extra_height;
         let viewport = window.viewport_size();
         let portrait = viewport.height > viewport.width;
-        if page_width <= px(STACK_WIDTH) || (portrait && page_width <= px(PORTRAIT_STACK_WIDTH)) {
+        let class = crate::size_class::SizeClass::of(page_width);
+        if class.is_compact() || (portrait && !class.is_expanded_or_larger()) {
             let floor = if portrait { px(260.) } else { px(0.) };
             let fit = (width - side_padding(window) * 2.)
                 .min((viewport.height - px(STACKED_CHROME)).max(floor))
