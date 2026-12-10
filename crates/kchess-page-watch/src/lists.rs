@@ -197,9 +197,14 @@ fn channel_row(
         .p(space::S)
         .rounded(radii::BOX)
         .when(chosen, |row| {
-            row.bg(crate::theme::tint(palette.primary, 14.))
+            row.bg(crate::theme::tint(
+                palette.primary,
+                kchess_ui::theme::Tint::Light,
+            ))
         })
-        .when(disabled, |row| row.opacity(0.6))
+        .when(disabled, |row| {
+            row.opacity(kchess_ui::theme::fade::DISABLED)
+        })
         .when(!disabled, |row| {
             let key = key.clone();
             row.cursor_pointer()

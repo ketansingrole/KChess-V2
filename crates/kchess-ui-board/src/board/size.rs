@@ -38,7 +38,7 @@ pub fn resizable(board: &Entity<ChessBoard>) -> AnyElement {
         .border_r_2()
         .border_b_2()
         .rounded_br(crate::theme::radii::SMALL)
-        .border_color(hsla(0., 0., 0., 0.45));
+        .border_color(kchess_ui::theme::chess::resize_grip());
     let handle = div()
         .id("board-resize")
         .test_support()
@@ -51,7 +51,7 @@ pub fn resizable(board: &Entity<ChessBoard>) -> AnyElement {
         // drag played as its move.
         .occlude()
         .cursor(CursorStyle::ResizeUpLeftDownRight)
-        .opacity(0.55)
+        .opacity(kchess_ui::theme::chess::fade::RESIZE_GRIP)
         .hover(|handle| handle.opacity(1.))
         .tooltip(|window, cx| {
             Tooltip::new("Drag to resize the board · double-click to fit").build(window, cx)

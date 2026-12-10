@@ -16,6 +16,7 @@ use crate::state::{OnlineHandle, Phase};
 use crate::theme::{Palette, radii};
 use crate::widgets::{self, KeyboardFocus as _, Look};
 use kchess_ui::icon;
+use kchess_ui::theme::elevation::{Elevate as _, Elevation};
 
 /// Lichess's own quick messages.
 const PRESETS: [&str; 7] = [
@@ -122,7 +123,7 @@ impl OnlinePage {
                 .border_1()
                 .border_color(palette.border)
                 .bg(palette.elevated)
-                .shadow_lg()
+                .elevate(Elevation::Overlay, palette)
                 .child(head)
                 .children(body)
                 .into_any_element(),

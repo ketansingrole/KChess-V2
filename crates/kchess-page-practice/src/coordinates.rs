@@ -71,7 +71,7 @@ fn shadowed(text: String, size: Pixels, weight: FontWeight, opacity: f32) -> imp
             .absolute()
             .top(px(dy))
             .left(px(dx))
-            .text_color(gpui_kit::black().opacity(alpha))
+            .text_color(kchess_ui::theme::chess::over_board_halo().opacity(alpha))
             .child(text.clone())
     };
     div()
@@ -85,7 +85,7 @@ fn shadowed(text: String, size: Pixels, weight: FontWeight, opacity: f32) -> imp
         .child(
             div()
                 .relative()
-                .text_color(gpui_kit::white().opacity(opacity))
+                .text_color(kchess_ui::theme::chess::over_board_text().opacity(opacity))
                 .child(text.clone()),
         )
 }

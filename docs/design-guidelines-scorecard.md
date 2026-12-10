@@ -32,7 +32,7 @@ reviews hold are cited from the published texts as their reviewers know them.
 | --- | --- | --- | --- |
 | Accessibility | 6.5 | 9 | 9.5 |
 | Motion and animation | 8.5 | 9.5 | 9.5 |
-| Visual design | 6.5 | 6.5 | 9.5 |
+| Visual design | 6.5 | 9.5 | 9.5 |
 | Consistency and design system | 7 | 8 | 9.5 |
 | Platform conventions | 6 | 9 | 9.5 |
 | Input and efficiency | 7.5 | 8.5 | 9.5 |
@@ -53,8 +53,8 @@ reviews hold are cited from the published texts as their reviewers know them.
   end audit holds every control to a name and to 24 px (WCAG 2.5.8). Muted text is held to 7:1
   and the High contrast theme to AAA. Every animation honours Reduce motion, read from the
   system on every platform, and durations sit inside Material's ranges.
-- Nineteen color roles, used 957 times; a light and a dark palette for every theme; two corner
-  radii; one icon family (Fluent's) drawn per size.
+- Nineteen color roles, used 957 times, and the chess colours named in the theme; a light and a
+  dark palette for every theme; two corner radii; one icon family (Fluent's) drawn per size.
 - A native menu bar on macOS with the standard App, Edit and Window menus, the right modifier on
   every platform, native quit and close alerts, the window's place restored.
 - Quick Pick (⌘K), ⌘1…⌘9, a live shortcut list, full keyboard play on the board, Undo on
@@ -93,18 +93,25 @@ Largest gain first in each row.
 - Durations and curves are scattered over four files: shared tokens.
 - Notices close on a timer with no pause on hover or focus (WCAG 2.2.1).
 
-### Visual design (6.5)
+### Visual design (9.5)
 
-- No type scale: 433 literal text sizes in 14 values and 13 line heights, and no page-title level
-  (HIG Typography, Material's type scale, Fluent's ramp). A `text` scale and a lint.
-- No spacing scale: 1,217 literal spacings in 20 values, 16% off the 4 px grid; cards pad 20 and
-  side panels 16. A `space` scale and a lint.
-- About 100 colors written outside the theme: the eval bar, the review chart, move judgments,
-  tournament categories, medals, the explorer's bar (which ignores the theme's win and loss);
-  14 different tint strengths.
-- Shadows are switched off in the kit and drawn ad hoc in seven places: three elevation levels.
-- 24 icons drawn at 14 px, a size with no drawing, and 17 of KChess's own icons stroked where
-  the rest are Fluent's outlines.
+Text takes a step of one type scale (`theme::font`) and a title, heading or figure its role
+(`text_title()` and the rest, one weight each); space a step of `kchess_ui::space`; every box one
+radius; icons a step of `theme::icon_size`. Colours are `Palette`'s roles or named chess colours
+in `theme::chess`, tints one of seven `Tint` steps, fades one of `theme::fade`'s, and shadows one of
+two elevation levels matching GPUI Kit's own, with a border in their place in High contrast (ADR
+0085). Lints (`raw_text_size`, `literal_spacing`, `raw_icon_size`, `raw_color`, `ad_hoc_shadow`,
+`raw_opacity`, `raw_text_role`) keep each so; no colour, shadow or opacity is written outside the
+theme. KChess's own 17 icons are filled outlines, as Fluent's are, and a 14 pt icon draws Fluent's
+16 px drawing, which leaves it room. What remains:
+
+- GPUI Kit's popovers, menus and dialogs keep their soft shadow and a hairline ring at 10% of the
+  text colour in High contrast, where KChess's own surfaces draw a solid border.
+- The chess colours (the board's marks, the eval bar, the explorer's bar) are Lichess's, the same
+  in every theme; in dark mode the eval bar's and explorer's whites are the brightest things on
+  the page.
+- Not yet seen on macOS or Windows: the screenshots were taken on Linux with Mesa's software
+  Vulkan.
 
 ### Consistency and design system (7)
 
@@ -233,3 +240,4 @@ What remains:
 | #967 | Consistency (one spacing scale, with a lint) |
 | #975 | Accessibility, Motion, Platform, Input, Navigation, Feedback, Errors, Onboarding, Writing |
 | This pull request | Layout, Perceived performance, Privacy, Localization (the system's formats) |
+| Visual design (`wt/visual2`) | Visual design (colour roles, tint and fade steps, two elevation levels, heading roles and outlined icons, each held by a lint) |

@@ -288,7 +288,10 @@ impl Render for ImportDialog {
                     .gap(space::S)
                     .p(space::M)
                     .rounded(radii::BOX)
-                    .bg(kchess_ui::theme::tint(palette.warning, 12.))
+                    .bg(kchess_ui::theme::tint(
+                        palette.warning,
+                        kchess_ui::theme::Tint::Faint,
+                    ))
                     .text_size(font::BODY)
                     .child(icon("triangle-alert").size(icon_size::SMALL))
                     .child(format!(

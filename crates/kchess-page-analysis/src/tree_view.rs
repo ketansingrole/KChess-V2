@@ -312,7 +312,7 @@ impl TreeView<'_> {
                     .px(space::S)
                     .py(space::XS)
                     .border_l_2()
-                    .border_color(tint(palette.primary, 50.))
+                    .border_color(tint(palette.primary, kchess_ui::theme::Tint::Heavy))
                     .rounded_r(radii::BOX)
                     .bg(palette.elevated)
             })

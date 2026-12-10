@@ -16,7 +16,7 @@ use shakmaty::Color;
 
 use crate::board::{Arrow, BoardEvent, BoardState, ChessBoard};
 use crate::game::puzzle::{OnBoard, PuzzleStatus};
-use crate::theme::{Palette, radii, tint};
+use crate::theme::{Palette, Tint, radii, tint};
 use crate::voice::moves::{
     Access, BoardBar, Offer, Said, Turn, VoiceMoves, board_bar, offered_grammar,
 };
@@ -707,7 +707,7 @@ impl Render for PuzzleBoard {
             .rounded(radii::BOARD + WRONG_MOVE_FRAME)
             .border_3()
             .border_color(if self.flash {
-                tint(palette.loss, 55.)
+                tint(palette.loss, Tint::Heavy)
             } else {
                 gpui_kit::transparent_black()
             })

@@ -22,6 +22,7 @@ use crate::loading::Loading;
 use crate::theme::Palette;
 use crate::widgets::{self, KeyboardFocus as _, Look, Pressable as _};
 use kchess_ui::icon;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_nav::link::{Link, follow};
 
 pub(super) const MEMBERS_PAGE: usize = 20;
@@ -570,8 +571,7 @@ impl TeamsPage {
             .gap(space::S)
             .child(
                 div()
-                    .text_size(font::HEADING)
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_heading()
                     .text_color(palette.highlighted)
                     .child(team.name.clone()),
             )

@@ -364,7 +364,9 @@ impl RatingSpeeds {
             .bg(palette.bg)
             .text_size(font::BODY)
             .cursor_pointer()
-            .when(hidden, |chip| chip.opacity(0.5))
+            .when(hidden, |chip| {
+                chip.opacity(kchess_ui::theme::fade::DISABLED)
+            })
             .pressable_card(palette)
             .role(Role::Button)
             .keyboard_focus(palette.primary)

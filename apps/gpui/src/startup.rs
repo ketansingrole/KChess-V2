@@ -9,6 +9,7 @@ use kchess_contracts::types::{CustomThemeReport, Library, Settings};
 use kchess_ui::space;
 
 use crate::core::AppCore;
+use crate::theme::font::TextRole as _;
 use kchess_contracts::{CoreError, calls};
 
 /// The models have started from the profile.
@@ -140,12 +141,7 @@ impl Render for StartupScreen {
             .gap(space::M)
             .p(space::XXL)
             .child(img("icon-splash.png").size(px(72.)))
-            .child(
-                div()
-                    .text_size(font::HEADING)
-                    .font_weight(FontWeight::MEDIUM)
-                    .child("KChess could not start"),
-            )
+            .child(div().text_heading().child("KChess could not start"))
             .child(
                 div()
                     .max_w(px(420.))
