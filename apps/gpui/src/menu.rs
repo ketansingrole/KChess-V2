@@ -594,6 +594,7 @@ mod tests {
 
     #[test]
     fn the_menus_follow_the_window() {
+        crate::pages::register_pages();
         let shown = MenuState::default();
         let menus_shown = menus(&shown);
         assert!(item(&menus_shown, "View", "Hide Sidebar").is_some());
@@ -623,6 +624,7 @@ mod tests {
 
     #[gpui_kit::test]
     fn help_is_on_the_platforms_help_key(cx: &mut gpui_kit::TestAppContext) {
+        crate::pages::register_pages();
         use kchess_ui::keys::keystroke;
         cx.update(|cx| {
             super::bind_keys(cx);
@@ -640,6 +642,7 @@ mod tests {
 
     #[test]
     fn the_standard_items_are_where_the_platform_looks() {
+        crate::pages::register_pages();
         let menus = menus(&MenuState::default());
         let about = format!("About {}", crate::profile::APP_NAME);
         assert!(item(&menus, "Edit", "Find…").is_some());

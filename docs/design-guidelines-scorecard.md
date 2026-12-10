@@ -146,7 +146,7 @@ Settings shows its list or one category when compact (ADR 0081). Linux's X11 and
 now take the new smallest size too, through a vendored backend (ADR 0089). What remains:
 
 - The minimum-size patches are tested headless only: resize a real window at 200% on macOS and
-  Windows. (Linux was checked under Xvfb, on X11 only.)
+  Windows; Linux has its smallest size from the patched backend but no real-window run either.
 
 ### Navigation and structure (9)
 
