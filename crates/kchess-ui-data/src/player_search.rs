@@ -1,10 +1,3 @@
-//! Finding a player by name, wherever a page asks for one (Players, the guess trainer's game
-//! finder, the game database's player download): the Lichess players whose names start with what
-//! is typed, or the FIDE players it matches, the players looked up lately on each site, and the
-//! list under the field that offers them. Also a name that opens the player's profile
-//! (`player_link`), and a FIDE id that opens the player's FIDE card (`open_fide_player`), which
-//! the Players page answers (`OpenPlayer`, `OpenFidePlayer`).
-
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -22,29 +15,22 @@ use crate::theme::{Palette, radii};
 use crate::widgets::{KeyboardFocus as _, Pressable as _};
 use kchess_ui::theme::elevation::{Elevate as _, Elevation};
 
-/// How a name opens its player: the Players page's `open_player`, which the app sets as it starts
-/// (`cx.set_global(OpenPlayer(..))`); until then a name opens nothing.
 #[derive(Clone, Copy)]
 pub struct OpenPlayer(pub fn(&str, &mut Window, &mut App));
 
 impl Global for OpenPlayer {}
 
-/// Open `username`'s profile on the Players page.
 pub fn open_player(username: &str, window: &mut Window, cx: &mut App) {
     if let Some(OpenPlayer(open)) = cx.try_global::<OpenPlayer>().copied() {
         open(username, window, cx);
     }
 }
 
-/// How a FIDE id opens its player's card: the Players page's `open_fide_player`, which the app
-/// sets as it starts; until then an id opens nothing.
 #[derive(Clone, Copy)]
 pub struct OpenFidePlayer(pub fn(u64, &mut Window, &mut App));
 
 impl Global for OpenFidePlayer {}
 
-/// Open the FIDE card of the player with FIDE id `id` on the Players page (a broadcast's player,
-/// a lichess.org/fide link).
 #[cfg(any(test, feature = "test-support"))]
 pub fn open_fide_player(id: u64, window: &mut Window, cx: &mut App) {
     if let Some(OpenFidePlayer(open)) = cx.try_global::<OpenFidePlayer>().copied() {
@@ -52,7 +38,6 @@ pub fn open_fide_player(id: u64, window: &mut Window, cx: &mut App) {
     }
 }
 
-/// A name that opens the player's profile; `ring` outlines it under the keyboard.
 pub fn player_link(id: impl Into<ElementId>, name: String, ring: Hsla) -> Stateful<Div> {
     div()
         .id(id)
@@ -64,14 +49,11 @@ pub fn player_link(id: impl Into<ElementId>, name: String, ring: Hsla) -> Statef
         .pressable_link()
         .child(name.clone())
         .on_click(move |_, window, cx| {
-            // A name inside a clickable row opens the player, not the row.
             cx.stop_propagation();
             open_player(&name, window, cx)
         })
 }
 
-/// The players looked up lately on each site, newest first, shared by every name search, kept
-/// as `recent`.
 fn keep_recent(site: GameSite, recent: Vec<String>) -> ViewPreference {
     match site {
         GameSite::Lichess => ViewPreference::PlayersRecent(Some(recent)),
@@ -79,12 +61,9 @@ fn keep_recent(site: GameSite, recent: Vec<String>) -> ViewPreference {
     }
 }
 const RECENT_KEPT: usize = 8;
-/// Names offered under a search.
 pub(crate) const SUGGESTED: usize = 12;
-/// How long typing settles before names, or a game database's filters, are searched.
 pub const SEARCH_WAIT: std::time::Duration = std::time::Duration::from_millis(250);
 
-/// Put a player looked up on `site` first among its recent ones, wherever players are searched.
 pub fn remember(site: GameSite, username: &str, cx: &mut App) {
     let mut recent = recent(site, cx);
     recent.retain(|name| !name.eq_ignore_ascii_case(username));
@@ -93,7 +72,6 @@ pub fn remember(site: GameSite, username: &str, cx: &mut App) {
     crate::prefs::set(cx, keep_recent(site, recent));
 }
 
-/// The players looked up lately on `site`, newest first.
 pub fn recent(site: GameSite, cx: &App) -> Vec<String> {
     let prefs = crate::prefs::get(cx);
     match site {
@@ -107,8 +85,6 @@ pub fn clear_recent(site: GameSite, cx: &mut App) {
     crate::prefs::set(cx, keep_recent(site, Vec::new()));
 }
 
-/// One player a search found: what choosing them gives the owner (`pick`: a Lichess username,
-/// a FIDE id), their name and title, whether they are online, and a line about them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
     pub pick: String,
@@ -129,8 +105,6 @@ impl Found {
         }
     }
 
-    /// A FIDE player, picked by their FIDE id: their federation and their standard, rapid and
-    /// blitz ratings after the name.
     fn fide(player: FidePlayer) -> Found {
         Found {
             pick: player.id.to_string(),
@@ -142,8 +116,6 @@ impl Found {
     }
 }
 
-/// A FIDE player's federation and ratings (`IND · 2746 · 2740 · 2766`), a dash for a time control
-/// they have no rating in.
 pub(crate) fn fide_detail(player: &FidePlayer) -> String {
     let rating =
         |rating: Option<u16>| rating.map_or("–".to_string(), |rating| rating.to_string());
@@ -155,18 +127,11 @@ pub(crate) fn fide_detail(player: &FidePlayer) -> String {
     parts.join(" · ")
 }
 
-/// What a name field asks of its view (`follow_name_field`).
 pub enum NameField {
-    /// Return: the row chosen in the list under the field, or else the name typed; none when
-    /// neither.
     Entered(Option<String>),
-    /// What is typed changed: the names it starts are to be searched again.
     Changed,
 }
 
-/// Follow `input`, a name field whose list `matches` finds in its view: the list opens and closes
-/// with the field, and `handle` hears Return (with the name it opens: the row chosen, or what is
-/// typed when `typed_counts`) and each change. The view is drawn again after each.
 pub fn follow_name_field<V: 'static>(
     input: &Entity<InputState>,
     matches: fn(&mut V) -> &mut NameMatches,
@@ -199,15 +164,11 @@ pub fn follow_name_field<V: 'static>(
     )
 }
 
-/// The players whose names start with what is typed (or match it, on FIDE's lists), once typing
-/// settles, and the list under the field that offers them (`name_search`): open while the field
-/// has the keys, with the row the arrows or the pointer chose.
 #[derive(Default)]
 pub struct NameMatches {
     found: Vec<Found>,
     epoch: Epoch,
     open: bool,
-    /// The row chosen with the arrows or the pointer, and its name; none until one is.
     chosen: Option<(usize, String)>,
 }
 
@@ -216,28 +177,22 @@ impl NameMatches {
         &self.found
     }
 
-    /// Forget the names found, and any search still to answer, and close the list.
     pub fn clear(&mut self) {
         self.forget();
         self.close();
     }
 
-    /// Forget the names found, and any search still to answer; the list stays as it is, for
-    /// the next search to fill.
     pub fn forget(&mut self) {
         self.epoch.invalidate();
         self.found.clear();
         self.chosen = None;
     }
 
-    /// Close the list; the row chosen goes with it.
     pub(crate) fn close(&mut self) {
         self.open = false;
         self.chosen = None;
     }
 
-    /// Follow the search field (`focused` while it has the keys): the list opens as the field
-    /// takes the keys or is typed in, and closes as it loses them; typing chooses afresh.
     pub(crate) fn follow(&mut self, event: &InputEvent, focused: bool) {
         match event {
             InputEvent::Focus => self.open = true,
@@ -250,7 +205,6 @@ impl NameMatches {
         }
     }
 
-    /// What Enter opens: the row chosen (its `pick`), or else what is typed. The list closes.
     pub(crate) fn entered(&mut self, typed: &str) -> Option<String> {
         let chosen = self.chosen.take().map(|(_, name)| name);
         self.close();
@@ -258,8 +212,6 @@ impl NameMatches {
         chosen.or_else(|| (!typed.is_empty()).then(|| typed.to_string()))
     }
 
-    /// Search the names starting with `typed`, unless it is too short to say, not a username,
-    /// the player `shown` already, or there is no connection. `matches` finds this in its owner.
     pub fn search<V: 'static>(
         &mut self,
         typed: &str,
@@ -286,8 +238,6 @@ impl NameMatches {
         });
     }
 
-    /// Search FIDE's rating lists for the players `typed` names, unless it is too short to say
-    /// or there is no connection. Each row picks the player's FIDE id.
     pub fn search_fide<V: 'static>(
         &mut self,
         typed: &str,
@@ -311,8 +261,6 @@ impl NameMatches {
         });
     }
 
-    /// A search: unless `asked` is false or there is no connection, once typing settles, `ask`
-    /// finds the rows, which count while this is the latest search.
     fn run<V: 'static>(
         &mut self,
         asked: bool,
@@ -353,8 +301,6 @@ impl NameMatches {
     }
 }
 
-/// Names offered under a search until what is typed matches a player: a row's label, the id of
-/// its chips, its names, and an action at its end (Clear).
 pub struct NameGroup {
     pub label: &'static str,
     pub id: &'static str,
@@ -373,8 +319,6 @@ impl NameGroup {
     }
 }
 
-/// Each name once, in the first group that has it, at most `SUGGESTED` in all, leaving out
-/// `shown` (the player already in the field).
 fn once_each(groups: Vec<Vec<String>>, shown: Option<&str>) -> Vec<Vec<String>> {
     let mut seen: std::collections::HashSet<String> =
         shown.map(str::to_lowercase).into_iter().collect();
@@ -393,15 +337,7 @@ fn once_each(groups: Vec<Vec<String>>, shown: Option<&str>) -> Vec<Vec<String>> 
         .collect()
 }
 
-/// A player search: its field (`field`, holding `typed`) and, while the field has the keys, a
-/// list under it as the command palette lists its results. Before anything is typed it offers
-/// the `known` groups (each name once, `shown` left out); as a name is typed, the Lichess
-/// players it starts, or else the known names it starts. With `typed_hint` the name typed comes
-/// first, `typed_hint` saying what opening it does. The arrows choose a row, Enter or a press
-/// opens it (`pick`, which the owner's Enter runs with `NameMatches::entered`), and Escape closes
-/// the list. `matches` finds the search's `NameMatches` in its owner.
 pub struct NameSearch<'a> {
-    /// The rows' ids: the typed name's is `{id}-typed`, the players found `(id, index)`.
     pub id: &'static str,
     pub field: AnyElement,
     pub typed: &'a str,
@@ -410,17 +346,13 @@ pub struct NameSearch<'a> {
     pub shown: Option<&'a str>,
 }
 
-/// One row of a search's list.
 struct NameRow {
     id: ElementId,
-    /// What choosing the row gives the owner.
     pick: String,
     name: String,
     title: Option<String>,
     online: bool,
-    /// A line about the player, after the name.
     detail: Option<String>,
-    /// What opening the typed name does, on its row.
     hint: Option<&'static str>,
 }
 
@@ -446,14 +378,15 @@ pub fn name_search<V: 'static>(
         .iter()
         .flat_map(|(_, _, rows)| rows.iter().map(|row| row.pick.clone()))
         .collect();
-    // The typed name is chosen until the arrows or the pointer choose another row.
-    let chosen = found.chosen.as_ref().map(|(at, _)| *at).or_else(|| {
-        (typed_hint.is_some()
-            && sections
-                .first()
-                .is_some_and(|(label, _, _)| label.is_none()))
-        .then_some(0)
-    });
+    let typed_row_first = typed_hint.is_some()
+        && sections
+            .first()
+            .is_some_and(|(label, _, _)| label.is_none());
+    let chosen = found
+        .chosen
+        .as_ref()
+        .map(|(at, _)| *at)
+        .or(typed_row_first.then_some(0));
     let open = found.open && !names.is_empty();
     let keys = name_keys(names.clone(), chosen, matches, cx);
     let list = open.then(|| name_list(id, sections, chosen, matches, pick, palette, cx));
@@ -465,11 +398,8 @@ pub fn name_search<V: 'static>(
         .children(list)
 }
 
-/// A search's sections: the typed name, then the players found or else the known names it starts.
 type Section = (Option<&'static str>, Option<AnyElement>, Vec<NameRow>);
 
-/// The sections the list shows: the name typed when it opens something and is not listed, then
-/// the Lichess players found, or else each known group's names the typed text starts.
 fn name_sections(
     id: &'static str,
     typed: &str,
@@ -555,7 +485,6 @@ fn name_sections(
     sections
 }
 
-/// The field's keys: the arrows choose a row of `names`, Escape closes the list.
 fn name_keys<V: 'static>(
     names: Vec<String>,
     chosen: Option<usize>,
@@ -586,7 +515,6 @@ fn name_keys<V: 'static>(
     })
 }
 
-/// The list under the field: each section's label and its rows, over what follows the field.
 fn name_list<V: 'static>(
     id: &'static str,
     sections: Vec<Section>,
@@ -633,7 +561,6 @@ fn name_list<V: 'static>(
                 .into_any_element()
         })
         .collect();
-    // Over what follows the field, the page's clip left behind.
     deferred(
         v_flex()
             .id(SharedString::from(format!("{id}-list")))
@@ -662,7 +589,6 @@ fn name_list<V: 'static>(
     .with_priority(1)
 }
 
-/// One row: pointed at it is chosen, pressed it opens.
 fn name_row<V: 'static>(
     row: NameRow,
     index: usize,
@@ -711,8 +637,6 @@ fn name_row<V: 'static>(
                 cx.notify();
             }
         }))
-        // Down, not click: the field loses the keys, and the list closes,
-        // before a click lands.
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |owner: &mut V, _, window, cx| {
@@ -722,8 +646,6 @@ fn name_row<V: 'static>(
                 cx.notify();
             }),
         )
-        // Names start where the section's label does; only the typed row has an
-        // icon before it.
         .when(row.hint.is_some(), |row| {
             row.child(
                 kchess_ui::icon("search")
@@ -778,16 +700,12 @@ fn name_row<V: 'static>(
         .into_any_element()
 }
 
-/// A page's player search as Players and Following lay it out: the field centred, as wide as a
-/// name needs, with what goes before it (a way back) at the left and what goes after it (where
-/// to search) at its right. The two sides share the room left, so the field stays in the middle.
 pub fn centred_search(search: impl IntoElement, before: Option<AnyElement>) -> Div {
     use gpui_kit::component::h_flex;
     h_flex()
         .w_full()
         .gap(space::M)
         .child(div().flex_1().min_w_0().children(before))
-        // A name is at most 30 characters: the field stops at 480px.
         .child(
             div()
                 .flex_auto()
