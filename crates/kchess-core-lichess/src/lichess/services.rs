@@ -12,6 +12,7 @@ use super::client::{LichessClient, TokenSource, http_client_builder};
 use super::external_engine::EngineHost;
 use super::lookups::{CloudCache, Endpoints, PositionLookups};
 use super::online::OnlineSession;
+use super::pictures::Pictures;
 use super::policy::Policy;
 use super::watch::Spectators;
 use crate::capabilities::Capabilities;
@@ -27,6 +28,7 @@ pub struct Services {
     lookups: PositionLookups,
     cloud: CloudCache,
     engine_host: EngineHost,
+    pictures: Pictures,
     usage: Arc<UsageBatch>,
     lifetime: CancellationToken,
 }
@@ -65,6 +67,22 @@ impl Services {
                 )
             })?;
         let meter: Arc<dyn crate::usage::Meter> = usage.clone();
+        let pictures_http = crate::net::Http::build(
+            super::pictures::client_builder(),
+            None,
+            None,
+            host.transport(),
+        )
+        .map_err(|cause| {
+            kchess_contracts::error::CoreError::caused_by("Could not start a connection.", cause)
+        })?;
+        let pictures = Pictures::new(
+            Arc::clone(&host),
+            meter.clone(),
+            pictures_http,
+            lifetime.clone(),
+            origin.as_deref(),
+        );
         let policy = Policy::new(
             Arc::clone(&host),
             meter.clone(),
@@ -129,6 +147,7 @@ impl Services {
             lookups,
             cloud: CloudCache::default(),
             engine_host: EngineHost::new(engine_host),
+            pictures,
             usage,
             lifetime,
         })
@@ -163,6 +182,10 @@ impl Services {
 
     pub fn abort(&self) {
         self.lifetime.cancel();
+    }
+
+    pub fn pictures(&self) -> &Pictures {
+        &self.pictures
     }
 
     pub fn lookups(&self) -> &PositionLookups {

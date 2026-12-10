@@ -289,7 +289,7 @@ crates/kchess-core-lichess/src/lichess/watch/alerts.rs 41
 crates/kchess-core-lichess/src/lichess/watch/feed.rs 62
 crates/kchess-core-lichess/src/lichess/watch/following.rs 17
 crates/kchess-core-lichess/src/lichess/watch/games.rs 38
-crates/kchess-core-lichess/src/lichess/watch/listings.rs 57
+crates/kchess-core-lichess/src/lichess/watch/listings.rs 56
 crates/kchess-core-lichess/src/lichess/watch/organise.rs 25
 crates/kchess-core-lichess/src/lichess/watch/spectator.rs 107
 crates/kchess-core-lichess/tests/lichess/lichess_accounts.rs 7
@@ -763,7 +763,6 @@ crates/kchess-page-watch/src/page_tests/lists.rs 1
 crates/kchess-page-watch/src/page_tests/mod.rs 16
 crates/kchess-page-watch/src/page_tests/tv.rs 1
 crates/kchess-page-watch/src/players.rs 5
-crates/kchess-page-watch/src/remote_image.rs 25
 crates/kchess-page-watch/src/tests.rs 2
 crates/kchess-recognise/src/grid.rs 59
 crates/kchess-recognise/src/lib.rs 77
@@ -809,7 +808,7 @@ crates/kchess-ui-app/src/accounts/testing.rs 7
 crates/kchess-ui-app/src/accounts/usage.rs 4
 crates/kchess-ui-app/src/background.rs 9
 crates/kchess-ui-app/src/board_size.rs 24
-crates/kchess-ui-app/src/core.rs 130
+crates/kchess-ui-app/src/core.rs 128
 crates/kchess-ui-app/src/crashes.rs 24
 crates/kchess-ui-app/src/jitter.rs 20
 crates/kchess-ui-app/src/lib.rs 14

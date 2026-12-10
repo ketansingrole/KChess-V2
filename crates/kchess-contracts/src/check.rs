@@ -345,6 +345,33 @@ impl Validate for LichessId {
     }
 }
 
+pub const LICHESS_PICTURE_HOSTS: [&str; 3] =
+    ["image.lichess.org", "image.lichess1.org", "lichess.org"];
+
+pub fn is_lichess_picture(url: &str) -> bool {
+    url.strip_prefix("https://")
+        .and_then(|rest| rest.split(['/', '?', '#']).next())
+        .is_some_and(|host| LICHESS_PICTURE_HOSTS.contains(&host))
+}
+
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
+#[serde(transparent)]
+pub struct LichessPictureUrl(pub String);
+
+impl Validate for LichessPictureUrl {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        const INVALID: &str = "Not a picture on Lichess.";
+        let text: String = decode(value, |_| Some(INVALID))?;
+        max_chars(&text, 2000, Some(INVALID), "")?;
+        ensure(is_lichess_picture(&text), Some(INVALID), "", || {
+            "an https address on Lichess".into()
+        })?;
+        Ok(LichessPictureUrl(text))
+    }
+}
+
 /* ── Games ── */
 
 /// One UCI move (`e2e4`, `e7e8q`).

@@ -44,6 +44,28 @@ fn a_live_read_writes_nothing_and_its_call_names_its_areas() {
     assert!(calls::RecordNotification::READS.is_empty());
 }
 
+#[test]
+fn a_picture_is_asked_only_of_lichess_over_https() {
+    for url in [
+        "https://image.lichess.org/display?path=cover.webp",
+        "https://image.lichess1.org/display?path=cover.jpg",
+        "https://lichess.org/assets/cover.png",
+    ] {
+        assert!(passes("lichessPicture", &[json!(url)]), "{url}");
+    }
+    for url in [
+        "http://image.lichess.org/cover.png",
+        "https://image.lichess.org.example.com/cover.png",
+        "https://image.lichess.org:8443/cover.png",
+        "https://someone@image.lichess.org/cover.png",
+        "https://lichess.org\\@example.com/cover.png",
+        "file:///etc/passwd",
+        "",
+    ] {
+        assert!(!passes("lichessPicture", &[json!(url)]), "{url}");
+    }
+}
+
 /// A variant's position is looked up by its own rules: a Crazyhouse FEN with its pockets passes
 /// with its variant and is refused without one; an unknown variant is refused.
 #[test]

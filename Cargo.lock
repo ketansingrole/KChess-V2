@@ -5576,23 +5576,21 @@ dependencies = [
 name = "kchess-page-watch"
 version = "2026.11.11"
 dependencies = [
+ "base64 0.23.1",
  "futures",
  "gpui-kit",
  "kchess-contracts",
  "kchess-domain",
  "kchess-games",
  "kchess-hack",
- "kchess-host",
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
  "kchess-ui-data",
  "kchess-ui-nav",
- "reqwest",
  "serde",
  "serde_json",
  "shakmaty",
- "tokio",
 ]
 
 [[package]]

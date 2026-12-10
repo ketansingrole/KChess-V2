@@ -61,22 +61,8 @@ pub fn broadcast_summaries(entries: &[Value], section: BroadcastSection) -> Vec<
         .collect()
 }
 
-const IMAGE_HOSTS: [crate::sources::Source; 2] = [
-    crate::sources::LICHESS_IMAGES,
-    crate::sources::LICHESS_IMAGES_OLD,
-];
-
-/// Whether `url` is an https address on one of Lichess's picture hosts.
 fn lichess_image(url: &str) -> bool {
-    reqwest::Url::parse(url).is_ok_and(|url| {
-        url.scheme() == "https"
-            && url.port().is_none()
-            && url.host_str().is_some_and(|host| {
-                IMAGE_HOSTS
-                    .iter()
-                    .any(|source| crate::sources::host_of(source.url) == host)
-            })
-    })
+    reqwest::Url::parse(url).is_ok_and(|url| crate::lichess::pictures::on_lichess(&url))
 }
 
 /// An entry of a listing: a tournament and, unless null, its current round.

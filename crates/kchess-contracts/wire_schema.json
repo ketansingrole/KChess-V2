@@ -2800,6 +2800,20 @@
         ]
       }
     },
+    "lichessPicture": {
+      "params": [
+        {
+          "name": "url",
+          "optional": false,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "answer": {
+        "$ref": "#/$defs/LichessPicture"
+      }
+    },
     "lichessServer": {
       "params": [],
       "answer": {
@@ -11572,6 +11586,21 @@
     "LichessMonth": {
       "type": "string"
     },
+    "LichessPicture": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "$ref": "#/$defs/PictureFormat"
+        },
+        "base64": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "base64"
+      ]
+    },
     "LichessPreferences": {
       "type": "object",
       "properties": {
@@ -13675,6 +13704,15 @@
         "phase",
         "moves",
         "seconds"
+      ]
+    },
+    "PictureFormat": {
+      "type": "string",
+      "enum": [
+        "png",
+        "jpeg",
+        "gif",
+        "webp"
       ]
     },
     "PieceAnimation": {

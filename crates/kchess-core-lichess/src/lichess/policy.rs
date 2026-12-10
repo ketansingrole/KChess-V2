@@ -33,6 +33,7 @@ pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_ACTIVE: usize = 2;
 /// The position lookups run side by side: the explorer answers each in a moment.
 const MAX_LOOKUPS: usize = 16;
+const MAX_PICTURES: usize = 8;
 const MAX_WAITING: usize = 500;
 /// A backstop for an export body dropped without being read or cancelled.
 const BULK_HOLD: Duration = Duration::from_secs(600);
@@ -295,7 +296,24 @@ impl Policy {
             lifetime,
             timeout,
             false,
-            monotonic_clock(),
+            MAX_ACTIVE,
+        )
+    }
+
+    pub(crate) fn for_pictures(
+        host: Arc<dyn Host>,
+        meter: Arc<dyn Meter>,
+        http: crate::net::Http,
+        lifetime: CancellationToken,
+    ) -> Arc<Policy> {
+        Policy::build(
+            host,
+            meter,
+            http,
+            lifetime,
+            REQUEST_TIMEOUT,
+            false,
+            MAX_PICTURES,
         )
     }
 
@@ -318,7 +336,7 @@ impl Policy {
             lifetime,
             timeout,
             true,
-            monotonic_clock(),
+            MAX_LOOKUPS,
         )
     }
 
@@ -329,7 +347,7 @@ impl Policy {
         lifetime: CancellationToken,
         timeout: Duration,
         lookups: bool,
-        now: Clock,
+        max_active: usize,
     ) -> Arc<Policy> {
         Arc::new(Policy {
             host,
@@ -338,13 +356,13 @@ impl Policy {
             lifetime,
             timeout,
             lanes: Mutex::new(Lanes {
-                max_active: if lookups { MAX_LOOKUPS } else { MAX_ACTIVE },
+                max_active,
                 ..Lanes::default()
             }),
             cooldown_until: Mutex::new(None),
             interactive_cooldown_until: Mutex::new(None),
             lookups,
-            now,
+            now: monotonic_clock(),
             accounting: Mutex::new(Accounting::default()),
             wanted_scopes: Default::default(),
         })
