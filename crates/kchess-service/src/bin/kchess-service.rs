@@ -15,11 +15,13 @@
     )
 )]
 
+use std::io::Write as _;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use kchess_core::Config;
-use kchess_service::server::{ServeOptions, serve};
+use kchess_service::protocol::StartReport;
+use kchess_service::server::{ServeOptions, start};
 
 /// The default wait after the last client leaves (a window reloading, an app restarting).
 const IDLE: Duration = Duration::from_secs(10);
@@ -89,8 +91,9 @@ fn main() -> std::process::ExitCode {
     let runtime = match kchess_service::core_runtime() {
         Ok(runtime) => runtime,
         Err(error) => {
-            eprintln!("kchess-service: no runtime: {error}");
-            return std::process::ExitCode::FAILURE;
+            return not_started(&StartReport::Failed {
+                message: format!("The KChess core could not start: {error}"),
+            });
         }
     };
     kchess_service::runtime::remove_other_releases();
@@ -101,11 +104,30 @@ fn main() -> std::process::ExitCode {
         },
         idle,
     };
-    match runtime.block_on(serve(options)) {
-        Ok(()) => std::process::ExitCode::SUCCESS,
-        Err(message) => {
-            eprintln!("kchess-service: {message}");
-            std::process::ExitCode::FAILURE
+    match runtime.block_on(start(options)) {
+        Ok(serving) => {
+            report(&StartReport::Ready);
+            runtime.block_on(serving.run());
+            std::process::ExitCode::SUCCESS
         }
+        Err(refused) => not_started(&refused),
     }
+}
+
+fn report(started: &StartReport) {
+    let mut out = std::io::stdout().lock();
+    let _ = out.write_all(started.line().as_bytes());
+    let _ = out.flush();
+}
+
+fn not_started(started: &StartReport) -> std::process::ExitCode {
+    report(started);
+    match started {
+        StartReport::Failed { message } => eprintln!("kchess-service: {message}"),
+        StartReport::AlreadyRunning => {
+            eprintln!("kchess-service: A KChess core is already running for this profile.");
+        }
+        StartReport::Ready => {}
+    }
+    std::process::ExitCode::FAILURE
 }

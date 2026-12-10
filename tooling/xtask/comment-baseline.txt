@@ -84,7 +84,7 @@ apps/gpui/src/updates/view.rs 35
 apps/gpui/src/whats_new.rs 55
 apps/gpui/src/window_state.rs 20
 crates/kchess-client/build.rs 2
-crates/kchess-client/src/client.rs 75
+crates/kchess-client/src/client.rs 66
 crates/kchess-client/src/discovery.rs 37
 crates/kchess-client/src/handle.rs 66
 crates/kchess-client/src/layout.rs 45
@@ -164,7 +164,7 @@ crates/kchess-core-base/src/net.rs 61
 crates/kchess-core-base/src/panics.rs 6
 crates/kchess-core-base/src/power.rs 9
 crates/kchess-core-base/src/process.rs 10
-crates/kchess-core-base/src/profile_lock.rs 19
+crates/kchess-core-base/src/profile_lock.rs 18
 crates/kchess-core-base/src/record.rs 11
 crates/kchess-core-base/src/secrets.rs 39
 crates/kchess-core-base/src/source_scan.rs 19
@@ -776,9 +776,9 @@ crates/kchess-recognise/src/texture.rs 18
 crates/kchess-service/src/bin/kchess-service.rs 9
 crates/kchess-service/src/embedded.rs 17
 crates/kchess-service/src/lib.rs 11
-crates/kchess-service/src/server.rs 82
+crates/kchess-service/src/server.rs 80
 crates/kchess-service/tests/call_speed.rs 3
-crates/kchess-service/tests/service.rs 9
+crates/kchess-service/tests/service.rs 8
 crates/kchess-service/tests/service_start.rs 7
 crates/kchess-standin/src/lib.rs 7
 crates/kchess-standin/src/lichess.rs 100

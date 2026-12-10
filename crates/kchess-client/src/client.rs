@@ -17,7 +17,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use crate::discovery;
 use crate::protocol::{
-    self, Capability, ClientSummary, Frame, RefuseReason, read_frame, write_frame,
+    self, Capability, ClientSummary, Frame, RefuseReason, StartReport, read_frame, write_frame,
 };
 use crate::transport;
 
@@ -29,12 +29,6 @@ const START_DEADLINE: Duration = Duration::from_secs(30);
 /// How long a core has to answer `hello`.
 const HANDSHAKE_DEADLINE: Duration = Duration::from_secs(5);
 const STOPPED: &str = "The KChess core stopped.";
-/// How often a client looks for a core that is starting (or for one that is closing to be gone).
-/// A core serves about 35 ms after it is started, and every app start waits for one: looking
-/// every 50 ms, the first call was answered 75 ms after the start; every 10 ms, 44 ms after
-/// (medians of 12 cold starts each, a release build on an Apple M5). A look that finds no core
-/// reads one small file.
-const RETRY: Duration = Duration::from_millis(10);
 
 /// Who this client is, for `hello`.
 #[derive(Clone, Debug)]
@@ -386,44 +380,90 @@ pub async fn connect_or_start(
     connect_or_start_within(profile, hello, start, START_DEADLINE).await
 }
 
-/// `connect_or_start`, giving a core it starts (or a closing one it waits for) `wait` to be ready.
 pub async fn connect_or_start_within(
     profile: &Path,
     hello: &Hello,
     start: &Start,
     wait: Duration,
 ) -> Result<(Client, mpsc::UnboundedReceiver<ClientEvent>), ConnectError> {
-    match Client::connect(profile, hello).await {
-        Err(ConnectError::NotRunning) => {}
+    let deadline = tokio::time::Instant::now() + wait;
+    let mut closing = match Client::connect(profile, hello).await {
+        Err(ConnectError::NotRunning) => false,
         Err(ConnectError::Refused {
             reason: RefuseReason::Version,
             sole: true,
             ..
-        }) => wait_until_gone(profile, wait).await,
+        }) => true,
         other => return other,
-    }
-    launch(profile, start)?;
-    let deadline = tokio::time::Instant::now() + wait;
-    let not_started = || ConnectError::Failed("The KChess core did not start.".into());
+    };
     loop {
-        // The start deadline bounds each attempt too, not only the waits between them.
-        match tokio::time::timeout_at(deadline, Client::connect(profile, hello)).await {
-            Err(_) => return Err(not_started()),
-            Ok(Err(ConnectError::NotRunning)) if tokio::time::Instant::now() < deadline => {
-                tokio::time::sleep(RETRY).await;
+        if closing {
+            released(profile, deadline).await?;
+        }
+        let started = launch(profile, start)?;
+        let report = tokio::time::timeout_at(deadline, started)
+            .await
+            .map_err(|_| ConnectError::Failed(NOT_STARTED_IN_TIME.into()))?
+            .map_err(|_| ConnectError::Failed(STOPPED_STARTING.into()))?;
+        match report {
+            Launched::Reported(StartReport::Ready) => {
+                return Client::connect(profile, hello).await;
             }
-            Ok(Err(ConnectError::NotRunning)) => return Err(not_started()),
-            Ok(other) => return other,
+            Launched::Reported(StartReport::AlreadyRunning) => {
+                match Client::connect(profile, hello).await {
+                    Err(ConnectError::NotRunning)
+                    | Err(ConnectError::Refused {
+                        reason: RefuseReason::Version,
+                        sole: true,
+                        ..
+                    }) => closing = true,
+                    other => return other,
+                }
+            }
+            Launched::Reported(StartReport::Failed { message }) => {
+                return Err(ConnectError::Failed(message));
+            }
+            Launched::Unreadable(line) => {
+                return Err(ConnectError::Failed(format!(
+                    "The KChess core did not say whether it started: {line}"
+                )));
+            }
+            Launched::Ended(status) => {
+                return Err(ConnectError::Failed(format!(
+                    "The KChess core stopped as it started ({status})."
+                )));
+            }
         }
     }
 }
 
-/// Waits for a closing core to release the profile.
-async fn wait_until_gone(profile: &Path, wait: Duration) {
-    let deadline = tokio::time::Instant::now() + wait;
-    while discovery::read_info(profile).is_some() && tokio::time::Instant::now() < deadline {
-        tokio::time::sleep(RETRY).await;
+const NOT_STARTED_IN_TIME: &str = "The KChess core did not start in time.";
+const STOPPED_STARTING: &str = "The KChess core stopped as it started.";
+const STILL_RUNNING: &str = "Another KChess core still holds this profile.";
+
+async fn released(profile: &Path, deadline: tokio::time::Instant) -> Result<(), ConnectError> {
+    let lock = profile.join(kchess_host::config::PROFILE_LOCK);
+    let waited = tokio::task::spawn_blocking(move || {
+        match std::fs::OpenOptions::new().read(true).open(&lock) {
+            Ok(file) => file.lock_shared(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error),
+        }
+    });
+    match tokio::time::timeout_at(deadline, waited).await {
+        Ok(Ok(Ok(()))) => Ok(()),
+        Ok(Ok(Err(error))) => Err(ConnectError::Failed(format!(
+            "The profile's lock could not be read: {error}"
+        ))),
+        Ok(Err(_)) | Err(_) => Err(ConnectError::Failed(STILL_RUNNING.into())),
     }
+}
+
+#[derive(Debug)]
+enum Launched {
+    Reported(StartReport),
+    Unreadable(String),
+    Ended(std::process::ExitStatus),
 }
 
 /// The program to start: this release's runtime copy, except in the App Sandbox. There a copy the
@@ -439,7 +479,7 @@ fn service_binary(bundled: &Path, sandboxed: bool) -> PathBuf {
 /// Starts the service for `profile` from this release's runtime copy, detached from this app:
 /// closing the window that started it does not stop it. Two clients starting at once are
 /// settled by the profile lock: the second service exits.
-fn launch(profile: &Path, start: &Start) -> Result<(), ConnectError> {
+fn launch(profile: &Path, start: &Start) -> Result<oneshot::Receiver<Launched>, ConnectError> {
     let binary = service_binary(&start.binary, kchess_host::app_store());
     let config = serde_json::to_string(&start.config)
         .map_err(|error| ConnectError::Failed(error.to_string()))?;
@@ -451,7 +491,7 @@ fn launch(profile: &Path, start: &Start) -> Result<(), ConnectError> {
         .arg("--config")
         .arg(config)
         .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null());
     kchess_host::env::forward(&mut command);
     #[cfg(unix)]
@@ -469,15 +509,33 @@ fn launch(profile: &Path, start: &Start) -> Result<(), ConnectError> {
     let mut child = command.spawn().map_err(|error| {
         ConnectError::Failed(format!("The KChess core could not start: {error}"))
     })?;
-    // Reaped when it ends, so a core that stops while this app runs leaves no zombie behind.
+    let (reported, started) = oneshot::channel();
+    let output = child.stdout.take();
     std::thread::spawn(move || {
+        let line = output.and_then(|output| {
+            let mut line = String::new();
+            std::io::BufRead::read_line(&mut std::io::BufReader::new(output), &mut line)
+                .ok()
+                .filter(|read| *read > 0)
+                .map(|_| line)
+        });
+        let mut reported = Some(reported);
+        if let (Some(line), Some(reported)) = (line, reported.take()) {
+            let _ = reported.send(StartReport::read(&line).map_or_else(
+                || Launched::Unreadable(line.trim().to_string()),
+                Launched::Reported,
+            ));
+        }
         #[expect(
             clippy::disallowed_methods,
             reason = "on a thread of its own, for the core's life"
         )]
-        let _ = child.wait();
+        let ended = child.wait();
+        if let (Some(reported), Ok(status)) = (reported, ended) {
+            let _ = reported.send(Launched::Ended(status));
+        }
     });
-    Ok(())
+    Ok(started)
 }
 
 #[cfg(test)]
