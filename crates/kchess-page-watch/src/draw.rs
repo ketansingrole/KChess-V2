@@ -56,12 +56,7 @@ impl WatchPage {
             ),
             (None, Some(retry)) => notices.push(
                 h_flex()
-                    .child(
-                        widgets::text_button("watch-retry")
-                            .icon(icon("rotate-cw"))
-                            .label("Try again")
-                            .on_click(retry),
-                    )
+                    .child(widgets::try_again_inline("watch-retry").on_click(retry))
                     .into_any_element(),
             ),
             (None, None) => {}

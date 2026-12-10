@@ -9,7 +9,7 @@ use kchess_ui::theme::icon_size;
 use std::collections::HashMap;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::check::VoiceLimit;
@@ -636,9 +636,7 @@ impl Render for VoiceHistory {
             .when(self.entries.len() > self.shown, |card| {
                 card.child(
                     h_flex().child(
-                        Button::new("voice-history-more")
-                            .ghost()
-                            .small()
+                        widgets::text_button("voice-history-more")
                             .label("Show more")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.shown += MORE;

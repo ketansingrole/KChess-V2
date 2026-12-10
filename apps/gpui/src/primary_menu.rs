@@ -114,6 +114,7 @@ impl Render for PrimaryMenu {
                     Button::new("primary-menu")
                         .ghost()
                         .small()
+                        .size(kchess_ui::widgets::ICON_TARGET)
                         .icon(icon("ellipsis-vertical"))
                         .accessibility_label("Menu")
                         .selected(open.is_some())

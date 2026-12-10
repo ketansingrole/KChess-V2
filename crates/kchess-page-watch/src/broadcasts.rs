@@ -46,7 +46,7 @@ use tour::TourTabs;
 
 /// A broadcast card's narrowest: the cards of a row share the page's width.
 const CARD_MIN: Pixels = px(240.);
-const GRID_GAP: Pixels = px(12.);
+const GRID_GAP: Pixels = kchess_ui::space::CARD_GAP;
 /// A finished broadcast's row's narrowest, and the width of its cover.
 const ROW_MIN: Pixels = px(320.);
 const ROW_GAP: Pixels = px(8.);
