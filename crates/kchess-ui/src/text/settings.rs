@@ -188,7 +188,6 @@ labels! {
     NONE_REGISTERED = "settings-none-registered";
     LICHESS_ENGINES = "settings-lichess-engines";
     COULD_NOT_CHECK_THE_VOICE_MODEL = "settings-could-not-check-the-voice-model";
-    COULD_NOT_DOWNLOAD_THE_VOICE_MODEL = "settings-could-not-download-the-voice-model";
     DELETE_THE_SPEECH_MODEL = "settings-delete-the-speech-model";
     VOICE_INPUT_STOPS_WORKING_UNTIL_YOU = "settings-voice-input-stops-working-until-you";
     VOICE_INPUT = "settings-voice-input";
@@ -281,7 +280,6 @@ labels! {
     PRIVACY = "settings-privacy";
     WEBSITE = "settings-website";
     SOURCE_CODE = "settings-source-code";
-    REPORT_A_PROBLEM = "settings-report-a-problem";
     ALLOWED = "settings-allowed";
     BLOCKED = "settings-blocked";
     RESTRICTED = "settings-restricted";
@@ -335,6 +333,7 @@ labels! {
     MEANT = "settings-meant";
     RESULT = "settings-result";
     SHOW_MORE = "settings-show-more";
+    REPORT_A_PROBLEM_2 = "settings-report-a-problem-2";
 }
 
 messages! {
@@ -362,7 +361,6 @@ messages! {
     fn stockfish_downloaded(version: impl Argument) = "settings-stockfish-downloaded";
     fn version(version: impl Argument) = "settings-version";
     fn and_adjust_it_anywhere(bigger: impl Argument, smaller: impl Argument, target_os: impl Argument) = "settings-and-adjust-it-anywhere";
-    fn engine_level_not_one_kchess_has(id: impl Argument) = "settings-engine-level-not-one-kchess-has";
     fn auto_2(largest: impl Argument) = "settings-auto-2";
     fn levels(engine_levels_count: impl Argument) = "settings-levels";
     fn switch_to_another_app_now_sending(left: impl Argument) = "settings-switch-to-another-app-now-sending";

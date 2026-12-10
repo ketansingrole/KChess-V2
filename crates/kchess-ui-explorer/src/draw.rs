@@ -605,6 +605,7 @@ impl PositionExplorer {
                                 Button::new(("explorer-guess", index))
                                     .ghost()
                                     .small()
+                                    .size(kchess_ui::widgets::ICON_TARGET)
                                     .icon(icon("target"))
                                     .tooltip(text::explorer::GUESS_THE_MOVES)
                                     .accessibility_label(text::explorer::GUESS_THE_MOVES)

@@ -31,7 +31,6 @@ labels! {
     STOP_ALERTS_WHEN_THEY_PLAY = "friends-stop-alerts-when-they-play";
     ALERT_ME_WHEN_THEY_PLAY = "friends-alert-me-when-they-play";
     CHALLENGE = "friends-challenge";
-    MORE = "friends-more";
     SYNC = "friends-sync";
     IMPORT_FROM_LICHESS = "friends-import-from-lichess";
     ADDS_PLAYERS_WITHOUT_DOWNLOADING_THEIR_GAMES = "friends-adds-players-without-downloading-their-games";
@@ -50,6 +49,7 @@ labels! {
     NOTHING_NEW = "friends-nothing-new";
     SHOW_MORE = "friends-show-more";
     FOLLOW_PLAYER = "friends-follow-player";
+    MORE_ACTIONS = "friends-more-actions";
 }
 
 messages! {

@@ -6,11 +6,13 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource};
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::icon;
 use kchess_ui::name_dialog::NameDialog;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_board::widgets;
 use kchess_ui_data::game_db::{GameDbHandle, total_bytes};
 
@@ -136,7 +138,7 @@ pub(crate) fn open(window: &mut Window, cx: &mut App) {
     widgets::open_dialog(window, cx, move |dialog_box, _, _| {
         dialog_box
             .title(text::database::GAME_DATABASES)
-            .w(px(560.))
+            .w(DialogSize::Medium)
             .child(view.clone())
     });
 }
@@ -218,6 +220,7 @@ fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl 
         Button::new(("manage-rename", index))
             .ghost()
             .small()
+            .size(kchess_ui::widgets::ICON_TARGET)
             .icon(icon("pencil"))
             .accessibility_label(text::database::rename_2(&info.name))
             .tooltip(text::database::RENAME)
@@ -228,6 +231,7 @@ fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl 
         Button::new(("manage-delete", index))
             .ghost()
             .small()
+            .size(kchess_ui::widgets::ICON_TARGET)
             .icon(icon("trash-2"))
             .accessibility_label(text::database::delete_4(&info.name))
             .tooltip(text::database::DELETE_2)
@@ -245,13 +249,7 @@ fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl 
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .child(
-                    div()
-                        .truncate()
-                        .text_size(font::LARGE)
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(info.name.clone()),
-                )
+                .child(div().truncate().text_label().child(info.name.clone()))
                 .child(
                     div()
                         .truncate()

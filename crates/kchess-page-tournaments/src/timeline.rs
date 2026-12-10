@@ -11,6 +11,7 @@ use kchess_contracts::types::{TournamentStatus, TournamentSummary, TournamentSys
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 
 use super::{TournamentsPage, control};
 use kchess_ui::icon;
@@ -465,13 +466,7 @@ impl TournamentsPage {
             .child(
                 v_flex()
                     .min_w_0()
-                    .child(
-                        div()
-                            .text_size(font::LARGE)
-                            .font_weight(FontWeight::MEDIUM)
-                            .truncate()
-                            .child(arena.name.clone()),
-                    )
+                    .child(div().text_label().truncate().child(arena.name.clone()))
                     .child(
                         h_flex()
                             .gap(space::XS)

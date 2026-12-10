@@ -218,9 +218,8 @@ impl<V: Resumes> SessionSaver<V> {
         if !this.saver().loaded() {
             return;
         }
-        this.saver().save = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(SAVE_DELAY).await;
-            this.update(cx, |this, cx| Self::write_now(this, cx)).ok();
+        this.saver().save = Some(kchess_ui_app::timer::after(SAVE_DELAY, cx, |this, cx| {
+            Self::write_now(this, cx)
         }));
     }
 

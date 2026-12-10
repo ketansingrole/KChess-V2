@@ -8,6 +8,7 @@ use super::command::{Command, Kind};
 use super::settings::toggles;
 use crate::assets::icon;
 use crate::online::Phase;
+use crate::pages::PageExt as _;
 use crate::pages::{ActionRole, Page};
 
 pub(super) fn go(page: Page) -> impl Fn(&mut Window, &mut App) + 'static {

@@ -174,7 +174,7 @@ impl StudiesPage {
         let kept: Vec<String> = connected.iter().map(|name| name.to_lowercase()).collect();
         self.lichess.entries.retain(|key, _| kept.contains(key));
         self.sync_targets(window, cx);
-        if crate::prefs::get(cx).studies_tab.as_deref() == Some("lichess") {
+        if crate::prefs::get(cx).studies_tab == Some(kchess_contracts::types::StudiesTab::Lichess) {
             self.load_lichess(false, window, cx);
         }
     }

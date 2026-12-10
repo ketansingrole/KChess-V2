@@ -1,3 +1,4 @@
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -297,8 +298,8 @@ impl TeamsPage {
         let dialog = cx.new(|cx| JoinDialog::new(page, account, team, error, window, cx));
         crate::widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
-                .title(text::teams::join_2(&name))
-                .w(px(480.))
+                .title(text::teams::join_3(&name))
+                .w(DialogSize::Small)
                 .child(dialog.clone())
         });
     }
@@ -435,7 +436,7 @@ impl TeamsPage {
         crate::widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
                 .title(text::teams::MESSAGE_MEMBERS)
-                .w(px(480.))
+                .w(DialogSize::Small)
                 .child(dialog.clone())
         });
         window.defer(cx, move |window, cx| {
@@ -876,6 +877,7 @@ impl TeamsPage {
                 row.child(
                     Button::new(("teams-kick", index))
                         .small()
+                        .size(kchess_ui::widgets::ICON_TARGET)
                         .ghost()
                         .icon(icon("user-x"))
                         .accessibility_label(text::teams::remove_3(&name))

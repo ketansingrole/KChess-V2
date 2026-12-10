@@ -9,7 +9,6 @@ use super::Harness;
 fn a_wrong_move_goes_back_and_the_right_one_still_plays(cx: &mut gpui_kit::TestAppContext) {
     use gpui_kit::test::TestWindowExt as _;
     let mut app = Harness::start(cx);
-    app.online();
     app.cx.update(|cx| {
         crate::prefs::set(
             cx,

@@ -421,10 +421,10 @@ impl Render for EndgameDrills {
         let thinking = self.engine.thinking;
         let missing = self.engine.ready == Some(false);
         let your_turn = self.your_turn();
-        let (board_size, panel_height) = self
-            .play
-            .layout
-            .board_and_panel(widgets::MOVE_BOX_ROW, window);
+        let (board_size, panel_height) =
+            self.play
+                .layout
+                .board_and_panel(widgets::MOVE_BOX_ROW, window, cx);
         let sans = san_from(&self.drill.fen, &self.moves);
         let (tone, glyph, title, detail) = self.banner(&status, missing, thinking);
         let groups = self.training_groups();
@@ -586,6 +586,7 @@ impl EndgameDrills {
                         Button::new("drills-back")
                             .ghost()
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("chevron-left"))
                             .accessibility_label(text::practice::ALL_COURSES)
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -615,9 +616,7 @@ impl EndgameDrills {
                 takeback_button("drill-takeback", !self.moves.is_empty() && !thinking)
                     .on_click(cx.listener(|this, _, _, cx| this.takeback(cx))),
             )
-            .child(
-                flip_button("drill-flip", cx).on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
-            )
+            .child(flip_button("drill-flip").on_click(cx.listener(|this, _, _, cx| this.flip(cx))))
             .child(
                 Button::new("drill-restart")
                     .when(over, |button| button.primary())

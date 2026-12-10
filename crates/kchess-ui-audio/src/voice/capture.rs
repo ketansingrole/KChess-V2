@@ -5,8 +5,7 @@
 
 use kchess_ui::text;
 use std::path::PathBuf;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
 
 use cpal::traits::{DeviceTrait as _, HostTrait as _, StreamTrait as _};
@@ -21,17 +20,27 @@ pub type ChunkReceiver = mpsc::UnboundedReceiver<Chunk>;
 /// What the capture thread answers once the microphone opened: its rate and device name.
 type Opened = Result<(f64, String), CaptureError>;
 
+type Running = Sender<()>;
+
+type Stopped = Receiver<()>;
+
 /// A capture running on its own thread; dropping it stops it.
 pub struct Capture {
-    stop: Arc<AtomicBool>,
+    _running: Running,
     pub sample_rate: f64,
     /// The microphone's name, as the system gives it.
     pub device: String,
 }
 
-impl Drop for Capture {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
+impl Capture {
+    fn running() -> (Capture, Stopped) {
+        let (running, stopped) = std::sync::mpsc::channel();
+        let capture = Capture {
+            _running: running,
+            sample_rate: 0.,
+            device: String::new(),
+        };
+        (capture, stopped)
     }
 }
 
@@ -83,7 +92,7 @@ impl Opening {
             chunks,
             opened,
         } = self;
-        let (sample_rate, device) = await_open(opened, &capture.stop, OPEN_TIMEOUT)?;
+        let (sample_rate, device) = await_open(&opened, OPEN_TIMEOUT)?;
         capture.sample_rate = sample_rate;
         capture.device = device;
         Ok((capture, chunks))
@@ -94,11 +103,7 @@ impl Opening {
     pub fn pending() -> (Self, std::sync::mpsc::Sender<Opened>) {
         let (ready, opened) = std::sync::mpsc::channel();
         let (_, chunks) = mpsc::unbounded();
-        let capture = Capture {
-            stop: Arc::new(AtomicBool::new(false)),
-            sample_rate: 0.,
-            device: String::new(),
-        };
+        let (capture, _) = Capture::running();
         (
             Opening {
                 capture,
@@ -113,22 +118,17 @@ impl Opening {
 /// Start opening the microphone, without waiting for it: see `Opening::wait`.
 pub fn start(cx: &gpui_kit::App) -> Opening {
     let (sender, receiver) = mpsc::unbounded();
-    let stop = Arc::new(AtomicBool::new(false));
+    let (capture, stopped) = Capture::running();
     let (ready, opened) = std::sync::mpsc::channel::<Opened>();
     let opening = Opening {
-        capture: Capture {
-            stop: Arc::clone(&stop),
-            sample_rate: 0.,
-            device: String::new(),
-        },
+        capture,
         chunks: receiver,
         opened,
     };
     if let Some(path) = test_audio(cx) {
         match read_wav(&path) {
             Ok((samples, rate)) => {
-                let flag = Arc::clone(&stop);
-                std::thread::spawn(move || play_file(samples, rate, sender, flag));
+                std::thread::spawn(move || play_file(samples, rate, sender, &stopped));
                 let _ = ready.send(Ok((f64::from(rate), text::audio::TEST_AUDIO.into())));
             }
             Err(cause) => {
@@ -138,18 +138,13 @@ pub fn start(cx: &gpui_kit::App) -> Opening {
         return opening;
     }
     // The stream lives on its own thread: some platforms' streams cannot move between threads.
-    let flag = Arc::clone(&stop);
-    std::thread::spawn(move || listen(&ready, sender, &flag));
+    std::thread::spawn(move || listen(&ready, sender, &stopped));
     opening
 }
 
-/// Opens the default microphone on this thread and sends its mono chunks until `flag` is set,
-/// answering `ready` once it is open or has failed.
-fn listen(
-    ready: &std::sync::mpsc::Sender<Opened>,
-    sender: mpsc::UnboundedSender<Chunk>,
-    flag: &AtomicBool,
-) {
+/// Opens the default microphone on this thread and sends its mono chunks until the capture is
+/// dropped (`stopped`), answering `ready` once it is open or has failed.
+fn listen(ready: &Sender<Opened>, sender: mpsc::UnboundedSender<Chunk>, stopped: &Stopped) {
     let host = cpal::default_host();
     let Some(device) = host.default_input_device() else {
         let _ = ready.send(Err(CaptureError::Missing));
@@ -230,32 +225,22 @@ fn listen(
     if ready.send(Ok((f64::from(rate), name))).is_err() {
         return;
     }
-    while !flag.load(Ordering::Relaxed) {
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    stopped.recv().ok();
     drop(stream);
 }
 
 /// How long a microphone may take to open.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// The opened stream's rate and device name. On a timeout the capture thread is told to stop and
-/// its late answer goes nowhere, so a microphone that opens afterwards (a slow headset, a
+/// The opened stream's rate and device name. On a timeout the dropped capture stops its thread,
+/// whose late answer goes nowhere, so a microphone that opens afterwards (a slow headset, a
 /// permission prompt answered late) closes at once instead of staying on for the session.
-fn await_open(
-    opened: std::sync::mpsc::Receiver<Result<(f64, String), CaptureError>>,
-    stop: &AtomicBool,
-    timeout: Duration,
-) -> Result<(f64, String), CaptureError> {
-    match opened.recv_timeout(timeout) {
-        Ok(answer) => answer,
-        Err(_) => {
-            stop.store(true, Ordering::Relaxed);
-            Err(CaptureError::Busy(
-                text::audio::THE_MICROPHONE_DID_NOT_ANSWER.into(),
-            ))
-        }
-    }
+fn await_open(opened: &Receiver<Opened>, timeout: Duration) -> Opened {
+    opened.recv_timeout(timeout).unwrap_or_else(|_| {
+        Err(CaptureError::Busy(
+            text::audio::THE_MICROPHONE_DID_NOT_ANSWER.into(),
+        ))
+    })
 }
 
 fn classify(cause: &cpal::Error) -> CaptureError {
@@ -268,28 +253,30 @@ fn classify(cause: &cpal::Error) -> CaptureError {
     }
 }
 
+const CHUNK_TIME: Duration = Duration::from_millis(100);
+
 /// The test file's samples, chunk by chunk in real time, then silence (so the recognizer hears
-/// the utterance end).
+/// the utterance end), until the capture is dropped (`stopped`).
 fn play_file(
     samples: Vec<f32>,
     rate: u32,
     sender: mpsc::UnboundedSender<Chunk>,
-    stop: Arc<AtomicBool>,
+    stopped: &Stopped,
 ) {
     let chunk_len = (rate / 10).max(1) as usize;
     let silence = std::iter::repeat_n(0., chunk_len * 20);
     let all: Vec<f32> = samples.into_iter().chain(silence).collect();
-    for chunk in all.chunks(chunk_len) {
-        if stop.load(Ordering::Relaxed) || sender.unbounded_send(chunk.to_vec()).is_err() {
+    let chunks = all
+        .chunks(chunk_len)
+        .map(<[f32]>::to_vec)
+        .chain(std::iter::repeat_with(|| vec![0.; chunk_len]));
+    for chunk in chunks {
+        if sender.unbounded_send(chunk).is_err() {
             return;
         }
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    while !stop.load(Ordering::Relaxed) {
-        if sender.unbounded_send(vec![0.; chunk_len]).is_err() {
+        if stopped.recv_timeout(CHUNK_TIME) != Err(RecvTimeoutError::Timeout) {
             return;
         }
-        std::thread::sleep(Duration::from_millis(100));
     }
 }
 
@@ -409,5 +396,61 @@ impl Heard {
             Heard::Nothing => text::audio::no_sound_from_check_that_its(device),
             Heard::Quiet => text::audio::sounds_quiet_speak_up_or_raise(device),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use futures::StreamExt as _;
+
+    fn wav(rate: u32, channels: u16, frames: &[&[i16]]) -> Vec<u8> {
+        let data: Vec<u8> = frames
+            .iter()
+            .flat_map(|frame| frame.iter().flat_map(|sample| sample.to_le_bytes()))
+            .collect();
+        let block = channels * 2;
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"RIFF");
+        bytes.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(b"WAVEfmt ");
+        bytes.extend_from_slice(&16u32.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&channels.to_le_bytes());
+        bytes.extend_from_slice(&rate.to_le_bytes());
+        bytes.extend_from_slice(&(rate * u32::from(block)).to_le_bytes());
+        bytes.extend_from_slice(&block.to_le_bytes());
+        bytes.extend_from_slice(&16u16.to_le_bytes());
+        bytes.extend_from_slice(b"data");
+        bytes.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&data);
+        bytes
+    }
+
+    #[test]
+    fn a_stereo_test_recording_is_heard_as_its_channels_averaged() {
+        let path = std::env::temp_dir().join(format!("kchess-voice-{}.wav", std::process::id()));
+        std::fs::write(
+            &path,
+            wav(16_000, 2, &[&[16_384, 0], &[-16_384, -16_384], &[0, 8_192]]),
+        )
+        .unwrap();
+        let read = read_wav(&path);
+        std::fs::remove_file(&path).unwrap();
+        let (samples, rate) = read.unwrap();
+        assert_eq!(rate, 16_000);
+        assert_eq!(samples, [0.25, -0.5, 0.125]);
+    }
+
+    #[test]
+    fn dropping_the_capture_stops_its_test_recording() {
+        let (capture, stopped) = Capture::running();
+        let (sender, mut chunks) = mpsc::unbounded();
+        let playing =
+            std::thread::spawn(move || play_file(vec![0.5; 1_600], 16_000, sender, &stopped));
+        assert!(futures::executor::block_on(chunks.next()).is_some());
+        drop(capture);
+        playing.join().unwrap();
     }
 }

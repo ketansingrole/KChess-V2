@@ -10,7 +10,7 @@ impl AnalysisPage {
     /// Write the board to its study when it changed there; the answer, for a
     /// quit to wait on.
     pub(super) fn persist_study(&mut self, cx: &mut Context<Self>) -> Option<StudySave> {
-        self.study_save = None;
+        self.study_save.cancel();
         if self.study.is_empty() {
             return None;
         }

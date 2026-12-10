@@ -7,8 +7,28 @@ use crate::theme::icon_size;
 use gpui_kit::component::animation::EffectTransition;
 
 /// Something under way: the loader turning, at `size`, in the text's color unless given one.
-pub fn spinner(size: Pixels) -> Busy {
-    Busy { size, color: None }
+pub fn spinner(size: SpinnerSize) -> Busy {
+    Busy {
+        size: size.pixels(),
+        color: None,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SpinnerSize {
+    BesideCaption,
+    BesideText,
+    Page,
+}
+
+impl SpinnerSize {
+    pub const fn pixels(self) -> Pixels {
+        match self {
+            SpinnerSize::BesideCaption => icon_size::TINY,
+            SpinnerSize::BesideText => icon_size::MEDIUM,
+            SpinnerSize::Page => icon_size::HUGE,
+        }
+    }
 }
 
 #[derive(IntoElement)]
@@ -379,7 +399,7 @@ impl RenderOnce for StatusBanner {
                 if self.busy {
                     div()
                         .flex_none()
-                        .child(spinner(px(16.)).color(icon_color))
+                        .child(spinner(SpinnerSize::BesideText).color(icon_color))
                         .into_any_element()
                 } else {
                     glyph

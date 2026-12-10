@@ -14,7 +14,9 @@ use super::StoreContext;
 use super::sql::{Sql as _, transaction};
 use crate::host::{Host, Level};
 use kchess_contracts::check::{Username, check};
+use kchess_contracts::defaults::default_settings;
 use kchess_contracts::error::{CoreError, Result};
+use kchess_contracts::types::EngineLevel;
 use kchess_contracts::types::{
     Account, AppData, GameLibraryOverview, GamePage, GamePageQuery, GameRecord, LichessGame,
     RatingSeries, Settings, StoredReview,
@@ -58,13 +60,6 @@ fn list_columns() -> String {
         .copied()
         .collect::<Vec<_>>()
         .join(", ")
-}
-
-/// The default settings, as the contracts define them.
-pub(crate) fn default_settings() -> Settings {
-    // The contracts' defaults read the domain's bundled engine levels, which are known levels.
-    kchess_contracts::defaults::default_settings()
-        .unwrap_or_else(|cause| unreachable!("the bundled default settings are valid: {cause}"))
 }
 
 pub fn as_json<T: Serialize>(value: T) -> Result<Value> {
@@ -159,8 +154,12 @@ fn stored_setting(key: &str, default: &Value, value: &Value) -> Option<Value> {
                 Value::String(text) => text.split(',').map(str::to_owned).collect(),
                 other => serde_json::from_value(other.clone()).ok()?,
             };
+            let known: Vec<EngineLevel> = levels
+                .iter()
+                .filter_map(|level| EngineLevel::from_key(level))
+                .collect();
             Some(json!(kchess_domain::training::engine_levels::normalize(
-                &levels
+                &known
             )))
         }
         ("soundVolume", _) => {
@@ -933,6 +932,41 @@ impl<'db> GameRows<'db> {
             })
             .collect::<Result<Vec<_>>>()?;
         self.upsert.execute(params_from_iter(params)).sql()?;
+        Ok(())
+    }
+
+    pub(super) fn write_game(&mut self, game: &LichessGame, account: &str) -> Result<()> {
+        let text = |text: &str| SqlValue::Text(text.to_owned());
+        let optional = |text: Option<&str>| {
+            text.map_or(SqlValue::Null, |text| SqlValue::Text(text.to_owned()))
+        };
+        let number = |number: Option<i64>| number.map_or(SqlValue::Null, SqlValue::Integer);
+        let row: [(&str, SqlValue); GAME_KEYS.len()] = [
+            ("account", text(account)),
+            ("id", text(&game.id)),
+            ("createdAt", SqlValue::Integer(game.created_at)),
+            ("lastMoveAt", SqlValue::Integer(game.last_move_at)),
+            ("rated", SqlValue::Integer(i64::from(game.rated))),
+            ("speed", text(game.speed.as_str())),
+            ("perf", text(game.perf.as_str())),
+            ("status", text(game.status.as_str())),
+            (
+                "winner",
+                optional(game.winner.map(kchess_domain::color::name)),
+            ),
+            ("color", text(kchess_domain::color::name(game.color))),
+            ("opponent", text(&game.opponent)),
+            ("opponentRating", number(game.opponent_rating)),
+            ("playerRating", number(game.player_rating)),
+            ("ratingDiff", number(game.rating_diff)),
+            ("opening", optional(game.opening.as_deref())),
+            ("moves", text(&game.moves)),
+            ("pgn", optional(game.pgn.as_deref())),
+        ];
+        debug_assert!(row.iter().map(|(key, _)| *key).eq(GAME_KEYS));
+        self.upsert
+            .execute(params_from_iter(row.into_iter().map(|(_, value)| value)))
+            .sql()?;
         Ok(())
     }
 }

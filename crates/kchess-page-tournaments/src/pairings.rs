@@ -13,6 +13,7 @@ use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseName, GameId, LichessId, Username};
 use kchess_contracts::types::{BulkClock, BulkPair, BulkPairing, BulkRule, NewBulkPairing, Reply};
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -126,7 +127,7 @@ impl BulkPairings {
         widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
                 .title(text::tournaments::BULK_PAIRINGS)
-                .w(px(600.))
+                .w(DialogSize::Large)
                 .child(view.clone())
         });
     }
@@ -725,6 +726,7 @@ impl BulkPairings {
                 line.child(
                     Button::new(("bulk-remove-pair", index))
                         .small()
+                        .size(kchess_ui::widgets::ICON_TARGET)
                         .ghost()
                         .icon(icon("x"))
                         .accessibility_label(SharedString::from(text::tournaments::remove_game(

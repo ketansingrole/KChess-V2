@@ -227,3 +227,35 @@ fn an_organiser_edits_the_event(cx: &mut gpui_kit::TestAppContext) {
     page.click("broadcast-event-cancel");
     assert!(!dialog_open(&mut page));
 }
+
+#[gpui_kit::test]
+fn a_cover_is_asked_of_the_core_once_and_shown(cx: &mut gpui_kit::TestAppContext) {
+    let cover = "https://image.lichess.org/display?path=cover.png";
+    let refused = "https://image.lichess.org/display?path=gone.png";
+    let mut covered = summary(TOUR, "Live Open", "active", true);
+    covered["image"] = json!(cover);
+    let mut missing = summary("tour0002", "Coming Cup", "upcoming", false);
+    missing["image"] = json!(refused);
+    let mut page = open_with(cx, &[], |scripted| {
+        scripted
+            .answer::<calls::Broadcasts>(from(json!([covered, missing])))
+            .on::<calls::LichessPicture>(move |call| {
+                if call.url.0 == cover {
+                    Ok(from(json!({ "format": "png", "base64": "iVBORw0KGgo=" })))
+                } else {
+                    Err(kchess_contracts::error::CoreError::new(
+                        "Lichess didn't send this picture.",
+                    ))
+                }
+            });
+    });
+    page.show();
+    page.tab(Tab::Broadcasts);
+    page.tab(Tab::Tv);
+    page.tab(Tab::Broadcasts);
+    assert_eq!(page.in_window(|_, cx| crate::covers_shown(cx)), 1);
+    assert_eq!(
+        page.script.calls::<calls::LichessPicture>(),
+        [[json!(cover)], [json!(refused)]]
+    );
+}

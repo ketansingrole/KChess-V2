@@ -8,6 +8,7 @@ use kchess_ui::text;
 
 use crate::assets::icon;
 use crate::pages::settings::Section;
+use crate::pages::settings::SectionExt as _;
 use crate::pages::{PageCommand, Run};
 use crate::quick_pick;
 

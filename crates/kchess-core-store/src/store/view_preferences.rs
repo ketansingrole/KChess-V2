@@ -13,8 +13,8 @@ use super::documents::{read_document, write_document};
 use super::json_codec::js_json;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{ViewPreference, ViewPreferences};
+use kchess_domain::js::integral;
 use kchess_domain::js::utf16_len;
-use kchess_domain::misc::value::integral;
 
 /// The document holding every preference, as `{ key: value }`.
 pub(crate) const VIEW_PREFERENCES: &str = "view:preferences";
@@ -76,7 +76,7 @@ pub fn set(ctx: &StoreContext, preference: &ViewPreference) -> Result<()> {
 mod tests {
     use super::*;
     use crate::store::in_memory;
-    use kchess_contracts::types::ClockRotation;
+    use kchess_contracts::types::{ClockRotation, WatchTab};
     use serde_json::json;
 
     /// A profile's document as today's releases leave it reads by its types: one value that
@@ -93,7 +93,7 @@ mod tests {
             });
             write_document(ctx.db, VIEW_PREFERENCES, &kept, "too many").unwrap();
             let read = all(ctx).unwrap();
-            assert_eq!(read.watch_tab.as_deref(), Some("friends"));
+            assert_eq!(read.watch_tab, Some(WatchTab::Friends));
             assert_eq!(read.analysis_lines, Some(4));
             assert_eq!((read.interface_zoom, read.knight_length), (None, None));
             set(ctx, &ViewPreference::KnightLength(Some(60))).unwrap();

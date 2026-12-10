@@ -1,6 +1,7 @@
 //! Playing (Stockfish, online, a new board), the app's own commands and followed players.
 
 use gpui_kit::*;
+use kchess_domain::color::ColorChoice;
 
 use super::command::{Command, Kind};
 use crate::assets::icon;
@@ -9,42 +10,34 @@ use kchess_ui::text;
 
 /// Stockfish at each level and side, online games, a new analysis board.
 pub(super) fn play_commands(cx: &App) -> Vec<Command> {
-    let levels: Vec<String> = cx
+    let levels = cx
         .global::<SettingsHandle>()
         .0
         .read(cx)
         .settings
         .core
         .engine_levels
-        .iter()
-        .filter_map(|level| {
-            serde_json::to_value(level)
-                .ok()?
-                .as_str()
-                .map(str::to_string)
-        })
-        .collect();
+        .clone();
     let mut list = Vec::new();
     for level in levels {
-        let info = crate::game::engine_level(&level);
-        let name = info.map_or(level.clone(), |info| info.label.clone());
+        let info = kchess_domain::training::engine_levels::info(level);
+        let name = &info.label;
         let strength = info
-            .and_then(|info| info.elo)
+            .elo
             .map_or(text::FULL_STRENGTH.to_string(), |elo| format!("~{elo}"));
         for (color, color_label) in [
-            ("white", text::SIDE_WHITE),
-            ("black", text::SIDE_BLACK),
-            ("random", text::app::RANDOM_SIDE),
+            (ColorChoice::White, text::SIDE_WHITE),
+            (ColorChoice::Black, text::SIDE_BLACK),
+            (ColorChoice::Random, text::app::RANDOM_SIDE),
         ] {
-            let level = level.clone();
             list.push(
                 Command::new(
-                    format!("play:stockfish:{level}:{color}"),
-                    text::app::play_stockfish(&name),
+                    format!("play:stockfish:{}:{}", level.as_str(), color.as_str()),
+                    text::app::play_stockfish_2(name),
                     icon("cpu"),
-                    move |window, cx| crate::pages::computer::play_level(&level, color, window, cx),
+                    move |window, cx| crate::pages::computer::play_level(level, color, window, cx),
                 )
-                .kind(if color == "white" {
+                .kind(if color == ColorChoice::White {
                     Kind::Command
                 } else {
                     Kind::OtherSide

@@ -146,13 +146,9 @@ impl SquareColors {
         }
         let correct = square_color(&self.square) == color;
         self.flash = Some(correct);
-        self.flash_timer = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(FLASH).await;
-            this.update(cx, |this, cx| {
-                this.flash = None;
-                cx.notify();
-            })
-            .ok();
+        self.flash_timer = Some(kchess_ui_app::timer::after(FLASH, cx, |this, cx| {
+            this.flash = None;
+            cx.notify();
         }));
         self.tally.record(correct);
         if !correct {

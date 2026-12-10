@@ -10,6 +10,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{LichessId, PgnText, Username};
 use kchess_contracts::types::{MyBroadcastRound, Reply};
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::icon;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
@@ -33,7 +34,7 @@ pub fn open(
     widgets::open_dialog(window, cx, move |dialog_box, _, _| {
         dialog_box
             .title(text::board::SEND_TO_A_BROADCAST)
-            .w(px(520.))
+            .w(DialogSize::Medium)
             .child(dialog.clone())
     });
 }

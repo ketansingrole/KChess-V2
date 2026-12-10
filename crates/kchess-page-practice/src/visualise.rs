@@ -109,6 +109,7 @@ pub struct Visualise {
 
 impl Visualise {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Visualise {
+        crate::prefs::observe(cx, |prefs| prefs.visualise_length);
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let level_select = cx.new(|cx| {
             SelectState::new(
@@ -150,7 +151,7 @@ impl Visualise {
             asked: 0,
             level_select,
             board,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>, cx),
             playback: None,
             square_box,
             _subscriptions: subscriptions,
@@ -482,7 +483,9 @@ impl Render for Visualise {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let running = self.run.running();
-        let (board_size, panel_height) = self.layout.board_and_panel(under_board::height(), window);
+        let (board_size, panel_height) =
+            self.layout
+                .board_and_panel(under_board::height(), window, cx);
         let length = Self::length(cx);
         let panel = widgets::side_panel(&palette)
             .id("visualise-panel")

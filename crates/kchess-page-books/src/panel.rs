@@ -81,6 +81,7 @@ impl BooksPage {
             .child(
                 Button::new("books-flip")
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .ghost()
                     .icon(icon("arrow-up-down"))
                     .accessibility_label(text::FLIP_BOARD)

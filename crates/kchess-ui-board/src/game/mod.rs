@@ -53,26 +53,11 @@ pub fn setup_pgn(setup: &Setup, moves: &[String], headers: &[(&str, &str)]) -> O
     kchess_domain::pgn::setup_pgn(setup.variant, &setup.fen, moves, headers).ok()
 }
 
-use kchess_contracts::Level;
-use kchess_domain::training::engine_levels::{self, EngineLevelInfo};
 use kchess_domain::training::openings::{self, OpeningName};
 
 /// The opening a game set up as `setup` reached after `ply` of `moves`.
 pub fn opening_at<S: AsRef<str>>(setup: &Setup, moves: &[S], ply: usize) -> Option<OpeningName> {
     openings::opening_at(setup.variant.as_str(), &setup.fen, moves, ply as f64)
-}
-
-/// A computer level's search profile; none for a level the ladder does not know.
-pub fn engine_level(level: &str) -> Option<&'static EngineLevelInfo> {
-    engine_levels::info(level)
-}
-
-/// "Grandmaster · ~2550"; empty for a level the ladder does not know.
-pub fn engine_level_label(level: &str) -> String {
-    engine_levels::label(level).unwrap_or_else(|cause| {
-        crate::log::write(Level::Warn, "engine-levels", &cause);
-        String::new()
-    })
 }
 
 /// "Oct 22, 2026" in local time.

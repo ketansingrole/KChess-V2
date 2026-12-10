@@ -63,7 +63,6 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, Icon, IndexPath, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_contracts::Level;
 use kchess_contracts::types::{
     AppTheme, Appearance, CloseAction, CoordinateMode, EngineLevel, EngineStatus, PieceAnimation,
     ProfileArea, PromotionMode, Settings,
@@ -79,7 +78,7 @@ use crate::widgets::columns;
 use kchess_ui::icon;
 
 // Its categories, as other pages open Settings at one (`kchess_ui_nav::sections`).
-pub use kchess_ui_nav::sections::{Section, SectionGroup};
+pub use kchess_ui_nav::sections::{Section, SectionExt, SectionGroup};
 
 /// The light and dark choice, as Settings and Quick Pick offer it: its name and icon.
 pub const APPEARANCES: [(Appearance, kchess_ui::text::Message, &str); 3] = [
@@ -157,11 +156,8 @@ fn zoom_hint(cx: &App) -> String {
 /// The titles of a category's rows, as they are drawn (a test checks every drawn title is here,
 /// so a new row is found too): ⌘K finds the category by each, and opens it at that row.
 fn kept_section(cx: &App) -> Option<Section> {
-    let label = crate::prefs::get(cx).settings_section.clone()?;
-    SectionGroup::ALL
-        .into_iter()
-        .flat_map(SectionGroup::sections)
-        .find(|section| section.label() == label)
+    crate::prefs::get(cx)
+        .settings_section
         .filter(|section| *section != Section::Appearance)
 }
 
@@ -288,11 +284,6 @@ struct Rung {
     elo: Option<f64>,
 }
 
-/// A ladder level's id as Settings stores it.
-fn level_id(id: &str) -> Result<EngineLevel, String> {
-    EngineLevel::from_key(id).ok_or_else(|| text::settings::engine_level_not_one_kchess_has(id))
-}
-
 pub struct SettingsPage {
     section: Section,
     area: Measured,
@@ -383,18 +374,12 @@ fn volume_slider(volume: f64) -> SliderState {
 fn level_ladder() -> Vec<Rung> {
     engine_levels::ladder()
         .iter()
-        .map(|rung| {
-            Ok(Rung {
-                id: level_id(&rung.id)?,
-                label: rung.label.clone(),
-                elo: rung.elo,
-            })
+        .map(|rung| Rung {
+            id: rung.id,
+            label: rung.label.clone(),
+            elo: rung.elo,
         })
-        .collect::<Result<_, String>>()
-        .unwrap_or_else(|cause| {
-            crate::log::write(Level::Warn, "settings", &cause);
-            Vec::new()
-        })
+        .collect()
 }
 
 impl SettingsPage {
@@ -529,16 +514,27 @@ impl SettingsPage {
             cx.subscribe(
                 &cx.global::<crate::core::AppCore>().events.clone(),
                 |this, _, event: &crate::core::ClientEvent, cx| {
-                    if let crate::core::ClientEvent::Event(
-                        crate::core::CoreEvent::TablebaseProgress(progress),
-                    ) = event
-                    {
-                        this.tablebase_progress(progress, cx);
+                    use crate::core::{ClientEvent, CoreEvent};
+                    match event {
+                        ClientEvent::Event(CoreEvent::TablebaseProgress(progress)) => {
+                            this.tablebase_progress(progress, cx);
+                        }
+                        ClientEvent::Event(CoreEvent::VoiceModelProgress(progress)) => {
+                            this.voice_model_progress(progress, cx);
+                        }
+                        _ => {}
                     }
                 },
             ),
-            crate::core::profile_changes(cx, &[ProfileArea::VoiceHistory], move |cx| {
-                page.update(cx, |page, cx| page.voice_history_changed(cx))
+            crate::core::profile_changes(cx, &[ProfileArea::VoiceHistory], {
+                let page = page.clone();
+                move |cx| {
+                    page.update(cx, |page, cx| page.voice_history_changed(cx))
+                        .ok();
+                }
+            }),
+            crate::core::profile_changes(cx, &[ProfileArea::VoiceModel], move |cx| {
+                page.update(cx, |page, cx| page.voice_model_changed(cx))
                     .ok();
             }),
         ]
@@ -732,9 +728,9 @@ impl SettingsPage {
             self.stop_mic_test(cx);
         }
         self.section = section;
-        crate::prefs::keep(
+        crate::prefs::set(
             cx,
-            crate::prefs::ViewPreference::SettingsSection(Some(section.label().to_string())),
+            crate::prefs::ViewPreference::SettingsSection(Some(section)),
         );
         self.reveal = None;
         self.scroll.set_offset(Point::default());
@@ -853,13 +849,9 @@ impl SettingsPage {
             REVEAL_LIT
         };
         self.reveals += 1;
-        let task = cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(lit).await;
-            this.update(cx, |this, cx| {
-                this.reveal = None;
-                cx.notify();
-            })
-            .ok();
+        let task = kchess_ui_app::timer::after(lit, cx, |this, cx| {
+            this.reveal = None;
+            cx.notify();
         });
         self.reveal = Some(Reveal {
             title,

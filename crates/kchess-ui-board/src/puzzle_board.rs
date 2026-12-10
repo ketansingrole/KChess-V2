@@ -423,16 +423,13 @@ impl PuzzleBoard {
             self.flash = true;
             self.hinted = false;
             let generation = self.generation.current();
-            self.timers.push(cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(FLASH).await;
-                this.update(cx, |this, cx| {
+            self.timers
+                .push(kchess_ui_app::timer::after(FLASH, cx, move |this, cx| {
                     if this.generation.is_current(generation) {
                         this.flash = false;
                         cx.notify();
                     }
-                })
-                .ok();
-            }));
+                }));
             cx.emit(PuzzleBoardEvent::Move {
                 index,
                 correct: false,
@@ -472,9 +469,8 @@ impl PuzzleBoard {
         self.waiting = true;
         let delay = self.reply_delay;
         let generation = self.generation.current();
-        self.timers.push(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(delay).await;
-            this.update(cx, |this, cx| {
+        self.timers
+            .push(kchess_ui_app::timer::after(delay, cx, move |this, cx| {
                 if !this.generation.is_current(generation) {
                     return;
                 }
@@ -484,9 +480,7 @@ impl PuzzleBoard {
                 }
                 this.waiting = false;
                 this.redraw(cx);
-            })
-            .ok();
-        }));
+            }));
     }
 
     /// Light up the piece to move, or hide it again.

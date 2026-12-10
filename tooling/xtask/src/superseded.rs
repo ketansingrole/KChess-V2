@@ -1,89 +1,27 @@
-//! Deletes what a build folder keeps of compiled units that no current build uses: those a newer
-//! build replaced, and those left behind by a change nothing will replace them after.
-//!
-//! Cargo names every unit it compiles by its package and a hash. The hash covers the package's
-//! version, its features, its dependencies' hashes, the profile and the compiler, and Cargo never
-//! deletes one: the unit's folder (`build/<package>/<hash>`, its fingerprint and outputs, since
-//! Cargo 1.100; before, `.fingerprint/<package>-<hash>`, `deps/…-<hash>…` and
-//! `build/<package>-<hash>`, which 1.100 leaves where they are) and rustc's incremental cache for
-//! it (`incremental/<crate>-<id>`, up to 1 GB each) stay after a release bump, a lockfile change
-//! or a new compiler has given the unit a new hash. By 2026-11-10 the main checkout's `target/debug` held 104 incremental caches
-//! of `kchess_service` and 74 of `kchess_core`: 76 GB of incremental caches, 31 GB of `deps`.
-//!
-//! Age alone says nothing about whether a unit is needed again: Cargo stamps a unit when it
-//! compiles it, not when a build finds it fresh and uses it. So a unit is current when Cargo's
-//! own records say a build may still use it:
-//!
-//! - It is the newest build of what it is (its package, target, check or build, own features and
-//!   flags) among the units built on their own (nothing depends on them, or they were built
-//!   after everything that does). Its older builds are replaced.
-//! - Unless its package no longer has its target (a test, binary, example or bench deleted or
-//!   renamed: `cargo metadata` of the workspace does not list it), or the same target was built
-//!   with other features or flags more than [`LEFT_BEHIND`] after it, and this variant not since.
-//!   Nothing will ever build either again under the same identity, so nothing would replace them:
-//!   on 2026-11-11 the main checkout kept 86 builds of deleted tests that way.
-//! - Or a current unit depends on it, by the fingerprint each fingerprint records for its
-//!   dependencies. A dependency rebuilt in place since has a new fingerprint, so that one names
-//!   no unit; it keeps the units it may be that were built since the dependent was. Keeping
-//!   every unit of its name instead kept all 51 builds of `kchess_core` there.
-//!
-//! Every other unit goes: its fingerprint, outputs and incremental cache. An incremental cache
-//! belongs to the unit whose compilation started it: Cargo stamps a unit's fingerprint folder
-//! (`invoked.timestamp`) just before it starts rustc, which names the cache's session after its
-//! own start time. A cache is deleted only when every unit of its crate started within a minute
-//! before it is not current; one it cannot place is kept.
-//!
-//! What this gets wrong costs a build, never a wrong one: a variant built less often than every
-//! [`LEFT_BEHIND`] while another is built, or a target that exists only on another branch, is
-//! compiled again from scratch when next used.
-//!
-//! It runs with the object sweep (`sweep.rs`) under Cargo's build lock, before `check`,
-//! `check-fast` and `app`. On 2026-11-10 `cargo xtask sweep --dry-run` found 922 replaced builds,
-//! 63.6 GB, in the main checkout's 105 GB `target/`; on a copy of a smaller one, deleting them
-//! kept `cargo build -p kchess-gpui` and `cargo test --workspace` fresh (nothing compiled).
-
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// How long before an incremental session's start the unit that started it was stamped, at most.
-const STARTUP: Duration = Duration::from_secs(60);
-/// How far a session's start may precede its unit's stamp: the two clocks are read separately.
-const SKEW: Duration = Duration::from_secs(1);
-/// How much later another variant of a target (other features or flags) must have been built for
-/// one not built since to be left behind: a week of building the other, so a variant used once a
-/// week is kept.
+const STAMP_BEFORE_SESSION_AT_MOST: Duration = Duration::from_secs(60);
+const CLOCK_SKEW: Duration = Duration::from_secs(1);
 pub const LEFT_BEHIND: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
-/// Each workspace package's target names, as `cargo metadata` lists them.
 pub type Targets = HashMap<String, HashSet<String>>;
 
-/// One compiled unit, from its fingerprint.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Unit {
-    /// The fingerprint folder's name, `<package>-<hash>`.
     pub folder: String,
-    /// Its package's name.
     pub package: String,
-    /// Whether it is the run of a build script, which its package's library depends on.
     pub build_run: bool,
-    /// What it is: two units with the same identity are builds of one thing.
     pub identity: String,
-    /// What it builds, however: the identity without its features and flags.
     pub target: String,
-    /// Its fingerprint file's stem (`lib-kchess_core`, `test-integration-test-core_close`).
     pub stem: String,
-    /// The crate rustc compiles for it, which names its incremental cache.
     pub krate: String,
-    /// Its own fingerprint, as its dependents record it.
     pub fingerprint: Option<u64>,
-    /// Its dependencies: the crate name it uses each by, and their fingerprints.
     pub dependencies: Vec<(String, u64)>,
-    /// When Cargo last started compiling it.
     pub invoked: Option<SystemTime>,
 }
 
-/// What a sweep of one profile folder deletes, and how big it is.
 #[derive(Debug, Default, PartialEq)]
 pub struct Plan {
     pub paths: Vec<PathBuf>,
@@ -91,16 +29,12 @@ pub struct Plan {
     pub bytes: u64,
 }
 
-/// The unit hash in a `deps` file's name (`lib<crate>-<hash>.rlib`, `<crate>-<hash>`,
-/// `<crate>-<hash>.<cgu>.rcgu.o`), when it has one.
 pub fn hash_of(file: &str) -> Option<&str> {
     let stem = file.split('.').next()?;
     let hash = stem.rsplit_once('-')?.1;
     (hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_hexdigit())).then_some(hash)
 }
 
-/// Whether a unit was checked (`cargo check`, clippy: metadata only) or built, from its outputs'
-/// file names; neither when it has none in `deps` (a build script's run, or outputs gone).
 pub fn mode(outputs: &[&str]) -> &'static str {
     if outputs
         .iter()
@@ -114,8 +48,6 @@ pub fn mode(outputs: &[&str]) -> &'static str {
     }
 }
 
-/// The crate rustc compiles for a fingerprint file's stem (`lib-kchess_core`,
-/// `test-integration-test-core_close`, `bin-kchess-fake-uci`, `build-script-build-script-build`).
 pub fn crate_of(stem: &str) -> String {
     let stem = stem.strip_prefix("test-").unwrap_or(stem);
     let name = [
@@ -132,8 +64,6 @@ pub fn crate_of(stem: &str) -> String {
     name.replace('-', "_")
 }
 
-/// The unit a fingerprint file describes: `json` is its `<stem>.json`, `own` the hexadecimal
-/// fingerprint in the file `<stem>`. `None` when it cannot be read, so the unit is never deleted.
 pub fn unit(
     folder: &str,
     stem: &str,
@@ -180,7 +110,6 @@ pub fn unit(
     })
 }
 
-/// A fingerprint as Cargo writes it to a file: its eight bytes, little-endian, in hexadecimal.
 pub fn fingerprint(hex: &str) -> Option<u64> {
     let hex = hex.trim();
     if hex.len() != 16 || !hex.is_ascii() {
@@ -193,12 +122,6 @@ pub fn fingerprint(hex: &str) -> Option<u64> {
     Some(u64::from_le_bytes(bytes))
 }
 
-/// The units still in use: the newest of each identity among the units built on their own
-/// (nothing depends on them, or they were built after everything that does), unless `removed`
-/// says their target is gone or another variant of it left them behind, and what they depend
-/// on. A dependency whose fingerprint none has any more was rebuilt since, so it is one of the
-/// units it may be (its package's build script runs, or each library of its name) built since
-/// the dependent was, and those are kept.
 pub fn current(units: &[Unit], removed: impl Fn(&Unit) -> bool) -> HashSet<usize> {
     let mut dependents: HashMap<u64, Vec<usize>> = HashMap::new();
     let mut latest: HashMap<&str, Option<SystemTime>> = HashMap::new();
@@ -242,7 +165,6 @@ pub fn current(units: &[Unit], removed: impl Fn(&Unit) -> bool) -> HashSet<usize
         })
     };
     let mut live: HashSet<usize> = HashSet::new();
-    // Builds of one thing stamped at the same moment are all kept.
     let mut stack: Vec<usize> = on_their_own
         .into_iter()
         .filter(|index| {
@@ -275,9 +197,6 @@ pub fn current(units: &[Unit], removed: impl Fn(&Unit) -> bool) -> HashSet<usize
     live
 }
 
-/// The name of the target a fingerprint file's stem builds, when it is one its package may drop
-/// (a test, binary, example or bench); `None` for its library and build script, which last as
-/// long as the package.
 pub fn droppable(stem: &str) -> Option<&str> {
     let stem = stem.strip_prefix("test-").unwrap_or(stem);
     ["integration-test-", "example-", "bench-", "bin-"]
@@ -285,16 +204,12 @@ pub fn droppable(stem: &str) -> Option<&str> {
         .find_map(|kind| stem.strip_prefix(kind))
 }
 
-/// Whether `unit` builds a target its workspace package no longer has. A package not in
-/// `targets` (a dependency's, or one this cannot tell) keeps every target.
 pub fn removed(unit: &Unit, targets: &Targets) -> bool {
     targets
         .get(&unit.package)
         .is_some_and(|names| droppable(&unit.stem).is_some_and(|name| !names.contains(name)))
 }
 
-/// Each package's target names in `cargo metadata --no-deps` output; `None` when it cannot be
-/// read.
 pub fn targets_of(metadata: &str) -> Option<Targets> {
     let value: serde_json::Value = serde_json::from_str(metadata).ok()?;
     value
@@ -313,8 +228,6 @@ pub fn targets_of(metadata: &str) -> Option<Targets> {
         .collect()
 }
 
-/// The targets of the workspace at `workspace`, from Cargo: `None` when it has none or Cargo
-/// cannot say, so no target counts as removed.
 pub fn workspace_targets(workspace: &Path) -> Option<Targets> {
     let output = std::process::Command::new("cargo")
         .args([
@@ -335,17 +248,12 @@ pub fn workspace_targets(workspace: &Path) -> Option<Targets> {
     targets_of(&String::from_utf8_lossy(&output.stdout))
 }
 
-/// When an incremental session folder (`s-<start>-<random>[-<id>]`) started: rustc names it
-/// with its start time in microseconds, in base 36.
 pub fn session_start(name: &str) -> Option<SystemTime> {
     let start = name.strip_prefix("s-")?.split('-').next()?;
     let micros = u64::from_str_radix(start, 36).ok()?;
     UNIX_EPOCH.checked_add(Duration::from_micros(micros))
 }
 
-/// Whether the incremental cache of `krate` whose newest session started at `start` belongs only
-/// to superseded units: every unit of that crate stamped in the minute before is one, and there
-/// is at least one.
 pub fn cache_superseded(
     krate: &str,
     start: SystemTime,
@@ -355,10 +263,10 @@ pub fn cache_superseded(
     let mut starters = units.iter().enumerate().filter(|(_, unit)| {
         unit.krate == krate
             && unit.invoked.is_some_and(|invoked| {
-                invoked <= start + SKEW
+                invoked <= start + CLOCK_SKEW
                     && start
                         .duration_since(invoked)
-                        .map_or(true, |gap| gap <= STARTUP)
+                        .map_or(true, |gap| gap <= STAMP_BEFORE_SESSION_AT_MOST)
             })
     });
     let first = starters.next();
@@ -366,8 +274,6 @@ pub fn cache_superseded(
         && starters.all(|(index, _)| !live.contains(&index))
 }
 
-/// Where one unit's files are: its fingerprint folder and the names of its outputs, which tell a
-/// check from a build, under `folder` (`<package>-<hash>`); and everything that goes with it.
 #[derive(Debug)]
 struct Found {
     folder: String,
@@ -376,13 +282,7 @@ struct Found {
     paths: Vec<PathBuf>,
 }
 
-/// The units of the layout Cargo used before 1.100: fingerprints in `.fingerprint/<package>-<hash>`,
-/// outputs in `deps` (and `examples`) by their hash, a build script's in `build/<package>-<hash>`.
-/// Cargo 1.100 leaves them where they are and builds elsewhere, so a newer build of each replaces
-/// it as any other.
 fn flat(profile: &Path) -> Vec<Found> {
-    // Examples are built into their own folder: without their outputs, an example's check and
-    // its build would look the same, and the newer would replace the other.
     let files: Vec<(PathBuf, String)> = ["deps", "examples"]
         .iter()
         .flat_map(|folder| {
@@ -420,9 +320,6 @@ fn flat(profile: &Path) -> Vec<Found> {
         .collect()
 }
 
-/// The units of Cargo 1.100's layout: each in a folder of its own, `build/<package>/<hash>`, with
-/// its fingerprint in `fingerprint` and its outputs in `out`; a build script's run has `run`
-/// beside them, and its `out` is the script's own (`OUT_DIR`), no output of Cargo's.
 fn nested(profile: &Path) -> Vec<Found> {
     let build = profile.join("build");
     names(&build)
@@ -451,13 +348,10 @@ fn nested(profile: &Path) -> Vec<Found> {
         .collect()
 }
 
-/// Everything a profile folder (`target/debug`) keeps of units no current build uses, in either
-/// of Cargo's layouts, given its workspace's `targets` (`None`: no target counts as removed).
 pub fn plan(profile: &Path, targets: Option<&Targets>) -> Plan {
     let found: Vec<Found> = flat(profile).into_iter().chain(nested(profile)).collect();
     let mut units = Vec::new();
-    // The units each place holds, by their index in `units`.
-    let mut held: Vec<Vec<usize>> = vec![Vec::new(); found.len()];
+    let mut units_by_place: Vec<Vec<usize>> = vec![Vec::new(); found.len()];
     let mut unreadable = HashSet::new();
     for (index, place) in found.iter().enumerate() {
         let invoked = crate::util::modified(&place.fingerprint.join("invoked.timestamp"));
@@ -472,7 +366,7 @@ pub fn plan(profile: &Path, targets: Option<&Targets>) -> Plan {
                 .and_then(|text| unit(&place.folder, stem, &text, own.as_deref(), mode, invoked))
             {
                 Some(unit) => {
-                    held[index].push(units.len());
+                    units_by_place[index].push(units.len());
                     units.push(unit);
                 }
                 None => {
@@ -484,10 +378,13 @@ pub fn plan(profile: &Path, targets: Option<&Targets>) -> Plan {
     let live = current(&units, |unit| {
         targets.is_some_and(|targets| removed(unit, targets))
     });
-    // A place goes when it holds units, can read them all, and none is current.
     let stale: Vec<usize> = (0..found.len())
-        .filter(|index| !unreadable.contains(index) && !held[*index].is_empty())
-        .filter(|index| held[*index].iter().all(|unit| !live.contains(unit)))
+        .filter(|index| !unreadable.contains(index) && !units_by_place[*index].is_empty())
+        .filter(|index| {
+            units_by_place[*index]
+                .iter()
+                .all(|unit| !live.contains(unit))
+        })
         .collect();
     let mut plan = Plan {
         units: stale.len(),
@@ -502,7 +399,6 @@ pub fn plan(profile: &Path, targets: Option<&Targets>) -> Plan {
             continue;
         };
         let path = profile.join("incremental").join(&cache);
-        // A session's lock (`s-<start>-<random>.lock`) carries its start too.
         let start = names(&path)
             .iter()
             .filter_map(|session| session_start(session))
@@ -519,7 +415,6 @@ pub fn plan(profile: &Path, targets: Option<&Targets>) -> Plan {
     plan
 }
 
-/// Deletes what `plan` names: how many bytes went.
 pub fn delete(plan: &Plan) -> u64 {
     let mut deleted = 0;
     for path in &plan.paths {
@@ -549,7 +444,6 @@ fn names(folder: &Path) -> Vec<String> {
     names
 }
 
-/// A file's size, or a folder's files' sizes summed; links are not followed.
 fn size(path: &Path) -> u64 {
     let Ok(metadata) = std::fs::symlink_metadata(path) else {
         return 0;

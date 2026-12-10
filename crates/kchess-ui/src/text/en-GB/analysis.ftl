@@ -63,10 +63,10 @@ analysis-import = Import
 analysis-choose-a-pgn-or-fen-file = Choose a PGN or FEN file under 2 MB
 analysis-use-a-valid-fen-or-one = Use a valid FEN or one PGN game with legal moves, under 2 MB
 analysis-no-moves-could-be-read-from = No moves could be read from that PGN
-analysis-could-not-fetch-that-game = Could not fetch that game: { $cause }
-analysis-could-not-fetch-that-study = Could not fetch that study: { $cause }
 analysis-that-game-cannot-be-opened-on = That game cannot be opened on the analysis board
 analysis-kchess-doesnt-play-this-variant = KChess doesn't play this variant
+analysis-could-not-fetch-that-game-2 = Could not fetch that game: { $cause }
+analysis-could-not-fetch-that-study-2 = Could not fetch that study: { $cause }
 
 ## Input
 
@@ -128,6 +128,7 @@ analysis-that-game-could-not-be-read = That game could not be read
 analysis-event = Event
 
 ## Moves
+
 
 
 ## Notes

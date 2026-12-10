@@ -131,7 +131,9 @@ impl PlayersPage {
         // Lichess answers the search: offline there is none. A name on its way spins at the end.
         let field = widgets::search_input(&self.input, field_name)
             .disabled(!online)
-            .when(busy, |field| field.suffix(widgets::spinner(px(14.))))
+            .when(busy, |field| {
+                field.suffix(widgets::spinner(widgets::SpinnerSize::BesideText))
+            })
             .into_any_element();
         let search = player_search::name_search(
             player_search::NameSearch {
@@ -267,6 +269,7 @@ impl PlayersPage {
                 let page = cx.entity().downgrade();
                 Button::new("players-more")
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .ghost()
                     .icon(icon("ellipsis"))
                     .tooltip(text::players::MORE_ACTIONS)
@@ -557,7 +560,7 @@ impl PlayersPage {
                 cx.listener(|this, _, _, cx| this.load_board(cx)),
             ));
         }
-        if self.board_perf == super::ALL_CATEGORIES {
+        if self.board_perf == LeaderboardCategory::Top {
             return card.child(self.tops_grid(palette, cx));
         }
         let Some(board) = &self.board else {
@@ -568,7 +571,7 @@ impl PlayersPage {
                 palette,
             ));
         };
-        let filter = self.board_title.as_str();
+        let filter = self.board_title;
         let shown: Vec<(usize, &LeaderboardEntry)> = board
             .iter()
             .enumerate()
@@ -576,8 +579,10 @@ impl PlayersPage {
             .collect();
         if shown.is_empty() && !board.is_empty() {
             let none = match filter {
-                "titled" => text::players::NO_TITLED_PLAYERS_IN_THIS_LEADERBOARD.to_string(),
-                title => text::players::no_in_this_leaderboard(title),
+                LeaderboardTitles::Titled => {
+                    text::players::NO_TITLED_PLAYERS_IN_THIS_LEADERBOARD.to_string()
+                }
+                title => text::players::no_in_this_leaderboard_2(title.as_str()),
             };
             return card.child(
                 h_flex()
@@ -588,7 +593,7 @@ impl PlayersPage {
                         widgets::text_button("players-board-all")
                             .label(text::players::SHOW_ALL_PLAYERS)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.show_titles("all".to_string(), cx)
+                                this.show_titles(LeaderboardTitles::All, cx)
                             })),
                     ),
             );
@@ -626,9 +631,10 @@ impl PlayersPage {
             .gap(space::L)
             .text_size(font::BODY)
             .children(tops.iter().enumerate().map(|(list, top)| {
-                let key = top.perf.as_str().to_string();
-                let label = kchess_domain::records::ratings::perf_label(&key)
-                    .unwrap_or(top.perf.as_str())
+                let key = top.perf.as_str();
+                let perf = Perf::from_key(key);
+                let label = kchess_domain::records::ratings::perf_label(key)
+                    .unwrap_or(key)
                     .to_string();
                 v_flex()
                     .w(px(220.))
@@ -637,7 +643,9 @@ impl PlayersPage {
                         widgets::text_button(("players-tops-category", list))
                             .label(label)
                             .on_click(cx.listener(move |this, _, window, cx| {
-                                this.show_category(key.clone(), window, cx)
+                                if let Some(perf) = perf {
+                                    this.show_category(perf, window, cx)
+                                }
                             })),
                     )
                     .children(top.players.iter().enumerate().map(|(index, entry)| {

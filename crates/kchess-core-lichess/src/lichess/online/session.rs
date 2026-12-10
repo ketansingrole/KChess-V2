@@ -17,6 +17,7 @@ use crate::lichess::stream::Backoff;
 use crate::time::now_ms;
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 use kchess_contracts::types::UsageKind;
+use kchess_core_base::retry::Retry;
 
 use super::requests::{Emitter, Listen, Quiet, StreamRequest};
 use super::state::{
@@ -25,28 +26,29 @@ use super::state::{
     lock,
 };
 
-/// A request whose answer was lost or failed for now (no connection, Lichess unavailable or
-/// busy) is sent again after these waits, until `RETRY_FOR` has passed; one Lichess answered for
-/// good (not found, refused, no login) is not.
-pub const RETRY: Backoff = Backoff {
-    first: std::time::Duration::from_secs(1),
-    most: std::time::Duration::from_secs(60),
+/// A request that failed for now (`is_transient`: no connection, Lichess unavailable or busy) is
+/// sent again after these waits, for ten minutes; one Lichess answered for good (not found,
+/// refused, no login) is not.
+pub const RETRY: Retry = Retry {
+    backoff: Backoff {
+        first: std::time::Duration::from_secs(1),
+        most: std::time::Duration::from_secs(60),
+    },
+    budget: std::time::Duration::from_secs(10 * 60),
 };
-pub const RETRY_FOR: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 
-/// Whether a failed request is worth sending again (`RETRY`).
-pub fn worth_retrying(cause: &CoreError) -> bool {
-    !cause.aborted
-        && !matches!(
-            cause.kind,
-            Some(ErrorKind::NotFound | ErrorKind::Refused | ErrorKind::Login)
-        )
-}
+pub const RECHECK: Retry = Retry {
+    backoff: Backoff {
+        first: std::time::Duration::from_secs(15),
+        most: std::time::Duration::from_secs(5 * 60),
+    },
+    budget: std::time::Duration::MAX,
+};
 
 mod arenas;
 mod lobby;
 mod watchers;
-pub(crate) use watchers::Watcher;
+pub(crate) use watchers::AccountStream;
 mod play;
 mod sessions;
 mod start;
@@ -528,8 +530,7 @@ impl OnlineSession {
     /// The event stream of the account being played: challenges go to the inbox,
     /// a real-time game starting opens it on the board, and the rest is passed on.
     fn start_event_stream(&self, auth: Auth, handle: Handle) {
-        // This account's watcher closes first: Lichess keeps one event stream per account.
-        self.sync_watchers();
+        self.sync_streams();
         let account = self.st().current_account.clone();
         let mut options = self.listen_options(Lane::Events, true, None, None);
         options.challenges = Some(auth.clone());

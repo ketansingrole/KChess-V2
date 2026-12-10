@@ -10,6 +10,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::LichessMonth;
 use kchess_contracts::types::{LichessArchive, LichessGames};
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui_app::log::ResultExt as _;
@@ -64,7 +65,7 @@ pub(crate) fn open(rating: Option<u32>, window: &mut Window, cx: &mut App) {
     widgets::open_dialog(window, cx, move |dialog_box, _, _| {
         dialog_box
             .title(text::database::DOWNLOAD_LICHESS_GAMES)
-            .w(px(460.))
+            .w(DialogSize::Small)
             .child(dialog.clone())
     });
 }

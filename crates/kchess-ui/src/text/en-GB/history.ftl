@@ -80,6 +80,7 @@ history-follow-a-lichess-player-or-add = Follow a Lichess player, or add your Ch
 history-follow-a-player = Follow a player
 history-add-chess-com = Add Chess.com
 history-analyse-a-pgn = Analyse a PGN
+history-accuracy-2 = { $accuracy }% accuracy
 
 ## List
 

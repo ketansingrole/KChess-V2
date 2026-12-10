@@ -4,6 +4,7 @@
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use std::path::PathBuf;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -43,7 +44,7 @@ pub(crate) enum Then {
 impl BooksPage {
     /// Close the book: the books opened are listed in its place.
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        crate::prefs::keep(cx, ViewPreference::BookPath(Some(String::new())));
+        crate::prefs::set(cx, ViewPreference::BookPath(Some(String::new())));
         self.book = None;
         self.page = 0;
         self.list.reset(0);
@@ -89,7 +90,7 @@ impl BooksPage {
                 match opened {
                     Ok(book) => {
                         let key = path.to_string_lossy().into_owned();
-                        crate::prefs::keep(cx, ViewPreference::BookPath(Some(key.clone())));
+                        crate::prefs::set(cx, ViewPreference::BookPath(Some(key.clone())));
                         let count = book.page_count();
                         let page = if page < count { page } else { 0 };
                         let mut books = listed(cx);
@@ -136,7 +137,7 @@ impl BooksPage {
                         this.problem = Some(problem.into());
                         // What became of its file, on its card.
                         if this.book.is_none() {
-                            crate::prefs::keep(cx, ViewPreference::BookPath(Some(String::new())));
+                            crate::prefs::set(cx, ViewPreference::BookPath(Some(String::new())));
                             this.forget_cover(&path.to_string_lossy(), window, cx);
                             this.cover_books(window, cx);
                         }
@@ -347,8 +348,7 @@ impl BooksPage {
                 div()
                     .min_w_0()
                     .truncate()
-                    .text_size(font::LARGE)
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_label()
                     .text_color(palette.highlighted)
                     .child(title)
             }))
@@ -379,6 +379,7 @@ impl BooksPage {
                     .child(
                         Button::new("books-previous-page")
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .ghost()
                             .icon(icon("chevron-left"))
                             .accessibility_label(text::PREVIOUS_PAGE)
@@ -399,6 +400,7 @@ impl BooksPage {
                     .child(
                         Button::new("books-next-page")
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .ghost()
                             .icon(icon("chevron-right"))
                             .accessibility_label(text::NEXT_PAGE)

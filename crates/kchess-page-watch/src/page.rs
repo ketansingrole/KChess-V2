@@ -80,6 +80,16 @@ impl WatchPage {
 
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> WatchPage {
         let subscriptions = Self::subscribe(window, cx);
+        crate::prefs::observe(cx, |prefs| {
+            (
+                prefs.broadcast_engine,
+                prefs.broadcast_engine_lines,
+                prefs.broadcast_engine_infinite,
+                prefs.broadcast_engine_arrows,
+                prefs.broadcast_engine_bar,
+                prefs.broadcast_grid_evaluations,
+            )
+        });
         let tab = Tab::stored(cx);
         WatchPage {
             tab,
@@ -122,7 +132,7 @@ impl WatchPage {
             ],
             live_faces_shown: Faces::default(),
             live_clocks: Faces::default(),
-            layout: PlayLayout::default(),
+            layout: PlayLayout::new(cx),
             shown: false,
             focus: cx.focus_handle(),
             wheel: Default::default(),
@@ -256,7 +266,7 @@ impl WatchPage {
             self.stop_following(cx);
         }
         self.tab = tab;
-        crate::prefs::set(cx, ViewPreference::WatchTab(Some(tab.key().to_string())));
+        crate::prefs::set(cx, ViewPreference::WatchTab(Some(tab)));
         // A failure belongs to the tab it happened on.
         self.error = None;
         self.stop(cx);
@@ -276,10 +286,7 @@ impl WatchPage {
     ) {
         if self.tab != Tab::Broadcasts {
             self.tab = Tab::Broadcasts;
-            crate::prefs::set(
-                cx,
-                ViewPreference::WatchTab(Some(Tab::Broadcasts.key().to_string())),
-            );
+            crate::prefs::set(cx, ViewPreference::WatchTab(Some(Tab::Broadcasts)));
             self.engine_changed(cx);
         }
         let (round, game) = match link {
@@ -343,7 +350,7 @@ impl WatchPage {
     pub(crate) fn watch_game(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.tab != Tab::Friends {
             self.tab = Tab::Friends;
-            crate::prefs::set(cx, ViewPreference::WatchTab(Some("friends".to_string())));
+            crate::prefs::set(cx, ViewPreference::WatchTab(Some(Tab::Friends)));
             self.refresh_presence(cx);
             self.follow_players_games(cx);
         }

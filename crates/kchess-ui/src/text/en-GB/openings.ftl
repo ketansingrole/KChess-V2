@@ -9,8 +9,6 @@ openings-no-openings-found = No openings found
 openings-of-openings = { $limit } of { $total } openings
 openings-all-openings = All openings
 openings-starting-position = Starting position
-openings-less = Less
-openings-more = More
 openings-excerpt-from = Excerpt from
 openings-wikibooks = Wikibooks
 openings-cc-by-sa-4-0 = CC BY-SA 4.0
@@ -19,6 +17,8 @@ openings-share-of-lichess-blitz-rapid-and = Share of Lichess blitz, rapid and cl
 openings-train-this-line = Train this line
 openings-analyse = Analyse
 openings-train-with-puzzles = Train with puzzles
+openings-show-less = Show less
+openings-show-more = Show more
 
 ## Page
 

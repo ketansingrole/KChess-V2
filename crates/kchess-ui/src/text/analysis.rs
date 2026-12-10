@@ -220,8 +220,6 @@ messages! {
     fn m_nodes_s(e6: impl Argument) = "analysis-m-nodes-s";
     fn k_nodes_s(round: impl Argument) = "analysis-k-nodes-s";
     fn engine_2(label: impl Argument) = "analysis-engine-2";
-    fn could_not_fetch_that_game(cause: impl Argument) = "analysis-could-not-fetch-that-game";
-    fn could_not_fetch_that_study(cause: impl Argument) = "analysis-could-not-fetch-that-study";
     fn saved_as_the_study(name: impl Argument) = "analysis-saved-as-the-study";
     fn could_not_open_the_game(cause: impl Argument) = "analysis-could-not-open-the-game";
     fn could_not_open_the_study(cause: impl Argument) = "analysis-could-not-open-the-study";
@@ -250,4 +248,6 @@ messages! {
     fn novelty(san: impl Argument) = "analysis-novelty";
     fn played_judged(judgment: impl Argument) = "analysis-played-judged";
     fn judgment_summary(inaccuracies: Count, mistakes: Count, blunders: Count) = "analysis-judgment-summary";
+    fn could_not_fetch_that_game_2(cause: impl Argument) = "analysis-could-not-fetch-that-game-2";
+    fn could_not_fetch_that_study_2(cause: impl Argument) = "analysis-could-not-fetch-that-study-2";
 }

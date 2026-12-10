@@ -159,12 +159,21 @@ pub fn retry_line(
         .text_size(font::BODY)
         .text_color(color)
         .child(message.into())
-        .child(
-            text_button(id)
-                .icon(icon("rotate-cw"))
-                .label(text::TRY_AGAIN)
-                .on_click(retry),
-        )
+        .child(try_again_inline(id).on_click(retry))
+}
+
+pub fn try_again_inline(id: impl Into<ElementId>) -> Button {
+    text_button(id)
+        .icon(icon("rotate-cw"))
+        .label(crate::text::ui::TRY_AGAIN)
+}
+
+pub fn try_again_beside(id: impl Into<ElementId>) -> Button {
+    Button::new(id)
+        .small()
+        .outline()
+        .icon(icon("rotate-cw"))
+        .label(crate::text::ui::TRY_AGAIN)
 }
 
 /// A card's list as its load stands: what went wrong, with Try again (`retry`: its id and what it
@@ -198,7 +207,7 @@ pub fn loading(text: impl Into<SharedString>, palette: &Palette) -> Div {
         .text_size(font::SMALL)
         .line_height(relative(1.5))
         .text_color(palette.text_muted)
-        .child(spinner(px(12.)))
+        .child(spinner(SpinnerSize::BesideCaption))
         .child(spoken(text))
 }
 

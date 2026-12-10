@@ -243,7 +243,7 @@ impl EditorPage {
             fen_error: None,
             ep_select,
             ep_squares: Vec::new(),
-            layout: PlayLayout::default(),
+            layout: PlayLayout::new(cx),
             stale_fields: false,
             focus: cx.focus_handle(),
             voice: Control::new(true, cx),

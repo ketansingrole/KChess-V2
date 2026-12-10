@@ -4,6 +4,7 @@ use super::*;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 
 impl PuzzlesPage {
@@ -194,7 +195,9 @@ impl PuzzlesPage {
             Phase::Idle | Phase::Loading | Phase::Ready => h_flex()
                 .gap(space::S)
                 .text_color(palette.text_muted)
-                .child(crate::widgets::spinner(px(16.)))
+                .child(crate::widgets::spinner(
+                    crate::widgets::SpinnerSize::BesideText,
+                ))
                 .child(text::puzzles::FINDING_A_PUZZLE)
                 .into_any_element(),
         };
@@ -453,9 +456,9 @@ impl PuzzlesPage {
         palette: &Palette,
     ) -> AnyElement {
         use kchess_ui::text::puzzles::{ACCOUNT, DIFFICULTY, MODE, PLAY_AS, THEME};
-        let (board_size, panel_height) = self
-            .layout
-            .board_and_panel(self.puzzle.read(cx).around(), window);
+        let (board_size, panel_height) =
+            self.layout
+                .board_and_panel(self.puzzle.read(cx).around(), window, cx);
         let mode = Self::mode(cx);
         let ready = self.puzzle.read(cx).puzzle().is_some() && self.session.phase() == Phase::Ready;
         let board_column = self.render_board_column(ready, board_size, cx, palette);
@@ -559,8 +562,7 @@ fn field(label: &'static str, control: AnyElement, palette: &Palette) -> Div {
         .gap(space::S)
         .child(
             div()
-                .text_size(font::LARGE)
-                .font_weight(FontWeight::MEDIUM)
+                .text_label()
                 .text_color(palette.highlighted)
                 .child(label),
         )

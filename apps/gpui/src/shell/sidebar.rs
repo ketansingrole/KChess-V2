@@ -5,6 +5,7 @@ use super::*;
 use crate::prefs::ViewPreference;
 use crate::theme::font;
 use crate::theme::icon_size;
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use kchess_ui::space;
 use kchess_ui::text::{self, Message};
 
@@ -193,6 +194,8 @@ impl Workspace {
     fn nav_blocks(&self, open: bool, cx: &mut Context<Self>) -> Vec<NavBlock> {
         let current = self.shown_page();
         let marker = cx.global::<Palette>().primary;
+        let workspace = cx.entity().downgrade();
+        let sidebar_shown = self.shown();
         nav_groups()
             .into_iter()
             .map(|(group, pages)| {
@@ -225,6 +228,17 @@ impl Workspace {
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.choose(page, window, cx)
                                     }))
+                                    .context_menu({
+                                        let workspace = workspace.clone();
+                                        move |menu, _, _| {
+                                            nav_item_menu(
+                                                menu,
+                                                page,
+                                                sidebar_shown,
+                                                workspace.clone(),
+                                            )
+                                        }
+                                    })
                             })),
                     ),
                     mark,
@@ -618,4 +632,45 @@ fn dev_build_badge(open: bool, cx: &App) -> Option<AnyElement> {
 #[cfg(not(debug_assertions))]
 fn dev_build_badge(_open: bool, _cx: &App) -> Option<AnyElement> {
     None
+}
+
+fn nav_item_menu(
+    menu: PopupMenu,
+    page: Page,
+    shown: bool,
+    workspace: WeakEntity<Workspace>,
+) -> PopupMenu {
+    let label = page.info().label;
+    let opening = workspace.clone();
+    let menu = menu.item(
+        PopupMenuItem::new(text::app::open_2(label))
+            .icon(icon(page.info().icon))
+            .on_click(move |_, window, cx| {
+                opening
+                    .update(cx, |this, cx| this.choose(page, window, cx))
+                    .ok();
+            }),
+    );
+    let menu = match crate::help::article_for(page) {
+        Some(article) => menu.item(
+            PopupMenuItem::new(text::app::help_2(article.title()))
+                .icon(icon("circle-help"))
+                .on_click(move |_, window, cx| crate::help::open(Some(article.key), window, cx)),
+        ),
+        None => menu,
+    };
+    menu.separator().item(
+        PopupMenuItem::new(if shown {
+            text::HIDE_SIDEBAR
+        } else {
+            text::SHOW_SIDEBAR
+        })
+        .icon(icon("panel-left"))
+        .action(Box::new(crate::menu::ToggleSidebar))
+        .on_click(move |_, _, cx| {
+            workspace
+                .update(cx, |this, cx| this.toggle_sidebar(false, cx))
+                .ok();
+        }),
+    )
 }

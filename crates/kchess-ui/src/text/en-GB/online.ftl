@@ -4,7 +4,7 @@ online-bots = Bots
 online-loading-bots = Loading bots…
 online-no-bots-online = No bots online
 online-challenge = Challenge
-online-show-fewer = Show fewer
+online-show-less = Show less
 
 ## Chat
 
@@ -163,6 +163,7 @@ online-play-lichess-ai = Play Lichess AI
 online-send-challenge = Send challenge
 online-create-seek = Create seek
 online-find-opponent = Find opponent
+online-min-2 = { $minutes } min
 
 ## Lists
 

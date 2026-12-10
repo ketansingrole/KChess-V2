@@ -72,7 +72,7 @@ impl GameReplay {
             player: player.into(),
             opponent: opponent.into(),
             board,
-            layout: PlayLayout::default(),
+            layout: PlayLayout::new(cx),
             focus: cx.focus_handle(),
             wheel: Default::default(),
         }
@@ -205,7 +205,7 @@ impl Render for GameReplay {
                     None,
                 )
             };
-        let board_size = self.layout.board_size(window);
+        let board_size = self.layout.board_size(window, cx);
         let board_column = v_flex()
             .w(board_size)
             .flex_none()
@@ -245,7 +245,6 @@ impl Render for GameReplay {
                 self.moves.len(),
                 select,
                 widgets::TurnButton::Flip(flip),
-                cx,
             ));
         surface::keys(div().size_full(), &self.focus, cx)
             .on_action(cx.listener(|this, _: &FlipBoard, _, cx| this.flip(cx)))

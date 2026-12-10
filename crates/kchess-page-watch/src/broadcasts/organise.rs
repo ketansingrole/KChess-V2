@@ -11,6 +11,7 @@ use kchess_contracts::types::{
     BroadcastScope, BroadcastSource, BroadcastSourceKind, BroadcastVisibility, MyBroadcastRound,
     Reply,
 };
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -352,6 +353,7 @@ impl WatchPage {
             Button::new("broadcast-menu")
                 .ghost()
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("ellipsis"))
                 .accessibility_label(text::watch::BROADCAST)
                 .dropdown_menu(move |menu, _, _| {
@@ -459,7 +461,10 @@ impl WatchPage {
         };
         let dialog = cx.new(|cx| EventDialog::new(page, account, tour, window, cx));
         widgets::open_dialog(window, cx, move |dialog_box, _, _| {
-            dialog_box.title(title).w(px(520.)).child(dialog.clone())
+            dialog_box
+                .title(title)
+                .w(DialogSize::Medium)
+                .child(dialog.clone())
         });
     }
 
@@ -486,7 +491,10 @@ impl WatchPage {
         };
         let dialog = cx.new(|cx| RoundDialog::new(page, account, tour, round, window, cx));
         widgets::open_dialog(window, cx, move |dialog_box, _, _| {
-            dialog_box.title(title).w(px(480.)).child(dialog.clone())
+            dialog_box
+                .title(title)
+                .w(DialogSize::Small)
+                .child(dialog.clone())
         });
     }
 

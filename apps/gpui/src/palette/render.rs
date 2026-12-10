@@ -67,7 +67,7 @@ impl Render for CommandPalette {
                 palette_footer(&palette),
             )
         });
-        let shortcut = !open && window.viewport_size().width >= px(560.);
+        let shortcut = !open && crate::shell::top_bar_roomy(window);
         let field = self.render_field(open, shortcut, &palette, cx);
         // One bordered box, the input on top; open, it grows down over the
         // page with the results and keys beneath, up to 560px.

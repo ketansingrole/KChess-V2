@@ -13,6 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource, Study};
 use kchess_domain::library::MAX_CHAPTERS;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::text;
 
@@ -80,7 +81,7 @@ pub fn open(
         let submit = dialog.clone();
         dialog_box
             .title(title)
-            .w(px(420.))
+            .w(DialogSize::Small)
             .child(dialog.clone())
             .on_ok(move |_, window, cx| {
                 submit.update(cx, |dialog, cx| dialog.confirm(window, cx));

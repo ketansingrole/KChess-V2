@@ -45,7 +45,6 @@ labels! {
     STOCKFISH_STRENGTH = "computer-stockfish-strength";
     START_GAME = "computer-start-game";
     NEW_GAME_AGAINST_STOCKFISH = "computer-new-game-against-stockfish";
-    INVALID_ENGINE_LEVEL = "computer-invalid-engine-level";
     THE_GAME_IS_OVER_SAY_NEW = "computer-the-game-is-over-say-new";
     GO_TO_THE_LAST_MOVE_TO = "computer-go-to-the-last-move-to";
     WAIT_FOR_STOCKFISH_THEN_SAY_YOUR = "computer-wait-for-stockfish-then-say-your";
@@ -65,13 +64,13 @@ messages! {
     fn is_thinking(player: impl Argument) = "computer-is-thinking";
     fn are_thinking(band: impl Argument) = "computer-are-thinking";
     fn s_move(player: impl Argument) = "computer-s-move";
-    fn switch_sides_play(other: impl Argument) = "computer-switch-sides-play";
     fn start(label: impl Argument) = "computer-start";
     fn the_saved_game_could_not_be(cause: impl Argument) = "computer-the-saved-game-could-not-be";
     fn the_game_could_not_be_kept(cause: impl Argument) = "computer-the-game-could-not-be-kept";
-    fn stockfish_2(level: impl Argument) = "computer-stockfish-2";
     fn as_text(level: impl Argument, player: impl Argument) = "computer-as";
     fn moved(opponent_name: impl Argument) = "computer-moved";
     fn your_move(san: impl Argument) = "computer-your-move";
     fn engine_operation_failed(message: impl Argument) = "computer-engine-operation-failed";
+    fn switch_sides_play_2(other: impl Argument) = "computer-switch-sides-play-2";
+    fn stockfish_3(level: impl Argument) = "computer-stockfish-3";
 }

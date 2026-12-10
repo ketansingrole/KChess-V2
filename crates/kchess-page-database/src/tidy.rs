@@ -9,6 +9,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, PlayerName, PlayerNames};
 use kchess_contracts::types::{DatabaseInfo, GameDbName, GameDbNameGroup};
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::icon;
 use kchess_ui::notice::Notice;
 use kchess_ui::notice::PushNotice as _;
@@ -68,7 +69,7 @@ pub(crate) fn merge_names(info: DatabaseInfo, window: &mut Window, cx: &mut App)
     widgets::open_dialog(window, cx, move |dialog_box, _, _| {
         dialog_box
             .title(text::database::MERGE_PLAYER_NAMES_2)
-            .w(px(560.))
+            .w(DialogSize::Medium)
             .child(dialog.clone())
     });
 }

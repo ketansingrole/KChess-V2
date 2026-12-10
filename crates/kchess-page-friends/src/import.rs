@@ -282,7 +282,7 @@ impl Render for ImportDialog {
             h_flex()
                 .gap(space::S)
                 .text_color(palette.text_muted)
-                .child(widgets::spinner(px(14.)))
+                .child(widgets::spinner(widgets::SpinnerSize::BesideText))
                 .child(text::friends::ASKING_LICHESS)
                 .into_any_element()
         } else if self.report.is_some() {

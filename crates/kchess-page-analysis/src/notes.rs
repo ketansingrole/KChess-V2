@@ -122,7 +122,10 @@ impl AnalysisPage {
 
     /// Comment on the move shown (`C`, or the move list's menu).
     pub(super) fn focus_notes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        crate::prefs::set(cx, ViewPreference::AnalysisTool(Some("moves".into())));
+        crate::prefs::set(
+            cx,
+            ViewPreference::AnalysisTool(Some(kchess_contracts::types::AnalysisTool::Moves)),
+        );
         self.notes.editing = true;
         self.notes
             .field

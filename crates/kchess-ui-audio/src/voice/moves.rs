@@ -553,6 +553,7 @@ impl VoiceMoves {
             buttons.push(
                 Button::new((id, 99usize))
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .ghost()
                     .icon(icon("x"))
                     .accessibility_label(text::audio::CANCEL_MOVE)

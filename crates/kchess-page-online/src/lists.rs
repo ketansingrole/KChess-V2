@@ -201,6 +201,7 @@ impl OnlinePage {
                     .child(
                         Button::new("ongoing-refresh")
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .ghost()
                             .icon(icon("refresh-cw"))
                             .accessibility_label(text::online::REFRESH_GAMES)

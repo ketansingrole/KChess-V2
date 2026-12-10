@@ -3,13 +3,15 @@
 //!
 //! Each page describes itself once, as a `PageView`: its name, icon and place in the sidebar, the
 //! words Quick Pick finds it by, its tabs and actions, and what it does as it is shown or left.
-//! How each page is named and where it sits in the sidebar is fixed here (`Page::info`); what a
+//! How each page is named and where it sits in the sidebar is fixed here (`PageExt::info`); what a
 //! page does, the app hands the shell as it starts (`set_registry`).
 
 use kchess_ui_app::log::ResultExt as _;
 pub use kchess_ui_app::prefs::{ViewPreference, ViewPreferences};
 use std::collections::HashMap;
 use std::rc::Rc;
+
+use kchess_domain::named::WireKey;
 
 use gpui_kit::component::input::InputState;
 use gpui_kit::*;
@@ -18,30 +20,7 @@ use kchess_ui::text::{self, Message};
 
 use crate::swipe::Direction;
 
-/// A page, in the sidebar's order (`Page::ALL`, and the registry, are indexed by it).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Page {
-    Dashboard,
-    Computer,
-    Local,
-    Puzzles,
-    Practice,
-    Openings,
-    Books,
-    Analysis,
-    History,
-    Studies,
-    Database,
-    Editor,
-    Online,
-    Tournaments,
-    Watch,
-    Insights,
-    Friends,
-    Players,
-    Teams,
-    Settings,
-}
+pub use kchess_contracts::types::Page;
 
 /// The sidebar's groups, in order: home, playing, training, your own games and boards, Lichess.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,63 +59,47 @@ pub struct PageInfo {
     pub keywords: &'static str,
 }
 
-impl Page {
-    pub const ALL: [Page; 20] = [
-        Page::Dashboard,
-        Page::Computer,
-        Page::Local,
-        Page::Puzzles,
-        Page::Practice,
-        Page::Openings,
-        Page::Books,
-        Page::Analysis,
-        Page::History,
-        Page::Studies,
-        Page::Database,
-        Page::Editor,
-        Page::Online,
-        Page::Tournaments,
-        Page::Watch,
-        Page::Insights,
-        Page::Friends,
-        Page::Players,
-        Page::Teams,
-        Page::Settings,
-    ];
-
-    pub const fn info(self) -> &'static PageInfo {
-        &PAGE_INFO[self as usize].1
-    }
+/// A page as the shell names and places it (`PAGE_INFO`), in the sidebar's order.
+pub trait PageExt: Sized {
+    fn info(self) -> &'static PageInfo;
 
     /// Every page, in the sidebar's order.
-    pub fn all() -> impl Iterator<Item = Page> {
-        Page::ALL.into_iter()
-    }
+    fn all() -> impl Iterator<Item = Page>;
 
     /// The pages in the sidebar, in its order.
-    pub fn in_sidebar() -> impl Iterator<Item = Page> {
-        Page::all().filter(|page| page.info().group.is_some())
-    }
+    fn in_sidebar() -> impl Iterator<Item = Page>;
 
     /// The page `cargo xtask app --watch` was on before it restarted the app, from
     /// `KCHESS_PAGE_FILE`.
-    pub fn remembered() -> Option<Page> {
-        let file = kchess_host::env::var_os("KCHESS_PAGE_FILE")?;
-        Page::named(std::fs::read_to_string(file).ok()?.trim())
-    }
+    fn remembered() -> Option<Page>;
 
     /// Notes the page in `KCHESS_PAGE_FILE`, when a watch set it. A development aid: a failed
     /// write only means the next restart opens on Home.
-    pub fn remember(self) {
-        if let Some(file) = kchess_host::env::var_os("KCHESS_PAGE_FILE") {
-            std::fs::write(file, format!("{self:?}")).warn_on_err();
-        }
+    fn remember(self);
+}
+
+impl PageExt for Page {
+    fn info(self) -> &'static PageInfo {
+        &PAGE_INFO[self as usize].1
     }
 
-    /// The page remembered by its name (`Analysis`).
-    #[doc(hidden)]
-    pub fn named(name: &str) -> Option<Page> {
-        Page::all().find(|page| format!("{page:?}") == name)
+    fn all() -> impl Iterator<Item = Page> {
+        Page::ALL.iter().copied()
+    }
+
+    fn in_sidebar() -> impl Iterator<Item = Page> {
+        Page::all().filter(|page| page.info().group.is_some())
+    }
+
+    fn remembered() -> Option<Page> {
+        let file = kchess_host::env::var_os("KCHESS_PAGE_FILE")?;
+        Page::from_key(std::fs::read_to_string(file).ok()?.trim())
+    }
+
+    fn remember(self) {
+        if let Some(file) = kchess_host::env::var_os("KCHESS_PAGE_FILE") {
+            std::fs::write(file, self.as_str()).warn_on_err();
+        }
     }
 }
 
@@ -519,26 +482,20 @@ fn run_role<V: PageView>(this: &Entity<V>, role: ActionRole, window: &mut Window
     }
 }
 
-/// A page's tabs, as its row of pills and Quick Pick show them.
-pub trait PageTab: Copy + PartialEq + 'static {
+/// The tabs of page `V`, as its row of pills and Quick Pick show them.
+pub trait PageTab<V>: WireKey + PartialEq {
     /// Every tab, in order; the first is shown until another is chosen.
     const ALL: &'static [Self];
-    /// Where the tab shown is kept: the preference read, and the change that keeps a tab's name.
-    const KEPT: fn(&ViewPreferences) -> Option<&String>;
-    const KEEP: fn(Option<String>) -> ViewPreference;
+    /// Where the tab shown is kept: the preference read, and the change that keeps a tab.
+    const KEPT: fn(&ViewPreferences) -> Option<Self>;
+    const KEEP: fn(Option<Self>) -> ViewPreference;
 
-    /// Its stored name, label and icon on the page, and its name and search words in Quick Pick.
+    /// Its label and icon on the page, and its name and search words in Quick Pick.
     fn info(self) -> TabInfo;
 
-    /// The tab shown; a tab saved by an earlier release falls back to the first.
+    /// The tab shown; the first until one is kept.
     fn stored(cx: &App) -> Self {
-        let first = Self::ALL[0];
-        let stored = (Self::KEPT)(kchess_ui_app::prefs::get(cx));
-        Self::ALL
-            .iter()
-            .copied()
-            .find(|tab| stored.is_some_and(|stored| tab.info().key == stored))
-            .unwrap_or(first)
+        (Self::KEPT)(kchess_ui_app::prefs::get(cx)).unwrap_or(Self::ALL[0])
     }
 
     fn location(cx: &App) -> Option<SharedString> {
@@ -546,7 +503,7 @@ pub trait PageTab: Copy + PartialEq + 'static {
     }
 
     fn store(self, cx: &mut App) {
-        kchess_ui_app::prefs::set(cx, (Self::KEEP)(Some(self.info().key.to_string())));
+        kchess_ui_app::prefs::set(cx, (Self::KEEP)(Some(self)));
     }
 
     /// The tabs as pills, for `widgets::pills`.
@@ -571,8 +528,7 @@ pub trait PageTab: Copy + PartialEq + 'static {
 }
 
 pub struct TabInfo {
-    pub key: &'static str,
-    pub label: kchess_ui::text::Message,
+    pub label: &'static str,
     /// Its name in Quick Pick, beside the page's.
     pub title: kchess_ui::text::Message,
     pub icon: &'static str,
@@ -581,7 +537,7 @@ pub struct TabInfo {
 
 /// The tabs of page `V` as Quick Pick's places (`{prefix}:{key}`), each kept, then shown by
 /// `show` on the page.
-pub fn tab_places<V: PageView, T: PageTab>(
+pub fn tab_places<V: PageView, T: PageTab<V>>(
     prefix: &'static str,
     show: fn(&mut V, T, &mut Window, &mut Context<V>),
 ) -> Vec<PageCommand> {
@@ -591,7 +547,7 @@ pub fn tab_places<V: PageView, T: PageTab>(
             let info = tab.info();
             PageCommand {
                 info: ActionInfo::new(
-                    format!("{prefix}:{}", info.key),
+                    format!("{prefix}:{}", tab.as_str()),
                     info.title,
                     info.icon,
                     info.keywords,
@@ -991,7 +947,8 @@ mod actions {
             /// A new game on the page shown (⌘N): a page's `ActionRole::New` action.
             New,
             /// Settings (⌘,), which opens the Settings page (`PageView::opened_by`).
-            OpenSettings
+            OpenSettings,
+            ReportProblem
         ]
     );
 }

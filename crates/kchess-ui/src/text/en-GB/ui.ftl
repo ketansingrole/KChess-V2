@@ -25,7 +25,6 @@ ui-draft = Draft
 ui-with-an-icon = With an icon
 ui-arena = Arena
 ui-buttons = Buttons
-ui-try-again-and-a-text-button = Try again and a text button
 ui-show-all = Show all
 ui-pills = Pills
 ui-tabs = Tabs
@@ -55,6 +54,45 @@ ui-import-a-pgn-to-start-one = Import a PGN to start one.
 ui-results = Results
 ui-a-result-row = A result row
 ui-as-white = As White
+ui-try-again-in-a-failed-loads = Try again: in a failed load's place, beside other actions, in a line
+ui-text-buttons-show-all-show-more = Text buttons: Show all, Show more, Show less
+ui-show-more = Show more
+ui-show-less = Show less
+ui-spinners-beside-a-caption-beside-text = Spinners beside a caption, beside text and for a page
+ui-tokens = Tokens
+ui-type-scale-theme-font = Type scale (theme::font)
+ui-caption = Caption
+ui-small = Small
+ui-body = Body
+ui-large = Large
+ui-title = Title
+ui-heading = Heading
+ui-display = Display
+ui-hero = Hero
+ui-knight-to-f3 = Knight to f3
+ui-text-roles-theme-font-textrole = Text roles (theme::font::TextRole)
+ui-label-a-rows-or-a-cards = Label: a row's or a card's name
+ui-title-a-cards-heading = Title: a card's heading
+ui-heading-a-pages-heading = Heading: a page's heading
+ui-spacing-space = Spacing (space)
+ui-corner-radii-and-elevation = Corner radii and elevation
+ui-box = Box
+ui-raised = Raised
+ui-overlay = Overlay
+ui-icon-sizes-theme-icon-size = Icon sizes (theme::icon_size)
+ui-colour-roles-palette = Colour roles (Palette)
+ui-inputs = Inputs
+ui-search-field = Search field
+ui-search-games = Search games
+ui-secret-field = Secret field
+ui-entry-code = Entry code
+ui-dialogs = Dialogs
+ui-a-dialogs-footer-what-went-wrong = A dialog's footer: what went wrong, then its buttons in the platform's order
+ui-rename-database = Rename database
+ui-a-databases-name-is-how-quick = A database's name is how Quick Pick finds it.
+ui-that-name-is-taken = That name is taken.
+ui-cancel = Cancel
+ui-rename = Rename
 
 ## Keys
 
@@ -74,3 +112,7 @@ ui-end = End
 ui-page-up = Page Up
 ui-page-down = Page Down
 ui-tab = Tab
+
+## Panel
+
+ui-try-again = Try again

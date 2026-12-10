@@ -152,6 +152,30 @@ impl From<CoreError> for Answer {
     }
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(tag = "start", rename_all = "camelCase")]
+pub enum StartReport {
+    Ready,
+    AlreadyRunning,
+    Failed { message: String },
+}
+
+impl StartReport {
+    pub fn line(&self) -> String {
+        let mut line = serde_json::to_string(self).unwrap_or_else(|_| {
+            String::from(
+                r#"{"start":"failed","message":"The KChess core could not say it started."}"#,
+            )
+        });
+        line.push('\n');
+        line
+    }
+
+    pub fn read(line: &str) -> Option<StartReport> {
+        serde_json::from_str(line.trim()).ok()
+    }
+}
+
 /// The KChess release this build belongs to: the workspace version, or `KCHESS_PACKAGE_VERSION`
 /// when a test installer is built above every release (`build.rs`).
 pub fn release() -> String {
@@ -271,6 +295,23 @@ pub async fn write_frame<W: AsyncWrite + Unpin>(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_start_report_is_one_line_read_back_as_it_was_written() {
+        for report in [
+            StartReport::Ready,
+            StartReport::AlreadyRunning,
+            StartReport::Failed {
+                message: "Could not lock the profile.\nNot a directory".into(),
+            },
+        ] {
+            let line = report.line();
+            assert_eq!(line.matches('\n').count(), 1, "{line}");
+            assert!(line.ends_with('\n'));
+            assert_eq!(StartReport::read(&line), Some(report));
+        }
+        assert_eq!(StartReport::read("Serving /tmp/profile"), None);
+    }
 
     #[tokio::test]
     async fn frames_round_trip_and_oversized_ones_are_refused() {

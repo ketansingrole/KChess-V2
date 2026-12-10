@@ -39,7 +39,6 @@ messages! {
     fn message_sent_to(name: impl Argument) = "teams-message-sent-to";
     fn connect_again_to_allow_messaging_your(account: impl Argument) = "teams-connect-again-to-allow-messaging-your";
     fn connect_again_to_allow_reading_your(account: impl Argument) = "teams-connect-again-to-allow-reading-your";
-    fn join_2(name: impl Argument) = "teams-join-2";
     fn request_sent_to(name: impl Argument) = "teams-request-sent-to";
     fn you_joined(name: impl Argument) = "teams-you-joined";
     fn leave(name: impl Argument) = "teams-leave";
@@ -52,4 +51,5 @@ messages! {
     fn joined(at: impl Argument) = "teams-joined";
     fn remove_3(name: impl Argument) = "teams-remove-3";
     fn members_count(count: Count) = "teams-members-count";
+    fn join_3(name: impl Argument) = "teams-join-3";
 }

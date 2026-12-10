@@ -26,7 +26,6 @@ labels! {
     WITH_AN_ICON = "ui-with-an-icon";
     ARENA = "ui-arena";
     BUTTONS = "ui-buttons";
-    TRY_AGAIN_AND_A_TEXT_BUTTON = "ui-try-again-and-a-text-button";
     SHOW_ALL = "ui-show-all";
     PILLS = "ui-pills";
     TABS = "ui-tabs";
@@ -72,6 +71,46 @@ labels! {
     PAGE_UP = "ui-page-up";
     PAGE_DOWN = "ui-page-down";
     TAB = "ui-tab";
+    TRY_AGAIN_IN_A_FAILED_LOADS = "ui-try-again-in-a-failed-loads";
+    TEXT_BUTTONS_SHOW_ALL_SHOW_MORE = "ui-text-buttons-show-all-show-more";
+    SHOW_MORE = "ui-show-more";
+    SHOW_LESS = "ui-show-less";
+    SPINNERS_BESIDE_A_CAPTION_BESIDE_TEXT = "ui-spinners-beside-a-caption-beside-text";
+    TOKENS = "ui-tokens";
+    TYPE_SCALE_THEME_FONT = "ui-type-scale-theme-font";
+    CAPTION = "ui-caption";
+    SMALL = "ui-small";
+    BODY = "ui-body";
+    LARGE = "ui-large";
+    TITLE = "ui-title";
+    HEADING = "ui-heading";
+    DISPLAY = "ui-display";
+    HERO = "ui-hero";
+    KNIGHT_TO_F3 = "ui-knight-to-f3";
+    TEXT_ROLES_THEME_FONT_TEXTROLE = "ui-text-roles-theme-font-textrole";
+    LABEL_A_ROWS_OR_A_CARDS = "ui-label-a-rows-or-a-cards";
+    TITLE_A_CARDS_HEADING = "ui-title-a-cards-heading";
+    HEADING_A_PAGES_HEADING = "ui-heading-a-pages-heading";
+    SPACING_SPACE = "ui-spacing-space";
+    CORNER_RADII_AND_ELEVATION = "ui-corner-radii-and-elevation";
+    BOX = "ui-box";
+    RAISED = "ui-raised";
+    OVERLAY = "ui-overlay";
+    ICON_SIZES_THEME_ICON_SIZE = "ui-icon-sizes-theme-icon-size";
+    COLOUR_ROLES_PALETTE = "ui-colour-roles-palette";
+    INPUTS = "ui-inputs";
+    SEARCH_FIELD = "ui-search-field";
+    SEARCH_GAMES = "ui-search-games";
+    SECRET_FIELD = "ui-secret-field";
+    ENTRY_CODE = "ui-entry-code";
+    DIALOGS = "ui-dialogs";
+    A_DIALOGS_FOOTER_WHAT_WENT_WRONG = "ui-a-dialogs-footer-what-went-wrong";
+    RENAME_DATABASE = "ui-rename-database";
+    A_DATABASES_NAME_IS_HOW_QUICK = "ui-a-databases-name-is-how-quick";
+    THAT_NAME_IS_TAKEN = "ui-that-name-is-taken";
+    CANCEL = "ui-cancel";
+    RENAME = "ui-rename";
+    TRY_AGAIN = "ui-try-again";
 }
 
 messages! {}

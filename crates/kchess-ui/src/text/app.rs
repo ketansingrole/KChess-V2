@@ -4,7 +4,6 @@ labels! {
     CONNECT_LICHESS_ACCOUNT = "app-connect-lichess-account";
     CONNECT_ANOTHER_ACCOUNT = "app-connect-another-account";
     WHATS_NEW = "app-whats-new";
-    REPORT_A_PROBLEM = "app-report-a-problem";
     LOG_OUT_2 = "app-log-out-2";
     LOG_OUT_ALL_ACCOUNTS = "app-log-out-all-accounts";
     PLAY_AS = "app-play-as";
@@ -232,6 +231,21 @@ labels! {
     RELEASE_NOTES = "app-release-notes";
     DONT_SHOW_WHATS_NEW_WITH_UPDATES = "app-dont-show-whats-new-with-updates";
     NO_RELEASE_NOTES_IN_THIS_BUILD = "app-no-release-notes-in-this-build";
+    REPORT_A_PROBLEM_2 = "app-report-a-problem-2";
+    REPORT_A_PROBLEM_3 = "app-report-a-problem-3";
+    MORE_ACTIONS = "app-more-actions";
+    MARK_AS_READ = "app-mark-as-read";
+    WHAT_HAPPENED_AND_WHAT_DID_YOU = "app-what-happened-and-what-did-you";
+    SAVE_REPORT = "app-save-report";
+    OPEN_THE_ISSUE_PAGE = "app-open-the-issue-page";
+    REPORT_A_PROBLEM_4 = "app-report-a-problem-4";
+    DONE = "app-done";
+    SAY_WHAT_YOU_WERE_DOING_WHEN = "app-say-what-you-were-doing-when";
+    WHAT_HAPPENED = "app-what-happened";
+    ATTACHED = "app-attached";
+    WINDOWS = "app-windows";
+    LINUX = "app-linux";
+    A_PROBLEM_IN_KCHESS = "app-a-problem-in-kchess";
 }
 
 messages! {
@@ -258,7 +272,6 @@ messages! {
     fn play_against(san: impl Argument, opponent: impl Argument) = "app-play-against";
     fn play(san: impl Argument) = "app-play";
     fn played_against(san: impl Argument, opponent: impl Argument) = "app-played-against";
-    fn play_stockfish(name: impl Argument) = "app-play-stockfish";
     fn play_online(minutes: impl Argument, increment: impl Argument) = "app-play-online";
     fn challenge(name: impl Argument) = "app-challenge";
     fn settings_2(label: impl Argument) = "app-settings-2";
@@ -281,4 +294,10 @@ messages! {
     fn kchess_2(current: impl Argument) = "app-kchess-2";
     fn released(date: impl Argument) = "app-released";
     fn kchess_3(version: impl Argument) = "app-kchess-3";
+    fn play_stockfish_2(name: impl Argument) = "app-play-stockfish-2";
+    fn kchess_on_and_its_recent_log(current_version: impl Argument, platform_name: impl Argument, arch: impl Argument) = "app-kchess-on-and-its-recent-log";
+    fn saved_attach_it_to_a_new(file: impl Argument) = "app-saved-attach-it-to-a-new";
+    fn kchess_on_the_diagnostics_file_saved(problem: impl Argument, current_version: impl Argument, platform_name: impl Argument, arch: impl Argument) = "app-kchess-on-the-diagnostics-file-saved";
+    fn open_2(label: impl Argument) = "app-open-2";
+    fn help_2(title: impl Argument) = "app-help-2";
 }

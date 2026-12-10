@@ -562,15 +562,11 @@ impl Lesson {
         }
         if let Some(reply) = status.reply {
             let at = self.moves.len();
-            self.reply = Some(cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(REPLY).await;
-                this.update(cx, |this, cx| {
-                    this.reply = None;
-                    if this.moves.len() == at {
-                        this.play(reply, cx);
-                    }
-                })
-                .ok();
+            self.reply = Some(kchess_ui_app::timer::after(REPLY, cx, move |this, cx| {
+                this.reply = None;
+                if this.moves.len() == at {
+                    this.play(reply, cx);
+                }
             }));
             return;
         }
@@ -698,6 +694,7 @@ impl Lesson {
                         Button::new("lesson-back")
                             .ghost()
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("chevron-left"))
                             .accessibility_label(text::practice::ALL_COURSES)
                             .on_click(cx.listener(|this, _, _, cx| this.back(cx))),
@@ -822,15 +819,12 @@ impl Lesson {
                         )
                     })
                     .child(
-                        flip_button("lesson-flip", cx)
+                        flip_button("lesson-flip")
                             .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
                     )
                     .child(
-                        Button::new("lesson-retry")
-                            .when(over && !success, |button| button.primary())
+                        widgets::try_again("lesson-retry")
                             .when(!(over && !success), |button| button.outline())
-                            .icon(icon("rotate-cw"))
-                            .label(text::TRY_AGAIN)
                             .disabled(self.moves.is_empty())
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.open_step(this.step, this.chapter, cx)
@@ -944,7 +938,7 @@ impl Render for Lesson {
         let (board_size, panel_height) =
             self.play
                 .layout
-                .board_and_panel_beside(beside, widgets::MOVE_BOX_ROW, window);
+                .board_and_panel_beside(beside, widgets::MOVE_BOX_ROW, window, cx);
         let voice = voice_bar(
             &self.play.voice,
             (

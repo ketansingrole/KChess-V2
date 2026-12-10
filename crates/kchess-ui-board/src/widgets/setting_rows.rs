@@ -4,6 +4,7 @@ use super::*;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 
 /// A switch with its label beside it: the switch is a 24 px target (WCAG 2.5.8) named by the
 /// label, which takes the row's text size and toggles it too.
@@ -75,14 +76,11 @@ fn switch_parts(
 pub fn view_toggles(cx: &App) -> impl IntoElement {
     let frontend = crate::settings::frontend(cx);
     let (blindfold, zen) = (frontend.blindfold, frontend.zen_mode);
-    let zen_label: SharedString = match crate::keys(&crate::ToggleZen, cx) {
-        Some(key) => text::board::zen_mode(&key).into(),
-        None => text::board::ZEN_MODE_2.into(),
-    };
     let toggle =
         |id: &'static str, glyph: gpui_kit::component::Icon, label: SharedString, on: bool| {
             Button::new(id)
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .when(on, |button| button.primary())
                 .when(!on, |button| button.ghost())
                 .icon(glyph)
@@ -103,9 +101,11 @@ pub fn view_toggles(cx: &App) -> impl IntoElement {
             }),
         )
         .child(
-            toggle("zen", icon("maximize"), zen_label, zen).on_click(|_, _, cx| {
-                crate::settings::change(cx, |s| s.frontend.zen_mode = !s.frontend.zen_mode)
-            }),
+            toggle("zen", icon("maximize"), text::board::ZEN_MODE_2.into(), zen)
+                .tooltip_with_action(text::board::ZEN_MODE_2, &crate::ToggleZen, None)
+                .on_click(|_, _, cx| {
+                    crate::settings::change(cx, |s| s.frontend.zen_mode = !s.frontend.zen_mode)
+                }),
         )
 }
 
@@ -126,8 +126,7 @@ pub fn setting_info(
                     title.clone(),
                 ))
                 .test_support()
-                .text_size(font::LARGE)
-                .font_weight(FontWeight::MEDIUM)
+                .text_label()
                 .text_color(palette.highlighted)
                 .child(title),
         )
@@ -186,6 +185,7 @@ pub fn setting_reset_button(
     Button::new(id)
         .ghost()
         .small()
+        .size(kchess_ui::widgets::ICON_TARGET)
         .icon(icon("rotate-ccw"))
         .tooltip(tooltip)
         .accessibility_label(label)
@@ -219,8 +219,7 @@ pub fn field(
         .gap(space::S)
         .child(
             div()
-                .text_size(font::LARGE)
-                .font_weight(FontWeight::MEDIUM)
+                .text_label()
                 .text_color(palette.highlighted)
                 .child(label),
         )

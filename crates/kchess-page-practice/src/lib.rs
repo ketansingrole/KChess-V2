@@ -104,96 +104,64 @@ use kchess_ui_nav::page::{
 };
 use kchess_ui_nav::play_layout::tab_bar;
 
-/// Practice's tabs, in order.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[doc(hidden)]
-pub enum Tab {
-    Coordinates,
-    Colors,
-    Knight,
-    Visualise,
-    Lessons,
-    Endgames,
-    Openings,
-    Mistakes,
-    Guess,
-}
+pub use kchess_contracts::types::PracticeTab as Tab;
 
-impl PageTab for Tab {
-    const ALL: &'static [Tab] = &[
-        Tab::Coordinates,
-        Tab::Colors,
-        Tab::Knight,
-        Tab::Visualise,
-        Tab::Lessons,
-        Tab::Endgames,
-        Tab::Openings,
-        Tab::Mistakes,
-        Tab::Guess,
-    ];
-    const KEPT: fn(&ViewPreferences) -> Option<&String> = |prefs| prefs.practice_tab.as_ref();
-    const KEEP: fn(Option<String>) -> ViewPreference = ViewPreference::PracticeTab;
+impl PageTab<PracticePage> for Tab {
+    const ALL: &'static [Tab] = Tab::ALL;
+    const KEPT: fn(&ViewPreferences) -> Option<Tab> = |prefs| prefs.practice_tab;
+    const KEEP: fn(Option<Tab>) -> ViewPreference = ViewPreference::PracticeTab;
 
     fn info(self) -> TabInfo {
-        let (key, label, title, icon, keywords) = match self {
+        let (label, title, icon, keywords) = match self {
             Tab::Coordinates => (
-                "coordinates",
                 text::practice::COORDINATES,
                 text::practice::BOARD_COORDINATES,
                 "table-cell-center",
                 "squares names",
             ),
             Tab::Colors => (
-                "colors",
                 text::practice::SQUARE_COLOURS,
                 text::practice::SQUARE_COLOURS,
                 "contrast",
                 "light dark",
             ),
             Tab::Knight => (
-                "knight",
                 text::practice::KNIGHT_PATHS,
                 text::practice::KNIGHT_PATHS,
                 "crown",
                 "knight tour",
             ),
             Tab::Visualise => (
-                "visualise",
                 text::practice::VISUALISE,
                 text::practice::VISUALISE,
                 "eye",
                 "visualize blindfold calculate moves",
             ),
             Tab::Lessons => (
-                "lessons",
                 text::practice::LESSONS,
                 text::practice::LESSONS,
                 "book-open",
                 "learn basics rules pieces tactics fork pin skewer",
             ),
             Tab::Endgames => (
-                "endgames",
                 text::practice::ENDGAMES,
                 text::practice::ENDGAME_DRILLS,
                 "chess-king",
                 "mate technique",
             ),
             Tab::Openings => (
-                "openings",
                 text::practice::REPERTOIRE,
                 text::practice::REPERTOIRE_TRAINER,
                 "book-marked",
                 "opening drill study",
             ),
             Tab::Mistakes => (
-                "mistakes",
                 text::YOUR_MISTAKES,
                 text::YOUR_MISTAKES,
                 "book-alert",
                 "blunders review",
             ),
             Tab::Guess => (
-                "guess",
                 text::practice::GUESS_THE_MOVE,
                 text::practice::GUESS_THE_MOVE,
                 "target",
@@ -201,8 +169,7 @@ impl PageTab for Tab {
             ),
         };
         TabInfo {
-            key,
-            label,
+            label: label.as_str(),
             title,
             icon,
             keywords,
@@ -243,6 +210,7 @@ impl Focusable for PracticePage {
 
 impl PracticePage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> PracticePage {
+        crate::prefs::observe(cx, |prefs| prefs.practice_tab);
         let mut page = PracticePage {
             coordinates: None,
             colors: None,
@@ -559,7 +527,7 @@ impl PracticePage {
 impl Render for PracticePage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tab = Tab::stored(cx);
-        let tabs = tab_bar::<Tab>("practice-tabs", window, cx);
+        let tabs = tab_bar::<Tab, _>("practice-tabs", window, cx);
         let body = self.body(tab);
         v_flex()
             .size_full()

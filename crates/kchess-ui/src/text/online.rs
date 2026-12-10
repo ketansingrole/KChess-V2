@@ -5,7 +5,6 @@ labels! {
     LOADING_BOTS = "online-loading-bots";
     NO_BOTS_ONLINE = "online-no-bots-online";
     CHALLENGE = "online-challenge";
-    SHOW_FEWER = "online-show-fewer";
     HELLO = "online-hello";
     GOOD_LUCK = "online-good-luck";
     HAVE_FUN = "online-have-fun";
@@ -150,6 +149,7 @@ labels! {
     COULD_NOT_CHECK_THE_GAME = "online-could-not-check-the-game";
     CORRESPONDENCE_GAME_AGAINST_LICHESS_AI_STARTED = "online-correspondence-game-against-lichess-ai-started";
     CORRESPONDENCE_SEEK_CREATED_ON_LICHESS_IT = "online-correspondence-seek-created-on-lichess-it";
+    SHOW_LESS = "online-show-less";
 }
 
 messages! {
@@ -191,4 +191,5 @@ messages! {
     fn status_ping(status: impl Argument, ms: impl Argument) = "online-status-ping";
     fn challenge_waiting(variant: impl Argument, control: impl Argument, mode: impl Argument, colour: impl Argument) = "online-challenge-waiting";
     fn game_you_play(speed: impl Argument, mode: impl Argument, colour: impl Argument) = "online-game-you-play";
+    fn min_2(minutes: impl Argument) = "online-min-2";
 }

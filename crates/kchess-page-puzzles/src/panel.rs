@@ -149,7 +149,7 @@ pub(crate) fn status_panel(
                 Button::new("puzzle-flip")
                     .ghost()
                     .icon(icon("arrow-up-down"))
-                    .tooltip(kchess_ui_board::flip_label(cx))
+                    .tooltip_with_action(text::FLIP_BOARD, &kchess_ui_board::FlipBoard, None)
                     .accessibility_label(text::FLIP_BOARD)
                     .on_click({
                         let board = board_entity.downgrade();

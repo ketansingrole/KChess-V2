@@ -73,75 +73,46 @@ use players::{label, origin_of, player_label, player_of};
 /// The tabs' row and the gap under it, above the board.
 const HEADER: Pixels = px(48.);
 
-/// Watch's tabs, in order.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[doc(hidden)]
-pub enum Tab {
-    Tv,
-    Friends,
-    Streamers,
-    Simuls,
-    Boards,
-    Broadcasts,
-}
+pub use kchess_contracts::types::WatchTab as Tab;
 
-impl Tab {
-    fn key(self) -> &'static str {
-        self.info().key
-    }
-}
-
-impl PageTab for Tab {
-    const ALL: &'static [Tab] = &[
-        Tab::Tv,
-        Tab::Friends,
-        Tab::Streamers,
-        Tab::Simuls,
-        Tab::Boards,
-        Tab::Broadcasts,
-    ];
-    const KEPT: fn(&ViewPreferences) -> Option<&String> = |prefs| prefs.watch_tab.as_ref();
-    const KEEP: fn(Option<String>) -> ViewPreference = ViewPreference::WatchTab;
+impl PageTab<WatchPage> for Tab {
+    const ALL: &'static [Tab] = Tab::ALL;
+    const KEPT: fn(&ViewPreferences) -> Option<Tab> = |prefs| prefs.watch_tab;
+    const KEEP: fn(Option<Tab>) -> ViewPreference = ViewPreference::WatchTab;
 
     fn info(self) -> TabInfo {
-        let (key, label, title, icon, keywords) = match self {
+        let (label, title, icon, keywords) = match self {
             Tab::Tv => (
-                "tv",
                 text::watch::TV,
                 text::watch::LICHESS_TV,
                 "tv",
                 "channels top rated",
             ),
             Tab::Friends => (
-                "friends",
                 text::PAGE_FRIENDS,
                 text::watch::FOLLOWING_GAMES,
                 "users",
                 "friends players live",
             ),
             Tab::Streamers => (
-                "streamers",
                 text::watch::STREAMERS,
                 text::watch::STREAMERS,
                 "video-person",
                 "streaming live stream twitch youtube",
             ),
             Tab::Simuls => (
-                "simuls",
                 text::watch::SIMULS,
                 text::watch::SIMULS,
                 "simul",
                 "simul simultaneous exhibition host",
             ),
             Tab::Boards => (
-                "boards",
                 text::watch::BOARDS,
                 text::watch::BOARDS_SIDE_BY_SIDE,
                 "layout-grid",
                 "multi board several games side by side",
             ),
             Tab::Broadcasts => (
-                "broadcasts",
                 text::watch::BROADCASTS,
                 text::watch::BROADCASTS,
                 "radio",
@@ -149,8 +120,7 @@ impl PageTab for Tab {
             ),
         };
         TabInfo {
-            key,
-            label,
+            label: label.as_str(),
             title,
             icon,
             keywords,

@@ -1,5 +1,6 @@
 //! The app's menus and their shortcuts: macOS's menu bar, and the top bar's menu button elsewhere.
 
+use crate::pages::PageExt as _;
 use gpui_kit::component::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
 use gpui_kit::*;
 use kchess_ui::text;
@@ -481,6 +482,8 @@ pub(crate) fn menus(state: &MenuState) -> Vec<Menu> {
                 MenuItem::action(text::app::KCHESS_HELP, crate::help::ShowHelp),
                 MenuItem::action(text::app::KEYBOARD_SHORTCUTS, ShowShortcuts),
                 MenuItem::action(text::app::WHATS_NEW_2, ShowWhatsNew),
+                MenuItem::separator(),
+                MenuItem::action(text::app::REPORT_A_PROBLEM_3, crate::report::ReportProblem),
             ]),
     );
     mac.then(app_menu)
@@ -575,6 +578,7 @@ fn go_menu(state: &MenuState) -> Menu {
 #[cfg(test)]
 mod tests {
     use super::{MenuState, menus};
+    use crate::pages::PageExt as _;
     use gpui_kit::{Menu, MenuItem};
 
     fn item<'a>(menus: &'a [Menu], menu: &str, name: &str) -> Option<&'a MenuItem> {

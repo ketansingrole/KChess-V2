@@ -150,6 +150,7 @@ impl OnlinePage {
                             .child(
                                 Button::new(("online-link-copy", index))
                                     .small()
+                                    .size(kchess_ui::widgets::ICON_TARGET)
                                     .ghost()
                                     .icon(icon("copy"))
                                     .accessibility_label(copy)

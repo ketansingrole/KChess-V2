@@ -11,6 +11,7 @@ use futures_util::future::BoxFuture;
 use kchess_contracts::error::Result as CoreResult;
 use kchess_contracts::types::{LichessGame, StoredReview};
 use kchess_core_base::capabilities::Capabilities;
+use kchess_core_base::connectivity::Connectivity;
 use kchess_core_base::host::{Host, Level};
 use kchess_core_lichess::lichess::accounts::{AccountRow, CachedValue, LichessStore};
 use kchess_core_lichess::lichess::client::TokenSource;
@@ -42,6 +43,7 @@ pub struct Recording {
     pub opened: Mutex<Vec<String>>,
     /// Called instead of answering when a sign-in page is opened (to play the browser).
     pub browser: Mutex<Option<BrowserFn>>,
+    pub connectivity: Mutex<Option<Arc<Connectivity>>>,
 }
 
 impl Recording {
@@ -78,6 +80,10 @@ impl kchess_core_store::usage::Meter for Recording {
 }
 
 impl Host for Recording {
+    fn connectivity(&self) -> Option<Arc<Connectivity>> {
+        self.connectivity.lock().unwrap().clone()
+    }
+
     fn log(&self, level: Level, scope: &str, message: &str) {
         self.logs
             .lock()

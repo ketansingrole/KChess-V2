@@ -282,37 +282,26 @@ const AMERICAN_SPELLINGS: [(&str, &str); 14] = [
     ("organized", "organised"),
 ];
 
-fn settings_section_labels(sections_rs: &str) -> Vec<String> {
-    let names = std::fs::read_to_string(root().join("crates/kchess-ui/src/text/nav.rs"))
-        .unwrap_or_default();
-    let catalog = std::fs::read_to_string(root().join("crates/kchess-ui/src/text/en-GB/nav.ftl"))
-        .unwrap_or_default();
-    let value_of = |name: &str| {
-        let id = names.lines().find_map(|line| {
-            let (constant, id) = line.trim().split_once(" = \"")?;
-            (constant == name).then(|| id.trim_end_matches("\";").to_string())
-        })?;
-        catalog.lines().find_map(|line| {
-            let (key, value) = line.split_once(" = ")?;
-            (key == id).then(|| value.to_string())
-        })
-    };
-    sections_rs
+const ONE_NAME_PER_ACTION: [(&str, &str); 8] = [
+    ("View all", "Show all"),
+    ("See all", "Show all"),
+    ("See more", "Show more"),
+    ("Load more", "Show more"),
+    ("Show fewer", "Show less"),
+    ("More", "Show more, or More actions on a menu"),
+    ("Less", "Show less"),
+    ("Retry", "Try again"),
+];
+
+fn settings_section_labels(view_preferences_rs: &str) -> Vec<String> {
+    view_preferences_rs
         .lines()
+        .skip_while(|line| !line.starts_with("union!(SettingsSection {"))
+        .skip(1)
+        .take_while(|line| !line.starts_with("});"))
         .filter_map(|line| {
-            let line = line.trim();
-            if !line.starts_with("Section::") {
-                return None;
-            }
-            if let Some((_, after)) = line.split_once("=> (\"") {
-                return Some(after.split('"').next().unwrap_or_default().to_string());
-            }
-            let (_, after) = line.split_once("=> (text::nav::")?;
-            let name: String = after
-                .chars()
-                .take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == '_')
-                .collect();
-            value_of(&name)
+            let (_, label) = line.split_once("= \"")?;
+            Some(label.split('"').next().unwrap_or_default().to_string())
         })
         .collect()
 }
@@ -382,6 +371,14 @@ fn inconsistent_wording(files: &[(String, String)], sections: &[String]) -> Vec<
                         ));
                     }
                 }
+                if let Some((_, instead)) = ONE_NAME_PER_ACTION
+                    .iter()
+                    .find(|(other, _)| *other == literal)
+                {
+                    found.push(format!(
+                        "{at}: \"{literal}\": KChess names this action \"{instead}\" everywhere"
+                    ));
+                }
                 if literal.contains("Avg.") {
                     found.push(format!("{at}: \"Avg.\": spell out \"Average\""));
                 }
@@ -406,8 +403,8 @@ fn inconsistent_wording(files: &[(String, String)], sections: &[String]) -> Vec<
     found
 }
 
-fn sections_rs() -> String {
-    std::fs::read_to_string(root().join("crates/kchess-ui-nav/src/sections.rs"))
+fn settings_sections_rs() -> String {
+    std::fs::read_to_string(root().join("crates/kchess-contracts/src/types/view_preferences.rs"))
         .expect("Settings' sections")
 }
 
@@ -417,13 +414,13 @@ fn the_app_writes_one_way() {
     for dir in APP_SOURCES.iter().chain(&PLAYER_TEXT_BEYOND_THE_APP) {
         sources_under(&root(), dir, &mut files).expect("the sources");
     }
-    let found = inconsistent_wording(&files, &settings_section_labels(&sections_rs()));
+    let found = inconsistent_wording(&files, &settings_section_labels(&settings_sections_rs()));
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
 #[test]
 fn settings_sections_are_read_from_their_labels() {
-    let labels = settings_section_labels(&sections_rs());
+    let labels = settings_section_labels(&settings_sections_rs());
     assert!(labels.contains(&"Chess engine".to_string()), "{labels:?}");
     assert!(labels.contains(&"Accounts".to_string()), "{labels:?}");
 }
@@ -444,6 +441,8 @@ fn inconsistent_wording_is_found_in_text_but_not_in_tests() {
         "let a = \"Reconnect in Settings \u{203a} My accounts.\";",
         "let a = \"Avg. accuracy\";",
         "let a = \"Edit its colors here.\";",
+        "button.label(\"View all\")",
+        "button.label(\"Retry\")",
     ];
     for line in lines {
         assert_eq!(
@@ -459,6 +458,8 @@ fn inconsistent_wording_is_found_in_text_but_not_in_tests() {
         "let a = \"SELECT color FROM games\";",
         "let a = \"Edit its colours here.\";",
         "let a = format!(\"Find the move for {color}\");",
+        "button.label(\"Show all\")",
+        "button.label(\"More filters\")",
     ];
     for line in fine {
         assert_eq!(

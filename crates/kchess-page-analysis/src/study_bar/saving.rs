@@ -3,6 +3,7 @@
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::Notice;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::text;
@@ -239,7 +240,7 @@ impl StudyBar {
         crate::widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
                 .title(text::analysis::GAME_DETAILS)
-                .w(px(512.))
+                .w(DialogSize::Medium)
                 .child(details.clone())
         });
     }

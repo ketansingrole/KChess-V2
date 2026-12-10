@@ -52,20 +52,29 @@ const LIMIT: usize = 60;
 const SEARCH_DELAY: Duration = Duration::from_millis(120);
 const BROWSER_MAX: Pixels = px(1100.);
 const CARD_MIN: Pixels = px(150.);
-const CARD_GAP: Pixels = px(16.);
+const CARD_GAP: Pixels = kchess_ui::space::CARD_GAP;
 
-const GROUPS: [(&str, text::Message, &[&str]); 4] = [
-    ("e4", text::Message::verbatim("1.e4"), &["e2e4"]),
-    ("d4", text::Message::verbatim("1.d4"), &["d2d4"]),
+const GROUPS: [(OpeningsGroup, text::Message, &[&str]); 4] = [
     (
-        "flank",
+        OpeningsGroup::E4,
+        text::Message::verbatim("1.e4"),
+        &["e2e4"],
+    ),
+    (
+        OpeningsGroup::D4,
+        text::Message::verbatim("1.d4"),
+        &["d2d4"],
+    ),
+    (
+        OpeningsGroup::Flank,
         text::Message::verbatim("1.c4 / 1.Nf3"),
         &["c2c4", "g1f3"],
     ),
-    ("other", text::openings::OTHER, &[]),
+    (OpeningsGroup::Other, text::openings::OTHER, &[]),
 ];
 
 pub(crate) use kchess_contracts::types::OpeningChoice;
+use kchess_contracts::types::OpeningsGroup;
 
 mod catalog;
 mod draw;
@@ -84,7 +93,7 @@ pub struct OpeningsPage {
     catalog: Arc<Catalog>,
     search: Entity<InputState>,
     query: String,
-    search_task: Option<Task<()>>,
+    search_task: kchess_ui_app::timer::Debounce,
     expanded: HashSet<String>,
     previews: crate::board::Previews<(String, bool)>,
     area: Measured,
@@ -113,6 +122,9 @@ impl Focusable for OpeningsPage {
 
 impl OpeningsPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> OpeningsPage {
+        crate::prefs::observe(cx, |prefs| {
+            (prefs.openings_group, prefs.recent_openings.clone())
+        });
         let search = cx.new(|cx| {
             InputState::new(window, cx).placeholder(text::openings::SEARCH_OPENINGS_OR_ECO_CODES)
         });
@@ -145,15 +157,11 @@ impl OpeningsPage {
             cx.subscribe(&search, |this, state, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {
                     let text = state.read(cx).value().to_string();
-                    this.search_task = Some(cx.spawn(async move |this, cx| {
-                        cx.background_executor().timer(SEARCH_DELAY).await;
-                        this.update(cx, |this, cx| {
-                            this.query = text;
-                            this.prune_previews(cx);
-                            cx.notify();
-                        })
-                        .ok();
-                    }));
+                    this.search_task.restart(SEARCH_DELAY, cx, |this, cx| {
+                        this.query = text;
+                        this.prune_previews(cx);
+                        cx.notify();
+                    });
                 }
             }),
             cx.subscribe_in(&board, window, |this, _, event: &BoardEvent, window, cx| {
@@ -170,13 +178,13 @@ impl OpeningsPage {
             catalog: catalog(),
             search,
             query: String::new(),
-            search_task: None,
+            search_task: Default::default(),
             expanded: HashSet::new(),
             previews: Default::default(),
             area: Measured::default(),
             line: None,
             board,
-            layout: PlayLayout::default(),
+            layout: PlayLayout::new(cx),
             orientation: Color::White,
             move_box,
             description: None,
@@ -257,7 +265,7 @@ impl OpeningsPage {
         };
         if self.line.is_none() {
             self.query.clear();
-            self.search_task = None;
+            self.search_task.cancel();
             self.search
                 .update(cx, |search, cx| search.set_value("", window, cx));
             window.focus(&self.focus, cx);

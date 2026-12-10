@@ -93,6 +93,7 @@ impl WatchPage {
         Button::new(id)
             .ghost()
             .small()
+            .size(kchess_ui::widgets::ICON_TARGET)
             .icon(icon(if on { "bell-ring" } else { "bell" }))
             .accessibility_label(if on {
                 text::watch::STOP_ROUND_ALERTS
@@ -128,6 +129,7 @@ impl WatchPage {
         Button::new("broadcast-alerts")
             .ghost()
             .small()
+            .size(kchess_ui::widgets::ICON_TARGET)
             .icon(icon(if any { "bell-ring" } else { "bell" }))
             .accessibility_label(text::watch::ROUND_ALERTS)
             .dropdown_menu(move |menu, _, _| {
@@ -230,6 +232,7 @@ impl WatchPage {
                         Button::new(("broadcast-alert-remove", index))
                             .ghost()
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("x"))
                             .accessibility_label(text::watch::remove_alert_for(&alert.tour_name))
                             .on_click(cx.listener(move |this, _, _, cx| {

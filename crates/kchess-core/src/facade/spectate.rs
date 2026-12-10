@@ -1,15 +1,15 @@
 //! Lichess TV and broadcasts.
 
 use kchess_contracts::check::{
-    BroadcastPageNumber, BroadcastPlayerId, BroadcastQuery, GameId, GameIds, LichessId, PgnText,
-    StreamUsers, TvChannelKey, Username, WatchSession,
+    BroadcastPageNumber, BroadcastPlayerId, BroadcastQuery, GameId, GameIds, LichessId,
+    LichessPictureUrl, PgnText, StreamUsers, TvChannelKey, Username, WatchSession,
 };
 use kchess_contracts::core_api::SpectateApi;
 use kchess_contracts::types::{
     BroadcastAlert, BroadcastForm, BroadcastPage, BroadcastPlayer, BroadcastPlayerDetail,
     BroadcastPushed, BroadcastRoundForm, BroadcastRoundPlace, BroadcastRoundRef, BroadcastSummary,
-    BroadcastTeam, BroadcastTourDetail, ChatLine, LiveGame, LiveStreamer, MyBroadcastRound,
-    PlayerGame, Reply, Simul, TvChannel, WatchTarget,
+    BroadcastTeam, BroadcastTourDetail, ChatLine, LichessPicture, LiveGame, LiveStreamer,
+    MyBroadcastRound, PlayerGame, Reply, Simul, TvChannel, WatchTarget,
 };
 
 use crate::core::Core;
@@ -65,6 +65,10 @@ impl SpectateApi for Core {
 
     async fn current_simuls(&self) -> Result<Vec<Simul>> {
         watch::current_simuls(self.services.lichess()).await
+    }
+
+    async fn lichess_picture(&self, url: LichessPictureUrl) -> Result<LichessPicture> {
+        self.services.pictures().fetch(&url.0).await
     }
 
     async fn watch_players_games(&self, usernames: StreamUsers) -> Result<u64> {

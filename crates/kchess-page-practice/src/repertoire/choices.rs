@@ -1,11 +1,11 @@
 //! The drill's choices: the studies, chapter, side and opening it drills, the databases it
 //! checks against, and the selects that offer them.
 
-use super::{ALL_CHAPTERS, Choices, OPENING, Repertoire, Sources, check, player_names, your_games};
+use super::{Choices, Repertoire, Sources, check, player_names, your_games};
 use crate::studies::StudyHandle;
 use crate::widgets::Choice;
 use gpui_kit::*;
-use kchess_contracts::types::{Study, StudyChapter as Chapter};
+use kchess_contracts::types::{RepertoireChapter, RepertoireStudy, Study, StudyChapter as Chapter};
 use kchess_ui::text;
 use kchess_ui_board::game::OpeningChoice;
 use shakmaty::Color;
@@ -23,11 +23,9 @@ impl Repertoire {
     }
 
     pub(super) fn color(cx: &App) -> Color {
-        if crate::prefs::get(cx).repertoire_color.as_deref() == Some("black") {
-            Color::Black
-        } else {
-            Color::White
-        }
+        crate::prefs::get(cx)
+            .repertoire_color
+            .map_or(Color::White, Color::from)
     }
 
     /// The repertoire's moves checked against the game databases, in a dialog.
@@ -112,12 +110,23 @@ impl Repertoire {
     fn study_id(cx: &App) -> String {
         crate::prefs::get(cx)
             .repertoire_study
-            .clone()
+            .as_ref()
+            .map(|study| study.as_str().to_owned())
             .unwrap_or_default()
     }
 
+    fn chapter_id(cx: &App) -> String {
+        crate::prefs::get(cx)
+            .repertoire_chapter
+            .as_ref()
+            .unwrap_or(&RepertoireChapter::All)
+            .as_str()
+            .to_owned()
+    }
+
     pub(super) fn drills_opening(cx: &App) -> bool {
-        Self::study_id(cx) == OPENING && Self::opening(cx).is_some()
+        crate::prefs::get(cx).repertoire_study == Some(RepertoireStudy::Opening)
+            && Self::opening(cx).is_some()
     }
 
     pub(super) fn study(&self, cx: &App) -> Option<&Study> {
@@ -127,10 +136,7 @@ impl Repertoire {
 
     /// The chosen chapter; one that is gone (or from another study) means all chapters.
     pub(super) fn chapter(&self, cx: &App) -> Option<&Chapter> {
-        let id = crate::prefs::get(cx)
-            .repertoire_chapter
-            .clone()
-            .unwrap_or_else(|| ALL_CHAPTERS.into());
+        let id = Self::chapter_id(cx);
         self.study(cx)?
             .chapters
             .iter()
@@ -159,10 +165,7 @@ impl Repertoire {
                 .study(&study)
                 .map(|study| study.updated_at.clone()),
             study,
-            chapter: crate::prefs::get(cx)
-                .repertoire_chapter
-                .clone()
-                .unwrap_or_else(|| ALL_CHAPTERS.into()),
+            chapter: Self::chapter_id(cx),
             color: Self::color(cx),
             opening: Self::opening(cx),
         }
@@ -197,7 +200,7 @@ impl Repertoire {
             label: label.into(),
         };
         let mut studies: Vec<Choice> = Self::opening(cx)
-            .map(|opening| choice(OPENING, opening.name))
+            .map(|opening| choice(RepertoireStudy::Opening.as_str(), opening.name))
             .into_iter()
             .collect();
         studies.extend(
@@ -211,7 +214,10 @@ impl Repertoire {
             state.set_selected_value(&chosen, window, cx);
         });
 
-        let mut chapters = vec![choice(ALL_CHAPTERS, text::practice::ALL_CHAPTERS.into())];
+        let mut chapters = vec![choice(
+            RepertoireChapter::All.as_str(),
+            text::practice::ALL_CHAPTERS.into(),
+        )];
         if let Some(study) = self.study(cx) {
             chapters.extend(study.chapters.iter().enumerate().map(|(index, chapter)| {
                 choice(&chapter.id, format!("{}. {}", index + 1, chapter.name))
@@ -219,7 +225,9 @@ impl Repertoire {
         }
         let chosen = SharedString::from(
             self.chapter(cx)
-                .map_or(ALL_CHAPTERS.to_string(), |chapter| chapter.id.clone()),
+                .map_or(RepertoireChapter::All.as_str().to_owned(), |chapter| {
+                    chapter.id.clone()
+                }),
         );
         self.chapter_select.update(cx, |state, cx| {
             state.set_items(chapters, window, cx);

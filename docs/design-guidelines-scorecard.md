@@ -33,14 +33,14 @@ reviews hold are cited from the published texts as their reviewers know them.
 | Accessibility | 6.5 | 9 | 9.5 |
 | Motion and animation | 8.5 | 9.5 | 9.5 |
 | Visual design | 6.5 | 9.5 | 9.5 |
-| Consistency and design system | 7 | 8 | 9.5 |
+| Consistency and design system | 7 | 9.5 | 9.5 |
 | Platform conventions | 6 | 9 | 9.5 |
-| Input and efficiency | 7.5 | 8.5 | 9.5 |
+| Input and efficiency | 7.5 | 9.5 | 9.5 |
 | Layout and adaptivity | 7.5 | 9 | 9.5 |
 | Navigation and structure | 7.5 | 9 | 9.5 |
 | Feedback and status | 8 | 9 | 9.5 |
 | Error prevention and recovery | 7 | 9 | 9.5 |
-| Onboarding and help | 6.5 | 8.5 | 9.5 |
+| Onboarding and help | 6.5 | 9.5 | 9.5 |
 | Writing | 7 | 9 | 9.5 |
 | Perceived performance | 8 | 9 | 9.5 |
 | Privacy and trust | 7.5 | 9 | 9.5 |
@@ -113,14 +113,24 @@ theme. KChess's own 17 icons are filled outlines, as Fluent's are, and a 14 pt i
 - Not yet seen on macOS or Windows: the screenshots were taken on Linux with Mesa's software
   Vulkan.
 
-### Consistency and design system (7)
+### Consistency and design system (9.5)
 
-- The 14 px medium heading is written out by hand in 39 places.
-- Six variants of pills and tabs: `Tabs`, `Segmented` and `FilterChips`.
-- The narrow breakpoint is defined five times with four values; card gaps are 10, 12 or 16.
-- Try again is built by hand four times and is Retry once; spinners come in four sizes.
-- Show more, Show all and View all name one action; the gallery lacks dialogs, inputs and the
-  tokens themselves.
+One component per role (ADR 0200). A control's label is `text_label()`, never 14 px medium by
+hand; a spinner is `spinner(SpinnerSize::…)`, one of three sizes beside a caption, beside text or
+filling a page; Try again is `try_again`, `try_again_inline` or `try_again_beside`; cards and
+tiles stand `space::CARD_GAP` apart; the top bar has one breakpoint (`top_bar_roomy`) and pages
+take theirs from `SizeClass`. Pills draw two looks, filter pills and segments, from one widget.
+One action has one name: Show all, Show more and Show less, never View all, See more, Load more,
+Show fewer, More, Less or Retry. Lints keep each so (`raw_text_role` now takes the label size,
+`hand_built_try_again`, `raw_breakpoint`, and the wording check's one name per action). The
+gallery shows the tokens themselves (type scale, text roles, spacing, radii, elevation, icon sizes,
+colour roles), inputs and dialogs beside the widgets, and a test draws every sample in a light and
+a dark theme. What remains:
+
+- The moves panel's narrow layout is a container query on the panel's own width (400 px), not a
+  size class; by design, but a second kind of breakpoint.
+- GPUI Kit's own components (menus, popovers, dialogs) keep their own metrics where KChess's
+  widgets wrap them.
 
 ### Platform conventions (6)
 
@@ -134,13 +144,24 @@ theme. KChess's own 17 icons are filled outlines, as Fluent's are, and a 14 pt i
 - No F11, F1 or Ctrl+? outside macOS; Windows shows ⇧ P rather than Ctrl+Shift+P.
 - Return confirms a destructive dialog, where the HIG makes Cancel the default.
 
-### Input and efficiency (7.5)
+### Input and efficiency (9.5)
 
-- Shortcuts are not shown in tooltips on the controls that have them.
-- Context menus only on move lists: History and Database rows, the sidebar, notifications;
-  Shift+F10 and the Menu key.
-- The sidebar's footer and Settings' categories are not in the Tab order; F6 between panes.
-- Icon-only buttons at the 24 px minimum; no grab cursor while dragging a piece.
+A control with a shortcut shows it in its tooltip as GPUI Kit's key chip (Flip board, Zen mode,
+Copy FEN, Notifications and the top bar's), and menu items show theirs (the analysis menu's Undo,
+Redo and Copy PGN). History and Database rows have context menus, opened by right-click,
+Shift+F10 or, outside macOS, the Menu key; so do sidebar rows (Open, the page's help article,
+Show or Hide Sidebar), and Shift+F10 or the Menu key opens the same menu on the row the arrows
+chose, through a patch to the vendored GPUI Kit (ADR 0200). Each notification has a More actions
+button, a Tab stop, offering Open, Mark as read and Dismiss. The sidebar's footer and Settings'
+categories are in the Tab order (one stop each, arrows within, as the HIG's sidebars); F6 moves
+between panes. Icon-only buttons are 28 px, the HIG's macOS default, not the 24 px minimum, and
+the `small_icon_button` lint refuses a small icon-only button without its target; a dragged
+piece shows the grabbing cursor. Tests tab to Settings, open a sidebar row's menu by Shift+F10
+after the arrows, and tab to a notification's More actions to mark it read and dismiss it. What
+remains:
+
+- A notification still has no right-click menu: GPUI Kit's popover closes on a press outside it,
+  and a context menu is drawn outside it. The More actions button offers the same actions.
 
 ### Layout and adaptivity (9)
 
@@ -175,13 +196,19 @@ Settings shows its list or one category when compact (ADR 0081). What remains:
 - "Cancel this game link?" offers Cancel link beside Cancel; buttons disabled offline do not say
   why.
 
-### Onboarding and help (6.5)
+### Onboarding and help (9.5)
 
-- No help content: the Help menu has Keyboard Shortcuts and What's New only. Help articles
-  searched by Quick Pick, and Report a Problem.
-- 26 of 40 empty states do not say what the space is for; nothing on a new profile says what
-  works without an account.
-- Storm, Streak, Rush, Arena, Swiss and centipawn are never explained.
+Every page has a help article (a test holds it), searched by Quick Pick and opened at the shown
+page's article by the Help menu's KChess Help and from a sidebar row's menu. Help explains Storm,
+Streak, Rush, Arena, Swiss and centipawn loss where they are used, and every empty state says what
+its space is for. Report a Problem, in the Help menu, the account menu and About, takes what
+happened, saves it with the diagnostics (version, platform, recent log, private details removed)
+in one file, then opens a new issue with the description filled in. There is no tour: KChess
+teaches in context and in its help, which the HIG's onboarding asks to be fast and optional
+(ADR 0200). What remains:
+
+- Help has no key of its own: F1 and ⌘? open Keyboard Shortcuts.
+- The issue page is on GitHub: filing the report itself needs a browser and an account there.
 
 ### Writing (7)
 
@@ -221,7 +248,7 @@ short time) and Linux (`LC_ALL`, `LC_TIME`, `LANG`); the 58 fixed `strftime` pat
 and Insights' own month and weekday names, and the "," grouping in counts, percentages and sizes
 go through one module (`kchess_ui::locale`), and a boundary test refuses a new fixed pattern.
 
-The app's words live in a Fluent catalog (ADR 0201): 3,450 messages in 28 files under
+The app's words live in a Fluent catalog (ADR 0201): 3,478 messages in 28 files under
 `crates/kchess-ui/src/text/`, one per page, the shell and each shared crate, compiled in and read
 through typed lookups (`kchess_ui::text`). Every page, the shared UI crates and all of
 `apps/gpui/src` (the shell, menus, Quick Pick, dialogs, notifications, updates) read from it. 47
@@ -259,3 +286,4 @@ remains:
 | This pull request | Layout, Perceived performance, Privacy, Localization (the system's formats) |
 | Visual design (`wt/visual2`) | Visual design (colour roles, tint and fade steps, two elevation levels, heading roles and outlined icons, each held by a lint) |
 | Localization (`wt/l10n2`) | Localization (a Fluent catalog every page reads, a lint over all of them and a pseudo-locale audit of every page) |
+| Input, onboarding, consistency (`wt/polish`) | Consistency (one component per role, one name per action, the tokens in the gallery, each held by a lint), Input (keys in tooltips and menus, sidebar rows' menus by mouse and Shift+F10, notifications' More actions, 28 px icon targets with a lint), Onboarding (help for every page, opened in place; Report a Problem in KChess) |

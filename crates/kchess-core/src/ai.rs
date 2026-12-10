@@ -292,16 +292,16 @@ impl Ai {
     /// `origin` replaces OpenAI's addresses under test.
     #[cfg(test)]
     pub(crate) fn new(origin: Option<String>, lifetime: CancellationToken) -> Result<Ai> {
-        Ai::with_transport(origin, lifetime, None)
+        Ai::with_route(origin, lifetime, crate::net::Route::default())
     }
 
-    /// `new`, sending through `transport` when there is one (`crate::net`).
-    pub(crate) fn with_transport(
+    /// `new`, sending through `route`: its transport when there is one (`crate::net`).
+    pub(crate) fn with_route(
         origin: Option<String>,
         lifetime: CancellationToken,
-        transport: Option<std::sync::Arc<dyn crate::net::Transport>>,
+        route: crate::net::Route,
     ) -> Result<Ai> {
-        let client = crate::net::Http::build(http_client_builder(), None, None, transport)
+        let client = crate::net::Http::build(http_client_builder(), None, None, route)
             .map_err(|cause| CoreError::caused_by("Could not start a connection.", cause))?;
         Ok(Ai {
             client,

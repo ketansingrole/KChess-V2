@@ -16,6 +16,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::text;
 use kchess_ui_app::log::ResultExt as _;
@@ -76,53 +77,40 @@ use crate::widgets::Pressable as _;
 use crate::widgets::{Choice, Pill, Tone};
 use kchess_ui_nav::page::{PageTab, TabInfo};
 
-/// Puzzles' tabs, in order.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Tab {
-    Train,
-    Daily,
-    Rush,
-    Stats,
-    History,
-}
+pub use kchess_contracts::types::PuzzlesTab as Tab;
 
-impl PageTab for Tab {
-    const ALL: &'static [Tab] = &[Tab::Train, Tab::Daily, Tab::Rush, Tab::Stats, Tab::History];
-    const KEPT: fn(&ViewPreferences) -> Option<&String> = |prefs| prefs.puzzle_tab.as_ref();
-    const KEEP: fn(Option<String>) -> ViewPreference = ViewPreference::PuzzleTab;
+impl PageTab<PuzzlesPage> for Tab {
+    const ALL: &'static [Tab] = Tab::ALL;
+    const KEPT: fn(&ViewPreferences) -> Option<Tab> = |prefs| prefs.puzzle_tab;
+    const KEEP: fn(Option<Tab>) -> ViewPreference = ViewPreference::PuzzleTab;
 
     fn info(self) -> TabInfo {
-        let (key, label, title, icon, keywords) = match self {
+        let (label, title, icon, keywords) = match self {
             Tab::Train => (
-                "train",
                 text::NAV_TRAIN,
                 text::puzzles::PUZZLE_TRAINING,
                 "puzzle",
                 "tactics solve themes motifs mate patterns",
             ),
             Tab::Daily => (
-                "daily",
                 text::puzzles::DAILY,
                 text::puzzles::DAILY_PUZZLE,
                 "calendar-days",
                 "today",
             ),
             Tab::Rush => (
-                "rush",
                 text::puzzles::STORM_STREAK_RUSH,
                 text::puzzles::PUZZLE_STORM_STREAK_AND_RUSH,
                 "zap",
                 "timed race survival",
             ),
             Tab::Stats => (
-                "stats",
                 text::puzzles::LICHESS_STATS,
                 text::puzzles::PUZZLE_STATS,
                 "chart-column",
                 "rating progress",
             ),
             Tab::History => (
-                "history",
                 text::puzzles::PAST_PUZZLES,
                 text::puzzles::PAST_PUZZLES,
                 "history",
@@ -130,8 +118,7 @@ impl PageTab for Tab {
             ),
         };
         TabInfo {
-            key,
-            label,
+            label: label.as_str(),
             title,
             icon,
             keywords,
@@ -236,7 +223,7 @@ pub struct PuzzlesPage {
     history: Option<Entity<history::PuzzleHistory>>,
     stats: Option<Entity<stats::PuzzleStats>>,
     rush: Option<Entity<rush::PuzzleRush>>,
-    shown_tab: String,
+    shown_tab: Option<Tab>,
     progress: PuzzleProgress,
     /// The latest read of `progress` or attempt recorded, each answered with it whole, in any
     /// order: a read from before a solve, arriving after it, took the solve out of the latest
@@ -372,7 +359,7 @@ impl PuzzlesPage {
                 &crate::accounts::handle(cx),
                 window,
                 |this, accounts, window, cx| {
-                    this.shown_tab.clear();
+                    this.shown_tab = None;
                     this.sync_accounts(window, cx);
                     this.show_tab(window, cx);
                     let waiting =
@@ -394,6 +381,17 @@ impl PuzzlesPage {
     }
 
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> PuzzlesPage {
+        crate::prefs::observe(cx, |prefs| {
+            (
+                prefs.puzzle_tab,
+                prefs.puzzle_mode,
+                prefs.puzzle_angle.clone(),
+                prefs.puzzle_difficulty,
+                prefs.puzzle_color,
+                prefs.puzzle_account.clone(),
+                prefs.puzzle_opening.clone(),
+            )
+        });
         let theme_list = theme_items(cx);
         let angle = crate::prefs::get(cx)
             .puzzle_angle
@@ -461,7 +459,7 @@ impl PuzzlesPage {
             session: PuzzleSession::new(),
             shown_key: 0,
             puzzle,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>, cx),
             theme_list,
             theme_select,
             difficulty_select,
@@ -472,7 +470,7 @@ impl PuzzlesPage {
             history: None,
             stats: None,
             rush: None,
-            shown_tab: String::new(),
+            shown_tab: None,
             progress: PuzzleProgress::default(),
             progress_reads: crate::loading::Epoch::default(),
             reviews: std::collections::VecDeque::new(),
@@ -587,49 +585,49 @@ impl PuzzlesPage {
     /// while drawing (`cargo xtask lints`, `notify_in_render`).
     fn show_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.make_tab_view(window, cx);
-        let tab = Tab::stored(cx).info().key;
-        if self.shown_tab == tab {
+        let tab = Tab::stored(cx);
+        if self.shown_tab == Some(tab) {
             return;
         }
         match tab {
-            "history" => {
+            Tab::History => {
                 let history = self.history_view(window, cx);
                 let account = self.account(cx);
                 history.update(cx, |history, cx| history.shown(account, cx));
             }
-            "stats" | "rush" => {
+            Tab::Stats | Tab::Rush => {
                 let stats = self.stats_view(window, cx);
                 let (account, accounts) = (self.account(cx), self.accounts(cx));
                 stats.update(cx, |stats, cx| stats.shown(account, accounts, window, cx));
             }
-            _ => {}
+            Tab::Train | Tab::Daily => {}
         }
-        if self.shown_tab == "rush"
+        if self.shown_tab == Some(Tab::Rush)
             && let Some(rush) = &self.rush
         {
             rush.update(cx, |rush, cx| rush.leave(cx));
         }
-        self.shown_tab = tab.to_string();
+        self.shown_tab = Some(tab);
         cx.notify();
     }
 
     /// The view of the tab chosen, made the first time the tab is: as the page is made and the
     /// tab chosen, so drawing finds it made.
     fn make_tab_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        match Tab::stored(cx).info().key {
-            "daily" => {
+        match Tab::stored(cx) {
+            Tab::Daily => {
                 self.daily_view(window, cx);
             }
-            "history" => {
+            Tab::History => {
                 self.history_view(window, cx);
             }
-            "stats" => {
+            Tab::Stats => {
                 self.stats_view(window, cx);
             }
-            "rush" => {
+            Tab::Rush => {
                 self.rush_view(window, cx);
             }
-            _ => {}
+            Tab::Train => {}
         }
     }
 
@@ -681,16 +679,16 @@ impl PuzzlesPage {
 
     /// The puzzle board of the tab shown, while it shows a puzzle, and whether it is Train's.
     fn shown_board(&self, cx: &App) -> Option<(Entity<PuzzleBoard>, bool)> {
-        match Tab::stored(cx).info().key {
-            "train" => (self.puzzle.read(cx).puzzle().is_some()
+        match Tab::stored(cx) {
+            Tab::Train => (self.puzzle.read(cx).puzzle().is_some()
                 && self.session.phase() == Phase::Ready)
                 .then(|| (self.puzzle.clone(), true)),
-            "daily" => self
+            Tab::Daily => self
                 .daily
                 .as_ref()
                 .and_then(|daily| daily.read(cx).shown_board())
                 .map(|board| (board, false)),
-            _ => None,
+            Tab::Rush | Tab::Stats | Tab::History => None,
         }
     }
 
@@ -837,16 +835,15 @@ impl PuzzlesPage {
 impl Render for PuzzlesPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        let tab = Tab::stored(cx).info().key;
-        let tab_row = tab_bar::<Tab>("puzzle-tabs", window, cx);
-        // Train, as the tab row shows, for a tab this release does not have.
+        let tab = Tab::stored(cx);
+        let tab_row = tab_bar::<Tab, _>("puzzle-tabs", window, cx);
         // Each tab's view is made as the tab is chosen (`make_tab_view`).
         let made = match tab {
-            "daily" => Some(self.daily.clone().map(AnyView::from)),
-            "history" => Some(self.history.clone().map(AnyView::from)),
-            "stats" => Some(self.stats.clone().map(AnyView::from)),
-            "rush" => Some(self.rush.clone().map(AnyView::from)),
-            _ => None,
+            Tab::Daily => Some(self.daily.clone().map(AnyView::from)),
+            Tab::History => Some(self.history.clone().map(AnyView::from)),
+            Tab::Stats => Some(self.stats.clone().map(AnyView::from)),
+            Tab::Rush => Some(self.rush.clone().map(AnyView::from)),
+            Tab::Train => None,
         };
         let body = match made {
             Some(Some(view)) => view.into_any_element(),
@@ -1028,7 +1025,7 @@ pub fn open_race(id: String, window: &mut Window, cx: &mut App) {
         crate::widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
                 .title(text::puzzles::PUZZLE_RACE)
-                .w(px(420.))
+                .w(DialogSize::Small)
                 .child(results.clone())
         });
     });

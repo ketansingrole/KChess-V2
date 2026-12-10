@@ -44,11 +44,20 @@ pub(crate) const CLOSED: &str = "The KChess core is closed.";
 pub(crate) struct GatedHost {
     inner: Arc<dyn Host>,
     closed: Arc<AtomicBool>,
+    connectivity: Arc<crate::connectivity::Connectivity>,
 }
 
 impl GatedHost {
-    pub(crate) fn new(inner: Arc<dyn Host>, closed: Arc<AtomicBool>) -> GatedHost {
-        GatedHost { inner, closed }
+    pub(crate) fn new(
+        inner: Arc<dyn Host>,
+        closed: Arc<AtomicBool>,
+        connectivity: Arc<crate::connectivity::Connectivity>,
+    ) -> GatedHost {
+        GatedHost {
+            inner,
+            closed,
+            connectivity,
+        }
     }
 }
 
@@ -70,6 +79,10 @@ impl Host for GatedHost {
     }
     fn transport(&self) -> Option<Arc<dyn crate::net::Transport>> {
         self.inner.transport()
+    }
+
+    fn connectivity(&self) -> Option<Arc<crate::connectivity::Connectivity>> {
+        Some(Arc::clone(&self.connectivity))
     }
 }
 

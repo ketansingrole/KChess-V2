@@ -4,9 +4,11 @@
 //! read; it closes again without leaving the page, so it never takes you away from a game.
 
 use crate::theme::font;
+use crate::theme::font::TextRole as _;
 use crate::theme::icon_size;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -110,6 +112,7 @@ impl Render for Bell {
                 Button::new("notifications-button")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("bell"))
                     .accessibility_label(bell_label(unread))
                     .tooltip_with_action(
@@ -186,13 +189,7 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
         .gap(space::XS)
         .px(space::S)
         .pb(space::XS)
-        .child(
-            div()
-                .flex_1()
-                .text_size(font::LARGE)
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(text::app::NOTIFICATIONS),
-        )
+        .child(div().flex_1().text_label().child(text::app::NOTIFICATIONS))
         .when(unread > 0, |header| {
             header.child(
                 crate::widgets::text_button("notifications-mark-read")
@@ -285,8 +282,8 @@ fn row(
     palette: &Palette,
     cx: &App,
 ) -> impl IntoElement {
-    let id = entry.id.clone();
     let open = entry.clone();
+    let end = row_end(entry, bell.clone(), palette);
     let when = crate::widgets::time_ago(entry.at, now);
     let hovered = cx.theme().accent;
     let detail = detail(&entry.body, expired);
@@ -355,29 +352,94 @@ fn row(
                         .child(when),
                 ),
         )
+        .child(end)
+}
+
+fn row_end(
+    entry: &NotificationEntry,
+    bell: WeakEntity<Bell>,
+    palette: &Palette,
+) -> impl IntoElement {
+    let id = entry.id.clone();
+    let actions = notification_actions(entry, bell);
+    h_flex()
+        .flex_none()
+        .gap(space::XS)
+        .when(!entry.read, |end| {
+            end.child(div().size(px(6.)).rounded_full().bg(palette.primary))
+        })
         .child(
-            h_flex()
-                .flex_none()
-                .gap(space::XS)
-                .when(!entry.read, |end| {
-                    end.child(div().size(px(6.)).rounded_full().bg(palette.primary))
-                })
+            div()
+                .id(SharedString::from(format!(
+                    "notification-actions-{}",
+                    entry.id
+                )))
+                .on_click(|_, _, cx| cx.stop_propagation())
                 .child(
                     Button::new(SharedString::from(format!(
-                        "notification-dismiss-{}",
+                        "notification-more-{}",
                         entry.id
                     )))
                     .ghost()
                     .small()
-                    .icon(icon("x"))
-                    .accessibility_label(text::app::DISMISS)
-                    .tooltip(text::app::DISMISS)
-                    .on_click(move |_, _, cx| {
-                        cx.stop_propagation();
-                        clear(Some(id.clone()), cx)
-                    }),
+                    .size(kchess_ui::widgets::ICON_TARGET)
+                    .icon(icon("ellipsis"))
+                    .accessibility_label(text::app::MORE_ACTIONS)
+                    .tooltip(text::app::MORE_ACTIONS)
+                    .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| actions(menu)),
                 ),
         )
+        .child(
+            Button::new(SharedString::from(format!(
+                "notification-dismiss-{}",
+                entry.id
+            )))
+            .ghost()
+            .small()
+            .size(kchess_ui::widgets::ICON_TARGET)
+            .icon(icon("x"))
+            .accessibility_label(text::app::DISMISS)
+            .tooltip(text::app::DISMISS)
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                clear(Some(id.clone()), cx)
+            }),
+        )
+}
+
+fn notification_actions(
+    entry: &NotificationEntry,
+    bell: WeakEntity<Bell>,
+) -> impl Fn(PopupMenu) -> PopupMenu + 'static {
+    let entry = entry.clone();
+    move |menu| {
+        let opening = entry.clone();
+        let bell = bell.clone();
+        let reading = entry.id.clone();
+        let dismissing = entry.id.clone();
+        menu.when(!matches!(entry.link, NotificationLink::None), |menu| {
+            menu.item(
+                PopupMenuItem::new(text::DROP_TO_OPEN)
+                    .icon(icon(glyph(&entry.link)))
+                    .on_click(move |_, window, cx| {
+                        bell.update(cx, |bell, cx| bell.set_open(false, cx)).ok();
+                        go(&opening, window, cx);
+                    }),
+            )
+        })
+        .when(!entry.read, |menu| {
+            menu.item(
+                PopupMenuItem::new(text::app::MARK_AS_READ)
+                    .icon(icon("check"))
+                    .on_click(move |_, _, cx| mark_read(Some(reading.clone()), cx)),
+            )
+        })
+        .item(
+            PopupMenuItem::new(text::app::DISMISS)
+                .icon(icon("x"))
+                .on_click(move |_, _, cx| clear(Some(dismissing.clone()), cx)),
+        )
+    }
 }
 
 /// Go where `entry` points, and mark it read.

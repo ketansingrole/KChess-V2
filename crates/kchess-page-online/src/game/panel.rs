@@ -34,7 +34,7 @@ impl OnlinePage {
         let online_entity = cx.global::<OnlineHandle>().0.clone();
         let online = online_entity.read(cx);
         let model = online.model().clone();
-        let board_size = self.layout.board_size(window);
+        let board_size = self.layout.board_size(window, cx);
         let page = cx.weak_entity();
         self.game_panel(online, &model, page, cx, &palette)
             .h(self.layout.panel_height(board_size))
@@ -65,7 +65,7 @@ impl OnlinePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let board_size = self.layout.board_size(window);
+        let board_size = self.layout.board_size(window, cx);
         // Beside the board the panel is its own cached view; under it, part of the page.
         let panel = if self.layout.is_stacked() {
             self.render_game_panel(window, cx)
@@ -258,7 +258,6 @@ impl OnlinePage {
                 moves.len(),
                 select,
                 widgets::TurnButton::Flip(flip),
-                cx,
             ))
             .child(
                 div()

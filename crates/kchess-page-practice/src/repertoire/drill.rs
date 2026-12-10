@@ -152,10 +152,7 @@ impl Repertoire {
         step: fn(&mut Self, &mut Context<Self>),
         cx: &mut Context<Self>,
     ) {
-        self.reply = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(delay).await;
-            this.update(cx, step).ok();
-        }));
+        self.reply = Some(kchess_ui_app::timer::after(delay, cx, step));
     }
 
     /// Every line of the trees: its tree, its path and its name in the schedule.

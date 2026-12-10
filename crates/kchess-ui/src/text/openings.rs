@@ -7,8 +7,6 @@ labels! {
     NO_OPENINGS_FOUND = "openings-no-openings-found";
     ALL_OPENINGS = "openings-all-openings";
     STARTING_POSITION = "openings-starting-position";
-    LESS = "openings-less";
-    MORE = "openings-more";
     EXCERPT_FROM = "openings-excerpt-from";
     WIKIBOOKS = "openings-wikibooks";
     CC_BY_SA_4_0 = "openings-cc-by-sa-4-0";
@@ -18,6 +16,8 @@ labels! {
     TRAIN_WITH_PUZZLES = "openings-train-with-puzzles";
     OTHER = "openings-other";
     SEARCH_OPENINGS_OR_ECO_CODES = "openings-search-openings-or-eco-codes";
+    SHOW_LESS = "openings-show-less";
+    SHOW_MORE = "openings-show-more";
 }
 
 messages! {

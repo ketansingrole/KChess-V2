@@ -20,6 +20,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::text;
 
@@ -51,7 +52,7 @@ use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_contracts::types::{FidePlayer, LichessUser};
+use kchess_contracts::types::{FidePlayer, LeaderboardCategory, LeaderboardTitles, LichessUser};
 use kchess_domain::perf::{Perf, Speed};
 
 use kchess_ui::icon;
@@ -65,13 +66,12 @@ use kchess_ui_nav::play_layout::{PAGE_BOTTOM, PAGE_TOP, side_padding};
 use message::MessageDialog;
 use rating_speeds::RatingSpeeds;
 
-/// Which players the leaderboard shows: `all`, `titled` or one title.
-/// Lichess's titles, in the order offered.
-const TITLES: [&str; 11] = [
-    "GM", "IM", "FM", "CM", "NM", "WGM", "WIM", "WFM", "WCM", "LM", "BOT",
-];
-/// The leaderboard choice that shows every category's top ten at once.
-const ALL_CATEGORIES: &str = "top";
+fn titles() -> impl Iterator<Item = LeaderboardTitles> {
+    LeaderboardTitles::ALL
+        .iter()
+        .copied()
+        .filter(|title| !matches!(title, LeaderboardTitles::All | LeaderboardTitles::Titled))
+}
 
 /// Rating categories with a Lichess leaderboard: every one but correspondence.
 fn board_perfs() -> impl Iterator<Item = Perf> {
@@ -182,9 +182,9 @@ pub struct PlayersPage {
     tops: Option<Vec<TopList>>,
     /// `board`'s load.
     board_loading: Loading,
-    board_perf: String,
+    board_perf: LeaderboardCategory,
     board_select: Entity<SelectState<Vec<Choice>>>,
-    board_title: String,
+    board_title: LeaderboardTitles,
     title_select: Entity<SelectState<Vec<Choice>>>,
     /// The `board_loading` request whose titles `title_select` offers.
     title_choices_for: Option<Turn>,
@@ -258,49 +258,53 @@ impl PlayersPage {
         cx: &mut Context<Self>,
     ) {
         if let SelectEvent::Confirm(Some(value)) = event
-            && *value != self.board_perf.as_str()
+            && let Some(chosen) = LeaderboardCategory::from_key(value)
+            && chosen != self.board_perf
         {
-            self.board_perf = value.to_string();
-            kchess_ui_app::prefs::set(
-                cx,
-                ViewPreference::LeaderboardPerf(Some(self.board_perf.clone())),
-            );
+            self.board_perf = chosen;
+            kchess_ui_app::prefs::set(cx, ViewPreference::LeaderboardPerf(Some(chosen)));
             self.load_board(cx);
         }
     }
 
-    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> PlayersPage {
-        let fide_search = kchess_ui_app::prefs::get(cx).players_fide == Some(true);
-        let input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(if fide_search {
-                text::players::FIDE_PLAYER
-            } else {
-                text::players::LICHESS_USERNAME
-            })
+    fn fide_search(cx: &mut Context<Self>) -> bool {
+        kchess_ui_app::prefs::observe(cx, |prefs| {
+            (
+                prefs.players_recent.clone(),
+                prefs.chesscom_players_recent.clone(),
+            )
         });
+        kchess_ui_app::prefs::get(cx).players_fide == Some(true)
+    }
+
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> PlayersPage {
+        let fide_search = Self::fide_search(cx);
+        let hint =
+            [text::players::LICHESS_USERNAME, text::players::FIDE_PLAYER][usize::from(fide_search)];
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
         let perf_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
         let history =
             cx.new(|cx| RatingSpeeds::new(text::players::BUILT_FROM_THE_LAST_200_RATED, cx));
         let fide_history = cx.new(RatingSpeeds::fide);
         let accounts = kchess_ui_app::accounts::handle(cx);
-        let board_perf: String = kchess_ui_app::prefs::get(cx)
+        let board_perf = kchess_ui_app::prefs::get(cx)
             .leaderboard_perf
-            .clone()
-            .unwrap_or_else(|| "blitz".into());
-        let board_items: Vec<Choice> =
-            std::iter::once(Choice::new(ALL_CATEGORIES, text::players::ALL_CATEGORIES))
-                .chain(board_perfs().map(|perf| Choice::new(perf.key(), perf.label())))
-                .collect();
-        let chosen = SharedString::from(board_perf.clone());
+            .unwrap_or(LeaderboardCategory::Perf(Perf::Speed(Speed::Blitz)));
+        let board_items: Vec<Choice> = std::iter::once(Choice::new(
+            LeaderboardCategory::Top.as_str(),
+            text::players::ALL_CATEGORIES,
+        ))
+        .chain(board_perfs().map(|perf| Choice::new(perf.key(), perf.label())))
+        .collect();
+        let chosen = SharedString::from(board_perf.as_str());
         let board_select = cx.new(|cx| {
             let mut select = SelectState::new(board_items, None, window, cx);
             select.set_selected_value(&chosen, window, cx);
             select
         });
-        let board_title: String = kchess_ui_app::prefs::get(cx)
+        let board_title = kchess_ui_app::prefs::get(cx)
             .leaderboard_title
-            .clone()
-            .unwrap_or_else(|| "all".into());
+            .unwrap_or(LeaderboardTitles::All);
         let title_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
         let subscriptions = vec![
             player_search::follow_name_field(
@@ -316,8 +320,10 @@ impl PlayersPage {
             cx.subscribe(
                 &title_select,
                 |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
-                    if let SelectEvent::Confirm(Some(value)) = event {
-                        this.show_titles(value.to_string(), cx);
+                    if let SelectEvent::Confirm(Some(value)) = event
+                        && let Some(filter) = LeaderboardTitles::from_key(value)
+                    {
+                        this.show_titles(filter, cx);
                     }
                 },
             ),
@@ -380,7 +386,7 @@ impl PlayersPage {
     fn load_board(&mut self, cx: &mut Context<Self>) {
         self.board = None;
         self.tops = None;
-        if self.board_perf == ALL_CATEGORIES {
+        let LeaderboardCategory::Perf(perf) = self.board_perf else {
             let tops = cx.global::<AppCore>().lookup(calls::TopPlayers {});
             self.board_loading.load(
                 cx,
@@ -391,9 +397,9 @@ impl PlayersPage {
             );
             cx.notify();
             return;
-        }
+        };
         let board = cx.global::<AppCore>().lookup(calls::Leaderboard {
-            perf: perf_type(&self.board_perf),
+            perf: perf_type(perf.key()),
         });
         self.board_loading.load(
             cx,
@@ -409,27 +415,22 @@ impl PlayersPage {
     }
 
     /// The leaderboard of one category, chosen from All categories.
-    fn show_category(&mut self, key: String, window: &mut Window, cx: &mut Context<Self>) {
-        let chosen = SharedString::from(key.clone());
+    fn show_category(&mut self, perf: Perf, window: &mut Window, cx: &mut Context<Self>) {
+        let category = LeaderboardCategory::Perf(perf);
+        let chosen = SharedString::from(category.as_str());
         self.board_select.update(cx, |select, cx| {
             select.set_selected_value(&chosen, window, cx)
         });
-        self.board_perf = key;
-        kchess_ui_app::prefs::set(
-            cx,
-            ViewPreference::LeaderboardPerf(Some(self.board_perf.clone())),
-        );
+        self.board_perf = category;
+        kchess_ui_app::prefs::set(cx, ViewPreference::LeaderboardPerf(Some(category)));
         self.load_board(cx);
     }
 
     /// Show only the leaderboard's players with `filter` (`all`, `titled` or one title).
-    fn show_titles(&mut self, filter: String, cx: &mut Context<Self>) {
+    fn show_titles(&mut self, filter: LeaderboardTitles, cx: &mut Context<Self>) {
         if filter != self.board_title {
             self.board_title = filter;
-            kchess_ui_app::prefs::set(
-                cx,
-                ViewPreference::LeaderboardTitle(Some(self.board_title.clone())),
-            );
+            kchess_ui_app::prefs::set(cx, ViewPreference::LeaderboardTitle(Some(filter)));
             // The chosen filter is offered even when the board has none of its players.
             self.title_choices_for = None;
             kchess_ui::with_window(cx, Self::sync_title_choices);
@@ -447,8 +448,8 @@ impl PlayersPage {
             return;
         }
         self.title_choices_for = Some(self.board_loading.current());
-        let items = title_choices(board, &self.board_title);
-        let chosen = SharedString::from(self.board_title.clone());
+        let items = title_choices(board, self.board_title);
+        let chosen = SharedString::from(self.board_title.as_str());
         self.title_select.update(cx, |select, cx| {
             select.set_items(items, window, cx);
             select.set_selected_value(&chosen, window, cx);
@@ -943,8 +944,8 @@ impl PlayersPage {
         let field = dialog.read(cx).text.clone();
         kchess_ui_board::widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
-                .title(text::players::message_2(&username))
-                .w(px(480.))
+                .title(text::players::message_3(&username))
+                .w(DialogSize::Small)
                 .child(dialog.clone())
         });
         window.defer(cx, move |window, cx| {
@@ -954,31 +955,40 @@ impl PlayersPage {
 }
 
 /// Whether a player with `title` passes the leaderboard's `filter`.
-fn title_shown(filter: &str, title: Option<&str>) -> bool {
+fn title_shown(filter: LeaderboardTitles, title: Option<&str>) -> bool {
     match filter {
-        "all" => true,
-        "titled" => title.is_some_and(|title| title != "BOT"),
-        filter => title == Some(filter),
+        LeaderboardTitles::All => true,
+        LeaderboardTitles::Titled => {
+            title.is_some_and(|title| title != LeaderboardTitles::Bot.as_str())
+        }
+        filter => title == Some(filter.as_str()),
     }
 }
 
 /// The leaderboard's title filters: everyone, the titled, and each title its players hold, with
 /// how many; `chosen` is kept even when none hold it.
-fn title_choices(board: &[LeaderboardEntry], chosen: &str) -> Vec<Choice> {
-    let held = |filter: &str| {
+fn title_choices(board: &[LeaderboardEntry], chosen: LeaderboardTitles) -> Vec<Choice> {
+    let held = |filter: LeaderboardTitles| {
         board
             .iter()
             .filter(|entry| title_shown(filter, entry.title.as_deref()))
             .count()
     };
-    let titled = held("titled");
-    let mut choices = vec![Choice::new("all", text::players::ALL_PLAYERS)];
-    if titled > 0 || chosen == "titled" {
-        choices.push(Choice::new("titled", text::players::titled(titled)));
+    let titled = held(LeaderboardTitles::Titled);
+    let mut choices = vec![Choice::new(
+        LeaderboardTitles::All.as_str(),
+        text::players::ALL_PLAYERS,
+    )];
+    if titled > 0 || chosen == LeaderboardTitles::Titled {
+        choices.push(Choice::new(
+            LeaderboardTitles::Titled.as_str(),
+            text::players::titled_2(titled),
+        ));
     }
-    choices.extend(TITLES.iter().filter_map(|title| {
+    choices.extend(titles().filter_map(|title| {
         let count = held(title);
-        (count > 0 || chosen == *title).then(|| Choice::new(*title, format!("{title} ({count})")))
+        let name = title.as_str();
+        (count > 0 || chosen == title).then(|| Choice::new(name, format!("{name} ({count})")))
     }));
     choices
 }

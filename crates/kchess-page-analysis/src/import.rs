@@ -6,6 +6,7 @@ use super::*;
 use crate::game::played::GameOrigin;
 use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, LichessId, StudyId};
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -26,7 +27,7 @@ impl AnalysisPage {
             let (run, text) = (page.clone(), import.clone());
             dialog
                 .title(text::analysis::IMPORT_A_POSITION_OR_GAME)
-                .w(px(512.))
+                .w(DialogSize::Medium)
                 .child(
                     v_flex()
                         .gap(space::M)
@@ -178,7 +179,7 @@ impl AnalysisPage {
         let pgn = async move {
             match export.await {
                 Ok(pgn) => Ok(Some(pgn)),
-                Err(cause) => Err(text::analysis::could_not_fetch_that_game(
+                Err(cause) => Err(text::analysis::could_not_fetch_that_game_2(
                     kchess_ui_app::loading::failure("analysis", &cause),
                 )),
             }
@@ -208,7 +209,7 @@ impl AnalysisPage {
         let pgn = async move {
             match fetch.await {
                 Ok(found) => Ok(Some(found.pgn)),
-                Err(cause) => Err(text::analysis::could_not_fetch_that_study(
+                Err(cause) => Err(text::analysis::could_not_fetch_that_study_2(
                     kchess_ui_app::loading::failure("analysis", &cause),
                 )),
             }

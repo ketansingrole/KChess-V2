@@ -318,31 +318,22 @@ impl TournamentsPage {
     /// Between refreshes the top game's side to move keeps losing time: the page is redrawn every
     /// `CLOCK_TICK` while it runs.
     fn tick_clock(cx: &mut Context<Self>) -> Task<()> {
-        cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor().timer(CLOCK_TICK).await;
-                let alive = this
-                    .update(cx, |this, cx| {
-                        let running = this.open.as_ref().is_some_and(|open| {
-                            open.detail.as_ref().is_some_and(|detail| {
-                                detail.summary.status != TournamentStatus::Finished
-                                    && detail
-                                        .extras
-                                        .featured
-                                        .as_ref()
-                                        .and_then(event::featured_running)
-                                        .is_some()
-                            })
-                        });
-                        if running {
-                            cx.notify();
-                        }
-                    })
-                    .is_ok();
-                if !alive {
-                    return;
-                }
+        kchess_ui_app::timer::every(CLOCK_TICK, cx, |this, cx| {
+            let running = this.open.as_ref().is_some_and(|open| {
+                open.detail.as_ref().is_some_and(|detail| {
+                    detail.summary.status != TournamentStatus::Finished
+                        && detail
+                            .extras
+                            .featured
+                            .as_ref()
+                            .and_then(event::featured_running)
+                            .is_some()
+                })
+            });
+            if running {
+                cx.notify();
             }
+            true
         })
     }
 

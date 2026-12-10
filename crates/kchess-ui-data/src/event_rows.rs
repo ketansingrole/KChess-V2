@@ -9,6 +9,7 @@ use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 
 use crate::widgets::{self, KeyboardFocus as _};
@@ -118,13 +119,7 @@ pub fn event_row(
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .child(
-                    div()
-                        .text_size(font::LARGE)
-                        .font_weight(FontWeight::MEDIUM)
-                        .truncate()
-                        .child(event.name.clone()),
-                )
+                .child(div().text_label().truncate().child(event.name.clone()))
                 .child(
                     div()
                         .text_size(font::SMALL)

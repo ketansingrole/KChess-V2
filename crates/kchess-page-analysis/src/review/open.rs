@@ -233,7 +233,10 @@ impl AnalysisPage {
         self.review.mistake_answers.invalidate();
         self.review.mistakes = items;
         self.start_practice(&key, cx);
-        crate::prefs::set(cx, ViewPreference::AnalysisTool(Some("moves".into())));
+        crate::prefs::set(
+            cx,
+            ViewPreference::AnalysisTool(Some(kchess_contracts::types::AnalysisTool::Moves)),
+        );
         true
     }
 }

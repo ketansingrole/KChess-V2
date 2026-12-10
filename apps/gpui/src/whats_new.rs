@@ -283,7 +283,8 @@ pub(crate) fn open_before_update(
 fn room(window: &Window, chrome: Pixels) -> (Pixels, Pixels) {
     let viewport = window.viewport_size();
     // Wide enough that most notes take a line or two, inside a narrow window's margins.
-    let width = (viewport.width - px(64.)).clamp(px(320.), px(640.));
+    let width = (viewport.width - px(64.))
+        .clamp(px(320.), kchess_ui::dialog_size::DialogSize::Large.width());
     (width, (viewport.height - chrome).max(px(160.)))
 }
 

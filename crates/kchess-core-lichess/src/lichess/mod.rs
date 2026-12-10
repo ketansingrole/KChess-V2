@@ -14,6 +14,7 @@ pub(crate) mod fide;
 pub mod lookups;
 pub mod oauth;
 pub mod online;
+pub mod pictures;
 pub(crate) mod play;
 pub mod policy;
 pub mod puzzles;

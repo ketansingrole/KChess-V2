@@ -49,6 +49,7 @@ mod tournaments;
 mod watch_tv;
 mod whats_new;
 
+use crate::pages::PageExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -211,23 +212,6 @@ impl Harness {
         self
     }
 
-    /// Take the computer to be on a network, whatever the machine running the test says.
-    pub(crate) fn online(&mut self) {
-        self.set_online(true);
-    }
-
-    /// Take the computer to be on a network or off it for the rest of the test, whatever the
-    /// machine running it says (`network::init` looks at it again every 5 s).
-    pub(crate) fn set_online(&mut self, online: bool) {
-        self.cx.update(|cx| {
-            let network = cx.global::<crate::network::NetworkHandle>().0.clone();
-            network.update(cx, |network, cx| {
-                network.pin(online);
-                cx.notify();
-            });
-        });
-    }
-
     /// Quit the app as a person would (its saves flushed, the core closed), then start it again
     /// over the same profile.
     pub(crate) fn restart(mut self) -> Harness {
@@ -298,10 +282,6 @@ impl Harness {
             owns_app,
             quit: false,
         };
-        // Every test runs on a network, as the fixtures stand in for it: on a runner without a
-        // route out, the app read the machine as offline (`e2e::shell::the_app_starts_on_home`
-        // found Connect Lichess disabled).
-        harness.online();
         harness.find("settings");
         harness
     }
@@ -543,12 +523,20 @@ impl Harness {
         self.click_point(target.expect("found").bounds().center());
     }
 
-    /// Press and release at a point of the window, whatever lies there.
+    pub(crate) fn right_click(&mut self, id: impl Into<ElementId>) {
+        let center = self.find(id).bounds().center();
+        self.press_at(center, MouseButton::Right);
+    }
+
     pub(crate) fn click_point(&mut self, position: Point<Pixels>) {
+        self.press_at(position, MouseButton::Left);
+    }
+
+    fn press_at(&mut self, position: Point<Pixels>, button: MouseButton) {
         self.with_window(|window, cx| {
             for event in [
                 MouseDownEvent {
-                    button: MouseButton::Left,
+                    button,
                     position,
                     modifiers: Modifiers::default(),
                     click_count: 1,
@@ -556,7 +544,7 @@ impl Harness {
                 }
                 .to_platform_input(),
                 MouseUpEvent {
-                    button: MouseButton::Left,
+                    button,
                     position,
                     modifiers: Modifiers::default(),
                     click_count: 1,
@@ -778,9 +766,10 @@ impl Harness {
         if self.shows("settings-categories") {
             self.click("settings-categories");
         }
-        use crate::pages::settings::{Section, SectionGroup};
+        use crate::pages::settings::{Section, SectionExt as _, SectionGroup};
         let section = Section::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .find(|section| section.label() == label)
             .unwrap_or_else(|| panic!("no Settings category {label:?}"));
         // A block for each group of categories, numbered from 1.
@@ -798,7 +787,10 @@ impl Harness {
 }
 
 /// A page's tab by name, as its pills are found: `tab("practice-tabs", Tab::Guess)`.
-pub(crate) fn tab<T: crate::pages::PageTab>(tabs: &'static str, tab: T) -> (&'static str, usize) {
+pub(crate) fn tab<V, T: crate::pages::PageTab<V>>(
+    tabs: &'static str,
+    tab: T,
+) -> (&'static str, usize) {
     (tabs, tab.index())
 }
 

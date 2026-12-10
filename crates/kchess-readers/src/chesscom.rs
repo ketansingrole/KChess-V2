@@ -1,42 +1,97 @@
-use serde_json::{Value, json};
+use serde::Deserialize;
+use serde_json::Value;
 
-use kchess_domain::chesscom::{account_of, game_id};
-use kchess_domain::perf::Speed;
+use kchess_contracts::types::LichessGame;
+use kchess_domain::chesscom::{Rules, account_of, game_id};
+use kchess_domain::color::Color;
+use kchess_domain::perf::{Perf, Speed};
 use kchess_domain::pgn::{Game, parse_pgn};
+use kchess_domain::records::games::GameStatus;
 use kchess_domain::review::san_to_uci;
 use kchess_domain::rules;
 use kchess_domain::training::openings::opening_at;
+use kchess_domain::variant::Variant;
 
-fn speed(time_control: &str, time_class: &str) -> &'static str {
+#[derive(Deserialize)]
+struct ArchiveGame {
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    pgn: String,
+    #[serde(default)]
+    time_control: String,
+    #[serde(default)]
+    time_class: String,
+    #[serde(default)]
+    end_time: Option<i64>,
+    #[serde(default)]
+    rated: bool,
+    #[serde(default)]
+    rules: Rules,
+    white: Side,
+    black: Side,
+}
+
+#[derive(Deserialize)]
+struct Side {
+    #[serde(default)]
+    username: String,
+    #[serde(default)]
+    rating: Option<i64>,
+    #[serde(default)]
+    result: SideResult,
+}
+
+#[derive(Deserialize, Default, Clone, Copy, PartialEq, Debug)]
+#[serde(rename_all = "lowercase")]
+enum SideResult {
+    Win,
+    Checkmated,
+    Resigned,
+    Timeout,
+    Abandoned,
+    Stalemate,
+    KingOfTheHill,
+    ThreeCheck,
+    #[default]
+    #[serde(other)]
+    Drawn,
+}
+
+#[derive(Deserialize)]
+struct Month {
+    games: Vec<Value>,
+}
+
+fn speed(time_control: &str, time_class: &str) -> Speed {
     if time_class == "daily" {
-        return Speed::Correspondence.as_str();
+        return Speed::Correspondence;
     }
     kchess_domain::time_control::speed_of(time_control)
         .or_else(|| Speed::from_key(time_class))
         .unwrap_or(Speed::Classical)
-        .as_str()
 }
 
-fn variant(rules: &str) -> Option<&'static str> {
+fn variant(rules: Rules) -> Option<Variant> {
     Some(match rules {
-        "chess" => "standard",
-        "chess960" => "chess960",
-        "kingofthehill" => "kingOfTheHill",
-        "threecheck" => "threeCheck",
-        "crazyhouse" => "crazyhouse",
-        _ => return None,
+        Rules::Chess => Variant::Standard,
+        Rules::Chess960 => Variant::Chess960,
+        Rules::KingOfTheHill => Variant::KingOfTheHill,
+        Rules::ThreeCheck => Variant::ThreeCheck,
+        Rules::Crazyhouse => Variant::Crazyhouse,
+        Rules::Other => return None,
     })
 }
 
-fn status(loser_result: &str) -> &'static str {
-    match loser_result {
-        "checkmated" => "mate",
-        "resigned" => "resign",
-        "timeout" => "outoftime",
-        "abandoned" => "timeout",
-        "stalemate" => "stalemate",
-        "kingofthehill" | "threecheck" => "variantEnd",
-        _ => "draw",
+fn status(loser: SideResult) -> GameStatus {
+    match loser {
+        SideResult::Checkmated => GameStatus::Mate,
+        SideResult::Resigned => GameStatus::Resign,
+        SideResult::Timeout => GameStatus::OutOfTime,
+        SideResult::Abandoned => GameStatus::Timeout,
+        SideResult::Stalemate => GameStatus::Stalemate,
+        SideResult::KingOfTheHill | SideResult::ThreeCheck => GameStatus::VariantEnd,
+        SideResult::Win | SideResult::Drawn => GameStatus::Draw,
     }
 }
 
@@ -67,68 +122,70 @@ fn opening(start: &str, sans: &[String]) -> Option<String> {
     opening_at("standard", &fen, &uci, uci.len() as f64).map(|named| named.name)
 }
 
-fn text<'a>(value: &'a Value, key: &str) -> &'a str {
-    value.get(key).and_then(Value::as_str).unwrap_or_default()
-}
-
-pub fn game_row(username: &str, game: &Value) -> Option<Value> {
-    let id = game_id(text(game, "url"))?;
-    let variant = variant(text(game, "rules"))?;
-    let pgn = text(game, "pgn");
-    let parsed = parse_pgn(pgn).into_iter().next()?;
-    let (white, black) = (game.get("white")?, game.get("black")?);
-    let is = |side: &Value| text(side, "username").eq_ignore_ascii_case(username);
+pub fn game_row(username: &str, game: &Value) -> Option<LichessGame> {
+    let game = ArchiveGame::deserialize(game).ok()?;
+    let id = game_id(&game.url)?;
+    let variant = variant(game.rules)?;
+    let parsed = parse_pgn(&game.pgn).into_iter().next()?;
+    let (white, black) = (&game.white, &game.black);
+    let is = |side: &Side| side.username.eq_ignore_ascii_case(username);
     let (color, player, opponent) = if is(white) {
-        ("white", white, black)
+        (Color::White, white, black)
     } else if is(black) {
-        ("black", black, white)
+        (Color::Black, black, white)
     } else {
         return None;
     };
-    let (white_result, black_result) = (text(white, "result"), text(black, "result"));
-    let (winner, status) = if white_result == "win" {
-        (Some("white"), status(black_result))
-    } else if black_result == "win" {
-        (Some("black"), status(white_result))
+    let (winner, status) = if white.result == SideResult::Win {
+        (Some(Color::White), status(black.result))
+    } else if black.result == SideResult::Win {
+        (Some(Color::Black), status(white.result))
     } else {
-        (None, status(white_result))
+        (None, status(white.result))
     };
-    let speed = speed(text(game, "time_control"), text(game, "time_class"));
-    let perf = if variant == "standard" {
-        speed
+    let speed = speed(&game.time_control, &game.time_class);
+    let perf = if variant == Variant::Standard {
+        Perf::Speed(speed)
     } else {
-        variant
+        Perf::Variant(variant)
     };
     let sans = parsed.main_line_sans();
     let start = kchess_domain::position::setup_fen(&parsed).unwrap_or(rules::INITIAL_FEN);
-    let opening = (variant == "standard")
+    let opening = (variant == Variant::Standard)
         .then(|| opening(start, &sans))
         .flatten();
-    let ended_at = game
-        .get("end_time")
-        .and_then(Value::as_i64)
-        .and_then(|s| s.checked_mul(1000));
+    let ended_at = game.end_time.and_then(|s| s.checked_mul(1000));
     let started = started_at(&parsed).or(ended_at).unwrap_or(0);
-    let rating = |side: &Value| side.get("rating").and_then(Value::as_i64);
-    Some(json!({
-        "account": account_of(username),
-        "id": id,
-        "createdAt": started,
-        "lastMoveAt": ended_at.unwrap_or(started),
-        "rated": game.get("rated").and_then(Value::as_bool).unwrap_or(false),
-        "speed": speed,
-        "perf": perf,
-        "status": status,
-        "winner": winner,
-        "color": color,
-        "opponent": text(opponent, "username"),
-        "opponentRating": rating(opponent),
-        "playerRating": rating(player),
-        "ratingDiff": Value::Null,
-        "opening": opening,
-        "moves": sans.join(" "),
-        "pgn": pgn,
-    }))
+    Some(LichessGame {
+        account: account_of(username),
+        id,
+        created_at: started,
+        last_move_at: ended_at.unwrap_or(started),
+        rated: game.rated,
+        speed: speed.into(),
+        perf: perf.into(),
+        status: status.into(),
+        winner,
+        color,
+        opponent: opponent.username.clone(),
+        opponent_rating: opponent.rating,
+        player_rating: player.rating,
+        rating_diff: None,
+        opening,
+        moves: sans.join(" "),
+        pgn: Some(game.pgn),
+    })
+}
+
+pub fn month_games(username: &str, body: &Value) -> Option<Vec<LichessGame>> {
+    let month = Month::deserialize(body).ok()?;
+    Some(
+        month
+            .games
+            .iter()
+            .filter_map(|game| game_row(username, game))
+            .collect(),
+    )
 }
 
 pub fn archive_month(url: &str) -> Option<String> {
@@ -147,6 +204,15 @@ pub fn archive_month(url: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    fn row_of(username: &str, game: &Value) -> Option<Value> {
+        game_row(username, game).map(|row| serde_json::to_value(row).unwrap())
+    }
+
+    fn result(word: &str) -> SideResult {
+        SideResult::deserialize(json!(word)).unwrap()
+    }
 
     const PGN: &str = r#"[Event "Live Chess"]
 [Site "Chess.com"]
@@ -176,7 +242,7 @@ mod tests {
 
     #[test]
     fn a_won_game_is_kept_as_lichess_would_keep_it() {
-        let row = game_row("alice", &game("chess", "win", "resigned", PGN)).unwrap();
+        let row = row_of("alice", &game("chess", "win", "resigned", PGN)).unwrap();
         assert_eq!(row["account"], "alice@chess.com");
         assert_eq!(row["id"], "cc-l104785391234");
         assert_eq!(row["color"], "white");
@@ -199,7 +265,7 @@ mod tests {
             row["opening"]
         );
         let empty = PGN.replace("[TimeControl", "[FEN \"\"]\n[TimeControl");
-        let row = game_row("alice", &game("chess", "win", "resigned", &empty)).unwrap();
+        let row = row_of("alice", &game("chess", "win", "resigned", &empty)).unwrap();
         assert!(
             row["opening"]
                 .as_str()
@@ -227,17 +293,17 @@ mod tests {
                 pgn.contains(date) && pgn.contains(time),
                 "the fixture has both headers"
             );
-            let row = game_row("alice", &game("chess", "win", "checkmated", &pgn)).expect("row");
+            let row = row_of("alice", &game("chess", "win", "checkmated", &pgn)).expect("row");
             assert_eq!(row["createdAt"], json!(end_time * 1000), "{date} {time}");
         }
         let mut huge = game("chess", "win", "checkmated", PGN);
         huge["end_time"] = json!(i64::MAX);
-        assert!(game_row("alice", &huge).is_some());
+        assert!(row_of("alice", &huge).is_some());
     }
 
     #[test]
     fn every_result_has_lichess_words() {
-        for (result, expected) in [
+        for (word, expected) in [
             ("checkmated", "mate"),
             ("resigned", "resign"),
             ("timeout", "outoftime"),
@@ -251,12 +317,12 @@ mod tests {
             ("insufficient", "draw"),
             ("timevsinsufficient", "draw"),
         ] {
-            assert_eq!(status(result), expected, "{result}");
+            assert_eq!(status(result(word)).as_str(), expected, "{word}");
         }
-        let drawn = game_row("alice", &game("chess", "agreed", "agreed", PGN)).unwrap();
+        let drawn = row_of("alice", &game("chess", "agreed", "agreed", PGN)).unwrap();
         assert_eq!(drawn["winner"], Value::Null);
         assert_eq!(drawn["status"], "draw");
-        let stalemate = game_row("alice", &game("chess", "stalemate", "stalemate", PGN)).unwrap();
+        let stalemate = row_of("alice", &game("chess", "stalemate", "stalemate", PGN)).unwrap();
         assert_eq!(stalemate["status"], "stalemate");
     }
 
@@ -268,7 +334,7 @@ mod tests {
 [Result "*"]
 
 1. d4 d5 *"#;
-        let row = game_row("alice", &game("chess960", "win", "resigned", pgn960)).unwrap();
+        let row = row_of("alice", &game("chess960", "win", "resigned", pgn960)).unwrap();
         assert_eq!(row["perf"], "chess960");
         assert_eq!(row["speed"], "blitz");
         assert_eq!(row["opening"], Value::Null);
@@ -278,33 +344,33 @@ mod tests {
             ("threecheck", "threeCheck"),
             ("crazyhouse", "crazyhouse"),
         ] {
-            let row = game_row("alice", &game(rules, "win", rules, PGN)).unwrap();
+            let row = row_of("alice", &game(rules, "win", rules, PGN)).unwrap();
             assert_eq!(row["perf"], perf);
         }
-        assert!(game_row("alice", &game("bughouse", "win", "resigned", PGN)).is_none());
-        assert!(game_row("alice", &game("oddschess", "win", "resigned", PGN)).is_none());
+        assert!(row_of("alice", &game("bughouse", "win", "resigned", PGN)).is_none());
+        assert!(row_of("alice", &game("oddschess", "win", "resigned", PGN)).is_none());
     }
 
     #[test]
     fn speeds_follow_lichess_estimate() {
-        assert_eq!(speed("15", "bullet"), "ultraBullet");
-        assert_eq!(speed("60", "bullet"), "bullet");
-        assert_eq!(speed("120+1", "bullet"), "bullet");
-        assert_eq!(speed("180", "blitz"), "blitz");
-        assert_eq!(speed("300+5", "blitz"), "rapid");
-        assert_eq!(speed("600", "rapid"), "rapid");
-        assert_eq!(speed("1500", "rapid"), "classical");
-        assert_eq!(speed("1800+30", "rapid"), "classical");
-        assert_eq!(speed("1/86400", "daily"), "correspondence");
-        assert_eq!(speed("1/86400", ""), "correspondence");
-        assert_eq!(speed("600", "daily"), "correspondence");
-        assert_eq!(speed("29", "bullet"), "ultraBullet");
-        assert_eq!(speed("30", "bullet"), "bullet");
-        assert_eq!(speed("179", "bullet"), "bullet");
-        assert_eq!(speed("180", "blitz"), "blitz");
-        assert_eq!(speed("479", "blitz"), "blitz");
-        assert_eq!(speed("480", "blitz"), "rapid");
-        assert_eq!(speed("1499", "rapid"), "rapid");
+        assert_eq!(speed("15", "bullet").as_str(), "ultraBullet");
+        assert_eq!(speed("60", "bullet").as_str(), "bullet");
+        assert_eq!(speed("120+1", "bullet").as_str(), "bullet");
+        assert_eq!(speed("180", "blitz").as_str(), "blitz");
+        assert_eq!(speed("300+5", "blitz").as_str(), "rapid");
+        assert_eq!(speed("600", "rapid").as_str(), "rapid");
+        assert_eq!(speed("1500", "rapid").as_str(), "classical");
+        assert_eq!(speed("1800+30", "rapid").as_str(), "classical");
+        assert_eq!(speed("1/86400", "daily").as_str(), "correspondence");
+        assert_eq!(speed("1/86400", "").as_str(), "correspondence");
+        assert_eq!(speed("600", "daily").as_str(), "correspondence");
+        assert_eq!(speed("29", "bullet").as_str(), "ultraBullet");
+        assert_eq!(speed("30", "bullet").as_str(), "bullet");
+        assert_eq!(speed("179", "bullet").as_str(), "bullet");
+        assert_eq!(speed("180", "blitz").as_str(), "blitz");
+        assert_eq!(speed("479", "blitz").as_str(), "blitz");
+        assert_eq!(speed("480", "blitz").as_str(), "rapid");
+        assert_eq!(speed("1499", "rapid").as_str(), "rapid");
     }
 
     #[test]
@@ -313,10 +379,25 @@ mod tests {
         daily["url"] = json!("https://www.chess.com/game/daily/987654");
         daily["time_control"] = json!("1/259200");
         daily["time_class"] = json!("daily");
-        let row = game_row("alice", &daily).unwrap();
+        let row = row_of("alice", &daily).unwrap();
         assert_eq!(row["id"], "cc-d987654");
         assert_eq!(row["speed"], "correspondence");
         assert_eq!(row["perf"], "correspondence");
+    }
+
+    #[test]
+    fn a_month_keeps_the_players_playable_games_and_an_answer_without_games_is_none() {
+        let body = json!({ "games": [
+            game("chess", "win", "resigned", PGN),
+            game("bughouse", "win", "resigned", PGN),
+            { "url": 7 },
+        ] });
+        let games = month_games("alice", &body).unwrap();
+        assert_eq!(games.len(), 1);
+        assert_eq!(games[0].status, GameStatus::Resign);
+        assert_eq!(games[0].perf, Perf::Speed(Speed::Blitz));
+        assert_eq!(games[0].winner, Some(Color::White));
+        assert_eq!(month_games("alice", &json!({ "archives": [] })), None);
     }
 
     #[test]

@@ -68,7 +68,7 @@ impl Play {
             board,
             move_box,
             voice: VoiceMoves::new(crate::voice::VoiceSource::Endgames, cx),
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>, cx),
             _subscriptions: subscriptions,
         }
     }
@@ -163,11 +163,11 @@ pub(crate) fn takeback_button(id: &'static str, enabled: bool) -> Button {
 }
 
 /// Flip board, `id`, its key in its tooltip.
-pub(crate) fn flip_button(id: &'static str, cx: &App) -> Button {
+pub(crate) fn flip_button(id: &'static str) -> Button {
     Button::new(id)
         .outline()
         .icon(icon("arrow-up-down"))
-        .tooltip(kchess_ui_board::flip_label(cx))
+        .tooltip_with_action(text::FLIP_BOARD, &kchess_ui_board::FlipBoard, None)
         .accessibility_label(text::FLIP_BOARD)
 }
 

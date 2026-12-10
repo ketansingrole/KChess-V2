@@ -316,8 +316,7 @@ impl WatchPage {
                     )
                     .child(
                         div()
-                            .text_size(font::LARGE)
-                            .font_weight(FontWeight::MEDIUM)
+                            .text_label()
                             .line_clamp(2)
                             .child(item.tour_name.clone()),
                     )

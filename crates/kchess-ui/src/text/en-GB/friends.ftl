@@ -46,7 +46,6 @@ friends-not-synced = Not synced
 friends-stop-alerts-when-they-play = Stop alerts when they play
 friends-alert-me-when-they-play = Alert me when they play
 friends-challenge = Challenge
-friends-more = More
 friends-sync = Sync
 friends-import-from-lichess = Import from Lichess
 friends-adds-players-without-downloading-their-games = Adds players without downloading their games
@@ -81,3 +80,4 @@ friends-players-summary = { $players ->
     [one] { $players } player
    *[other] { $players } players
 } · { $online } online · { $stored } on this computer · { $downloaded } downloaded
+friends-more-actions = More actions

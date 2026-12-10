@@ -7,65 +7,34 @@ use crate::prefs::ViewPreference;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
-use kchess_ui::theme::icon_size;
 use kchess_ui_nav::link::{Link, follow};
 
 impl AnalysisPage {
     /// The tool under the engine, one at a time.
     fn render_tabs(&self, tool: Tool, palette: &Palette) -> impl IntoElement {
-        let tabs = [
-            (Tool::Moves, text::analysis::MOVES, icon("list-tree")),
-            (Tool::Review, text::NAV_REVIEW, icon("chart-line")),
-            (
-                Tool::Explorer,
-                text::analysis::EXPLORER,
-                icon("book-database"),
-            ),
-        ];
-        h_flex()
-            .flex_none()
-            .gap(space::XS)
-            .p(space::XXS)
-            .rounded(radii::BOX)
-            .border_1()
-            .border_color(palette.border)
-            .bg(palette.bg)
-            .children(tabs.into_iter().map(|(choice, label, glyph)| {
-                let chosen = choice == tool;
-                h_flex()
-                    .id(label.text())
-                    .test_support()
-                    .role(Role::Tab)
-                    .keyboard_focus(palette.primary)
-                    .aria_label(label)
-                    .aria_selected(chosen)
-                    .flex_1()
-                    .min_w_0()
-                    .justify_center()
-                    .gap(space::S)
-                    .px(space::S)
-                    .py(space::XS)
-                    .rounded(radii::BOX)
-                    .text_size(font::BODY)
-                    .font_weight(FontWeight::MEDIUM)
-                    .cursor_pointer()
-                    .when(chosen, |tab| {
-                        tab.bg(palette.accented).text_color(palette.highlighted)
-                    })
-                    .when(!chosen, |tab| {
-                        tab.text_color(palette.text_muted)
-                            .pressable_text(palette.highlighted)
-                    })
-                    .on_click(move |_, window, cx| {
-                        crate::prefs::set(
-                            cx,
-                            ViewPreference::AnalysisTool(Some(choice.key().into())),
-                        );
-                        window.refresh();
-                    })
-                    .child(glyph.size(icon_size::MEDIUM).flex_none())
-                    .child(div().min_w_0().truncate().child(label))
-            }))
+        widgets::pill_tabs(
+            "analysis-tools",
+            vec![
+                (
+                    Tool::Moves,
+                    Some(icon("list-tree")),
+                    text::analysis::MOVES.into(),
+                ),
+                (
+                    Tool::Review,
+                    Some(icon("chart-line")),
+                    text::NAV_REVIEW.into(),
+                ),
+                (
+                    Tool::Explorer,
+                    Some(icon("book-database")),
+                    text::analysis::EXPLORER.into(),
+                ),
+            ],
+            tool,
+            |choice, _, cx| crate::prefs::set(cx, ViewPreference::AnalysisTool(Some(choice))),
+            palette,
+        )
     }
 
     fn render_moves(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
@@ -141,44 +110,9 @@ impl AnalysisPage {
         Some(format!("{} {}", opening.eco, opening.name))
     }
 
-    fn steps(at_start: bool, at_end: bool, cx: &mut Context<Self>) -> [Button; 4] {
-        [
-            step(
-                "analysis-start",
-                "skip-back",
-                text::analysis::GO_TO_START,
-                at_start,
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.go_to_start(cx))),
-            step(
-                "analysis-back",
-                "chevron-left",
-                text::analysis::PREVIOUS_MOVE,
-                at_start,
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.back(cx))),
-            step(
-                "analysis-forward",
-                "chevron-right",
-                text::analysis::NEXT_MOVE,
-                at_end,
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.forward(cx))),
-            step(
-                "analysis-end",
-                "skip-forward",
-                text::analysis::GO_TO_END_OF_LINE,
-                at_end,
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.go_to_end(cx))),
-        ]
-    }
-
-    /// First, previous, next and last move, flip, import, and the rest in a menu.
-    fn render_controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn menu_state(&self, cx: &Context<Self>) -> MenuState {
         let at_start = self.path.is_empty();
         let (can_undo, can_redo) = (self.can_undo(), self.can_redo());
-        let at_end = self.node().children.is_empty();
         let on_variation = !self.path.is_empty() && !self.root.on_mainline(&self.path);
         let over = game_over(self.position().as_ref()).is_some();
         let searchable = self.standard_rules()
@@ -191,8 +125,7 @@ impl AnalysisPage {
         let assisted = Self::assistance_allowed(cx);
         let standard = self.standard_rules();
         let practisable = self.can_practise_computer(cx);
-        let page = cx.entity().downgrade();
-        let state = MenuState {
+        MenuState {
             at_start,
             can_undo,
             can_redo,
@@ -202,18 +135,77 @@ impl AnalysisPage {
             assisted,
             standard,
             practisable,
+        }
+    }
+
+    /// First, previous, next and last move, flip, import, and the rest in a menu.
+    fn render_controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let at_start = self.path.is_empty();
+        let at_end = self.node().children.is_empty();
+        let state = self.menu_state(cx);
+        let page = cx.entity().downgrade();
+        let step = |id: &'static str, glyph: &'static str, label: &'static str, disabled: bool| {
+            Button::new(id)
+                .ghost()
+                .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
+                .icon(match glyph {
+                    "skip-back" => icon("skip-back"),
+                    "chevron-left" => icon("chevron-left"),
+                    "chevron-right" => icon("chevron-right"),
+                    _ => icon("skip-forward"),
+                })
+                .tooltip(label)
+                .accessibility_label(label)
+                .disabled(disabled)
         };
         h_flex()
             .flex_none()
             .justify_center()
             .gap(space::XS)
-            .children(Self::steps(at_start, at_end, cx))
+            .child(
+                step(
+                    "analysis-start",
+                    "skip-back",
+                    text::analysis::GO_TO_START.as_str(),
+                    at_start,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.go_to_start(cx))),
+            )
+            .child(
+                step(
+                    "analysis-back",
+                    "chevron-left",
+                    text::analysis::PREVIOUS_MOVE.as_str(),
+                    at_start,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.back(cx))),
+            )
+            .child(
+                step(
+                    "analysis-forward",
+                    "chevron-right",
+                    text::analysis::NEXT_MOVE.as_str(),
+                    at_end,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.forward(cx))),
+            )
+            .child(
+                step(
+                    "analysis-end",
+                    "skip-forward",
+                    text::analysis::GO_TO_END_OF_LINE.as_str(),
+                    at_end,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.go_to_end(cx))),
+            )
             .child(
                 Button::new("analysis-flip")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("arrow-up-down"))
-                    .tooltip(kchess_ui_board::flip_label(cx))
+                    .tooltip_with_action(text::FLIP_BOARD, &kchess_ui_board::FlipBoard, None)
                     .accessibility_label(text::FLIP_BOARD)
                     .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
             )
@@ -229,6 +221,7 @@ impl AnalysisPage {
                 Button::new("analysis-import")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("import"))
                     .tooltip(text::analysis::IMPORT_A_PGN_OR_FEN)
                     .accessibility_label(text::analysis::IMPORT)
@@ -238,6 +231,7 @@ impl AnalysisPage {
                 Button::new("analysis-more")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("ellipsis"))
                     .accessibility_label(text::analysis::MORE_ANALYSIS_ACTIONS)
                     .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
@@ -246,21 +240,6 @@ impl AnalysisPage {
                     }),
             )
     }
-}
-
-fn step(id: &'static str, glyph: &'static str, label: text::Message, disabled: bool) -> Button {
-    Button::new(id)
-        .ghost()
-        .small()
-        .icon(match glyph {
-            "skip-back" => icon("skip-back"),
-            "chevron-left" => icon("chevron-left"),
-            "chevron-right" => icon("chevron-right"),
-            _ => icon("skip-forward"),
-        })
-        .tooltip(label)
-        .accessibility_label(label)
-        .disabled(disabled)
 }
 
 /// What the analysis menu offers at the current move.
@@ -285,12 +264,14 @@ fn edit_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState
     menu.item(
         PopupMenuItem::new(text::analysis::UNDO)
             .icon(icon("undo-2"))
+            .action(Box::new(gpui_kit::component::input::Undo))
             .disabled(!state.can_undo)
             .on_click(page_action(page, |page, window, cx| page.undo(window, cx))),
     )
     .item(
         PopupMenuItem::new(text::analysis::REDO)
             .icon(icon("redo-2"))
+            .action(Box::new(gpui_kit::component::input::Redo))
             .disabled(!state.can_redo)
             .on_click(page_action(page, |page, window, cx| page.redo(window, cx))),
     )
@@ -305,6 +286,7 @@ fn edit_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState
     .item(
         PopupMenuItem::new(text::analysis::COPY_PGN)
             .icon(icon("file-text"))
+            .action(Box::new(gpui_kit::component::input::Copy))
             .on_click(page_action(page, |page, window, cx| {
                 page.copy_pgn(window, cx)
             })),
@@ -587,14 +569,9 @@ impl AnalysisPage {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let palette = *cx.global::<Palette>();
-        let tool = Tool::of(
-            &crate::prefs::get(cx)
-                .analysis_tool
-                .clone()
-                .unwrap_or_else(|| "moves".into()),
-        );
+        let tool = crate::shown_tool(cx);
         let pause = Self::pause(cx);
-        let board_size = self.board_size(window);
+        let board_size = self.board_size(window, cx);
         let tool_body: AnyElement = match tool {
             Tool::Moves => self.render_moves_tool(&palette, cx),
             Tool::Review => self.render_review_tool(pause, &palette, cx),
@@ -638,12 +615,13 @@ impl AnalysisPage {
     }
 
     /// The board's size in the page, the eval bar beside it and the study bar above.
-    fn board_size(&self, window: &Window) -> Pixels {
+    fn board_size(&self, window: &Window, cx: &App) -> Pixels {
         self.layout.board_size_around(
             EVAL_BAR + EVAL_GAP,
             STUDY_BAR,
             MATERIAL_ROW + widgets::STACK_GAP * 2. + px(36.),
             window,
+            cx,
         )
     }
 }
@@ -726,7 +704,7 @@ impl Render for AnalysisPage {
             .map(result_of);
         // The column always keeps the eval bar's width beside the board.
         // The column holds the board and the move box under it.
-        let board_size = self.board_size(window);
+        let board_size = self.board_size(window, cx);
         let entry = widgets::move_entry(&self.move_box.input, true, &palette);
         let (voice, voice_line) = self.voice_bar(cx);
         // A Crazyhouse game's pockets: the far side's above the board, the near side's below.

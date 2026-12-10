@@ -435,22 +435,21 @@ impl OnlineSession {
     pub(super) async fn cancel_challenge(&self, id: &str, auth: &Auth) {
         self.started_elsewhere(id, false);
         let path = format!("/api/challenge/{}/cancel", path_segment(id));
-        let (mut failures, mut waited) = (0, std::time::Duration::ZERO);
-        let cause = loop {
-            let cause = match self.challenge_post(auth, &path, &[]).await {
-                Ok(()) => return self.finished_elsewhere(id),
-                Err(cause) => cause,
-            };
-            self.log(
-                Level::Debug,
-                format!("Challenge cancel failed: {id} {}", cause.message),
-            );
-            if !super::worth_retrying(&cause) || waited >= super::RETRY_FOR {
-                break cause;
-            }
-            let wait = super::RETRY.after(failures);
-            tokio::time::sleep(wait).await;
-            (failures, waited) = (failures + 1, waited + wait);
+        let withdrawn = super::RETRY
+            .run(CoreError::is_transient, || async {
+                self.challenge_post(auth, &path, &[])
+                    .await
+                    .inspect_err(|cause| {
+                        self.log(
+                            Level::Debug,
+                            format!("Challenge cancel failed: {id} {}", cause.message),
+                        );
+                    })
+            })
+            .await;
+        let cause = match withdrawn {
+            Ok(()) => return self.finished_elsewhere(id),
+            Err(cause) => cause,
         };
         if cause.kind == Some(ErrorKind::NotFound) {
             let shown = self

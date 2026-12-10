@@ -21,6 +21,7 @@ use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_board::analysis::Opening;
 use kchess_ui_nav::play_layout::{LAYOUT_GAP, PANEL_MAX, PANEL_MIN, side_padding};
 use shakmaty::Color;
@@ -49,8 +50,7 @@ impl WatchPage {
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .text_size(font::LARGE)
-                        .font_weight(FontWeight::MEDIUM)
+                        .text_label()
                         .text_color(palette.highlighted)
                         .child(tour.name.clone()),
                 )
@@ -253,7 +253,9 @@ impl WatchPage {
         let line = |color: Color| player_line(&game, color, clocks, &fen, &set, palette);
         // The bar's room is kept beside the board whether or not it shows.
         let bar_room = crate::engine_view::EVAL_BAR + px(8.);
-        let board_size = self.layout.board_size_in(bar_room, crate::HEADER, window);
+        let board_size = self
+            .layout
+            .board_size_in(bar_room, crate::HEADER, window, cx);
         let eval_bar = self.broadcast_eval_bar(cx);
         let board_column = v_flex()
             .w(board_size + bar_room)
@@ -313,7 +315,6 @@ impl WatchPage {
                 moves.len(),
                 select,
                 widgets::TurnButton::Flip(flip),
-                cx,
             ))
             .child(game_actions(&game, ply, orientation, palette, cx));
         if self.layout.is_stacked() {

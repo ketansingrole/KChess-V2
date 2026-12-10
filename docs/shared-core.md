@@ -153,11 +153,22 @@ An app always reuses what is already there. It copies or starts something only w
    (first launch after installing or updating), then starts it.
 
 Starting means `kchess-service serve --profile <dir>`, detached from the app (its own process group or
-session, so closing the window that started it does not end it); the app then connects, retrying
-with backoff for up to 5 seconds.
+session, so closing the window that started it does not end it), with its standard output a pipe
+to the app. The service writes one line there as soon as it knows (`StartReport` in
+`kchess-client/src/protocol.rs`): `ready` once it serves, `alreadyRunning` when another core holds
+the profile, or `failed` with the reason (arguments it cannot read, a profile it cannot lock, a
+socket it cannot open). The app waits for that line, not a fixed time: on `ready` it connects, on
+`failed` it shows the reason at once, and if the service ends without a line it reports how it
+ended. Thirty seconds bound the whole start, a bound rather than a wait.
 
-- Two apps may find no core at the same moment and both start one. The profile lock decides: the
-  second service fails its claim and exits, and both apps connect to the first.
+- Two apps may find no core at the same moment and both start one. The services take
+  `core.start.lock` in turn, held from before the profile's claim until `core.json` is written:
+  the second one claims only once the first serves, fails its claim, says `alreadyRunning` and
+  exits, and both apps connect to the first.
+- A core that is closing (the last client left, or a sole client of another release was refused)
+  still holds `profile.lock`. An app told `alreadyRunning` that then finds no core to connect to
+  waits for that lock to be released, then starts its own; so does an app refused by a closing
+  core of another release.
 - The service writes `core.json` and opens the socket only after the claim succeeds and the core is
   open, so an app never reaches a half-started core.
 - A running core from another release is never replaced while other apps use it, and an older or
@@ -261,8 +272,8 @@ Some methods hold one caller's activity, and today replace the previous one:
 An account has at most one online game, one seek and one set of challenges, and the core owns the
 Lichess stream. These are shared:
 
-- `online:state`, `online:event`, `online:lobby`, `online:assistance`, `challenges:update` and
-  `online:ongoing-changed` go to every connection, so every window shows the same game.
+- `online:state`, `online:event`, `online:lobby`, `online:assistance`, `online:rechecked`,
+  `challenges:update` and `online:ongoing-changed` go to every connection, so every window shows the same game.
 - Moves and actions are serialised in the core. Two windows cannot both send a move for the same
   position; the second is refused, never queued.
 - Fair play holds across connections: while a live human game is in progress, no connection gets
@@ -271,7 +282,9 @@ Lichess stream. These are shared:
   Lichess confirms no game is in progress, help stays locked too, and so it does while an account is
   in an arena and not paused (`arena`), as Lichess may pair it any moment; `online:assistance`
   reports each change of the lock (and `assistanceStatus` reads it), so a window follows the core's
-  lock rather than guessing it, and asks Lichess again (`resumeOnline`) after a check that failed.
+  lock rather than guessing it. A check (`resumeOnline`) that failed for now is the core's to try
+  again, after a growing wait or as soon as the network returns; `online:rechecked` reports the
+  answer, with the game it put on the board.
 
 ### Alerts
 

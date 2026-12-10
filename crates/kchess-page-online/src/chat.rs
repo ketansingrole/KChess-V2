@@ -168,6 +168,7 @@ impl OnlinePage {
                 head.child(
                     Button::new("chat-spectators")
                         .small()
+                        .size(kchess_ui::widgets::ICON_TARGET)
                         .when(spectators, |button| button.primary())
                         .when(!spectators, |button| button.ghost())
                         .icon(icon("users"))
@@ -246,6 +247,7 @@ impl OnlinePage {
                     .child(
                         Button::new("chat-send")
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .primary()
                             .icon(icon("send"))
                             .accessibility_label(text::online::SEND)

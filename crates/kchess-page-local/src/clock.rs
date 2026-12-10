@@ -4,6 +4,7 @@ use super::*;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 
 impl LocalPage {
     pub(super) fn clock_snapshot(&self) -> Snapshot {
@@ -198,8 +199,7 @@ impl LocalPage {
             .gap(space::M)
             .child(
                 div()
-                    .text_size(font::LARGE)
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_label()
                     .opacity(kchess_ui::theme::fade::SUBDUED)
                     .child(text::local::player(index)),
             )
@@ -405,7 +405,7 @@ impl LocalPage {
         let vertical = clock_layout(cx) == ClockLayout::Vertical;
         // The clocks take the board's place, so switching modes moves nothing else: its side
         // across, and its column's height beside the panel (its side again when stacked).
-        let board_size = self.board_size(window);
+        let board_size = self.board_size(window, cx);
         let page_stacked = self.layout.is_stacked();
         let area = size(
             board_size,

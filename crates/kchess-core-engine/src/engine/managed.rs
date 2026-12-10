@@ -38,10 +38,7 @@ pub const RELEASE_URL: &str = crate::sources::STOCKFISH.url;
 /// Where every official asset downloads from: `<tag>/<asset name>` follows.
 const DOWNLOAD_BASE: &str = crate::sources::STOCKFISH_DOWNLOADS;
 
-// The pin has a file of its own: CI keys its engine cache on it, and `cargo xtask pins --check`
-// reads it (`tooling/xtask/src/pinned.rs`).
-mod shipped;
-pub(crate) use shipped::{PinnedRelease, SHIPPED};
+pub(crate) use kchess_upstream::stockfish::{PinnedRelease, SHIPPED};
 
 /// Whether `url` may be downloaded for `asset` of release `tag`, found at `release_url`: an
 /// official release's asset comes from the official repository's downloads alone, whatever
@@ -393,9 +390,14 @@ async fn install(
     let pending_version = dir.join(format!("{VERSION_FILE}.pending"));
     let version_text = format!("{}\n", release.tag);
     let prepared = async {
-        tokio::fs::copy(&source, &pending).await.map_err(|cause| {
-            CoreError::caused_by("Could not stage the Stockfish executable.", cause)
-        })?;
+        let (from, to) = (source.clone(), pending.clone());
+        tokio::task::spawn_blocking(move || kchess_host::executables::copy_executable(&from, &to))
+            .await
+            .map_err(std::io::Error::other)
+            .and_then(|copied| copied)
+            .map_err(|cause| {
+                CoreError::caused_by("Could not stage the Stockfish executable.", cause)
+            })?;
         set_executable(&pending)?;
         // Verify UCI before replacing the working engine; this catches wrong architecture and
         // broken downloads.

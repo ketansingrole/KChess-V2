@@ -17,6 +17,7 @@ use kchess_ui::text::{self, Message};
 use std::time::Duration;
 
 use crate::assets::icon;
+use crate::pages::PageExt as _;
 use crate::pages::settings::Section;
 use crate::pages::{ActionRole, NavGroup, Page, PageCommand, Pages};
 use crate::part::Part;
@@ -40,7 +41,12 @@ pub(crate) const SIDEBAR_WIDTH: Pixels = px(256.);
 /// How long the sidebar's width eases when it opens or closes.
 const SIDEBAR_EASE: Duration = kchess_ui::motion::MEDIUM;
 const SIDEBAR_RAIL: Pixels = px(64.);
-const TITLE_SHOWN_FROM: Pixels = px(720.);
+const TOP_BAR_ROOMY_FROM: Pixels = px(720.);
+const TOP_BAR_SIDE_MIN: Pixels = px(64.);
+
+pub(crate) fn top_bar_roomy(window: &Window) -> bool {
+    window.viewport_size().width >= TOP_BAR_ROOMY_FROM
+}
 /// The sidebar's padding either side of its rows; on the right, less its 1px edge, which takes
 /// room from them, so the rail's rows stay centred on it.
 const SIDEBAR_INSET: Pixels = px(16.);
@@ -476,8 +482,9 @@ fn window_title(page: Page) -> String {
 }
 
 fn left_on(cx: &App) -> Option<Page> {
-    let name = crate::prefs::get(cx).last_page.as_deref()?;
-    Page::named(name).filter(|page| !matches!(page, Page::Dashboard | Page::Settings))
+    crate::prefs::get(cx)
+        .last_page
+        .filter(|page| !matches!(page, Page::Dashboard | Page::Settings))
 }
 
 /// The pages made ahead, a moment after the window shows: making them is most of their first
@@ -712,7 +719,7 @@ impl Workspace {
     fn choose(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         page.remember();
         if page != Page::Settings {
-            crate::prefs::keep(cx, ViewPreference::LastPage(Some(format!("{page:?}"))));
+            crate::prefs::set(cx, ViewPreference::LastPage(Some(page)));
         }
         let current = self.pages.current();
         if !self.navigating {
@@ -811,6 +818,7 @@ impl Workspace {
                 Button::new(id)
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon(glyph))
                     .disabled(!enabled)
                     .accessibility_label(label)
@@ -843,7 +851,7 @@ impl Workspace {
                 1,
                 cx,
             ))
-            .when(window.viewport_size().width >= TITLE_SHOWN_FROM, |row| {
+            .when(top_bar_roomy(window), |row| {
                 row.child(
                     div()
                         .id("page-title")
@@ -854,8 +862,7 @@ impl Workspace {
                         .ml(space::S_NUDGE)
                         .min_w_0()
                         .truncate()
-                        .text_size(font::LARGE)
-                        .font_weight(FontWeight::MEDIUM)
+                        .text_label()
                         .text_color(cx.theme().foreground)
                         .child(title),
                 )
@@ -994,19 +1001,18 @@ impl Workspace {
             .min_w_0()
             .items_center()
             .h_full()
-            // The search, up to 600px, centred between equal sides of at least 40px; 12px
-            // padding below 560px.
-            .px(if window.viewport_size().width < px(560.) {
-                px(12.)
+            // The search, up to 600px, centred between equal sides at least two buttons wide.
+            .px(if top_bar_roomy(window) {
+                space::XL
             } else {
-                px(20.)
+                space::M
             })
             .gap(space::S)
             .child(
                 h_flex()
                     .flex_1()
                     .flex_basis(px(0.))
-                    .min_w(px(40.))
+                    .min_w(TOP_BAR_SIDE_MIN)
                     .when(
                         cfg!(target_os = "macos") && !self.shown() && !self.full_screen,
                         |left| left.child(div().flex_none().w(spacer)),
@@ -1028,7 +1034,7 @@ impl Workspace {
         h_flex()
             .flex_1()
             .flex_basis(px(0.))
-            .min_w(px(40.))
+            .min_w(TOP_BAR_SIDE_MIN)
             .justify_end()
             .gap(space::S)
             .when(!crate::network::online(cx), |bar| {
@@ -1149,7 +1155,7 @@ impl Render for Workspace {
                             // Measured every frame, shown page or not, so a page opens laid out
                             // for the area it opens in.
                             .child(kchess_ui_nav::play_layout::page_area_probe())
-                            .when(window.viewport_size().width < TITLE_SHOWN_FROM, |area| {
+                            .when(!top_bar_roomy(window), |area| {
                                 area.child(kchess_ui::widgets::unseen_heading(
                                     "page-heading",
                                     self.shown_page().info().label,

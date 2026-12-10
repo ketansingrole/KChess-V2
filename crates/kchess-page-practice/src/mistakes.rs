@@ -6,6 +6,7 @@ use kchess_contracts::calls;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_app::log::ResultExt as _;
 use std::time::Duration;
 
@@ -181,7 +182,7 @@ impl Mistakes {
             show_all: false,
             now: kchess_games::now_ms() as f64,
             puzzle,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>, cx),
             _clock: clock,
             _subscriptions: subscriptions,
         };
@@ -494,9 +495,9 @@ impl Mistakes {
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> AnyElement {
-        let (board_size, panel_height) = self
-            .layout
-            .board_and_panel(self.puzzle.read(cx).around(), window);
+        let (board_size, panel_height) =
+            self.layout
+                .board_and_panel(self.puzzle.read(cx).around(), window, cx);
         let due = self.due().len();
         let hinted = self.puzzle.read(cx).hinted();
         let panel = widgets::side_panel(palette)
@@ -679,13 +680,7 @@ impl Mistakes {
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(font::LARGE)
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(title(game)),
-                    )
+                    .child(div().truncate().text_label().child(title(game)))
                     .child(widgets::caption(sub, palette)),
             )
             .child(

@@ -8,7 +8,7 @@ use gpui_kit::*;
 use kchess_domain::pgn::tag;
 use kchess_ui::space;
 use kchess_ui::text;
-use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 
 use crate::AnalysisPage;
 use crate::theme::Palette;
@@ -107,8 +107,7 @@ impl Render for GameDetails {
                 .gap(space::S)
                 .child(
                     div()
-                        .text_size(font::LARGE)
-                        .font_weight(FontWeight::MEDIUM)
+                        .text_label()
                         .text_color(palette.highlighted)
                         .child(label),
                 )

@@ -250,8 +250,7 @@ pub(crate) fn field(
         .gap(space::S)
         .child(
             div()
-                .text_size(font::LARGE)
-                .font_weight(FontWeight::MEDIUM)
+                .text_label()
                 .text_color(palette.highlighted)
                 .child(label),
         )
@@ -347,8 +346,7 @@ pub(crate) fn training_list(
                 .gap(space::XS)
                 .children(label.map(|label| {
                     div()
-                        .text_size(font::LARGE)
-                        .font_weight(FontWeight::MEDIUM)
+                        .text_label()
                         .text_color(palette.highlighted)
                         .child(label)
                 }))

@@ -96,7 +96,7 @@ mod tests {
     use super::*;
 
     fn hosts_in_sources() -> Vec<String> {
-        let text = include_str!("../../../crates/kchess-core-base/src/sources.rs");
+        let text = include_str!("../../../crates/kchess-upstream/src/sources.rs");
         let mut hosts: Vec<String> = text
             .match_indices("\"https://")
             .filter_map(|(at, _)| text[at + 1..].split('"').next())

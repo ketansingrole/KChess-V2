@@ -68,11 +68,9 @@ thread_local! {
 /// it opens in, with the board at the size chosen for it (`board_size`).
 pub fn page_area_probe() -> impl IntoElement {
     canvas(
-        |area, window, cx| {
+        |area, window, _| {
             let id = window.window_handle().window_id();
             PAGE_AREAS.with_borrow_mut(|areas| areas.insert(id, area.size));
-            // The board's chosen size, which another app on the profile may have changed.
-            board_size::read(cx);
         },
         |_, _, _, _| {},
     )
@@ -206,7 +204,7 @@ impl Measured {
 
 /// The rows of the tabs of a page drawn above its body (Practice, Puzzles), in the page's width
 /// inside its side padding.
-fn tab_rows<T: PageTab>(window: &Window) -> widgets::PillRows {
+fn tab_rows<T: PageTab<V>, V>(window: &Window) -> widgets::PillRows {
     let page = page_area(window).map_or(window.viewport_size().width, |area| area.width);
     widgets::PillRows::new(&T::pills(), page - side_padding(window) * 2., window)
 }
@@ -215,17 +213,17 @@ fn tab_rows<T: PageTab>(window: &Window) -> widgets::PillRows {
 /// tabs' rows. Known as the page draws, so the board under it is sized for the room it has in
 /// its first frame: sized from the whole page, or from the tabs' rows at another width, a board
 /// as tall as the room under them moved once they had been laid out.
-pub fn tab_bar_height<T: PageTab>(window: &Window) -> Pixels {
-    PAGE_TOP + tab_rows::<T>(window).height()
+pub fn tab_bar_height<T: PageTab<V>, V>(window: &Window) -> Pixels {
+    PAGE_TOP + tab_rows::<T, V>(window).height()
 }
 
 /// A page's tabs above its body, `tab_bar_height` tall: choosing one keeps it and redraws the
 /// page.
-pub fn tab_bar<T: PageTab>(
+pub fn tab_bar<T: PageTab<V>, V: 'static>(
     id: &'static str,
     window: &Window,
     cx: &App,
-) -> impl IntoElement + use<T> {
+) -> impl IntoElement + use<T, V> {
     let palette = cx.global::<kchess_ui::theme::Palette>();
     div()
         .flex_none()
@@ -234,7 +232,7 @@ pub fn tab_bar<T: PageTab>(
         .child(widgets::pill_bar(
             id,
             T::pills(),
-            &tab_rows::<T>(window),
+            &tab_rows::<T, V>(window),
             T::stored(cx).index(),
             |index, window, cx| {
                 T::ALL[index].store(cx);
@@ -249,7 +247,6 @@ const STACKED_CHROME: f32 = 260.;
 const STACKED_BOARD_MAX: f32 = 760.;
 
 /// A page's measured area, so its board is sized for the space it has.
-#[derive(Default)]
 pub struct PlayLayout {
     area: Measured,
     /// The board column's width while the panel is stacked under it, from the last sizing.
@@ -259,9 +256,18 @@ pub struct PlayLayout {
 impl PlayLayout {
     /// A board under `above` on its page (a page's tabs, `tab_bar_height`): sized from the area
     /// the page leaves under it, before it has measured its own.
-    pub fn under(above: Above) -> PlayLayout {
+    pub fn under<V: 'static>(above: Above, cx: &mut Context<V>) -> PlayLayout {
+        board_size::observe(cx);
         PlayLayout {
             area: Measured::under(above),
+            stacked: Cell::default(),
+        }
+    }
+
+    pub fn new<V: 'static>(cx: &mut Context<V>) -> PlayLayout {
+        board_size::observe(cx);
+        PlayLayout {
+            area: Measured::default(),
             stacked: Cell::default(),
         }
     }
@@ -269,8 +275,8 @@ impl PlayLayout {
     /// The board's side: the height left after the page's padding and the player
     /// lines, or the width left beside a 344px panel, between 260px and the largest board
     /// size; smaller when the player chose a smaller board (`board_size`).
-    pub fn board_size(&self, window: &Window) -> Pixels {
-        self.board_size_beside(px(0.), window)
+    pub fn board_size(&self, window: &Window, cx: &App) -> Pixels {
+        self.board_size_beside(px(0.), window, cx)
     }
 
     /// Put in a page laid out by hand, so the board is sized for the area it has.
@@ -319,8 +325,8 @@ impl PlayLayout {
     }
 
     /// The board's side with another column of `extra` beside it (a lesson's chapters).
-    pub(crate) fn board_size_beside(&self, extra: Pixels, window: &Window) -> Pixels {
-        self.board_size_in(extra, px(0.), window)
+    pub(crate) fn board_size_beside(&self, extra: Pixels, window: &Window, cx: &App) -> Pixels {
+        self.board_size_in(extra, px(0.), window, cx)
     }
 
     /// The board's side with `extra_width` beside it and `extra_height` above (the study bar).
@@ -329,12 +335,14 @@ impl PlayLayout {
         extra_width: Pixels,
         extra_height: Pixels,
         window: &Window,
+        cx: &App,
     ) -> Pixels {
         self.board_size_around(
             extra_width,
             extra_height,
             widgets::PLAYER_LINE * 2. + widgets::STACK_GAP * 2.,
             window,
+            cx,
         )
     }
 
@@ -346,6 +354,7 @@ impl PlayLayout {
         extra_height: Pixels,
         around: Pixels,
         window: &Window,
+        cx: &App,
     ) -> Pixels {
         let page = self.area(window);
         let page_width = self.width(window);
@@ -364,7 +373,7 @@ impl PlayLayout {
                 .min((viewport.height - px(STACKED_CHROME)).max(floor))
                 .min(px(STACKED_BOARD_MAX))
                 .max(px(160.));
-            let size = whole_squares(board_size::fitted(fit), window.scale_factor());
+            let size = whole_squares(board_size::fitted(fit, window, cx), window.scale_factor());
             self.stacked.set(Some(size + extra_width));
             return size;
         }
@@ -373,7 +382,7 @@ impl PlayLayout {
         let by_height = height - chrome;
         let by_width = width - side_padding(window) * 2. - px(344.);
         let fit = by_height.min(by_width).max(px(260.)).min(px(1200.));
-        whole_squares(board_size::fitted(fit), window.scale_factor())
+        whole_squares(board_size::fitted(fit, window, cx), window.scale_factor())
     }
 
     /// The panel goes under the board on this page now.
@@ -395,8 +404,8 @@ impl PlayLayout {
     /// (`PuzzleBoard::around`), the move box's row, or nothing for a bare board. Every page
     /// without player lines sizes here: `panel_height`'s two lines made such a panel run past
     /// the column, and a panel as tall as the board alone stopped short of the move box.
-    pub fn board_and_panel(&self, around: Pixels, window: &Window) -> (Pixels, Length) {
-        self.board_and_panel_beside(px(0.), around, window)
+    pub fn board_and_panel(&self, around: Pixels, window: &Window, cx: &App) -> (Pixels, Length) {
+        self.board_and_panel_beside(px(0.), around, window, cx)
     }
 
     /// `board_and_panel` with `extra_width` beside the board's column as well (a lesson's
@@ -406,8 +415,9 @@ impl PlayLayout {
         extra_width: Pixels,
         around: Pixels,
         window: &Window,
+        cx: &App,
     ) -> (Pixels, Length) {
-        let side = self.board_size_around(extra_width, px(0.), around, window);
+        let side = self.board_size_around(extra_width, px(0.), around, window, cx);
         (side, self.fixed(side + around))
     }
 

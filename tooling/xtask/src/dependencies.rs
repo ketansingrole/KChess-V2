@@ -234,25 +234,25 @@ mod tests {
         }
     }
 
-    /// No member's integration tests include a file from another member's folder by `#[path]`:
-    /// the core crates' tests shared some ten helpers so (`kchess-core/tests/support/mod.rs` →
-    /// the engines' → the Lichess service's `waits.rs`), each crate's dependencies named only in
-    /// another's Rust, until they moved into `kchess-core-testkit`. A helper tests share goes
-    /// there. (xtask compiles two of the core's data files by `#[path]`, `pinned.rs` and
-    /// `source_check.rs`, to check the very values the core ships without depending on it.)
+    /// No member includes a file from another member's folder by `#[path]`: the core crates'
+    /// tests shared some ten helpers so (`kchess-core/tests/support/mod.rs` → the engines' → the
+    /// Lichess service's `waits.rs`), each crate's dependencies named only in another's Rust,
+    /// until they moved into `kchess-core-testkit`, and xtask compiled the core's third-party
+    /// addresses and Stockfish pin so until they moved into `kchess-upstream`. A helper tests
+    /// share goes in a test-support crate, data the tooling checks in a crate both depend on.
     #[test]
-    fn no_members_tests_include_another_members_files() {
+    fn no_member_includes_another_members_files() {
         let root = root();
         let workspace =
             std::fs::read_to_string(root.join("Cargo.toml")).expect("the root manifest");
         let mut found = Vec::new();
         for member in members(&workspace) {
             let dir = root.join(&member);
-            includes_outside(&dir, &dir.join("tests"), &mut found);
+            includes_outside(&dir, &dir, &mut found);
         }
         assert!(
             found.is_empty(),
-            "a member's tests include another's file by `#[path]`; share it through a crate \
+            "a member includes another's file by `#[path]`; share it through a crate \
              (`kchess-core-testkit` for the core's tests): {found:?}"
         );
     }

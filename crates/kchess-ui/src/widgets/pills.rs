@@ -32,26 +32,35 @@ pub fn setting_pills(
     )
 }
 /// A full-width row of choices, the chosen one a step up from the row: the
-/// accent is left to the page's main action. `choose` gets the index picked.
-pub fn pill_tabs(
+/// accent is left to the page's main action. `choose` gets the choice picked.
+pub fn pill_tabs<T: Copy + Eq + 'static>(
     id: &'static str,
-    tabs: Vec<(Option<Icon>, SharedString)>,
-    selected: usize,
-    choose: impl Fn(usize, &mut Window, &mut App) + Clone + 'static,
+    tabs: Vec<(T, Option<Icon>, SharedString)>,
+    selected: T,
+    choose: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
     palette: &Palette,
 ) -> impl IntoElement {
+    let choices: Vec<T> = tabs.iter().map(|(choice, _, _)| *choice).collect();
+    let index = choices
+        .iter()
+        .position(|choice| *choice == selected)
+        .unwrap_or(usize::MAX);
     pills(
         id,
         tabs.into_iter()
-            .map(|(glyph, label)| Pill {
+            .map(|(_, glyph, label)| Pill {
                 icon: glyph,
                 label,
                 badge: None,
                 disabled: false,
             })
             .collect(),
-        selected,
-        choose,
+        index,
+        move |index, window, cx| {
+            if let Some(choice) = choices.get(index) {
+                choose(*choice, window, cx);
+            }
+        },
         false,
         palette,
     )
@@ -186,13 +195,13 @@ const PILL_GAP: Pixels = px(4.);
 const PILL_HEIGHT: Pixels = px(26.);
 const PILL_PADDING: Pixels = px(12.);
 const PILL_INNER_GAP: Pixels = px(8.);
-const PILL_ICON: Pixels = px(18.);
+const PILL_ICON: Pixels = crate::theme::icon_size::NAV;
 const PILL_TEXT: Pixels = crate::theme::font::LARGE;
 /// A segment's side padding, the gap between its parts, its icon and its text: smaller than a
 /// tab's, so a panel's five lengths or two modes with icons share one row of a 300 px panel.
 const SEGMENT_PADDING: Pixels = px(8.);
 const SEGMENT_INNER_GAP: Pixels = px(6.);
-const SEGMENT_ICON: Pixels = px(16.);
+const SEGMENT_ICON: Pixels = crate::theme::icon_size::MEDIUM;
 const SEGMENT_TEXT: Pixels = crate::theme::font::BODY;
 const BADGE_TEXT: Pixels = crate::theme::font::CAPTION;
 const BADGE_PADDING: Pixels = px(4.);
@@ -375,9 +384,7 @@ fn pill<Choose: Fn(usize, &mut Window, &mut App) + 'static>(
         segments,
     } = look;
     let chosen = index == selected;
-    let (gap, padding, icon_size, text_size) = if compact {
-        (px(6.), px(10.), PILL_ICON, px(13.))
-    } else if segments {
+    let (gap, padding, icon_size, text_size) = if compact || segments {
         (
             SEGMENT_INNER_GAP,
             SEGMENT_PADDING,

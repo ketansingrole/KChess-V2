@@ -420,6 +420,21 @@ impl HistoryPage {
         );
     }
 
+    fn review_line(&self, game: &LichessGame) -> Option<String> {
+        self.side_of(game).map(|side| {
+            let mut parts = Vec::new();
+            if let Some(accuracy) = side.accuracy.as_ref().and_then(Number::as_f64) {
+                parts.push(text::history::accuracy_2(&accuracy));
+            }
+            parts.extend(
+                crate::reviews::judgment_counts(&side)
+                    .into_iter()
+                    .map(|(_, text)| text),
+            );
+            parts.join(" · ")
+        })
+    }
+
     pub(super) fn render_lichess_open(
         &self,
         game: &LichessGame,
@@ -433,19 +448,7 @@ impl HistoryPage {
         let opponent = game.opponent.clone();
         let date = crate::game::game_date(game.created_at as f64);
         let opening = game.opening.clone();
-        let side = self.side_of(game);
-        let review_line = side.map(|side| {
-            let mut parts = Vec::new();
-            if let Some(accuracy) = side.accuracy.as_ref().and_then(Number::as_f64) {
-                parts.push(text::history::accuracy(&accuracy));
-            }
-            parts.extend(
-                crate::reviews::judgment_counts(&side)
-                    .into_iter()
-                    .map(|(_, text)| text),
-            );
-            parts.join(" · ")
-        });
+        let review_line = self.review_line(game);
         let reviewed = game.clone();
         let pgn = game.pgn.as_deref().unwrap_or_default();
         let replay_handle = replay.clone();
@@ -471,6 +474,7 @@ impl HistoryPage {
                         Button::new("lichess-previous-game")
                             .ghost()
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("chevron-left"))
                             .tooltip(text::history::PREVIOUS_GAME)
                             .accessibility_label(text::history::PREVIOUS_GAME)
@@ -485,6 +489,7 @@ impl HistoryPage {
                         Button::new("lichess-next-game")
                             .ghost()
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("chevron-right"))
                             .tooltip(text::history::NEXT_GAME)
                             .accessibility_label(text::history::NEXT_GAME)

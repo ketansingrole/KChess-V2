@@ -130,6 +130,7 @@ impl PuzzleStats {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> PuzzleStats {
+        crate::prefs::observe(cx, |prefs| prefs.puzzle_dashboard_days);
         let days = crate::prefs::get(cx).puzzle_dashboard_days.unwrap_or(30);
         let select =
             |items: Vec<Choice>, chosen: String, window: &mut Window, cx: &mut Context<Self>| {

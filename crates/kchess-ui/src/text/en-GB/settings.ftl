@@ -201,7 +201,6 @@ settings-5-min = 5 min
 settings-15-min = 15 min
 settings-30-min = 30 min
 settings-1-hour = 1 hour
-settings-engine-level-not-one-kchess-has = engine level { $id }: not one KChess has
 settings-interface-size-changed = Interface size changed
 settings-auto-2 = Auto ({ $largest }%)
 settings-approximate-engine-ratings = Approximate engine ratings
@@ -245,7 +244,6 @@ settings-connect-again-to-allow-lichess-engines = Connect @{ $account } again to
 ## Speech model
 
 settings-could-not-check-the-voice-model = Could not check the voice model
-settings-could-not-download-the-voice-model = Could not download the voice model
 settings-delete-the-speech-model = Delete the speech model?
 settings-voice-input-stops-working-until-you = Voice input stops working until you download it again (about 50 MB).
 settings-voice-input = Voice input
@@ -357,9 +355,9 @@ settings-show-whats-new-with-updates = Show what's new with updates
 settings-privacy = Privacy
 settings-website = Website
 settings-source-code = Source code
-settings-report-a-problem = Report a problem
 settings-lichess-server = Lichess server { $date } · { $commit }
 settings-lichess-server-2 = Lichess server { $commit }
+settings-report-a-problem-2 = Report a problem…
 
 ## Voice
 

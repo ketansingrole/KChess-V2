@@ -426,14 +426,11 @@ impl GameDbApi for Core {
                 self.gamedb
                     .player_install(request, |mut sink| async move {
                         let cancel = sink.cancel();
-                        let mut on_game = |game: &serde_json::Value| {
+                        let mut on_game = |game: &kchess_domain::chesscom::ArchivedGame| {
                             if !player::chesscom_keeps(&wanted, game) {
                                 return Ok(());
                             }
-                            match game.get("pgn").and_then(serde_json::Value::as_str) {
-                                Some(pgn) => sink.game(pgn),
-                                None => Ok(()),
-                            }
+                            sink.game(&game.pgn)
                         };
                         self.chesscom
                             .player_games(&username, from.as_deref(), &cancel, &mut on_game)

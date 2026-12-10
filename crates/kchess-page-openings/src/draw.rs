@@ -83,6 +83,7 @@ impl OpeningsPage {
                     Button::new(SharedString::from(format!("toggle-{name}")))
                         .ghost()
                         .small()
+                        .size(kchess_ui::widgets::ICON_TARGET)
                         .icon(if open {
                             icon("chevron-down")
                         } else {
@@ -350,8 +351,7 @@ impl OpeningsPage {
     ) -> Div {
         let group = crate::prefs::get(cx)
             .openings_group
-            .clone()
-            .unwrap_or_else(|| "e4".into());
+            .unwrap_or(OpeningsGroup::E4);
         let families: Vec<AnyElement> = catalog
             .tree
             .iter()
@@ -377,13 +377,10 @@ impl OpeningsPage {
                         .collect(),
                     GROUPS
                         .iter()
-                        .position(|(key, _, _)| *key == group)
+                        .position(|(shown, _, _)| *shown == group)
                         .unwrap_or(0),
                     |index, window, cx| {
-                        crate::prefs::set(
-                            cx,
-                            ViewPreference::OpeningsGroup(Some(GROUPS[index].0.into())),
-                        );
+                        crate::prefs::set(cx, ViewPreference::OpeningsGroup(Some(GROUPS[index].0)));
                         window.refresh();
                     },
                     palette,
@@ -405,7 +402,7 @@ impl OpeningsPage {
             || text::openings::STARTING_POSITION.to_string(),
             |(name, _)| name.clone(),
         );
-        let board_size = self.layout.board_size(window);
+        let board_size = self.layout.board_size(window, cx);
         let board_column = v_flex()
             .w(board_size)
             .flex_none()
@@ -429,8 +426,7 @@ impl OpeningsPage {
                             .id("opening-title")
                             .test_support()
                             .aria_label(title.clone())
-                            .text_size(font::LARGE)
-                            .font_weight(FontWeight::MEDIUM)
+                            .text_label()
                             .text_color(palette.highlighted)
                             .child(title),
                     )
@@ -539,13 +535,11 @@ impl OpeningsPage {
                 .when(more, |section| {
                     section.child(
                         h_flex().child(
-                            Button::new("description-more")
-                                .link()
-                                .small()
+                            widgets::text_button("description-more")
                                 .label(if self.full_description {
-                                    text::openings::LESS
+                                    text::openings::SHOW_LESS
                                 } else {
-                                    text::openings::MORE
+                                    text::openings::SHOW_MORE
                                 })
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.full_description = !this.full_description;
@@ -634,8 +628,9 @@ fn detail_head(cx: &Context<OpeningsPage>) -> Div {
             Button::new("openings-flip")
                 .ghost()
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("arrow-up-down"))
-                .tooltip(kchess_ui_board::flip_label(cx))
+                .tooltip_with_action(text::FLIP_BOARD, &kchess_ui_board::FlipBoard, None)
                 .accessibility_label(text::FLIP_BOARD)
                 .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
         )

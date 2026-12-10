@@ -17,6 +17,7 @@ use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_nav::page::Page;
 use shakmaty::Color;
 
@@ -320,8 +321,7 @@ pub(super) fn panel_head(help: Popover, palette: &Palette, cx: &mut Context<Repe
         .gap(space::S)
         .child(
             div()
-                .text_size(font::LARGE)
-                .font_weight(FontWeight::MEDIUM)
+                .text_label()
                 .text_color(palette.highlighted)
                 .child(text::practice::REPERTOIRE),
         )
@@ -363,6 +363,7 @@ pub(super) fn help_popover(drills_opening: bool) -> Popover {
             Button::new("repertoire-help-button")
                 .ghost()
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("circle-help"))
                 .accessibility_label(text::practice::HOW_REPLIES_ARE_CHOSEN),
         )
@@ -398,9 +399,11 @@ pub(super) fn color_pills(
             move |index, _, cx| {
                 crate::prefs::set(
                     cx,
-                    ViewPreference::RepertoireColor(Some(
-                        if index == 1 { "black" } else { "white" }.to_string(),
-                    )),
+                    ViewPreference::RepertoireColor(Some(if index == 1 {
+                        Color::Black.into()
+                    } else {
+                        Color::White.into()
+                    })),
                 );
                 page.update(cx, |page, cx| page.rebuild(cx)).ok();
             }

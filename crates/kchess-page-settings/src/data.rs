@@ -299,21 +299,8 @@ impl SettingsPage {
         self.exports.exporting = true;
         self.exports.diagnostics_note = None;
         let version = crate::host::version(cx);
-        let composing = cx.background_spawn(async move {
-            let report = Diagnostics {
-                generated_at: crate::dates::rfc3339_millis(jiff::Timestamp::now()),
-                session_id: crate::log::session_id(),
-                version,
-                client: "gpui",
-                platform: std::env::consts::OS,
-                arch: std::env::consts::ARCH,
-                versions: DiagnosticsVersions { app: "gpui" },
-                logs: crate::log::read(),
-            };
-            serde_json::to_string_pretty(&report).unwrap_or_default()
-        });
-        let name = format!("kchess-diagnostics-{}.json", crate::dates::today_iso());
-        let chosen = crate::export::choose_new_path(&name, cx);
+        let composing = cx.background_spawn(async move { crate::log::diagnostics(&version, None) });
+        let chosen = crate::export::choose_new_path(&crate::log::diagnostics_file_name(), cx);
         let executor = cx.background_executor().clone();
         cx.spawn(async move |this, cx| {
             let saved = match chosen.await {
@@ -587,23 +574,4 @@ pub(crate) struct Exports {
     pub(crate) backup_note: Option<SharedString>,
     backup_task: Option<Task<()>>,
     exporting: bool,
-}
-
-/// The diagnostics file: this build's facts and the redacted logs.
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Diagnostics {
-    generated_at: String,
-    session_id: &'static str,
-    version: String,
-    client: &'static str,
-    platform: &'static str,
-    arch: &'static str,
-    versions: DiagnosticsVersions,
-    logs: Vec<String>,
-}
-
-#[derive(serde::Serialize)]
-struct DiagnosticsVersions {
-    app: &'static str,
 }

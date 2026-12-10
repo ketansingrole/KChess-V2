@@ -94,9 +94,12 @@ pub fn choose_new_path(
     let extension = std::path::Path::new(name)
         .extension()
         .map(|extension| extension.to_os_string());
+    let files = cx.background_executor().clone();
     async move {
         match chosen.await {
-            Ok(Ok(Some(path))) => Some(Ok(with_extension(path, extension.as_deref()))),
+            Ok(Ok(Some(path))) => Some(Ok(files
+                .spawn(async move { with_extension(path, extension.as_deref()) })
+                .await)),
             Ok(Ok(None)) | Err(_) => None,
             Ok(Err(cause)) => Some(Err(cause.to_string())),
         }

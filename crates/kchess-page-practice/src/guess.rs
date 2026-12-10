@@ -227,11 +227,9 @@ impl GuessMoves {
                 }
             }),
         ];
-        let side = if crate::prefs::get(cx).guess_side.as_deref() == Some("black") {
-            Color::Black
-        } else {
-            Color::White
-        };
+        let side = crate::prefs::get(cx)
+            .guess_side
+            .map_or(Color::White, Color::from);
         let status = cx
             .global::<AppCore>()
             .request(calls::EngineStatus { variant: None });
@@ -255,7 +253,7 @@ impl GuessMoves {
             engine_ready: None,
             error: None,
             board,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>, cx),
             move_box,
             voice: VoiceMoves::new(crate::voice::VoiceSource::Guess, cx),
             pgn,
@@ -290,14 +288,7 @@ impl GuessMoves {
         self.side = side;
         crate::prefs::set(
             cx,
-            crate::prefs::ViewPreference::GuessSide(Some(
-                if side == Color::White {
-                    "white"
-                } else {
-                    "black"
-                }
-                .to_string(),
-            )),
+            crate::prefs::ViewPreference::GuessSide(Some(side.into())),
         );
     }
 
@@ -1132,9 +1123,9 @@ impl GuessMoves {
             return div().into_any_element();
         };
         // The column holds the board and the move box's row.
-        let (board_size, panel_height) = self
-            .layout
-            .board_and_panel(widgets::STACK_GAP + widgets::PLAYER_LINE, window);
+        let (board_size, panel_height) =
+            self.layout
+                .board_and_panel(widgets::STACK_GAP + widgets::PLAYER_LINE, window, cx);
         let your_turn = self.your_turn();
         let finished = self.finished();
         let judged: Vec<Judged> = self.guesses.iter().map(|guess| guess.judged).collect();

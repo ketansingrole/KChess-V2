@@ -1,6 +1,7 @@
 //! `Import a study`: its dialog, and the chapters and name read from the PGN pasted in it.
 
 use super::*;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -85,7 +86,7 @@ impl StudiesPage {
         crate::widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
                 .title(text::studies::IMPORT_A_STUDY)
-                .w(px(512.))
+                .w(DialogSize::Medium)
                 .child(import.clone())
         });
     }

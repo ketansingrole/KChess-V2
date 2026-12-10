@@ -293,8 +293,13 @@ impl EditorPage {
                         Button::new("copy-fen")
                             .outline()
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("copy"))
-                            .tooltip(text::editor::COPY_FEN)
+                            .tooltip_with_action(
+                                text::editor::COPY_FEN,
+                                &gpui_kit::component::input::Copy,
+                                None,
+                            )
                             .accessibility_label(text::editor::COPY_FEN)
                             .on_click(cx.listener(|this, _, window, cx| this.copy_fen(window, cx))),
                     ),
@@ -400,7 +405,7 @@ impl Render for EditorPage {
         let problem = self.problem();
         let board_size = self
             .layout
-            .board_size_in(px(0.), SPARE_ROWS + VOICE_BAR, window);
+            .board_size_in(px(0.), SPARE_ROWS + VOICE_BAR, window, cx);
         let board_column = self.render_board_column(board_size, &set, &palette, cx);
         let settings = v_flex()
             .id("editor-settings")

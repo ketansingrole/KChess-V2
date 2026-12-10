@@ -10,6 +10,7 @@ use kchess_contracts::calls;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 use kchess_ui_app::log::ResultExt as _;
 
@@ -323,6 +324,7 @@ pub fn row(cx: &App) -> widgets::DownloadRow {
                 Button::new("db-delete")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("trash-2"))
                     .accessibility_label(text::data::DELETE_THE_PUZZLES)
                     .on_click(act(|db, window, cx| db.ask_delete(window, cx))),
@@ -441,8 +443,7 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
                 .bg(palette.bg)
                 .child(
                     div()
-                        .text_size(font::LARGE)
-                        .font_weight(FontWeight::MEDIUM)
+                        .text_label()
                         .text_color(palette.highlighted)
                         .child(text::data::PUZZLE_DATABASE),
                 )

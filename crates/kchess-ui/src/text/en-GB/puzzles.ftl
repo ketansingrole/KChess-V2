@@ -19,7 +19,6 @@ puzzles-missed = Missed
 puzzles-revealed = Revealed
 puzzles-from-the-puzzle-database-on-this = From the puzzle database on this computer
 puzzles-counted-in-your-lichess-puzzle-rating = Counted in your Lichess puzzle rating
-puzzles-retry = Retry
 puzzles-tried-again-not-counted = Tried again: not counted
 puzzles-recorded-by-lichess-only-the-result = Recorded by Lichess: only the result is known
 puzzles-lichess-puzzle-unrated = Lichess puzzle, unrated
@@ -48,6 +47,7 @@ puzzles-lichess-needs-your-permission-to-show = Lichess needs your permission to
 puzzles-reconnect = Reconnect
 puzzles-open-on-the-analysis-board = Open on the analysis board
 puzzles-not-solved = Not solved
+puzzles-retried = Retried
 
 ## Page
 

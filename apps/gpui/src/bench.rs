@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 
 use crate::game::session::SessionSaver;
 use crate::pages::Page;
+use crate::pages::PageExt as _;
 use crate::pages::analysis::AnalysisPage;
 use crate::pages::local::LocalPage;
 use crate::shell;

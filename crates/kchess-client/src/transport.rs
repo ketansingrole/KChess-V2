@@ -137,11 +137,11 @@ mod imp {
     /// The Win32 security calls the pipe needs, behind safe functions.
     #[allow(unsafe_code)]
     mod security {
-        use std::os::windows::io::AsRawHandle;
+        use std::os::windows::io::{AsRawHandle, FromRawHandle as _, OwnedHandle};
         use std::ptr::null_mut;
 
         use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
-        use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, LocalFree};
+        use windows_sys::Win32::Foundation::{HANDLE, HLOCAL, LocalFree};
         use windows_sys::Win32::Security::Authorization::{
             ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW,
             GetSecurityInfo, SDDL_REVISION_1, SE_KERNEL_OBJECT,
@@ -152,6 +152,23 @@ mod imp {
         };
         use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
+        struct Local(HLOCAL);
+
+        impl Local {
+            fn get(&self) -> HLOCAL {
+                self.0
+            }
+        }
+
+        impl Drop for Local {
+            fn drop(&mut self) {
+                if !self.0.is_null() {
+                    // SAFETY: allocated by the system for this `Local` alone, freed once.
+                    unsafe { LocalFree(self.0) };
+                }
+            }
+        }
+
         /// This process's user, as its token reports it.
         struct User {
             /// A `TOKEN_USER` and the SID it points into, aligned for it.
@@ -160,28 +177,36 @@ mod imp {
 
         impl User {
             fn current() -> std::io::Result<User> {
-                let mut token: HANDLE = null_mut();
-                // SAFETY: `GetCurrentProcess` returns a pseudo-handle needing no close; `token`
-                // receives a handle closed below.
-                if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) } == 0 {
+                let mut opened: HANDLE = null_mut();
+                // SAFETY: `GetCurrentProcess` returns a pseudo-handle needing no close; `opened`
+                // receives a handle `token` owns.
+                if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut opened) } == 0 {
                     return Err(std::io::Error::last_os_error());
                 }
+                // SAFETY: `opened` is the open handle just returned, owned by nothing else.
+                let token = unsafe { OwnedHandle::from_raw_handle(opened) };
                 let mut length = 0u32;
                 // SAFETY: a null buffer of length 0 asks only for the size needed.
-                unsafe { GetTokenInformation(token, TokenUser, null_mut(), 0, &mut length) };
+                unsafe {
+                    GetTokenInformation(
+                        token.as_raw_handle(),
+                        TokenUser,
+                        null_mut(),
+                        0,
+                        &mut length,
+                    )
+                };
                 let mut buffer = vec![0u64; (length as usize).div_ceil(8).max(1)];
                 // SAFETY: `buffer` holds at least `length` bytes, aligned for `TOKEN_USER`.
                 let read = unsafe {
                     GetTokenInformation(
-                        token,
+                        token.as_raw_handle(),
                         TokenUser,
                         buffer.as_mut_ptr().cast(),
                         length,
                         &mut length,
                     )
                 };
-                // SAFETY: `token` is the handle opened above, closed once.
-                unsafe { CloseHandle(token) };
                 if read == 0 {
                     return Err(std::io::Error::last_os_error());
                 }
@@ -196,28 +221,27 @@ mod imp {
             /// The SID as text (`S-1-5-21-…`), for a security descriptor.
             fn sid_text(&self) -> std::io::Result<String> {
                 let mut text: *mut u16 = null_mut();
-                // SAFETY: the SID is valid while `self` lives; `text` receives a string freed
-                // with `LocalFree` below.
+                // SAFETY: the SID is valid while `self` lives; `text` receives a string `_owned`
+                // frees.
                 if unsafe { ConvertSidToStringSidW(self.sid(), &mut text) } == 0 {
                     return Err(std::io::Error::last_os_error());
                 }
+                let _owned = Local(text.cast());
                 let mut length = 0;
                 // SAFETY: `text` is NUL-terminated.
                 while unsafe { *text.add(length) } != 0 {
                     length += 1;
                 }
                 // SAFETY: `length` units precede the NUL.
-                let sid =
-                    String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(text, length) });
-                // SAFETY: allocated by `ConvertSidToStringSidW`, freed once.
-                unsafe { LocalFree(text.cast()) };
-                Ok(sid)
+                Ok(String::from_utf16_lossy(unsafe {
+                    std::slice::from_raw_parts(text, length)
+                }))
             }
         }
 
         /// A security descriptor owned by this user that grants this user alone full access.
         pub(crate) struct OwnerOnly {
-            descriptor: PSECURITY_DESCRIPTOR,
+            descriptor: Local,
         }
 
         // SAFETY: the descriptor is immutable once made and only read by `create`.
@@ -234,7 +258,7 @@ mod imp {
                     .chain([0])
                     .collect();
                 let mut descriptor: PSECURITY_DESCRIPTOR = null_mut();
-                // SAFETY: `sddl` is NUL-terminated; `descriptor` receives memory freed in `drop`.
+                // SAFETY: `sddl` is NUL-terminated; `descriptor` receives memory `OwnerOnly` frees.
                 let made = unsafe {
                     ConvertStringSecurityDescriptorToSecurityDescriptorW(
                         sddl.as_ptr(),
@@ -246,7 +270,9 @@ mod imp {
                 if made == 0 {
                     return Err(std::io::Error::last_os_error());
                 }
-                Ok(OwnerOnly { descriptor })
+                Ok(OwnerOnly {
+                    descriptor: Local(descriptor),
+                })
             }
 
             /// A pipe instance of `options` at `name` with this descriptor.
@@ -257,7 +283,7 @@ mod imp {
             ) -> std::io::Result<NamedPipeServer> {
                 let mut attributes = SECURITY_ATTRIBUTES {
                     nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
-                    lpSecurityDescriptor: self.descriptor,
+                    lpSecurityDescriptor: self.descriptor.get(),
                     bInheritHandle: 0,
                 };
                 // SAFETY: `attributes` and the descriptor it points to outlive the call, which
@@ -268,21 +294,13 @@ mod imp {
             }
         }
 
-        impl Drop for OwnerOnly {
-            fn drop(&mut self) {
-                // SAFETY: allocated by `ConvertStringSecurityDescriptorToSecurityDescriptorW`,
-                // freed once.
-                unsafe { LocalFree(self.descriptor) };
-            }
-        }
-
         /// Whether `pipe` is owned by this process's user.
         pub(crate) fn owned_by_this_user(pipe: &impl AsRawHandle) -> std::io::Result<bool> {
             let user = User::current()?;
             let (mut owner, mut descriptor): (PSID, PSECURITY_DESCRIPTOR) =
                 (null_mut(), null_mut());
             // SAFETY: the handle is open for the call (a client handle has READ_CONTROL);
-            // `owner` points into `descriptor`, freed below.
+            // `owner` points into `descriptor`, which `_owned` frees.
             let status = unsafe {
                 GetSecurityInfo(
                     pipe.as_raw_handle(),
@@ -295,15 +313,13 @@ mod imp {
                     &mut descriptor,
                 )
             };
+            let _owned = Local(descriptor);
             if status != 0 {
                 return Err(std::io::Error::from_raw_os_error(status as i32));
             }
-            // SAFETY: both SIDs are valid: `owner` while `descriptor` lives, the user's while
-            // `user` does.
-            let same = unsafe { EqualSid(owner, user.sid()) } != 0;
-            // SAFETY: allocated by `GetSecurityInfo`, freed once.
-            unsafe { LocalFree(descriptor) };
-            Ok(same)
+            // SAFETY: both SIDs are valid: `owner` while `_owned` lives, the user's while `user`
+            // does.
+            Ok(unsafe { EqualSid(owner, user.sid()) } != 0)
         }
     }
 }

@@ -29,7 +29,6 @@ teams-no-teams-found = No teams found
 
 ## Team
 
-teams-join-2 = Join { $name }
 teams-request-sent-to = Request sent to { $name }
 teams-you-joined = You joined { $name }
 teams-leave = Leave { $name }?
@@ -53,6 +52,7 @@ teams-members = Members
 teams-no-members-to-show = No members to show
 teams-joined = Joined { $at }
 teams-remove-3 = Remove @{ $name }
+teams-join-3 = Join { $name }
 
 ## Counts
 

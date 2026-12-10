@@ -95,4 +95,5 @@ messages! {
     fn vs_2(white: impl Argument, black: impl Argument) = "history-vs-2";
     fn actions_for_the_game_from(started_at: impl Argument) = "history-actions-for-the-game-from";
     fn moves_count(count: Count) = "history-moves-count";
+    fn accuracy_2(accuracy: impl Argument) = "history-accuracy-2";
 }

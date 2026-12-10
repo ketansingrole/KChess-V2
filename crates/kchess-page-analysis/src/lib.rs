@@ -15,6 +15,7 @@
 )]
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
+use kchess_contracts::types::AnalysisTool as Tool;
 use kchess_hack as _;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -205,29 +206,8 @@ const EVAL_GAP: Pixels = px(8.);
 /// The row above the board that holds what the far side has won.
 const MATERIAL_ROW: Pixels = px(18.);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Tool {
-    Moves,
-    Review,
-    Explorer,
-}
-
-impl Tool {
-    fn key(self) -> &'static str {
-        match self {
-            Tool::Moves => "moves",
-            Tool::Review => "review",
-            Tool::Explorer => "explorer",
-        }
-    }
-
-    fn of(key: &str) -> Tool {
-        match key {
-            "review" => Tool::Review,
-            "explorer" => Tool::Explorer,
-            _ => Tool::Moves,
-        }
-    }
+fn shown_tool(cx: &App) -> Tool {
+    crate::prefs::get(cx).analysis_tool.unwrap_or(Tool::Moves)
 }
 
 /// The choice of how many engine lines to show.
@@ -281,7 +261,7 @@ pub struct AnalysisPage {
     study_pgn: String,
     /// Why the study could not be saved (or a recovered session that differs from it).
     study_error: Option<String>,
-    study_save: Option<Task<()>>,
+    study_save: kchess_ui_app::timer::Debounce,
     /// The chapter write not yet answered, and its number: the text counts as saved meanwhile,
     /// so a flush waits for it rather than for nothing.
     study_writing: Option<(u64, StudySave)>,
@@ -415,6 +395,19 @@ impl Resumes for AnalysisPage {
 }
 
 impl AnalysisPage {
+    fn observe_prefs(cx: &mut Context<Self>) {
+        crate::prefs::observe(cx, |prefs| {
+            (
+                prefs.analysis_engine,
+                prefs.analysis_lines,
+                prefs.analysis_infinite,
+                prefs.analysis_arrows,
+                prefs.analysis_tool,
+                prefs.analysis_lichess_engine.clone(),
+            )
+        });
+    }
+
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> AnalysisPage {
         let (root, path, orientation) = (TreeNode::new(None), String::new(), Color::White);
         let page = cx.weak_entity();
@@ -448,6 +441,7 @@ impl AnalysisPage {
             window,
             cx,
         );
+        Self::observe_prefs(cx);
         let edits = edits::Edits::new(&root, &path);
         let mut page = AnalysisPage {
             root,
@@ -460,7 +454,7 @@ impl AnalysisPage {
             chapter: String::new(),
             study_pgn: String::new(),
             study_error: None,
-            study_save: None,
+            study_save: Default::default(),
             study_writing: None,
             study_writes: 0,
             navigation: 0,
@@ -483,7 +477,7 @@ impl AnalysisPage {
             panel: Part::panel(|this, window, cx| this.render_panel(window, cx), cx),
             exporter: cx.new(|_| Exporter::default()),
             board,
-            layout: PlayLayout::default(),
+            layout: PlayLayout::new(cx),
             move_box,
             lines_choice,
             import,

@@ -11,6 +11,7 @@ use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{TournamentId, Username};
 use kchess_contracts::types::{NewArena, TournamentDetail, TournamentStatus};
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -113,7 +114,7 @@ impl CreateArena {
         kchess_ui_board::widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
                 .title(text::tournaments::EDIT_ARENA)
-                .w(px(560.))
+                .w(DialogSize::Medium)
                 .child(view.clone())
         });
     }
@@ -128,7 +129,7 @@ impl CreateArena {
         kchess_ui_board::widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
                 .title(text::tournaments::CREATE_AN_ARENA)
-                .w(px(560.))
+                .w(DialogSize::Medium)
                 .child(view.clone())
         });
     }

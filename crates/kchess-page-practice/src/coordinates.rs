@@ -5,9 +5,11 @@
 
 use crate::loading::Epoch;
 use crate::prefs::{ViewPreference, ViewPreferences};
+use kchess_domain::color::ColorChoice;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -196,7 +198,7 @@ pub struct Coordinates {
     mode: Mode,
     run: DrillRun,
     tally: Tally,
-    side: &'static str,
+    side: ColorChoice,
     orientation: Color,
     target: String,
     upcoming: String,
@@ -223,6 +225,17 @@ pub struct Coordinates {
 
 impl Coordinates {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Coordinates {
+        crate::prefs::observe(cx, |prefs| {
+            (
+                prefs.coordinates_length,
+                prefs.coordinates_show,
+                prefs.coordinates_on_squares,
+                prefs.coordinates_pieces,
+                prefs.coordinates_limited,
+                prefs.coordinates_files.clone(),
+                prefs.coordinates_ranks.clone(),
+            )
+        });
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let voice = crate::voice::handle(cx);
         let (square_box, typed) = SquareBox::new(Self::typed, window, cx);
@@ -249,7 +262,7 @@ impl Coordinates {
             mode: Mode::Find,
             run: DrillRun::loaded(RunKind::Coordinates, cx),
             tally: Tally::default(),
-            side: "white",
+            side: ColorChoice::White,
             orientation: Color::White,
             target: "e4".into(),
             upcoming: "d5".into(),
@@ -257,7 +270,7 @@ impl Coordinates {
             flash: None,
             run_limited: false,
             board,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>, cx),
             flash_timer: None,
             square_box,
             voice: Control::new(false, cx),
@@ -356,13 +369,9 @@ impl Coordinates {
         }
         let correct = square == self.target;
         self.flash = Some((square.to_string(), correct));
-        self.flash_timer = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(FLASH).await;
-            this.update(cx, |this, cx| {
-                this.flash = None;
-                this.redraw(cx);
-            })
-            .ok();
+        self.flash_timer = Some(kchess_ui_app::timer::after(FLASH, cx, |this, cx| {
+            this.flash = None;
+            this.redraw(cx);
         }));
         self.tally.record(correct);
         if correct {
@@ -487,9 +496,9 @@ impl Coordinates {
             self.orientation
         } else {
             match self.side {
-                "black" => Color::Black,
-                "white" => Color::White,
-                _ => self.orientation,
+                ColorChoice::Black => Color::Black,
+                ColorChoice::White => Color::White,
+                ColorChoice::Random => self.orientation,
             }
         };
         let position = kchess_domain::rules::setup_start(
@@ -630,7 +639,9 @@ impl Render for Coordinates {
         let palette = *cx.global::<Palette>();
         let running = self.run.running();
         // No player lines take height: only the row under the board.
-        let (board_size, panel_height) = self.layout.board_and_panel(under_board::height(), window);
+        let (board_size, panel_height) =
+            self.layout
+                .board_and_panel(under_board::height(), window, cx);
         // As on Lichess: the square to find over the board, so no row above it takes height.
         let prompt = (running && self.mode == Mode::Find).then(|| self.render_prompt(board_size));
         let page = cx.entity().downgrade();
@@ -672,8 +683,7 @@ impl Render for Coordinates {
                             .justify_between()
                             .child(
                                 div()
-                                    .text_size(font::LARGE)
-                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_label()
                                     .text_color(palette.highlighted)
                                     .child(text::practice::MODE),
                             )
@@ -821,7 +831,7 @@ impl Coordinates {
         running: bool,
         palette: &Palette,
     ) -> impl IntoElement {
-        let sides = ["white", "black", "random"];
+        let sides = [ColorChoice::White, ColorChoice::Black, ColorChoice::Random];
         widgets::pills(
             "coordinates-side",
             [text::SIDE_WHITE, text::SIDE_BLACK, text::practice::RANDOM]

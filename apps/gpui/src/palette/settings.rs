@@ -4,6 +4,7 @@ use gpui_kit::*;
 
 use super::command::{Command, Kind};
 use crate::assets::icon;
+use crate::pages::settings::SectionExt as _;
 use crate::pages::settings::{Quick, Section, Toggle};
 use crate::settings::SettingsHandle;
 use kchess_ui::text;
@@ -84,7 +85,7 @@ pub(super) fn settings_commands(cx: &App) -> Vec<Command> {
             .keywords("upgrade new version release"),
         );
     }
-    for section in Section::ALL {
+    for &section in Section::ALL {
         list.push(
             Command::new(
                 format!("settings:{section:?}"),

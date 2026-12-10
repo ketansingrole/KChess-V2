@@ -4,6 +4,8 @@ use kchess_contracts::CoreEvent;
 use kchess_contracts::types::OnlinePhase;
 use serde_json::Value;
 
+use std::sync::Arc;
+
 use crate::host::Level;
 use crate::lichess::client::Auth;
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
@@ -60,9 +62,6 @@ impl OnlineSession {
             st.presence.clear();
             st.epoch += 1;
             st.live = None;
-            if let Some((_, token)) = st.lobby.take() {
-                token.cancel();
-            }
             if let Some(controller) = st.controller.take() {
                 controller.token.cancel();
             }
@@ -98,7 +97,7 @@ impl OnlineSession {
             (phase_report, cancel_pending)
         };
         // The accounts the ended streams covered are watched until a new stream covers them.
-        self.sync_watchers();
+        self.sync_streams();
         if let Some((session, account, game, phase, message)) = phase_report {
             self.emit_state(session, &account, &game, Lane::Game, phase, message);
         } else {
@@ -278,6 +277,78 @@ impl OnlineSession {
                 }
                 Err(cause)
             }
+        }
+    }
+
+    pub async fn resume_until_answered(&self) -> CoreResult<Option<Resumed>> {
+        let chain = self.stop_rechecking();
+        let outcome = self.resume().await;
+        if let Err(cause) = &outcome
+            && cause.is_transient()
+        {
+            self.recheck_later(chain);
+        }
+        outcome
+    }
+
+    pub(super) fn stop_rechecking(&self) -> u64 {
+        let mut st = self.st();
+        st.rechecks += 1;
+        if let Some(recheck) = st.recheck.take() {
+            recheck.abort();
+        }
+        st.rechecks
+    }
+
+    fn recheck_wanted(&self, chain: u64) -> bool {
+        let st = self.st();
+        st.rechecks == chain
+            && st.recovery_unverified
+            && st.live.is_none()
+            && st.controller.is_none()
+            && st.protected_game.is_empty()
+    }
+
+    fn recheck_later(&self, chain: u64) {
+        let connectivity = self.inner.host.connectivity();
+        if let Some(connectivity) = &connectivity {
+            connectivity.watch(Arc::clone(&self.inner.host));
+        }
+        let this = self.clone();
+        let task = crate::tasks::spawn(async move {
+            let back_online = || {
+                let returned = connectivity.as_ref().map(|network| network.back_online());
+                async move {
+                    match returned {
+                        Some(returned) => returned.await,
+                        None => std::future::pending().await,
+                    }
+                }
+            };
+            let answered = super::RECHECK
+                .run_after_a_failure_or_sooner(
+                    back_online,
+                    |cause: &CoreError| cause.is_transient(),
+                    || async {
+                        if this.recheck_wanted(chain) {
+                            this.resume().await
+                        } else {
+                            Err(CoreError::aborted("Recovery cancelled."))
+                        }
+                    },
+                )
+                .await;
+            if let Ok(found) = answered
+                && this.st().rechecks == chain
+            {
+                this.emit(CoreEvent::OnlineRechecked(found));
+            }
+        });
+        let mut st = self.st();
+        if st.rechecks == chain {
+            st.recheck = Some(task);
+        } else {
+            task.abort();
         }
     }
 
@@ -611,10 +682,8 @@ impl OnlineSession {
     /// inbox current by itself.
     fn has_event_stream(&self, account: &str) -> bool {
         let st = self.st();
-        let lobby = st.lobby.as_ref().is_some_and(|(running, token)| {
-            running.eq_ignore_ascii_case(account) && !token.is_cancelled()
-        });
-        lobby || (st.controller.is_some() && st.current_account.eq_ignore_ascii_case(account))
+        st.serves_lobby(account)
+            || (st.controller.is_some() && st.current_account.eq_ignore_ascii_case(account))
     }
 
     /// Bring `account`'s challenges in the inbox up to date from `GET /api/challenge`; a failure
@@ -638,22 +707,21 @@ impl OnlineSession {
                 this.inner.challenges.listing_ended(&account);
                 crate::tasks::lock(&this.inner.listing_challenges).remove(&account);
             });
-            let (mut failures, mut waited) = (0, std::time::Duration::ZERO);
-            while let Err(cause) = this.sync_challenges(&account, &auth).await {
-                if !super::worth_retrying(&cause)
-                    || waited >= super::RETRY_FOR
-                    || !this.has_event_stream(&account)
-                {
-                    break;
-                }
-                let wait = super::RETRY.after(failures);
-                tokio::time::sleep(wait).await;
-                (failures, waited) = (failures + 1, waited + wait);
-                // The listing asked again tells what Lichess holds from now: what the stream
-                // said before it is older (a challenge the stream replayed as open, then
-                // withdrawn with its answer lost, stayed in the inbox for good).
-                this.inner.challenges.listing_started(&account);
-            }
+            let mut listed_before = false;
+            let _ = super::RETRY
+                .run(
+                    |cause: &CoreError| cause.is_transient() && this.has_event_stream(&account),
+                    || {
+                        // A listing asked again tells what Lichess holds from now: what the
+                        // stream said before it is older (a challenge it replayed as open, then
+                        // withdrawn with its answer lost, stayed in the inbox for good).
+                        if std::mem::replace(&mut listed_before, true) {
+                            this.inner.challenges.listing_started(&account);
+                        }
+                        this.sync_challenges(&account, &auth)
+                    },
+                )
+                .await;
         });
     }
 

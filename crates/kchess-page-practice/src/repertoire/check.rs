@@ -3,6 +3,7 @@
 //! one few games played, and one that scored well below the move most played instead. A listed
 //! move opens on the analysis board.
 
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -170,7 +171,7 @@ pub(crate) fn open(steps: Vec<Step>, target: Target, window: &mut Window, cx: &m
     widgets::open_dialog(window, cx, move |dialog, _, _| {
         dialog
             .title(text::practice::CHECK_AGAINST_DATABASES.text())
-            .w(px(600.))
+            .w(DialogSize::Large)
             .child(view.clone())
     });
 }
@@ -336,6 +337,7 @@ pub(crate) fn add_button(id: (&'static str, usize), san: &str) -> Button {
     Button::new(id)
         .ghost()
         .small()
+        .size(kchess_ui::widgets::ICON_TARGET)
         .icon(icon("book-plus"))
         .tooltip(label.clone())
         .accessibility_label(label)

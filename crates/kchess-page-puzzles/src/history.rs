@@ -26,15 +26,23 @@ use super::{Theme, ViewPreference, theme_name};
 use crate::core::AppCore;
 use crate::theme::{Palette, radii};
 use crate::widgets::{self, Choice, Look, Pill};
+use kchess_contracts::types::PuzzleHistoryFilter;
 use kchess_ui::icon;
 use kchess_ui_nav::play_layout::Measured;
 
-const FILTERS: [(&str, kchess_ui::text::Message); 5] = [
-    ("all", text::puzzles::ALL),
-    ("practice", text::PAGE_PRACTICE),
-    ("offline", text::puzzles::DOWNLOADED),
-    ("rated", text::puzzles::RATED),
-    ("lichess", text::NAV_LICHESS),
+fn shown_mode(filter: PuzzleHistoryFilter) -> &'static str {
+    match filter {
+        PuzzleHistoryFilter::All => PuzzleHistoryFilter::Practice.as_str(),
+        filter => filter.as_str(),
+    }
+}
+
+const FILTERS: [(PuzzleHistoryFilter, kchess_ui::text::Message); 5] = [
+    (PuzzleHistoryFilter::All, text::puzzles::ALL),
+    (PuzzleHistoryFilter::Practice, text::PAGE_PRACTICE),
+    (PuzzleHistoryFilter::Offline, text::puzzles::DOWNLOADED),
+    (PuzzleHistoryFilter::Rated, text::puzzles::RATED),
+    (PuzzleHistoryFilter::Lichess, text::NAV_LICHESS),
 ];
 /// The width every column of a row takes, with room for its themes.
 const COLUMNS_WIDTH: f32 = 96. + 120. + 130. + 56. + 110. + 120. + 6. * 12. + 24. + 160.;
@@ -96,7 +104,7 @@ fn mode_look(mode: &str) -> (&'static str, Icon, &'static str) {
             text::puzzles::COUNTED_IN_YOUR_LICHESS_PUZZLE_RATING.as_str(),
         ),
         "retry" => (
-            text::puzzles::RETRY.as_str(),
+            text::puzzles::RETRIED.as_str(),
             icon("rotate-ccw"),
             text::puzzles::TRIED_AGAIN_NOT_COUNTED.as_str(),
         ),
@@ -213,15 +221,17 @@ impl PuzzleHistory {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> PuzzleHistory {
+        crate::prefs::observe(cx, |prefs| {
+            (prefs.puzzle_history_filter, prefs.puzzle_history_unsolved)
+        });
         let chosen = crate::prefs::get(cx)
             .puzzle_history_filter
-            .clone()
-            .unwrap_or_else(|| "all".into());
+            .unwrap_or(PuzzleHistoryFilter::All);
         let filter = cx.new(|cx| {
             SelectState::new(
                 FILTERS
                     .iter()
-                    .map(|(value, label)| Choice::new(*value, *label))
+                    .map(|(value, label)| Choice::new(value.as_str(), *label))
                     .collect(),
                 None,
                 window,
@@ -229,7 +239,7 @@ impl PuzzleHistory {
             )
         });
         filter.update(cx, |state, cx| {
-            state.set_selected_value(&SharedString::from(chosen), window, cx)
+            state.set_selected_value(&SharedString::from(chosen.as_str()), window, cx)
         });
         let subscriptions =
             vec![
@@ -237,7 +247,9 @@ impl PuzzleHistory {
                     if let SelectEvent::Confirm(Some(value)) = event {
                         crate::prefs::set(
                             cx,
-                            ViewPreference::PuzzleHistoryFilter(Some(value.to_string())),
+                            ViewPreference::PuzzleHistoryFilter(PuzzleHistoryFilter::from_key(
+                                value,
+                            )),
                         );
                         cx.notify();
                     }
@@ -401,8 +413,7 @@ impl Render for PuzzleHistory {
         }
         let filter = crate::prefs::get(cx)
             .puzzle_history_filter
-            .clone()
-            .unwrap_or_else(|| "all".into());
+            .unwrap_or(PuzzleHistoryFilter::All);
         let all_rows = rows_of(&self.progress.recent, &self.activity);
         let any = !all_rows.is_empty();
         let unsolved_only = crate::prefs::get(cx)
@@ -410,7 +421,7 @@ impl Render for PuzzleHistory {
             .unwrap_or(false);
         let rows: Vec<Row> = all_rows
             .into_iter()
-            .filter(|row| filter == "all" || row.played_in == filter)
+            .filter(|row| filter == PuzzleHistoryFilter::All || row.played_in == filter.as_str())
             .collect();
         let unsolved = rows.iter().filter(|row| !row.solved).count();
         let shown_count = rows.len();
@@ -436,7 +447,7 @@ impl Render for PuzzleHistory {
                 .child(text::puzzles::EVERY_ONE_SOLVED)
                 .into_any_element()
         } else if any && rows.is_empty() {
-            let label = mode_look(if filter == "all" { "practice" } else { &filter }).0;
+            let label = mode_look(shown_mode(filter)).0;
             div()
                 .text_size(font::BODY)
                 .text_color(palette.text_muted)
@@ -704,6 +715,7 @@ fn row_actions(index: usize, row: &Row, cx: &Context<PuzzleHistory>) -> Div {
             Button::new(("puzzle-analyse", index))
                 .ghost()
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("microscope"))
                 .tooltip(text::PAGE_ANALYSIS)
                 .accessibility_label(text::puzzles::OPEN_ON_THE_ANALYSIS_BOARD)

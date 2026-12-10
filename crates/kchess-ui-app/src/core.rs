@@ -1,9 +1,3 @@
-//! The core as the GPUI app holds it (`kchess_client::CoreHandle`): the profile's shared core
-//! service (`docs/shared-core.md`), which every KChess window uses, or a core embedded in the app.
-//! Either runs on a Tokio runtime; the UI awaits its answers through channels, and its events
-//! reach views through `CoreEvents`, an entity they subscribe to. The app opens it and answers
-//! its host requests (`apps/gpui/src/core.rs`).
-
 use crate::log::ResultExt as _;
 use kchess_ui::text;
 use std::sync::Arc;
@@ -18,63 +12,43 @@ use kchess_contracts::{CoreError, HostReply};
 pub use kchess_client::ClientEvent;
 pub use kchess_contracts::CoreEvent;
 
-/// What views subscribe to for core events, and for `ClientEvent::Reconnected`.
 pub struct CoreEvents;
 
 impl EventEmitter<ClientEvent> for CoreEvents {}
 
-/// The core and the runtime it runs on.
 pub struct CoreBridge {
     runtime: tokio::runtime::Runtime,
     handle: CoreHandle,
-    /// The calls sent and not yet answered to the app (`waiting`).
-    waiting: Arc<AtomicUsize>,
-    /// The events the core sent and the app has not yet been given: only while tests delay them
-    /// (`deliver`).
-    delivering: Arc<AtomicUsize>,
-    /// The method whose answers are held back, and when they go (`hold`).
+    unanswered: Arc<AtomicUsize>,
+    undelivered: Arc<AtomicUsize>,
     #[cfg(any(test, feature = "test-support"))]
     held: Held,
-    /// The seeded delays of answers and events (`jitter.rs`), when `KCHESS_TEST_JITTER` asks.
     #[cfg(any(test, feature = "test-support"))]
     jitter: Option<Arc<crate::jitter::Jitter>>,
-    /// Ends the bridge's own work in tests (delays, held answers, delayed events) at `close`.
     #[cfg(any(test, feature = "test-support"))]
     closing: tokio_util::sync::CancellationToken,
-    /// Ends the waits for the core's answers at `close` once the core may never give them: it
-    /// did not close in time, or its answers did not arrive in time after it closed.
     #[cfg(any(test, feature = "test-support"))]
     abandoned: tokio_util::sync::CancellationToken,
-    /// How long `close` gives the core, and then the answers it sent (`CLOSE_DEADLINE`).
     #[cfg(any(test, feature = "test-support"))]
     close_deadline: std::time::Duration,
-    /// That work, which `close` waits for: a delay that outlived it woke a GPUI task after the
-    /// test's executor was gone, on a core thread, and aborted the test binary.
     #[cfg(any(test, feature = "test-support"))]
     tasks: tokio_util::task::TaskTracker,
-    /// Where the delayed events stand (`deliver`), which answers wait on.
     #[cfg(any(test, feature = "test-support"))]
     order: Arc<std::sync::OnceLock<Order<ClientEvent>>>,
-    /// The test's scripted core, which answers every call in place of a core
-    /// (`crate::scripted`).
     #[cfg(any(test, feature = "test-support"))]
     script: Option<crate::scripted::Script>,
 }
 
-/// The method whose answers are held back, and the signal that releases them.
 #[cfg(any(test, feature = "test-support"))]
 type Held = Arc<std::sync::Mutex<Option<(&'static str, tokio::sync::watch::Receiver<bool>)>>>;
 
-/// The held method, as a test that panicked while holding it left it.
 #[cfg(any(test, feature = "test-support"))]
-fn held(
+fn held_method(
     held: &Held,
 ) -> std::sync::MutexGuard<'_, Option<(&'static str, tokio::sync::watch::Receiver<bool>)>> {
     kchess_host::lock(held)
 }
 
-/// The answers `CoreBridge::hold` holds back: the core has answered, the app is not told until
-/// `release` (or the drop).
 #[cfg(any(test, feature = "test-support"))]
 pub struct HeldAnswers {
     held: Held,
@@ -83,20 +57,17 @@ pub struct HeldAnswers {
 
 #[cfg(any(test, feature = "test-support"))]
 impl HeldAnswers {
-    /// Calls sent from now on are answered as usual; the ones held stay held.
     #[cfg(any(test, feature = "test-support"))]
     pub fn stop_holding(&self) {
-        held(&self.held).take();
+        held_method(&self.held).take();
     }
 
-    /// The calls held so far: a test waits for one the app sends only after another answer.
     #[cfg(any(test, feature = "test-support"))]
     pub fn held(&self) -> usize {
-        let holding = usize::from(held(&self.held).is_some());
+        let holding = usize::from(held_method(&self.held).is_some());
         self.release.receiver_count() - holding
     }
 
-    /// The answers held reach the app.
     #[cfg(any(test, feature = "test-support"))]
     pub fn release(self) {}
 }
@@ -109,7 +80,6 @@ impl Drop for HeldAnswers {
     }
 }
 
-/// One call counted in `CoreBridge::waiting` until its answer is taken or the call is dropped.
 struct Waiting(Arc<AtomicUsize>);
 
 impl Waiting {
@@ -126,13 +96,12 @@ impl Drop for Waiting {
 }
 
 impl CoreBridge {
-    /// The core behind `handle`, running on `runtime`.
     pub fn new(runtime: tokio::runtime::Runtime, handle: CoreHandle) -> CoreBridge {
         CoreBridge {
             runtime,
             handle,
-            waiting: Arc::default(),
-            delivering: Arc::default(),
+            unanswered: Arc::default(),
+            undelivered: Arc::default(),
             #[cfg(any(test, feature = "test-support"))]
             held: Arc::default(),
             #[cfg(any(test, feature = "test-support"))]
@@ -152,8 +121,6 @@ impl CoreBridge {
         }
     }
 
-    /// A bridge to no core, whose calls `script` answers on the caller's executor
-    /// (`crate::scripted::start`). Its runtime starts no thread.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn scripted(script: crate::scripted::Script) -> CoreBridge {
         #[allow(clippy::expect_used, reason = "tests only: a runtime with no thread")]
@@ -168,10 +135,6 @@ impl CoreBridge {
         }
     }
 
-    /// The core's events as the app receives them: as they come, or in tests each after the
-    /// seeded delay `KCHESS_TEST_JITTER` asks for (`jitter.rs`), in their order, counted in
-    /// `waiting` until delivered (apart from the calls, so a call's count is never one off for
-    /// an event the core sent meanwhile).
     pub fn deliver(
         &self,
         events: tokio::sync::mpsc::UnboundedReceiver<ClientEvent>,
@@ -182,7 +145,7 @@ impl CoreBridge {
                 self.runtime.handle(),
                 events,
                 jitter,
-                &self.delivering,
+                &self.undelivered,
                 (&self.closing, &self.tasks),
             );
             self.order.set(order).ok();
@@ -191,20 +154,16 @@ impl CoreBridge {
         events
     }
 
-    /// For tests: the answers to `method`'s calls sent until `HeldAnswers::stop_holding` reach the
-    /// app only once released, after answers to later calls. The core answers each call on its
-    /// own threads, so an answer can come after a later call's on a loaded machine.
     #[cfg(any(test, feature = "test-support"))]
     pub fn hold(&self, method: &'static str) -> HeldAnswers {
         let (release, released) = tokio::sync::watch::channel(false);
-        *held(&self.held) = Some((method, released));
+        *held_method(&self.held) = Some((method, released));
         HeldAnswers {
             held: Arc::clone(&self.held),
             release,
         }
     }
 
-    /// This app's connection on the core: `origin` of its own writes in `profile:changed`.
     #[doc(hidden)]
     pub fn connection(&self) -> u64 {
         #[cfg(any(test, feature = "test-support"))]
@@ -214,26 +173,19 @@ impl CoreBridge {
         self.handle.connection()
     }
 
-    /// Tells the shared core whether this app's window is focused: the window focused last
-    /// raises system notifications.
     pub fn focus(&self, focused: bool) {
         self.handle.focus(focused);
     }
 
-    /// Tells the core this app has no window open (it runs in the background): what it started,
-    /// such as analysis, stops; its account's event stream stays open for challenges.
     pub fn suspend(&self) {
         self.handle.suspend();
     }
 
-    /// Runs `work` on the core's runtime; the future resolves on any executor.
     fn spawn<T: Send + 'static, W: Future<Output = Result<T, CoreError>> + Send + 'static>(
         &self,
         work: W,
     ) -> impl Future<Output = Result<T, CoreError>> + 'static + use<T, W> {
-        let waiting = Waiting::start(&self.waiting);
-        // A call after `close` in tests is answered here: its answer, woken on a core thread,
-        // could otherwise reach a test whose executor is gone.
+        let waiting = Waiting::start(&self.unanswered);
         #[cfg(any(test, feature = "test-support"))]
         let closed = self.closing.is_cancelled();
         #[cfg(not(any(test, feature = "test-support")))]
@@ -248,8 +200,6 @@ impl CoreBridge {
         }
     }
 
-    /// `work` run on the core's runtime, and its answer; `abort`: dropped unanswered, the answer
-    /// stops the work.
     #[cfg(not(any(test, feature = "test-support")))]
     fn run<T: Send + 'static, W: Future<Output = Result<T, CoreError>> + Send + 'static>(
         &self,
@@ -259,10 +209,6 @@ impl CoreBridge {
         run_on(self.runtime.handle(), work, abort)
     }
 
-    /// `run`, the answer late as `jittered` holds it back. It comes through a channel the delay
-    /// fills before it ends: `close` waits for the delays (a `TaskTracker`), and a task's own
-    /// output is stored only after its future is dropped, so an answer read from the task could
-    /// still be pending once `close` returned (`close_ends_and_waits_for_the_delays`, Linux CI).
     #[cfg(any(test, feature = "test-support"))]
     fn run<T: Send + 'static, W: Future<Output = Result<T, CoreError>> + Send + 'static>(
         &self,
@@ -279,10 +225,6 @@ impl CoreBridge {
         }
     }
 
-    /// For tests: `answer`, then the next delay `KCHESS_TEST_JITTER` asks for (`jitter.rs`), and
-    /// never before the events the core sent ahead of it: a check's own report, sent before its
-    /// answer, never comes after it. It is handed over on `handed`; `close` ends and waits for it,
-    /// and hands over `stopped` in place of an answer the core may never give.
     #[cfg(any(test, feature = "test-support"))]
     fn jittered<T: Send + 'static, F: Future<Output = Result<T, CoreError>> + Send + 'static>(
         &self,
@@ -304,13 +246,10 @@ impl CoreBridge {
             if let (Some(order), Some(sent)) = (order.get(), sent) {
                 closing.run_until_cancelled(order.delivered(sent)).await;
             }
-            // Nobody may be waiting for it any more: a dropped call.
             handed.send(answer).ok();
         })
     }
 
-    /// `request` for a lookup a newer one replaces: dropped before its answer, it cancels the
-    /// call in the core rather than leaving it to run for nobody.
     pub(crate) fn lookup<C: CoreCall + Send + 'static>(
         &self,
         call: C,
@@ -322,7 +261,7 @@ impl CoreBridge {
         if let Some(script) = &self.script {
             return futures::future::Either::Left(self.scripted_answer(script, call));
         }
-        let waiting = Waiting::start(&self.waiting);
+        let waiting = Waiting::start(&self.unanswered);
         let answer = self.handle.request(call);
         #[cfg(any(test, feature = "test-support"))]
         let answer = self.held_back(C::METHOD, answer);
@@ -336,21 +275,15 @@ impl CoreBridge {
         answer
     }
 
-    /// The calls this app has sent the core and not yet had answered, and the core's events it
-    /// has not yet been given (only while tests delay them): none while it waits on nothing. The
-    /// end-to-end tests let real time pass for the core's threads only while some are
-    /// (`Harness::settle`).
     #[doc(hidden)]
     pub fn waiting(&self) -> usize {
-        self.calls() + self.delivering.load(Ordering::SeqCst)
+        self.unanswered_calls() + self.undelivered.load(Ordering::SeqCst)
     }
 
-    /// The calls alone of `waiting`.
-    fn calls(&self) -> usize {
-        self.waiting.load(Ordering::SeqCst)
+    fn unanswered_calls(&self) -> usize {
+        self.unanswered.load(Ordering::SeqCst)
     }
 
-    /// A typed core call (`kchess_contracts::calls`); the future resolves on any executor.
     pub fn request<C: CoreCall + Send + 'static>(
         &self,
         call: C,
@@ -371,7 +304,6 @@ impl CoreBridge {
         answer
     }
 
-    /// `script`'s answer to `call`, counted in `waiting` until taken.
     #[cfg(any(test, feature = "test-support"))]
     fn scripted_answer<C: CoreCall + Send + 'static>(
         &self,
@@ -381,7 +313,7 @@ impl CoreBridge {
     where
         C::Answer: Send,
     {
-        let waiting = Waiting::start(&self.waiting);
+        let waiting = Waiting::start(&self.unanswered);
         let answer = script.request(call);
         async move {
             let _waiting = waiting;
@@ -389,15 +321,13 @@ impl CoreBridge {
         }
     }
 
-    /// `answer` to a call to `method`, held back while a test holds the answers to it
-    /// (`CoreBridge::hold`).
     #[cfg(any(test, feature = "test-support"))]
     fn held_back<F: Future<Output: Send> + Send + 'static>(
         &self,
         method: &'static str,
         answer: F,
     ) -> impl Future<Output = F::Output> + Send + 'static + use<F> {
-        let release = held(&self.held)
+        let release = held_method(&self.held)
             .as_ref()
             .filter(|(holding, _)| *holding == method)
             .map(|(_, released)| released.clone());
@@ -405,7 +335,6 @@ impl CoreBridge {
         async move {
             let answer = answer.await;
             if let Some(mut release) = release {
-                // The sender is dropped only after it released them; `close` ends the wait.
                 closing
                     .run_until_cancelled(release.wait_for(|released| *released))
                     .await;
@@ -414,8 +343,6 @@ impl CoreBridge {
         }
     }
 
-    /// A typed core call waited for: only before the window opens, as the app needs its library
-    /// and preferences before it draws.
     #[track_caller]
     pub fn request_now<C: CoreCall + Send + 'static>(&self, call: C) -> Result<C::Answer, CoreError>
     where
@@ -430,7 +357,6 @@ impl CoreBridge {
         self.runtime.block_on(answer)
     }
 
-    /// The answer to the host request `id`.
     pub fn reply(
         &self,
         id: u64,
@@ -447,8 +373,6 @@ impl CoreBridge {
         answer
     }
 
-    /// Done with the core: an embedded one cancels its work and releases the profile, waiting at
-    /// most a few seconds; the shared core closes on its own once no window uses it.
     #[track_caller]
     pub(crate) fn close(&self) {
         crate::slow_calls::call("the core closing (AppCore::close)");
@@ -469,21 +393,12 @@ impl CoreBridge {
             .map_err(|_| text::services::the_core_did_not_close_within(deadline.as_secs()))
             .warn_on_err()
             .is_some();
-        // The bridge's own work in tests ends, before the test's executor goes, whether or not
-        // the core closed in time: inside the core's deadline, a core that overran it (on
-        // Windows runners that ran the suite several times slower, 2026-12-03) left an answer
-        // delayed by a minute pending once `close` returned
-        // (`a_close_the_core_overran_still_hands_over_every_answer`).
         self.end_own_work(closed, deadline);
     }
 
-    /// The app has no work of the bridge's own to end.
     #[cfg(not(any(test, feature = "test-support")))]
     fn end_own_work(&self, _closed: bool, _deadline: std::time::Duration) {}
 
-    /// For tests: ends the bridge's delays and waits for them. The answers a closed core sent
-    /// are still on their way, so they are waited for up to `deadline`; those of a core that did
-    /// not close in time may never come, so they are not.
     #[cfg(any(test, feature = "test-support"))]
     fn end_own_work(&self, closed: bool, deadline: std::time::Duration) {
         self.closing.cancel();
@@ -494,36 +409,28 @@ impl CoreBridge {
                 .block_on(async { tokio::time::timeout(deadline, self.tasks.wait()).await })
                 .is_ok();
         if !ended {
-            // Every wait of the bridge's own is cancellable now, so this one ends at once.
             self.abandoned.cancel();
             self.runtime.block_on(self.tasks.wait());
         }
     }
 }
 
-/// Where delayed events stand: how many the core has sent and how many reached the app.
 #[cfg(any(test, feature = "test-support"))]
 struct Order<E> {
-    /// The core's events not yet taken for delaying.
     source: Arc<std::sync::Mutex<tokio::sync::mpsc::UnboundedReceiver<E>>>,
-    /// The events taken for delaying.
     taken: Arc<std::sync::atomic::AtomicU64>,
-    /// The events handed to the app.
     delivered: tokio::sync::watch::Receiver<u64>,
 }
 
 #[cfg(any(test, feature = "test-support"))]
 impl<E> Order<E> {
-    /// The events the core has sent so far, delivered or not.
     fn sent(&self) -> u64 {
         let source = kchess_host::lock(&self.source);
         self.taken.load(Ordering::SeqCst) + source.len() as u64
     }
 
-    /// Once the app has been given `count` events.
     async fn delivered(&self, count: u64) {
         let mut delivered = self.delivered.clone();
-        // Gone only once no event will come.
         delivered
             .wait_for(|delivered| *delivered >= count)
             .await
@@ -531,10 +438,6 @@ impl<E> Order<E> {
     }
 }
 
-/// `events`, each released `jitter`'s next delay after it came but never before the one ahead of
-/// it, and counted in `waiting` until it is; with where they stand, for the answers to wait on.
-/// Each one's time is set as it comes, so a burst of events is not delayed by the sum of their
-/// delays. `closing` ends it, and `tasks` holds it for `close` to wait on.
 #[cfg(any(test, feature = "test-support"))]
 fn delayed<E: Send + 'static>(
     runtime: &tokio::runtime::Handle,
@@ -560,7 +463,6 @@ fn delayed<E: Send + 'static>(
     let closing = closing.clone();
     tasks.spawn_on(
         async move {
-            // Taken and counted under the lock `Order::sent` reads them under.
             let next = || {
                 std::future::poll_fn(|cx| {
                     let mut source = kchess_host::lock(&source);
@@ -598,14 +500,12 @@ fn delayed<E: Send + 'static>(
     (delivered, order)
 }
 
-/// How long `close` waits for an embedded core to close.
 const CLOSE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(5);
 
 fn stopped() -> CoreError {
     CoreError::new(text::services::THE_KCHESS_CORE_STOPPED)
 }
 
-/// Stops a task when dropped.
 struct AbortOnDrop(tokio::task::AbortHandle);
 
 impl Drop for AbortOnDrop {
@@ -614,8 +514,6 @@ impl Drop for AbortOnDrop {
     }
 }
 
-/// Runs `work` on `runtime`; the future resolves on any executor, and with `abort`, dropped
-/// first it aborts the work, which drops the core call with it.
 #[cfg_attr(any(test, feature = "test-support"), allow(dead_code))]
 fn run_on<T: Send + 'static, W: Future<Output = Result<T, CoreError>> + Send + 'static>(
     runtime: &tokio::runtime::Handle,
@@ -630,33 +528,25 @@ fn run_on<T: Send + 'static, W: Future<Output = Result<T, CoreError>> + Send + '
     }
 }
 
-/// Orders a surface's reads of the profile : only the newest
-/// read is shown, and one started before a local change is read again rather than shown over it.
 #[derive(Default)]
 pub(crate) struct Reads {
     latest: u64,
     edits: u64,
 }
 
-/// A read in flight: which one it was, and the local changes made before it started.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Read {
     id: u64,
     edits: u64,
 }
 
-/// The local changes made by some moment: a change whose answer carries the data too (a sync's)
-/// was sent then, and a change shown since makes that answer out of date.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Edits(u64);
 
-/// What to do with a read's answer.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Answer {
     Show,
-    /// A newer read was started: drop this one.
     Superseded,
-    /// A local change came after the read started: read again.
     Again,
 }
 
@@ -669,18 +559,14 @@ impl Reads {
         }
     }
 
-    /// A local change was made (sent to the core, or shown before it is).
     pub(crate) fn edited(&mut self) {
         self.edits += 1;
     }
 
-    /// The local changes so far, for `edited_since`. Unlike `start`, it leaves the reads in
-    /// flight current.
     pub(crate) fn edits(&self) -> Edits {
         Edits(self.edits)
     }
 
-    /// Whether a local change was made since `before`.
     pub(crate) fn edited_since(&self, before: Edits) -> bool {
         self.edits != before.0
     }
@@ -696,10 +582,6 @@ impl Reads {
     }
 }
 
-/// Runs `reload` when another window changes one of `areas` of the profile (`profile:changed`,
-/// `docs/shared-core.md`), and after reconnecting to the core, which did not report what changed
-/// meanwhile; this app's own writes are ignored. For as long as the app runs; a page keeps
-/// `profile_changes` with its other subscriptions.
 pub(crate) fn on_profile_change(
     cx: &mut App,
     areas: &'static [ProfileArea],
@@ -708,7 +590,6 @@ pub(crate) fn on_profile_change(
     profile_changes(cx, areas, reload).detach();
 }
 
-/// `on_profile_change` while the subscription is kept.
 pub fn profile_changes(
     cx: &mut App,
     areas: &'static [ProfileArea],
@@ -730,13 +611,11 @@ pub fn profile_changes(
     })
 }
 
-/// Which connection raises system notifications now (`alerts:owner`); `None` until the core says.
 #[derive(Default)]
 pub struct AlertsOwnerGlobal(pub Option<u64>);
 
 impl Global for AlertsOwnerGlobal {}
 
-/// Whether this app may raise a system notification: it is the alert owner, or nobody is.
 pub fn alerts_here(cx: &App) -> bool {
     let own = cx.global::<AppCore>().bridge.connection();
     cx.try_global::<AlertsOwnerGlobal>()
@@ -744,13 +623,6 @@ pub fn alerts_here(cx: &App) -> bool {
         .is_none_or(|owner| owner == own)
 }
 
-/// The local stand-in for Lichess an automated run started the core with
-/// (`TestSwitches::lichess_origin`): the app's own requests of Lichess, its pictures, go there too.
-pub struct TestLichessOrigin(pub String);
-
-impl Global for TestLichessOrigin {}
-
-/// The app's core, reachable from any view: `cx.global::<AppCore>()`.
 #[derive(Clone)]
 pub struct AppCore {
     pub bridge: Arc<CoreBridge>,
@@ -760,8 +632,6 @@ pub struct AppCore {
 impl Global for AppCore {}
 
 impl AppCore {
-    /// Run a typed core call (`kchess_contracts::calls`): its method with its arguments, and its
-    /// answer read in its shape.
     pub fn request<C: CoreCall + Send + 'static>(
         &self,
         call: C,
@@ -772,7 +642,6 @@ impl AppCore {
         self.bridge.request(call)
     }
 
-    /// `request` for a lookup a newer one replaces (`CoreBridge::lookup`).
     pub fn lookup<C: CoreCall + Send + 'static>(
         &self,
         call: C,
@@ -784,17 +653,12 @@ impl AppCore {
     }
 }
 
-/// The folder the profile's shared core service runs from: one copy of this release's service,
-/// outside the app so an update can replace the app while it runs (`docs/shared-core.md`).
 pub fn service_folder() -> Option<std::path::PathBuf> {
     kchess_client::discovery::runtime_dir()
 }
 
 #[cfg(test)]
 mod tests {
-
-    /// 2026-11-15: a cloud evaluation the next position replaced kept running in the core, since
-    /// the app's call ran detached on the core's runtime; dropping it now ends the work.
     #[test]
     fn a_dropped_lookup_stops_its_work() {
         struct Dropped(std::sync::mpsc::Sender<()>);

@@ -77,7 +77,7 @@ pseudo-locale run of the layout audit.
   moving words into Fluent does not move them out of those checks.
 
 ## Consequences
-- 3,450 messages in 28 files, 47 of them with plural forms; every page names itself with a
+- 3,478 messages in 28 files, 47 of them with plural forms; every page names itself with a
   `Message`, so Quick Pick, the menus, the window's title and the sidebar read them from the
   catalog.
 - Quick Pick's search keywords stay English: they are words a person types, which a translation

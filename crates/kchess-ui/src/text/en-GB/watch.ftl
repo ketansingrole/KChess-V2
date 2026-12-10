@@ -226,17 +226,8 @@ watch-stop = Stop
 
 ## Remote image
 
-watch-the-stand-in = the stand-in { $origin }: { $error }
-watch-no-type = no type
-watch-with-nowhere-to-go = { $status } with nowhere to go
 watch-to = { $status } to { $location }: { $error }
-watch-to-off-lichesss-hosts = { $status } to { $next }, off Lichess's hosts
-watch-over-bytes = over { $max_bytes } bytes
-watch-not-a-picture = not a picture ({ $kind })
-watch-more-than-redirects = more than { $max_redirects } redirects
-watch-no-runtime-to-read-pictures-on = no runtime to read pictures on
-watch-the-read-was-dropped = the read was dropped
-watch-the-picture-could-not-be-had = The picture { $url } could not be had: { $why }
+watch-the-picture-could-not-be-had-2 = The picture { $url } could not be had: { $why }
 
 ## Counts
 

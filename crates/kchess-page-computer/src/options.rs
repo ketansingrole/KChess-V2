@@ -10,6 +10,8 @@ use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{IndexPath, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_contracts::types::EngineLevel;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::text;
 use shakmaty::Color;
@@ -54,7 +56,7 @@ pub(crate) struct Chosen {
     pub setup: Setup,
     pub clock: Option<Clock>,
     pub color: Color,
-    pub level: String,
+    pub level: EngineLevel,
     pub opponent: Opponent,
 }
 
@@ -68,7 +70,7 @@ pub(crate) struct GameOptions {
     clock: Choices,
     color: Choices,
     level: Choices,
-    levels: Vec<String>,
+    levels: Vec<EngineLevel>,
     /// Stockfish, the rating bands (`human::BANDS`), then each player whose games were downloaded,
     /// as `opponents` lists them.
     opponent: Choices,
@@ -88,14 +90,14 @@ pub(crate) struct Current {
     pub setup: Setup,
     pub clock: Option<Clock>,
     pub color: Color,
-    pub level: String,
+    pub level: EngineLevel,
     pub opponent: Opponent,
 }
 
 impl GameOptions {
     pub(crate) fn new(
         current: Current,
-        levels: (Vec<String>, Vec<SharedString>),
+        levels: (Vec<EngineLevel>, Vec<SharedString>),
         on_start: impl Fn(Chosen, &mut Window, &mut App) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -311,8 +313,8 @@ impl GameOptions {
             level: self
                 .levels
                 .get(row(&self.level))
-                .cloned()
-                .unwrap_or_else(|| "club".into()),
+                .copied()
+                .unwrap_or(EngineLevel::Club),
             // Their games start from the usual position; another start leaves them out.
             opponent: if self.start == Start::Standard {
                 self.opponent(cx)
@@ -338,7 +340,7 @@ impl GameOptions {
     }
 
     /// Where the game starts: the standard position, Chess960, a variant or a position.
-    fn render_start(&self, selected: usize, palette: &Palette, cx: &Context<Self>) -> AnyElement {
+    fn render_start(&self, selected: Start, palette: &Palette, cx: &Context<Self>) -> AnyElement {
         widgets::field(
             text::computer::START_FROM.as_str(),
             {
@@ -346,21 +348,16 @@ impl GameOptions {
                 widgets::pill_tabs(
                     "start",
                     vec![
-                        (None, text::computer::STANDARD.into()),
-                        (None, text::computer::CHESS960.into()),
-                        (None, text::computer::VARIANT.into()),
-                        (None, text::computer::A_POSITION.into()),
+                        (Start::Standard, None, text::computer::STANDARD.into()),
+                        (Start::Chess960, None, text::computer::CHESS960.into()),
+                        (Start::Variant, None, text::computer::VARIANT.into()),
+                        (Start::Fen, None, text::computer::A_POSITION.into()),
                     ],
                     selected,
-                    move |index, _, cx| {
+                    move |start, _, cx| {
                         options
                             .update(cx, |this, cx| {
-                                this.start = match index {
-                                    1 => Start::Chess960,
-                                    2 => Start::Variant,
-                                    3 => Start::Fen,
-                                    _ => Start::Standard,
-                                };
+                                this.start = start;
                                 cx.notify();
                             })
                             .ok();
@@ -563,18 +560,12 @@ impl Render for GameOptions {
         let blocked = fen_problem.is_some() || number_problem.is_some();
         let people =
             self.start == Start::Standard && matches!(self.opponent(cx), Opponent::People(_));
-        let selected = match self.start {
-            Start::Standard => 0,
-            Start::Chess960 => 1,
-            Start::Variant => 2,
-            Start::Fen => 3,
-        };
         let hint = self
             .variant_text(cx)
             .map(|variant| variant.hint().to_string());
         v_flex()
             .gap(space::L)
-            .child(self.render_start(selected, &palette, cx))
+            .child(self.render_start(self.start, &palette, cx))
             .when(self.start == Start::Chess960, |form| {
                 form.child(new_game::chess960_field(
                     &self.number,
@@ -637,7 +628,7 @@ pub(crate) fn open(options: Entity<GameOptions>, window: &mut Window, cx: &mut A
     crate::widgets::open_dialog(window, cx, move |dialog, _, _| {
         dialog
             .title(text::computer::NEW_GAME_AGAINST_STOCKFISH)
-            .w(px(512.))
+            .w(DialogSize::Medium)
             .child(options.clone())
     });
 }

@@ -10,6 +10,7 @@
 )]
 
 use kchess_hack as _;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -133,6 +134,7 @@ fn ago(millis: f64) -> String {
 
 impl FriendsPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> FriendsPage {
+        kchess_ui_app::prefs::observe(cx, |prefs| prefs.players_recent.clone());
         let input =
             cx.new(|cx| InputState::new(window, cx).placeholder(text::friends::LICHESS_USERNAME));
         let accounts = accounts::handle(cx);
@@ -505,7 +507,7 @@ impl FriendsPage {
         widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
                 .title(text::friends::IMPORT_FOLLOWED_PLAYERS_FROM_LICHESS)
-                .w(px(560.))
+                .w(DialogSize::Medium)
                 .child(dialog.clone())
         });
     }
@@ -718,6 +720,7 @@ fn friend_actions(
             let (name, on) = (name.clone(), friend.game_alerts);
             Button::new(("friend-alerts", index))
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .ghost()
                 .icon(icon(if on { "bell-ring" } else { "bell" }))
                 .accessibility_label(if on {
@@ -756,9 +759,10 @@ fn friend_actions(
         .child(
             Button::new(("friend-more", index))
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .ghost()
                 .icon(icon("ellipsis"))
-                .accessibility_label(text::friends::MORE)
+                .accessibility_label(text::friends::MORE_ACTIONS)
                 .dropdown_menu(move |menu, _, _| {
                     more_menu(menu, &more_name, (games, stored), syncing)
                 }),
@@ -883,7 +887,9 @@ impl FriendsPage {
                         widgets::format_bytes(stored),
                         widgets::format_bytes(downloaded),
                     ))
-                    .when(self.loading, |row| row.child(widgets::spinner(px(14.)))),
+                    .when(self.loading, |row| {
+                        row.child(widgets::spinner(widgets::SpinnerSize::BesideText))
+                    }),
             )
             .child(
                 widgets::card_part(widgets::CardPart::Top, palette)
@@ -1012,7 +1018,9 @@ impl FriendsPage {
                     &self.input,
                     text::friends::LICHESS_USERNAME_TO_FOLLOW,
                 )
-                .when(busy, |field| field.suffix(widgets::spinner(px(14.))))
+                .when(busy, |field| {
+                    field.suffix(widgets::spinner(widgets::SpinnerSize::BesideText))
+                })
                 .into_any_element(),
                 typed: &typed_name,
                 typed_hint: Some(text::friends::FOLLOW.as_str()),
@@ -1099,7 +1107,6 @@ impl FriendsPage {
                     card.child(
                         h_flex().child(
                             widgets::text_button("friends-timeline-more")
-                                .small()
                                 .label(text::friends::SHOW_MORE)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.timeline_shown += TIMELINE_MORE;

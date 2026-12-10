@@ -26,6 +26,7 @@ impl EventPayload for ServerEvent {}
 impl EventPayload for String {}
 impl EventPayload for OnlineConnection {}
 impl EventPayload for Assistance {}
+impl EventPayload for Option<Resumed> {}
 impl EventPayload for PuzzleDbProgress {}
 impl EventPayload for GameDbProgress {}
 impl EventPayload for TablebaseProgress {}
@@ -45,6 +46,7 @@ impl EventPayload for Box<ChallengeInfo> {}
 impl EventPayload for CoreSettings {}
 impl EventPayload for ProfileChange {}
 impl EventPayload for AlertOwner {}
+impl EventPayload for NetworkState {}
 impl EventPayload for crate::host::HostAsk {}
 
 macro_rules! core_events {
@@ -108,6 +110,7 @@ core_events! {
     OnlineError = "online:error" (String),
     /// The engine, review and explorer help the core lends, whenever it changes.
     Assistance = "online:assistance" (Assistance),
+    OnlineRechecked = "online:rechecked" (Option<Resumed>),
     PuzzleDbProgress = "puzzledb:progress" (PuzzleDbProgress),
     GameDbProgress = "gamedb:progress" (GameDbProgress),
     VoiceModelProgress = "voicemodel:progress" (crate::voice::Progress),
@@ -138,6 +141,7 @@ core_events! {
     ProfileChanged = "profile:changed" (ProfileChange),
     /// Which window raises system notifications now; the others stay quiet.
     AlertsOwner = "alerts:owner" (AlertOwner),
+    Network = "network:changed" (NetworkState),
     /// The core asks its host for a capability (`crate::host`); answered with `host.reply`.
     HostRequest = "host:request" (crate::host::HostAsk),
 }

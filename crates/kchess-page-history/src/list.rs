@@ -562,6 +562,7 @@ fn row_actions(
     Button::new(SharedString::from(format!("actions-{id}")))
         .ghost()
         .small()
+        .size(kchess_ui::widgets::ICON_TARGET)
         .icon(icon("ellipsis"))
         .accessibility_label(text::history::actions_for_the_game_from(
             crate::game::game_date(game.started_at),

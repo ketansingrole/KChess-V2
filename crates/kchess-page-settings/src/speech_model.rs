@@ -1,7 +1,6 @@
 //! The speech model offline voice input listens with, as Settings → Storage lists it: its
 //! size, or its download's progress, with Download and Delete.
 
-use futures::StreamExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::*;
@@ -12,18 +11,15 @@ use super::{Section, SettingsPage};
 use crate::widgets::{self, DownloadRow};
 use kchess_ui::icon;
 
-/// How often the row looks again while the model is being prepared elsewhere.
-const BUSY_POLL: std::time::Duration = std::time::Duration::from_secs(2);
 /// What the model takes: a 50 MB download unpacked to at most 200 MB.
 const MODEL_TAKES: u64 = 250 * 1024 * 1024;
 
 impl SettingsPage {
-    /// Whether the speech model is installed (`voiceModelStatus`); checked again while busy.
+    /// Whether the speech model is installed (`voiceModelStatus`).
     pub(super) fn refresh_voice_model(&mut self, cx: &mut Context<Self>) {
         let status = kchess_ui_board::voice::model_status(cx);
         cx.spawn(async move |this, cx| {
             let status = status.await;
-            let busy = status.as_ref().is_some_and(|status| status.busy);
             this.update(cx, |this, cx| {
                 if !this.voice_downloading {
                     match status {
@@ -37,17 +33,24 @@ impl SettingsPage {
                 cx.notify();
             })
             .ok();
-            if busy {
-                cx.background_executor().timer(BUSY_POLL).await;
-                this.update(cx, |this, cx| {
-                    if this.section == Section::Storage {
-                        this.refresh_voice_model(cx);
-                    }
-                })
-                .ok();
-            }
         })
         .detach();
+    }
+
+    pub(super) fn voice_model_progress(&mut self, progress: &Progress, cx: &mut Context<Self>) {
+        self.voice_model = Some(Status {
+            installed: false,
+            bytes: 0,
+            busy: true,
+            progress: Some(progress.clone()),
+        });
+        cx.notify();
+    }
+
+    pub(super) fn voice_model_changed(&mut self, cx: &mut Context<Self>) {
+        if self.section == Section::Storage {
+            self.refresh_voice_model(cx);
+        }
     }
 
     /// Download and prepare the model, once the disk has room for it.
@@ -72,40 +75,12 @@ impl SettingsPage {
         }
         self.voice_downloading = true;
         self.voice_model_error = None;
-        let (sender, mut updates) = futures::channel::mpsc::unbounded::<Progress>();
-        let listener: kchess_ui_board::voice::Listener =
-            std::sync::Arc::new(move |progress: &Progress| {
-                let _ = sender.unbounded_send(progress.clone());
-            });
-        let download = kchess_ui_board::voice::download_model(listener, cx);
+        let download = kchess_ui_board::voice::download_model(cx);
         cx.spawn(async move |this, cx| {
-            let watch = {
-                let this = this.clone();
-                let mut cx = cx.clone();
-                async move {
-                    while let Some(progress) = updates.next().await {
-                        this.update(&mut cx, |this, cx| {
-                            this.voice_model = Some(Status {
-                                installed: false,
-                                bytes: 0,
-                                busy: true,
-                                progress: Some(progress),
-                            });
-                            cx.notify();
-                        })
-                        .ok();
-                    }
-                }
-            };
-            let (outcome, ()) = futures::join!(download, watch);
+            let outcome = download.await;
             this.update(cx, |this, cx| {
                 this.voice_downloading = false;
-                let failed = match outcome {
-                    Some(Ok(())) => None,
-                    Some(Err(cause)) => Some(cause),
-                    None => Some(text::settings::COULD_NOT_DOWNLOAD_THE_VOICE_MODEL.to_string()),
-                };
-                if let Some(cause) = failed {
+                if let Err(cause) = outcome {
                     crate::log::write(
                         kchess_contracts::Level::Warn,
                         "speech-model",
@@ -184,6 +159,7 @@ impl SettingsPage {
                 Button::new("storage-voice-delete")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("trash-2"))
                     .accessibility_label(text::settings::DELETE_THE_SPEECH_MODEL_2)
                     .on_click(

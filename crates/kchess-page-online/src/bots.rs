@@ -130,7 +130,7 @@ impl OnlinePage {
             card.child(
                 widgets::text_button("online-bots-all")
                     .label(if bots.all {
-                        text::online::SHOW_FEWER
+                        text::online::SHOW_LESS
                     } else {
                         text::SHOW_ALL
                     })

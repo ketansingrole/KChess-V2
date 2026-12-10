@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, LazyLock, Mutex};
 
-use gpui_kit::{App, Global};
+use gpui_kit::{App, Context, Global};
 use kchess_contracts::Level;
 use kchess_contracts::types::ProfileArea;
 pub use kchess_contracts::types::{ViewPreference, ViewPreferences};
@@ -239,8 +239,8 @@ fn reload(cx: &mut App) {
         };
         cx.update(|cx| {
             let prefs = cx.default_global::<Preferences>();
-            if prefs.reads == read && prefs.adopt(saved, since) {
-                cx.refresh_windows();
+            if prefs.reads == read {
+                prefs.adopt(saved, since);
             }
         });
     })
@@ -266,28 +266,27 @@ pub fn used(cx: &App) -> bool {
 /// Remember a preference for every KChess app on this profile, or forget it (`None`): its
 /// default applies again. Choosing the shown value again writes it again when the core refused it.
 pub fn set(cx: &mut App, change: ViewPreference) {
-    if store(cx, change) {
-        // Views read preferences while rendering without observing them; a cached one shows the
-        // change only when the windows redraw past their caches.
-        cx.refresh_windows();
-    }
-}
-
-/// Remember a preference no view draws from (where the window was left): as `set`, without
-/// redrawing every window.
-pub fn keep(cx: &mut App, change: ViewPreference) {
-    store(cx, change);
-}
-
-/// Store `change` unless it is already kept; whether it changed.
-fn store(cx: &mut App, change: ViewPreference) -> bool {
     let prefs = cx.default_global::<Preferences>();
     if change.current(&prefs.values) == change && !prefs.unsaved(change.key()) {
-        return false;
+        return;
     }
     change.clone().apply(&mut prefs.values);
     prefs.write(change);
-    true
+}
+
+pub fn observe<V: 'static, K: PartialEq + 'static>(
+    cx: &mut Context<V>,
+    read: impl Fn(&ViewPreferences) -> K + 'static,
+) {
+    let mut shown = read(get(cx));
+    cx.observe_global::<Preferences>(move |_, cx| {
+        let now = read(get(cx));
+        if now != shown {
+            shown = now;
+            cx.notify();
+        }
+    })
+    .detach();
 }
 
 /// Move a setting an earlier release kept in its own profile file into its preference, once:
@@ -311,7 +310,7 @@ pub fn take_file(cx: &mut App, file: &Path, read: impl FnOnce(&str) -> Option<Vi
         }
     };
     if let Some(change) = read(&text) {
-        keep(cx, change);
+        set(cx, change);
     }
     let kept = cx.try_global::<Preferences>().map(Preferences::flushed);
     let file = file.to_path_buf();
@@ -385,7 +384,7 @@ mod tests {
             writes: Some(writes),
             ..Preferences::default()
         };
-        prefs.write(WatchTab(Some("games".into())));
+        prefs.write(WatchTab(Some(kchess_contracts::types::WatchTab::Tv)));
         prefs.write(PuzzleMode(None));
         prefs.write(BookPage(Some(1)));
         pool.run_until_stalled();
@@ -406,7 +405,7 @@ mod tests {
             [
                 BookPage(Some(2)),
                 PuzzleMode(None),
-                WatchTab(Some("games".into())),
+                WatchTab(Some(kchess_contracts::types::WatchTab::Tv)),
             ]
         );
         assert!(failed.lock().unwrap().is_empty());
@@ -422,25 +421,36 @@ mod tests {
             writes: Some(writes),
             ..Preferences::default()
         };
-        prefs.values.watch_tab = Some("games".into());
+        prefs.values.watch_tab = Some(kchess_contracts::types::WatchTab::Tv);
         prefs.values.book_page = Some(1);
         let since = prefs.changes;
-        prefs.values.studies_tab = Some("local".into());
-        prefs.write(StudiesTab(Some("local".into())));
+        prefs.values.studies_tab = Some(kchess_contracts::types::StudiesTab::Device);
+        prefs.write(StudiesTab(Some(
+            kchess_contracts::types::StudiesTab::Device,
+        )));
         let saved = ViewPreferences {
-            watch_tab: Some("studies".into()),
-            studies_tab: Some("older".into()),
+            watch_tab: Some(kchess_contracts::types::WatchTab::Broadcasts),
+            studies_tab: Some(kchess_contracts::types::StudiesTab::Lichess),
             chat_open: Some(true),
             ..ViewPreferences::default()
         };
         assert!(prefs.adopt(saved.clone(), since));
-        assert_eq!(prefs.values.watch_tab.as_deref(), Some("studies"));
+        assert_eq!(
+            prefs.values.watch_tab,
+            Some(kchess_contracts::types::WatchTab::Broadcasts)
+        );
         assert_eq!(prefs.values.chat_open, Some(true));
-        assert_eq!(prefs.values.studies_tab.as_deref(), Some("local"));
+        assert_eq!(
+            prefs.values.studies_tab,
+            Some(kchess_contracts::types::StudiesTab::Device)
+        );
         assert_eq!(prefs.values.book_page, None);
         // A read begun after the change still waits for the write's answer.
         assert!(!prefs.adopt(saved, prefs.changes));
-        assert_eq!(prefs.values.studies_tab.as_deref(), Some("local"));
+        assert_eq!(
+            prefs.values.studies_tab,
+            Some(kchess_contracts::types::StudiesTab::Device)
+        );
         prefs.writes = None;
     }
 
@@ -470,6 +480,43 @@ mod tests {
         });
         cx.run_until_parked();
         assert!(!file.exists());
+    }
+
+    struct Reader;
+
+    #[gpui_kit::test]
+    fn a_change_notifies_the_views_that_read_it(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+        cx.update(|cx| cx.set_global(Preferences::default()));
+        let reader = cx.new(|cx| {
+            observe(cx, |prefs| prefs.watch_tab);
+            Reader
+        });
+        let notified = std::rc::Rc::new(std::cell::Cell::new(0));
+        cx.update(|cx| {
+            let notified = std::rc::Rc::clone(&notified);
+            cx.observe(&reader, move |_, _| notified.set(notified.get() + 1))
+                .detach();
+        });
+        cx.update(|cx| set(cx, BookPage(Some(3))));
+        cx.run_until_parked();
+        assert_eq!(notified.get(), 0, "another preference changed");
+
+        cx.update(|cx| set(cx, WatchTab(Some(kchess_contracts::types::WatchTab::Tv))));
+        cx.run_until_parked();
+        assert_eq!(notified.get(), 1);
+
+        let saved = ViewPreferences {
+            watch_tab: Some(kchess_contracts::types::WatchTab::Broadcasts),
+            ..ViewPreferences::default()
+        };
+        cx.update(|cx| {
+            let prefs = cx.default_global::<Preferences>();
+            let since = prefs.changes;
+            prefs.adopt(saved, since)
+        });
+        cx.run_until_parked();
+        assert_eq!(notified.get(), 2, "another app's change");
     }
 
     /// An earlier release's file stays until the profile kept its value: it was removed as the

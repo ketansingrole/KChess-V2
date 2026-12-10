@@ -22,6 +22,7 @@ use kchess_domain::color::Color;
 
 use kchess_domain::{union, wire_enum};
 
+pub use kchess_domain::color::ColorName;
 pub use kchess_domain::games::session::{
     AnalysisSession, ComputerSession, LocalSession, SessionDocument, Sessions,
 };
@@ -32,6 +33,7 @@ pub use kchess_domain::misc::constants::{
     APPEARANCES, Appearance, ENGINE_LEVELS, EngineLevel, HistoryKind, NotificationKind,
     SESSION_KINDS, SessionKind, TournamentSystem,
 };
+pub use kchess_domain::misc::documents::JoinedTournament;
 pub use kchess_domain::named::Named;
 pub use kchess_domain::online_game::connection::{Lane, OnlineConnection, OnlinePhase};
 pub use kchess_domain::online_game::model::{
@@ -230,6 +232,7 @@ pub enum ProfileArea {
     /// The local game databases (`gameDb*`).
     GameDb,
     VoiceHistory,
+    VoiceModel,
     Usage,
     Engine,
     ViewPreferences,
@@ -246,6 +249,12 @@ pub enum ProfileArea {
 #[serde(rename_all = "camelCase")]
 pub struct AlertOwner {
     pub connection: Option<u64>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct NetworkState {
+    pub online: bool,
 }
 
 /// `profile:changed`: a write to the profile, from connection `origin` (`docs/shared-core.md`).

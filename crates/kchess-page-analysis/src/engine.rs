@@ -440,6 +440,7 @@ impl AnalysisPage {
                 Button::new("engine-settings-button")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("settings-2"))
                     .tooltip(text::analysis::ENGINE_SETTINGS)
                     .accessibility_label(text::analysis::ENGINE_SETTINGS),

@@ -7,6 +7,7 @@
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use std::time::Instant;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -447,6 +448,7 @@ impl AnalysisPage {
                 Button::new("stop-computer-practice")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("x"))
                     .tooltip(text::analysis::STOP_PRACTICE)
                     .accessibility_label(text::analysis::STOP_PRACTICE)
@@ -468,8 +470,7 @@ impl AnalysisPage {
             .id("practice-status")
             .test_support()
             .aria_label(status.clone())
-            .text_size(font::LARGE)
-            .font_weight(FontWeight::MEDIUM)
+            .text_label()
             .text_color(color)
             .child(status);
         let went_wrong = practice

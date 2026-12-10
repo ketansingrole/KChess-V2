@@ -23,18 +23,13 @@ use super::lesson::Lesson;
 use crate::core::AppCore;
 use crate::theme::Palette;
 use crate::widgets;
+use kchess_contracts::types::EndgameView;
 use kchess_domain::color::Color;
 use kchess_domain::training::endgames::group;
 use kchess_domain::training::lessons::ENDGAME_GROUPS;
 use kchess_ui::icon;
 use kchess_ui_nav::play_layout::{Measured, PAGE_TOP, side_padding};
 
-const COURSES: &str = "courses";
-const DRILLS: &str = "drills";
-/// The endgames of your games.
-const YOURS: &str = "yours";
-/// The drills you missed that are due again.
-const DUE: &str = "due";
 /// Their groups: a win given away, and a draw.
 const WINS: Group = (group::WINS_LET_GO, text::practice::WINS_LET_GO);
 const DRAWS: Group = (group::DRAWS_LET_GO, text::practice::DRAWS_LET_GO);
@@ -117,6 +112,7 @@ pub(crate) struct Endgames {
 
 impl Endgames {
     pub(crate) fn new(cx: &mut Context<Self>) -> Endgames {
+        crate::prefs::observe(cx, |prefs| prefs.endgame_view.clone());
         let databases = cx
             .global::<kchess_ui_data::game_db::GameDbHandle>()
             .0
@@ -237,40 +233,48 @@ impl Endgames {
     /// The lesson, while it is on screen.
     pub(crate) fn shown_lesson(&self, cx: &App) -> Option<Entity<Lesson>> {
         let view = Self::view(cx);
-        self.lesson
-            .clone()
-            .filter(|lesson| lesson.read(cx).course_id() == view)
+        self.lesson.clone().filter(
+            |lesson| matches!(&view, EndgameView::Course(id) if id == lesson.read(cx).course_id()),
+        )
     }
 
     /// The drills, while they are on screen.
     pub(crate) fn shown_drills(&self, cx: &App) -> Option<Entity<EndgameDrills>> {
-        match Self::view(cx).as_str() {
-            DRILLS => self.drills.clone(),
-            YOURS => self.your_drills.clone(),
-            DUE => self.due_drills.clone(),
-            _ => None,
+        match Self::view(cx) {
+            EndgameView::Drills => self.drills.clone(),
+            EndgameView::Yours => self.your_drills.clone(),
+            EndgameView::Due => self.due_drills.clone(),
+            EndgameView::Courses | EndgameView::Course(_) => None,
         }
     }
 
-    fn view(cx: &App) -> String {
+    fn view(cx: &App) -> EndgameView {
         crate::prefs::get(cx)
             .endgame_view
             .clone()
-            .unwrap_or_else(|| COURSES.into())
+            .unwrap_or(EndgameView::Courses)
+    }
+
+    fn show(view: EndgameView, cx: &mut App) {
+        crate::prefs::set(cx, crate::prefs::ViewPreference::EndgameView(Some(view)));
     }
 
     fn open(view: &str, cx: &mut App) {
-        crate::prefs::set(
-            cx,
-            crate::prefs::ViewPreference::EndgameView(Some(view.to_string())),
-        );
+        Self::show(EndgameView::from(view.to_owned()), cx);
+    }
+
+    fn course_shown(view: &EndgameView) -> Option<&'static Course> {
+        match view {
+            EndgameView::Course(id) => endgame_course(id),
+            _ => None,
+        }
     }
 
     /// Make the lesson or drills the view chosen shows, once what they are made of is known:
     /// as the view is chosen, and as your endgames and the drills due come.
     fn make_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let view = Self::view(cx);
-        if let Some(course) = endgame_course(&view) {
+        if let Some(course) = Self::course_shown(&view) {
             let current = self
                 .lesson
                 .as_ref()
@@ -283,7 +287,7 @@ impl Endgames {
             }
             return;
         }
-        if view == YOURS && self.your_drills.is_none() {
+        if view == EndgameView::Yours && self.your_drills.is_none() {
             let Some(yours) = self
                 .yours
                 .as_ref()
@@ -307,7 +311,7 @@ impl Endgames {
             self.child_subscription = Some(cx.subscribe(&drills, Self::on_event));
             self.your_drills = Some(drills);
         }
-        if view == DUE && self.due_drills.is_none() {
+        if view == EndgameView::Due && self.due_drills.is_none() {
             let set = self.due_drills();
             if set.is_empty() {
                 return;
@@ -322,7 +326,7 @@ impl Endgames {
             self.child_subscription = Some(cx.subscribe(&drills, Self::on_event));
             self.due_drills = Some(drills);
         }
-        if view == DRILLS && self.drills.is_none() {
+        if view == EndgameView::Drills && self.drills.is_none() {
             let drills = cx.new(|cx| EndgameDrills::new(window, cx));
             self.child_subscription = Some(cx.subscribe(&drills, Self::on_event));
             self.drills = Some(drills);
@@ -331,7 +335,7 @@ impl Endgames {
 
     /// The missed endgames due again, as they are now.
     pub(crate) fn show_due(&mut self, cx: &mut Context<Self>) {
-        Self::open(DUE, cx);
+        Self::show(EndgameView::Due, cx);
         self.due_drills = None;
         self.lesson = None;
         self.child_subscription = None;
@@ -342,7 +346,7 @@ impl Endgames {
 
     /// Your endgames on `positions` (FEN) of them, or on all of them when none is listed.
     pub(crate) fn show_yours(&mut self, positions: Vec<String>, cx: &mut Context<Self>) {
-        Self::open(YOURS, cx);
+        Self::show(EndgameView::Yours, cx);
         self.only = positions;
         self.your_drills = None;
         self.lesson = None;
@@ -372,7 +376,7 @@ impl Endgames {
     }
 
     fn back(&mut self, cx: &mut Context<Self>) {
-        Self::open(COURSES, cx);
+        Self::show(EndgameView::Courses, cx);
         self.drills = None;
         self.your_drills = None;
         self.due_drills = None;
@@ -420,7 +424,7 @@ impl Endgames {
                                     .outline()
                                     .label(text::practice::ALL_COURSES)
                                     .on_click(|_, window, cx| {
-                                        Self::open(COURSES, cx);
+                                        Self::show(EndgameView::Courses, cx);
                                         window.refresh();
                                     }),
                             )
@@ -450,7 +454,7 @@ impl Endgames {
             .count();
         let mut cards = vec![
             card(
-                DRILLS,
+                EndgameView::Drills.as_str(),
                 icon("chess-king"),
                 text::practice::ENDGAME_DRILLS.into(),
                 text::practice::WIN_OR_HOLD_AGAINST_STOCKFISH.into(),
@@ -473,7 +477,7 @@ impl Endgames {
                 .count();
             cards.push(
                 card(
-                    YOURS,
+                    EndgameView::Yours.as_str(),
                     icon("history"),
                     text::practice::YOUR_ENDGAMES.into(),
                     if yours.tables {
@@ -494,7 +498,7 @@ impl Endgames {
             cards.insert(
                 0,
                 card(
-                    DUE,
+                    EndgameView::Due.as_str(),
                     icon("refresh-cw"),
                     text::MISSED_ENDGAMES.into(),
                     text::practice::due_again(text::Count::from(due)),
@@ -540,7 +544,7 @@ impl Render for Endgames {
         let palette = *cx.global::<Palette>();
         let view = Self::view(cx);
         // The lesson or drills shown are made as their view is chosen (`make_view`).
-        if let Some(course) = endgame_course(&view)
+        if let Some(course) = Self::course_shown(&view)
             && let Some(lesson) = self
                 .lesson
                 .as_ref()
@@ -548,7 +552,7 @@ impl Render for Endgames {
         {
             return div().size_full().child(lesson.clone()).into_any_element();
         }
-        if view == YOURS
+        if view == EndgameView::Yours
             && let Some(yours) = &self.yours
         {
             if !yours.tables {
@@ -560,10 +564,10 @@ impl Render for Endgames {
                 return div().size_full().child(drills).into_any_element();
             }
         }
-        let made = match view.as_str() {
-            DUE => self.due_drills.clone(),
-            DRILLS => self.drills.clone(),
-            _ => None,
+        let made = match view {
+            EndgameView::Due => self.due_drills.clone(),
+            EndgameView::Drills => self.drills.clone(),
+            EndgameView::Courses | EndgameView::Yours | EndgameView::Course(_) => None,
         };
         if let Some(drills) = made {
             return div().size_full().child(drills).into_any_element();

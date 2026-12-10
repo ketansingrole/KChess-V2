@@ -10,6 +10,7 @@ use kchess_contracts::types::{
 };
 use kchess_domain::tree::pv_san;
 use kchess_domain::variant::Variant;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -44,7 +45,7 @@ impl AnalysisPage {
         widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
                 .title(text::analysis::OPENING_REPORT)
-                .w(px(620.))
+                .w(DialogSize::Large)
                 .child(report.clone())
         });
     }

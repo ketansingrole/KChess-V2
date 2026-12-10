@@ -87,7 +87,6 @@ messages! {
     fn could_not_load(join: impl Argument) = "players-could-not-load";
     fn rank(rank: impl Argument) = "players-rank";
     fn better_than_of_players(percentile: impl Argument) = "players-better-than-of-players";
-    fn no_in_this_leaderboard(title: impl Argument) = "players-no-in-this-leaderboard";
     fn now(current: impl Argument, word: impl Argument, best: impl Argument) = "players-now";
     fn rated(all: impl Argument, rated: impl Argument) = "players-rated";
     fn berserked(tour: impl Argument, berserk: impl Argument) = "players-berserked";
@@ -99,7 +98,6 @@ messages! {
     fn min(round: impl Argument) = "players-min";
     fn block_2(name: impl Argument) = "players-block-2";
     fn stops_seeing_their_messages_challenges_and(account: impl Argument) = "players-stops-seeing-their-messages-challenges-and";
-    fn message_2(username: impl Argument) = "players-message-2";
     fn titled(titled: impl Argument) = "players-titled";
     fn message_sent_to(username: impl Argument) = "players-message-sent-to";
     fn sent_from_as_a_lichess_private(account: impl Argument) = "players-sent-from-as-a-lichess-private";
@@ -109,4 +107,7 @@ messages! {
     fn rating_history(join: impl Argument) = "players-rating-history";
     fn rated_as(label: impl Argument, rating: impl Argument) = "players-rated-as";
     fn unrated(label: impl Argument) = "players-unrated";
+    fn no_in_this_leaderboard_2(title: impl Argument) = "players-no-in-this-leaderboard-2";
+    fn message_3(username: impl Argument) = "players-message-3";
+    fn titled_2(titled: impl Argument) = "players-titled-2";
 }

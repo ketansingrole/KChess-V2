@@ -123,7 +123,7 @@ fn stored(cx: &App) -> DatabasePreferences {
 fn store(cx: &mut App, change: impl FnOnce(&mut DatabasePreferences)) {
     let mut kept = stored(cx);
     change(&mut kept);
-    prefs::keep(cx, ViewPreference::Database(Some(kept)));
+    prefs::set(cx, ViewPreference::Database(Some(kept)));
 }
 
 pub struct DatabasePage {

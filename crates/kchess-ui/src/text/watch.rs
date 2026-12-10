@@ -168,9 +168,6 @@ labels! {
     PICK_SOMETHING_TO_WATCH = "watch-pick-something-to-watch";
     NOT_CONNECTED = "watch-not-connected";
     STOP = "watch-stop";
-    NO_TYPE = "watch-no-type";
-    NO_RUNTIME_TO_READ_PICTURES_ON = "watch-no-runtime-to-read-pictures-on";
-    THE_READ_WAS_DROPPED = "watch-the-read-was-dropped";
     TV = "watch-tv";
 }
 
@@ -198,14 +195,7 @@ messages! {
     fn this_match(games: impl Argument) = "watch-this-match";
     fn all_time(games: impl Argument) = "watch-all-time";
     fn saved_to(f64: impl Argument, name: impl Argument) = "watch-saved-to";
-    fn the_stand_in(origin: impl Argument, error: impl Argument) = "watch-the-stand-in";
-    fn with_nowhere_to_go(status: impl Argument) = "watch-with-nowhere-to-go";
     fn to(status: impl Argument, location: impl Argument, error: impl Argument) = "watch-to";
-    fn to_off_lichesss_hosts(status: impl Argument, next: impl Argument) = "watch-to-off-lichesss-hosts";
-    fn over_bytes(max_bytes: impl Argument) = "watch-over-bytes";
-    fn not_a_picture(kind: impl Argument) = "watch-not-a-picture";
-    fn more_than_redirects(max_redirects: impl Argument) = "watch-more-than-redirects";
-    fn the_picture_could_not_be_had(url: impl Argument, why: impl Argument) = "watch-the-picture-could-not-be-had";
     fn matches_count(count: Count) = "watch-matches-count";
     fn round_live(round: impl Argument) = "watch-round-live";
     fn round_upcoming(round: impl Argument) = "watch-round-upcoming";
@@ -213,4 +203,5 @@ messages! {
     fn side_won_how(side: impl Argument, how: impl Argument) = "watch-side-won-how";
     fn head_to_head(player: impl Argument, all_time: impl Argument) = "watch-head-to-head";
     fn head_to_head_match(player: impl Argument, current: impl Argument, all_time: impl Argument) = "watch-head-to-head-match";
+    fn the_picture_could_not_be_had_2(url: impl Argument, why: impl Argument) = "watch-the-picture-could-not-be-had-2";
 }

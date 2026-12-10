@@ -34,7 +34,6 @@ players-none = None
 players-leaderboard-titles = Leaderboard titles
 players-leaderboard-speed = Leaderboard speed
 players-no-titled-players-in-this-leaderboard = No titled players in this leaderboard
-players-no-in-this-leaderboard = No { $title } in this leaderboard
 players-show-all-players = Show all players
 players-lichess-isnt-sending-this-players-activity = Lichess isn't sending this player's activity
 players-no-recent-activity = No recent activity
@@ -50,6 +49,7 @@ players-lowest = Lowest
 players-winning-streak = Winning streak
 players-losing-streak = Losing streak
 players-rating-change-over-the-last-12 = Rating change over the last 12 games
+players-no-in-this-leaderboard-2 = No { $title } in this leaderboard
 
 ## Chesscom
 
@@ -84,9 +84,10 @@ players-stops-seeing-their-messages-challenges-and = @{ $account } stops seeing 
 players-online-status = online status
 players-your-record = your record
 players-lichess-isnt-sending-this-players-rating = Lichess isn't sending this player's rating history right now
-players-message-2 = Message { $username }
 players-all-players = All players
 players-titled = Titled ({ $titled })
+players-message-3 = Message { $username }
+players-titled-2 = Titled ({ $titled })
 
 ## Message
 

@@ -9,6 +9,7 @@ use kchess_contracts::types::RunSummary;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, column_width, side_padding};
 
@@ -22,7 +23,7 @@ pub(crate) use kchess_domain::training::lessons::{Chapter, Course, Step};
 
 /// The cards' columns.
 const CARD_MIN: Pixels = px(300.);
-const CARD_GAP: Pixels = px(12.);
+const CARD_GAP: Pixels = kchess_ui::space::CARD_GAP;
 
 /// Every course, in the order the data lists them.
 pub(crate) fn courses() -> &'static [Course] {
@@ -133,12 +134,7 @@ pub(crate) fn card(
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .child(
-                    div()
-                        .text_size(font::LARGE)
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(title),
-                )
+                .child(div().text_label().child(title))
                 .child(
                     div()
                         .text_size(font::BODY)

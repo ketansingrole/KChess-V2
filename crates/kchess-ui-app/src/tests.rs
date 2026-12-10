@@ -42,9 +42,6 @@ pub fn start_core_delivering(cx: &mut App, origin: Option<String>) -> TestCore {
 
 #[cfg(any(test, feature = "real-core"))]
 fn open(cx: &mut App, origin: Option<String>, deliver: bool) -> TestCore {
-    if let Some(origin) = &origin {
-        cx.set_global(crate::core::TestLichessOrigin(origin.clone()));
-    }
     let (profile, bridge, events) = embedded(origin);
     let events = deliver.then(|| bridge.deliver(events));
     let core = AppCore {

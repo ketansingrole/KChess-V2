@@ -11,6 +11,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, PlayerName};
 use kchess_contracts::types::{GameDbPlayerReport, GameDbRecord, GameDbRow, GameDbSideReport};
 use kchess_ui::chart::{ChartPoint, LineChart};
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -67,7 +68,7 @@ pub(crate) fn open(
     widgets::open_dialog(window, cx, move |dialog, _, _| {
         dialog
             .title(title.clone())
-            .w(px(680.))
+            .w(DialogSize::Large)
             .child(report.clone())
     });
 }

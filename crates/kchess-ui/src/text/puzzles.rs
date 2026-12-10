@@ -17,7 +17,6 @@ labels! {
     REVEALED = "puzzles-revealed";
     FROM_THE_PUZZLE_DATABASE_ON_THIS = "puzzles-from-the-puzzle-database-on-this";
     COUNTED_IN_YOUR_LICHESS_PUZZLE_RATING = "puzzles-counted-in-your-lichess-puzzle-rating";
-    RETRY = "puzzles-retry";
     TRIED_AGAIN_NOT_COUNTED = "puzzles-tried-again-not-counted";
     RECORDED_BY_LICHESS_ONLY_THE_RESULT = "puzzles-recorded-by-lichess-only-the-result";
     LICHESS_PUZZLE_UNRATED = "puzzles-lichess-puzzle-unrated";
@@ -160,6 +159,7 @@ labels! {
     THEME = "puzzles-theme";
     DIFFICULTY = "puzzles-difficulty";
     PLAY_AS = "puzzles-play-as";
+    RETRIED = "puzzles-retried";
 }
 
 messages! {

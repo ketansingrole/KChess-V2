@@ -18,30 +18,7 @@ pub(crate) const MAX_LINE_BYTES: usize = 2_000_000;
 /// The default idle deadline between chunks.
 pub const IDLE: Duration = Duration::from_secs(45);
 
-/// How long a stream waits before it reconnects: doubling from `first` with each failure in a
-/// row, up to `most`.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Backoff {
-    pub first: Duration,
-    pub most: Duration,
-}
-
-impl Default for Backoff {
-    fn default() -> Backoff {
-        Backoff {
-            first: Duration::from_millis(500),
-            most: Duration::from_secs(15),
-        }
-    }
-}
-
-impl Backoff {
-    /// The wait after `failures` failures in a row.
-    pub fn after(&self, failures: u32) -> Duration {
-        let doubled = 2u32.checked_pow(failures).unwrap_or(u32::MAX);
-        self.first.saturating_mul(doubled).min(self.most)
-    }
-}
+pub use kchess_core_base::retry::Backoff;
 
 #[derive(Clone, Debug)]
 pub(crate) struct LineOptions {
@@ -166,14 +143,25 @@ where
     Ok(Followed::Ended)
 }
 
-/// Read `body` as it arrives in chunks, handing each decoded piece to `on_chunk`.
-/// A multi-byte character split across chunks is held back until its rest arrives. There is no
-/// idle deadline or line limit here: the caller bounds what it keeps, and a slow sender pausing
-/// mid-body is tolerated. Cancellation returns an abort error and
-/// drops the body.
+async fn next_within<S, B, E>(
+    body: &mut S,
+    idle: Option<Duration>,
+) -> std::result::Result<Option<std::result::Result<B, E>>, CoreError>
+where
+    S: Stream<Item = std::result::Result<B, E>> + Unpin,
+{
+    match idle {
+        Some(idle) => tokio::time::timeout(idle, body.next())
+            .await
+            .map_err(|_| super::policy::timed_out()),
+        None => Ok(body.next().await),
+    }
+}
+
 pub(crate) async fn read_chunks<S, B, E, F, Err>(
     body: S,
     cancel: &CancellationToken,
+    idle: Option<Duration>,
     mut on_chunk: F,
 ) -> std::result::Result<(), Err>
 where
@@ -189,9 +177,11 @@ where
         let next = tokio::select! {
             biased;
             _ = cancel.cancelled() => return Err(super::aborted().into()),
-            answer = body.next() => answer,
+            answer = next_within(&mut body, idle) => answer,
         };
-        let Some(item) = next else { break };
+        let Some(item) = next.map_err(Err::from)? else {
+            break;
+        };
         let chunk = item.map_err(|_| dropped())?;
         pending.extend_from_slice(chunk.as_ref());
         let complete = match std::str::from_utf8(&pending) {

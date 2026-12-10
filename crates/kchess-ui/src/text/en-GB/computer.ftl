@@ -35,7 +35,7 @@ computer-say-e-four-knight-f-three = Say “E four”, “Knight F three”, or 
 computer-you = You
 computer-moves = Moves
 computer-no-moves-yet = No moves yet
-computer-switch-sides-play = Switch sides (play { $other })
+computer-switch-sides-play-2 = Switch sides (play { $other })
 
 ## Options
 
@@ -60,14 +60,13 @@ computer-new-game-against-stockfish = New game against Stockfish
 
 computer-the-saved-game-could-not-be = The saved game could not be read: { $cause }
 computer-the-game-could-not-be-kept = The game could not be kept in Your games: { $cause }
-computer-stockfish-2 = Stockfish ({ $level })
 computer-as = { $level } as { $player }
+computer-stockfish-3 = Stockfish ({ $level })
 
 ## Search
 
 computer-moved = { $opponent_name } moved
 computer-your-move = { $san }. Your move.
-computer-invalid-engine-level = Invalid engine level.
 computer-engine-operation-failed = engine operation failed: { $message }
 
 ## Voice

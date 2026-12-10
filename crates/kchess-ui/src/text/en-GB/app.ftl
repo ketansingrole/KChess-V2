@@ -4,13 +4,13 @@ app-account-menu = { $label } account menu
 app-connect-lichess-account = Connect Lichess account
 app-connect-another-account = Connect another account
 app-whats-new = What's new
-app-report-a-problem = Report a problem
 app-log-out = Log out @{ $active }
 app-log-out-2 = Log out
 app-log-out-all-accounts = Log out all accounts
 app-play-as = Play as
 app-profile = Profile
 app-manage-accounts = Manage accounts
+app-report-a-problem-2 = Report a problem…
 
 ## Background
 
@@ -129,6 +129,7 @@ app-flip-board = Flip Board
 app-zen-mode = Zen Mode
 app-game-sounds = Game Sounds
 app-go = Go
+app-report-a-problem-3 = Report a Problem…
 
 ## Centre
 
@@ -144,6 +145,8 @@ app-they-cannot-be-brought-back = They cannot be brought back.
 app-no-notifications = No notifications
 app-unread = Unread
 app-dismiss = Dismiss
+app-more-actions = More actions
+app-mark-as-read = Mark as read
 
 ## Notifications
 
@@ -164,10 +167,10 @@ app-played-against = Played { $san } against { $opponent }
 ## Windows shortcuts
 
 
+
 ## Actions
 
 app-random-side = Random side
-app-play-stockfish = Play Stockfish: { $name }
 app-play-online = Play online: { $minutes }+{ $increment }
 app-rated = Rated
 app-casual = Casual
@@ -183,6 +186,7 @@ app-turn-game-sounds-off = Turn game sounds off
 app-turn-game-sounds-on = Turn game sounds on
 app-mark-all-notifications-read = Mark all notifications read
 app-challenge = Challenge @{ $name }
+app-play-stockfish-2 = Play Stockfish: { $name }
 
 ## Command
 
@@ -352,3 +356,30 @@ app-the-update-could-not-be-installed = The update could not be installed
 app-dont-show-whats-new-with-updates = Don't show what's new with updates
 app-kchess-3 = KChess { $version }
 app-no-release-notes-in-this-build = No release notes in this build
+
+## Report
+
+app-what-happened-and-what-did-you = What happened, and what did you expect?
+app-save-report = Save report…
+app-open-the-issue-page = Open the issue page
+app-report-a-problem-4 = Report a Problem
+app-done = Done
+app-kchess-on-and-its-recent-log = KChess { $current_version } on { $platform_name } ({ $arch }), and its recent log. Tokens, passwords and email addresses are removed.
+app-say-what-you-were-doing-when = Say what you were doing when it went wrong. KChess saves this with what it knows about itself, for you to attach to your report.
+app-what-happened = What happened
+app-attached = Attached
+app-saved-attach-it-to-a-new = Saved { $file }. Attach it to a new issue on the issue page.
+app-windows = Windows
+app-linux = Linux
+app-a-problem-in-kchess = A problem in KChess
+app-kchess-on-the-diagnostics-file-saved =
+    { $problem }
+
+    KChess { $current_version } on { $platform_name } ({ $arch })
+
+    The diagnostics file saved by Report a Problem is attached.
+
+## Sidebar
+
+app-open-2 = Open { $label }
+app-help-2 = Help: { $title }

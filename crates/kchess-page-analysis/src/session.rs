@@ -43,10 +43,9 @@ impl AnalysisPage {
     /// Save the session, and the open study's chapter, shortly after the last change.
     pub(super) fn schedule_save(&mut self, cx: &mut Context<Self>) {
         if !self.study.is_empty() {
-            self.study_save = Some(cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(SAVE_DELAY).await;
-                this.update(cx, |this, cx| this.persist_study(cx)).ok();
-            }));
+            self.study_save.restart(SAVE_DELAY, cx, |this, cx| {
+                this.persist_study(cx);
+            });
         }
         SessionSaver::changed(self, cx);
     }

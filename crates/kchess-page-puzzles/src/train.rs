@@ -285,16 +285,16 @@ impl PuzzlesPage {
             // An earlier puzzle's countdown has nothing left to do (it was replaced): dropped,
             // not kept with every puzzle solved since the page opened.
             self.timers.clear();
-            self.timers.push(cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(AUTO_NEXT_DELAY).await;
-                this.update(cx, |this, cx| {
+            self.timers.push(kchess_ui_app::timer::after(
+                AUTO_NEXT_DELAY,
+                cx,
+                move |this, cx| {
                     // Moving on by hand, or changing what to train, already replaced the puzzle.
                     if this.session.puzzle_key() == key && this.session.phase() == Phase::Ready {
                         this.next(cx);
                     }
-                })
-                .ok();
-            }));
+                },
+            ));
         }
     }
 

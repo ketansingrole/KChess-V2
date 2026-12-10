@@ -22,11 +22,12 @@ use kchess_hack as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 
 // The app's services, the design system and the board, under the names this page's modules use.
 use kchess_ui::theme;
-use kchess_ui_app::{accounts, loading, log, network, prefs, settings, timer};
+use kchess_ui_app::{accounts, loading, log, prefs, settings, timer};
 use kchess_ui_board::{board, export, notation, sound, widgets};
 use kchess_ui_nav::{part, play_layout};
 
@@ -191,6 +192,7 @@ impl OnlinePage {
     }
 
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> OnlinePage {
+        crate::prefs::observe(cx, |prefs| (prefs.chat_open, prefs.chat_spectators));
         let online = cx.global::<OnlineHandle>().0.clone();
         let accounts = crate::accounts::handle(cx);
         let board = cx.new(|_| {
@@ -277,7 +279,7 @@ impl OnlinePage {
                 |this, window, cx| this.render_game_panel(window, cx),
                 cx,
             ),
-            layout: PlayLayout::default(),
+            layout: PlayLayout::new(cx),
             focus: cx.focus_handle(),
             wheel: Default::default(),
             pending: None,
@@ -693,7 +695,7 @@ impl OnlinePage {
                 .w(px(420.))
                 .items_center()
                 .gap(space::M)
-                .child(widgets::spinner(px(28.)).color(palette.primary))
+                .child(widgets::spinner(widgets::SpinnerSize::Page).color(palette.primary))
                 .child(widgets::heading(status, palette))
                 .child(widgets::hint(summary(&online.form, label), palette))
                 .child(
@@ -1037,8 +1039,7 @@ fn form_field(label: &str, hint: Option<String>, control: AnyElement, palette: &
         .child(
             h_flex()
                 .gap(space::XS)
-                .text_size(font::LARGE)
-                .font_weight(FontWeight::MEDIUM)
+                .text_label()
                 .child(label.to_string())
                 .children(hint.map(|hint| {
                     div()
@@ -1086,12 +1087,7 @@ fn time_grid(minutes_now: f64, palette: &Palette) -> Div {
                 .cursor_pointer()
                 .when(!chosen, |cell| cell.pressable_tile(palette))
                 .on_click(set_form(|form, value| form.minutes = value, *minutes))
-                .child(
-                    div()
-                        .text_size(font::LARGE)
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(text::online::min(minutes)),
-                )
+                .child(div().text_label().child(text::online::min_2(minutes)))
                 .child(
                     div()
                         .text_size(font::CAPTION)

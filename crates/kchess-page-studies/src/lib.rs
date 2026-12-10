@@ -28,7 +28,7 @@ use kchess_ui_board::{board, export, game, widgets};
 
 use kchess_contracts::calls;
 use kchess_contracts::check::{ChapterName, LichessId, PgnText, StudyId, Username};
-use kchess_contracts::types::StudySyncRequest;
+use kchess_contracts::types::{StudiesSort, StudiesTab, StudySyncRequest};
 use kchess_ui_nav::page::PageView;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -68,13 +68,13 @@ use import::*;
 
 use crate::widgets::Pill;
 
-const SORTS: [(&str, kchess_ui::text::Message); 2] = [
-    ("recent", text::studies::RECENTLY_EDITED),
-    ("name", text::NAME),
+const SORTS: [(StudiesSort, kchess_ui::text::Message); 2] = [
+    (StudiesSort::Recent, text::studies::RECENTLY_EDITED),
+    (StudiesSort::Name, text::NAME),
 ];
 /// The cards' columns.
 const CARD_MIN: Pixels = px(210.);
-const CARD_GAP: Pixels = px(16.);
+const CARD_GAP: Pixels = kchess_ui::space::CARD_GAP;
 /// "Edited 2 min ago" is redrawn this often.
 const CLOCK: Duration = Duration::from_secs(60);
 
@@ -122,8 +122,8 @@ fn sort_studies(studies: &mut [&Study], by_name: bool) {
 
 /// Whether the Lichess tab is shown: when it was left there (`kept`), while an account is
 /// connected; this device's studies otherwise.
-fn on_lichess_tab(connected: bool, kept: Option<&str>) -> bool {
-    connected && kept == Some("lichess")
+fn on_lichess_tab(connected: bool, kept: Option<StudiesTab>) -> bool {
+    connected && kept == Some(StudiesTab::Lichess)
 }
 
 /// Whether a Lichess study's offline copy can go up as a new study: only while its chapters
@@ -213,13 +213,13 @@ impl Focusable for StudiesPage {
 
 impl StudiesPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> StudiesPage {
+        crate::prefs::observe(cx, |prefs| (prefs.studies_tab, prefs.studies_sort));
         let search = cx.new(|cx| {
             InputState::new(window, cx).placeholder(text::studies::SEARCH_BY_NAME_PLAYERS_OR_EVENT)
         });
         let sort_key = crate::prefs::get(cx)
             .studies_sort
-            .clone()
-            .unwrap_or_else(|| "recent".into());
+            .unwrap_or(StudiesSort::Recent);
         let sort = cx.new(|cx| {
             SelectState::new(
                 SORTS
@@ -229,7 +229,7 @@ impl StudiesPage {
                 Some(IndexPath::new(
                     SORTS
                         .iter()
-                        .position(|(key, _)| *key == sort_key)
+                        .position(|(sort, _)| *sort == sort_key)
                         .unwrap_or(0),
                 )),
                 window,
@@ -252,9 +252,7 @@ impl StudiesPage {
                     .map_or(0, |index| index.row);
                 crate::prefs::set(
                     cx,
-                    crate::prefs::ViewPreference::StudiesSort(Some(
-                        SORTS[row.min(1)].0.to_string(),
-                    )),
+                    crate::prefs::ViewPreference::StudiesSort(Some(SORTS[row.min(1)].0)),
                 );
                 cx.notify();
             }),
@@ -296,7 +294,7 @@ impl StudiesPage {
 
     /// The page was opened: the Lichess tab's list, when it is the one shown.
     pub(crate) fn shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if crate::prefs::get(cx).studies_tab.as_deref() == Some("lichess") {
+        if crate::prefs::get(cx).studies_tab == Some(StudiesTab::Lichess) {
             self.load_lichess(false, window, cx);
         }
     }
@@ -309,7 +307,7 @@ impl StudiesPage {
     pub(crate) fn show_lichess(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         crate::prefs::set(
             cx,
-            crate::prefs::ViewPreference::StudiesTab(Some("lichess".to_string())),
+            crate::prefs::ViewPreference::StudiesTab(Some(StudiesTab::Lichess)),
         );
         self.load_lichess(false, window, cx);
         window.refresh();
@@ -598,6 +596,7 @@ impl StudiesPage {
         Button::new(SharedString::from(format!("study-menu-{id}")))
             .ghost()
             .small()
+            .size(kchess_ui::widgets::ICON_TARGET)
             .icon(icon("ellipsis-vertical"))
             .accessibility_label(text::studies::actions_for(&name))
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
@@ -802,7 +801,7 @@ impl StudiesPage {
         let query = self.search.read(cx).value().to_lowercase();
         let words: Vec<&str> = query.split_whitespace().collect();
         let found: Vec<String> = words.iter().map(|word| word.to_string()).collect();
-        let by_name = crate::prefs::get(cx).studies_sort.as_deref() == Some("name");
+        let by_name = crate::prefs::get(cx).studies_sort == Some(StudiesSort::Name);
         let mut studies: Vec<&Study> = items
             .iter()
             .filter(|study| self.kept(study, |kept| found_in(&kept.text, &words)))
@@ -940,7 +939,7 @@ impl Render for StudiesPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let connected = Self::connected(cx);
-        let lichess = on_lichess_tab(connected, crate::prefs::get(cx).studies_tab.as_deref());
+        let lichess = on_lichess_tab(connected, crate::prefs::get(cx).studies_tab);
         let count = Self::library(cx).read(cx).items().len();
         let width = self.area.size().width;
         let width = if width > px(0.) {
@@ -988,8 +987,11 @@ impl Render for StudiesPage {
                                     crate::prefs::set(
                                         cx,
                                         crate::prefs::ViewPreference::StudiesTab(Some(
-                                            if index == 1 { "lichess" } else { "device" }
-                                                .to_string(),
+                                            if index == 1 {
+                                                StudiesTab::Lichess
+                                            } else {
+                                                StudiesTab::Device
+                                            },
                                         )),
                                     );
                                     if index == 1 {

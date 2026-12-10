@@ -118,7 +118,7 @@ view_preferences! {
     /// The release whose notes were last shown.
     whats_new_seen WhatsNewSeen: String = "kchess:whats-new-seen";
     window_state WindowState: WindowState = "kchess:window-state";
-    last_page LastPage: String = "kchess:last-page";
+    last_page LastPage: Page = "kchess:last-page";
     online_account OnlineAccount: String = "kchess:online-account";
 
     // The opening explorer.
@@ -135,8 +135,8 @@ view_preferences! {
     book_engine BookEngine: bool = "kchess:book-engine";
 
     // Players and online play.
-    leaderboard_perf LeaderboardPerf: String = "kchess:leaderboard-perf";
-    leaderboard_title LeaderboardTitle: String = "kchess:leaderboard-title";
+    leaderboard_perf LeaderboardPerf: LeaderboardCategory = "kchess:leaderboard-perf";
+    leaderboard_title LeaderboardTitle: LeaderboardTitles = "kchess:leaderboard-title";
     players_recent PlayersRecent: Vec<String> = "kchess:players-recent";
     /// Players searches FIDE's rating lists rather than Lichess's players.
     players_fide PlayersFide: bool = "kchess:players-fide";
@@ -145,7 +145,7 @@ view_preferences! {
     chat_spectators ChatSpectators: bool = "kchess:chat-spectators";
 
     // Openings.
-    openings_group OpeningsGroup: String = "kchess:openings-group";
+    openings_group OpeningsGroup: OpeningsGroup = "kchess:openings-group";
     recent_openings RecentOpenings: Vec<OpeningChoice> = "kchess:recent-openings";
 
     // Analysis.
@@ -153,7 +153,7 @@ view_preferences! {
     analysis_lines AnalysisLines: usize = "kchess:analysis-lines";
     analysis_infinite AnalysisInfinite: bool = "kchess:analysis-infinite";
     analysis_arrows AnalysisArrows: bool = "kchess:analysis-arrows";
-    analysis_tool AnalysisTool: String = "kchess:analysis-tool";
+    analysis_tool AnalysisTool: AnalysisTool = "kchess:analysis-tool";
     /// The engine registered on Lichess the board analyses with; this computer's when unset.
     analysis_lichess_engine AnalysisLichessEngine: LichessEngineChoice =
         "kchess:analysis-lichess-engine";
@@ -164,7 +164,7 @@ view_preferences! {
     database Database: DatabasePreferences = "kchess:database";
 
     // Puzzles.
-    puzzle_tab PuzzleTab: String = "kchess:puzzle-tab";
+    puzzle_tab PuzzleTab: PuzzlesTab = "kchess:puzzle-tab";
     puzzle_mode PuzzleMode: PuzzleTrainMode = "kchess:puzzle-mode";
     puzzle_angle PuzzleAngle: String = "kchess:puzzle-angle";
     puzzle_difficulty PuzzleDifficulty: PuzzleDifficulty = "kchess:puzzle-difficulty";
@@ -172,15 +172,16 @@ view_preferences! {
     puzzle_account PuzzleAccount: String = "kchess:puzzle-account";
     /// The opening an opening page asked for puzzles of.
     puzzle_opening PuzzleOpening: PuzzleOpening = "kchess:puzzle-opening";
-    puzzle_history_filter PuzzleHistoryFilter: String = "kchess:puzzle-history-filter";
-    history_source HistorySource: String = "kchess:history-source";
-    history_filter HistoryFilter: String = "kchess:history-filter";
-    settings_section SettingsSection: String = "kchess:settings-section";
+    puzzle_history_filter PuzzleHistoryFilter: PuzzleHistoryFilter =
+        "kchess:puzzle-history-filter";
+    history_source HistorySource: HistorySource = "kchess:history-source";
+    history_filter HistoryFilter: HistoryFilter = "kchess:history-filter";
+    settings_section SettingsSection: SettingsSection = "kchess:settings-section";
     puzzle_history_unsolved PuzzleHistoryUnsolved: bool = "kchess:puzzle-history-unsolved";
     puzzle_dashboard_days PuzzleDashboardDays: u32 = "kchess:puzzle-dashboard-days";
 
     // Watch and broadcasts.
-    watch_tab WatchTab: String = "kchess:watch-tab";
+    watch_tab WatchTab: WatchTab = "kchess:watch-tab";
     watch_channel WatchChannel: String = "kchess:watch-channel";
     broadcast_engine BroadcastEngine: bool = "kchess:broadcast-engine";
     broadcast_engine_lines BroadcastEngineLines: u32 = "kchess:broadcast-engine-lines";
@@ -197,15 +198,15 @@ view_preferences! {
     clock_rotation ClockRotation: ClockRotation = "kchess:clock-rotation";
 
     // Studies.
-    studies_tab StudiesTab: String = "kchess:studies-tab";
-    studies_sort StudiesSort: String = "kchess:studies-sort";
+    studies_tab StudiesTab: StudiesTab = "kchess:studies-tab";
+    studies_sort StudiesSort: StudiesSort = "kchess:studies-sort";
 
     // Practice.
-    practice_tab PracticeTab: String = "kchess:practice-tab";
-    guess_side GuessSide: String = "kchess:guess-side";
-    endgame_view EndgameView: String = "kchess:endgame-view";
+    practice_tab PracticeTab: PracticeTab = "kchess:practice-tab";
+    guess_side GuessSide: ColorName = "kchess:guess-side";
+    endgame_view EndgameView: EndgameView = "kchess:endgame-view";
     /// The course open on Practice → Lessons; its courses when unset.
-    lesson_view LessonView: String = "kchess:lesson-view";
+    lesson_view LessonView: LessonView = "kchess:lesson-view";
     /// The drills' lengths, in seconds.
     knight_length KnightLength: u32 = "kchess:knight-length";
     visualise_length VisualiseLength: u32 = "kchess:visualise-length";
@@ -216,11 +217,11 @@ view_preferences! {
     coordinates_limited CoordinatesLimited: bool = "kchess:coordinates-limited";
     coordinates_files CoordinatesFiles: Vec<String> = "kchess:coordinates-files";
     coordinates_ranks CoordinatesRanks: Vec<String> = "kchess:coordinates-ranks";
-    /// The study drilled as a repertoire, `opening` for `repertoire_opening`.
-    repertoire_study RepertoireStudy: String = "kchess:repertoire-study";
+    /// The study drilled as a repertoire, or `repertoire_opening`.
+    repertoire_study RepertoireStudy: RepertoireStudy = "kchess:repertoire-study";
     repertoire_opening RepertoireOpening: OpeningChoice = "kchess:repertoire-opening";
-    repertoire_color RepertoireColor: String = "kchess:repertoire-color";
-    repertoire_chapter RepertoireChapter: String = "kchess:repertoire-chapter";
+    repertoire_color RepertoireColor: ColorName = "kchess:repertoire-color";
+    repertoire_chapter RepertoireChapter: RepertoireChapter = "kchess:repertoire-chapter";
 }
 
 impl<'de> Deserialize<'de> for ViewPreferences {
@@ -232,6 +233,241 @@ impl<'de> Deserialize<'de> for ViewPreferences {
         })
     }
 }
+
+union!(Page {
+    Dashboard = "Dashboard",
+    Computer = "Computer",
+    Local = "Local",
+    Puzzles = "Puzzles",
+    Practice = "Practice",
+    Openings = "Openings",
+    Books = "Books",
+    Analysis = "Analysis",
+    History = "History",
+    Studies = "Studies",
+    Database = "Database",
+    Editor = "Editor",
+    Online = "Online",
+    Tournaments = "Tournaments",
+    Watch = "Watch",
+    Insights = "Insights",
+    Friends = "Friends",
+    Players = "Players",
+    Teams = "Teams",
+    Settings = "Settings",
+});
+
+union!(SettingsSection {
+    Appearance = "Appearance",
+    Themes = "Themes",
+    Sound = "Sound",
+    Notifications = "Notifications",
+    Gameplay = "Gameplay",
+    Gestures = "Gestures",
+    Voice = "Voice input",
+    Engine = "Chess engine",
+    Analysis = "Cloud evaluation",
+    Ai = "AI",
+    Accounts = "Accounts",
+    Online = "Online play",
+    Storage = "Storage",
+    Updates = "Updates",
+});
+
+union!(PuzzlesTab {
+    Train = "train",
+    Daily = "daily",
+    Rush = "rush",
+    Stats = "stats",
+    History = "history",
+});
+
+union!(WatchTab {
+    Tv = "tv",
+    Friends = "friends",
+    Streamers = "streamers",
+    Simuls = "simuls",
+    Boards = "boards",
+    Broadcasts = "broadcasts",
+});
+
+union!(PracticeTab {
+    Coordinates = "coordinates",
+    Colors = "colors",
+    Knight = "knight",
+    Visualise = "visualise",
+    Lessons = "lessons",
+    Endgames = "endgames",
+    Openings = "openings",
+    Mistakes = "mistakes",
+    Guess = "guess",
+});
+
+union!(HistorySource {
+    Computer = "Computer",
+    Board = "Board",
+    Lichess = "Lichess",
+    Bookmarks = "Bookmarks",
+    Imported = "Imported",
+});
+
+union!(HistoryFilter {
+    All = "All",
+    Win = "Win",
+    Loss = "Loss",
+    White = "White",
+    Black = "Black",
+    Draw = "Draw",
+    Unfinished = "Unfinished",
+});
+
+union!(AnalysisTool {
+    Moves = "moves",
+    Review = "review",
+    Explorer = "explorer",
+});
+
+union!(OpeningsGroup {
+    E4 = "e4",
+    D4 = "d4",
+    Flank = "flank",
+    Other = "other",
+});
+
+union!(StudiesTab {
+    Device = "device",
+    Lichess = "lichess",
+});
+
+union!(StudiesSort {
+    Recent = "recent",
+    Name = "name",
+});
+
+union!(PuzzleHistoryFilter {
+    All = "all",
+    Practice = "practice",
+    Offline = "offline",
+    Rated = "rated",
+    Lichess = "lichess",
+});
+
+union!(LeaderboardTitles {
+    All = "all",
+    Titled = "titled",
+    Gm = "GM",
+    Im = "IM",
+    Fm = "FM",
+    Cm = "CM",
+    Nm = "NM",
+    Wgm = "WGM",
+    Wim = "WIM",
+    Wfm = "WFM",
+    Wcm = "WCM",
+    Lm = "LM",
+    Bot = "BOT",
+});
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LeaderboardCategory {
+    Top,
+    Perf(Perf),
+}
+
+impl LeaderboardCategory {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            LeaderboardCategory::Top => "top",
+            LeaderboardCategory::Perf(perf) => perf.key(),
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<LeaderboardCategory> {
+        match key {
+            "top" => Some(LeaderboardCategory::Top),
+            key => Perf::from_key(key).map(LeaderboardCategory::Perf),
+        }
+    }
+}
+
+impl Serialize for LeaderboardCategory {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for LeaderboardCategory {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let key = String::deserialize(deserializer)?;
+        LeaderboardCategory::from_key(&key)
+            .ok_or_else(|| serde::de::Error::custom(format!("no leaderboard {key}")))
+    }
+}
+
+impl schemars::JsonSchema for LeaderboardCategory {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "LeaderboardCategory".into()
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({ "type": "string" })
+    }
+}
+
+macro_rules! named_or_id {
+    ($name:ident { $($variant:ident = $wire:literal),+ ; $id:ident }) => {
+        #[derive(Clone, Debug, PartialEq, Eq)]
+        pub enum $name {
+            $($variant,)+
+            $id(String),
+        }
+
+        impl $name {
+            pub fn as_str(&self) -> &str {
+                match self {
+                    $($name::$variant => $wire,)+
+                    $name::$id(id) => id,
+                }
+            }
+        }
+
+        impl From<String> for $name {
+            fn from(kept: String) -> $name {
+                match kept.as_str() {
+                    $($wire => $name::$variant,)+
+                    _ => $name::$id(kept),
+                }
+            }
+        }
+
+        impl Serialize for $name {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                serializer.serialize_str(self.as_str())
+            }
+        }
+
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                String::deserialize(deserializer).map($name::from)
+            }
+        }
+
+        impl schemars::JsonSchema for $name {
+            fn schema_name() -> std::borrow::Cow<'static, str> {
+                stringify!($name).into()
+            }
+
+            fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+                schemars::json_schema!({ "type": "string" })
+            }
+        }
+    };
+}
+
+named_or_id!(EndgameView { Courses = "courses", Drills = "drills", Yours = "yours", Due = "due"; Course });
+named_or_id!(LessonView { Courses = "courses"; Course });
+named_or_id!(RepertoireStudy { Opening = "opening"; Study });
+named_or_id!(RepertoireChapter { All = "all"; Chapter });
 
 /// How the window was left: its normal bounds and its mode.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -585,6 +821,93 @@ mod tests {
     }
 
     /// The interface size an earlier release kept as `"auto"` reads as unset, which is Auto.
+    #[test]
+    fn the_views_kept_by_earlier_releases_read_as_their_choices_and_write_back_unchanged() {
+        let kept = json!({
+            "kchess:last-page": "Analysis",
+            "kchess:settings-section": "Voice input",
+            "kchess:leaderboard-perf": "top",
+            "kchess:leaderboard-title": "GM",
+            "kchess:openings-group": "flank",
+            "kchess:analysis-tool": "explorer",
+            "kchess:puzzle-tab": "rush",
+            "kchess:puzzle-history-filter": "offline",
+            "kchess:history-source": "Bookmarks",
+            "kchess:history-filter": "Win",
+            "kchess:watch-tab": "friends",
+            "kchess:studies-tab": "lichess",
+            "kchess:studies-sort": "name",
+            "kchess:practice-tab": "visualise",
+            "kchess:guess-side": "black",
+            "kchess:endgame-view": "lucena-and-philidor",
+            "kchess:lesson-view": "courses",
+            "kchess:repertoire-study": "opening",
+            "kchess:repertoire-color": "white",
+            "kchess:repertoire-chapter": "chapter-7",
+        });
+        let read = ViewPreferences::from_stored(kept.as_object().unwrap());
+        assert_eq!(read.last_page, Some(Page::Analysis));
+        assert_eq!(read.settings_section, Some(SettingsSection::Voice));
+        assert_eq!(read.leaderboard_perf, Some(LeaderboardCategory::Top));
+        assert_eq!(read.leaderboard_title, Some(LeaderboardTitles::Gm));
+        assert_eq!(read.openings_group, Some(OpeningsGroup::Flank));
+        assert_eq!(read.analysis_tool, Some(AnalysisTool::Explorer));
+        assert_eq!(read.puzzle_tab, Some(PuzzlesTab::Rush));
+        assert_eq!(
+            read.puzzle_history_filter,
+            Some(PuzzleHistoryFilter::Offline)
+        );
+        assert_eq!(read.history_source, Some(HistorySource::Bookmarks));
+        assert_eq!(read.history_filter, Some(HistoryFilter::Win));
+        assert_eq!(read.watch_tab, Some(WatchTab::Friends));
+        assert_eq!(read.studies_tab, Some(StudiesTab::Lichess));
+        assert_eq!(read.studies_sort, Some(StudiesSort::Name));
+        assert_eq!(read.practice_tab, Some(PracticeTab::Visualise));
+        assert_eq!(read.guess_side, Some(ColorName::Black));
+        assert_eq!(
+            read.endgame_view,
+            Some(EndgameView::Course("lucena-and-philidor".into()))
+        );
+        assert_eq!(read.lesson_view, Some(LessonView::Courses));
+        assert_eq!(read.repertoire_study, Some(RepertoireStudy::Opening));
+        assert_eq!(read.repertoire_color, Some(ColorName::White));
+        assert_eq!(
+            read.repertoire_chapter,
+            Some(RepertoireChapter::Chapter("chapter-7".into()))
+        );
+        let written: serde_json::Map<String, Value> = read
+            .each()
+            .iter()
+            .filter_map(|change| {
+                let (key, value) = change.stored();
+                Some((key.to_string(), value?))
+            })
+            .collect();
+        assert_eq!(Value::Object(written), kept);
+    }
+
+    #[test]
+    fn a_view_no_release_offers_reads_as_unset() {
+        let kept = json!({
+            "kchess:last-page": "Arena",
+            "kchess:settings-section": "voice input",
+            "kchess:leaderboard-perf": "correspondence-960",
+            "kchess:leaderboard-title": "gm",
+            "kchess:analysis-tool": "notes",
+            "kchess:watch-tab": "games",
+            "kchess:guess-side": "random",
+            "kchess:history-filter": "win",
+        });
+        let read = ViewPreferences::from_stored(kept.as_object().unwrap());
+        assert_eq!(
+            read,
+            ViewPreferences {
+                any_kept: true,
+                ..ViewPreferences::default()
+            }
+        );
+    }
+
     #[test]
     fn an_earlier_auto_zoom_reads_as_unset() {
         let read: ViewPreferences =

@@ -9,7 +9,7 @@ use futures::channel::mpsc;
 use gpui_kit::{App, AppContext as _, Context, Entity, Global};
 use kchess_contracts::Level;
 use kchess_contracts::calls;
-use kchess_contracts::check::{ArchivedGame, LibraryId, SessionBase, SessionObject};
+use kchess_contracts::check::{ArchivedGame, LibraryId, SessionBase};
 use kchess_contracts::types::{Library, PlayedGame, ProfileArea, SessionDocument, SessionKind};
 use kchess_ui::text;
 
@@ -216,7 +216,7 @@ async fn send(
         Write::Session(kind, session) => {
             core.request(calls::SaveSession {
                 kind: *kind,
-                session: SessionObject::of(session),
+                session: session.clone(),
                 based_on,
             })
             .await

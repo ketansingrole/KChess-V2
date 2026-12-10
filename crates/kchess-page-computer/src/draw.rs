@@ -388,7 +388,7 @@ impl ComputerPage {
 impl Render for ComputerPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        let board_size = self.layout.board_size(window);
+        let board_size = self.layout.board_size(window, cx);
         let max_width = if crate::settings::frontend(cx).zen_mode {
             PANEL_ZEN
         } else {
@@ -437,10 +437,7 @@ impl Render for ComputerPage {
             .when(self.stalled, |panel| {
                 panel.child(
                     h_flex().child(
-                        Button::new("try-again")
-                            .small()
-                            .icon(icon("rotate-cw"))
-                            .label(text::TRY_AGAIN)
+                        widgets::try_again_beside("try-again")
                             .on_click(cx.listener(|this, _, _, cx| this.try_again(cx))),
                     ),
                 )
@@ -471,8 +468,7 @@ impl Render for ComputerPage {
                 ply,
                 moves.len(),
                 select,
-                widgets::TurnButton::Named(text::computer::switch_sides_play(other).into(), flip),
-                cx,
+                widgets::TurnButton::Named(text::computer::switch_sides_play_2(other).into(), flip),
             ))
             .child(self.render_game_actions(narrow, &palette, cx));
 
