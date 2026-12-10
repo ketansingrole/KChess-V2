@@ -1,4 +1,3 @@
-
 use crate::loading::{Epoch, Loading};
 use kchess_contracts::calls;
 use kchess_contracts::check::OptionalAccount;
