@@ -30,7 +30,9 @@ Everything below is what no check can catch.
 - Releases: read `docs/releasing.md` first. Prepare a draft; publish, tag or push a tag only
   when the user asks.
 - Several agents share this repository, each in its own worktree: never `git stash`, never
-  commit in another session's checkout, remove your worktree once its branch has merged.
+  commit in another session's checkout, remove your worktree once its branch has merged. Every
+  worktree shares one stash, so where a tool or skill says to stash first (Mergify's stack
+  commands do), commit the unfinished work instead.
 - Run anything over a minute in the background with no input (`</dev/null`) and its output in a
   file; never wait in a `sleep` loop. The development shell is zsh on macOS (no `timeout`).
 - Never point a development run at a real profile: `cargo xtask app` uses a scratch one.
