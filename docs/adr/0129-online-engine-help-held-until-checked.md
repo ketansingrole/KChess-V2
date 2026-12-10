@@ -30,3 +30,4 @@ check must keep a failed check retried by the app, or help stays locked for good
 - `crates/kchess-page-online/src/state/mod.rs`: `OnlineState::assistance`, `resume_quietly`, `init`
 - `crates/kchess-page-online/src/state/assistance.rs`: `OnlineState::pause`, `OnlineState::schedule_recheck`, `check_again`
 - `crates/kchess-core/src/core.rs`: `Core::review_bridge`, `Core::engines_blocked`
+- `crates/kchess-ui-board/src/testing.rs`: `follow_assistance`
