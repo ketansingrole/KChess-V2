@@ -1,10 +1,3 @@
-//! A stand-in Lichess for the app's end-to-end tests and `cargo xtask bench`: one HTTP/1.1 server
-//! on 127.0.0.1 for the whole process, which the core reaches through its test origin. Tests run side by side, so each one
-//! that signs in (`Harness::signed_in`) has a `Session` of its own, told apart by its login.
-//!
-//! A request without a login is dropped unanswered: to every test that does not sign in, Lichess
-//! cannot be reached, as if nothing listened.
-
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -61,124 +54,62 @@ use tournaments::{bulk_pairings, organiser_write, public_events};
 
 const OPPONENT: &str = "Opponent";
 const GAME: &str = "E2eGame1";
-/// The game link the account makes.
 pub const GAME_LINK: &str = "E2eLink1";
-/// The correspondence game `Session::correspondence_turn` lists.
 pub const CORRESPONDENCE_GAME: &str = "E2eCorr1";
 const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 const KEEP_ALIVE: Duration = Duration::from_secs(5);
 
-/// What Lichess holds for one signed-in test.
 #[derive(Default)]
 pub struct Session {
     pub username: String,
-    /// How many times the app opened the event stream, which brings games and challenges.
     pub streams: usize,
-    /// How many of those streams the app is still reading. A request the app gave up on can
-    /// still arrive late, so when a stream opened says less than whether it is still open.
     pub listening: usize,
-    /// The login no longer works: its streams close and Lichess answers 401.
     pub revoked: bool,
-    /// The login was granted before KChess asked for its newer permissions: `/api/token/test`
-    /// lists only the first few.
     pub old_login: bool,
-    /// A game is under way: reported on the event stream and in `account/playing`.
     pub game: bool,
-    /// A correspondence game on the account's move is listed in `account/playing` too. The app
-    /// leaves it there (a correspondence game opens only when picked), among the games in
-    /// progress.
     pub correspondence_turn: bool,
-    /// The moves played so far in that game, as its board stream opens with them.
     pub correspondence_moves: String,
-    /// The game was started where the Board API cannot play it (`compat.board` false): its
-    /// board stream answers 400, as Lichess does.
     pub elsewhere: bool,
-    /// The account has years of history: ratings in every speed, a rating history and a few
-    /// dozen synced games, for screenshots of the pages that show them.
     pub showcase: bool,
-    /// The game's listing says the Board API can play it, but its board stream answers 400 (an
-    /// open one ends).
     pub board_refused: bool,
-    /// How many board streams were refused.
     pub refusals: usize,
-    /// How many times the app opened the game's board stream.
     pub board_streams: usize,
     pub moves: Vec<String>,
-    /// The game's Lichess variant key; standard when unset.
     pub variant: Option<&'static str>,
-    /// The arena the game is played in, where the player may berserk; none for a lobby game.
     pub tournament: Option<&'static str>,
-    /// The player went berserk: their clock is halved.
     pub berserked: bool,
-    /// The game is against Lichess's computer at this level, which has no account.
     pub ai: Option<u8>,
-    /// The game's board stream says it is correspondence: three days a move, no clock. (Its
-    /// listing stays rapid, so it still comes to the board on its own.)
     pub correspondence: bool,
-    /// Lichess's `status`, once the game has ended; `started` until then.
     pub finished: Option<&'static str>,
     pub winner: Option<&'static str>,
-    /// Black offers a draw or a takeback.
     pub draw_offered: bool,
     pub takeback_offered: bool,
-    /// The game's players' room, as Lichess keeps it: each line `(user, text)`, in order. Its
-    /// chat answers with them all; its board stream sends each as it is said (`Handle::say`).
     pub chat: Vec<(String, String)>,
-    /// The app's writes, in order ("POST /api/board/game/E2eGame1/move/e2e4").
     pub writes: Vec<String>,
-    /// The games the account bookmarked, by id: the first two of the showcase's at first.
     pub bookmarks: Option<Vec<String>>,
-    /// The account's private notes, newest first.
     pub notes: Vec<Value>,
-    /// Events still to send on the account's event stream, in order (a challenge received).
     pub events: Vec<Value>,
-    /// The challenge events sent on the account's event stream that the app has not accepted or
-    /// declined. Lichess lists them (`GET /api/challenge`) and sends them again on every event
-    /// stream that opens: the stream that took one may be a watcher the lobby then replaced,
-    /// which leaves challenges to the lobby (Windows Stress, 2026-11-27).
     pub inbox: Vec<Value>,
-    /// The account's game download waits until this is cleared: a sync still running.
     pub hold_games: bool,
-    /// A study chapter's deletion waits until this is cleared, once recorded: Lichess still
-    /// answering.
     pub hold_study_deletes: bool,
-    /// The games the account's download sends (after the showcase's), as Lichess's export
-    /// writes them (`set_up`); none for most tests.
     pub synced: Vec<Value>,
-    /// `account/playing` waits until this is cleared: the check for a game in progress still
-    /// running.
     pub hold_playing: bool,
-    /// The check for a game in progress (`account/playing` without `nb`, as signing in asks) is
-    /// answered 503: Lichess failing it.
     pub fail_check: bool,
-    /// The check for a game in progress has been answered.
     pub checked: bool,
-    /// A solved puzzle's result waits while this is set: Lichess still answering.
     pub hold_solves: bool,
-    /// The engines registered on the account (`/api/external-engine`), as Lichess lists them.
     pub engines: Vec<Value>,
-    /// The account is a member of `TEAM` and leads it.
     pub teams: bool,
-    /// The other stand-in teams the account joined, and those it asked to join.
     pub joined_teams: Vec<String>,
     pub requested_teams: Vec<String>,
-    /// The account is in kid mode.
     pub kid: bool,
-    /// The bulk pairings the account scheduled, as Lichess lists them.
     pub bulks: Vec<Value>,
-    /// The seconds after 2020-01-01 00:00:00 UTC at which the account's own studies last
-    /// changed, as their `Last-Modified` says: long before this computer's clock.
     pub studies_edited: u32,
-    /// The game plays this line by itself, one move every `LINE_MOVE_EVERY` from when its board
-    /// stream opens, each stream from the start (`cargo xtask bench`): nobody moves.
     pub autoplay: Option<&'static [&'static str]>,
-    /// Counts changes: a game stream sends the state again whenever this moves on.
     version: usize,
 }
 
 impl Session {
-    /// The game changed: its streams send the new state.
     pub fn changed(&mut self) {
         self.version += 1;
     }
@@ -188,14 +119,10 @@ impl Session {
 pub struct Handle(Arc<Mutex<Session>>);
 
 impl Handle {
-    /// A test that fails while holding the session must not fail every test after it: the
-    /// server is shared, so a poisoned lock is taken over as it is.
     pub fn lock(&self) -> MutexGuard<'_, Session> {
         kchess_host::lock(&self.0)
     }
 
-    /// A game starts while the app listens (a seek paired, a challenge accepted elsewhere): the
-    /// account's event stream announces it, and its board stream plays it.
     pub fn start_game(&self) {
         let mut session = self.lock();
         session.game = true;
@@ -205,8 +132,6 @@ impl Handle {
         session.changed();
     }
 
-    /// `user` says `text` in the game's players' room: Lichess keeps it, so a read of the chat
-    /// answers with it, and its board stream sends it as a `chatLine`.
     pub fn say(&self, user: &str, text: &str) {
         let mut session = self.lock();
         session.chat.push((user.to_string(), text.to_string()));
@@ -216,9 +141,7 @@ impl Handle {
 struct Server {
     http: kchess_testkit::Server,
     next: AtomicUsize,
-    /// By the code the sign-in returns with, which is also the end of the login.
     sessions: Mutex<HashMap<String, Handle>>,
-    /// Seconds each player has played beyond `account`'s, by lowercase name (`play`).
     played: Mutex<HashMap<String, u64>>,
 }
 
@@ -236,24 +159,18 @@ fn server() -> &'static Server {
     })
 }
 
-/// `name` finishes a game of `seconds`: their profile's play time grows by it.
 pub fn play(name: &str, seconds: u64) {
     *kchess_host::lock(&server().played)
         .entry(name.to_lowercase())
         .or_default() += seconds;
 }
 
-/// The origin the core is pointed at.
 pub fn base() -> String {
     server().http.base().to_string()
 }
 
-/// Every permission KChess asks Lichess for, comma-separated, as `/api/token/test` grants a
-/// login made since they were all asked for (`grant_every_scope`).
 static EVERY_SCOPE: OnceLock<String> = OnceLock::new();
 
-/// The permissions KChess asks for (the core's `every_scope`): the stand-in does not depend on
-/// the core, so its user names them once before signing in.
 pub fn grant_every_scope(scopes: &[&str]) {
     EVERY_SCOPE.get_or_init(|| scopes.join(","));
 }
@@ -262,7 +179,6 @@ fn every_scope() -> String {
     EVERY_SCOPE.get().cloned().unwrap_or_default()
 }
 
-/// A new session, and the code that signs in to it.
 pub fn session(username: &str, game: bool) -> (String, Handle) {
     let server = server();
     let code = server.next.fetch_add(1, Ordering::SeqCst).to_string();
@@ -275,8 +191,6 @@ pub fn session(username: &str, game: bool) -> (String, Handle) {
     (code, session)
 }
 
-/// Return from the login page to the core's callback, as the browser does; `url` is the page the
-/// core asked to open.
 #[allow(
     clippy::expect_used,
     reason = "a test's step: a login the core cannot finish fails the test"
@@ -299,8 +213,6 @@ pub fn return_from_login(url: &str, code: &str) {
         "GET /{path}?code={code}&state={state} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"
     )
     .expect("the callback is written");
-    // Read the page to its end, then hang up first, as a browser does: the core's callback
-    // waits for that before it closes.
     let mut response = Vec::new();
     let mut chunk = [0u8; 1024];
     while !response_complete(&response) {
@@ -311,7 +223,6 @@ pub fn return_from_login(url: &str, code: &str) {
     }
 }
 
-/// Whether `response` holds a whole response: its head and the `Content-Length` bytes after it.
 fn response_complete(response: &[u8]) -> bool {
     let Some(end) = response.windows(4).position(|window| window == b"\r\n\r\n") else {
         return false;
@@ -326,7 +237,6 @@ fn response_complete(response: &[u8]) -> bool {
     response.len() >= end + 4 + length
 }
 
-/// The session a request signs in as: the code its `Bearer lip_e2e_<code>` token was made from.
 fn login(request: &Request) -> Option<String> {
     request
         .header("authorization")?
@@ -355,7 +265,6 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     {
         return answer;
     }
-    // Nobody signed in: no answer at all.
     let Some(session) = session else {
         unknown_path(&request);
         return Ok(());
@@ -363,7 +272,6 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     signed_in(&request, &session, out)
 }
 
-/// A login's token, made from the code it signs in with.
 fn token(request: &Request, out: &mut TcpStream) -> Option<std::io::Result<()>> {
     if (request.method.as_str(), request.path()) == ("POST", "/api/token") {
         let code = request
@@ -379,7 +287,6 @@ fn token(request: &Request, out: &mut TcpStream) -> Option<std::io::Result<()>> 
     None
 }
 
-/// What a signed-in login asks for, past every public page.
 fn signed_in(request: &Request, session: &Handle, out: &mut TcpStream) -> std::io::Result<()> {
     if session.lock().revoked {
         return unauthorized(out);
@@ -407,8 +314,6 @@ fn signed_in(request: &Request, session: &Handle, out: &mut TcpStream) -> std::i
             return ndjson_lines(out, &games);
         }
     }
-    // The account trains in `TRAINED_THEME` too: a batch of one puzzle, numbered on each draw, and
-    // each solve moves its rating by 7.
     if path == format!("/api/puzzle/batch/{TRAINED_THEME}") {
         if request.method == "POST" {
             while session.lock().hold_solves {
@@ -444,7 +349,6 @@ fn signed_in(request: &Request, session: &Handle, out: &mut TcpStream) -> std::i
     if let Some(answered) = own_studies(session, request.method.as_str(), path, out) {
         return answered;
     }
-    // The account's own profile, as anyone's: the Online page shows it with its rating history.
     let own = format!("/api/user/{}", session.lock().username.to_lowercase());
     if request.method == "GET" && path.to_lowercase() == own {
         let username = session.lock().username.clone();
@@ -459,7 +363,6 @@ fn signed_in(request: &Request, session: &Handle, out: &mut TcpStream) -> std::i
     {
         return answer;
     }
-    // The organiser's writes, recorded with what they send.
     social_signed(session, request, out)
         .or_else(|| organiser_write(session, request, out))
         .or_else(|| team_signed(session, request, out))
@@ -482,7 +385,6 @@ fn unauthorized(out: &mut TcpStream) -> std::io::Result<()> {
     kchess_testkit::json(out, 401, &json!({ "error": "No such token" }))
 }
 
-/// The requests the stand-in has no answer for, as "GET /api/…", which a benchmark reports.
 static UNKNOWN: Mutex<std::collections::BTreeSet<String>> =
     Mutex::new(std::collections::BTreeSet::new());
 
@@ -490,7 +392,6 @@ fn unknown_path(request: &Request) {
     kchess_host::lock(&UNKNOWN).insert(format!("{} {}", request.method, request.path()));
 }
 
-/// Every request so far the stand-in had no answer for.
 pub fn unknown() -> Vec<String> {
     kchess_host::lock(&UNKNOWN).iter().cloned().collect()
 }
@@ -511,8 +412,6 @@ fn ndjson_lines(out: &mut TcpStream, lines: &[Value]) -> std::io::Result<()> {
     kchess_testkit::ndjson(out, lines)
 }
 
-/// An ndjson stream: `first`'s lines at once, then `next`'s whenever it has one, with keep-alives
-/// in between, until the app hangs up or `open` says it is over.
 fn stream(
     out: &mut TcpStream,
     first: Vec<Value>,

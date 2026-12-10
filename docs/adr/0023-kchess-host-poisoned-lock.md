@@ -13,3 +13,4 @@ Every holder of such a lock must leave its data whole between statements, so wha
 
 ## Where
 - `crates/kchess-host/src/lib.rs`: `lock`
+- `crates/kchess-standin/src/lichess.rs`: `Handle::lock`

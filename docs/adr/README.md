@@ -124,3 +124,22 @@ the old one's status `Superseded by NNNN`.
 | [0134](0134-online-presence-poll.md) | Players' presence is polled every five seconds during a real-time game only |
 | [0135](0135-online-start-options-checked-as-core.md) | A game asked for is checked by the core's own validators before it is started |
 | [0136](0136-screenshot-tests-wait-on-app-state.md) | Screenshot tests advance the app's own clock and wait on its state before each picture |
+| [0400](0400-kchess-ui-board-cached-view.md) | The board is drawn as a cached view |
+| [0401](0401-kchess-ui-board-follows-chessground.md) | The board's pointer, own moves and premoves behave as Chessground and lila do |
+| [0402](0402-kchess-ui-board-move-kept-until-answered.md) | The board keeps the player's move until the page answers it |
+| [0403](0403-kchess-ui-board-outside-coordinates-gutter.md) | Coordinates drawn outside the board sit in a gutter inside its own bounds |
+| [0404](0404-kchess-ui-board-piece-slides.md) | Pieces slide as Chessground animates, and only when a slide can keep up |
+| [0405](0405-lesson-castling-as-king-takes-rook.md) | Lesson moves are UCI with castling written as the king taking its rook |
+| [0406](0406-lesson-steps-judged-in-domain.md) | Lesson steps are judged in the domain, mate steps by an exhaustive solver held to three moves |
+| [0407](0407-joined-tournaments-per-account.md) | Joined tournaments belong to an account, and a signed-out account's are forgotten |
+| [0408](0408-library-documents-kept-when-unreadable.md) | A library document that is damaged or from a newer release is kept, not replaced |
+| [0409](0409-library-saves-refuse-a-changed-base.md) | A save of a session or a study names what it was based on, and is refused when the profile changed since |
+| [0410](0410-mistake-drills-follow-insights.md) | Mistake drills name tactics as Insights counts them, and a tactic adds at most 30 at a time |
+| [0411](0411-played-games-one-row-each.md) | Played games are stored one row each, within the limits the single archive document had |
+| [0412](0412-settings-close-action-default-kept.md) | Choosing the platform's own close action keeps the setting at Default |
+| [0413](0413-settings-latest-read-wins.md) | Settings keeps only the latest answer to its storage size and engine reads |
+| [0414](0414-settings-test-notification-delay.md) | A test notification is sent five seconds after it is asked for |
+| [0415](0415-lichess-spectator-one-session.md) | The spectator runs one watch at a time, its token cancelled in the lock that moves it on |
+| [0416](0416-lichess-tv-move-list-line-up.md) | A TV game's move list is lined up with Lichess's export and never shows a wrong move |
+| [0417](0417-lichess-watch-feeds.md) | Watching a Lichess TV channel or game asks again when its feed goes quiet |
+| [0418](0418-kchess-standin-lichess-one-server.md) | The stand-in Lichess is one server per process, telling tests apart by their login |
