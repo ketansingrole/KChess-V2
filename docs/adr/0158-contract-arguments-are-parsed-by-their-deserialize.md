@@ -30,8 +30,9 @@ An argument type's `Deserialize` is its check. There is no `Validate` trait.
   place: a theme file is read as `check::ThemeFile`, and the domain's `OnlineOptions` crosses as
   `check::OnlineGameOptions`, which the orphan rule would otherwise forbid.
 - `check::check::<T>` reads an argument as `T`; `typed` in `core_api!` is that call.
-- A newtype argument keeps its field private (`text!`, `list!`, `number!`, `value!`, `Bounded`): its `new` runs the same
-  check and answers the core's refusal, so a frontend cannot make one the core would refuse.
+- A newtype argument keeps its field private (`text!`, `list!`, `number!`, `value!`,
+  `Bounded`): its `new` runs the same check and answers the core's refusal, so a frontend
+  cannot make one the core would refuse.
   `calls::build(|| Ok(calls::X { id: TeamId::new(id)?, .. }))` makes a call from them; a
   `Result<C, CoreError>` is itself a call that answers the refusal without reaching the core, and
   `CoreCall::made` gives the call inside it (the scripted core answers that one).
