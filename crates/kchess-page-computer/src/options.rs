@@ -338,7 +338,7 @@ impl GameOptions {
     }
 
     /// Where the game starts: the standard position, Chess960, a variant or a position.
-    fn render_start(&self, selected: usize, palette: &Palette, cx: &Context<Self>) -> AnyElement {
+    fn render_start(&self, selected: Start, palette: &Palette, cx: &Context<Self>) -> AnyElement {
         widgets::field(
             "Start from",
             {
@@ -346,21 +346,16 @@ impl GameOptions {
                 widgets::pill_tabs(
                     "start",
                     vec![
-                        (None, "Standard".into()),
-                        (None, "Chess960".into()),
-                        (None, "Variant".into()),
-                        (None, "A position".into()),
+                        (Start::Standard, None, "Standard".into()),
+                        (Start::Chess960, None, "Chess960".into()),
+                        (Start::Variant, None, "Variant".into()),
+                        (Start::Fen, None, "A position".into()),
                     ],
                     selected,
-                    move |index, _, cx| {
+                    move |start, _, cx| {
                         options
                             .update(cx, |this, cx| {
-                                this.start = match index {
-                                    1 => Start::Chess960,
-                                    2 => Start::Variant,
-                                    3 => Start::Fen,
-                                    _ => Start::Standard,
-                                };
+                                this.start = start;
                                 cx.notify();
                             })
                             .ok();
@@ -562,18 +557,12 @@ impl Render for GameOptions {
         let blocked = fen_problem.is_some() || number_problem.is_some();
         let people =
             self.start == Start::Standard && matches!(self.opponent(cx), Opponent::People(_));
-        let selected = match self.start {
-            Start::Standard => 0,
-            Start::Chess960 => 1,
-            Start::Variant => 2,
-            Start::Fen => 3,
-        };
         let hint = self
             .variant_text(cx)
             .map(|variant| variant.hint().to_string());
         v_flex()
             .gap(space::L)
-            .child(self.render_start(selected, &palette, cx))
+            .child(self.render_start(self.start, &palette, cx))
             .when(self.start == Start::Chess960, |form| {
                 form.child(new_game::chess960_field(
                     &self.number,

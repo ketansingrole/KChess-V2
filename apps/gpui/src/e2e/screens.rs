@@ -1251,11 +1251,11 @@ fn content(out: &Path, appearance: Appearance) {
     })
     .expect("the window");
     shoot(&mut cx, "analysis-moves", 1);
-    click(&mut cx, "Review".into());
+    click(&mut cx, ("analysis-tools", 1usize).into());
     shoot(&mut cx, "analysis-review-start", 1);
     click(&mut cx, "review-start".into());
     shoot(&mut cx, "analysis-reviewed", 20);
-    click(&mut cx, "Explorer".into());
+    click(&mut cx, ("analysis-tools", 2usize).into());
     shoot(&mut cx, "analysis-explorer", 4);
     for (page, name) in [
         (Page::Puzzles, "puzzles"),

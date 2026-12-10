@@ -6,57 +6,26 @@ use super::*;
 use crate::prefs::ViewPreference;
 use kchess_ui::space;
 use kchess_ui::theme::font;
-use kchess_ui::theme::icon_size;
 use kchess_ui_nav::link::{Link, follow};
 
 impl AnalysisPage {
     /// The tool under the engine, one at a time.
     fn render_tabs(&self, tool: Tool, palette: &Palette) -> impl IntoElement {
-        let tabs = [
-            (Tool::Moves, "Moves", icon("list-tree")),
-            (Tool::Review, "Review", icon("chart-line")),
-            (Tool::Explorer, "Explorer", icon("book-database")),
-        ];
-        h_flex()
-            .flex_none()
-            .gap(space::XS)
-            .p(space::XXS)
-            .rounded(radii::BOX)
-            .border_1()
-            .border_color(palette.border)
-            .bg(palette.bg)
-            .children(tabs.into_iter().map(|(choice, label, glyph)| {
-                let chosen = choice == tool;
-                h_flex()
-                    .id(label)
-                    .test_support()
-                    .role(Role::Tab)
-                    .keyboard_focus(palette.primary)
-                    .aria_label(label)
-                    .aria_selected(chosen)
-                    .flex_1()
-                    .justify_center()
-                    .gap(space::S)
-                    .px(space::S)
-                    .py(space::XS)
-                    .rounded(radii::BOX)
-                    .text_size(font::BODY)
-                    .font_weight(FontWeight::MEDIUM)
-                    .cursor_pointer()
-                    .when(chosen, |tab| {
-                        tab.bg(palette.accented).text_color(palette.highlighted)
-                    })
-                    .when(!chosen, |tab| {
-                        tab.text_color(palette.text_muted)
-                            .pressable_text(palette.highlighted)
-                    })
-                    .on_click(move |_, window, cx| {
-                        crate::prefs::set(cx, ViewPreference::AnalysisTool(Some(choice)));
-                        window.refresh();
-                    })
-                    .child(glyph.size(icon_size::MEDIUM))
-                    .child(label)
-            }))
+        widgets::pill_tabs(
+            "analysis-tools",
+            vec![
+                (Tool::Moves, Some(icon("list-tree")), "Moves".into()),
+                (Tool::Review, Some(icon("chart-line")), "Review".into()),
+                (
+                    Tool::Explorer,
+                    Some(icon("book-database")),
+                    "Explorer".into(),
+                ),
+            ],
+            tool,
+            |choice, _, cx| crate::prefs::set(cx, ViewPreference::AnalysisTool(Some(choice))),
+            palette,
+        )
     }
 
     fn render_moves(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
