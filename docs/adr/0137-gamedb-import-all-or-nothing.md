@@ -1,0 +1,21 @@
+# 0137. A game database import leaves the database as it was when it fails or is cancelled
+
+Status: Accepted. Recorded from code comments, 2026-12-10.
+
+## Context
+An import can run for minutes over millions of games, and KChess can be stopped, the import cancelled or the disk filled at any point. A search that saw half an import, or an opening tree counting games that were later undone, would report figures no file holds.
+
+## Decision
+- A new database is written to a `.partial` file with no journal (`schema::create`) and renamed into place only once it is complete, so a failure or a cancel leaves no database behind.
+- Games added to an existing database are committed in batches under their import's id and stay invisible to searches until the import is marked finished (`search::visible`). The opening tree rows and the position index are written only in the final transaction (`finish_import`), so a failure deletes the import's games (`undo`) and the tree is untouched.
+- A database rebuilt in place (`Target::Replace`) drops its earlier games, their tree rows, their position index and the names only they had in that same final transaction: a search sees the old games or the new ones, never a mix.
+- An import that never finished leaves games no search sees. The next import or edit of that database deletes them before it begins (`begin_import`), because the next import to finish would otherwise make them visible. A failed undo is reported beside the import's own error (`undone`) and cleaned up next time.
+- An import reads only a regular file outside the profile (`Source::chosen`), so a chosen path can never import the profile's own files.
+
+## Consequences
+A change to the import must keep every write before `finish_import` invisible, and the tree and position index written only in that final transaction. Leftover unfinished imports cost a delete at the start of the next import.
+
+## Where
+- `crates/kchess-core-gamedb/src/gamedb/import.rs`: `run`, `read_into`, `begin_import`, `finish_import`, `undone`, `undo`, `Source::chosen`
+- `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `create`, `finish`
+- `crates/kchess-core-gamedb/src/gamedb/search.rs`: `visible`

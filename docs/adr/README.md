@@ -86,8 +86,8 @@ the old one's status `Superseded by NNNN`.
 | [0073](0073-kchess-voice-library-outlives-functions.md) | libvosk stays loaded for as long as the functions taken from it |
 | [0074](0074-kchess-voice-pipe-protocol.md) | The voice helper answers framed requests on stdin with one JSON line each on stdout |
 | [0075](0075-kchess-ui-spacing-scale.md) | Space takes a step of one spacing scale |
-| [0080](0080-platform-menus-dialogs-and-keys.md) | One set of menus, dialogs and key names, each in the platform's own form |
 | [0076](0076-a11y-spoken-text-contrast-floors.md) | Page text is spoken, notices go through one live region, and every theme meets contrast floors |
+| [0080](0080-platform-menus-dialogs-and-keys.md) | One set of menus, dialogs and key names, each in the platform's own form |
 | [0081](0081-window-minimum-follows-interface-size.md) | The smallest window follows the interface size, and one size class lays out every page |
 | [0082](0082-privacy-permissions-policy-and-deleting-data.md) | Lichess permissions are asked when a feature needs them, the privacy policy is made from the core's sources, and Delete all data removes the profile and its keychain key |
 | [0083](0083-launch-window-before-the-core.md) | The window opens before the core, files are written off the main thread, and long lists draw only what shows |
@@ -107,6 +107,26 @@ the old one's status `Superseded by NNNN`.
 | [0097](0097-xtask-fuzz-targets-checked.md) | `check` compiles the fuzz targets on stable Cargo |
 | [0098](0098-xtask-gpui-libraries-first.md) | On Linux, `check` refuses at once when GPUI's system libraries are missing |
 | [0099](0099-xtask-ci-changes-scope.md) | CI runs its code jobs only for more than documents, and its packaging jobs only for what packaging reads |
+| [0100](0100-lichess-account-epochs.md) | A Lichess logout or account removal ends the work started before it, through login and account epochs |
+| [0101](0101-lichess-export-game.md) | A single Lichess game is exported anonymously through the ids export, and kept once finished |
+| [0102](0102-lichess-login-fallbacks.md) | A Lichess request uses a stored login when it helps, falls back to anonymous when refused, and never makes signing out wait |
+| [0103](0103-lichess-path-segment-dot-segments.md) | A Lichess path segment that is `.` or `..` is sent as the literal text `%2E` |
+| [0104](0104-lichess-profile-cache.md) | Lichess profiles are kept in memory for five minutes and served from the persisted copy when Lichess cannot be reached |
+| [0105](0105-core-api-engine.md) | The engine's methods: one search per window, superseded and stopped by request, and reviews reported as they are stored |
+| [0106](0106-core-api-game-databases.md) | Game database writes leave every database as it was when they fail or are cancelled, and Your games is never written by hand |
+| [0107](0107-core-api-lichess-and-chesscom.md) | Reads from Lichess and Chess.com answer as those sites order and bound them, and each write says whose login it needs |
+| [0108](0108-core-api-local-library.md) | The local library answers what a change left, so a frontend never reads it again, and refuses a save over a change made elsewhere |
+| [0109](0109-core-api-method-contract.md) | A core method's meaning beyond its signature is recorded by area, under shared conventions |
+| [0110](0110-core-api-online-and-spectate.md) | Online play's writes never repeat, and watching answers a session that stops only itself |
+| [0111](0111-puzzle-results-follow-lichess.md) | Puzzle results are sent to Lichess as Lichess itself scores them |
+| [0112](0112-puzzle-session-reply-tokens.md) | The puzzle session decides in the domain, and a host reply counts only while its token is current |
+| [0113](0113-split-pgn-lichess-games.md) | A multi-game PGN is split where a blank line comes before a tag, outside comments and strings |
+| [0114](0114-study-chapters-rows-with-distinct-ids.md) | A study's chapters are rows of their own, and no two chapters of a study share an id |
+| [0115](0115-study-cloud-download-compares-names-and-structure.md) | Download latest replaces a cloud study only when its moves, names and chapter order are unchanged since |
+| [0116](0116-study-command-reads-target-writes-changes.md) | A study command reads only its target and writes only what changed |
+| [0117](0117-study-saves-based-on-what-the-window-read.md) | A chapter save is refused once the chapter holds moves the window did not read |
+| [0118](0118-core-bridge-test-delays.md) | In tests, the app's core bridge delays answers and events in order, and closing it ends and waits for that work |
+| [0119](0119-newest-read-and-cancelled-lookups.md) | Only a surface's newest profile read is shown, and a lookup a newer one replaces is cancelled in the core |
 | [0120](0120-time-out-is-final.md) | A time-out in a computer game is final and cannot be taken back |
 | [0121](0121-gamedb-position-lookup-at-any-depth.md) | A database position lookup sums the opening tree and the position index, and replays games when filtered |
 | [0122](0122-gamedb-position-search-cache.md) | The games a position search found are kept for its pages, keyed by the search and the last finished import |
@@ -124,6 +144,24 @@ the old one's status `Superseded by NNNN`.
 | [0134](0134-online-presence-poll.md) | Players' presence is polled every five seconds during a real-time game only |
 | [0135](0135-online-start-options-checked-as-core.md) | A game asked for is checked by the core's own validators before it is started |
 | [0136](0136-screenshot-tests-wait-on-app-state.md) | Screenshot tests advance the app's own clock and wait on its state before each picture |
+| [0137](0137-gamedb-import-all-or-nothing.md) | A game database import leaves the database as it was when it fails or is cancelled |
+| [0138](0138-packed-pgn-reading.md) | Packed PGN files are read as one stream of PGN text, with archive limits set by what 7-Zip, zip and bzip2 tools write |
+| [0139](0139-what-a-game-adds-to-the-indexes.md) | The opening tree leaves out unfinished games, and the position index records each pawn structure of a game once |
+| [0140](0140-insights-grouping-hash-index.md) | Insights groups games in first-seen order through a hash index |
+| [0141](0141-insights-report-cache-key.md) | An Insights report is kept by its filter, tablebases and time zone, and its games are replayed off the database |
+| [0142](0142-insights-standard-leaves-out-variants.md) | Standard chess Insights leave out the games Lichess files under a variant |
+| [0143](0143-review-brilliant-moves.md) | A brilliant move is a deep, sound, accepted piece sacrifice in standard rules, shown only |
+| [0144](0144-review-end-check-skipped.md) | A review's analysis skips the game-end check when every position has a score |
+| [0145](0145-review-figures-match-v8.md) | Review figures are computed bit for bit as V8 computes them |
+| [0146](0146-review-follows-lichess.md) | A review judges moves by Lichess's curve, and reads Lichess's own analysis where it exists |
+| [0147](0147-xtask-sweep-superseded-units.md) | The build sweep deletes a compiled unit only when Cargo's own records say no current build may use it |
+| [0148](0148-move-tree-bounded-and-flat.md) | The analysis move tree is addressed by UCI paths, bounded, and never walked by recursion |
+| [0149](0149-tree-pgn-round-trip.md) | A move tree written as PGN reads back as the same tree |
+| [0150](0150-asc-pinned.md) | Workflows install asc only through the repository's action, at its pinned release |
+| [0151](0151-release-commit-builds.md) | A push to main of an untagged version is a release commit, and only its push builds with the release profile, thin LTO on macOS |
+| [0152](0152-rust-caches.md) | A job restores its Rust cache itself through the repository's action, keyed by the build, and only main saves one |
+| [0153](0153-workflow-files-checked.md) | Every workflow and repository action is checked by xtask's tests before it reaches GitHub |
+| [0154](0154-xtask-program-cache.md) | CI's `changes` job and the release tag's jobs run xtask's program from a cache keyed by every source it is built from |
 | [0210](0210-linux-window-keeps-its-smallest-size.md) | Linux's window keeps the smallest size too, through a vendored Linux backend |
 | [0211](0211-delete-all-data-erases-before-quitting.md) | Delete all data erases the profile before KChess quits |
 | [0212](0212-f1-opens-help.md) | F1 and ⌘? open KChess Help |
