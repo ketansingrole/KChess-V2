@@ -115,7 +115,7 @@ theme. KChess's own 17 icons are filled outlines, as Fluent's are, and a 14 pt i
 
 ### Consistency and design system (9.5)
 
-One component per role (ADR 0138). A control's label is `text_label()`, never 14 px medium by
+One component per role (ADR 0200). A control's label is `text_label()`, never 14 px medium by
 hand; a spinner is `spinner(SpinnerSize::…)`, one of three sizes beside a caption, beside text or
 filling a page; Try again is `try_again`, `try_again_inline` or `try_again_beside`; cards and
 tiles stand `space::CARD_GAP` apart; the top bar has one breakpoint (`top_bar_roomy`) and pages
@@ -151,7 +151,7 @@ Copy FEN, Notifications and the top bar's), and menu items show theirs (the anal
 Redo and Copy PGN). History and Database rows have context menus, opened by right-click,
 Shift+F10 or, outside macOS, the Menu key; so do sidebar rows (Open, the page's help article,
 Show or Hide Sidebar), and Shift+F10 or the Menu key opens the same menu on the row the arrows
-chose, through a patch to the vendored GPUI Kit (ADR 0138). Each notification has a More actions
+chose, through a patch to the vendored GPUI Kit (ADR 0200). Each notification has a More actions
 button, a Tab stop, offering Open, Mark as read and Dismiss. The sidebar's footer and Settings'
 categories are in the Tab order (one stop each, arrows within, as the HIG's sidebars); F6 moves
 between panes. Icon-only buttons are 28 px, the HIG's macOS default, not the 24 px minimum, and
@@ -205,7 +205,7 @@ its space is for. Report a Problem, in the Help menu, the account menu and About
 happened, saves it with the diagnostics (version, platform, recent log, private details removed)
 in one file, then opens a new issue with the description filled in. There is no tour: KChess
 teaches in context and in its help, which the HIG's onboarding asks to be fast and optional
-(ADR 0138). What remains:
+(ADR 0200). What remains:
 
 - Help has no key of its own: F1 and ⌘? open Keyboard Shortcuts.
 - The issue page is on GitHub: filing the report itself needs a browser and an account there.
