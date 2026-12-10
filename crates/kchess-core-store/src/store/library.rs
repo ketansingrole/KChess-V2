@@ -983,7 +983,7 @@ mod tests {
             )
             .expect("save session");
             let snapshot = snapshot_of(&QUIET, &db, 1.0).expect("other documents remain readable");
-            assert_eq!(snapshot["studyError"], json!(DAMAGED_STUDIES.english()));
+            assert_eq!(snapshot["studyError"], json!(DAMAGED_STUDIES));
             assert_eq!(snapshot["sessions"]["analysis"]["pgn"], json!("1. d4 *"));
             assert!(
                 study_command(

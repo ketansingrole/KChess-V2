@@ -31,7 +31,7 @@ fn diagnostics_note(settings: &mut Settings) -> Option<String> {
         .app
         .cx()
         .update(|cx| page.read(cx).exports.diagnostics_note.clone())
-        .map(|note| note.to_string())
+        .map(|note| kchess_ui::text::said(&note))
 }
 
 /// Export diagnostics asks where to save them and saves this build's facts there; cancelled, it

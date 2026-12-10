@@ -49,7 +49,8 @@ pub(super) fn from<T: serde::de::DeserializeOwned>(value: Value) -> T {
 
 /// A TV channel with `name` on it.
 pub(super) fn channel(key: &str, label: &str, name: Option<&str>) -> Value {
-    let mut channel = json!({ "key": key, "label": label });
+    let mut channel =
+        json!({ "key": key, "label": { "id": "said-data", "args": { "text": label } } });
     if let Some(name) = name {
         channel["player"] = json!({ "name": name, "title": "GM", "rating": 2800 });
     }
