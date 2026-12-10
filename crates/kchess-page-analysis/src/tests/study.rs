@@ -297,7 +297,7 @@ fn a_save_another_window_overtook_keeps_an_unsaved_copy(cx: &mut gpui_kit::TestA
         board
             .read(|page| page.study_error().map(str::to_string))
             .as_deref(),
-        Some(crate::STALE_COPY)
+        Some(crate::STALE_COPY.as_str())
     );
     assert!(board.pgn().contains("O-O"), "the board keeps its moves");
     assert!(!shelf.study("openings").chapters[0].pgn.contains("Nf6"));

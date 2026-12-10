@@ -11,6 +11,7 @@ use gpui_kit::component::{IndexPath, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use shakmaty::Color;
 
 use crate::board::{BoardState, ChessBoard};
@@ -125,8 +126,8 @@ impl GameOptions {
         let variant_fen = cx.new(|cx| {
             let label = fairy_variants()
                 .nth(variant_row)
-                .map_or("Variant", Variant::label);
-            let mut input = InputState::new(window, cx).placeholder(format!("{label} start"));
+                .map_or(text::computer::VARIANT.as_str(), Variant::label);
+            let mut input = InputState::new(window, cx).placeholder(text::computer::start(label));
             if start == Start::Variant && default_fen != fen {
                 input.set_value(fen.clone(), window, cx);
             }
@@ -135,7 +136,7 @@ impl GameOptions {
         let clock = clock_select(current.clock, window, cx);
         let color = cx.new(|cx| {
             SelectState::new(
-                vec!["White".into(), "Black".into()],
+                vec![text::SIDE_WHITE.into(), text::SIDE_BLACK.into()],
                 Some(IndexPath::new(usize::from(current.color == Color::Black))),
                 window,
                 cx,
@@ -269,14 +270,14 @@ impl GameOptions {
         }
         let text = self.fen.read(cx).value().trim().to_string();
         if text.is_empty() {
-            return Some("Paste a FEN, or set up the position in the board editor".into());
+            return Some(text::computer::PASTE_A_FEN_OR_SET_UP.into());
         }
         crate::game::setup_problem(Variant::Standard, &text).map(SharedString::from)
     }
 
     fn number_problem(&self, cx: &App) -> Option<SharedString> {
         (self.start == Start::Chess960 && self.number960(cx).is_none())
-            .then(|| "Enter a number from 0 to 959".into())
+            .then(|| text::computer::ENTER_A_NUMBER_FROM_0_TO.into())
     }
 
     fn chosen(&self, cx: &App) -> Chosen {
@@ -339,16 +340,16 @@ impl GameOptions {
     /// Where the game starts: the standard position, Chess960, a variant or a position.
     fn render_start(&self, selected: usize, palette: &Palette, cx: &Context<Self>) -> AnyElement {
         widgets::field(
-            "Start from",
+            text::computer::START_FROM.as_str(),
             {
                 let options = cx.entity().downgrade();
                 widgets::pill_tabs(
                     "start",
                     vec![
-                        (None, "Standard".into()),
-                        (None, "Chess960".into()),
-                        (None, "Variant".into()),
-                        (None, "A position".into()),
+                        (None, text::computer::STANDARD.into()),
+                        (None, text::computer::CHESS960.into()),
+                        (None, text::computer::VARIANT.into()),
+                        (None, text::computer::A_POSITION.into()),
                     ],
                     selected,
                     move |index, _, cx| {
@@ -379,8 +380,8 @@ impl GameOptions {
             .gap(space::M)
             .child(
                 widgets::field(
-                    "Clock",
-                    Select::new(&self.clock).accessibility_label("Clock"),
+                    text::computer::CLOCK.as_str(),
+                    Select::new(&self.clock).accessibility_label(text::computer::CLOCK),
                     None,
                     palette,
                 )
@@ -388,8 +389,8 @@ impl GameOptions {
             )
             .child(
                 widgets::field(
-                    "You play",
-                    Select::new(&self.color).accessibility_label("You play"),
+                    text::computer::YOU_PLAY.as_str(),
+                    Select::new(&self.color).accessibility_label(text::computer::YOU_PLAY),
                     None,
                     palette,
                 )
@@ -488,9 +489,10 @@ fn subscribe(
             variant_select,
             window,
             |this, _, _: &SelectEvent<Vec<SharedString>>, window, cx| {
-                let label = this
-                    .variant_text(cx)
-                    .map_or("Variant start".to_string(), new_game::start_label);
+                let label = this.variant_text(cx).map_or(
+                    text::computer::VARIANT_START.to_string(),
+                    new_game::start_label,
+                );
                 // A position the new variant refuses is the old variant's: it goes.
                 let refused = match (this.variant_text(cx), this.variant_fen(cx)) {
                     (Some(variant), Some(fen)) => {
@@ -518,7 +520,7 @@ fn subscribe(
 /// The players whose games were downloaded (Player's games), each with the label it is offered
 /// under, after Stockfish and the rating bands.
 fn opponents(cx: &App) -> (Vec<Sparring>, Vec<SharedString>) {
-    let mut labels = vec![SharedString::new_static("Stockfish")];
+    let mut labels = vec![text::computer::STOCKFISH.text()];
     labels.extend(
         human::BANDS
             .iter()
@@ -605,8 +607,8 @@ impl Render for GameOptions {
             .child(self.render_clock_side(&palette))
             .when(self.start == Start::Standard, |form| {
                 form.child(widgets::field(
-                    "Opponent",
-                    Select::new(&self.opponent).accessibility_label("Opponent"),
+                    text::computer::OPPONENT.as_str(),
+                    Select::new(&self.opponent).accessibility_label(text::computer::OPPONENT),
                     None,
                     &palette,
                 ))
@@ -614,15 +616,16 @@ impl Render for GameOptions {
             // People of a band play at their own strength.
             .when(!people, |form| {
                 form.child(widgets::field(
-                    "Stockfish strength",
-                    Select::new(&self.level).accessibility_label("Stockfish strength"),
+                    text::computer::STOCKFISH_STRENGTH.as_str(),
+                    Select::new(&self.level)
+                        .accessibility_label(text::computer::STOCKFISH_STRENGTH),
                     None,
                     &palette,
                 ))
             })
             .child(new_game::actions(
                 "cancel-options",
-                ("start-game", "Start game"),
+                ("start-game", text::computer::START_GAME.as_str()),
                 blocked,
                 cx.listener(|this, _, window, cx| this.begin(window, cx)),
             ))
@@ -633,7 +636,7 @@ impl Render for GameOptions {
 pub(crate) fn open(options: Entity<GameOptions>, window: &mut Window, cx: &mut App) {
     crate::widgets::open_dialog(window, cx, move |dialog, _, _| {
         dialog
-            .title("New game against Stockfish")
+            .title(text::computer::NEW_GAME_AGAINST_STOCKFISH)
             .w(px(512.))
             .child(options.clone())
     });

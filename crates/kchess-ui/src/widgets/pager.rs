@@ -53,7 +53,7 @@ pub(crate) fn pager_slots(current: usize, pages: usize) -> Vec<PagerSlot> {
 /// Which items a page shows: "21–40 of 4,512 games", or "0 games".
 pub(crate) fn page_range(page: usize, page_size: usize, total: usize) -> String {
     if total == 0 || page_size == 0 {
-        return text::games_count(total as u64);
+        return text::games_count(total.into());
     }
     let from = page.saturating_mul(page_size).saturating_add(1).min(total);
     let to = from.saturating_add(page_size - 1).min(total);

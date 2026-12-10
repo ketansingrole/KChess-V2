@@ -1,11 +1,12 @@
 //! Famous games to guess through without bringing one: the games of Wikipedia's "List of chess
 //! games" that have an article of their own, the moves as that article gives them, grouped by the
 //! list's eras. Wikipedia's selection and move text are CC BY-SA 4.0 (THIRD_PARTY_NOTICES.md).
+use kchess_ui::text;
 
 /// A famous game: how it is listed, and its PGN.
 pub(crate) struct Classic {
     /// The name it is known by, when it has one.
-    pub name: Option<&'static str>,
+    pub name: Option<text::Message>,
     /// Its players, as the list names them: "Anderssen–Kieseritzky".
     pub players: &'static str,
     pub year: u16,
@@ -36,7 +37,7 @@ Bd8 32. Qc4 Qe1 33. Rc1 d2 34. Qc5 Rg8 35. Rd1 e3 36. Qc3 Qxd1 37. Rxd1 e2 0-1"#
     },
     // Wikipedia: "Immortal Game".
     Classic {
-        name: Some("The Immortal Game"),
+        name: Some(text::practice::THE_IMMORTAL_GAME),
         players: "Anderssen–Kieseritzky",
         year: 1851,
         era: "1800s",
@@ -53,7 +54,7 @@ c6 10. g4 Nf6 11. Rg1 cxb5 12. h4 Qg6 13. h5 Qg5 14. Qf3 Ng8 15. Bxf4 Qf6 16. Nc
     },
     // Wikipedia: "Evergreen Game".
     Classic {
-        name: Some("The Evergreen Game"),
+        name: Some(text::practice::THE_EVERGREEN_GAME),
         players: "Anderssen–Dufresne",
         year: 1852,
         era: "1800s",
@@ -71,7 +72,7 @@ Kf8 24. Bxe7# 1-0"#,
     },
     // Wikipedia: "Opera Game".
     Classic {
-        name: Some("The Opera Game"),
+        name: Some(text::practice::THE_OPERA_GAME),
         players: "Morphy–Duke of Brunswick and Count Isouard",
         year: 1858,
         era: "1800s",
@@ -88,7 +89,7 @@ Nxd7 16. Qb8+ Nxb8 17. Rd8 1-0"#,
     },
     // Wikipedia: "Immortal Draw".
     Classic {
-        name: Some("The Immortal Draw"),
+        name: Some(text::practice::THE_IMMORTAL_DRAW),
         players: "Hamppe–Meitner",
         year: 1872,
         era: "1800s",
@@ -161,7 +162,7 @@ Qg3 0-1"#,
     },
     // Wikipedia: "Immortal Zugzwang Game".
     Classic {
-        name: Some("The Immortal Zugzwang Game"),
+        name: Some(text::practice::THE_IMMORTAL_ZUGZWANG_GAME),
         players: "Sämisch–Nimzowitsch",
         year: 1923,
         era: "1900–1924",
@@ -179,7 +180,7 @@ cxd5 10. Bf4 a6 11. Rc1 b5 12. Qb3 Nc6 13. Nxc6 Bxc6 14. h3 Qd7 15. Kh2 Nh5 16. 
     },
     // Wikipedia: "Polish Immortal".
     Classic {
-        name: Some("The Polish Immortal"),
+        name: Some(text::practice::THE_POLISH_IMMORTAL),
         players: "Glucksberg–Najdorf",
         year: 1930,
         era: "1925–1949",
@@ -196,7 +197,7 @@ Bxh2+ 10. Kh1 Ng4 11. f4 Qe8 12. g3 Qh5 13. Kg2 Bg1 14. Nxg1 Qh2+ 15. Kf3 e5 16.
     },
     // Wikipedia: "Peruvian Immortal".
     Classic {
-        name: Some("The Peruvian Immortal"),
+        name: Some(text::practice::THE_PERUVIAN_IMMORTAL),
         players: "Canal–NN",
         year: 1934,
         era: "1925–1949",
@@ -232,7 +233,7 @@ b6 10. O-O Ba6 11. Bxa6 Nxa6 12. Bb2 Qd7 13. a4 Rfe8 14. Qd3 c4 15. Qc2 Nb8 16. 
     },
     // Wikipedia: "Uruguayan Immortal".
     Classic {
-        name: Some("The Uruguayan Immortal"),
+        name: Some(text::practice::THE_URUGUAYAN_IMMORTAL),
         players: "Molinari–Roux Cabral",
         year: 1943,
         era: "1925–1949",
@@ -251,7 +252,7 @@ O-O 18. Bd2 a5 19. Nb5 Qa8 20. Nbd6 Bxg2 21. Nxc8 Rxc8 22. Re1 Bf3 23. Qf1 Qd5 2
     },
     // Wikipedia: "Game of the Century (chess)".
     Classic {
-        name: Some("The Game of the Century"),
+        name: Some(text::practice::THE_GAME_OF_THE_CENTURY),
         players: "Byrne–Fischer",
         year: 1956,
         era: "1950s",
@@ -271,7 +272,7 @@ Bb4+ 38. Kd1 Bb3+ 39. Kc1 Ne2+ 40. Kb1 Nc3+ 41. Kc1 Rc2 0-1"#,
     },
     // Wikipedia: "Immortal Losing Game".
     Classic {
-        name: Some("The Immortal Losing Game"),
+        name: Some(text::practice::THE_IMMORTAL_LOSING_GAME),
         players: "Śliwa–Bronstein",
         year: 1957,
         era: "1950s",
@@ -387,7 +388,7 @@ Bc6 17. Bf5 exf5 18. Rxe7 Bxe7 19. c4 1-0"#,
     },
     // Wikipedia: "Kasparov's Immortal".
     Classic {
-        name: Some("Kasparov's Immortal"),
+        name: Some(text::practice::KASPAROVS_IMMORTAL),
         players: "Kasparov–Topalov",
         year: 1999,
         era: "1990s",
@@ -407,7 +408,7 @@ Bb7 10. a3 e5 11. O-O-O Qe7 12. Kb1 a6 13. Nc1 O-O-O 14. Nb3 exd4 15. Rxd4 c5 16
     },
     // Wikipedia: "Kasparov versus the World".
     Classic {
-        name: Some("Kasparov versus the World"),
+        name: Some(text::practice::KASPAROV_VERSUS_THE_WORLD),
         players: "Kasparov–the World",
         year: 1999,
         era: "1990s",

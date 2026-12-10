@@ -221,7 +221,7 @@ short time) and Linux (`LC_ALL`, `LC_TIME`, `LANG`); the 58 fixed `strftime` pat
 and Insights' own month and weekday names, and the "," grouping in counts, percentages and sizes
 go through one module (`kchess_ui::locale`), and a boundary test refuses a new fixed pattern.
 
-The words now have a catalog (ADR 0139): one Fluent file, `crates/kchess-ui/src/text/en-GB.ftl`,
+The words now have a catalog (ADR 0201): one Fluent file, `crates/kchess-ui/src/text/en-GB.ftl`,
 compiled in, read through typed lookups (`kchess_ui::text`) whose counts take CLDR's plural forms
 and whose numbers take the region's grouping and decimal mark. A test fails when the code names a
 message the catalog lacks, or gives it other arguments. The shared widgets, the shell's top bar,

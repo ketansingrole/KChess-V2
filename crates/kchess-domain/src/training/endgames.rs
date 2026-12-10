@@ -23,6 +23,14 @@ crate::union!(
     }
 );
 
+pub mod group {
+    pub const BASIC_MATES: &str = "Basic mates";
+    pub const PAWN_ENDINGS: &str = "Pawn endings";
+    pub const ROOK_ENDINGS: &str = "Rook endings";
+    pub const WINS_LET_GO: &str = "wins-let-go";
+    pub const DRAWS_LET_GO: &str = "draws-let-go";
+}
+
 /// One drill (`ENDGAME_DRILLS`), from `data/training.json`.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]

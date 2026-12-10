@@ -9,16 +9,69 @@ use fluent_bundle::{FluentArgs, FluentBundle, FluentResource, FluentValue};
 use gpui_kit::{IntoElement, SharedString};
 use unic_langid::LanguageIdentifier;
 
+macro_rules! labels {
+    ($($name:ident = $id:literal;)*) => {
+        $(pub const $name: Message = Message::from_catalog($id);)*
+        pub const LABELS: &[Message] = &[$($name),*];
+    };
+}
+
+macro_rules! messages {
+    ($(fn $name:ident($($arg:ident: $type:ty),+) = $id:literal;)*) => {
+        $(pub fn $name($($arg: $type),+) -> String {
+            format($id, Some(&arguments([$((stringify!($arg), Argument::value($arg))),+])))
+        })*
+        pub const MESSAGES: &[(&str, &[&str])] = &[$(($id, &[$(stringify!($arg)),+])),*];
+    };
+}
+
+macro_rules! areas {
+    ($($area:ident),* $(,)?) => {
+        $(pub mod $area;)*
+        pub const AREAS: &[Area] = &[
+            Area {
+                labels: LABELS,
+                messages: MESSAGES,
+                catalog: include_str!("text/en-GB.ftl"),
+            },
+            $(Area {
+                labels: $area::LABELS,
+                messages: $area::MESSAGES,
+                catalog: include_str!(concat!("text/en-GB/", stringify!($area), ".ftl")),
+            }),*
+        ];
+    };
+}
+
 mod messages;
 
 pub use messages::*;
 
-pub const CATALOG: &str = include_str!("text/en-GB.ftl");
+areas! {
+    analysis,
+    books,
+    computer,
+    database,
+    editor,
+    history,
+    local,
+    openings,
+    practice,
+    puzzles,
+    settings,
+    studies,
+}
+
+pub struct Area {
+    pub labels: &'static [Message],
+    pub messages: &'static [(&'static str, &'static [&'static str])],
+    pub catalog: &'static str,
+}
 pub const CATALOG_LANGUAGE: &str = "en-GB";
 pub const PSEUDO_LOCALE_VARIABLE: &str = "KCHESS_PSEUDO_LOCALE";
 pub const PSEUDO_GROWTH: f32 = 0.4;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Language {
     English,
     Pseudo,
@@ -53,6 +106,10 @@ struct Loaded {
     labels: HashMap<&'static str, SharedString>,
 }
 
+thread_local! {
+    static KEPT: RefCell<HashMap<(Language, &'static str), &'static str>> = RefCell::new(HashMap::new());
+}
+
 pub fn use_language(language: Language) {
     CHOSEN.store(language.code(), Ordering::Release);
 }
@@ -76,7 +133,6 @@ pub fn follow_environment() {
 }
 
 pub fn bundle(language: Language) -> Option<FluentBundle<FluentResource>> {
-    let resource = FluentResource::try_new(CATALOG.to_string()).ok()?;
     let language_id: LanguageIdentifier = CATALOG_LANGUAGE.parse().ok()?;
     let mut bundle = FluentBundle::new(vec![language_id]);
     bundle.set_use_isolating(false);
@@ -84,7 +140,10 @@ pub fn bundle(language: Language) -> Option<FluentBundle<FluentResource>> {
     if language == Language::Pseudo {
         bundle.set_transform(Some(pseudo_text));
     }
-    bundle.add_resource(resource).ok()?;
+    for area in AREAS {
+        let resource = FluentResource::try_new(area.catalog.to_string()).ok()?;
+        bundle.add_resource(resource).ok()?;
+    }
     Some(bundle)
 }
 
@@ -126,21 +185,54 @@ pub fn format(id: &str, args: Option<&FluentArgs>) -> String {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Message(&'static str);
+pub struct Message {
+    id: &'static str,
+    verbatim: bool,
+}
 
 impl Message {
+    const fn from_catalog(id: &'static str) -> Self {
+        Message {
+            id,
+            verbatim: false,
+        }
+    }
+
+    pub const fn verbatim(text: &'static str) -> Self {
+        Message {
+            id: text,
+            verbatim: true,
+        }
+    }
+
     pub const fn id(self) -> &'static str {
-        self.0
+        self.id
     }
 
     pub fn text(self) -> SharedString {
-        let cached = with_loaded(|loaded| loaded.labels.get(self.0).cloned()).flatten();
+        if self.verbatim {
+            return SharedString::new_static(self.id);
+        }
+        let cached = with_loaded(|loaded| loaded.labels.get(self.id).cloned()).flatten();
         if let Some(text) = cached {
             return text;
         }
-        let text = SharedString::from(format(self.0, None));
-        with_loaded(|loaded| loaded.labels.insert(self.0, text.clone()));
+        let text = SharedString::from(format(self.id, None));
+        with_loaded(|loaded| loaded.labels.insert(self.id, text.clone()));
         text
+    }
+
+    pub fn as_str(self) -> &'static str {
+        if self.verbatim {
+            return self.id;
+        }
+        let key = (language(), self.id);
+        if let Some(kept) = KEPT.with(|kept| kept.borrow().get(&key).copied()) {
+            return kept;
+        }
+        let kept: &'static str = String::leak(self.text().to_string());
+        KEPT.with(|all| all.borrow_mut().insert(key, kept));
+        kept
     }
 }
 
@@ -186,7 +278,7 @@ macro_rules! numbers {
 
 numbers!(u8, u16, u32, u64, usize, i32, i64);
 
-impl Argument for &str {
+impl<T: std::fmt::Display + ?Sized> Argument for &T {
     fn value(self) -> FluentValue<'static> {
         FluentValue::String(Cow::Owned(self.to_string()))
     }
@@ -207,6 +299,39 @@ impl Argument for SharedString {
 impl Argument for Message {
     fn value(self) -> FluentValue<'static> {
         FluentValue::String(Cow::Owned(self.text().to_string()))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Count(pub u64);
+
+impl Count {
+    pub fn of(value: f64) -> Count {
+        Count(value.max(0.).round() as u64)
+    }
+}
+
+impl From<u64> for Count {
+    fn from(count: u64) -> Self {
+        Count(count)
+    }
+}
+
+impl From<usize> for Count {
+    fn from(count: usize) -> Self {
+        Count(count as u64)
+    }
+}
+
+impl From<u32> for Count {
+    fn from(count: u32) -> Self {
+        Count(u64::from(count))
+    }
+}
+
+impl Argument for Count {
+    fn value(self) -> FluentValue<'static> {
+        FluentValue::from(self.0)
     }
 }
 

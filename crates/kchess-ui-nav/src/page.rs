@@ -967,8 +967,8 @@ impl PageHandle {
 pub struct PageKey<A> {
     pub action: A,
     pub keys: &'static [&'static str],
-    pub shown: &'static str,
-    pub does: &'static str,
+    pub shown: kchess_ui::text::Message,
+    pub does: kchess_ui::text::Message,
 }
 
 /// The action of `key` among a page's `keys`.

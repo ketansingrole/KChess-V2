@@ -2,6 +2,7 @@
 //! its actions with the study bar's.
 
 use gpui_kit::*;
+use kchess_ui::text;
 
 use super::AnalysisPage;
 use crate::study_bar::StudyAction;
@@ -25,26 +26,26 @@ impl PageAction for Action {
             Action::Flip => ActionInfo::flip("analysis:flip"),
             Action::CopyFen => ActionInfo::new(
                 "analysis:copy-fen",
-                "Copy FEN",
+                text::analysis::COPY_FEN,
                 "copy",
                 "position clipboard",
             ),
             Action::CopyPgn => ActionInfo::new(
                 "analysis:copy-pgn",
-                "Copy PGN",
+                text::analysis::COPY_PGN,
                 "file-text",
                 "game moves clipboard",
             )
             .role(ActionRole::Copy),
             Action::CopyLine => ActionInfo::new(
                 "analysis:copy-line",
-                "Copy line",
+                text::analysis::COPY_LINE,
                 "list-tree",
                 "variation moves pgn clipboard",
             ),
             Action::Import => ActionInfo::new(
                 "analysis:import",
-                "Import a position or game…",
+                text::analysis::IMPORT_A_POSITION_OR_GAME_2,
                 "import",
                 "paste pgn fen link",
             ),
@@ -55,60 +56,98 @@ impl PageAction for Action {
 
 fn study_info(action: StudyAction, cloud: bool) -> ActionInfo {
     let (id, label, glyph, keywords) = match action {
-        StudyAction::SaveAsStudy => ("save", "Save as study", "book-plus", "keep store"),
+        StudyAction::SaveAsStudy => (
+            "save",
+            text::analysis::SAVE_AS_STUDY,
+            "book-plus",
+            "keep store",
+        ),
         StudyAction::SaveToDatabase => (
             "save-database",
-            "Save to game database…",
+            text::analysis::SAVE_TO_GAME_DATABASE,
             "database",
             "keep store pgn games add",
         ),
         StudyAction::SaveChanges => (
             "save-changes",
-            "Save changes to game database",
+            text::analysis::SAVE_CHANGES_TO_GAME_DATABASE,
             "save",
             "keep store pgn edit replace",
         ),
         StudyAction::Details => (
             "details",
-            "Game details",
+            text::analysis::GAME_DETAILS,
             "file-pen-line",
             "headers pgn tags",
         ),
-        StudyAction::SaveCopy => ("copy", "Save a copy", "copy", "duplicate study"),
-        StudyAction::Close => ("close", "Close study", "book-x", "unsaved analysis"),
-        StudyAction::Remove if cloud => {
-            ("remove", "Remove offline copy", "trash-2", "lichess study")
-        }
-        StudyAction::Remove => ("remove", "Delete study", "trash-2", "remove"),
-        StudyAction::AddChapter => ("add-chapter", "Add chapter", "plus", "new"),
-        StudyAction::RenameChapter => ("rename-chapter", "Rename chapter", "pencil", "name"),
-        StudyAction::DuplicateChapter => ("duplicate-chapter", "Duplicate chapter", "copy", "copy"),
+        StudyAction::SaveCopy => (
+            "copy",
+            text::analysis::SAVE_A_COPY,
+            "copy",
+            "duplicate study",
+        ),
+        StudyAction::Close => (
+            "close",
+            text::analysis::CLOSE_STUDY,
+            "book-x",
+            "unsaved analysis",
+        ),
+        StudyAction::Remove if cloud => (
+            "remove",
+            text::analysis::REMOVE_OFFLINE_COPY,
+            "trash-2",
+            "lichess study",
+        ),
+        StudyAction::Remove => ("remove", text::analysis::DELETE_STUDY, "trash-2", "remove"),
+        StudyAction::AddChapter => ("add-chapter", text::analysis::ADD_CHAPTER, "plus", "new"),
+        StudyAction::RenameChapter => (
+            "rename-chapter",
+            text::analysis::RENAME_CHAPTER,
+            "pencil",
+            "name",
+        ),
+        StudyAction::DuplicateChapter => (
+            "duplicate-chapter",
+            text::analysis::DUPLICATE_CHAPTER,
+            "copy",
+            "copy",
+        ),
         StudyAction::MoveChapterUp => (
             "move-chapter-up",
-            "Move chapter up",
+            text::analysis::MOVE_CHAPTER_UP,
             "chevron-up",
             "reorder",
         ),
         StudyAction::MoveChapterDown => (
             "move-chapter-down",
-            "Move chapter down",
+            text::analysis::MOVE_CHAPTER_DOWN,
             "chevron-down",
             "reorder",
         ),
-        StudyAction::RemoveChapter => ("delete-chapter", "Delete chapter", "trash-2", "remove"),
+        StudyAction::RemoveChapter => (
+            "delete-chapter",
+            text::analysis::DELETE_CHAPTER,
+            "trash-2",
+            "remove",
+        ),
         StudyAction::RemoveCloudChapter => (
             "delete-cloud-chapter",
-            "Delete chapter on Lichess",
+            text::analysis::DELETE_CHAPTER_ON_LICHESS,
             "trash-2",
             "remove cloud study",
         ),
         StudyAction::PreviousChapter => (
             "previous-chapter",
-            "Previous chapter",
+            text::analysis::PREVIOUS_CHAPTER,
             "chevron-left",
             "back",
         ),
-        StudyAction::NextChapter => ("next-chapter", "Next chapter", "chevron-right", "forward"),
+        StudyAction::NextChapter => (
+            "next-chapter",
+            text::analysis::NEXT_CHAPTER,
+            "chevron-right",
+            "forward",
+        ),
     };
     ActionInfo::new(format!("study:{id}"), label, glyph, keywords)
 }

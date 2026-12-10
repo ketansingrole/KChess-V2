@@ -6,6 +6,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::*;
 use kchess_contracts::voice::{Phase, Progress, Status};
+use kchess_ui::text;
 
 use super::{Section, SettingsPage};
 use crate::widgets::{self, DownloadRow};
@@ -28,7 +29,8 @@ impl SettingsPage {
                     match status {
                         Some(status) => this.voice_model = Some(status),
                         None => {
-                            this.voice_model_error = Some("Could not check the voice model".into())
+                            this.voice_model_error =
+                                Some(text::settings::COULD_NOT_CHECK_THE_VOICE_MODEL.into())
                         }
                     }
                 }
@@ -53,7 +55,7 @@ impl SettingsPage {
         let this = cx.entity().downgrade();
         crate::room::with_room(
             Some(MODEL_TAKES),
-            "Download anyway",
+            text::settings::DOWNLOAD_ANYWAY.as_str(),
             window,
             cx,
             move |_, cx| {
@@ -101,7 +103,7 @@ impl SettingsPage {
                 let failed = match outcome {
                     Some(Ok(())) => None,
                     Some(Err(cause)) => Some(cause),
-                    None => Some("Could not download the voice model".to_string()),
+                    None => Some(text::settings::COULD_NOT_DOWNLOAD_THE_VOICE_MODEL.to_string()),
                 };
                 if let Some(cause) = failed {
                     crate::log::write(
@@ -125,9 +127,9 @@ impl SettingsPage {
         widgets::confirm_danger(
             window,
             cx,
-            "Delete the speech model?",
-            "Voice input stops working until you download it again (about 50 MB).",
-            "Delete",
+            text::settings::DELETE_THE_SPEECH_MODEL,
+            text::settings::VOICE_INPUT_STOPS_WORKING_UNTIL_YOU,
+            text::settings::DELETE,
             move |_, cx| {
                 this.update(cx, |this, cx| this.delete_voice_model(cx)).ok();
             },
@@ -157,8 +159,13 @@ impl SettingsPage {
         let status = self.voice_model.as_ref();
         let busy = self.voice_downloading || status.is_some_and(|status| status.busy);
         let row = |detail: String| {
-            DownloadRow::new("storage-voice", icon("mic"), "Voice input", detail)
-                .error("storage-voice-error", self.voice_model_error.clone())
+            DownloadRow::new(
+                "storage-voice",
+                icon("mic"),
+                text::settings::VOICE_INPUT,
+                detail,
+            )
+            .error("storage-voice-error", self.voice_model_error.clone())
         };
         if busy {
             let progress = status.and_then(|status| status.progress.as_ref());
@@ -169,27 +176,26 @@ impl SettingsPage {
             return row(progress_text(progress)).progress(share);
         }
         match status {
-            None => row("Checking the speech model…".into()),
-            Some(status) if status.installed => row(format!(
-                "English speech model · {}",
-                widgets::format_bytes(status.bytes as f64)
+            None => row(text::settings::CHECKING_THE_SPEECH_MODEL.into()),
+            Some(status) if status.installed => row(text::settings::english_speech_model(
+                widgets::format_bytes(status.bytes as f64),
             ))
             .action(
                 Button::new("storage-voice-delete")
                     .ghost()
                     .small()
                     .icon(icon("trash-2"))
-                    .accessibility_label("Delete the speech model")
+                    .accessibility_label(text::settings::DELETE_THE_SPEECH_MODEL_2)
                     .on_click(
                         cx.listener(|this, _, window, cx| this.ask_delete_voice_model(window, cx)),
                     ),
             ),
-            Some(_) => row("English speech model · about 50 MB".into()).action(
+            Some(_) => row(text::settings::ENGLISH_SPEECH_MODEL_ABOUT_50_MB.into()).action(
                 Button::new("storage-voice-download")
                     .outline()
                     .small()
                     .icon(icon("download"))
-                    .label("Download")
+                    .label(text::settings::DOWNLOAD)
                     .disabled(!crate::network::online(cx))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.download_voice_model_with_room(window, cx)
@@ -202,18 +208,20 @@ impl SettingsPage {
 /// How far the model's download has come, in words.
 fn progress_text(progress: Option<&Progress>) -> String {
     match progress {
-        None => "Checking the speech model…".to_string(),
+        None => text::settings::CHECKING_THE_SPEECH_MODEL.to_string(),
         Some(progress) => match progress.phase {
-            Phase::Checking => "Checking the speech model…".to_string(),
-            Phase::Preparing => "Preparing offline speech recognition…".to_string(),
-            Phase::Downloading => format!(
-                "Downloading… {}{}",
-                widgets::format_bytes(progress.received as f64),
-                progress
-                    .total
-                    .map(|total| format!(" of {}", widgets::format_bytes(total as f64)))
-                    .unwrap_or_default()
-            ),
+            Phase::Checking => text::settings::CHECKING_THE_SPEECH_MODEL.to_string(),
+            Phase::Preparing => text::settings::PREPARING_OFFLINE_SPEECH_RECOGNITION.to_string(),
+            Phase::Downloading => {
+                let received = widgets::format_bytes(progress.received as f64);
+                match progress.total {
+                    Some(total) => text::settings::downloading_of(
+                        &received,
+                        widgets::format_bytes(total as f64),
+                    ),
+                    None => text::settings::downloading(&received),
+                }
+            }
         },
     }
 }

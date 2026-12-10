@@ -6,13 +6,25 @@ use super::{Finding, line, macro_exprs};
 
 pub(super) const LINT: &str = "literal_text";
 
-pub(crate) const MIGRATED: [&str; 6] = [
+pub(crate) const MIGRATED: [&str; 18] = [
     "crates/kchess-ui/src/widgets/",
     "crates/kchess-page-home/src/",
     "apps/gpui/src/shell.rs",
     "apps/gpui/src/shell/sidebar.rs",
     "apps/gpui/src/shell/activity.rs",
     "crates/kchess-ui-nav/src/page.rs",
+    "crates/kchess-page-analysis/src/",
+    "crates/kchess-page-computer/src/",
+    "crates/kchess-page-local/src/",
+    "crates/kchess-page-books/src/",
+    "crates/kchess-page-openings/src/",
+    "crates/kchess-page-editor/src/",
+    "crates/kchess-page-puzzles/src/",
+    "crates/kchess-page-practice/src/",
+    "crates/kchess-page-settings/src/",
+    "crates/kchess-page-studies/src/",
+    "crates/kchess-page-history/src/",
+    "crates/kchess-page-database/src/",
 ];
 
 const SINKS: [&str; 15] = [
@@ -58,10 +70,30 @@ const QUIET_MACROS: [&str; 22] = [
     "trace",
 ];
 
-const QUIET_METHODS: [&str; 4] = ["expect", "context", "with_context", "warn_on_err"];
+const DATA_FIELDS: [&str; 7] = ["keywords", "pgn", "fen", "players", "san", "uci", "url"];
+
+const QUIET_METHODS: [&str; 9] = [
+    "expect",
+    "context",
+    "with_context",
+    "warn_on_err",
+    "font_family",
+    "key_context",
+    "header",
+    "set_header",
+    "tag",
+];
 
 pub(crate) fn migrated(path: &str) -> bool {
-    MIGRATED.iter().any(|prefix| path.starts_with(prefix))
+    MIGRATED.iter().any(|prefix| path.starts_with(prefix)) && !supports_tests(path)
+}
+
+fn supports_tests(path: &str) -> bool {
+    path.ends_with("_tests.rs")
+        || path.contains("/page_tests/")
+        || path.ends_with("/testing.rs")
+        || path.contains("/testing/")
+        || path.ends_with("/test_app.rs")
 }
 
 pub(super) fn found(file: &syn::File) -> Vec<Finding> {
@@ -76,7 +108,7 @@ pub(crate) fn is_text(value: &str, in_sink: bool) -> bool {
         .split(|letter: char| !letter.is_ascii_alphabetic())
         .filter(|word| word.len() >= 2)
         .collect();
-    if words.is_empty() || is_constant_name(&bare) {
+    if words.is_empty() || is_constant_name(&bare) || is_code_name(&bare) {
         return false;
     }
     in_sink
@@ -84,6 +116,41 @@ pub(crate) fn is_text(value: &str, in_sink: bool) -> bool {
         || words
             .iter()
             .any(|word| word.chars().any(|letter| letter.is_ascii_uppercase()))
+}
+
+fn is_pgn(text: &str) -> bool {
+    text.trim_start().starts_with('[') && text.contains("\"]")
+}
+
+fn is_position(text: &str) -> bool {
+    text.split_whitespace().next().is_some_and(|board| {
+        board.matches('/').count() == 7
+            && board
+                .chars()
+                .all(|letter| letter == '/' || "pnbrqkPNBRQK12345678".contains(letter))
+    })
+}
+
+fn is_code_name(text: &str) -> bool {
+    if is_position(text) || is_pgn(text) {
+        return true;
+    }
+    if text.contains(char::is_whitespace) {
+        return false;
+    }
+    let letters: Vec<char> = text.chars().collect();
+    let hump = letters
+        .windows(2)
+        .any(|pair| pair[0].is_ascii_lowercase() && pair[1].is_ascii_uppercase());
+    let id = letters.first().is_some_and(char::is_ascii_lowercase) && text.contains('-');
+    let file = text.rsplit_once('.').is_some_and(|(stem, extension)| {
+        !stem.is_empty()
+            && (2..=4).contains(&extension.len())
+            && extension
+                .chars()
+                .all(|letter| letter.is_ascii_alphanumeric())
+    });
+    hump || id || file || text.contains(['/', '\\', '=', '_', ':', '[', ']'])
 }
 
 fn is_constant_name(text: &str) -> bool {
@@ -111,6 +178,18 @@ fn without_placeholders(value: &str) -> String {
         }
     }
     bare
+}
+
+fn is_icon_name(expr: &syn::Expr) -> bool {
+    matches!(
+        expr,
+        syn::Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Str(literal),
+            ..
+        }) if literal.value().chars().all(|letter| {
+            letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '-'
+        }) && !literal.value().is_empty()
+    )
 }
 
 fn is_test_only(attrs: &[syn::Attribute]) -> bool {
@@ -178,7 +257,7 @@ impl<'ast> Visit<'ast> for LiteralText {
     }
 
     fn visit_item_fn(&mut self, item: &'ast syn::ItemFn) {
-        if !is_test_only(&item.attrs) {
+        if !is_test_only(&item.attrs) && !item.sig.ident.to_string().ends_with("keywords") {
             visit::visit_item_fn(self, item);
         }
     }
@@ -209,19 +288,21 @@ impl<'ast> Visit<'ast> for LiteralText {
             return;
         }
         let name = last_name(&function.path);
+        if name == "verbatim" {
+            return;
+        }
         if name == "trailing_icon" {
             self.sink_arguments(call.args.iter().nth(1));
         } else if SINKS.contains(&name.as_str()) {
             self.sink_arguments(&call.args);
         }
-        let keywords = function
-            .path
-            .segments
-            .iter()
-            .any(|segment| segment.ident == "ActionInfo")
-            && name == "new";
+        let arguments: Vec<&syn::Expr> = call.args.iter().collect();
+        let keywords = arguments.len() >= 3
+            && arguments
+                .get(arguments.len() - 2)
+                .is_some_and(|before| is_icon_name(before));
         for (index, argument) in call.args.iter().enumerate() {
-            if !(keywords && index == 3) {
+            if !(keywords && index == arguments.len() - 1) {
                 self.visit_expr(argument);
             }
         }
@@ -239,8 +320,23 @@ impl<'ast> Visit<'ast> for LiteralText {
         visit::visit_expr_method_call(self, call);
     }
 
+    fn visit_expr_tuple(&mut self, tuple: &'ast syn::ExprTuple) {
+        let elements: Vec<&syn::Expr> = tuple.elems.iter().collect();
+        let keywords = elements.len() >= 4
+            && elements
+                .get(elements.len() - 2)
+                .is_some_and(|before| is_icon_name(before));
+        for (index, element) in elements.iter().enumerate() {
+            if !(keywords && index == elements.len() - 1) {
+                self.visit_expr(element);
+            }
+        }
+    }
+
     fn visit_field_value(&mut self, field: &'ast syn::FieldValue) {
-        if !matches!(&field.member, syn::Member::Named(name) if name == "keywords") {
+        let data = matches!(&field.member, syn::Member::Named(name)
+            if DATA_FIELDS.contains(&name.to_string().as_str()));
+        if !data {
             visit::visit_field_value(self, field);
         }
     }
@@ -297,8 +393,16 @@ const INFO: PageInfo = PageInfo { label: text::PAGE_HOME, keywords: "start overv
 fn act() {
     crate::log::write(Level::Warn, "home", &format!("Reading failed: {}", cause));
     ActionInfo::new("home:review", text::REVIEW_LAST_GAME, "microscope", "analyse recent");
+    let (id, label, icon, words) = ("copy", text::COPY, "copy", "Duplicate study");
+    game.header("Event");
+    quick("showLegalMoves", "locate", "legal dots hints");
+    Message::verbatim("1.c4 / 1.Nf3");
+    let game = Classic { players: "Anderssen–Kieseritzky", pgn: "[Event \"London\"]\n1. e4 *" };
     value.expect("The value is there");
     panic!("Never here");
+}
+fn other_keywords(section: Section) -> &'static str {
+    match section { Section::Sound => "mute audio", _ => "" }
 }
 #[cfg(any(test, feature = "test-support"))]
 fn fixture() -> String {
@@ -323,5 +427,18 @@ mod tests {
         assert!(!is_text("status-enter-{}", false));
         assert!(!is_text("KCHESS_DEBUG", false));
         assert!(!is_text("W", true));
+        assert!(!is_text("ultraBullet", true));
+        assert!(!is_text("ChessBoard", true));
+        assert!(!is_text("promotion-Rook", true));
+        assert!(!is_text("Move.mp3", true));
+        assert!(!is_text("Library/Logs", true));
+        assert!(!is_text("[KDE]", true));
+        assert!(!is_text(
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            true
+        ));
+        assert!(is_text("Settings…", true));
+        assert!(is_text("Perf.", true));
+        assert!(is_text("Byrne–Fischer", true));
     }
 }

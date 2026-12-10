@@ -5,6 +5,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::Settings;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -57,25 +58,25 @@ impl SettingsPage {
             .border_t_1()
             .border_color(palette.border)
             .children(open_privacy.map(|open| {
-                link("about-privacy", "Privacy", palette)
+                link("about-privacy", text::settings::PRIVACY.as_str(), palette)
                     .on_click(move |_, window, cx| open(window, cx))
                     .test_support()
             }))
             .child(external_link(
                 "about-website",
-                "Website",
+                text::settings::WEBSITE.as_str(),
                 WEBSITE.into(),
                 palette,
             ))
             .child(external_link(
                 "about-source",
-                "Source code",
+                text::settings::SOURCE_CODE.as_str(),
                 SOURCE.into(),
                 palette,
             ))
             .child(external_link(
                 "about-issues",
-                "Report a problem",
+                text::settings::REPORT_A_PROBLEM.as_str(),
                 ISSUES.into(),
                 palette,
             ))
@@ -128,11 +129,11 @@ fn external_link(
 fn lichess_server_line(server: &kchess_contracts::types::LichessServer) -> String {
     let commit: String = server.commit.chars().take(7).collect();
     match crate::dates::written_date(&server.date) {
-        Some(built) => format!(
-            "Lichess server {} · {commit}",
-            crate::dates::date_format(built, kchess_ui::locale::Form::Date)
+        Some(built) => text::settings::lichess_server(
+            crate::dates::date_format(built, kchess_ui::locale::Form::Date),
+            &commit,
         ),
-        None => format!("Lichess server {commit}"),
+        None => text::settings::lichess_server_2(&commit),
     }
 }
 

@@ -4,6 +4,7 @@
 
 use kchess_contracts::types::{RunInput, RunKind};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::time::{Duration, Instant};
 
@@ -21,12 +22,12 @@ use kchess_ui::icon;
 use kchess_ui::theme::font::TextRole as _;
 
 /// Run lengths in seconds; 0 is untimed practice.
-pub(crate) const LENGTHS: [(u32, &str); 5] = [
-    (30, "30s"),
-    (60, "1 min"),
-    (120, "2 min"),
-    (300, "5 min"),
-    (0, "∞"),
+pub(crate) const LENGTHS: [(u32, kchess_ui::text::Message); 5] = [
+    (30, kchess_ui::text::Message::verbatim("30s")),
+    (60, text::practice::N1_MIN),
+    (120, text::practice::N2_MIN),
+    (300, text::practice::N5_MIN),
+    (0, kchess_ui::text::Message::verbatim("∞")),
 ];
 
 /// The clock of one run: a countdown from its length, or a stopwatch when untimed.
@@ -265,7 +266,7 @@ pub(crate) fn length_picker(
     palette: &Palette,
 ) -> impl IntoElement {
     field(
-        "Length",
+        text::practice::LENGTH.as_str(),
         widgets::pills(
             id,
             LENGTHS

@@ -6,6 +6,7 @@ use crate::studies::StudyHandle;
 use crate::widgets::Choice;
 use gpui_kit::*;
 use kchess_contracts::types::{Study, StudyChapter as Chapter};
+use kchess_ui::text;
 use kchess_ui_board::game::OpeningChoice;
 use shakmaty::Color;
 
@@ -210,7 +211,7 @@ impl Repertoire {
             state.set_selected_value(&chosen, window, cx);
         });
 
-        let mut chapters = vec![choice(ALL_CHAPTERS, "All chapters".into())];
+        let mut chapters = vec![choice(ALL_CHAPTERS, text::practice::ALL_CHAPTERS.into())];
         if let Some(study) = self.study(cx) {
             chapters.extend(study.chapters.iter().enumerate().map(|(index, chapter)| {
                 choice(&chapter.id, format!("{}. {}", index + 1, chapter.name))

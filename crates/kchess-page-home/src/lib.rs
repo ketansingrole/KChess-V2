@@ -919,7 +919,7 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
         row(
             ("home-due-repertoire", index).into(),
             format!("{} · {side}", due.name),
-            text::lines_count(due.due as u64),
+            text::lines_count(text::Count(due.due as u64)),
             Box::new(move |window, cx| {
                 kchess_ui_nav::link::follow(
                     Link::ReviewStudy {
@@ -936,7 +936,7 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
         row(
             "home-due-mistakes".into(),
             text::YOUR_MISTAKES.to_string(),
-            text::positions_count(today.mistakes as u64),
+            text::positions_count(text::Count(today.mistakes as u64)),
             Box::new(|window, cx| kchess_ui_nav::link::follow(Link::Mistakes, window, cx)),
         )
     });
@@ -944,7 +944,7 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
         row(
             "home-due-endgames".into(),
             text::MISSED_ENDGAMES.to_string(),
-            text::endgames_count(today.endgames as u64),
+            text::endgames_count(text::Count(today.endgames as u64)),
             Box::new(|window, cx| kchess_ui_nav::link::follow(Link::MissedEndgames, window, cx)),
         )
     });
@@ -953,7 +953,7 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
         row(
             "home-due-puzzles".into(),
             text::MISSED_PUZZLES.to_string(),
-            text::puzzles_count(due.len() as u64),
+            text::puzzles_count(due.len().into()),
             Box::new(move |window, cx| {
                 kchess_ui_nav::link::follow(Link::ReviewPuzzles(due.clone()), window, cx)
             }),

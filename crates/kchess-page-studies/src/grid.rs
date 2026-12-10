@@ -1,4 +1,5 @@
 //! The studies' cards in a grid, of which only the rows in view are made.
+use kchess_ui::text;
 
 use super::*;
 
@@ -139,25 +140,25 @@ impl StudiesPage {
         let location = format!(
             "{}{}",
             if cloud.is_none() {
-                "On this device"
+                text::studies::ON_THIS_DEVICE
             } else {
-                "Offline · Lichess"
+                text::studies::OFFLINE_LICHESS
             },
             if chapters > 0 {
                 format!(
                     " · {}",
-                    crate::widgets::format_counted(chapters as f64, "chapter", "chapters")
+                    text::studies::chapters_count(text::Count::of(chapters as f64))
                 )
             } else {
                 String::new()
             }
         );
         let upload_label = if cloud.is_some_and(|cloud| cloud.structure_changed) {
-            "Upload as new cloud study"
+            text::studies::UPLOAD_AS_NEW_CLOUD_STUDY
         } else if cloud.is_none() {
-            "Upload to Lichess"
+            text::studies::UPLOAD_TO_LICHESS
         } else {
-            "Upload changes"
+            text::studies::UPLOAD_CHANGES
         };
         let uploading = self.uploading.as_deref() == Some(id.as_str());
         let page = cx.entity().downgrade();
@@ -171,7 +172,7 @@ impl StudiesPage {
             description: (!description.is_empty()).then_some(description),
             edited: Some(study.updated_at_ms())
                 .filter(|at| *at > 0.)
-                .map(|at| format!("Edited {}", time_ago(at, now))),
+                .map(|at| text::studies::edited(time_ago(at, now))),
             rows: 3,
             menu: Some(self.menu(study).into_any_element()),
             action: Button::new(SharedString::from(format!("upload-{id}")))

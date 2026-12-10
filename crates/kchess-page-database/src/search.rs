@@ -12,10 +12,10 @@ use kchess_contracts::types::{
 };
 use kchess_domain::gamedb::patterns::{Material, Placement};
 
-pub(super) fn choices(items: &[(&str, &str)]) -> Vec<Choice> {
+pub(super) fn choices(items: &[(&str, kchess_ui::text::Message)]) -> Vec<Choice> {
     items
         .iter()
-        .map(|(value, label)| Choice::new(*value, *label))
+        .map(|(value, label)| Choice::new(*value, label.text()))
         .collect()
 }
 

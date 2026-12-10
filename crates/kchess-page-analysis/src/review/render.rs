@@ -4,6 +4,7 @@
 use kchess_contracts::types::{ReviewCurrent, ReviewSource, StoredReview};
 use kchess_domain::review::{Classification, GameAnalysis, PhaseAccuracy};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::collections::HashMap;
 
@@ -66,7 +67,9 @@ impl AnalysisPage {
                 |panel| {
                     panel
                         .child(review_note(
-                            kchess_ui_nav::engine_setup::detail("to review games"),
+                            kchess_ui_nav::engine_setup::detail(
+                                text::analysis::TO_REVIEW_GAMES.as_str(),
+                            ),
                             false,
                             palette,
                         ))
@@ -110,15 +113,15 @@ impl AnalysisPage {
         let source = review_source(review, reviewed, running);
         let start = (!running && !status.queued && !status.complete).then_some(
             if review.is_some() && reviewed > 0 {
-                "Finish review"
+                text::analysis::FINISH_REVIEW
             } else {
-                "Review game"
+                text::analysis::REVIEW_GAME
             },
         );
         review_head(
             source,
             running || status.queued,
-            start,
+            start.map(kchess_ui::text::Message::as_str),
             self.can_review(),
             palette,
             cx,
@@ -170,9 +173,9 @@ impl AnalysisPage {
                     .as_ref()
                     .is_some_and(|origin| origin.player.is_some())
                 {
-                    "Practice your mistakes"
+                    text::analysis::PRACTICE_YOUR_MISTAKES
                 } else {
-                    "Practice mistakes"
+                    text::analysis::PRACTICE_MISTAKES
                 },
             )
             .on_click(cx.listener(|this, _, _, cx| this.practice_mistakes(cx)))
@@ -206,7 +209,7 @@ impl AnalysisPage {
                 .children(reason.map(|reason| div().text_size(font::BODY).child(reason)))
                 .children(crate::ai::explain_block(
                     "review",
-                    "Explain",
+                    text::analysis::EXPLAIN.as_str(),
                     &self.explainer,
                     request,
                     self.orientation,
@@ -297,7 +300,7 @@ fn status_note(status: &ReviewStatus, palette: &Palette) -> Option<Div> {
         None
     } else if status.queued {
         Some(review_note(
-            "Waiting for another review to finish…".into(),
+            text::analysis::WAITING_FOR_ANOTHER_REVIEW_TO_FINISH.into(),
             false,
             palette,
         ))
@@ -318,9 +321,9 @@ fn review_source(
     match review {
         Some(review) if reviewed > 0 => {
             if review.source == ReviewSource::Lichess {
-                Some("From Lichess")
+                Some(text::analysis::FROM_LICHESS.as_str())
             } else if !review.complete && !reviewing {
-                Some("Partly reviewed")
+                Some(text::analysis::PARTLY_REVIEWED.as_str())
             } else {
                 None
             }
@@ -345,7 +348,7 @@ fn review_head(
             div()
                 .text_size(font::BODY)
                 .font_weight(FontWeight::MEDIUM)
-                .child("Game review"),
+                .child(text::analysis::GAME_REVIEW),
         )
         .children(source.map(|source| widgets::caption(source, palette)))
         .child(div().flex_1())
@@ -355,7 +358,7 @@ fn review_head(
                     .ghost()
                     .small()
                     .icon(icon("square"))
-                    .label("Stop")
+                    .label(text::analysis::STOP)
                     .on_click(cx.listener(|this, _, _, cx| this.cancel_review(cx))),
             )
         })
@@ -367,9 +370,9 @@ fn review_head(
                     .icon(icon("chart-line"))
                     .label(start)
                     .tooltip(if can_review {
-                        "Label each move and score both sides"
+                        text::analysis::LABEL_EACH_MOVE_AND_SCORE_BOTH
                     } else {
-                        "Stockfish isn't set up: download it or choose an engine below"
+                        text::analysis::STOCKFISH_ISNT_SET_UP_DOWNLOAD_IT
                     })
                     .disabled(!can_review)
                     .on_click(cx.listener(|this, _, _, cx| this.request_review(cx))),
@@ -397,7 +400,7 @@ fn progress_row(current: &ReviewCurrent, palette: &Palette) -> Div {
         .gap(space::S)
         .text_size(font::CAPTION)
         .text_color(palette.text_muted)
-        .child("Reviewing…")
+        .child(text::analysis::REVIEWING)
         .child(
             div()
                 .flex_1()
@@ -458,7 +461,11 @@ fn table_cell(content: AnyElement) -> Div {
 fn accuracy_row(analysis: &GameAnalysis, palette: &Palette) -> Div {
     h_flex()
         .pb(space::S_NUDGE)
-        .child(table_label("Accuracy".into(), Some(palette.text), palette))
+        .child(table_label(
+            text::analysis::ACCURACY.into(),
+            Some(palette.text),
+            palette,
+        ))
         .children(SIDES.map(|color| {
             table_cell(
                 div()
@@ -484,11 +491,13 @@ fn acpl_row(analysis: &GameAnalysis, palette: &Palette) -> Div {
                 .flex_1()
                 .min_w_0()
                 .gap(space::XS)
-                .child(table_label("Average centipawn loss".into(), None, palette).flex_none())
+                .child(
+                    table_label(text::analysis::AVERAGE_CENTIPAWN_LOSS.into(), None, palette)
+                        .flex_none(),
+                )
                 .child(widgets::info_tip(
                     "acpl-about",
-                    "How much a side lost on the engine's evaluation per move, on average, in \
-                     hundredths of a pawn. Lower is better: strong players stay under 30.",
+                    text::analysis::HOW_MUCH_A_SIDE_LOST_ON,
                     palette,
                 )),
         )
@@ -518,10 +527,10 @@ fn count_rows(
 ) -> Vec<AnyElement> {
     let dark = palette.dark;
     [
-        (Classification::Brilliant, "Brilliant"),
-        (Classification::Inaccuracy, "Inaccuracies"),
-        (Classification::Mistake, "Mistakes"),
-        (Classification::Blunder, "Blunders"),
+        (Classification::Brilliant, text::analysis::BRILLIANT),
+        (Classification::Inaccuracy, text::analysis::INACCURACIES),
+        (Classification::Mistake, text::analysis::MISTAKES),
+        (Classification::Blunder, text::analysis::BLUNDERS),
     ]
     .into_iter()
     // Brilliant moves are rare: their row shows only when there is one.
@@ -549,7 +558,7 @@ fn count_rows(
                         .test_support()
                         .role(Role::Button)
                         .keyboard_focus(palette.primary)
-                        .aria_label(format!("Next {title}: {count}"))
+                        .aria_label(text::analysis::next(title, count))
                         .min_w(px(30.))
                         .px(space::S_NUDGE)
                         .py(space::HAIRLINE)
@@ -584,11 +593,11 @@ fn phase_rows(review: &StoredReview, palette: &Palette) -> Vec<AnyElement> {
     let phases = kchess_domain::review::phases(review).unwrap_or_default();
     [
         (
-            "Opening",
+            text::analysis::OPENING,
             (|p| p.opening) as fn(&PhaseAccuracy) -> Option<f64>,
         ),
-        ("Middlegame", |p| p.middlegame),
-        ("Endgame", |p| p.endgame),
+        (text::analysis::MIDDLEGAME, |p| p.middlegame),
+        (text::analysis::ENDGAME, |p| p.endgame),
     ]
     .into_iter()
     .filter(|(_, figure)| {

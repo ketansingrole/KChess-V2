@@ -4,8 +4,18 @@ use fluent_syntax::ast;
 
 use super::*;
 
-fn catalog() -> ast::Resource<&'static str> {
-    fluent_syntax::parser::parse(CATALOG).expect("the catalog parses")
+fn catalogs() -> impl Iterator<Item = ast::Resource<&'static str>> {
+    AREAS
+        .iter()
+        .map(|area| fluent_syntax::parser::parse(area.catalog).expect("the catalog parses"))
+}
+
+fn every_label() -> impl Iterator<Item = &'static Message> {
+    AREAS.iter().flat_map(|area| area.labels)
+}
+
+fn every_message() -> impl Iterator<Item = &'static (&'static str, &'static [&'static str])> {
+    AREAS.iter().flat_map(|area| area.messages)
 }
 
 fn variables_of(pattern: &ast::Pattern<&'static str>, found: &mut BTreeSet<&'static str>) {
@@ -45,9 +55,8 @@ fn inline_variables(
 }
 
 fn messages_in_catalog() -> Vec<(&'static str, BTreeSet<&'static str>)> {
-    catalog()
-        .body
-        .into_iter()
+    catalogs()
+        .flat_map(|catalog| catalog.body)
         .filter_map(|entry| match entry {
             ast::Entry::Message(message) => {
                 let mut found = BTreeSet::new();
@@ -63,9 +72,8 @@ fn messages_in_catalog() -> Vec<(&'static str, BTreeSet<&'static str>)> {
 
 #[test]
 fn the_catalog_parses_without_a_junk_entry() {
-    let junk: Vec<_> = catalog()
-        .body
-        .into_iter()
+    let junk: Vec<_> = catalogs()
+        .flat_map(|catalog| catalog.body)
         .filter(|entry| matches!(entry, ast::Entry::Junk { .. }))
         .collect();
     assert!(junk.is_empty(), "{junk:?}");
@@ -77,7 +85,7 @@ fn the_catalog_parses_without_a_junk_entry() {
 fn every_message_the_code_names_is_in_the_catalog_with_its_arguments() {
     let catalog: std::collections::BTreeMap<_, _> = messages_in_catalog().into_iter().collect();
     let mut wrong = Vec::new();
-    for label in LABELS {
+    for label in every_label() {
         match catalog.get(label.id()) {
             None => wrong.push(format!("{}: missing", label.id())),
             Some(variables) if !variables.is_empty() => wrong.push(format!(
@@ -87,7 +95,7 @@ fn every_message_the_code_names_is_in_the_catalog_with_its_arguments() {
             Some(_) => {}
         }
     }
-    for (id, arguments) in MESSAGES {
+    for (id, arguments) in every_message() {
         let declared: BTreeSet<&str> = arguments.iter().copied().collect();
         match catalog.get(id) {
             None => wrong.push(format!("{id}: missing")),
@@ -106,10 +114,9 @@ fn every_message_the_code_names_is_in_the_catalog_with_its_arguments() {
 
 #[test]
 fn every_message_in_the_catalog_is_named_by_the_code() {
-    let named: BTreeSet<&str> = LABELS
-        .iter()
+    let named: BTreeSet<&str> = every_label()
         .map(|label| label.id())
-        .chain(MESSAGES.iter().map(|(id, _)| *id))
+        .chain(every_message().map(|(id, _)| *id))
         .collect();
     let unnamed: Vec<_> = messages_in_catalog()
         .into_iter()
@@ -119,8 +126,8 @@ fn every_message_in_the_catalog_is_named_by_the_code() {
     assert!(unnamed.is_empty(), "{unnamed:?}");
     assert_eq!(
         named.len(),
-        LABELS.len() + MESSAGES.len(),
-        "an id is declared twice in src/text/messages.rs"
+        every_label().count() + every_message().count(),
+        "an id is declared twice in src/text"
     );
 }
 
@@ -130,7 +137,7 @@ fn every_label_reads_as_written() {
     assert_eq!(TRY_AGAIN.text(), "Try again");
     assert_eq!(TODAYS_PRACTICE.text(), "Today's practice");
     let english = bundle(Language::English).expect("the catalog loads");
-    for label in LABELS {
+    for label in every_label() {
         let pattern = english
             .get_message(label.id())
             .and_then(|message| message.value());
@@ -142,9 +149,9 @@ fn every_label_reads_as_written() {
 #[test]
 fn counts_take_their_plural_and_the_regions_grouping() {
     use_language_on_this_thread(Some(Language::English));
-    assert_eq!(games_count(1), "1 game");
-    assert_eq!(games_count(0), "0 games");
-    assert_eq!(games_count(4512), "4,512 games");
+    assert_eq!(games_count(Count(1)), "1 game");
+    assert_eq!(games_count(Count(0)), "0 games");
+    assert_eq!(games_count(Count(4512)), "4,512 games");
     assert_eq!(page_range(21, 40, 4512), "21–40 of 4,512 games");
     assert_eq!(days_ago(1), "1 day ago");
     assert_eq!(add_players(0), "Add players");
@@ -158,7 +165,7 @@ fn counts_take_their_plural_and_the_regions_grouping() {
 #[test]
 fn the_pseudo_locale_accents_lengthens_and_brackets_every_message() {
     use_language_on_this_thread(Some(Language::Pseudo));
-    for label in LABELS {
+    for label in every_label() {
         let english = format_in(Language::English, label.id());
         let pseudo = label.text();
         assert!(pseudo.starts_with('[') && pseudo.ends_with(']'), "{pseudo}");
@@ -171,7 +178,7 @@ fn the_pseudo_locale_accents_lengthens_and_brackets_every_message() {
             "{pseudo}"
         );
     }
-    let games = games_count(4512);
+    let games = games_count(Count(4512));
     assert!(
         games.starts_with("[4,512 ") && games.ends_with(']'),
         "{games}"

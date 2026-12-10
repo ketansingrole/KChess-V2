@@ -14,7 +14,7 @@ pub(crate) use kchess_ui_nav::page::PageKey;
 /// A page's keys as the list's rows.
 fn rows<A>(keys: &[PageKey<A>]) -> impl Iterator<Item = (&'static str, String)> + '_ {
     keys.iter()
-        .map(|entry| (entry.does, entry.shown.to_string()))
+        .map(|entry| (entry.does.as_str(), entry.shown.to_string()))
 }
 
 /// Each group's heading and its rows: what a key does, and the keys (space-separated chips). The

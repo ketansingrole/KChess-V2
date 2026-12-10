@@ -9,6 +9,7 @@ use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 use super::{STUDY_BAR, StudyBar};
@@ -86,7 +87,7 @@ impl StudyBar {
                     .ghost()
                     .small()
                     .icon(icon("library-big"))
-                    .label("All studies")
+                    .label(text::analysis::ALL_STUDIES)
                     .on_click(|_, window, cx| {
                         kchess_ui_nav::shell::open(Page::Studies, window, cx)
                     }),
@@ -121,7 +122,7 @@ impl StudyBar {
                         Input::new(&self.name)
                             .appearance(false)
                             .small()
-                            .aria_label("Study name"),
+                            .aria_label(text::analysis::STUDY_NAME),
                     ),
             )
             .child(
@@ -132,7 +133,7 @@ impl StudyBar {
                         div().flex_1().min_w_0().child(
                             Select::new(&self.chapters)
                                 .small()
-                                .accessibility_label("Study chapter"),
+                                .accessibility_label(text::analysis::STUDY_CHAPTER),
                         ),
                     )
                     .child(chapter_menu),
@@ -154,11 +155,9 @@ impl StudyBar {
                         }
                         .size(px(14.)),
                     )
-                    .child(
-                        error.map(str::to_string).unwrap_or_else(|| {
-                            format!("Saved {}", time_ago(saved, now_ms() as f64))
-                        }),
-                    ),
+                    .child(error.map(str::to_string).unwrap_or_else(|| {
+                        text::analysis::saved(time_ago(saved, now_ms() as f64))
+                    })),
             )
             .into_any_element()
     }
@@ -183,24 +182,24 @@ fn study_menu(
         .ghost()
         .small()
         .icon(icon("ellipsis"))
-        .accessibility_label("Study actions")
+        .accessibility_label(text::analysis::STUDY_ACTIONS)
         .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
             let menu = menu
                 .item(
-                    PopupMenuItem::new("Game details…")
+                    PopupMenuItem::new(text::analysis::GAME_DETAILS_2)
                         .icon(icon("file-pen-line"))
                         .on_click(menu_action(&bar, StudyBar::open_details)),
                 )
                 .separator()
                 .when_some(changes.clone(), |menu, name| {
                     menu.item(
-                        PopupMenuItem::new(format!("Save changes to {name}"))
+                        PopupMenuItem::new(text::analysis::save_changes_to(&name))
                             .icon(icon("save"))
                             .on_click(menu_action(&bar, StudyBar::save_changes)),
                     )
                 })
                 .item(
-                    PopupMenuItem::new("Save to database…")
+                    PopupMenuItem::new(text::analysis::SAVE_TO_DATABASE)
                         .icon(icon("database"))
                         .on_click(menu_action(&bar, StudyBar::save_to_database)),
                 );
@@ -209,21 +208,21 @@ fn study_menu(
             }
             menu.separator()
                 .item(
-                    PopupMenuItem::new("Save a copy")
+                    PopupMenuItem::new(text::analysis::SAVE_A_COPY)
                         .icon(icon("copy"))
                         .on_click(menu_action(&bar, StudyBar::save_copy)),
                 )
                 .item(
-                    PopupMenuItem::new("Close study")
+                    PopupMenuItem::new(text::analysis::CLOSE_STUDY)
                         .icon(icon("book-x"))
                         .on_click(menu_action(&bar, |bar, _, cx| bar.close(cx))),
                 )
                 .separator()
                 .item(
                     PopupMenuItem::new(if cloud {
-                        "Remove offline copy"
+                        text::analysis::REMOVE_OFFLINE_COPY
                     } else {
-                        "Delete study"
+                        text::analysis::DELETE_STUDY
                     })
                     .icon(icon("trash-2"))
                     .on_click(menu_action(&bar, StudyBar::remove)),
@@ -241,27 +240,27 @@ fn chapter_menu(
         .ghost()
         .small()
         .icon(icon("ellipsis"))
-        .accessibility_label("Chapter actions")
+        .accessibility_label(text::analysis::CHAPTER_ACTIONS)
         .dropdown_menu(move |menu, _, _| {
             menu.item(
-                PopupMenuItem::new("Add chapter")
+                PopupMenuItem::new(text::analysis::ADD_CHAPTER)
                     .icon(icon("plus"))
                     .disabled(count >= MAX_CHAPTERS)
                     .on_click(menu_action(&bar, StudyBar::add_chapter)),
             )
             .item(
-                PopupMenuItem::new("Rename chapter")
+                PopupMenuItem::new(text::analysis::RENAME_CHAPTER)
                     .icon(icon("pencil"))
                     .on_click(menu_action(&bar, StudyBar::rename_chapter)),
             )
             .item(
-                PopupMenuItem::new("Duplicate chapter")
+                PopupMenuItem::new(text::analysis::DUPLICATE_CHAPTER)
                     .icon(icon("copy"))
                     .disabled(count >= MAX_CHAPTERS)
                     .on_click(menu_action(&bar, StudyBar::duplicate_chapter)),
             )
             .item(
-                PopupMenuItem::new("Move up")
+                PopupMenuItem::new(text::analysis::MOVE_UP)
                     .icon(icon("chevron-up"))
                     .disabled(!movable.0)
                     .on_click(menu_action(&bar, |bar, window, cx| {
@@ -269,7 +268,7 @@ fn chapter_menu(
                     })),
             )
             .item(
-                PopupMenuItem::new("Move down")
+                PopupMenuItem::new(text::analysis::MOVE_DOWN)
                     .icon(icon("chevron-down"))
                     .disabled(!movable.1)
                     .on_click(menu_action(&bar, |bar, window, cx| {
@@ -278,7 +277,7 @@ fn chapter_menu(
             )
             .separator()
             .item(
-                PopupMenuItem::new("Delete chapter")
+                PopupMenuItem::new(text::analysis::DELETE_CHAPTER)
                     .icon(icon("trash-2"))
                     .disabled(count <= 1)
                     .on_click(menu_action(&bar, StudyBar::remove_chapter)),
@@ -307,7 +306,7 @@ fn unsaved(palette: &Palette, cx: &Context<StudyBar>) -> AnyElement {
                 .truncate()
                 .text_size(font::LARGE)
                 .text_color(palette.text_muted)
-                .child("Unsaved analysis"),
+                .child(text::analysis::UNSAVED_ANALYSIS_2),
         )
         .child(
             Button::new("save-as-study")
@@ -315,7 +314,7 @@ fn unsaved(palette: &Palette, cx: &Context<StudyBar>) -> AnyElement {
                 .ghost()
                 .small()
                 .icon(icon("book-plus"))
-                .label("Save as study")
+                .label(text::analysis::SAVE_AS_STUDY)
                 .on_click(cx.listener(|this, _, window, cx| this.save_new(window, cx))),
         )
         .into_any_element()

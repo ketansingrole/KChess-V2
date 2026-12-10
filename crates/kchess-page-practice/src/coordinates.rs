@@ -6,6 +6,7 @@
 use crate::loading::Epoch;
 use crate::prefs::{ViewPreference, ViewPreferences};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::time::Duration;
 
@@ -404,14 +405,14 @@ impl Coordinates {
             return;
         }
         let Some(square) = square else {
-            self.voice.feedback = Some("Say one square, such as “E four” or “Echo four”".into());
+            self.voice.feedback = Some(text::practice::SAY_ONE_SQUARE_SUCH_AS_E.into());
             cx.notify();
             return;
         };
         let verdict = if square == target {
             "correct"
         } else {
-            "try again"
+            text::practice::TRY_AGAIN.as_str()
         };
         self.voice.feedback = Some(format!("{square} · {verdict}").into());
         self.answer(&square, cx);
@@ -674,7 +675,7 @@ impl Render for Coordinates {
                                     .text_size(font::LARGE)
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(palette.highlighted)
-                                    .child("Mode"),
+                                    .child(text::practice::MODE),
                             )
                             .child(widgets::view_toggles(cx)),
                     )
@@ -689,7 +690,11 @@ impl Render for Coordinates {
                 },
                 &palette,
             ))
-            .child(run::field("Board from the side of", side_pills, &palette));
+            .child(run::field(
+                text::practice::BOARD_FROM_THE_SIDE_OF.as_str(),
+                side_pills,
+                &palette,
+            ));
         let mut panel = self
             .with_board_settings(panel, limited, running, cx)
             .when(!running, |panel| {
@@ -745,7 +750,7 @@ impl Coordinates {
                 |this: &mut Self| &mut this.voice,
                 BarSpec {
                     id: "coordinates-voice",
-                    hint: "Say “E four” or “Echo four”",
+                    hint: text::practice::SAY_E_FOUR_OR_ECHO_FOUR.as_str(),
                     active: running,
                     grammar: kchess_domain::voice::grammar(
                         kchess_domain::voice::Grammar::Coordinate,
@@ -774,13 +779,13 @@ impl Coordinates {
             vec![
                 Pill {
                     icon: Some(icon("mouse-pointer-click")),
-                    label: "Find the square".into(),
+                    label: text::practice::FIND_THE_SQUARE.into(),
                     badge: None,
                     disabled: running,
                 },
                 Pill {
                     icon: Some(icon("keyboard")),
-                    label: "Name the square".into(),
+                    label: text::practice::NAME_THE_SQUARE.into(),
                     badge: None,
                     disabled: running,
                 },
@@ -819,7 +824,7 @@ impl Coordinates {
         let sides = ["white", "black", "random"];
         widgets::pills(
             "coordinates-side",
-            ["White", "Black", "Random"]
+            [text::SIDE_WHITE, text::SIDE_BLACK, text::practice::RANDOM]
                 .into_iter()
                 .map(|label| Pill {
                     icon: None,
@@ -886,7 +891,7 @@ impl Coordinates {
             Button::new("coordinates-end")
                 .outline()
                 .icon(icon("flag"))
-                .label("End run")
+                .label(text::practice::END_RUN)
                 .on_click(cx.listener(|this, _, _, cx| this.finish(cx))),
         );
         drill
@@ -903,7 +908,7 @@ impl Coordinates {
         panel
             .child(Self::switch(
                 "coordinates-limited",
-                "Practice only some files & ranks",
+                text::practice::PRACTICE_ONLY_SOME_FILES_RANKS.as_str(),
                 (
                     |prefs| prefs.coordinates_limited,
                     ViewPreference::CoordinatesLimited,
@@ -935,7 +940,7 @@ impl Coordinates {
             })
             .child(Self::switch(
                 "coordinates-show",
-                "Show coordinates",
+                text::practice::SHOW_COORDINATES.as_str(),
                 (
                     |prefs| prefs.coordinates_show,
                     ViewPreference::CoordinatesShow,
@@ -945,7 +950,7 @@ impl Coordinates {
             ))
             .child(Self::switch(
                 "coordinates-on-squares",
-                "Coordinates on every square",
+                text::practice::COORDINATES_ON_EVERY_SQUARE.as_str(),
                 (
                     |prefs| prefs.coordinates_on_squares,
                     ViewPreference::CoordinatesOnSquares,
@@ -955,7 +960,7 @@ impl Coordinates {
             ))
             .child(Self::switch(
                 "coordinates-pieces",
-                "Show pieces",
+                text::practice::SHOW_PIECES.as_str(),
                 (
                     |prefs| prefs.coordinates_pieces,
                     ViewPreference::CoordinatesPieces,
@@ -973,16 +978,13 @@ impl Coordinates {
         if self.run.stage == Stage::Over {
             let is_best = !self.run.clock.untimed && self.run.is_best;
             let detail = if self.run_limited {
-                "Not saved: some files & ranks only".to_string()
+                text::practice::NOT_SAVED_SOME_FILES_RANKS_ONLY.to_string()
             } else if self.run.clock.untimed {
-                format!("in {}", self.run.clock.text())
+                text::practice::in_text(self.run.clock.text())
             } else if is_best {
-                "New personal best".to_string()
+                text::practice::NEW_PERSONAL_BEST.to_string()
             } else {
-                format!(
-                    "Best so far: {}",
-                    best.unwrap_or(f64::from(self.tally.score))
-                )
+                text::practice::best_so_far(&best.unwrap_or(f64::from(self.tally.score)))
             };
             panel = panel.child(
                 widgets::StatusBanner::new(
@@ -992,12 +994,8 @@ impl Coordinates {
                     } else {
                         icon("timer")
                     },
-                    format!(
-                        "{} correct · {}% accuracy",
-                        self.tally.score,
-                        self.tally.accuracy()
-                    )
-                    .into(),
+                    text::practice::correct_accuracy(self.tally.score, self.tally.accuracy())
+                        .into(),
                 )
                 .announce()
                 .detail(detail.into()),
@@ -1005,7 +1003,11 @@ impl Coordinates {
         }
         if length != 0 {
             for (color, scores, average) in self.side_scores(cx) {
-                let name = if color == "white" { "White" } else { "Black" };
+                let name = if color == "white" {
+                    text::SIDE_WHITE
+                } else {
+                    text::SIDE_BLACK
+                };
                 panel = panel.child(
                     v_flex()
                         .gap(space::XS)
@@ -1013,7 +1015,7 @@ impl Coordinates {
                             h_flex()
                                 .gap(space::XS)
                                 .text_size(font::LARGE)
-                                .child(format!("Average as {name}:"))
+                                .child(text::practice::average_as(name))
                                 .child(
                                     div()
                                         .font_weight(FontWeight::MEDIUM)
@@ -1028,15 +1030,14 @@ impl Coordinates {
         }
         if self.run.stage != Stage::Over && length != 0 {
             panel = panel.child(widgets::caption(
-                format!(
-                    "Best ({}, {}): {}",
+                text::practice::best(
                     match self.mode {
                         Mode::Find => "find",
                         Mode::Name if self.spoken() => "voice",
                         Mode::Name => "name",
                     },
                     run::length_label(length),
-                    best.map_or_else(|| "—".to_string(), |best| best.to_string())
+                    best.map_or_else(|| "—".to_string(), |best| best.to_string()),
                 ),
                 &palette,
             ));
@@ -1048,9 +1049,9 @@ impl Coordinates {
                 .w_full()
                 .icon(icon("play"))
                 .label(if self.run.stage == Stage::Over {
-                    "Play again"
+                    text::practice::PLAY_AGAIN
                 } else {
-                    "Start"
+                    text::practice::START
                 })
                 .loading(self.starting)
                 .on_click(cx.listener(|this, _, window, cx| {

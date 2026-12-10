@@ -6,6 +6,7 @@ use crate::game::tree::{analysis_context, moves_of};
 use gpui_kit::*;
 use kchess_domain::result::GameResult;
 use kchess_domain::variant::{Setup, Variant};
+use kchess_ui::text;
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Position as _, Square};
 
@@ -36,20 +37,20 @@ pub(super) fn game_over(position: Option<&VariantPosition>) -> Option<&'static s
     let info = kchess_domain::position::info(position);
     if info.variant_end {
         Some(match position {
-            VariantPosition::Atomic(_) => "King exploded",
-            VariantPosition::KingOfTheHill(_) => "King reached the centre",
-            VariantPosition::ThreeCheck(_) => "Third check",
-            VariantPosition::RacingKings(_) => "King reached the last rank",
-            VariantPosition::Antichess(_) => "No pieces left",
-            VariantPosition::Horde(_) => "The horde is captured",
-            _ => "Game over",
+            VariantPosition::Atomic(_) => text::analysis::KING_EXPLODED.as_str(),
+            VariantPosition::KingOfTheHill(_) => text::analysis::KING_REACHED_THE_CENTRE.as_str(),
+            VariantPosition::ThreeCheck(_) => text::analysis::THIRD_CHECK.as_str(),
+            VariantPosition::RacingKings(_) => text::analysis::KING_REACHED_THE_LAST_RANK.as_str(),
+            VariantPosition::Antichess(_) => text::analysis::NO_PIECES_LEFT.as_str(),
+            VariantPosition::Horde(_) => text::analysis::THE_HORDE_IS_CAPTURED.as_str(),
+            _ => text::analysis::GAME_OVER.as_str(),
         })
     } else if info.checkmate {
-        Some("Checkmate")
+        Some(text::analysis::CHECKMATE.as_str())
     } else if info.stalemate {
-        Some("Stalemate")
+        Some(text::analysis::STALEMATE.as_str())
     } else if info.insufficient {
-        Some("Insufficient material")
+        Some(text::analysis::INSUFFICIENT_MATERIAL.as_str())
     } else {
         None
     }

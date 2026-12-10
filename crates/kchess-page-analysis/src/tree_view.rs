@@ -4,6 +4,7 @@
 
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 /// What a move's menu needs to know of it.
@@ -58,19 +59,25 @@ pub(super) fn move_menu(
     let up_at = at.clone();
     menu.item(
         PopupMenuItem::new(if state.commented {
-            "Edit comment"
+            text::analysis::EDIT_COMMENT
         } else {
-            "Add comment"
+            text::analysis::ADD_COMMENT
         })
         .icon(icon("message-square-text"))
         .on_click(act(Box::new(|page, window, cx| {
             page.focus_notes(window, cx)
         }))),
     )
-    .submenu_with_icon(Some(icon("highlighter")), "Annotate", window, cx, annotate)
+    .submenu_with_icon(
+        Some(icon("highlighter")),
+        text::analysis::ANNOTATE,
+        window,
+        cx,
+        annotate,
+    )
     .separator()
     .item(
-        PopupMenuItem::new("Make main line")
+        PopupMenuItem::new(text::analysis::MAKE_MAIN_LINE)
             .icon(icon("upload"))
             .disabled(state.mainline)
             .on_click(act(Box::new(move |page, _, cx| {
@@ -79,7 +86,7 @@ pub(super) fn move_menu(
             }))),
     )
     .item(
-        PopupMenuItem::new("Promote variation")
+        PopupMenuItem::new(text::analysis::PROMOTE_VARIATION)
             .icon(icon("chevron-up"))
             .disabled(state.mainline)
             .on_click(act(Box::new(move |page, _, cx| {
@@ -88,7 +95,7 @@ pub(super) fn move_menu(
             }))),
     )
     .item(
-        PopupMenuItem::new("Delete from here")
+        PopupMenuItem::new(text::analysis::DELETE_FROM_HERE)
             .icon(icon("scissors"))
             .on_click(act(Box::new(move |page, window, cx| {
                 page.path = delete_at.clone();
@@ -97,14 +104,14 @@ pub(super) fn move_menu(
     )
     .separator()
     .item(
-        PopupMenuItem::new("Copy FEN")
+        PopupMenuItem::new(text::analysis::COPY_FEN)
             .icon(icon("copy"))
             .on_click(act(Box::new(move |page, window, cx| {
                 page.copy(fen.clone(), "FEN", window, cx)
             }))),
     )
     .item(
-        PopupMenuItem::new("Copy line")
+        PopupMenuItem::new(text::analysis::COPY_LINE)
             .icon(icon("list-tree"))
             .on_click(act(Box::new(move |page, window, cx| {
                 page.copy_line(&line_at, window, cx)
@@ -248,7 +255,7 @@ impl TreeView<'_> {
     /// The move's name: its SAN, and whether it is the novelty.
     fn label(&self, node: &TreeNode, path: &str) -> SharedString {
         match self.novelty_at(path) {
-            Some(_) => format!("{}, novelty", node.san).into(),
+            Some(_) => text::analysis::novelty(&node.san).into(),
             None => node.san.clone().into(),
         }
     }

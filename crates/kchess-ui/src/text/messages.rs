@@ -1,20 +1,4 @@
-use super::{Argument, Decimal, Message, arguments, format};
-
-macro_rules! labels {
-    ($($name:ident = $id:literal;)*) => {
-        $(pub const $name: Message = Message($id);)*
-        pub const LABELS: &[Message] = &[$($name),*];
-    };
-}
-
-macro_rules! messages {
-    ($(fn $name:ident($($arg:ident: $type:ty),+) = $id:literal;)*) => {
-        $(pub fn $name($($arg: $type),+) -> String {
-            format($id, Some(&arguments([$((stringify!($arg), Argument::value($arg))),+])))
-        })*
-        pub const MESSAGES: &[(&str, &[&str])] = &[$(($id, &[$(stringify!($arg)),+])),*];
-    };
-}
+use super::{Argument, Count, Decimal, Message, arguments, format};
 
 labels! {
     PAGE_HOME = "page-home";
@@ -63,6 +47,7 @@ labels! {
     ACTIVITY_FINDING_OPPONENT = "activity-finding-opponent";
     ACTIVITY_WAITING_FOR_LICHESS = "activity-waiting-for-lichess";
     CANCEL = "cancel";
+    NAME = "name";
     TRY_AGAIN = "try-again";
     NO_MESSAGES = "no-messages";
     EARLIER_POSITION = "earlier-position";
@@ -151,12 +136,12 @@ messages! {
     fn spoken_hours(hours: Decimal) = "spoken-hours";
     fn spoken_minutes(minutes: Decimal) = "spoken-minutes";
     fn spoken_seconds(seconds: Decimal) = "spoken-seconds";
-    fn games_count(count: u64) = "games-count";
-    fn puzzles_count(count: u64) = "puzzles-count";
-    fn lines_count(count: u64) = "lines-count";
-    fn positions_count(count: u64) = "positions-count";
-    fn endgames_count(count: u64) = "endgames-count";
-    fn reviewed_games_count(count: u64) = "reviewed-games-count";
+    fn games_count(count: Count) = "games-count";
+    fn puzzles_count(count: Count) = "puzzles-count";
+    fn lines_count(count: Count) = "lines-count";
+    fn positions_count(count: Count) = "positions-count";
+    fn endgames_count(count: Count) = "endgames-count";
+    fn reviewed_games_count(count: Count) = "reviewed-games-count";
     fn days_count(days: u64) = "days-count";
     fn days_per_move(days: u64) = "days-per-move";
     fn add_players(count: usize) = "add-players";

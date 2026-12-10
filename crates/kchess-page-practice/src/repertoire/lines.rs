@@ -1,5 +1,6 @@
 //! The repertoire as lines: one tree from a study's chapters, its lines and their ids, which
 //! line is weakest, and when each is due.
+use kchess_ui::text;
 
 use super::*;
 
@@ -71,9 +72,9 @@ pub(super) fn due_in(due: f64, now: f64) -> String {
 pub(super) fn schedule_text(summary: &repetition::Summary, now: f64) -> Option<String> {
     match (summary.due, summary.next_due) {
         (0, None) => None,
-        (0, Some(due)) => Some(format!("Next line due {}", due_in(due, now))),
-        (1, _) => Some("1 line due".into()),
-        (due, _) => Some(format!("{due} lines due")),
+        (0, Some(due)) => Some(text::practice::next_line_due(due_in(due, now))),
+        (1, _) => Some(text::practice::N1_LINE_DUE.into()),
+        (due, _) => Some(text::practice::lines_due(due)),
     }
 }
 

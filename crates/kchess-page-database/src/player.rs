@@ -12,6 +12,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex
 use gpui_kit::*;
 use kchess_contracts::types::{GameSite, PlayerGames, Speed};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui_board::widgets;
 use kchess_ui_data::player_search::{self, NameField, NameGroup, NameMatches};
 
@@ -21,12 +22,12 @@ use crate::widgets::{Choice, Pill};
 
 const SITES: [GameSite; 2] = [GameSite::Lichess, GameSite::Chesscom];
 /// How far back the games go: every game, or the newest so many months.
-const PERIODS: [(&str, &str); 5] = [
-    ("all", "All games"),
-    ("1", "This month"),
-    ("3", "Last 3 months"),
-    ("12", "Last 12 months"),
-    ("36", "Last 3 years"),
+const PERIODS: [(&str, kchess_ui::text::Message); 5] = [
+    ("all", text::database::ALL_GAMES),
+    ("1", text::database::THIS_MONTH),
+    ("3", text::database::LAST_3_MONTHS),
+    ("12", text::database::LAST_12_MONTHS),
+    ("36", text::database::LAST_3_YEARS),
 ];
 const PERIOD: &str = "12";
 /// Chess.com's speeds, as its games name them: bullet, blitz, rapid and daily.
@@ -39,7 +40,7 @@ const CHESSCOM_SPEEDS: [Speed; 4] = [
 
 fn site_label(site: GameSite) -> &'static str {
     match site {
-        GameSite::Lichess => "Lichess",
+        GameSite::Lichess => text::NAV_LICHESS.as_str(),
         GameSite::Chesscom => "Chess.com",
     }
 }
@@ -54,7 +55,7 @@ fn speeds(site: GameSite) -> &'static [Speed] {
 
 fn speed_label(site: GameSite, speed: Speed) -> &'static str {
     match (site, speed) {
-        (GameSite::Chesscom, Speed::Correspondence) => "Daily",
+        (GameSite::Chesscom, Speed::Correspondence) => text::database::DAILY.as_str(),
         _ => widgets::speed_label(speed),
     }
 }
@@ -88,7 +89,7 @@ pub(crate) fn open(earlier: Option<PlayerGames>, window: &mut Window, cx: &mut A
     widgets::open_dialog(window, cx, move |dialog_box, _, _| {
         let submit = dialog.clone();
         dialog_box
-            .title("Download a player's games")
+            .title(text::database::DOWNLOAD_A_PLAYERS_GAMES)
             .w(px(460.))
             .child(dialog.clone())
             // Return is the dialog's OK: it downloads as the button does, which closes it.
@@ -121,7 +122,8 @@ pub(crate) struct PlayerDialog {
 
 impl PlayerDialog {
     fn new(earlier: Option<PlayerGames>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let username = cx.new(|cx| InputState::new(window, cx).placeholder("Username"));
+        let username =
+            cx.new(|cx| InputState::new(window, cx).placeholder(text::database::USERNAME));
         let choices: Vec<Choice> = PERIODS
             .iter()
             .map(|(value, label)| Choice::new(*value, *label))
@@ -235,14 +237,18 @@ impl PlayerDialog {
         let accounts = kchess_ui_app::accounts::handle(cx).read(cx);
         let groups = match self.site {
             GameSite::Lichess => vec![
-                NameGroup::new("Yours", "player-yours", accounts.connected()),
                 NameGroup::new(
-                    "Recent",
+                    text::database::YOURS.as_str(),
+                    "player-yours",
+                    accounts.connected(),
+                ),
+                NameGroup::new(
+                    text::database::RECENT.as_str(),
                     "player-recent",
                     player_search::recent(GameSite::Lichess, cx),
                 ),
                 NameGroup::new(
-                    "Following",
+                    text::PAGE_FRIENDS.as_str(),
                     "player-followed",
                     accounts
                         .tracked()
@@ -253,12 +259,12 @@ impl PlayerDialog {
             ],
             GameSite::Chesscom => vec![
                 NameGroup::new(
-                    "Recent",
+                    text::database::RECENT.as_str(),
                     "player-recent",
                     player_search::recent(GameSite::Chesscom, cx),
                 ),
                 NameGroup::new(
-                    "Synced",
+                    text::database::SYNCED.as_str(),
                     "player-synced",
                     accounts
                         .chesscom()
@@ -305,18 +311,28 @@ impl PlayerDialog {
         };
         window.close_dialog(cx);
         // A player's games are seldom large, but they need the room the others do.
-        kchess_ui_data::game_db::with_room(None, "Download anyway", window, cx, move |_, cx| {
-            let db = cx.global::<GameDbHandle>().0.clone();
-            db.update(cx, |db, cx| db.install_player(request.clone(), cx));
-        });
+        kchess_ui_data::game_db::with_room(
+            None,
+            text::database::DOWNLOAD_ANYWAY.as_str(),
+            window,
+            cx,
+            move |_, cx| {
+                let db = cx.global::<GameDbHandle>().0.clone();
+                db.update(cx, |db, cx| db.install_player(request.clone(), cx));
+            },
+        );
     }
 
     fn render_speeds(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let any = widgets::toggle_button("player-speed-any", "Any speed", self.speeds.is_empty())
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.speeds.clear();
-                cx.notify();
-            }));
+        let any = widgets::toggle_button(
+            "player-speed-any",
+            text::database::ANY_SPEED,
+            self.speeds.is_empty(),
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.speeds.clear();
+            cx.notify();
+        }));
         h_flex()
             .flex_wrap()
             .gap(space::XS)
@@ -367,7 +383,7 @@ impl Render for PlayerDialog {
             let dialog = cx.entity().downgrade();
             widgets::labelled_switch(
                 "player-rated",
-                "Rated games only",
+                text::database::RATED_GAMES_ONLY,
                 self.rated,
                 false,
                 move |on, _, cx| {
@@ -384,7 +400,7 @@ impl Render for PlayerDialog {
         // The name in the field is not offered again.
         let typed = self.username.read(cx).value().to_string();
         let field = Input::new(&self.username)
-            .aria_label("Username")
+            .aria_label(text::database::USERNAME)
             .into_any_element();
         let search = player_search::name_search(
             player_search::NameSearch {
@@ -409,7 +425,7 @@ impl Render for PlayerDialog {
                 div().w(px(200.)).child(
                     Select::new(&self.period_select)
                         .small()
-                        .accessibility_label("Period"),
+                        .accessibility_label(text::database::PERIOD),
                 ),
             )
             .child(self.render_speeds(cx))
@@ -420,13 +436,13 @@ impl Render for PlayerDialog {
                 [
                     Button::new("player-cancel")
                         .ghost()
-                        .label("Cancel")
+                        .label(text::CANCEL)
                         .on_click(|_, window, cx| window.close_dialog(cx))
                         .into_any_element(),
                     Button::new("player-download")
                         .primary()
                         .icon(kchess_ui::icon("download"))
-                        .label("Download")
+                        .label(text::database::DOWNLOAD_2)
                         .disabled(!can_download)
                         .on_click(cx.listener(|this, _, window, cx| this.download(window, cx)))
                         .into_any_element(),

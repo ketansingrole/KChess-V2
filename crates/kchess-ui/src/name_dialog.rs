@@ -10,13 +10,14 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{Disableable as _, WindowExt as _, v_flex};
 use gpui_kit::*;
 
+use crate::text::{self, Message};
 use crate::theme::Palette;
 
 type Done = Rc<dyn Fn(String, Entity<NameDialog>, &mut Window, &mut App)>;
 
 pub struct NameDialog {
     input: Entity<InputState>,
-    confirm: &'static str,
+    confirm: Message,
     error: Option<SharedString>,
     done: Done,
 }
@@ -24,9 +25,9 @@ pub struct NameDialog {
 impl NameDialog {
     /// Open the dialog with `value` in its field.
     pub fn open(
-        title: &'static str,
+        title: Message,
         value: &str,
-        confirm: &'static str,
+        confirm: Message,
         window: &mut Window,
         cx: &mut App,
         done: impl Fn(String, Entity<NameDialog>, &mut Window, &mut App) + 'static,
@@ -79,14 +80,14 @@ impl Render for NameDialog {
         let empty = self.input.read(cx).value().trim().is_empty();
         v_flex()
             .gap(space::M)
-            .child(Input::new(&self.input).aria_label("Name"))
+            .child(Input::new(&self.input).aria_label(text::NAME))
             .child(crate::widgets::dialog_footer(
                 self.error.clone().map(|error| ("name-error", error)),
                 None,
                 [
                     Button::new("name-cancel")
                         .outline()
-                        .label("Cancel")
+                        .label(text::CANCEL)
                         .on_click(|_, window, cx| window.close_dialog(cx))
                         .into_any_element(),
                     Button::new("name-confirm")

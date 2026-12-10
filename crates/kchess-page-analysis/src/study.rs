@@ -4,6 +4,7 @@ use super::*;
 use crate::game::tree::TreePgn as _;
 use kchess_contracts::CoreError;
 use kchess_contracts::types::{StudyCommand, StudyCommandResult};
+use kchess_ui::text;
 
 impl AnalysisPage {
     /// Write the board to its study when it changed there; the answer, for a
@@ -110,7 +111,7 @@ impl AnalysisPage {
             .as_ref()
             .and_then(|chapter| TreeNode::from_pgn(&chapter.pgn));
         let (Some(opened), Some(tree)) = (opened, tree) else {
-            return Err("This study could not be opened".into());
+            return Err(text::analysis::THIS_STUDY_COULD_NOT_BE_OPENED.into());
         };
         self.take_board(tree, cx);
         self.study = id.to_string();
@@ -141,7 +142,10 @@ impl AnalysisPage {
         });
         cx.spawn(async move |this, cx| {
             let result = answer.await?;
-            let id = result.id.clone().ok_or("The study could not be saved")?;
+            let id = result
+                .id
+                .clone()
+                .ok_or(text::analysis::THE_STUDY_COULD_NOT_BE_SAVED)?;
             this.update(cx, |this, cx| {
                 library.update(cx, |library, cx| {
                     library.apply(&result);
@@ -157,7 +161,7 @@ impl AnalysisPage {
                     .study(&id)
                     .and_then(|study| Some(study.chapters.first()?.id.clone()));
                 let Some(chapter) = chapter else {
-                    return Err("The saved study has no chapter".to_string());
+                    return Err(text::analysis::THE_SAVED_STUDY_HAS_NO_CHAPTER.to_string());
                 };
                 this.study = id.clone();
                 this.chapter = chapter;
@@ -167,7 +171,7 @@ impl AnalysisPage {
                 cx.notify();
                 Ok(id)
             })
-            .map_err(|_| "The analysis board closed".to_string())?
+            .map_err(|_| text::analysis::THE_ANALYSIS_BOARD_CLOSED.to_string())?
         })
     }
 

@@ -149,5 +149,6 @@ fn searched_rows(section: Section) -> Vec<&'static str> {
                 .iter()
                 .any(|toggle| toggle.title == *title && toggle.quick.is_some())
         })
+        .map(|title| title.as_str())
         .collect()
 }

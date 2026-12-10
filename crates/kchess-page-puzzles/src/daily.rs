@@ -11,6 +11,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::Puzzle;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use super::{Theme, status_panel};
 use crate::core::AppCore;
@@ -205,9 +206,9 @@ impl Render for DailyPuzzle {
                 Some(error) => widgets::empty_state(
                     icon("triangle-alert"),
                     if self.linked.is_some() {
-                        "Could not get the puzzle"
+                        text::puzzles::COULD_NOT_GET_THE_PUZZLE
                     } else {
-                        "Could not get the daily puzzle"
+                        text::puzzles::COULD_NOT_GET_THE_DAILY_PUZZLE
                     },
                     error.clone(),
                     &palette,
@@ -219,7 +220,7 @@ impl Render for DailyPuzzle {
                         .child(
                             Button::new("daily-downloaded")
                                 .outline()
-                                .label("Use downloaded puzzles")
+                                .label(text::puzzles::USE_DOWNLOADED_PUZZLES)
                                 .on_click(
                                     cx.listener(|_, _, _, cx| cx.emit(DailyEvent::UseDownloaded)),
                                 ),
@@ -235,9 +236,9 @@ impl Render for DailyPuzzle {
                     .text_color(palette.text_muted)
                     .child(crate::widgets::spinner(px(16.)))
                     .child(if self.linked.is_some() {
-                        "Fetching the puzzle…"
+                        text::puzzles::FETCHING_THE_PUZZLE
                     } else {
-                        "Fetching today's puzzle…"
+                        text::puzzles::FETCHING_TODAYS_PUZZLE
                     })
                     .into_any_element(),
             };
@@ -269,7 +270,7 @@ impl Render for DailyPuzzle {
                         .ghost()
                         .small()
                         .icon(icon("calendar-days"))
-                        .label("Today's puzzle")
+                        .label(text::puzzles::TODAYS_PUZZLE)
                         .on_click(cx.listener(|this, _, _, cx| this.today(cx))),
                 )
             })

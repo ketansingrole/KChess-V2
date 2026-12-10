@@ -7,6 +7,7 @@
 use kchess_contracts::calls;
 use kchess_contracts::types::{AnalysisRequest, AnalysisUpdate, EngineLine};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::time::Duration;
 
@@ -57,9 +58,10 @@ impl Game {
     /// The mainline of a standard game's PGN, or why it cannot be guessed.
     fn from_pgn(pgn: &str) -> Result<Game, &'static str> {
         if crate::game::pgn_variant(pgn) != Some(Variant::Standard) {
-            return Err("Only standard chess games can be guessed");
+            return Err(text::practice::ONLY_STANDARD_CHESS_GAMES_CAN_BE.as_str());
         }
-        let root = TreeNode::from_pgn(pgn).ok_or("That PGN could not be read")?;
+        let root =
+            TreeNode::from_pgn(pgn).ok_or(text::practice::THAT_PGN_COULD_NOT_BE_READ.as_str())?;
         let mut moves = Vec::new();
         let mut node = &root;
         while let Some(next) = node.children.first() {
@@ -67,12 +69,12 @@ impl Game {
             node = next;
         }
         if moves.is_empty() {
-            return Err("That game has no moves");
+            return Err(text::practice::THAT_GAME_HAS_NO_MOVES.as_str());
         }
         let setup = Setup::standard_at(root.fen.clone());
         let sans = view::sans(&setup, &moves);
         if sans.len() != moves.len() {
-            return Err("That PGN could not be read");
+            return Err(text::practice::THAT_PGN_COULD_NOT_BE_READ.as_str());
         }
         let header = |key: &str| {
             root.header(key)
@@ -80,7 +82,7 @@ impl Game {
                 .unwrap_or("?")
                 .to_string()
         };
-        let year = header("Date")
+        let year = header(text::practice::DATE.as_str())
             .get(..4)
             .filter(|year| year.chars().all(|digit| digit.is_ascii_digit()))
             .map(str::to_string);
@@ -88,8 +90,8 @@ impl Game {
             setup,
             moves,
             sans,
-            white: header("White"),
-            black: header("Black"),
+            white: header(text::SIDE_WHITE.as_str()),
+            black: header(text::SIDE_BLACK.as_str()),
             year,
         })
     }
@@ -131,19 +133,19 @@ fn eval_of(line: &EngineLine, side: Color) -> Option<Eval> {
     Some(eval.for_side(side == Color::White))
 }
 
-fn grade_text(grade: Grade) -> &'static str {
+fn grade_text(grade: Grade) -> kchess_ui::text::Message {
     match grade {
-        Grade::Master | Grade::Played => "The move played",
-        Grade::Better => "Better than the move played",
-        Grade::Best => "As good as the best move",
-        Grade::Good => "A good move",
-        Grade::Fair => "Playable",
-        Grade::Miss => "Not close",
+        Grade::Master | Grade::Played => text::practice::THE_MOVE_PLAYED,
+        Grade::Better => text::practice::BETTER_THAN_THE_MOVE_PLAYED,
+        Grade::Best => text::practice::AS_GOOD_AS_THE_BEST_MOVE,
+        Grade::Good => text::practice::A_GOOD_MOVE,
+        Grade::Fair => text::practice::PLAYABLE,
+        Grade::Miss => text::practice::NOT_CLOSE,
     }
 }
 
 fn points_text(points: u32) -> String {
-    widgets::format_counted(f64::from(points), "point", "points")
+    text::practice::points_count(text::Count::of(f64::from(points)))
 }
 
 pub struct GuessMoves {
@@ -198,7 +200,7 @@ impl GuessMoves {
         let pgn = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(6)
-                .placeholder("1. e4 e5 2. Nf3 Nc6 …")
+                .placeholder(text::practice::N1_E4_E5_2_NF3_NC6)
         });
         let finder = cx.new(|cx| GameFinder::new(window, cx));
         let events = cx.global::<AppCore>().events.clone();
@@ -457,9 +459,9 @@ impl GuessMoves {
         let turn = Turn {
             taking: self.your_turn(),
             idle: Some(if self.finished() {
-                "The game is over"
+                text::practice::THE_GAME_IS_OVER.as_str()
             } else {
-                "Wait for your move to guess"
+                text::practice::WAIT_FOR_YOUR_MOVE_TO_GUESS.as_str()
             }),
             immediate: false,
         };
@@ -817,7 +819,7 @@ impl GuessMoves {
                     this.load(&text, None, cx);
                 }
                 None => {
-                    this.error = Some("Choose a PGN file under 2 MB".into());
+                    this.error = Some(text::practice::CHOOSE_A_PGN_FILE_UNDER_2.into());
                     cx.notify();
                 }
             },
@@ -833,7 +835,7 @@ impl GuessMoves {
         let page = cx.entity().downgrade();
         widgets::pills(
             id,
-            ["White", "Black"]
+            [text::SIDE_WHITE, text::SIDE_BLACK]
                 .into_iter()
                 .map(|label| Pill {
                     icon: None,
@@ -874,19 +876,19 @@ impl GuessMoves {
     ) -> AnyElement {
         let empty = self.pgn.read(cx).value().trim().is_empty();
         let card = widgets::card(palette)
-            .child(widgets::heading("Your own game", palette))
+            .child(widgets::heading(text::practice::YOUR_OWN_GAME, palette))
             .child(
                 v_flex()
                     .mt(space::M)
                     .gap(space::M)
                     .max_w(px(560.))
                     .child(run::field(
-                        "Game",
-                        Textarea::new(&self.pgn).aria_label("Game PGN"),
+                        text::practice::GAME.as_str(),
+                        Textarea::new(&self.pgn).aria_label(text::practice::GAME_PGN),
                         palette,
                     ))
                     .child(run::field(
-                        "You guess",
+                        text::practice::YOU_GUESS.as_str(),
                         self.side_pills("guess-side", cx, palette),
                         palette,
                     ))
@@ -907,7 +909,7 @@ impl GuessMoves {
                             .child(
                                 Button::new("guess-start")
                                     .primary()
-                                    .label("Start")
+                                    .label(text::practice::START)
                                     .disabled(empty)
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.start_from_field(cx)),
@@ -917,7 +919,7 @@ impl GuessMoves {
                                 Button::new("guess-file")
                                     .ghost()
                                     .icon(icon("folder-open"))
-                                    .label("Open file…")
+                                    .label(text::practice::OPEN_FILE)
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.choose_file(window, cx)
                                     })),
@@ -957,22 +959,25 @@ impl GuessMoves {
         let summary = guess::summarize(&judged);
         widgets::StatusBanner::new(Tone::Win, icon("trophy"), summary.closeness.label().into())
             .detail(
-                format!(
-                    "{} of {} ({}%) · {} of {} moves matched{}",
-                    summary.points,
-                    points_text(summary.most),
-                    summary.percent,
-                    summary.matched,
-                    summary.guesses,
-                    if summary.flawed > 0 {
-                        format!(
-                            " · better than the game {} of {} times it went wrong",
-                            summary.better, summary.flawed
-                        )
-                    } else {
-                        String::new()
-                    },
-                )
+                if summary.flawed > 0 {
+                    text::practice::guess_summary_flawed(
+                        summary.points,
+                        points_text(summary.most),
+                        summary.percent,
+                        summary.matched,
+                        summary.guesses,
+                        summary.better,
+                        summary.flawed,
+                    )
+                } else {
+                    text::practice::guess_summary(
+                        summary.points,
+                        points_text(summary.most),
+                        summary.percent,
+                        summary.matched,
+                        summary.guesses,
+                    )
+                }
                 .into(),
             )
             .announce()
@@ -1002,16 +1007,14 @@ impl GuessMoves {
         let judged = last.judged;
         let points = points_text(judged.points);
         // What the engine makes of the move played, when it went wrong: told after the guess.
-        let verdict = judged.flaw.filter(|flaw| flaw.went_wrong()).map(|flaw| {
-            format!(
-                "{} by today's engines{}",
-                flaw.label(),
-                last.best
-                    .as_ref()
-                    .map(|best| format!(", {best} was best"))
-                    .unwrap_or_default()
-            )
-        });
+        let verdict =
+            judged
+                .flaw
+                .filter(|flaw| flaw.went_wrong())
+                .map(|flaw| match last.best.as_ref() {
+                    Some(best) => text::practice::by_todays_engines_best(flaw.label(), best),
+                    None => text::practice::by_todays_engines(flaw.label()),
+                });
         let played = format!(
             "{}{}",
             last.played,
@@ -1033,12 +1036,8 @@ impl GuessMoves {
             Grade::Better => (
                 Tone::Win,
                 icon("check"),
-                format!("Played {played}"),
-                format!(
-                    "Your {} is better: {} · {points}",
-                    last.san,
-                    verdict.unwrap_or_default()
-                ),
+                text::practice::played(&played),
+                text::practice::your_is_better(&last.san, verdict.unwrap_or_default(), &points),
             ),
             grade => (
                 if judged.points > 0 {
@@ -1047,19 +1046,20 @@ impl GuessMoves {
                     Tone::Loss
                 },
                 icon(if judged.points > 0 { "info" } else { "x" }),
-                format!("Played {played}"),
-                format!(
-                    "{}Your {}: {} · {points}",
-                    verdict
-                        .map(|verdict| format!("{verdict}. "))
-                        .unwrap_or_default(),
-                    last.san,
-                    if judged.loss.is_some() {
+                text::practice::played(&played),
+                {
+                    let grade = if judged.loss.is_some() {
                         grade_text(grade)
                     } else {
-                        "Not the move played"
-                    },
-                ),
+                        text::practice::NOT_THE_MOVE_PLAYED
+                    };
+                    match verdict {
+                        Some(verdict) => {
+                            text::practice::verdict_your_move(&verdict, &last.san, grade, &points)
+                        }
+                        None => text::practice::your_move(&last.san, grade, &points),
+                    }
+                },
             ),
         };
         Some(
@@ -1080,7 +1080,7 @@ impl GuessMoves {
             },
             BoardBar {
                 id: "guess-voice",
-                hint: "Say “E four” or “Knight F three”",
+                hint: text::practice::SAY_E_FOUR_OR_KNIGHT_F.as_str(),
                 active: your_turn,
                 listening: your_turn,
                 grammar: kchess_domain::voice::grammar(kchess_domain::voice::Grammar::Game)
@@ -1113,7 +1113,7 @@ impl GuessMoves {
                 shown,
                 first: view::first_move(&game.setup),
             },
-            "No moves yet".into(),
+            text::practice::NO_MOVES_YET.into(),
             move |ply, _, cx| {
                 page.update(cx, |this, cx| this.view(ply, cx)).ok();
             },
@@ -1152,11 +1152,10 @@ impl GuessMoves {
             .children(voice_line)
             .children(self.move_box.message(palette));
         let moves = self.render_moves(&game, palette, cx);
-        let score = format!(
-            "{} · {} of {} matched",
+        let score = text::practice::of_matched(
             points_text(summary.points),
             summary.matched,
-            summary.guesses
+            summary.guesses,
         );
         let panel = widgets::side_panel(palette)
             .id("guess-panel")
@@ -1184,7 +1183,7 @@ impl GuessMoves {
                     ),
             )
             .child(run::field(
-                "You guess",
+                text::practice::YOU_GUESS.as_str(),
                 self.side_pills("guess-side", cx, palette),
                 palette,
             ))
@@ -1192,7 +1191,7 @@ impl GuessMoves {
                 self.engine_ready.is_some() && !self.engine_usable(cx),
                 |panel| {
                     panel.child(widgets::hint(
-                        "Without the engine only the move played scores",
+                        text::practice::WITHOUT_THE_ENGINE_ONLY_THE_MOVE,
                         palette,
                     ))
                 },
@@ -1219,13 +1218,17 @@ fn guess_actions(finished: bool, palette: &Palette, cx: &Context<GuessMoves>) ->
             Button::new("guess-restart")
                 .outline()
                 .icon(icon("rotate-ccw"))
-                .label(if finished { "Again" } else { "Restart" })
+                .label(if finished {
+                    text::practice::AGAIN
+                } else {
+                    text::practice::RESTART
+                })
                 .on_click(cx.listener(|this, _, _, cx| this.restart(cx))),
         )
         .child(
             Button::new("guess-another")
                 .ghost()
-                .label("Another game")
+                .label(text::practice::ANOTHER_GAME)
                 .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
         )
 }

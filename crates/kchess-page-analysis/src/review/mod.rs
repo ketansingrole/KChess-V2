@@ -10,6 +10,7 @@ mod render;
 
 use kchess_contracts::types::{Drill, Judgment, Named, StoredReview};
 use kchess_domain::review::{Classification, GameAnalysis};
+use kchess_ui::text;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -46,12 +47,12 @@ pub(super) fn tablebase_said(review: &StoredReview, index: usize, mover: Color) 
     let after = review.evals.get(index + 1)?.as_ref()?;
     let ours = |cp: Option<f64>| cp.map(|cp| if mover == Color::White { cp } else { -cp });
     let (was, now) = (ours(before.cp)?, ours(after.cp)?);
-    let (gave, keeps) = if was >= 1000. && now <= -1000. {
-        ("turns the win into a loss", "wins")
+    let said: fn(&str) -> String = if was >= 1000. && now <= -1000. {
+        |san| text::analysis::tablebase_turns_the_win_into_a_loss(san)
     } else if was >= 1000. && now < 1000. {
-        ("throws away the win", "wins")
+        |san| text::analysis::tablebase_throws_away_the_win(san)
     } else if was == 0. && now <= -1000. {
-        ("loses the drawn endgame", "holds the draw")
+        |san| text::analysis::tablebase_loses_the_drawn_endgame(san)
     } else {
         return None;
     };
@@ -68,7 +69,7 @@ pub(super) fn tablebase_said(review: &StoredReview, index: usize, mover: Color) 
     let best = kchess_domain::tree::pv_san(&review.fen, &line, line.len(), variant)
         .into_iter()
         .nth(index)?;
-    Some(format!("{gave} · {} {keeps} (tablebase)", best.san))
+    Some(said(&best.san))
 }
 
 /// What the review says about one main-line move (`ReviewMark`).

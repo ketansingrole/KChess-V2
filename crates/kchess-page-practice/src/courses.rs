@@ -7,6 +7,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::RunSummary;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, column_width, side_padding};
@@ -162,7 +163,7 @@ pub(crate) fn card(
                         .font_weight(FontWeight::MEDIUM)
                 })
                 .child(if complete {
-                    "Done".to_string()
+                    text::practice::DONE.to_string()
                 } else {
                     format!("{done} / {total}")
                 })

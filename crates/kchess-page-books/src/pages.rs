@@ -2,6 +2,7 @@
 //! diagrams outlined on them, and its toolbar and pager.
 
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::path::PathBuf;
 
@@ -240,7 +241,7 @@ impl BooksPage {
                         this.arrived(page, window, cx);
                     }
                     None => {
-                        this.problem = Some(format!("Page {} could not be drawn", page + 1).into());
+                        this.problem = Some(text::books::page_could_not_be_drawn(page + 1).into());
                     }
                 }
                 cx.notify();
@@ -339,7 +340,7 @@ impl BooksPage {
                     .small()
                     .ghost()
                     .icon(icon("arrow-left"))
-                    .label("Your books")
+                    .label(text::books::YOUR_BOOKS)
                     .on_click(cx.listener(|this, _, window, cx| this.close(window, cx))),
             )
             .children(title.map(|title| {
@@ -380,7 +381,7 @@ impl BooksPage {
                             .small()
                             .ghost()
                             .icon(icon("chevron-left"))
-                            .accessibility_label("Previous page")
+                            .accessibility_label(text::PREVIOUS_PAGE)
                             .disabled(self.page == 0)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 if let Some(page) = this.page.checked_sub(1) {
@@ -393,14 +394,14 @@ impl BooksPage {
                             .px(space::XS)
                             .text_size(font::BODY)
                             .text_color(palette.text_muted)
-                            .child(format!("Page {} of {count}", self.page + 1)),
+                            .child(text::books::page_of(self.page + 1, count)),
                     )
                     .child(
                         Button::new("books-next-page")
                             .small()
                             .ghost()
                             .icon(icon("chevron-right"))
-                            .accessibility_label("Next page")
+                            .accessibility_label(text::NEXT_PAGE)
                             .disabled(self.page + 1 >= count)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 let page = this.page + 1;
@@ -492,10 +493,9 @@ impl BooksPage {
                                 .border_color(palette.primary)
                                 .bg(tint(palette.primary, Tint::Faint))
                         })
-                        .aria_label(SharedString::from(format!(
-                            "Diagram {} on page {}",
+                        .aria_label(SharedString::from(text::books::diagram_on_page(
                             index + 1,
-                            page + 1
+                            page + 1,
                         )))
                         .on_click(move |_, window, cx| {
                             this.update(cx, |this, cx| this.choose(page, index, window, cx))

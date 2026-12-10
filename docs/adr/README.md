@@ -124,4 +124,4 @@ the old one's status `Superseded by NNNN`.
 | [0134](0134-online-presence-poll.md) | Players' presence is polled every five seconds during a real-time game only |
 | [0135](0135-online-start-options-checked-as-core.md) | A game asked for is checked by the core's own validators before it is started |
 | [0136](0136-screenshot-tests-wait-on-app-state.md) | Screenshot tests advance the app's own clock and wait on its state before each picture |
-| [0139](0139-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
+| [0201](0201-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |

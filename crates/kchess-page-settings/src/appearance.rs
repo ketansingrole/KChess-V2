@@ -3,6 +3,7 @@
 
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 /// The width of the picture in an option of `width`, inside its border and padding.
@@ -101,7 +102,7 @@ fn theme_preview(theme: &str, custom: &[AppTheme], dark: bool, width: Pixels) ->
 pub(super) fn theme_list(custom: &[AppTheme]) -> Vec<AppTheme> {
     let mut themes = vec![AppTheme {
         id: "kchess".into(),
-        name: "KChess".into(),
+        name: text::settings::KCHESS.into(),
         light: None,
         dark: None,
         custom: None,
@@ -123,7 +124,7 @@ pub(super) fn theme_list(custom: &[AppTheme]) -> Vec<AppTheme> {
     themes
 }
 
-fn appearance_items() -> [(Appearance, &'static str, Option<Icon>); 3] {
+fn appearance_items() -> [(Appearance, kchess_ui::text::Message, Option<Icon>); 3] {
     APPEARANCES.map(|(appearance, label, glyph)| (appearance, label, Some(icon(glyph))))
 }
 
@@ -179,7 +180,7 @@ fn board_options(chosen: &str, item: Pixels, palette: &Palette) -> Vec<AnyElemen
 fn look_rows(rows: Rows, settings: &Settings, palette: &Palette) -> Rows {
     let frontend = &settings.frontend;
     rows.row(
-        "Board coordinates",
+        text::settings::BOARD_COORDINATES,
         None,
         choice(
             "coordinates",
@@ -196,7 +197,7 @@ fn look_rows(rows: Rows, settings: &Settings, palette: &Palette) -> Rows {
         palette,
     )
     .row(
-        "Piece animation",
+        text::settings::PIECE_ANIMATION,
         None,
         choice(
             "animation",
@@ -213,7 +214,7 @@ fn look_rows(rows: Rows, settings: &Settings, palette: &Palette) -> Rows {
         palette,
     )
     .row(
-        "Piece notation",
+        text::settings::PIECE_NOTATION,
         None,
         choice(
             "notation",
@@ -285,17 +286,17 @@ pub(super) fn own_themes(dir: &str, problems: &[String], palette: &Palette) -> D
                     Button::new("open-themes")
                         .outline()
                         .icon(icon("folder-open"))
-                        .label("Open themes folder")
-                        .tooltip(SharedString::from(format!(
-                            "Copy _template.json there, edit its colours, then reload. {dir}"
-                        )))
+                        .label(text::settings::OPEN_THEMES_FOLDER)
+                        .tooltip(SharedString::from(
+                            text::settings::copy_template_json_there_edit_its(&dir),
+                        ))
                         .on_click(move |_, _, cx| cx.open_with_system(Path::new(&dir))),
                 )
                 .child(
                     Button::new("reload-themes")
                         .outline()
                         .icon(icon("refresh-cw"))
-                        .label("Reload themes")
+                        .label(text::settings::RELOAD_THEMES)
                         .on_click(|_, _, cx| {
                             let handle = cx.global::<SettingsHandle>().0.clone();
                             crate::settings::reload(&handle, cx);
@@ -327,7 +328,7 @@ impl SettingsPage {
         let rows = self
             .rows()
             .row(
-                "Theme",
+                text::settings::THEME,
                 None,
                 choice(
                     "appearance",
@@ -344,10 +345,10 @@ impl SettingsPage {
                 palette,
             )
             .row(
-                "Interface size",
+                text::settings::INTERFACE_SIZE,
                 Some(zoom_hint(cx).into()),
                 widgets::setting_field(
-                    Select::new(&self.zoom).accessibility_label("Interface size"),
+                    Select::new(&self.zoom).accessibility_label(text::settings::INTERFACE_SIZE),
                 ),
                 None,
                 palette,
@@ -355,7 +356,7 @@ impl SettingsPage {
             .switch("reduce-motion", settings, true, palette);
         look_rows(rows, settings, palette)
             .stacked(
-                "Piece set",
+                text::settings::PIECE_SET.as_str(),
                 None,
                 grid(count, pieces),
                 Some(defaults::Reset::new(
@@ -372,7 +373,7 @@ impl SettingsPage {
                 palette,
             )
             .stacked(
-                "Board theme",
+                text::settings::BOARD_THEME.as_str(),
                 None,
                 grid(count, boards),
                 Some(defaults::Reset::new(
@@ -403,10 +404,8 @@ impl SettingsPage {
         let frontend = &settings.frontend;
         let (count, item) = columns(self.inner_width(window), APP_THEME_MIN, OPTION_GAP);
         let themes = theme_list(custom);
-        let system_hint = || {
-            high_contrast
-                .then_some("Your system asks for more contrast, so KChess uses High contrast")
-        };
+        let system_hint =
+            || high_contrast.then_some(text::settings::YOUR_SYSTEM_ASKS_FOR_MORE_CONTRAST.as_str());
         let appearances = APPEARANCES.map(|(value, name, _)| (value, name));
         let names: Vec<(String, SharedString)> = themes
             .iter()
@@ -422,7 +421,7 @@ impl SettingsPage {
         let dark_name = theme_name.clone();
         self.rows()
             .row(
-                "Appearance",
+                text::settings::APPEARANCE,
                 None,
                 choice(
                     "theme-appearance",
@@ -439,7 +438,7 @@ impl SettingsPage {
                 palette,
             )
             .stacked(
-                "Light mode theme",
+                text::settings::LIGHT_MODE_THEME.as_str(),
                 system_hint(),
                 theme_picker(
                     &themes,
@@ -456,7 +455,7 @@ impl SettingsPage {
                 palette,
             )
             .stacked(
-                "Dark mode theme",
+                text::settings::DARK_MODE_THEME.as_str(),
                 system_hint(),
                 theme_picker(
                     &themes,
@@ -472,7 +471,13 @@ impl SettingsPage {
                 )),
                 palette,
             )
-            .stacked("Your own themes", None, own, None, palette)
+            .stacked(
+                text::settings::YOUR_OWN_THEMES.as_str(),
+                None,
+                own,
+                None,
+                palette,
+            )
             .card(palette)
     }
 }

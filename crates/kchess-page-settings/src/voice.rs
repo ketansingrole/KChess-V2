@@ -7,6 +7,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 use super::SettingsPage;
@@ -130,23 +131,21 @@ impl SettingsPage {
     fn access_info(&self, palette: &Palette) -> Div {
         let access = self.mic.access;
         let (label, look) = match access {
-            Access::Granted => ("Allowed", Look::Success),
-            Access::Denied => ("Blocked", Look::Error),
-            Access::Restricted => ("Restricted", Look::Error),
-            Access::NotDetermined => ("Not asked yet", Look::NeutralSoft),
-            Access::Unknown => ("Unknown", Look::NeutralSoft),
+            Access::Granted => (text::settings::ALLOWED, Look::Success),
+            Access::Denied => (text::settings::BLOCKED, Look::Error),
+            Access::Restricted => (text::settings::RESTRICTED, Look::Error),
+            Access::NotDetermined => (text::settings::NOT_ASKED_YET, Look::NeutralSoft),
+            Access::Unknown => (text::settings::UNKNOWN, Look::NeutralSoft),
         };
         let hint = match access {
             Access::Granted => None,
-            Access::Denied if cfg!(target_os = "windows") => Some(
-                "Access was turned off. Turn on microphone access for desktop apps in your privacy settings.",
-            ),
-            Access::Denied => {
-                Some("Access was turned off. Allow KChess in your system privacy settings.")
+            Access::Denied if cfg!(target_os = "windows") => {
+                Some(text::settings::ACCESS_WAS_TURNED_OFF_TURN_ON)
             }
-            Access::Restricted => Some("A device policy blocks the microphone for this app"),
-            Access::NotDetermined => Some("Your system will ask the first time voice input starts"),
-            Access::Unknown => Some("Voice input asks for access when you turn it on"),
+            Access::Denied => Some(text::settings::ACCESS_WAS_TURNED_OFF_ALLOW_KCHESS),
+            Access::Restricted => Some(text::settings::A_DEVICE_POLICY_BLOCKS_THE_MICROPHONE),
+            Access::NotDetermined => Some(text::settings::YOUR_SYSTEM_WILL_ASK_THE_FIRST),
+            Access::Unknown => Some(text::settings::VOICE_INPUT_ASKS_FOR_ACCESS_WHEN),
         };
         let launcher = access != Access::Granted && self.mic.from_terminal;
         v_flex()
@@ -159,14 +158,14 @@ impl SettingsPage {
                             .text_size(font::LARGE)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.highlighted)
-                            .child("Microphone access"),
+                            .child(text::settings::MICROPHONE_ACCESS),
                     )
                     .child(widgets::badge(label, look, palette)),
             )
             .children(hint.map(|hint| widgets::hint(hint, palette)))
             .when(launcher, |info| {
                 info.child(widgets::hint(
-                    "Development build: macOS asks on behalf of the app that started KChess (your terminal or editor). Allow that app under Privacy & Security › Microphone.",
+                    text::settings::DEVELOPMENT_BUILD_MACOS_ASKS_ON_BEHALF,
                     palette,
                 ))
             })
@@ -184,7 +183,7 @@ impl SettingsPage {
                     Button::new("voice-allow")
                         .primary()
                         .icon(icon("mic"))
-                        .label("Allow microphone")
+                        .label(text::settings::ALLOW_MICROPHONE)
                         .loading(self.mic_asking)
                         .on_click(cx.listener(|this, _, _, cx| this.ask_microphone(cx))),
                 )
@@ -199,7 +198,7 @@ impl SettingsPage {
                         Button::new("voice-privacy")
                             .ghost()
                             .icon(icon("settings-2"))
-                            .label("Privacy settings")
+                            .label(text::settings::PRIVACY_SETTINGS)
                             .on_click(move |_, _, cx| cx.open_url(url))
                     }),
             )
@@ -219,9 +218,9 @@ impl SettingsPage {
             (Some(error), _, _) => Some(error.clone()),
             (None, Some(test), Some(heard)) => Some(heard.message(&test.device).into()),
             (None, Some(test), None) if !test.device.is_empty() => {
-                Some(format!("Speak now · {}", test.device).into())
+                Some(text::settings::speak_now(&test.device).into())
             }
-            (None, Some(_), _) => Some(SharedString::new_static("Speak now")),
+            (None, Some(_), _) => Some(text::settings::SPEAK_NOW_2.text()),
             (None, None, _) => None,
         };
         let meter = test.map(|test| {
@@ -244,14 +243,14 @@ impl SettingsPage {
         let access_actions = self.access_actions(cx);
         self.rows()
             .row_with(
-                "Microphone access",
+                text::settings::MICROPHONE_ACCESS.as_str(),
                 access_info,
                 access_actions,
                 None,
                 palette,
             )
             .row_with(
-                "Test your microphone",
+                text::settings::TEST_YOUR_MICROPHONE.as_str(),
                 v_flex()
                     .gap(space::XS)
                     .child(
@@ -259,7 +258,7 @@ impl SettingsPage {
                             .text_size(font::LARGE)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.highlighted)
-                            .child("Test your microphone"),
+                            .child(text::settings::TEST_YOUR_MICROPHONE),
                     )
                     .children(status.map(|status| {
                         div()
@@ -280,7 +279,11 @@ impl SettingsPage {
                         } else {
                             icon("audio-lines")
                         })
-                        .label(if running { "Stop" } else { "Start test" })
+                        .label(if running {
+                            text::settings::STOP
+                        } else {
+                            text::settings::START_TEST
+                        })
                         .on_click(cx.listener(|this, _, _, cx| this.toggle_mic_test(cx))),
                 ),
                 None,

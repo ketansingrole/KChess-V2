@@ -12,6 +12,7 @@ use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, GameDbSide};
 use kchess_ui::notice::Notice;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 
 impl DatabasePage {
     /// What the page follows: its filters, its order, its text filters and the databases.
@@ -169,10 +170,9 @@ impl DatabasePage {
                     this.show_database(database.clone(), String::new(), window, cx)
                 }
                 GameDbEvent::Copied { database, added } => window.push_notice(
-                    Notice::success(format!(
-                        "{} copied to {}",
-                        widgets::format_counted(*added as f64, "game", "games"),
-                        database.name
+                    Notice::success(text::database::copied_to(
+                        text::games_count(text::Count::of(*added as f64)),
+                        &database.name,
                     )),
                     cx,
                 ),
@@ -183,12 +183,11 @@ impl DatabasePage {
                     let database = database.clone();
                     window.push_notice(
                         widgets::action_notification(
-                            Notice::new().title(format!(
-                                "{} deleted",
-                                widgets::format_counted(*removed as f64, "game", "games")
-                            )),
+                            Notice::new().title(text::database::deleted(text::games_count(
+                                text::Count::of(*removed as f64),
+                            ))),
                             "undo-delete-games",
-                            "Undo",
+                            text::database::UNDO.as_str(),
                             move |_, cx| {
                                 let db = cx.global::<GameDbHandle>().0.clone();
                                 db.update(cx, |db, cx| db.restore_deleted(database.clone(), cx));
@@ -199,17 +198,15 @@ impl DatabasePage {
                 }
                 GameDbEvent::GamesDeleted { .. } => {}
                 GameDbEvent::GamesRestored { added } => window.push_notice(
-                    Notice::success(format!(
-                        "{} put back",
-                        widgets::format_counted(*added as f64, "game", "games")
-                    )),
+                    Notice::success(text::database::put_back(text::games_count(
+                        text::Count::of(*added as f64),
+                    ))),
                     cx,
                 ),
                 GameDbEvent::DuplicatesRemoved { removed } => window.push_notice(
-                    Notice::success(format!(
-                        "{} removed",
-                        widgets::format_counted(*removed as f64, "duplicate", "duplicates")
-                    )),
+                    Notice::success(text::database::removed(text::database::duplicates_count(
+                        text::Count::of(*removed as f64),
+                    ))),
                     cx,
                 ),
             },

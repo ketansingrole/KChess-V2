@@ -6,6 +6,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{ChapterName, LichessId, PgnText, StudyId, Username};
 use kchess_contracts::types::{LichessStudy, RemoteStudy, Reply, Study, StudyCommand};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::collections::HashMap;
 
@@ -56,7 +57,7 @@ pub(crate) fn new_tab(
 ) -> (LichessTab, Vec<Subscription>) {
     let target = cx.new(|cx| {
         SelectState::new(
-            vec![Choice::new(NEW_STUDY, "A new private study")],
+            vec![Choice::new(NEW_STUDY, text::studies::A_NEW_PRIVATE_STUDY)],
             None,
             window,
             cx,
@@ -180,7 +181,7 @@ impl StudiesPage {
 
     /// Where Send can go: a new study, or one of the account's studies, once they have come.
     fn sync_targets(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let mut targets = vec![Choice::new(NEW_STUDY, "A new private study")];
+        let mut targets = vec![Choice::new(NEW_STUDY, text::studies::A_NEW_PRIVATE_STUDY)];
         if let Some(items) = self.entry().and_then(|entry| entry.items.clone()) {
             targets.extend(
                 items
@@ -274,7 +275,11 @@ impl StudiesPage {
                         });
                         match result.id {
                             Some(saved) => then(saved, result.conflict == Some(true), window, cx),
-                            None => fail("The study could not be saved offline".into(), window, cx),
+                            None => fail(
+                                text::studies::THE_STUDY_COULD_NOT_BE_SAVED.into(),
+                                window,
+                                cx,
+                            ),
                         }
                     }
                     Err(cause) => fail(cause, window, cx),
@@ -351,7 +356,7 @@ impl StudiesPage {
             this.update_in(cx, |this, window, cx| match modified {
                 Ok(Reply::Done(Some(modified))) if modified <= kept_modified => {
                     this.lichess.busy = false;
-                    this.lichess.message = "Already up to date".into();
+                    this.lichess.message = text::studies::ALREADY_UP_TO_DATE.into();
                     cx.notify();
                 }
                 // Lichess did not say, or asking failed: the download says what is wrong.
@@ -408,13 +413,13 @@ impl StudiesPage {
                 page.update(cx, |page, cx| {
                     page.lichess.busy = false;
                     page.lichess.message = if conflict {
-                        "Your offline edits were kept. The cloud version was downloaded as a separate copy.".into()
+                        text::studies::YOUR_OFFLINE_EDITS_WERE_KEPT_THE.into()
                     } else {
-                        "Study available offline".into()
+                        text::studies::STUDY_AVAILABLE_OFFLINE.into()
                     };
                     cx.notify();
                 })
-.ok();
+                .ok();
             },
             move |note, _, cx| {
                 failed
@@ -520,7 +525,7 @@ impl StudiesPage {
                 .map(|study| study.name.clone());
             let name = study
                 .or_else(|| Some(board.event).filter(|event| !event.is_empty()))
-                .unwrap_or_else(|| "KChess analysis".into());
+                .unwrap_or_else(|| text::studies::KCHESS_ANALYSIS.into());
             (board.pgn, name.chars().take(100).collect::<String>())
         };
         let account = self.lichess.account.clone();
@@ -549,14 +554,14 @@ impl StudiesPage {
                     Ok(Reply::NeedsReconnect) => ask_study_permission(&account, window, cx),
                     Ok(Reply::Done(_)) => {
                         this.lichess.message = if target.is_empty() {
-                            format!("Created a private study with “{chapter_name}”")
+                            text::studies::created_a_private_study_with(&chapter_name)
                         } else {
-                            format!("Added “{chapter_name}” as a chapter")
+                            text::studies::added_as_a_chapter(&chapter_name)
                         };
                         this.load_lichess(true, window, cx);
                     }
                     Err(cause) => kchess_ui_app::notifications::error(
-                        Some("Could not send to Lichess"),
+                        Some(text::studies::COULD_NOT_SEND_TO_LICHESS.as_str()),
                         kchess_ui_app::loading::failure("studies", &cause),
                         window,
                         cx,
@@ -579,13 +584,13 @@ impl StudiesPage {
                 div()
                     .text_size(font::BODY)
                     .text_color(palette.text_muted)
-                    .child("Send the analysis board to"),
+                    .child(text::studies::SEND_THE_ANALYSIS_BOARD_TO),
             )
             .child(
                 div().min_w(px(200.)).child(
                     Select::new(&self.lichess.target)
                         .small()
-                        .accessibility_label("Send the analysis board to"),
+                        .accessibility_label(text::studies::SEND_THE_ANALYSIS_BOARD_TO),
                 ),
             )
             .child(
@@ -594,7 +599,7 @@ impl StudiesPage {
                     .small()
                     .icon(icon("upload"))
                     // gpui-lints: allow(icon_per_label) uploads the study to Lichess, not a message
-                    .label("Send")
+                    .label(text::studies::SEND)
                     .loading(busy)
                     .disabled(busy)
                     .on_click(cx.listener(|this, _, window, cx| this.send(window, cx))),
@@ -630,7 +635,7 @@ impl StudiesPage {
             location,
             description: None,
             edited: (item.updated_at > 0)
-                .then(|| format!("Edited {}", time_ago(item.updated_at as f64, at))),
+                .then(|| text::studies::edited_2(time_ago(item.updated_at as f64, at))),
             rows: 3,
             menu: None,
             found: Vec::new(),
@@ -640,9 +645,9 @@ impl StudiesPage {
                 .w_full()
                 .icon(icon("download"))
                 .label(if copy.is_some() {
-                    "Download latest"
+                    text::studies::DOWNLOAD_LATEST
                 } else {
-                    "Make available offline"
+                    text::studies::MAKE_AVAILABLE_OFFLINE
                 })
                 .loading(busy)
                 .disabled(busy)
@@ -682,7 +687,7 @@ impl StudiesPage {
         } else if needs_reconnect {
             String::new()
         } else if items.as_ref().is_some_and(Vec::is_empty) {
-            "No studies on this account yet".into()
+            text::studies::NO_STUDIES_ON_THIS_ACCOUNT_YET.into()
         } else {
             String::new()
         };
@@ -698,7 +703,7 @@ impl StudiesPage {
                     div().w(px(180.)).child(
                         Select::new(&self.lichess.account_select)
                             .small()
-                            .accessibility_label("Account"),
+                            .accessibility_label(text::studies::ACCOUNT),
                     ),
                 )
             })
@@ -707,7 +712,7 @@ impl StudiesPage {
                     .outline()
                     .small()
                     .icon(icon("refresh-cw"))
-                    .label("Refresh")
+                    .label(text::studies::REFRESH)
                     .loading(loading)
                     .on_click(
                         cx.listener(|this, _, window, cx| this.load_lichess(true, window, cx)),
@@ -718,7 +723,7 @@ impl StudiesPage {
                     .outline()
                     .small()
                     .icon(icon("download"))
-                    .label("Make all available offline")
+                    .label(text::studies::MAKE_ALL_AVAILABLE_OFFLINE)
                     .loading(busy)
                     .disabled(busy || items.as_ref().is_none_or(Vec::is_empty))
                     .on_click(cx.listener(|this, _, window, cx| this.download_all(window, cx))),
@@ -772,7 +777,7 @@ impl StudiesPage {
 fn studies_reconnect(account: &str) -> widgets::StatusBanner {
     widgets::reconnect_banner(
         "lichess-studies-reconnect",
-        format!("Connect @{account} again to let KChess read its studies."),
+        text::studies::connect_again_to_let_kchess_read(account),
         false,
     )
 }
@@ -781,23 +786,20 @@ fn ask_study_permission(account: &str, window: &mut Window, cx: &mut App) {
     widgets::ask_connect(
         window,
         cx,
-        format!("Connect @{account} again"),
-        "Lichess needs a new permission to share studies with KChess.",
-        ("Reconnect", "Close"),
+        text::studies::connect_again(account),
+        text::studies::LICHESS_NEEDS_A_NEW_PERMISSION_TO,
+        (text::studies::RECONNECT, text::studies::CLOSE.as_str()),
     );
 }
 
 /// What Download all says once it ends: the studies kept offline, those in variants KChess does
 /// not play left out, and why it stopped early (`failure`).
 fn downloaded_note(kept: usize, skipped: usize, failure: Option<impl std::fmt::Display>) -> String {
-    let mut note = format!(
-        "{} available offline",
-        widgets::format_counted(kept as f64, "study", "studies")
-    );
+    let mut note = text::studies::available_offline(text::studies::studies_count(text::Count::of(
+        kept as f64,
+    )));
     if skipped > 0 {
-        note.push_str(&format!(
-            " · {skipped} in variants KChess does not play left out"
-        ));
+        note.push_str(&text::studies::in_variants_kchess_does_not_play(skipped));
     }
     if let Some(cause) = failure {
         note = format!("{note} · {cause}");
@@ -811,14 +813,14 @@ fn location(offline: bool, chapters: Option<usize>) -> String {
     format!(
         "{}{}",
         if offline {
-            "Offline · Lichess"
+            text::studies::OFFLINE_LICHESS
         } else {
-            "Lichess"
+            text::NAV_LICHESS
         },
         chapters
             .map(|count| format!(
                 " · {}",
-                widgets::format_counted(count as f64, "chapter", "chapters")
+                text::studies::chapters_count(text::Count::of(count as f64))
             ))
             .unwrap_or_default()
     )

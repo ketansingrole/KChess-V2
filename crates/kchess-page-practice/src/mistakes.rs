@@ -4,6 +4,7 @@
 
 use kchess_contracts::calls;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 use std::time::Duration;
@@ -55,17 +56,24 @@ fn title(game: &MistakeGame) -> String {
         game.white.as_deref().unwrap_or_default(),
         game.black.as_deref().unwrap_or_default(),
     );
-    match game.player.map(|player| player.fold_wb("White", "Black")) {
+    match game
+        .player
+        .map(|player| player.fold_wb(text::SIDE_WHITE, text::SIDE_BLACK))
+    {
         Some(player) => {
-            let opponent = if player == "White" { black } else { white };
-            if opponent.is_empty() {
-                format!("You as {player}")
+            let opponent = if player == text::SIDE_WHITE {
+                black
             } else {
-                format!("vs {opponent}")
+                white
+            };
+            if opponent.is_empty() {
+                text::practice::you_as(player)
+            } else {
+                text::practice::vs(opponent)
             }
         }
         None if !white.is_empty() && !black.is_empty() => format!("{white} – {black}"),
-        None => "Analysis board game".into(),
+        None => text::practice::ANALYSIS_BOARD_GAME.into(),
     }
 }
 
@@ -502,7 +510,7 @@ impl Mistakes {
                 v_flex()
                     .child(widgets::heading(self.heading(), palette))
                     .child(widgets::hint(
-                        format!("{due} due · {} saved", self.pool().count()),
+                        text::practice::due_saved(due, self.pool().count()),
                         palette,
                     )),
             )
@@ -516,7 +524,7 @@ impl Mistakes {
                 panel.child(
                     div()
                         .text_size(font::LARGE)
-                        .child("Position completed. Your next revisit has been scheduled."),
+                        .child(text::practice::POSITION_COMPLETED_YOUR_NEXT_REVISIT_HAS),
                 )
             })
             .when(!self.done, |panel| {
@@ -528,7 +536,7 @@ impl Mistakes {
                             Button::new("mistake-hint")
                                 .when(hinted, |button| button.primary())
                                 .when(!hinted, |button| button.outline())
-                                .label("Hint: piece to move")
+                                .label(text::practice::HINT_PIECE_TO_MOVE)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.puzzle.update(cx, |board, cx| board.hint(cx))
                                 })),
@@ -536,7 +544,7 @@ impl Mistakes {
                         .child(
                             Button::new("mistake-solution")
                                 .ghost()
-                                .label("Show solution")
+                                .label(text::practice::SHOW_SOLUTION)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.puzzle.update(cx, |board, cx| board.show_solution(cx))
                                 })),
@@ -550,14 +558,14 @@ impl Mistakes {
                     .child(
                         Button::new("mistake-next")
                             .primary()
-                            .label("Next due position")
+                            .label(text::practice::NEXT_DUE_POSITION)
                             .disabled(!self.has_next())
                             .on_click(cx.listener(|this, _, _, cx| this.next(false, cx))),
                     )
                     .child(
                         Button::new("mistake-early")
                             .outline()
-                            .label("Review early")
+                            .label(text::practice::REVIEW_EARLY)
                             .on_click(cx.listener(|this, _, _, cx| this.next(true, cx))),
                     ),
             );
@@ -573,8 +581,10 @@ impl Mistakes {
 
     /// The trainer's heading: the tactic practised, or all your mistakes.
     fn heading(&self) -> &'static str {
-        self.tactic
-            .map_or("Practice your mistakes", MissedTactic::label)
+        self.tactic.map_or(
+            text::practice::PRACTICE_YOUR_MISTAKES.as_str(),
+            MissedTactic::label,
+        )
     }
 
     fn render_games(&self, cx: &mut Context<Self>, palette: &Palette) -> Option<impl IntoElement> {
@@ -598,14 +608,14 @@ impl Mistakes {
                     h_flex()
                         .justify_between()
                         .gap(space::S)
-                        .child(widgets::heading("Games", palette))
+                        .child(widgets::heading(text::GAMES, palette))
                         .when(self.has_accounts, |head| {
                             head.child(
                                 Button::new("mistakes-insights")
                                     .link()
                                     .small()
                                     .icon(icon("chart-pie"))
-                                    .label("Insights")
+                                    .label(text::PAGE_INSIGHTS)
                                     .on_click(|_, window, cx| {
                                         kchess_ui_nav::shell::open(Page::Insights, window, cx)
                                     }),
@@ -619,7 +629,7 @@ impl Mistakes {
                             Button::new("mistakes-all-games")
                                 .link()
                                 .small()
-                                .label(format!("Show all {} games", self.games.len()))
+                                .label(text::practice::show_all_games(self.games.len()))
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.show_all = true;
                                     cx.notify();
@@ -652,7 +662,7 @@ impl Mistakes {
                 "positions"
             },
             if due > 0 {
-                format!(" · {due} due")
+                text::practice::due(due)
             } else {
                 String::new()
             }
@@ -701,11 +711,10 @@ impl Mistakes {
                 Button::new(SharedString::from(format!("practise-game-{index}")))
                     .outline()
                     .small()
-                    .label("Practice")
-                    .accessibility_label(format!(
-                        "Practice {}, {}",
+                    .label(text::PAGE_PRACTICE)
+                    .accessibility_label(text::practice::practice(
                         title(game),
-                        crate::game::game_date(game.played_at)
+                        crate::game::game_date(game.played_at),
                     ))
                     .on_click(move |_, window, cx| {
                         kchess_ui_board::analysis::open(
@@ -733,16 +742,20 @@ impl Mistakes {
                 .mt(space::M)
                 .max_w(px(420.))
                 .gap(space::M)
-                .child(stat("Due now", due, palette))
-                .child(stat("Learning", pool - learned, palette))
-                .child(stat("Learned", learned, palette)),
+                .child(stat(text::practice::DUE_NOW.as_str(), due, palette))
+                .child(stat(
+                    text::practice::LEARNING.as_str(),
+                    pool - learned,
+                    palette,
+                ))
+                .child(stat(text::practice::LEARNED.as_str(), learned, palette)),
         )
         .when(due == 0, |card| {
             card.child(div().mt(space::M).child(widgets::hint(
                 if pool == 0 && !self.loading.busy() {
-                    "No positions of this kind to practise"
+                    text::practice::NO_POSITIONS_OF_THIS_KIND_TO
                 } else {
-                    "You're caught up"
+                    text::practice::YOURE_CAUGHT_UP
                 },
                 palette,
             )))
@@ -754,14 +767,14 @@ impl Mistakes {
                 .child(
                     Button::new("practice-due")
                         .primary()
-                        .label("Practice due positions")
+                        .label(text::practice::PRACTICE_DUE_POSITIONS)
                         .disabled(due == 0)
                         .on_click(cx.listener(|this, _, _, cx| this.next(false, cx))),
                 )
                 .child(
                     Button::new("practice-early")
                         .outline()
-                        .label("Review early")
+                        .label(text::practice::REVIEW_EARLY)
                         .on_click(cx.listener(|this, _, _, cx| this.next(true, cx))),
                 ),
         )
@@ -790,7 +803,7 @@ impl Mistakes {
                             Button::new("mistakes-all")
                                 .link()
                                 .small()
-                                .label("All mistakes")
+                                .label(text::practice::ALL_MISTAKES)
                                 .on_click(cx.listener(|this, _, _, cx| this.practise_all(cx))),
                         )
                     }),
@@ -805,8 +818,8 @@ impl Mistakes {
                 card.child(
                     widgets::empty_state(
                         icon("book-alert"),
-                        "No mistakes yet",
-                        "When you review one of your games, its mistakes are added here",
+                        text::practice::NO_MISTAKES_YET,
+                        text::practice::WHEN_YOU_REVIEW_ONE_OF_YOUR,
                         palette,
                     )
                     .py(space::XXL)
@@ -814,7 +827,7 @@ impl Mistakes {
                         Button::new("review-a-game")
                             .primary()
                             .icon(icon("history"))
-                            .label("Review a game")
+                            .label(text::practice::REVIEW_A_GAME)
                             .on_click(|_, window, cx| {
                                 kchess_ui_nav::shell::open(Page::History, window, cx)
                             }),

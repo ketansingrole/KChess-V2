@@ -439,9 +439,9 @@ impl StudyLibrary {
 /// Ask for a name, and send the study command `command` makes of it: the dialog closes once the
 /// library shows the answer, and shows a refusal itself.
 pub fn ask_name(
-    title: &'static str,
+    title: kchess_ui::text::Message,
     current: &str,
-    confirm: &'static str,
+    confirm: kchess_ui::text::Message,
     window: &mut gpui_kit::Window,
     cx: &mut App,
     command: impl Fn(String) -> StudyCommand + 'static,

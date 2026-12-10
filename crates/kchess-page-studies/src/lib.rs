@@ -19,6 +19,7 @@
 use kchess_hack as _;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 use kchess_ui::theme;
@@ -67,7 +68,10 @@ use import::*;
 
 use crate::widgets::Pill;
 
-const SORTS: [(&str, &str); 2] = [("recent", "Recently edited"), ("name", "Name")];
+const SORTS: [(&str, kchess_ui::text::Message); 2] = [
+    ("recent", text::studies::RECENTLY_EDITED),
+    ("name", text::NAME),
+];
 /// The cards' columns.
 const CARD_MIN: Pixels = px(210.);
 const CARD_GAP: Pixels = px(16.);
@@ -134,9 +138,9 @@ fn uploadable_as_copy(study: &Study) -> bool {
 /// What a study's menu calls removing it: a Lichess study's offline copy is only forgotten here.
 fn remove_label(cloud: bool) -> &'static str {
     if cloud {
-        "Remove offline copy"
+        text::studies::REMOVE_OFFLINE_COPY.as_str()
     } else {
-        "Delete"
+        text::studies::DELETE.as_str()
     }
 }
 
@@ -209,8 +213,9 @@ impl Focusable for StudiesPage {
 
 impl StudiesPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> StudiesPage {
-        let search = cx
-            .new(|cx| InputState::new(window, cx).placeholder("Search by name, players or event"));
+        let search = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(text::studies::SEARCH_BY_NAME_PLAYERS_OR_EVENT)
+        });
         let sort_key = crate::prefs::get(cx)
             .studies_sort
             .clone()
@@ -332,7 +337,9 @@ impl StudiesPage {
 
     /// `New study`: an empty board, kept as a study at once.
     pub(crate) fn create(window: &mut Window, cx: &mut App) {
-        let name = Self::library(cx).read(cx).fresh_name("Untitled study");
+        let name = Self::library(cx)
+            .read(cx)
+            .fresh_name(text::studies::UNTITLED_STUDY.as_str());
         kchess_ui_board::analysis::open(
             kchess_ui_board::analysis::Open::NewStudy(name),
             window,
@@ -375,9 +382,9 @@ impl StudiesPage {
     fn rename(study: &Study, window: &mut Window, cx: &mut App) {
         let id = study.id.clone();
         ask_name(
-            "Rename study",
+            text::studies::RENAME_STUDY,
             &study.name,
-            "Rename",
+            text::studies::RENAME,
             window,
             cx,
             move |name| StudyCommand::Rename {
@@ -400,9 +407,9 @@ impl StudiesPage {
                 let name = removed.name.clone();
                 window.push_notice(
                     widgets::action_notification(
-                        Notice::new().title(format!("Deleted “{name}”")),
+                        Notice::new().title(text::studies::deleted(&name)),
                         "undo-delete",
-                        "Undo",
+                        text::studies::UNDO.as_str(),
                         move |window, cx| {
                             Self::run(
                                 StudyCommand::Restore {
@@ -422,7 +429,7 @@ impl StudiesPage {
 
     fn copy_pgn(study: &Study, window: &mut Window, cx: &mut App) {
         cx.write_to_clipboard(ClipboardItem::new_string(document_pgn(study)));
-        window.push_notice("PGN copied", cx);
+        window.push_notice(text::studies::PGN_COPIED, cx);
     }
 
     /// Save a study's PGN, every chapter, as a file where the player picks.
@@ -445,11 +452,12 @@ impl StudiesPage {
                     return;
                 };
                 cx.update(|window, cx| match saved {
-                    Ok(path) => {
-                        window.push_notice(crate::export::saved_notice("PGN saved", path), cx)
-                    }
+                    Ok(path) => window.push_notice(
+                        crate::export::saved_notice(text::studies::PGN_SAVED, path),
+                        cx,
+                    ),
                     Err(cause) => kchess_ui_app::notifications::error(
-                        Some("Could not save the PGN"),
+                        Some(text::studies::COULD_NOT_SAVE_THE_PGN.as_str()),
                         cause,
                         window,
                         cx,
@@ -463,7 +471,10 @@ impl StudiesPage {
     /// Upload a study to Lichess: its changes to the cloud copy it came from, or as a new study.
     fn upload(&mut self, id: String, copy: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(account) = crate::accounts::handle(cx).read(cx).active(cx) else {
-            window.push_notice(Notice::warning("Connect Lichess to upload a study"), cx);
+            window.push_notice(
+                Notice::warning(text::studies::CONNECT_LICHESS_TO_UPLOAD_A_STUDY),
+                cx,
+            );
             return;
         };
         if self.uploading.is_some() {
@@ -480,9 +491,7 @@ impl StudiesPage {
         {
             let cloud_account = &cloud.account;
             window.push_notice(
-                Notice::warning(format!(
-                    "Switch to @{cloud_account} to upload changes to this study"
-                )),
+                Notice::warning(text::studies::switch_to_to_upload_changes_to(cloud_account)),
                 cx,
             );
             return;
@@ -501,7 +510,7 @@ impl StudiesPage {
                     .update(cx, |_, cx| library.read(cx).study(&id).cloned())
                     .ok()
                     .flatten()
-                    .ok_or("The study is gone")?;
+                    .ok_or(text::studies::THE_STUDY_IS_GONE)?;
                 let uploaded: Vec<String> = study
                     .chapters
                     .iter()
@@ -523,7 +532,7 @@ impl StudiesPage {
                             chapters: uploaded.clone(),
                         })
                     })
-                    .map_err(|_| "The page closed".to_string())?;
+                    .map_err(|_| text::studies::THE_PAGE_CLOSED.to_string())?;
                 let result = marked.await?;
                 this.update(cx, |_, cx| {
                     library.update(cx, |library, cx| {
@@ -538,7 +547,9 @@ impl StudiesPage {
             this.update_in(cx, |this, window, cx| {
                 this.uploading = None;
                 match outcome {
-                    Ok(()) => window.push_notice(Notice::success("Study uploaded"), cx),
+                    Ok(()) => {
+                        window.push_notice(Notice::success(text::studies::STUDY_UPLOADED), cx)
+                    }
                     Err(cause) => {
                         crate::log::write(
                             Level::Warn,
@@ -564,15 +575,15 @@ impl StudiesPage {
                 Button::new("import-pgn")
                     .outline()
                     .icon(icon("import"))
-                    .label("Import PGN")
+                    .label(text::studies::IMPORT_PGN)
                     .on_click(|_, window, cx| Self::open_import(window, cx)),
             )
             .child(
                 Button::new("new-study")
                     .primary()
                     .icon(icon("plus"))
-                    .label("New study")
-                    .tooltip_with_action("New study", &kchess_ui_nav::page::New, None)
+                    .label(text::studies::NEW_STUDY)
+                    .tooltip_with_action(text::studies::NEW_STUDY, &kchess_ui_nav::page::New, None)
                     .on_click(|_, window, cx| Self::create(window, cx)),
             )
     }
@@ -588,7 +599,7 @@ impl StudiesPage {
             .ghost()
             .small()
             .icon(icon("ellipsis-vertical"))
-            .accessibility_label(format!("Actions for {name}"))
+            .accessibility_label(text::studies::actions_for(&name))
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
                 let (open, drill, rename, duplicate, copy, save, upload, remove) = (
                     id.clone(),
@@ -602,46 +613,48 @@ impl StudiesPage {
                 );
                 let menu = menu
                     .item(
-                        PopupMenuItem::new("Open")
+                        PopupMenuItem::new(text::DROP_TO_OPEN)
                             .icon(icon("external-link"))
                             .on_click(move |_, window, cx| Self::open(open.clone(), window, cx)),
                     )
                     .item(
-                        PopupMenuItem::new("Drill as repertoire")
+                        PopupMenuItem::new(text::studies::DRILL_AS_REPERTOIRE)
                             .icon(icon("graduation-cap"))
                             .on_click(move |_, window, cx| Self::drill(drill.clone(), window, cx)),
                     )
                     .separator()
                     .item(
-                        PopupMenuItem::new("Rename…")
+                        PopupMenuItem::new(text::studies::RENAME_2)
                             .icon(icon("pencil"))
                             .on_click(move |_, window, cx| Self::rename(&rename, window, cx)),
                     )
-                    .item(PopupMenuItem::new("Duplicate").icon(icon("copy")).on_click(
-                        move |_, window, cx| {
-                            Self::run(
-                                StudyCommand::Duplicate {
-                                    id: duplicate.clone(),
-                                },
-                                window,
-                                cx,
-                                |_, _, _| {},
-                            )
-                        },
-                    ))
                     .item(
-                        PopupMenuItem::new("Copy PGN")
+                        PopupMenuItem::new(text::studies::DUPLICATE)
+                            .icon(icon("copy"))
+                            .on_click(move |_, window, cx| {
+                                Self::run(
+                                    StudyCommand::Duplicate {
+                                        id: duplicate.clone(),
+                                    },
+                                    window,
+                                    cx,
+                                    |_, _, _| {},
+                                )
+                            }),
+                    )
+                    .item(
+                        PopupMenuItem::new(text::studies::COPY_PGN)
                             .icon(icon("file-text"))
                             .on_click(move |_, window, cx| Self::copy_pgn(&copy, window, cx)),
                     )
                     .item(
-                        PopupMenuItem::new("Save PGN…")
+                        PopupMenuItem::new(text::studies::SAVE_PGN)
                             .icon(icon("download"))
                             .on_click(move |_, window, cx| Self::save_pgn(&save, window, cx)),
                     );
                 let menu = if can_copy {
                     menu.item(
-                        PopupMenuItem::new("Upload a new cloud copy")
+                        PopupMenuItem::new(text::studies::UPLOAD_A_NEW_CLOUD_COPY)
                             .icon(icon("cloud-upload"))
                             .disabled(busy)
                             .on_click(move |_, window, cx| {
@@ -795,33 +808,29 @@ impl StudiesPage {
             .filter(|study| self.kept(study, |kept| found_in(&kept.text, &words)))
             .collect();
         sort_studies(&mut studies, by_name);
-        let toolbar = h_flex()
-            .flex_wrap()
-            .gap(space::S)
-            .mb(space::L)
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(192.))
-                    .child(widgets::search_input(&self.search, "Search studies")),
-            )
-            .child(
-                div()
-                    .w(px(176.))
-                    .child(Select::new(&self.sort).accessibility_label("Sort studies")),
-            )
-            .child(widgets::caption(
-                format!("{} of {MAX_STUDIES}", items.len()),
-                palette,
-            ));
+        let toolbar =
+            h_flex()
+                .flex_wrap()
+                .gap(space::S)
+                .mb(space::L)
+                .child(div().flex_1().min_w(px(192.)).child(widgets::search_input(
+                    &self.search,
+                    text::studies::SEARCH_STUDIES,
+                )))
+                .child(div().w(px(176.)).child(
+                    Select::new(&self.sort).accessibility_label(text::studies::SORT_STUDIES),
+                ))
+                .child(widgets::caption(
+                    text::studies::of(items.len(), MAX_STUDIES),
+                    palette,
+                ));
         let body = if studies.is_empty() {
             div()
                 .py(space::XXXXL)
                 .text_center()
                 .text_color(palette.text_muted)
-                .child(format!(
-                    "No study matches “{}”",
-                    self.search.read(cx).value()
+                .child(text::studies::no_study_matches(
+                    self.search.read(cx).value(),
                 ))
                 .into_any_element()
         } else {
@@ -840,8 +849,8 @@ fn no_studies(palette: &Palette) -> impl IntoElement + use<> {
     widgets::card(palette).child(
         widgets::empty_state(
             icon("library-big"),
-            "No studies yet",
-            "A study keeps games and lines in chapters, with your notes and arrows.",
+            text::studies::NO_STUDIES_YET,
+            text::studies::A_STUDY_KEEPS_GAMES_AND_LINES,
             palette,
         )
         .child(
@@ -853,14 +862,14 @@ fn no_studies(palette: &Palette) -> impl IntoElement + use<> {
                     Button::new("empty-new-study")
                         .primary()
                         .icon(icon("plus"))
-                        .label("New study")
+                        .label(text::studies::NEW_STUDY)
                         .on_click(|_, window, cx| StudiesPage::create(window, cx)),
                 )
                 .child(
                     Button::new("empty-import")
                         .outline()
                         .icon(icon("import"))
-                        .label("Import PGN")
+                        .label(text::studies::IMPORT_PGN)
                         .on_click(|_, window, cx| StudiesPage::open_import(window, cx)),
                 ),
         ),
@@ -880,7 +889,7 @@ async fn push_to_lichess(
     let linked = study.cloud.as_ref().filter(|cloud| {
         !copy && !cloud.structure_changed && cloud.account.eq_ignore_ascii_case(account)
     });
-    let reconnect = || format!("Connect @{account} again to allow study access.");
+    let reconnect = || text::studies::connect_again_to_allow_study_access(account);
     let (remote, synced) = if let Some(cloud) = linked {
         let remote = cloud.id.clone();
         let synced = core
@@ -918,7 +927,9 @@ async fn push_to_lichess(
             .await
             .map_err(|cause| cause.message)?
             .done()
-            .ok_or_else(|| String::from("Uploaded, but study access needs reconnection"))?
+            .ok_or_else(|| {
+                String::from(text::studies::UPLOADED_BUT_STUDY_ACCESS_NEEDS_RECONNECTION)
+            })?
             .chapters
         }
     };
@@ -959,13 +970,13 @@ impl Render for StudiesPage {
                             vec![
                                 Pill {
                                     icon: Some(icon("hard-drive")),
-                                    label: format!("On this device · {count}").into(),
+                                    label: text::studies::on_this_device_2(count).into(),
                                     badge: None,
                                     disabled: false,
                                 },
                                 Pill {
                                     icon: Some(icon("cloud")),
-                                    label: "Lichess".into(),
+                                    label: text::NAV_LICHESS.into(),
                                     badge: None,
                                     disabled: false,
                                 },
@@ -1019,11 +1030,16 @@ impl kchess_ui_nav::page::PageAction for Action {
     fn info(&self) -> kchess_ui_nav::page::ActionInfo {
         use kchess_ui_nav::page::{ActionInfo, ActionRole};
         match self {
-            Action::New => ActionInfo::new("studies:new", "New study", "plus", "create chapter")
-                .role(ActionRole::New),
+            Action::New => ActionInfo::new(
+                "studies:new",
+                text::studies::NEW_STUDY,
+                "plus",
+                "create chapter",
+            )
+            .role(ActionRole::New),
             Action::Import => ActionInfo::new(
                 "studies:import",
-                "Import PGN",
+                text::studies::IMPORT_PGN,
                 "import",
                 "paste games study",
             ),

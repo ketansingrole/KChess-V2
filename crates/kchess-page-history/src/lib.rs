@@ -17,9 +17,12 @@
 
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
+use kchess_domain::pgn::tag;
+use kchess_domain::pgn::{HISTORY_COMPUTER_EVENT, HISTORY_OTB_EVENT};
 use kchess_hack as _;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 use kchess_ui::{dates, quick_pick, theme};
@@ -86,11 +89,11 @@ impl Source {
 
     fn label(self) -> &'static str {
         match self {
-            Source::Computer => "Computer",
-            Source::Board => "Over the board",
-            Source::Lichess => "Online",
-            Source::Bookmarks => "Bookmarks",
-            Source::Imported => "Imported",
+            Source::Computer => text::PAGE_COMPUTER_SHORT.as_str(),
+            Source::Board => text::PAGE_LOCAL.as_str(),
+            Source::Lichess => text::history::ONLINE.as_str(),
+            Source::Bookmarks => text::history::BOOKMARKS.as_str(),
+            Source::Imported => text::history::IMPORTED.as_str(),
         }
     }
 
@@ -111,20 +114,20 @@ enum Period {
     Year,
 }
 
-const PERIODS: [(Period, &str); 5] = [
-    (Period::Any, "Any time"),
-    (Period::Day, "Today"),
-    (Period::Week, "Past week"),
-    (Period::Month, "Past month"),
-    (Period::Year, "Past year"),
+const PERIODS: [(Period, kchess_ui::text::Message); 5] = [
+    (Period::Any, text::history::ANY_TIME),
+    (Period::Day, text::history::TODAY),
+    (Period::Week, text::history::PAST_WEEK),
+    (Period::Month, text::history::PAST_MONTH),
+    (Period::Year, text::history::PAST_YEAR),
 ];
 
 impl Period {
-    fn label(self) -> &'static str {
+    fn label(self) -> text::Message {
         PERIODS
             .iter()
             .find(|(p, _)| *p == self)
-            .map_or("Any time", |(_, l)| l)
+            .map_or(text::history::ANY_TIME, |(_, l)| *l)
     }
 
     fn since(self, now: f64) -> f64 {
@@ -179,19 +182,19 @@ impl Filter {
 fn filters(source: Source) -> Vec<(Filter, &'static str)> {
     if source == Source::Computer {
         vec![
-            (Filter::All, "All"),
-            (Filter::Win, "Wins"),
-            (Filter::Loss, "Losses"),
-            (Filter::Draw, "Draws"),
-            (Filter::Unfinished, "Unfinished"),
+            (Filter::All, text::history::ALL.as_str()),
+            (Filter::Win, text::history::WINS.as_str()),
+            (Filter::Loss, text::history::LOSSES.as_str()),
+            (Filter::Draw, text::history::DRAWS.as_str()),
+            (Filter::Unfinished, text::history::UNFINISHED.as_str()),
         ]
     } else {
         vec![
-            (Filter::All, "All"),
-            (Filter::White, "White won"),
-            (Filter::Black, "Black won"),
-            (Filter::Draw, "Draws"),
-            (Filter::Unfinished, "Unfinished"),
+            (Filter::All, text::history::ALL.as_str()),
+            (Filter::White, text::history::WHITE_WON.as_str()),
+            (Filter::Black, text::history::BLACK_WON.as_str()),
+            (Filter::Draw, text::history::DRAWS.as_str()),
+            (Filter::Unfinished, text::history::UNFINISHED.as_str()),
         ]
     }
 }
@@ -282,20 +285,20 @@ fn pgn(game: &PlayedGame) -> Option<String> {
     let date = date_header(game.started_at);
     let mut headers = vec![
         (
-            "Event",
+            tag::EVENT,
             if game.source == HistoryKind::Computer {
-                "KChess computer game"
+                HISTORY_COMPUTER_EVENT
             } else {
-                "KChess over-the-board game"
+                HISTORY_OTB_EVENT
             },
         ),
-        ("White", game.white.as_str()),
-        ("Black", game.black.as_str()),
-        ("Result", game.result.as_str()),
-        ("Date", date.as_str()),
-        ("TimeControl", if split { "-" } else { clocks[0] }),
+        (tag::WHITE, game.white.as_str()),
+        (tag::BLACK, game.black.as_str()),
+        (tag::RESULT, game.result.as_str()),
+        (tag::DATE, date.as_str()),
+        (tag::TIME_CONTROL, if split { "-" } else { clocks[0] }),
         (
-            "Termination",
+            tag::TERMINATION,
             if !game.result.is_decided() {
                 "unterminated"
             } else {
@@ -304,8 +307,8 @@ fn pgn(game: &PlayedGame) -> Option<String> {
         ),
     ];
     if split {
-        headers.push(("WhiteTimeControl", clocks[0]));
-        headers.push(("BlackTimeControl", clocks[1]));
+        headers.push((tag::WHITE_TIME_CONTROL, clocks[0]));
+        headers.push((tag::BLACK_TIME_CONTROL, clocks[1]));
     }
     crate::game::setup_pgn(&game.setup, &game.moves, &headers)
 }
@@ -389,8 +392,8 @@ impl HistoryPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> HistoryPage {
         let played = cx.global::<PlayedHandle>().0.clone();
         let (lichess, mut subscriptions) = lichess::new_tab(window, cx);
-        let search_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Opponent or opening"));
+        let search_input = cx
+            .new(|cx| InputState::new(window, cx).placeholder(text::history::OPPONENT_OR_OPENING));
         subscriptions.push(
             cx.subscribe(&search_input, |this, input, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {
@@ -776,8 +779,7 @@ impl HistoryPage {
     /// Save the game as PGN where the player picks, or copy a clock session's summary.
     fn export(&mut self, game: &PlayedGame, window: &mut Window, cx: &mut Context<Self>) {
         if game.source == HistoryKind::Clock {
-            let summary = format!(
-                "{} / {}\n{}\n{}\nTime control: {}",
+            let summary = text::history::time_control(
                 game.white.as_str(),
                 game.black.as_str(),
                 game.reason.as_str(),
@@ -785,11 +787,11 @@ impl HistoryPage {
                 game.time_control.as_str(),
             );
             cx.write_to_clipboard(ClipboardItem::new_string(summary));
-            window.push_notice("Clock summary copied", cx);
+            window.push_notice(text::history::CLOCK_SUMMARY_COPIED, cx);
             return;
         }
         let Some(pgn) = pgn(game) else {
-            self.message = Some("Export failed".into());
+            self.message = Some(text::history::EXPORT_FAILED.into());
             cx.notify();
             return;
         };
@@ -798,7 +800,7 @@ impl HistoryPage {
         cx.spawn_in(window, async move |this, cx| {
             let saved = saved.await;
             this.update_in(cx, |this, window, cx| {
-                this.saved("Saved the PGN".into(), saved, window, cx)
+                this.saved(text::history::SAVED_THE_PGN.into(), saved, window, cx)
             })
             .ok();
         })
@@ -842,10 +844,7 @@ impl HistoryPage {
                 }
                 other => (other, 0),
             };
-            let title = format!(
-                "Saved {}",
-                widgets::format_counted(count as f64, "game", "games")
-            );
+            let title = text::history::saved(text::games_count(text::Count::of(count as f64)));
             this.update_in(cx, |this, window, cx| {
                 this.saved(title.into(), saved, window, cx)
             })
@@ -864,7 +863,7 @@ impl HistoryPage {
         match saved {
             Some(Ok(path)) => window.push_notice(crate::export::saved_notice(title, path), cx),
             Some(Err(cause)) => {
-                self.message = Some(format!("Export failed: {cause}").into());
+                self.message = Some(text::history::export_failed_2(&cause).into());
                 cx.notify();
             }
             None => {}
@@ -882,9 +881,9 @@ impl HistoryPage {
         };
         window.push_notice(
             widgets::action_notification(
-                Notice::new().title("Game deleted"),
+                Notice::new().title(text::history::GAME_DELETED),
                 "undo-delete-game",
-                "Undo",
+                text::history::UNDO.as_str(),
                 move |_, cx| {
                     let (played, removed) = (played.clone(), removed.clone());
                     played.update(cx, |played: &mut PlayedGames, cx| {
@@ -907,13 +906,13 @@ impl HistoryPage {
             return;
         }
         let page = cx.entity().downgrade();
-        let count = widgets::format_counted(ids.len() as f64, "game", "games");
+        let count = text::games_count(text::Count::of(ids.len() as f64));
         widgets::confirm_danger(
             window,
             cx,
-            format!("Delete {count}?"),
-            "Every finished game listed is removed from History.",
-            "Delete",
+            text::history::delete(&count),
+            text::history::EVERY_FINISHED_GAME_LISTED_IS_REMOVED,
+            text::history::DELETE_2,
             move |window, cx| {
                 let ids = ids.clone();
                 page.update(cx, |page, cx| page.delete_all(&ids, window, cx))
@@ -931,15 +930,13 @@ impl HistoryPage {
         if removed.is_empty() {
             return;
         }
-        let title = format!(
-            "{} deleted",
-            widgets::format_counted(removed.len() as f64, "game", "games")
-        );
+        let title =
+            text::history::deleted(text::games_count(text::Count::of(removed.len() as f64)));
         window.push_notice(
             widgets::action_notification(
                 Notice::new().title(title),
                 "undo-delete-games",
-                "Undo",
+                text::history::UNDO.as_str(),
                 move |_, cx| {
                     let removed = removed.clone();
                     played.update(cx, |played: &mut PlayedGames, cx| {
@@ -1058,33 +1055,42 @@ impl kchess_ui_nav::page::PageAction for Action {
     fn info(&self) -> kchess_ui_nav::page::ActionInfo {
         use kchess_ui_nav::page::ActionInfo;
         match self {
-            Action::AllGames => {
-                ActionInfo::new("history:all", "All games", "arrow-left", "back list")
-            }
-            Action::Export => {
-                ActionInfo::new("history:export", "Export PGN", "download", "save file")
-            }
+            Action::AllGames => ActionInfo::new(
+                "history:all",
+                text::history::ALL_GAMES,
+                "arrow-left",
+                "back list",
+            ),
+            Action::Export => ActionInfo::new(
+                "history:export",
+                text::history::EXPORT_PGN,
+                "download",
+                "save file",
+            ),
             Action::Analyse => ActionInfo::new(
                 "history:analyse",
-                "Open analysis",
+                text::history::OPEN_ANALYSIS,
                 "chart-line",
                 "analysis board",
             ),
             Action::Review => ActionInfo::new(
                 "history:review",
-                "Review",
+                text::NAV_REVIEW,
                 "chart-line",
                 "analysis accuracy",
             ),
             Action::Sync => ActionInfo::new(
                 "history:sync",
-                "Sync games",
+                text::SYNC_GAMES,
                 "refresh-cw",
                 "lichess download",
             ),
-            Action::ClearFilters => {
-                ActionInfo::new("history:clear", "Clear filters", "x", "reset all")
-            }
+            Action::ClearFilters => ActionInfo::new(
+                "history:clear",
+                text::history::CLEAR_FILTERS,
+                "x",
+                "reset all",
+            ),
         }
     }
 }
@@ -1177,7 +1183,7 @@ impl PageView for HistoryPage {
         vec![kchess_ui_nav::page::PageCommand {
             info: kchess_ui_nav::page::ActionInfo::new(
                 "history:lichess",
-                "Lichess games",
+                text::history::LICHESS_GAMES,
                 "history",
                 "synced online played",
             ),

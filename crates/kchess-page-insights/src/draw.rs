@@ -43,7 +43,7 @@ fn headline(report: &InsightsReport, palette: &Palette) -> Div {
     };
     let accuracy = report.accuracy.as_ref().map(|accuracy| {
         let games = accuracy.games as f64;
-        let mut sub = kchess_ui::text::reviewed_games_count(games.max(0.) as u64);
+        let mut sub = kchess_ui::text::reviewed_games_count(kchess_ui::text::Count::of(games));
         if let Some(acpl) = accuracy.acpl {
             sub.push_str(&format!(" · ACPL {}", acpl.round()));
         }

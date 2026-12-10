@@ -168,7 +168,7 @@ pub fn result_row(
         0.
     };
     let whole = |count: f64| count.max(0.).round() as u64;
-    let games = text::games_count(whole(total));
+    let games = text::games_count(text::Count(whole(total)));
     let title = SharedString::from(text::result_summary(
         &label,
         games.clone(),

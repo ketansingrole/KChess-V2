@@ -6,6 +6,7 @@ use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{Disableable as _, Icon, v_flex};
 use gpui_kit::*;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use shakmaty::Color;
 
@@ -148,7 +149,7 @@ pub(crate) fn hint_button(id: &'static str, enabled: bool) -> Button {
     Button::new(id)
         .outline()
         .icon(icon("lightbulb"))
-        .label("Hint")
+        .label(text::practice::HINT)
         .disabled(!enabled)
 }
 
@@ -157,7 +158,7 @@ pub(crate) fn takeback_button(id: &'static str, enabled: bool) -> Button {
     Button::new(id)
         .outline()
         .icon(icon("undo-2"))
-        .label("Take back")
+        .label(text::practice::TAKE_BACK)
         .disabled(!enabled)
 }
 
@@ -167,7 +168,7 @@ pub(crate) fn flip_button(id: &'static str, cx: &App) -> Button {
         .outline()
         .icon(icon("arrow-up-down"))
         .tooltip(kchess_ui_board::flip_label(cx))
-        .accessibility_label("Flip board")
+        .accessibility_label(text::FLIP_BOARD)
 }
 
 /// The last of `moves` and the position before it, as `fen_after` reads the moves before it.

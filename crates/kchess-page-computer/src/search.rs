@@ -2,6 +2,7 @@
 //! search that answers it.
 
 use super::*;
+use kchess_ui::text;
 
 impl ComputerPage {
     /// Carry out what a transition asks, in order.
@@ -42,8 +43,8 @@ impl ComputerPage {
                         kchess_ui_app::notifications::announce(
                             kchess_ui_app::notifications::Announcement {
                                 kind: kchess_contracts::types::NotificationKind::ComputerMove,
-                                title: format!("{} moved", self.opponent_name()),
-                                body: format!("{san}. Your move."),
+                                title: text::computer::moved(self.opponent_name()),
+                                body: text::computer::your_move(&san),
                                 link: kchess_contracts::types::NotificationLink::ComputerGame,
                                 key: None,
                             },
@@ -186,7 +187,7 @@ impl ComputerPage {
     /// The engine's search for the computer's move.
     fn engine_search(&mut self, request: SearchRequest, cx: &mut Context<Self>) {
         let Some(level) = EngineLevel::from_key(&request.level) else {
-            return self.log_warn("Invalid engine level.");
+            return self.log_warn(text::computer::INVALID_ENGINE_LEVEL.as_str());
         };
         let search = cx.global::<AppCore>().request(calls::BestMove {
             moves: Moves(request.moves.clone()),
@@ -216,7 +217,7 @@ impl ComputerPage {
             }
             Err(cause) => {
                 if !cause.aborted {
-                    self.log_warn(&format!("engine operation failed: {}", cause.message));
+                    self.log_warn(&text::computer::engine_operation_failed(&cause.message));
                     self.error = Some(cause.message.into());
                 }
                 self.game.search_failed(request)

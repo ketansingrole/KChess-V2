@@ -9,6 +9,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, Username};
 use kchess_contracts::types::{GameSite, LichessGame};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use shakmaty::Color;
 
@@ -46,7 +47,8 @@ impl EventEmitter<Found> for GameFinder {}
 
 impl GameFinder {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> GameFinder {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Lichess username"));
+        let input =
+            cx.new(|cx| InputState::new(window, cx).placeholder(text::practice::LICHESS_USERNAME));
         let databases = cx.new(|cx| DatabaseFinder::new(window, cx));
         let mut subscriptions = vec![player_search::follow_name_field(
             &input,
@@ -98,9 +100,9 @@ impl GameFinder {
         let name = name.unwrap_or_else(|| self.input.read(cx).value().trim().to_string());
         if !crate::game::is_username(&name) {
             self.error = Some(if name.is_empty() {
-                "Enter a Lichess username".into()
+                text::practice::ENTER_A_LICHESS_USERNAME.into()
             } else {
-                "Lichess usernames are 2–30 letters, digits, - or _".into()
+                text::practice::LICHESS_USERNAMES_ARE_230_LETTERS_DIGITS.into()
             });
             cx.notify();
             return;
@@ -189,15 +191,16 @@ impl GameFinder {
     fn player_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         // Before a name is typed, the players looked up lately; then the players it starts.
         let typed = self.input.read(cx).value().to_string();
-        let field = widgets::search_input(&self.input, "Lichess username").into_any_element();
+        let field =
+            widgets::search_input(&self.input, text::practice::LICHESS_USERNAME).into_any_element();
         let search = player_search::name_search(
             player_search::NameSearch {
                 id: "guess-player-match",
                 field,
                 typed: &typed,
-                typed_hint: Some("Show games"),
+                typed_hint: Some(text::practice::SHOW_GAMES.as_str()),
                 known: vec![NameGroup::new(
-                    "Recent",
+                    text::practice::RECENT.as_str(),
                     "guess-recent-player",
                     player_search::recent(GameSite::Lichess, cx),
                 )],
@@ -213,10 +216,11 @@ impl GameFinder {
         let games: Option<Div> = self.player.as_ref().map(|player| {
             let list = v_flex().gap(space::XXS);
             match &self.games {
-                None => list.child(widgets::loading("Loading…", palette)),
-                Some(games) if games.is_empty() => {
-                    list.child(widgets::hint(format!("No games by {player} yet"), palette))
-                }
+                None => list.child(widgets::loading(text::practice::LOADING, palette)),
+                Some(games) if games.is_empty() => list.child(widgets::hint(
+                    text::practice::no_games_by_yet(player),
+                    palette,
+                )),
                 Some(games) => list.children(games.iter().enumerate().map(|(index, game)| {
                     let finder = finder.clone();
                     let row = game_row(
@@ -242,7 +246,7 @@ impl GameFinder {
         });
         widgets::card(palette)
             .gap(space::M)
-            .child(widgets::heading("A player's games", palette))
+            .child(widgets::heading(text::practice::A_PLAYERS_GAMES, palette))
             // Centred, as Players' and Following's searches are.
             .child(player_search::centred_search(search, None))
             .children(self.error.clone().map(|error| {
@@ -275,7 +279,7 @@ pub(crate) fn famous_games(
     let eras = eras().into_iter().map(|(era, games)| {
         let rows = games.into_iter().map(|index| {
             let classic = &CLASSICS[index];
-            let title = classic.name.unwrap_or(classic.players);
+            let title = classic.name.map_or(classic.players, |name| name.as_str());
             let label = match classic.name {
                 Some(name) => format!("{name}, {}, {}", classic.players, classic.year),
                 None => format!("{}, {}", classic.players, classic.year),
@@ -339,7 +343,7 @@ pub(crate) fn famous_games(
     });
     widgets::card(palette)
         .gap(space::M)
-        .child(widgets::heading("Famous games", palette))
+        .child(widgets::heading(text::practice::FAMOUS_GAMES, palette))
         .child(
             h_flex()
                 .flex_wrap()

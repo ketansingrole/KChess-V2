@@ -1,6 +1,7 @@
 //! The evaluation chart: White's winning chances over the game, with the review's labels.
 
 use kchess_contracts::types::Judgment;
+use kchess_ui::text;
 use kchess_ui::theme::chess;
 
 use gpui_kit::base::TestSupportExt as _;
@@ -27,7 +28,7 @@ pub(crate) fn eval_chart(
         .id("eval-chart")
         .test_support()
         .role(Role::Image)
-        .aria_label("Evaluation chart")
+        .aria_label(text::analysis::EVALUATION_CHART)
         .aria_description(summary)
         .w_full()
         .h(px(64.))

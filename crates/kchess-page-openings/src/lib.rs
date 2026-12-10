@@ -3,6 +3,7 @@
 #![warn(unreachable_pub)]
 
 use kchess_hack as _;
+use kchess_ui::text;
 
 use kchess_ui::locale::Form;
 use kchess_ui::{chart, quick_pick, theme};
@@ -53,11 +54,15 @@ const BROWSER_MAX: Pixels = px(1100.);
 const CARD_MIN: Pixels = px(150.);
 const CARD_GAP: Pixels = px(16.);
 
-const GROUPS: [(&str, &str, &[&str]); 4] = [
-    ("e4", "1.e4", &["e2e4"]),
-    ("d4", "1.d4", &["d2d4"]),
-    ("flank", "1.c4 / 1.Nf3", &["c2c4", "g1f3"]),
-    ("other", "Other", &[]),
+const GROUPS: [(&str, text::Message, &[&str]); 4] = [
+    ("e4", text::Message::verbatim("1.e4"), &["e2e4"]),
+    ("d4", text::Message::verbatim("1.d4"), &["d2d4"]),
+    (
+        "flank",
+        text::Message::verbatim("1.c4 / 1.Nf3"),
+        &["c2c4", "g1f3"],
+    ),
+    ("other", text::openings::OTHER, &[]),
 ];
 
 pub(crate) use kchess_contracts::types::OpeningChoice;
@@ -108,8 +113,9 @@ impl Focusable for OpeningsPage {
 
 impl OpeningsPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> OpeningsPage {
-        let search =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Search openings or ECO codes"));
+        let search = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(text::openings::SEARCH_OPENINGS_OR_ECO_CODES)
+        });
         let (move_box, typed) = crate::game::surface::MoveBox::new(Self::typed_move, window, cx);
         let board = cx.new(|_| {
             ChessBoard::new(BoardState::of(
@@ -333,10 +339,12 @@ impl OpeningsPage {
         let (first, last) = (&points[0], &points[points.len() - 1]);
         let first_month = &months[0].month;
         let last_month = &months[points.len() - 1].month;
-        let summary = format!(
-            "{san} was chosen in {} of games in {first_month} and {} in {last_month}",
+        let summary = text::openings::was_chosen_in_of_games_in(
+            san,
             widgets::format_percent(first.value),
-            widgets::format_percent(last.value)
+            first_month,
+            widgets::format_percent(last.value),
+            last_month,
         );
         self.popularity_san = san.to_string();
         self.popularity.update(cx, |chart, cx| {
@@ -383,8 +391,10 @@ impl OpeningsPage {
         let opening = opening_at(&line);
         match action {
             Action::Train => {
-                let name =
-                    opening.map_or_else(|| "Starting position".to_string(), |(name, _)| name);
+                let name = opening.map_or_else(
+                    || text::openings::STARTING_POSITION.to_string(),
+                    |(name, _)| name,
+                );
                 Self::train(OpeningChoice { name, moves: line }, window, cx);
             }
             Action::Analyse => kchess_ui_board::analysis::open(
@@ -465,23 +475,29 @@ impl PageAction for Action {
         match self {
             Action::Train => ActionInfo::new(
                 "openings:train",
-                "Train this line",
+                text::openings::TRAIN_THIS_LINE,
                 "graduation-cap",
                 "repertoire drill",
             ),
-            Action::Analyse => {
-                ActionInfo::new("openings:analyse", "Analyse", "microscope", "analysis")
-            }
+            Action::Analyse => ActionInfo::new(
+                "openings:analyse",
+                text::openings::ANALYSE,
+                "microscope",
+                "analysis",
+            ),
             Action::Puzzles => ActionInfo::new(
                 "openings:puzzles",
-                "Train with puzzles",
+                text::openings::TRAIN_WITH_PUZZLES,
                 "puzzle",
                 "tactics",
             ),
             Action::Flip => ActionInfo::flip("openings:flip"),
-            Action::AllOpenings => {
-                ActionInfo::new("openings:all", "All openings", "arrow-left", "back browse")
-            }
+            Action::AllOpenings => ActionInfo::new(
+                "openings:all",
+                text::openings::ALL_OPENINGS,
+                "arrow-left",
+                "back browse",
+            ),
         }
     }
 }

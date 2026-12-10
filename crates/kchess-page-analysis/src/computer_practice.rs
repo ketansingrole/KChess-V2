@@ -5,6 +5,7 @@
 //! practice started in, and shows the rating on the board and in the card above the moves.
 
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::time::Instant;
 
@@ -191,7 +192,7 @@ impl AnalysisPage {
                     if let Some(computer) = &mut self.computer
                         && computer.error.is_none()
                     {
-                        computer.error = Some("The engine stopped".into());
+                        computer.error = Some(text::analysis::THE_ENGINE_STOPPED.into());
                     }
                 }
                 Effect::Moved { .. }
@@ -416,7 +417,7 @@ impl AnalysisPage {
                 .children(best.map(|best| {
                     div()
                         .text_color(palette.text_muted)
-                        .child(format!("Best was {best}"))
+                        .child(text::analysis::best_was(&best))
                 }))
                 .into_any_element(),
         )
@@ -439,7 +440,7 @@ impl AnalysisPage {
             .child(
                 div()
                     .font_weight(FontWeight::MEDIUM)
-                    .child("Practice with the computer"),
+                    .child(text::analysis::PRACTICE_WITH_THE_COMPUTER),
             )
             .child(div().flex_1())
             .child(
@@ -447,8 +448,8 @@ impl AnalysisPage {
                     .ghost()
                     .small()
                     .icon(icon("x"))
-                    .tooltip("Stop practice")
-                    .accessibility_label("Stop practice")
+                    .tooltip(text::analysis::STOP_PRACTICE)
+                    .accessibility_label(text::analysis::STOP_PRACTICE)
                     .on_click(cx.listener(|this, _, _, cx| this.stop_computer_practice(cx))),
             );
         let (status, color): (SharedString, Hsla) = if let Some(error) = &computer.error {
@@ -457,11 +458,11 @@ impl AnalysisPage {
             (SharedString::new_static(verdict.title), palette.text)
         } else if practice.engine_turn() {
             (
-                SharedString::new_static("The computer is thinking"),
+                text::analysis::THE_COMPUTER_IS_THINKING.text(),
                 palette.text_muted,
             )
         } else {
-            (SharedString::new_static("Your move"), palette.text)
+            (text::YOUR_MOVE.text(), palette.text)
         };
         let status = div()
             .id("practice-status")
@@ -487,7 +488,7 @@ impl AnalysisPage {
                     Button::new("practice-back-to-game")
                         .primary()
                         .small()
-                        .label("Back to the game")
+                        .label(text::analysis::BACK_TO_THE_GAME)
                         .on_click(cx.listener(|this, _, _, cx| this.computer_back(cx))),
                 )
             })
@@ -496,7 +497,7 @@ impl AnalysisPage {
                     .small()
                     .when(computer.hinted, |button| button.primary())
                     .when(!computer.hinted, |button| button.outline())
-                    .label("Hint")
+                    .label(text::analysis::HINT)
                     .disabled(practice.hint().is_none())
                     .on_click(cx.listener(|this, _, _, cx| this.computer_hint(cx))),
             )
@@ -505,7 +506,7 @@ impl AnalysisPage {
                     .small()
                     .when(went_wrong, |button| button.primary())
                     .when(!went_wrong, |button| button.outline())
-                    .label("Take back")
+                    .label(text::analysis::TAKE_BACK)
                     .disabled(!can_take_back)
                     .on_click(cx.listener(|this, _, _, cx| this.computer_takeback(cx))),
             );

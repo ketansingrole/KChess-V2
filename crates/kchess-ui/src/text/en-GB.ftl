@@ -64,6 +64,7 @@ activity-waiting-for-lichess = Waiting for Lichess…
 ## Shared widgets
 
 cancel = Cancel
+name = Name
 try-again = Try again
 no-messages = No messages
 earlier-position = Earlier position

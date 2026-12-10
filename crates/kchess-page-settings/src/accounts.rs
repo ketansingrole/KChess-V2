@@ -8,6 +8,7 @@ use gpui_kit::*;
 use kchess_contracts::types::Account;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -22,17 +23,15 @@ use kchess_ui_app::accounts::{Accounts, AccountsHandle, handle as accounts_handl
 fn ask_remove(username: String, connected: bool, window: &mut Window, cx: &mut App) {
     let (title, label, text) = if connected {
         (
-            "Disconnect your Lichess account?",
-            "Disconnect",
-            format!(
-                "@{username} will be signed out and its synced games removed from this device. Your games on Lichess are not affected."
-            ),
+            text::settings::DISCONNECT_YOUR_LICHESS_ACCOUNT,
+            text::settings::DISCONNECT,
+            text::settings::will_be_signed_out_and_its(&username),
         )
     } else {
         (
-            "Stop tracking this account?",
-            "Stop tracking",
-            format!("@{username} and its synced games will be removed from this device."),
+            text::settings::STOP_TRACKING_THIS_ACCOUNT,
+            text::settings::STOP_TRACKING,
+            text::settings::and_its_synced_games_will_be(&username),
         )
     };
     let handle = cx.global::<AccountsHandle>().0.downgrade();
@@ -52,7 +51,7 @@ fn use_lichess_settings(username: String, window: &mut Window, cx: &mut App) {
         accounts.read_lichess_settings(username.clone(), window, cx, move |prefs, window, cx| {
             let (_, changes) = adopted(&prefs, crate::settings::frontend(cx));
             if changes.is_empty() {
-                window.push_notice("Your settings already match Lichess", cx);
+                window.push_notice(text::settings::YOUR_SETTINGS_ALREADY_MATCH_LICHESS, cx);
                 return;
             }
             let list: Vec<String> = changes
@@ -60,14 +59,14 @@ fn use_lichess_settings(username: String, window: &mut Window, cx: &mut App) {
                 .map(|change| format!("{}: {}", change.setting, change.value))
                 .collect();
             let list = SharedString::from(list.join("\n"));
-            let title = SharedString::from(format!("Use @{username}'s Lichess settings?"));
+            let title = SharedString::from(text::settings::use_s_lichess_settings(&username));
             widgets::confirm(
                 window,
                 cx,
                 ButtonVariant::Primary,
                 title,
                 list,
-                ("Apply", "Cancel"),
+                (text::settings::APPLY, text::CANCEL),
                 move |_, cx| {
                     // Mapped again onto the settings as they are now: one changed while the dialog
                     // was open stays changed unless Lichess's differs.
@@ -131,8 +130,8 @@ fn identity(
 /// When an account last synced.
 fn synced_line(last_synced_at: Option<i64>) -> String {
     last_synced_at
-        .map(|at| format!("Last synced {}", crate::game::game_date(at as f64)))
-        .unwrap_or_else(|| "Not synced yet".into())
+        .map(|at| text::settings::last_synced(crate::game::game_date(at as f64)))
+        .unwrap_or_else(|| text::settings::NOT_SYNCED_YET.into())
 }
 
 /// An account's kid mode, on Lichess.
@@ -140,7 +139,7 @@ fn kid_switch(username: &str, kid: bool) -> Div {
     let name = username.to_string();
     widgets::labelled_switch(
         format!("account-kid-{username}"),
-        "Kid mode",
+        text::settings::KID_MODE,
         kid,
         false,
         move |on, window, cx| {
@@ -183,7 +182,7 @@ fn account_actions(
                     .ghost()
                     .small()
                     .icon(icon("gamepad-2"))
-                    .label("Use for online play")
+                    .label(text::settings::USE_FOR_ONLINE_PLAY)
                     .disabled(busy)
                     .on_click(act(|accounts, name, _, cx| accounts.set_active(&name, cx))),
             )
@@ -194,7 +193,7 @@ fn account_actions(
                     .primary()
                     .small()
                     .icon(icon("log-in"))
-                    .label("Reconnect")
+                    .label(text::settings::RECONNECT)
                     .disabled(busy)
                     .on_click(act(|accounts, _, window, cx| accounts.connect(window, cx))),
             )
@@ -206,7 +205,7 @@ fn account_actions(
                     .ghost()
                     .small()
                     .icon(icon("sliders-horizontal"))
-                    .label("Use Lichess settings")
+                    .label(text::settings::USE_LICHESS_SETTINGS)
                     .disabled(busy)
                     .on_click(move |_, window, cx| use_lichess_settings(name.clone(), window, cx)),
             )
@@ -219,7 +218,7 @@ fn account_actions(
                 .outline()
                 .small()
                 .icon(icon("refresh-cw"))
-                .label("Sync")
+                .label(text::settings::SYNC)
                 .disabled(accounts.syncing())
                 .on_click(act(|accounts, name, window, cx| {
                     accounts.sync(Some(name), window, cx)
@@ -235,9 +234,9 @@ fn account_actions(
                     icon("user-minus")
                 })
                 .label(if connected {
-                    "Disconnect"
+                    text::settings::DISCONNECT
                 } else {
-                    "Stop tracking"
+                    text::settings::STOP_TRACKING
                 })
                 .text_color(palette.error)
                 .on_click(move |_, window, cx| {
@@ -260,8 +259,7 @@ fn account_row(
     let synced = synced_line(account.last_synced_at);
     let reconnect = connected && accounts.needs_reconnect(&username);
     let (games, stored) = accounts.stored(&username);
-    let usage = format!(
-        "{} games · {} stored · {} downloaded",
+    let usage = text::settings::games_stored_downloaded(
         widgets::format_count(games),
         widgets::format_bytes(stored),
         widgets::format_bytes(accounts.downloaded(&username)),
@@ -277,7 +275,11 @@ fn account_row(
             &username,
             [
                 Some(widgets::badge(
-                    if connected { "Connected" } else { "Tracked" },
+                    if connected {
+                        text::settings::CONNECTED
+                    } else {
+                        text::settings::TRACKED
+                    },
                     if connected {
                         Look::Success
                     } else {
@@ -285,11 +287,11 @@ fn account_row(
                     },
                     palette,
                 )),
-                plays.then(|| widgets::badge("Plays online", Look::Primary, palette)),
+                plays.then(|| widgets::badge(text::settings::PLAYS_ONLINE, Look::Primary, palette)),
             ],
-            [synced, usage]
-                .into_iter()
-                .chain(reconnect.then(|| "Reconnect to allow newer features".to_string())),
+            [synced, usage].into_iter().chain(
+                reconnect.then(|| text::settings::RECONNECT_TO_ALLOW_NEWER_FEATURES.to_string()),
+            ),
             palette,
         ))
         .child(account_actions(
@@ -325,9 +327,9 @@ impl SettingsPage {
                         .when(!connected.is_empty(), |button| button.outline())
                         .icon(icon("link"))
                         .label(if connected.is_empty() {
-                            "Connect my account"
+                            text::settings::CONNECT_MY_ACCOUNT
                         } else {
-                            "Connect another account"
+                            text::settings::CONNECT_ANOTHER_ACCOUNT
                         })
                         .loading(accounts.busy)
                         .disabled(accounts.busy)
@@ -340,15 +342,15 @@ impl SettingsPage {
             )
             .when(!connected.is_empty(), |card| {
                 card.child(widgets::hint(
-                    "To add another account, sign in to it on lichess.org first",
+                    text::settings::TO_ADD_ANOTHER_ACCOUNT_SIGN_IN,
                     palette,
                 ))
             })
             .when(connected.is_empty(), |card| {
                 card.child(widgets::empty_state(
                     icon("user-x"),
-                    "No account connected",
-                    "Connect Lichess to play online, sync your games and see your ratings.",
+                    text::settings::NO_ACCOUNT_CONNECTED,
+                    text::settings::CONNECT_LICHESS_TO_PLAY_ONLINE_SYNC,
                     palette,
                 ))
             })
@@ -373,8 +375,7 @@ impl SettingsPage {
                     "{username}{}",
                     kchess_domain::chesscom::ACCOUNT_SUFFIX
                 ));
-                let usage = format!(
-                    "{} games · {} stored",
+                let usage = text::settings::games_stored(
                     widgets::format_count(games),
                     widgets::format_bytes(stored),
                 );
@@ -402,7 +403,7 @@ impl SettingsPage {
                                 .outline()
                                 .small()
                                 .icon(icon("refresh-cw"))
-                                .label("Sync")
+                                .label(text::settings::SYNC)
                                 .disabled(syncing)
                                 .on_click(
                                     move |_, window, cx| {
@@ -420,7 +421,7 @@ impl SettingsPage {
                                 .ghost()
                                 .small()
                                 .icon(icon("user-minus"))
-                                .label("Remove")
+                                .label(text::settings::REMOVE)
                                 .text_color(palette.error)
                                 .on_click(
                                     move |_, window, cx| {
@@ -442,7 +443,7 @@ impl SettingsPage {
                         div().flex_1().min_w(px(160.)).max_w(px(352.)).child(
                             gpui_kit::component::input::Input::new(&self.chesscom_input)
                                 .prefix(icon("user-plus").size(icon_size::MEDIUM))
-                                .aria_label("Chess.com username"),
+                                .aria_label(text::settings::CHESS_COM_USERNAME),
                         ),
                     )
                     .child(
@@ -451,8 +452,8 @@ impl SettingsPage {
                             .when(!players.is_empty(), |button| button.outline())
                             .icon(icon("plus"))
                             // gpui-lints: allow(icon_per_label) adds the Chess.com account whose games it syncs
-                            .label("Sync games")
-                            .tooltip("Downloads the player's public Chess.com games")
+                            .label(text::SYNC_GAMES)
+                            .tooltip(text::settings::DOWNLOADS_THE_PLAYERS_PUBLIC_CHESS_COM)
                             .loading(syncing && typed)
                             .disabled(!typed || syncing)
                             .on_click(
@@ -485,14 +486,13 @@ impl SettingsPage {
 /// Ask before removing a Chess.com player and their games.
 fn ask_remove_chesscom(username: String, window: &mut Window, cx: &mut App) {
     let handle = cx.global::<AccountsHandle>().0.downgrade();
-    let description =
-        format!("@{username} and their synced games will be removed from this device.");
+    let description = text::settings::and_their_synced_games_will_be(&username);
     crate::widgets::confirm_danger(
         window,
         cx,
-        "Remove this Chess.com player?",
+        text::settings::REMOVE_THIS_CHESS_COM_PLAYER,
         description,
-        "Remove",
+        text::settings::REMOVE,
         move |window, cx| {
             let username = username.clone();
             handle

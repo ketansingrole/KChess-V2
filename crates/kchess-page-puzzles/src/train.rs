@@ -1,5 +1,6 @@
 //! The Train tab's session: what it asks the core for, what it does with the answers, and the
 //! choices of what to train.
+use kchess_ui::text;
 
 use super::*;
 
@@ -126,7 +127,7 @@ pub(super) fn as_contract<T: kchess_contracts::check::Validate>(
     value: &impl serde::Serialize,
 ) -> Result<T, kchess_contracts::CoreError> {
     let value = serde_json::to_value(value).map_err(|cause| {
-        kchess_contracts::CoreError::wrap("Could not read the puzzle session.", cause)
+        kchess_contracts::CoreError::wrap(text::puzzles::COULD_NOT_READ_THE_PUZZLE_SESSION, cause)
     })?;
     T::validate(value).map_err(kchess_contracts::CoreError::new)
 }

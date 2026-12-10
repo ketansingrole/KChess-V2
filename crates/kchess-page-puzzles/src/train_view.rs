@@ -2,6 +2,7 @@
 
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -12,7 +13,7 @@ impl PuzzlesPage {
         let label = DIFFICULTIES
             .iter()
             .find(|(key, _)| *key == difficulty)
-            .map_or("Normal", |(_, label)| label);
+            .map_or(text::puzzles::NORMAL, |(_, label)| *label);
         let index = DIFFICULTIES
             .iter()
             .position(|(key, _)| *key == difficulty)
@@ -28,7 +29,7 @@ impl PuzzlesPage {
             actions.push(
                 Button::new("try-easier")
                     .icon(icon("chevrons-down"))
-                    .label(format!("Try {easier}"))
+                    .label(text::puzzles::try_text(easier))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.choose_difficulty(key, window, cx)
                     })),
@@ -38,7 +39,7 @@ impl PuzzlesPage {
             actions.push(
                 Button::new("try-mix")
                     .icon(icon("shuffle"))
-                    .label("Try Healthy mix")
+                    .label(text::puzzles::TRY_HEALTHY_MIX)
                     .on_click(
                         cx.listener(|this, _, window, cx| this.choose_angle("mix", window, cx)),
                     ),
@@ -48,7 +49,7 @@ impl PuzzlesPage {
             actions.push(
                 Button::new("try-offline")
                     .icon(icon("hard-drive"))
-                    .label("Use downloaded puzzles")
+                    .label(text::puzzles::USE_DOWNLOADED_PUZZLES)
                     .on_click(
                         cx.listener(|this, _, _, cx| {
                             this.choose_mode(PuzzleTrainMode::Offline, cx)
@@ -69,8 +70,8 @@ impl PuzzlesPage {
             .collect();
         widgets::empty_state(
             icon("puzzle"),
-            format!("No more {label} puzzles for this theme"),
-            "Choose another theme or difficulty to keep going.",
+            text::puzzles::no_more_puzzles_for_this_theme(label),
+            text::puzzles::CHOOSE_ANOTHER_THEME_OR_DIFFICULTY_TO,
             palette,
         )
         .child(
@@ -87,7 +88,7 @@ impl PuzzlesPage {
     fn render_failed(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
         widgets::empty_state(
             icon("triangle-alert"),
-            String::from("Could not get a puzzle"),
+            String::from(text::puzzles::COULD_NOT_GET_A_PUZZLE),
             SharedString::from(self.session.state().train_error.clone()),
             palette,
         )
@@ -102,7 +103,7 @@ impl PuzzlesPage {
                     row.child(
                         Button::new("error-offline")
                             .outline()
-                            .label("Use downloaded puzzles")
+                            .label(text::puzzles::USE_DOWNLOADED_PUZZLES)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.choose_mode(PuzzleTrainMode::Offline, cx)
                             })),
@@ -120,9 +121,12 @@ impl PuzzlesPage {
         let online = crate::network::online(cx);
         let other = |cx: &mut Context<Self>| {
             let (label, mode) = if online {
-                ("Practice instead", PuzzleTrainMode::Practice)
+                (text::puzzles::PRACTICE_INSTEAD, PuzzleTrainMode::Practice)
             } else {
-                ("Use downloaded puzzles", PuzzleTrainMode::Offline)
+                (
+                    text::puzzles::USE_DOWNLOADED_PUZZLES,
+                    PuzzleTrainMode::Offline,
+                )
             };
             Button::new("other-mode")
                 .outline()
@@ -136,7 +140,7 @@ impl PuzzlesPage {
                 .label(label)
                 .disabled(!online || busy)
                 .when(!online, |button| {
-                    button.tooltip("Needs a connection to Lichess")
+                    button.tooltip(text::NEEDS_LICHESS_CONNECTION)
                 })
         };
         let actions = |id, label, cx: &mut Context<Self>| {
@@ -148,31 +152,36 @@ impl PuzzlesPage {
         let content: AnyElement = match self.session.phase() {
             Phase::NoAccount => empty(
                 icon("user-plus"),
-                "Rated puzzles need a Lichess account".into(),
-                "Practice and downloaded puzzles work without one.".into(),
+                text::puzzles::RATED_PUZZLES_NEED_A_LICHESS_ACCOUNT.into(),
+                text::puzzles::PRACTICE_AND_DOWNLOADED_PUZZLES_WORK_WITHOUT.into(),
             )
-            .child(actions("connect-lichess", "Connect Lichess", cx))
+            .child(actions(
+                "connect-lichess",
+                text::CONNECT_LICHESS.as_str(),
+                cx,
+            ))
             .into_any_element(),
             Phase::Reconnect => empty(
                 icon("key-round"),
-                "Lichess needs your permission for puzzles".into(),
-                format!(
-                    "Sign in to @{} on lichess.org, then reconnect to enable rated puzzles",
-                    self.account(cx)
-                ),
+                text::puzzles::LICHESS_NEEDS_YOUR_PERMISSION_FOR_PUZZLES.into(),
+                text::puzzles::sign_in_to_on_lichess_org(self.account(cx)),
             )
-            .child(actions("reconnect-lichess", "Reconnect", cx))
+            .child(actions(
+                "reconnect-lichess",
+                text::puzzles::RECONNECT.as_str(),
+                cx,
+            ))
             .into_any_element(),
             Phase::NoDatabase => crate::puzzle_db::card(false, cx, palette).into_any_element(),
             Phase::Exhausted if self.session.replay().is_some() => empty(
                 icon("check"),
-                "No mistakes left to replay".into(),
-                "Every puzzle you missed in this set is solved now.".into(),
+                text::puzzles::NO_MISTAKES_LEFT_TO_REPLAY.into(),
+                text::puzzles::EVERY_PUZZLE_YOU_MISSED_IN_THIS.into(),
             )
             .child(
                 Button::new("replay-done")
                     .primary()
-                    .label("Back to training")
+                    .label(text::puzzles::BACK_TO_TRAINING)
                     .on_click(cx.listener(|this, _, _, cx| this.stop_replay(cx))),
             )
             .into_any_element(),
@@ -182,7 +191,7 @@ impl PuzzlesPage {
                 .gap(space::S)
                 .text_color(palette.text_muted)
                 .child(crate::widgets::spinner(px(16.)))
-                .child("Finding a puzzle…")
+                .child(text::puzzles::FINDING_A_PUZZLE)
                 .into_any_element(),
         };
         content
@@ -199,7 +208,7 @@ impl PuzzlesPage {
         // The one on the board counts as played: the first of two reads "1 of 2".
         let left = if replay.listed && replay.total > 0 {
             let at = (replay.total - replay.remaining.len()).max(1);
-            format!(" · {at} of {}", replay.total)
+            text::puzzles::of(at, replay.total)
         } else {
             String::new()
         };
@@ -208,8 +217,8 @@ impl PuzzlesPage {
                 .id("puzzle-replay")
                 .test_support()
                 .role(gpui_kit::Role::Status)
-                .aria_label(SharedString::from(format!(
-                    "Replaying {theme} mistakes{left}"
+                .aria_label(SharedString::from(text::puzzles::replaying_mistakes(
+                    &theme, &left,
                 )))
                 .gap(space::S)
                 .text_size(font::BODY)
@@ -223,13 +232,13 @@ impl PuzzlesPage {
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .child(format!("Replaying {theme} mistakes{left}")),
+                        .child(text::puzzles::replaying_mistakes(&theme, &left)),
                 )
                 .child(
                     Button::new("replay-stop")
                         .ghost()
                         .small()
-                        .label("Stop")
+                        .label(text::puzzles::STOP)
                         .on_click(cx.listener(|this, _, _, cx| this.stop_replay(cx))),
                 )
                 .into_any_element(),
@@ -242,7 +251,12 @@ impl PuzzlesPage {
         let tally = &self.session.state().session;
         let parts = [
             (tally.solved, "solved", palette.success, true),
-            (tally.hinted, "with hint", palette.success, false),
+            (
+                tally.hinted,
+                text::puzzles::WITH_HINT_2.as_str(),
+                palette.success,
+                false,
+            ),
             (tally.partial, "partial", palette.info, false),
             (tally.missed, "missed", palette.error, true),
             (tally.revealed, "revealed", palette.text, false),
@@ -280,18 +294,18 @@ impl PuzzlesPage {
                             .text_color(palette.text)
                             .child(format!("{}", tally.moves_found)),
                     )
-                    .child(format!("/{tried} moves right")),
+                    .child(text::puzzles::moves_right(&tried)),
             );
         }
         if let Some(rating) = rating.filter(|_| Self::mode(cx) == PuzzleTrainMode::Rated) {
             let change = tally.rating_change;
-            line = line.child(format!(
-                "rating {rating}{}",
-                if change != 0. {
+            line = line.child(text::puzzles::rating_2(
+                &rating,
+                &(if change != 0. {
                     format!(" ({}{change})", if change > 0. { "+" } else { "" })
                 } else {
                     String::new()
-                }
+                }),
             ));
         }
         line = line.child(
@@ -316,7 +330,7 @@ impl PuzzlesPage {
                     Button::new("puzzle-reset")
                         .ghost()
                         .small()
-                        .label("Reset")
+                        .label(text::puzzles::RESET)
                         .on_click(cx.listener(|this, _, _, cx| this.reset_session(cx))),
                 ),
         );
@@ -329,16 +343,16 @@ impl PuzzlesPage {
         let account = self.account(cx);
         if is_retry && self.reviewing {
             Some(match self.reviews.len() {
-                0 => "Missed puzzle · unrated".to_string(),
-                left => format!("Missed puzzle · {left} more"),
+                0 => text::puzzles::MISSED_PUZZLE_UNRATED.to_string(),
+                left => text::puzzles::missed_puzzle_more(left),
             })
         } else if is_retry {
-            Some("Retry · unrated".to_string())
+            Some(text::puzzles::RETRY_UNRATED.to_string())
         } else if mode == PuzzleTrainMode::Rated {
             Some(if account.is_empty() {
-                "Rated".to_string()
+                text::puzzles::RATED.to_string()
             } else {
-                format!("Rated · @{account}")
+                text::puzzles::rated_2(&account)
             })
         } else {
             None
@@ -366,17 +380,19 @@ impl PuzzlesPage {
                     .map(|rating| format!(" → {rating}"))
                     .unwrap_or_default();
                 (
-                    format!(
-                        "Lichess puzzle rating {}{diff}{rating}",
-                        if diff >= 0. { "+" } else { "" }
+                    text::puzzles::lichess_puzzle_rating(
+                        if diff >= 0. { "+" } else { "" },
+                        &diff,
+                        &rating,
                     ),
                     false,
                 )
             } else {
-                ("Sent to Lichess".to_string(), false)
+                (text::puzzles::SENT_TO_LICHESS.to_string(), false)
             }
         });
-        rating_text.or_else(|| sending.then(|| ("Sending to Lichess…".to_string(), false)))
+        rating_text
+            .or_else(|| sending.then(|| (text::puzzles::SENDING_TO_LICHESS.to_string(), false)))
     }
 
     /// The session's tally, the day streak and the latest attempts.
@@ -432,6 +448,7 @@ impl PuzzlesPage {
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> AnyElement {
+        use kchess_ui::text::puzzles::{ACCOUNT, DIFFICULTY, MODE, PLAY_AS, THEME};
         let (board_size, panel_height) = self
             .layout
             .board_and_panel(self.puzzle.read(cx).around(), window);
@@ -450,7 +467,7 @@ impl PuzzlesPage {
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
             .gap(space::M)
-            .child(field("Mode", mode_tabs.into_any_element(), palette))
+            .child(field(MODE.as_str(), mode_tabs.into_any_element(), palette))
             .child(widgets::caption(
                 match &source {
                     Some(source) => source.clone(),
@@ -462,21 +479,21 @@ impl PuzzlesPage {
                 mode == PuzzleTrainMode::Rated && self.accounts(cx).len() > 1,
                 |panel| {
                     panel.child(field(
-                        "Account",
+                        ACCOUNT.as_str(),
                         Select::new(&self.account_select)
                             .small()
                             .icon(icon("user"))
-                            .accessibility_label("Account")
+                            .accessibility_label(ACCOUNT)
                             .into_any_element(),
                         palette,
                     ))
                 },
             )
             .child(field(
-                "Theme",
+                THEME.as_str(),
                 Select::new(&self.theme_select)
                     .small()
-                    .accessibility_label("Theme")
+                    .accessibility_label(THEME)
                     .into_any_element(),
                 palette,
             ))
@@ -485,21 +502,21 @@ impl PuzzlesPage {
                     .gap(space::S)
                     .child(
                         div().flex_1().child(field(
-                            "Difficulty",
+                            DIFFICULTY.as_str(),
                             Select::new(&self.difficulty_select)
                                 .small()
-                                .accessibility_label("Difficulty")
+                                .accessibility_label(DIFFICULTY)
                                 .into_any_element(),
                             palette,
                         )),
                     )
                     .child(
                         div().flex_1().child(field(
-                            "Play as",
+                            PLAY_AS.as_str(),
                             Select::new(&self.color_select)
                                 .small()
                                 .disabled(mode == PuzzleTrainMode::Offline)
-                                .accessibility_label("Play as")
+                                .accessibility_label(PLAY_AS)
                                 .into_any_element(),
                             palette,
                         )),
@@ -600,22 +617,20 @@ fn attempt_button(
             tint(palette.error, kchess_ui::theme::Tint::Faint),
         ),
     };
-    let label = format!(
-        "{}, {}/{} moves{}, rated {}",
+    let moves = match attempt.wrong {
+        0 => text::puzzles::moves_found(attempt.found, attempt.total),
+        wrong => text::puzzles::moves_found_wrong(attempt.found, attempt.total, wrong),
+    };
+    let label = text::puzzles::attempt_rated(
         match attempt.outcome {
-            PuzzleAttemptOutcome::Solved => "Solved",
-            PuzzleAttemptOutcome::Hinted => "With hint",
-            PuzzleAttemptOutcome::Partial => "Partial",
-            PuzzleAttemptOutcome::Revealed => "Revealed",
-            PuzzleAttemptOutcome::Missed => "Missed",
+            PuzzleAttemptOutcome::Solved => text::puzzles::SOLVED,
+            PuzzleAttemptOutcome::Hinted => text::puzzles::WITH_HINT,
+            PuzzleAttemptOutcome::Partial => text::puzzles::PARTIAL,
+            PuzzleAttemptOutcome::Revealed => text::puzzles::REVEALED,
+            PuzzleAttemptOutcome::Missed => text::puzzles::MISSED,
         },
-        attempt.found,
-        attempt.total,
-        match attempt.wrong {
-            0 => String::new(),
-            wrong => format!(" · {wrong} wrong"),
-        },
-        attempt.puzzle.rating
+        &moves,
+        &attempt.puzzle.rating,
     );
     let (puzzle, wrong) = (
         attempt.puzzle.clone(),
@@ -642,7 +657,7 @@ fn attempt_button(
             let (puzzle, wrong, page) = (puzzle.clone(), wrong.clone(), page.clone());
             let studied = puzzle.clone();
             menu.item(
-                PopupMenuItem::new("Try again")
+                PopupMenuItem::new(text::TRY_AGAIN)
                     .icon(icon("rotate-ccw"))
                     .on_click(move |_, _, cx| {
                         page.update(cx, |page, cx| page.retry(puzzle.clone(), cx))
@@ -650,7 +665,7 @@ fn attempt_button(
                     }),
             )
             .item(
-                PopupMenuItem::new("Analysis board")
+                PopupMenuItem::new(text::PAGE_ANALYSIS)
                     .icon(icon("microscope"))
                     .on_click(move |_, window, cx| {
                         kchess_ui_board::analysis::open(

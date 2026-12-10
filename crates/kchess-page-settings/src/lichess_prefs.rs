@@ -5,6 +5,7 @@
 use kchess_contracts::types::{
     CoordinateMode, FrontendPreferences, LichessPreferences, PieceAnimation, PromotionMode,
 };
+use kchess_ui::text;
 use kchess_ui_board::board::looks;
 
 use kchess_ui_app::settings::SettingKey;
@@ -38,7 +39,14 @@ pub(crate) fn adopted(
             .to_string();
         changes.push(Change { setting, value });
     };
-    let on_off = |on: bool| if on { "On" } else { "Off" }.to_string();
+    let on_off = |on: bool| {
+        if on {
+            text::settings::ON
+        } else {
+            text::settings::OFF
+        }
+        .to_string()
+    };
 
     if let Some(id) = prefs.board_theme.as_deref()
         && let Some(board) = looks::boards().iter().find(|board| board.id == id)

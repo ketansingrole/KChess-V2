@@ -412,7 +412,7 @@ impl LichessActivity {
             .text_color(palette.text_muted)
             .child(format!("@{}", self.handle()))
             .when(games > 0., |line| {
-                line.child(text::games_count(games.max(0.) as u64)).child(
+                line.child(text::games_count(text::Count::of(games))).child(
                     h_flex()
                         .id("home-record")
                         .test_support()
@@ -524,9 +524,9 @@ impl LichessActivity {
             .child(widgets::caption(
                 if played > 0 {
                     if key == "puzzle" {
-                        text::puzzles_count(played.max(0) as u64)
+                        text::puzzles_count(text::Count(played.max(0) as u64))
                     } else {
-                        text::games_count(played.max(0) as u64)
+                        text::games_count(text::Count(played.max(0) as u64))
                     }
                 } else {
                     "\u{a0}".into()

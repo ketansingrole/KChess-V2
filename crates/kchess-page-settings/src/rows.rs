@@ -249,7 +249,10 @@ impl Rows {
                     crate::settings::change(cx, move |settings| set(settings, checked));
                 }),
         );
-        let reset = self.reset(toggle.title, defaults::Reset::toggle(toggle, settings));
+        let reset = self.reset(
+            toggle.title.as_str(),
+            defaults::Reset::toggle(toggle, settings),
+        );
         // A switch is small enough to stay beside its title in the narrowest window.
         let row = widgets::resettable_row(
             info(toggle.title, toggle.hint.map(SharedString::from), palette).min_w_0(),
@@ -257,7 +260,7 @@ impl Rows {
             reset,
         )
         .into_any_element();
-        self.push(toggle.title, row, palette);
+        self.push(toggle.title.as_str(), row, palette);
         self
     }
 
@@ -313,7 +316,7 @@ impl Rows {
 /// A segmented choice that changes one setting.
 pub(super) fn choice<T: Copy + PartialEq + 'static>(
     id: &'static str,
-    items: &[(T, &'static str, Option<Icon>)],
+    items: &[(T, kchess_ui::text::Message, Option<Icon>)],
     current: T,
     set: impl Fn(&mut Settings, T) + Clone + 'static,
     palette: &Palette,

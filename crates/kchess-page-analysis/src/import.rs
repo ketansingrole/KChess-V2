@@ -7,6 +7,7 @@ use crate::game::played::GameOrigin;
 use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, LichessId, StudyId};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 impl AnalysisPage {
@@ -23,58 +24,64 @@ impl AnalysisPage {
                 (page.import_error.clone(), page.importing.is_some())
             });
             let (run, text) = (page.clone(), import.clone());
-            dialog.title("Import a position or game").w(px(512.)).child(
-                v_flex()
-                    .gap(space::M)
-                    .child(
-                        div()
-                            .text_size(font::LARGE)
-                            .text_color(cx.global::<Palette>().text_muted)
-                            .child("Paste a FEN, a PGN, a Lichess game or study link, or a Chess.com game link"),
-                    )
-                    .child(Textarea::new(&import).aria_label("FEN, PGN or Lichess link"))
-                    .child(crate::widgets::dialog_footer(
-                        // Spoken when it appears: a link's fetch fails after Import was pressed.
-                        error.map(|error| ("import-error", error)),
-                        Some({
-                            let page = run.clone();
-                            Button::new("import-file")
-                                .ghost()
-                                .icon(icon("folder-open"))
-                                .label("Open file…")
-                                .on_click(move |_, window, cx| {
-                                    page.update(cx, |page, cx| page.choose_file(window, cx))
-                                        .ok();
-                                })
-                                .into_any_element()
-                        }),
-                        [
-                            {
+            dialog
+                .title(text::analysis::IMPORT_A_POSITION_OR_GAME)
+                .w(px(512.))
+                .child(
+                    v_flex()
+                        .gap(space::M)
+                        .child(
+                            div()
+                                .text_size(font::LARGE)
+                                .text_color(cx.global::<Palette>().text_muted)
+                                .child(text::analysis::PASTE_A_FEN_A_PGN_A),
+                        )
+                        .child(
+                            Textarea::new(&import)
+                                .aria_label(text::analysis::FEN_PGN_OR_LICHESS_LINK),
+                        )
+                        .child(crate::widgets::dialog_footer(
+                            // Spoken when it appears: a link's fetch fails after Import was pressed.
+                            error.map(|error| ("import-error", error)),
+                            Some({
                                 let page = run.clone();
-                                Button::new("import-cancel")
+                                Button::new("import-file")
                                     .ghost()
-                                    .label("Cancel")
+                                    .icon(icon("folder-open"))
+                                    .label(text::analysis::OPEN_FILE)
                                     .on_click(move |_, window, cx| {
-                                        // A link still being fetched is dropped with it.
-                                        page.update(cx, |page, _| page.importing = None).ok();
-                                        window.close_dialog(cx);
+                                        page.update(cx, |page, cx| page.choose_file(window, cx))
+                                            .ok();
                                     })
                                     .into_any_element()
-                            },
-                            Button::new("import-run")
-                                .primary()
-                                .icon(icon("import"))
-                                .label("Import")
-                                .loading(importing)
-                                .disabled(text.read(cx).value().trim().is_empty())
-                                .on_click(move |_, window, cx| {
-                                    run.update(cx, |page, cx| page.run_import(window, cx)).ok();
-                                })
-                                .into_any_element(),
-                        ],
-                        cx.global::<Palette>(),
-                    )),
-            )
+                            }),
+                            [
+                                {
+                                    let page = run.clone();
+                                    Button::new("import-cancel")
+                                        .ghost()
+                                        .label(text::CANCEL)
+                                        .on_click(move |_, window, cx| {
+                                            // A link still being fetched is dropped with it.
+                                            page.update(cx, |page, _| page.importing = None).ok();
+                                            window.close_dialog(cx);
+                                        })
+                                        .into_any_element()
+                                },
+                                Button::new("import-run")
+                                    .primary()
+                                    .icon(icon("import"))
+                                    .label(text::analysis::IMPORT)
+                                    .loading(importing)
+                                    .disabled(text.read(cx).value().trim().is_empty())
+                                    .on_click(move |_, window, cx| {
+                                        run.update(cx, |page, cx| page.run_import(window, cx)).ok();
+                                    })
+                                    .into_any_element(),
+                            ],
+                            cx.global::<Palette>(),
+                        )),
+                )
         });
     }
 
@@ -91,7 +98,7 @@ impl AnalysisPage {
                     this.run_import(window, cx);
                 }
                 None => {
-                    this.import_error = Some("Choose a PGN or FEN file under 2 MB".into());
+                    this.import_error = Some(text::analysis::CHOOSE_A_PGN_OR_FEN_FILE.into());
                     window.refresh();
                 }
             },
@@ -146,12 +153,11 @@ impl AnalysisPage {
             window.refresh();
             return;
         } else if !self.load_pgn(&text, cx) {
-            self.import_error =
-                Some("Use a valid FEN or one PGN game with legal moves, under 2 MB".into());
+            self.import_error = Some(text::analysis::USE_A_VALID_FEN_OR_ONE.into());
             window.refresh();
             return;
         } else if self.root.children.is_empty() {
-            self.import_error = Some("No moves could be read from that PGN".into());
+            self.import_error = Some(text::analysis::NO_MOVES_COULD_BE_READ_FROM.into());
             window.refresh();
             return;
         }
@@ -172,9 +178,8 @@ impl AnalysisPage {
         let pgn = async move {
             match export.await {
                 Ok(pgn) => Ok(Some(pgn)),
-                Err(cause) => Err(format!(
-                    "Could not fetch that game: {}",
-                    kchess_ui_app::loading::failure("analysis", &cause)
+                Err(cause) => Err(text::analysis::could_not_fetch_that_game(
+                    kchess_ui_app::loading::failure("analysis", &cause),
                 )),
             }
         };
@@ -203,9 +208,8 @@ impl AnalysisPage {
         let pgn = async move {
             match fetch.await {
                 Ok(found) => Ok(Some(found.pgn)),
-                Err(cause) => Err(format!(
-                    "Could not fetch that study: {}",
-                    kchess_ui_app::loading::failure("analysis", &cause)
+                Err(cause) => Err(text::analysis::could_not_fetch_that_study(
+                    kchess_ui_app::loading::failure("analysis", &cause),
                 )),
             }
         };
@@ -256,7 +260,7 @@ impl AnalysisPage {
                     this.import_error = Some(if unplayable {
                         UNPLAYABLE_VARIANT.into()
                     } else {
-                        "That game cannot be opened on the analysis board".into()
+                        text::analysis::THAT_GAME_CANNOT_BE_OPENED_ON.into()
                     });
                     window.refresh();
                 }
@@ -268,4 +272,5 @@ impl AnalysisPage {
 }
 
 /// Why a game in another variant is not imported.
-pub(super) const UNPLAYABLE_VARIANT: &str = "KChess doesn't play this variant";
+pub(super) const UNPLAYABLE_VARIANT: kchess_ui::text::Message =
+    text::analysis::KCHESS_DOESNT_PLAY_THIS_VARIANT;

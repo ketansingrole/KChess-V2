@@ -11,6 +11,7 @@ use kchess_contracts::types::{
 use kchess_domain::tree::pv_san;
 use kchess_domain::variant::Variant;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 /// What the report's result bar is given: a move's counts as the explorer draws them.
@@ -42,7 +43,7 @@ impl AnalysisPage {
         let report = cx.new(|cx| OpeningReport::new(page, fen, cx));
         widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
-                .title("Opening report")
+                .title(text::analysis::OPENING_REPORT)
                 .w(px(620.))
                 .child(report.clone())
         });
@@ -102,7 +103,7 @@ impl OpeningReport {
             .test_support()
             .role(Role::Button)
             .keyboard_focus(palette.primary)
-            .aria_label(format!("Play {text}"))
+            .aria_label(text::analysis::play_3(&text))
             .gap(space::M)
             .px(space::S)
             .py(space::S_NUDGE)
@@ -160,9 +161,10 @@ impl OpeningReport {
             .test_support()
             .role(Role::Button)
             .keyboard_focus(palette.primary)
-            .aria_label(format!(
-                "{} against {}, {}",
-                game.white, game.black, game.result
+            .aria_label(text::analysis::against(
+                &game.white,
+                &game.black,
+                &game.result,
             ))
             .gap(space::M)
             .px(space::S)
@@ -208,7 +210,8 @@ impl Render for OpeningReport {
                     .text_color(palette.error)
                     .child(error.clone())
                     .into_any_element(),
-                None => widgets::loading("Reading the databases…", &palette).into_any_element(),
+                None => widgets::loading(text::analysis::READING_THE_DATABASES, &palette)
+                    .into_any_element(),
             };
             return v_flex().child(body);
         };
@@ -216,11 +219,12 @@ impl Render for OpeningReport {
         if games == 0 {
             return v_flex().child(widgets::empty_state(
                 icon("database"),
-                "No games reached this position",
-                "The report counts the games in your databases that reached the position on the board.",
-                &palette));
+                text::analysis::NO_GAMES_REACHED_THIS_POSITION,
+                text::analysis::THE_REPORT_COUNTS_THE_GAMES_IN,
+                &palette,
+            ));
         }
-        let summary = widgets::format_counted(games as f64, "game", "games");
+        let summary = text::games_count(text::Count::of(games as f64));
         let lines: Vec<AnyElement> = report
             .lines
             .iter()
@@ -256,14 +260,14 @@ impl Render for OpeningReport {
             .child(
                 v_flex()
                     .gap(space::XXS)
-                    .child(widgets::heading("Main lines", &palette))
+                    .child(widgets::heading(text::analysis::MAIN_LINES, &palette))
                     .children(lines),
             )
             .when(!best.is_empty(), |body| {
                 body.child(
                     v_flex()
                         .gap(space::XXS)
-                        .child(widgets::heading("Strongest games", &palette))
+                        .child(widgets::heading(text::analysis::STRONGEST_GAMES, &palette))
                         .children(best),
                 )
             })

@@ -5,6 +5,7 @@
 use crate::loading::{Epoch, Turn};
 use kchess_contracts::calls;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use std::collections::BTreeMap;
@@ -232,8 +233,7 @@ impl PuzzleRush {
                 let ladder = match ladder {
                     Ok(ladder) if ladder.len() >= 10 => ladder,
                     Ok(_) => {
-                        this.error =
-                            Some("The puzzle database is too small; download it again".into());
+                        this.error = Some(text::puzzles::THE_PUZZLE_DATABASE_IS_TOO_SMALL.into());
                         this.stage = Stage::Menu;
                         cx.notify();
                         return;
@@ -542,7 +542,7 @@ impl PuzzleRush {
                         )
                     })),
             )
-            .children(best.map(|best| widgets::caption(format!("Best: {best}"), palette)))
+            .children(best.map(|best| widgets::caption(text::puzzles::best_2(&best), palette)))
     }
 
     /// Your recent runs of this kind.
@@ -560,7 +560,7 @@ impl PuzzleRush {
                 .gap(space::XS)
                 .mt(space::M)
                 .child(widgets::heading(
-                    format!("Your recent {mode} runs"),
+                    text::puzzles::your_recent_runs(mode),
                     palette,
                 ))
                 .child(
@@ -633,7 +633,11 @@ impl PuzzleRush {
                     .gap(space::S)
                     .items_baseline()
                     .child(div().text_display().child(state.score.to_string()))
-                    .child(div().text_color(palette.text_muted).child("solved")),
+                    .child(
+                        div()
+                            .text_color(palette.text_muted)
+                            .child(text::puzzles::SOLVED_3),
+                    ),
             );
         let combo = combo_on.then(|| {
             let progress = combo_progress(state.combo);
@@ -644,7 +648,7 @@ impl PuzzleRush {
                         .justify_between()
                         .text_size(font::SMALL)
                         .text_color(palette.text_muted)
-                        .child("Combo")
+                        .child(text::puzzles::COMBO)
                         .child(
                             div()
                                 .font_weight(FontWeight::MEDIUM)
@@ -672,7 +676,7 @@ impl PuzzleRush {
             .children(combo)
             .children(strikes)
             .child(widgets::hint(
-                format!("Puzzle {} · rating {rating}", self.index + 1),
+                text::puzzles::puzzle_rating(self.index + 1, &rating),
                 palette,
             ))
             .child(
@@ -683,7 +687,7 @@ impl PuzzleRush {
                             Button::new("rush-skip")
                                 .outline()
                                 .icon(icon("skip-forward"))
-                                .label(format!("Skip ({skips})"))
+                                .label(text::puzzles::skip(&skips))
                                 .disabled(skips <= 0. || self.locked)
                                 .on_click(cx.listener(|this, _, _, cx| this.skip(cx))),
                         )
@@ -692,7 +696,7 @@ impl PuzzleRush {
                         Button::new("rush-end")
                             .outline()
                             .icon(icon("flag"))
-                            .label("End run")
+                            .label(text::puzzles::END_RUN)
                             .on_click(cx.listener(|this, _, _, cx| this.end_run(cx))),
                     ),
             );
@@ -711,80 +715,94 @@ impl PuzzleRush {
         let combo_on = config.is_some_and(|config| config.combo);
         let best = self.saved.as_ref().is_some_and(|saved| saved.is_best);
         let over = match state.over {
-            Some(RushEnd::Time) => "Time's up".to_string(),
+            Some(RushEnd::Time) => text::puzzles::TIMES_UP.to_string(),
             Some(RushEnd::Strikes) if config.and_then(|config| config.strikes) == Some(1.) => {
-                "Streak over".into()
+                text::puzzles::STREAK_OVER.into()
             }
-            Some(RushEnd::Strikes) => "Out of strikes".into(),
-            Some(RushEnd::Complete) => "Every puzzle cleared".into(),
-            Some(RushEnd::Ended) | None => "Run ended".into(),
+            Some(RushEnd::Strikes) => text::puzzles::OUT_OF_STRIKES.into(),
+            Some(RushEnd::Complete) => text::puzzles::EVERY_PUZZLE_CLEARED.into(),
+            Some(RushEnd::Ended) | None => text::puzzles::RUN_ENDED.into(),
         };
         let detail = if best {
-            "New personal best".to_string()
+            text::puzzles::NEW_PERSONAL_BEST.to_string()
         } else if self.saved.is_some() {
-            "Saved on this computer".into()
+            text::puzzles::SAVED_ON_THIS_COMPUTER.into()
         } else if let Some(error) = &self.error {
-            format!("Not saved: {error}")
+            text::puzzles::not_saved(error)
         } else {
-            "Saving…".into()
+            text::puzzles::SAVING.into()
         };
         let accuracy = state.accuracy();
         let highest = state.highest;
-        panel =
-            panel
-                .child(
-                    widgets::StatusBanner::new(
-                        if best { Tone::Win } else { Tone::Plain },
-                        if best { icon("trophy") } else { icon("flag") },
-                        over.into(),
-                    )
-                    .announce()
-                    .enter()
-                    .detail(detail.into()),
+        panel = panel
+            .child(
+                widgets::StatusBanner::new(
+                    if best { Tone::Win } else { Tone::Plain },
+                    if best { icon("trophy") } else { icon("flag") },
+                    over.into(),
                 )
-                .child(
-                    h_flex()
-                        .flex_wrap()
-                        .gap(space::M)
-                        .child(result_figure("Score", state.score.to_string(), palette))
-                        .child(result_figure("Moves", state.moves.to_string(), palette))
-                        .child(result_figure("Accuracy", format!("{accuracy}%"), palette))
-                        .when(combo_on, |row| {
-                            row.child(result_figure(
-                                "Best combo",
-                                state.max_combo.to_string(),
-                                palette,
-                            ))
-                        })
-                        .child(result_figure(
-                            "Hardest solved",
-                            if highest > 0. {
-                                highest.to_string()
-                            } else {
-                                "—".into()
-                            },
+                .announce()
+                .enter()
+                .detail(detail.into()),
+            )
+            .child(
+                h_flex()
+                    .flex_wrap()
+                    .gap(space::M)
+                    .child(result_figure(
+                        text::puzzles::SCORE.as_str(),
+                        state.score.to_string(),
+                        palette,
+                    ))
+                    .child(result_figure(
+                        text::puzzles::MOVES_2.as_str(),
+                        state.moves.to_string(),
+                        palette,
+                    ))
+                    .child(result_figure(
+                        text::puzzles::ACCURACY.as_str(),
+                        format!("{accuracy}%"),
+                        palette,
+                    ))
+                    .when(combo_on, |row| {
+                        row.child(result_figure(
+                            text::puzzles::BEST_COMBO.as_str(),
+                            state.max_combo.to_string(),
                             palette,
                         ))
-                        .child(result_figure(
-                            "Time",
-                            Self::clock_text(self.elapsed.as_millis() as f64),
-                            palette,
-                        )),
-                )
-                .child(
-                    h_flex()
-                        .gap(space::S)
-                        .child(
-                            Button::new("rush-again")
-                                .primary()
-                                .icon(icon("rotate-ccw"))
-                                .label("Play again")
-                                .on_click(cx.listener(|this, _, _, cx| this.start(cx))),
-                        )
-                        .child(Button::new("rush-back").outline().label("Back").on_click(
-                            cx.listener(|this, _, _, cx| this.act(RushAction::Back, cx)),
-                        )),
-                );
+                    })
+                    .child(result_figure(
+                        text::puzzles::HARDEST_SOLVED.as_str(),
+                        if highest > 0. {
+                            highest.to_string()
+                        } else {
+                            "—".into()
+                        },
+                        palette,
+                    ))
+                    .child(result_figure(
+                        text::puzzles::TIME.as_str(),
+                        Self::clock_text(self.elapsed.as_millis() as f64),
+                        palette,
+                    )),
+            )
+            .child(
+                h_flex()
+                    .gap(space::S)
+                    .child(
+                        Button::new("rush-again")
+                            .primary()
+                            .icon(icon("rotate-ccw"))
+                            .label(text::puzzles::PLAY_AGAIN)
+                            .on_click(cx.listener(|this, _, _, cx| this.start(cx))),
+                    )
+                    .child(
+                        Button::new("rush-back")
+                            .outline()
+                            .label(text::GO_BACK)
+                            .on_click(cx.listener(|this, _, _, cx| this.act(RushAction::Back, cx))),
+                    ),
+            );
         panel
     }
 
@@ -815,7 +833,7 @@ impl PuzzleRush {
             .flex_1()
             .min_w(px(320.))
             .gap(space::M)
-            .child(widgets::heading("Play a run", palette))
+            .child(widgets::heading(text::puzzles::PLAY_A_RUN, palette))
             .child(choices)
             .child(
                 div()
@@ -840,7 +858,7 @@ impl PuzzleRush {
                         .primary()
                         .large()
                         .icon(icon("play"))
-                        .label(format!("Start {title}"))
+                        .label(text::puzzles::start(&title))
                         .loading(self.stage == Stage::Loading)
                         .disabled(!db_ready || self.stage == Stage::Loading)
                         .on_click(cx.listener(|this, _, _, cx| this.start(cx))),
@@ -1004,7 +1022,7 @@ fn strikes_row(strikes: f64, mistakes: f64, palette: &Palette) -> Div {
                     .text_color(palette.text_muted)
             }
         }))
-        .child(widgets::caption("strikes", palette))
+        .child(widgets::caption(text::puzzles::STRIKES, palette))
 }
 
 /// One of the finished run's figures, its label over its value.

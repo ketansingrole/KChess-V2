@@ -7,6 +7,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::{TablebasePhase, TablebaseProgress, TablebaseStatus};
+use kchess_ui::text;
 
 use super::{Section, SettingsPage};
 use crate::core::AppCore;
@@ -53,10 +54,16 @@ impl SettingsPage {
             .tablebase_status(cx)
             .map(|status| status.total_bytes.saturating_sub(status.bytes));
         let this = cx.entity().downgrade();
-        crate::room::with_room(takes, "Download anyway", window, cx, move |_, cx| {
-            this.update(cx, |this, cx| this.download_tablebases(cx))
-                .ok();
-        });
+        crate::room::with_room(
+            takes,
+            text::settings::DOWNLOAD_ANYWAY.as_str(),
+            window,
+            cx,
+            move |_, cx| {
+                this.update(cx, |this, cx| this.download_tablebases(cx))
+                    .ok();
+            },
+        );
     }
 
     fn download_tablebases(&mut self, cx: &mut Context<Self>) {
@@ -106,9 +113,9 @@ impl SettingsPage {
         widgets::confirm_danger(
             window,
             cx,
-            "Delete the endgame tablebases?",
-            "Endgames then need a connection to look up.",
-            "Delete",
+            text::settings::DELETE_THE_ENDGAME_TABLEBASES,
+            text::settings::ENDGAMES_THEN_NEED_A_CONNECTION_TO,
+            text::settings::DELETE,
             move |_, cx| {
                 this.update(cx, |this, cx| this.delete_tablebases(cx)).ok();
             },
@@ -153,7 +160,7 @@ impl SettingsPage {
             DownloadRow::new(
                 "storage-tablebases",
                 icon("chess-king"),
-                "Endgame tablebases",
+                text::settings::ENDGAME_TABLEBASES,
                 detail,
             )
             .error(
@@ -164,7 +171,7 @@ impl SettingsPage {
             )
         };
         let Some(status) = self.tablebase_status(cx).cloned() else {
-            return row("Checking…".into());
+            return row(text::settings::CHECKING.into());
         };
         let busy = self.tablebase_progress.is_some() || status.busy;
         if busy {
@@ -175,10 +182,9 @@ impl SettingsPage {
                     (progress.received, progress.total)
                 });
             let share = (total > 0).then(|| (received as f64 / total as f64).min(1.) as f32);
-            return row(format!(
-                "Downloading… {} of {}",
+            return row(text::settings::downloading_of(
                 format_bytes(received as f64),
-                format_bytes(total as f64)
+                format_bytes(total as f64),
             ))
             .progress(share)
             .action(
@@ -186,17 +192,17 @@ impl SettingsPage {
                     .ghost()
                     .small()
                     .icon(icon("x"))
-                    .label("Cancel")
+                    .label(text::CANCEL)
                     .on_click(cx.listener(|this, _, _, cx| this.cancel_tablebases(cx))),
             );
         }
-        let pieces = format!("Up to {} pieces", status.pieces);
+        let pieces = text::settings::up_to_pieces(status.pieces);
         let delete = || {
             Button::new("storage-tablebases-delete")
                 .ghost()
                 .small()
                 .icon(icon("trash-2"))
-                .accessibility_label("Delete the endgame tablebases")
+                .accessibility_label(text::settings::DELETE_THE_ENDGAME_TABLEBASES_2)
                 .on_click(cx.listener(|this, _, window, cx| this.ask_delete_tablebases(window, cx)))
         };
         let download =
@@ -216,18 +222,18 @@ impl SettingsPage {
                 .action(delete());
         }
         if status.files > 0 {
-            return row(format!(
-                "{pieces} · {} of {}",
+            return row(text::settings::of_2(
+                &pieces,
                 format_bytes(status.bytes as f64),
-                format_bytes(status.total_bytes as f64)
+                format_bytes(status.total_bytes as f64),
             ))
-            .action(download("Resume"))
+            .action(download(text::settings::RESUME.as_str()))
             .action(delete());
         }
         row(format!(
             "{pieces} · {}",
             format_bytes(status.total_bytes as f64)
         ))
-        .action(download("Download"))
+        .action(download(text::settings::DOWNLOAD.as_str()))
     }
 }

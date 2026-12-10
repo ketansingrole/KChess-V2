@@ -2,6 +2,7 @@
 //! L and D, or by voice, for thirty seconds; the best score stays on this computer.
 
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 use std::time::Duration;
@@ -116,7 +117,7 @@ impl SquareColors {
             return;
         }
         let Some(color) = color else {
-            self.voice.feedback = Some("Say “light” or “dark”".into());
+            self.voice.feedback = Some(text::practice::SAY_LIGHT_OR_DARK.into());
             cx.notify();
             return;
         };
@@ -212,8 +213,18 @@ impl Render for SquareColors {
         let answers = if self.run.running() {
             h_flex()
                 .gap(space::S)
-                .child(answer(("answer-light", "Light", "L"), true, &palette, cx))
-                .child(answer(("answer-dark", "Dark", "D"), false, &palette, cx))
+                .child(answer(
+                    ("answer-light", text::practice::LIGHT.as_str(), "L"),
+                    true,
+                    &palette,
+                    cx,
+                ))
+                .child(answer(
+                    ("answer-dark", text::practice::DARK.as_str(), "D"),
+                    false,
+                    &palette,
+                    cx,
+                ))
         } else {
             h_flex().child(
                 Button::new("square-colors-start")
@@ -222,9 +233,9 @@ impl Render for SquareColors {
                     .flex_1()
                     .icon(icon("play"))
                     .label(if self.run.stage == Stage::Over {
-                        "Play again"
+                        text::practice::PLAY_AGAIN
                     } else {
-                        "Start"
+                        text::practice::START
                     })
                     .loading(self.starting)
                     .on_click(cx.listener(|this, _, _, cx| this.start(cx))),
@@ -236,7 +247,7 @@ impl Render for SquareColors {
             .w_full()
             .max_w(PANEL_MAX)
             .child(widgets::caption(
-                "Name each square's colour · 30 seconds",
+                text::practice::NAME_EACH_SQUARES_COLOUR_30_SECONDS,
                 &palette,
             ))
             .child(
@@ -261,7 +272,7 @@ impl Render for SquareColors {
                 |this: &mut Self| &mut this.voice,
                 BarSpec {
                     id: "square-colors-voice",
-                    hint: "Say “light” or “dark”",
+                    hint: text::practice::SAY_LIGHT_OR_DARK.as_str(),
                     active: self.run.running(),
                     grammar: grammar(),
                 },
@@ -308,36 +319,37 @@ impl SquareColors {
                     .line_height(relative(1.))
                     .child(self.square.clone())
                     .into_any_element(),
-                muted(format!("{} correct", self.tally.score))
+                muted(text::practice::correct(self.tally.score))
                     .id("square-score")
                     .test_support()
-                    .aria_label(format!("{} correct", self.tally.score))
+                    .aria_label(text::practice::correct(self.tally.score))
                     .into_any_element(),
             ],
             Stage::Over => vec![
                 div()
                     .text_hero()
-                    .child(format!("{} correct", self.tally.score))
+                    .child(text::practice::correct(self.tally.score))
                     .into_any_element(),
-                muted(format!("{}% accuracy", self.tally.accuracy())).into_any_element(),
+                muted(text::practice::accuracy(self.tally.accuracy())).into_any_element(),
                 if self.run.is_best {
                     div()
                         .text_color(palette.success)
-                        .child("New personal best")
+                        .child(text::practice::NEW_PERSONAL_BEST)
                         .into_any_element()
                 } else {
-                    muted(format!(
-                        "Best so far: {}",
-                        best.unwrap_or(f64::from(self.tally.score))
+                    muted(text::practice::best_so_far(
+                        &best.unwrap_or(f64::from(self.tally.score)),
                     ))
                     .into_any_element()
                 },
             ],
             Stage::Idle => vec![
-                div().text_hero().child("Ready?").into_any_element(),
-                muted(format!(
-                    "Best: {}",
-                    best.map_or_else(|| "—".to_string(), |best| best.to_string())
+                div()
+                    .text_hero()
+                    .child(text::practice::READY)
+                    .into_any_element(),
+                muted(text::practice::best_3(
+                    best.map_or_else(|| "—".to_string(), |best| best.to_string()),
                 ))
                 .into_any_element(),
             ],

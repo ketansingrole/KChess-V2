@@ -17,6 +17,7 @@
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 // The app's services, the design system, the board and the shell, under the names this page's
@@ -85,50 +86,50 @@ pub const KEYS: &[PageKey<AnalysisKey>] = &[
     PageKey {
         action: AnalysisKey::Engine,
         keys: &["l"],
-        shown: "L",
-        does: "Engine on or off",
+        shown: text::Message::verbatim("L"),
+        does: text::analysis::ENGINE_ON_OR_OFF,
     },
     PageKey {
         action: AnalysisKey::Threat,
         keys: &["x"],
-        shown: "X",
-        does: "Show threat",
+        shown: text::Message::verbatim("X"),
+        does: text::analysis::SHOW_THREAT,
     },
     PageKey {
         action: AnalysisKey::Best,
         keys: &["space"],
-        shown: "Space",
-        does: "Play the best move",
+        shown: text::analysis::SPACE,
+        does: text::analysis::PLAY_THE_BEST_MOVE,
     },
     PageKey {
         action: AnalysisKey::Comment,
         keys: &["c"],
-        shown: "C",
-        does: "Comment",
+        shown: text::Message::verbatim("C"),
+        does: text::analysis::COMMENT,
     },
     PageKey {
         action: AnalysisKey::Explorer,
         keys: &["e"],
-        shown: "E",
-        does: "Explorer",
+        shown: text::Message::verbatim("E"),
+        does: text::analysis::EXPLORER,
     },
     PageKey {
         action: AnalysisKey::Delete,
         keys: &["delete", "backspace"],
-        shown: "Delete",
-        does: "Delete from the move shown",
+        shown: text::analysis::DELETE,
+        does: text::analysis::DELETE_FROM_THE_MOVE_SHOWN,
     },
     PageKey {
         action: AnalysisKey::NextError,
         keys: &["n"],
-        shown: "N",
-        does: "Next inaccuracy, mistake or blunder in the review (⇧N: previous)",
+        shown: text::Message::verbatim("N"),
+        does: text::analysis::NEXT_INACCURACY_MISTAKE_OR_BLUNDER_IN,
     },
     PageKey {
         action: AnalysisKey::Glyph,
         keys: &["1", "2", "3", "4", "5", "6"],
-        shown: "1 … 6",
-        does: "Mark the move shown ! ? !! ?? !? ?! (again: unmark)",
+        shown: text::Message::verbatim("1 … 6"),
+        does: text::analysis::MARK_THE_MOVE_SHOWN_AGAIN_UNMARK,
     },
 ];
 
@@ -185,8 +186,8 @@ use kchess_ui_explorer::PositionExplorer;
 use position::{game_over, now_square, position_of};
 
 /// Why the board left its study: another window changed the chapter it was saving to.
-const STALE_COPY: &str = "This study was changed in another KChess window. Your board is kept as an unsaved copy; save it under a new name or reopen the study.";
-const CONFLICT: &str = "Recovered session differs from the saved study. It is kept as an unsaved copy; save it under a new name or reopen the saved study.";
+const STALE_COPY: kchess_ui::text::Message = text::analysis::THIS_STUDY_WAS_CHANGED_IN_ANOTHER;
+const CONFLICT: kchess_ui::text::Message = text::analysis::RECOVERED_SESSION_DIFFERS_FROM_THE_SAVED;
 
 /// A study write's answer, which the quit and the page's own handling both wait on.
 type StudySave = futures::future::Shared<
@@ -236,13 +237,7 @@ type LinesChoice = SelectState<Vec<SharedString>>;
 fn lines_select(lines: usize, window: &mut Window, cx: &mut Context<LinesChoice>) -> LinesChoice {
     SelectState::new(
         (1..=5)
-            .map(|count| {
-                SharedString::from(crate::widgets::format_counted(
-                    f64::from(count),
-                    "line",
-                    "lines",
-                ))
-            })
+            .map(|count| SharedString::from(text::lines_count(text::Count::of(f64::from(count)))))
             .collect(),
         Some(IndexPath::new(lines - 1)),
         window,
@@ -443,7 +438,7 @@ impl AnalysisPage {
         let notes_field = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(2)
-                .placeholder("What's the idea here?")
+                .placeholder(text::analysis::WHATS_THE_IDEA_HERE)
         });
         let explorer =
             cx.new(|cx| PositionExplorer::new(kchess_ui_explorer::Layout::List, window, cx));
