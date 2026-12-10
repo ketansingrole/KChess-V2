@@ -15,6 +15,7 @@ use super::sql::{Sql as _, transaction};
 use crate::host::{Host, Level};
 use kchess_contracts::check::{Username, check};
 use kchess_contracts::error::{CoreError, Result};
+use kchess_contracts::types::EngineLevel;
 use kchess_contracts::types::{
     Account, AppData, GameLibraryOverview, GamePage, GamePageQuery, GameRecord, LichessGame,
     RatingSeries, Settings, StoredReview,
@@ -159,8 +160,12 @@ fn stored_setting(key: &str, default: &Value, value: &Value) -> Option<Value> {
                 Value::String(text) => text.split(',').map(str::to_owned).collect(),
                 other => serde_json::from_value(other.clone()).ok()?,
             };
+            let known: Vec<EngineLevel> = levels
+                .iter()
+                .filter_map(|level| EngineLevel::from_key(level))
+                .collect();
             Some(json!(kchess_domain::training::engine_levels::normalize(
-                &levels
+                &known
             )))
         }
         ("soundVolume", _) => {

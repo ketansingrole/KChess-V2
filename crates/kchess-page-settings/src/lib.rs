@@ -62,7 +62,6 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, Icon, IndexPath, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_contracts::Level;
 use kchess_contracts::types::{
     AppTheme, Appearance, CloseAction, CoordinateMode, EngineLevel, EngineStatus, PieceAnimation,
     ProfileArea, PromotionMode, Settings,
@@ -271,11 +270,6 @@ struct Rung {
     elo: Option<f64>,
 }
 
-/// A ladder level's id as Settings stores it.
-fn level_id(id: &str) -> Result<EngineLevel, String> {
-    EngineLevel::from_key(id).ok_or_else(|| format!("engine level {id}: not one KChess has"))
-}
-
 pub struct SettingsPage {
     section: Section,
     area: Measured,
@@ -366,18 +360,12 @@ fn volume_slider(volume: f64) -> SliderState {
 fn level_ladder() -> Vec<Rung> {
     engine_levels::ladder()
         .iter()
-        .map(|rung| {
-            Ok(Rung {
-                id: level_id(&rung.id)?,
-                label: rung.label.clone(),
-                elo: rung.elo,
-            })
+        .map(|rung| Rung {
+            id: rung.id,
+            label: rung.label.clone(),
+            elo: rung.elo,
         })
-        .collect::<Result<_, String>>()
-        .unwrap_or_else(|cause| {
-            crate::log::write(Level::Warn, "settings", &cause);
-            Vec::new()
-        })
+        .collect()
 }
 
 impl SettingsPage {

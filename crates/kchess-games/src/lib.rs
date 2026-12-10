@@ -15,6 +15,7 @@ pub mod broadcast;
 pub mod history;
 pub mod puzzle;
 
+use kchess_domain::color::ColorChoice;
 use shakmaty::Color;
 
 pub fn random_unit() -> Result<f64, String> {
@@ -27,12 +28,25 @@ pub fn random_chess960() -> Result<i64, String> {
     Ok(((random_unit()? * 960.) as i64).min(959))
 }
 
-pub fn draw_color(choice: &str) -> Result<Color, String> {
+pub fn draw_color(choice: ColorChoice) -> Result<Color, String> {
     Ok(match choice {
-        "random" if random_unit()? < 0.5 => Color::White,
-        "random" | "black" => Color::Black,
-        _ => Color::White,
+        ColorChoice::White => Color::White,
+        ColorChoice::Black => Color::Black,
+        ColorChoice::Random if random_unit()? < 0.5 => Color::White,
+        ColorChoice::Random => Color::Black,
     })
 }
 
 pub use kchess_host::now_ms;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_side_asked_for_is_played_and_random_draws_either() {
+        assert_eq!(draw_color(ColorChoice::White), Ok(Color::White));
+        assert_eq!(draw_color(ColorChoice::Black), Ok(Color::Black));
+        assert!(draw_color(ColorChoice::Random).is_ok());
+    }
+}

@@ -26,8 +26,8 @@ impl ComputerPage {
                 if let Some(row) = state.read(cx).selected_index(cx).map(|index| index.row)
                     && let Some(id) = this.levels.get(row)
                 {
-                    let id = id.clone();
-                    this.game.set_level(&id);
+                    let id = *id;
+                    this.game.set_level(id);
                     this.changed(cx);
                 }
             },
@@ -59,7 +59,7 @@ impl ComputerPage {
         let board = cx
             .new(|_| ChessBoard::new(view::board_state(game.setup(), &[], 0, game.color(), None)));
         let (levels, labels) = level_choices(cx);
-        let selected = levels.iter().position(|id| id == game.level());
+        let selected = levels.iter().position(|id| *id == game.level());
         let level = cx.new(|cx| SelectState::new(labels, selected.map(IndexPath::new), window, cx));
         let (moves, typed) = MoveBox::new(Self::typed_move, window, cx);
         let voice = kchess_ui_board::voice::handle(cx);
@@ -210,7 +210,7 @@ impl ComputerPage {
 }
 
 /// The levels the player keeps in Settings → Gameplay, with their labels.
-pub(crate) fn level_choices(cx: &App) -> (Vec<String>, Vec<SharedString>) {
+pub(crate) fn level_choices(cx: &App) -> (Vec<EngineLevel>, Vec<SharedString>) {
     let ids = cx
         .global::<SettingsHandle>()
         .0
@@ -219,21 +219,9 @@ pub(crate) fn level_choices(cx: &App) -> (Vec<String>, Vec<SharedString>) {
         .core
         .engine_levels
         .clone();
-    let ids: Vec<String> = ids
-        .into_iter()
-        .map(|level| {
-            serde_json::to_value(level)
-                .ok()
-                .and_then(|v| v.as_str().map(str::to_string))
-                .unwrap_or_default()
-        })
-        .collect();
     let labels = ids
         .iter()
-        .map(|id| match crate::game::engine_level_label(id) {
-            label if label.is_empty() => id.clone().into(),
-            label => SharedString::from(label),
-        })
+        .map(|id| SharedString::from(engine_levels::label(*id)))
         .collect();
     (ids, labels)
 }

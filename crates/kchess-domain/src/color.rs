@@ -3,6 +3,15 @@
 
 pub use shakmaty::Color;
 
+crate::union!(
+    /// The side a player asks for: one, or either drawn at random.
+    ColorChoice {
+        White = "white",
+        Black = "black",
+        Random = "random",
+    }
+);
+
 pub const fn name(color: Color) -> &'static str {
     match color {
         Color::White => "white",

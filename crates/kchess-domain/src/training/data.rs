@@ -7,6 +7,7 @@ use std::sync::OnceLock;
 use super::endgames::EndgameDrill;
 use super::engine_levels::EngineLevelInfo;
 use super::rush::{RushChoice, RushConfig};
+use crate::misc::constants::EngineLevel;
 
 const TRAINING_JSON: &str = include_str!("../../data/training.json");
 
@@ -17,7 +18,7 @@ pub struct Data {
     pub rush_choices: Vec<RushChoice>,
     pub endgame_drills: Vec<EndgameDrill>,
     pub engine_ladder: Vec<EngineLevelInfo>,
-    pub default_engine_levels: Vec<String>,
+    pub default_engine_levels: Vec<EngineLevel>,
 }
 
 /// The constants; an error only if the embedded file is malformed.

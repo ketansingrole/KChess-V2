@@ -75,12 +75,7 @@ impl EngineApi for Core {
     ) -> Result<String> {
         let configured = self.configured_engine(Assist::Engine);
         self.search
-            .best_move_with_settings(
-                moves,
-                level.as_str(),
-                options.unwrap_or_default(),
-                configured,
-            )
+            .best_move_with_settings(moves, level, options.unwrap_or_default(), configured)
             .await
     }
 
