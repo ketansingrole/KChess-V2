@@ -1,4 +1,4 @@
-# 0103. Lichess profiles are kept in memory for five minutes and served from the persisted copy when Lichess cannot be reached
+# 0104. Lichess profiles are kept in memory for five minutes and served from the persisted copy when Lichess cannot be reached
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

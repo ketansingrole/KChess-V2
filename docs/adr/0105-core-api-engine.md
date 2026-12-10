@@ -1,4 +1,4 @@
-# 0104. The engine's methods: one search per window, superseded and stopped by request, and reviews reported as they are stored
+# 0105. The engine's methods: one search per window, superseded and stopped by request, and reviews reported as they are stored
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

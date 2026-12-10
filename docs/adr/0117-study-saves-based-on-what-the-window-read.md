@@ -1,4 +1,4 @@
-# 0116. A chapter save is refused once the chapter holds moves the window did not read
+# 0117. A chapter save is refused once the chapter holds moves the window did not read
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

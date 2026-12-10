@@ -24,7 +24,7 @@ pub struct OnlyPage {
 impl OnlyPage {
     pub fn of<V: PageView>(view: Entity<V>) -> OnlyPage {
         OnlyPage {
-            page: V::INFO.page,
+            page: V::PAGE,
             view: view.into(),
             follow: crate::page::follow_on::<V>,
             opened: RefCell::default(),

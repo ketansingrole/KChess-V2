@@ -1,4 +1,4 @@
-# 0099. A Lichess logout or account removal ends the work started before it, through login and account epochs
+# 0100. A Lichess logout or account removal ends the work started before it, through login and account epochs
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

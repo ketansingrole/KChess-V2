@@ -1,4 +1,4 @@
-# 0107. The local library answers what a change left, so a frontend never reads it again, and refuses a save over a change made elsewhere
+# 0108. The local library answers what a change left, so a frontend never reads it again, and refuses a save over a change made elsewhere
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

@@ -1,4 +1,4 @@
-# 0113. A study's chapters are rows of their own, and no two chapters of a study share an id
+# 0114. A study's chapters are rows of their own, and no two chapters of a study share an id
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

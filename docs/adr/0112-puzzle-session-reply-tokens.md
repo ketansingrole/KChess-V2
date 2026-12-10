@@ -1,4 +1,4 @@
-# 0111. The puzzle session decides in the domain, and a host reply counts only while its token is current
+# 0112. The puzzle session decides in the domain, and a host reply counts only while its token is current
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

@@ -1,4 +1,4 @@
-# 0102. A Lichess path segment that is `.` or `..` is sent as the literal text `%2E`
+# 0103. A Lichess path segment that is `.` or `..` is sent as the literal text `%2E`
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

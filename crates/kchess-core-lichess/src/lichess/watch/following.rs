@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use kchess_contracts::CoreEvent;
@@ -69,10 +69,6 @@ pub(crate) fn look(
 pub struct FollowingWatch {
     wake: Arc<Notify>,
     started: AtomicBool,
-    /// Tests only: the looks asked for (`look_now`), and the last one begun after an ask and
-    /// finished.
-    asked: Arc<AtomicU64>,
-    served: Arc<AtomicU64>,
 }
 
 /// What the watch reads and tells.
@@ -89,27 +85,8 @@ impl FollowingWatch {
         if self.started.swap(true, Ordering::SeqCst) {
             return;
         }
-        let (wake, asked, served) = (
-            Arc::clone(&self.wake),
-            Arc::clone(&self.asked),
-            Arc::clone(&self.served),
-        );
-        tracker.spawn(async move { run(watching, wake, asked, served).await });
-    }
-
-    /// Tests only: look now. Answers the look's number, which `served` reaches once a look begun
-    /// after this ask has finished.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn look_now(&self) -> u64 {
-        let ticket = self.asked.fetch_add(1, Ordering::SeqCst) + 1;
-        self.wake.notify_one();
-        ticket
-    }
-
-    /// Tests only: the last look asked for that has finished.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn served(&self) -> u64 {
-        self.served.load(Ordering::SeqCst)
+        let wake = Arc::clone(&self.wake);
+        tracker.spawn(async move { run(watching, wake).await });
     }
 }
 
@@ -131,7 +108,7 @@ async fn players(database: &Arc<Database>) -> kchess_contracts::error::Result<Ve
         .await
 }
 
-async fn run(watching: Watching, wake: Arc<Notify>, asked: Arc<AtomicU64>, served: Arc<AtomicU64>) {
+async fn run(watching: Watching, wake: Arc<Notify>) {
     let Watching {
         database,
         online,
@@ -141,7 +118,6 @@ async fn run(watching: Watching, wake: Arc<Notify>, asked: Arc<AtomicU64>, serve
     let mut seen = Seen::new();
     let mut failures = 0u32;
     loop {
-        let serving = asked.load(Ordering::SeqCst);
         let players = players(&database).await.unwrap_or_else(|cause| {
             host.log(
                 Level::Warn,
@@ -181,7 +157,6 @@ async fn run(watching: Watching, wake: Arc<Notify>, asked: Arc<AtomicU64>, serve
                 }
             }
         }
-        served.store(serving, Ordering::SeqCst);
         tokio::select! {
             () = lifetime.cancelled() => return,
             () = wake.notified() => {}

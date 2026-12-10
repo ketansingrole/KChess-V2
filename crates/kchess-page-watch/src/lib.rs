@@ -44,9 +44,7 @@ use crate::widgets::Pressable as _;
 use crate::widgets::{KeyboardFocus as _, Look};
 use kchess_ui::icon;
 use kchess_ui_data::event_rows::channel_icon;
-use kchess_ui_nav::page::{
-    ActionInfo, NavGroup, Page, PageAction, PageCommand, PageInfo, PageTab, PageView, TabInfo,
-};
+use kchess_ui_nav::page::{ActionInfo, Page, PageAction, PageCommand, PageTab, PageView, TabInfo};
 use kchess_ui_nav::play_layout::{PAGE_BOTTOM, PAGE_TOP, PlayLayout, side_padding};
 
 mod broadcast_engine;
@@ -273,14 +271,7 @@ impl Steps for WatchPage {
 }
 
 impl PageView for WatchPage {
-    const INFO: PageInfo = PageInfo {
-        page: Page::Watch,
-        label: "Watch",
-        short: "Watch",
-        icon: "tv",
-        group: Some(NavGroup::Lichess),
-        keywords: "tv broadcast",
-    };
+    const PAGE: Page = Page::Watch;
 
     type Action = Action;
 

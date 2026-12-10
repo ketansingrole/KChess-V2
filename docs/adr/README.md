@@ -93,23 +93,24 @@ the old one's status `Superseded by NNNN`.
 | [0083](0083-launch-window-before-the-core.md) | The window opens before the core, files are written off the main thread, and long lists draw only what shows |
 | [0084](0084-system-locale-formats-through-icu4x.md) | Dates, times, numbers and plural forms follow the system's region, through ICU4X |
 | [0085](0085-colour-roles-elevation-and-text-roles.md) | Colours are roles, shadows are two elevation levels, and a heading takes its weight from its role, held by lints |
-| [0099](0099-lichess-account-epochs.md) | A Lichess logout or account removal ends the work started before it, through login and account epochs |
-| [0100](0100-lichess-export-game.md) | A single Lichess game is exported anonymously through the ids export, and kept once finished |
-| [0101](0101-lichess-login-fallbacks.md) | A Lichess request uses a stored login when it helps, falls back to anonymous when refused, and never makes signing out wait |
-| [0102](0102-lichess-path-segment-dot-segments.md) | A Lichess path segment that is `.` or `..` is sent as the literal text `%2E` |
-| [0103](0103-lichess-profile-cache.md) | Lichess profiles are kept in memory for five minutes and served from the persisted copy when Lichess cannot be reached |
-| [0104](0104-core-api-engine.md) | The engine's methods: one search per window, superseded and stopped by request, and reviews reported as they are stored |
-| [0105](0105-core-api-game-databases.md) | Game database writes leave every database as it was when they fail or are cancelled, and Your games is never written by hand |
-| [0106](0106-core-api-lichess-and-chesscom.md) | Reads from Lichess and Chess.com answer as those sites order and bound them, and each write says whose login it needs |
-| [0107](0107-core-api-local-library.md) | The local library answers what a change left, so a frontend never reads it again, and refuses a save over a change made elsewhere |
-| [0108](0108-core-api-method-contract.md) | A core method's meaning beyond its signature is recorded by area, under shared conventions |
-| [0109](0109-core-api-online-and-spectate.md) | Online play's writes never repeat, and watching answers a session that stops only itself |
-| [0110](0110-puzzle-results-follow-lichess.md) | Puzzle results are sent to Lichess as Lichess itself scores them |
-| [0111](0111-puzzle-session-reply-tokens.md) | The puzzle session decides in the domain, and a host reply counts only while its token is current |
-| [0112](0112-split-pgn-lichess-games.md) | A multi-game PGN is split where a blank line comes before a tag, outside comments and strings |
-| [0113](0113-study-chapters-rows-with-distinct-ids.md) | A study's chapters are rows of their own, and no two chapters of a study share an id |
-| [0114](0114-study-cloud-download-compares-names-and-structure.md) | Download latest replaces a cloud study only when its moves, names and chapter order are unchanged since |
-| [0115](0115-study-command-reads-target-writes-changes.md) | A study command reads only its target and writes only what changed |
-| [0116](0116-study-saves-based-on-what-the-window-read.md) | A chapter save is refused once the chapter holds moves the window did not read |
-| [0117](0117-core-bridge-test-delays.md) | In tests, the app's core bridge delays answers and events in order, and closing it ends and waits for that work |
-| [0118](0118-newest-read-and-cancelled-lookups.md) | Only a surface's newest profile read is shown, and a lookup a newer one replaces is cancelled in the core |
+| [0086](0086-page-names-fixed-registry-per-app.md) | Page names are fixed in the shell; what pages do is registered on each App |
+| [0100](0100-lichess-account-epochs.md) | A Lichess logout or account removal ends the work started before it, through login and account epochs |
+| [0101](0101-lichess-export-game.md) | A single Lichess game is exported anonymously through the ids export, and kept once finished |
+| [0102](0102-lichess-login-fallbacks.md) | A Lichess request uses a stored login when it helps, falls back to anonymous when refused, and never makes signing out wait |
+| [0103](0103-lichess-path-segment-dot-segments.md) | A Lichess path segment that is `.` or `..` is sent as the literal text `%2E` |
+| [0104](0104-lichess-profile-cache.md) | Lichess profiles are kept in memory for five minutes and served from the persisted copy when Lichess cannot be reached |
+| [0105](0105-core-api-engine.md) | The engine's methods: one search per window, superseded and stopped by request, and reviews reported as they are stored |
+| [0106](0106-core-api-game-databases.md) | Game database writes leave every database as it was when they fail or are cancelled, and Your games is never written by hand |
+| [0107](0107-core-api-lichess-and-chesscom.md) | Reads from Lichess and Chess.com answer as those sites order and bound them, and each write says whose login it needs |
+| [0108](0108-core-api-local-library.md) | The local library answers what a change left, so a frontend never reads it again, and refuses a save over a change made elsewhere |
+| [0109](0109-core-api-method-contract.md) | A core method's meaning beyond its signature is recorded by area, under shared conventions |
+| [0110](0110-core-api-online-and-spectate.md) | Online play's writes never repeat, and watching answers a session that stops only itself |
+| [0111](0111-puzzle-results-follow-lichess.md) | Puzzle results are sent to Lichess as Lichess itself scores them |
+| [0112](0112-puzzle-session-reply-tokens.md) | The puzzle session decides in the domain, and a host reply counts only while its token is current |
+| [0113](0113-split-pgn-lichess-games.md) | A multi-game PGN is split where a blank line comes before a tag, outside comments and strings |
+| [0114](0114-study-chapters-rows-with-distinct-ids.md) | A study's chapters are rows of their own, and no two chapters of a study share an id |
+| [0115](0115-study-cloud-download-compares-names-and-structure.md) | Download latest replaces a cloud study only when its moves, names and chapter order are unchanged since |
+| [0116](0116-study-command-reads-target-writes-changes.md) | A study command reads only its target and writes only what changed |
+| [0117](0117-study-saves-based-on-what-the-window-read.md) | A chapter save is refused once the chapter holds moves the window did not read |
+| [0118](0118-core-bridge-test-delays.md) | In tests, the app's core bridge delays answers and events in order, and closing it ends and waits for that work |
+| [0119](0119-newest-read-and-cancelled-lookups.md) | Only a surface's newest profile read is shown, and a lookup a newer one replaces is cancelled in the core |

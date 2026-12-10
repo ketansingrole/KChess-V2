@@ -1,4 +1,4 @@
-# 0117. In tests, the app's core bridge delays answers and events in order, and closing it ends and waits for that work
+# 0118. In tests, the app's core bridge delays answers and events in order, and closing it ends and waits for that work
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

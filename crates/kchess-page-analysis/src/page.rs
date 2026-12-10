@@ -5,7 +5,7 @@ use gpui_kit::*;
 
 use super::AnalysisPage;
 use crate::study_bar::StudyAction;
-use kchess_ui_nav::page::{ActionInfo, ActionRole, NavGroup, Page, PageAction, PageInfo, PageView};
+use kchess_ui_nav::page::{ActionInfo, ActionRole, Page, PageAction, PageView};
 
 /// The board's own actions, as its menu and keys offer them, and the study bar's.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -114,14 +114,7 @@ fn study_info(action: StudyAction, cloud: bool) -> ActionInfo {
 }
 
 impl PageView for AnalysisPage {
-    const INFO: PageInfo = PageInfo {
-        page: Page::Analysis,
-        label: "Analysis board",
-        short: "Analysis board",
-        icon: "microscope",
-        group: Some(NavGroup::Review),
-        keywords: "engine evaluate position fen pgn",
-    };
+    const PAGE: Page = Page::Analysis;
 
     type Action = Action;
 
