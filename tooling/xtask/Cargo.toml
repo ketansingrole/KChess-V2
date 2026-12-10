@@ -18,6 +18,9 @@ kchess-standin.workspace = true
 kchess-testkit.workspace = true
 # The libvosk file the speech helper loads (`voice`).
 kchess-voice.workspace = true
+# The core's third-party addresses and the Stockfish it ships, checked against upstream
+# (`source-check`, `pins --check`).
+kchess-upstream.workspace = true
 serde_json = { workspace = true }
 # The app's sources as syntax, for the GPUI lints (`gpui_lints.rs`), with each span's line; the
 # versions and features the workspace already builds.

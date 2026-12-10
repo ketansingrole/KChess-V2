@@ -4837,6 +4837,7 @@ dependencies = [
  "kchess-domain",
  "kchess-hack",
  "kchess-host",
+ "kchess-upstream",
  "keyring",
  "reqwest",
  "rustix",
@@ -4888,6 +4889,7 @@ dependencies = [
  "kchess-domain",
  "kchess-hack",
  "kchess-host",
+ "kchess-upstream",
  "reqwest",
  "rustix",
  "serde",
@@ -5844,6 +5846,13 @@ dependencies = [
  "sha2 0.11.3",
  "tar",
  "tokio",
+]
+
+[[package]]
+name = "kchess-upstream"
+version = "2026.11.11"
+dependencies = [
+ "kchess-hack",
 ]
 
 [[package]]
@@ -11410,6 +11419,7 @@ dependencies = [
  "kchess-hack",
  "kchess-standin",
  "kchess-testkit",
+ "kchess-upstream",
  "kchess-voice",
  "lzma-rust2",
  "proc-macro2",

@@ -37,7 +37,7 @@ pub mod retry;
 pub mod secrets;
 #[cfg(test)]
 mod source_scan;
-pub mod sources;
+pub use kchess_upstream::sources;
 pub mod tasks;
 // The core's crates' own tests use it (`crate::test_host` in their unit tests, and their
 // integration tests), each turning on `test-support` in its `[dev-dependencies]`: shipped builds
