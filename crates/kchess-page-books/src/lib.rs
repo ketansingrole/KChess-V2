@@ -344,14 +344,7 @@ impl Render for BooksPage {
 }
 
 impl PageView for BooksPage {
-    const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
-        page: kchess_ui_nav::page::Page::Books,
-        label: "Books",
-        short: "Books",
-        icon: "book-open",
-        group: Some(kchess_ui_nav::page::NavGroup::Train),
-        keywords: "pdf book diagram read study exercises",
-    };
+    const PAGE: kchess_ui_nav::page::Page = kchess_ui_nav::page::Page::Books;
 
     type Action = std::convert::Infallible;
 
