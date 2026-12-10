@@ -42,7 +42,6 @@ apps/gpui/src/e2e/position_engine.rs 1
 apps/gpui/src/e2e/practice.rs 12
 apps/gpui/src/e2e/puzzles.rs 5
 apps/gpui/src/e2e/review.rs 4
-apps/gpui/src/e2e/screens.rs 154
 apps/gpui/src/e2e/settings.rs 14
 apps/gpui/src/e2e/shell.rs 4
 apps/gpui/src/e2e/social.rs 8
@@ -211,7 +210,6 @@ crates/kchess-core-gamedb/src/gamedb/edit.rs 27
 crates/kchess-core-gamedb/src/gamedb/editing.rs 20
 crates/kchess-core-gamedb/src/gamedb/endgames.rs 9
 crates/kchess-core-gamedb/src/gamedb/event.rs 11
-crates/kchess-core-gamedb/src/gamedb/explore.rs 124
 crates/kchess-core-gamedb/src/gamedb/import.rs 108
 crates/kchess-core-gamedb/src/gamedb/insights.rs 61
 crates/kchess-core-gamedb/src/gamedb/lichess.rs 42
@@ -313,7 +311,6 @@ crates/kchess-core-store/src/store/decode.rs 5
 crates/kchess-core-store/src/store/documents.rs 15
 crates/kchess-core-store/src/store/engine_provider.rs 4
 crates/kchess-core-store/src/store/games.rs 76
-crates/kchess-core-store/src/store/import.rs 119
 crates/kchess-core-store/src/store/insights.rs 112
 crates/kchess-core-store/src/store/json_codec.rs 8
 crates/kchess-core-store/src/store/library.rs 99
@@ -458,7 +455,6 @@ crates/kchess-domain/src/gamedb/patterns.rs 46
 crates/kchess-domain/src/gamedb/standings.rs 28
 crates/kchess-domain/src/games.rs 37
 crates/kchess-domain/src/games/archive.rs 28
-crates/kchess-domain/src/games/computer.rs 122
 crates/kchess-domain/src/games/human.rs 44
 crates/kchess-domain/src/games/local.rs 36
 crates/kchess-domain/src/games/otb_clock.rs 23
@@ -643,7 +639,6 @@ crates/kchess-page-online/src/lib.rs 70
 crates/kchess-page-online/src/lists.rs 14
 crates/kchess-page-online/src/state/assistance.rs 18
 crates/kchess-page-online/src/state/challenges.rs 20
-crates/kchess-page-online/src/state/mod.rs 128
 crates/kchess-page-online/src/state/tests.rs 26
 crates/kchess-page-online/src/tests.rs 24
 crates/kchess-page-players/src/cards.rs 33

@@ -86,8 +86,8 @@ the old one's status `Superseded by NNNN`.
 | [0073](0073-kchess-voice-library-outlives-functions.md) | libvosk stays loaded for as long as the functions taken from it |
 | [0074](0074-kchess-voice-pipe-protocol.md) | The voice helper answers framed requests on stdin with one JSON line each on stdout |
 | [0075](0075-kchess-ui-spacing-scale.md) | Space takes a step of one spacing scale |
-| [0080](0080-platform-menus-dialogs-and-keys.md) | One set of menus, dialogs and key names, each in the platform's own form |
 | [0076](0076-a11y-spoken-text-contrast-floors.md) | Page text is spoken, notices go through one live region, and every theme meets contrast floors |
+| [0080](0080-platform-menus-dialogs-and-keys.md) | One set of menus, dialogs and key names, each in the platform's own form |
 | [0081](0081-window-minimum-follows-interface-size.md) | The smallest window follows the interface size, and one size class lays out every page |
 | [0082](0082-privacy-permissions-policy-and-deleting-data.md) | Lichess permissions are asked when a feature needs them, the privacy policy is made from the core's sources, and Delete all data removes the profile and its keychain key |
 | [0083](0083-launch-window-before-the-core.md) | The window opens before the core, files are written off the main thread, and long lists draw only what shows |
@@ -127,3 +127,20 @@ the old one's status `Superseded by NNNN`.
 | [0117](0117-study-saves-based-on-what-the-window-read.md) | A chapter save is refused once the chapter holds moves the window did not read |
 | [0118](0118-core-bridge-test-delays.md) | In tests, the app's core bridge delays answers and events in order, and closing it ends and waits for that work |
 | [0119](0119-newest-read-and-cancelled-lookups.md) | Only a surface's newest profile read is shown, and a lookup a newer one replaces is cancelled in the core |
+| [0120](0120-time-out-is-final.md) | A time-out in a computer game is final and cannot be taken back |
+| [0121](0121-gamedb-position-lookup-at-any-depth.md) | A database position lookup sums the opening tree and the position index, and replays games when filtered |
+| [0122](0122-gamedb-position-search-cache.md) | The games a position search found are kept for its pages, keyed by the search and the last finished import |
+| [0123](0123-gamedb-replay-reading.md) | A lookup's replay reads a few games by their index and many in file order, on every core, a batch at a time |
+| [0124](0124-earlier-database-import-deferred.md) | An earlier database that cannot be read defers its import to later starts, which add only what the profile lacks |
+| [0125](0125-earlier-database-logins-sealed-then-removed.md) | The earlier database's plaintext logins wait to be sealed, at most three starts, then are removed with secure_delete |
+| [0126](0126-earlier-release-import.md) | An earlier release's data is imported once into an empty profile, read as that release read it |
+| [0127](0127-online-challenges-kept-until-listed.md) | A challenge opened by its link or just received stays listed until Lichess lists or answers it |
+| [0128](0128-online-check-again-after-restart-or-connect.md) | A restarted core or a newly connected account checks for a live game afresh |
+| [0129](0129-online-engine-help-held-until-checked.md) | Engine help stays off while a Lichess game is live, sought or not yet known to be over |
+| [0130](0130-online-game-follows-lichess-cues.md) | The live game sounds, opens and warns as lichess.org does |
+| [0131](0131-online-latest-answer-wins.md) | The live game's state keeps only the latest answer to each kind of request |
+| [0132](0132-online-lost-connection-asked-once.md) | A game connection lost for good is put to the player in one dialog per loss |
+| [0133](0133-online-notice-after-update.md) | A notice from the live game is pushed once the current update is over |
+| [0134](0134-online-presence-poll.md) | Players' presence is polled every five seconds during a real-time game only |
+| [0135](0135-online-start-options-checked-as-core.md) | A game asked for is checked by the core's own validators before it is started |
+| [0136](0136-screenshot-tests-wait-on-app-state.md) | Screenshot tests advance the app's own clock and wait on its state before each picture |

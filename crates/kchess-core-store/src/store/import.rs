@@ -1,9 +1,3 @@
-//! The one-time imports an empty profile takes from earlier releases: the JSON backup `kchess-data.json` with its `lichess-tokens.json`, or else the earlier main database.
-//!
-//! Tokens: the JSON backup already holds encrypted tokens, which are stored as they are. The earlier
-//! database holds plaintext tokens; they are returned to the caller, which encrypts them with the
-//! OS credential store (Rust never sees it) and stores them with `games::import_token_ciphertext`.
-
 use std::fs;
 use std::path::Path;
 
@@ -24,9 +18,7 @@ use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::Settings;
 use kchess_domain::js;
 
-/// A plaintext token from an earlier release, for the caller to encrypt and store.
 pub struct PlainToken {
-    /// NULL stays NULL, as the earlier database stored it.
     pub account: Option<String>,
     pub token: String,
 }
@@ -35,9 +27,6 @@ fn log(ctx: &StoreContext, level: Level, message: &str) {
     ctx.host.log(level, "store", message);
 }
 
-/// Whether `migrate` could import an earlier database's tokens: the profile is empty and that
-/// database exists. Only then does the caller ask the OS secret store whether encryption is
-/// available (asking can show a keychain prompt).
 pub fn legacy_import_pending(ctx: &StoreContext) -> Result<bool> {
     let exists = ctx
         .config
@@ -47,7 +36,6 @@ pub fn legacy_import_pending(ctx: &StoreContext) -> Result<bool> {
     Ok(exists && (deferred(ctx.db)? || profile_empty(ctx)?))
 }
 
-/// Whether an earlier database's import waits for a start that can read it (`legacy_import`).
 fn deferred(db: &Connection) -> Result<bool> {
     db.query_row("SELECT EXISTS(SELECT 1 FROM legacy_import)", [], |row| {
         row.get(0)
@@ -55,7 +43,6 @@ fn deferred(db: &Connection) -> Result<bool> {
     .sql()
 }
 
-/// Records that the earlier database's import waits for a later start, or that it no longer does.
 fn set_deferred(db: &Connection, waiting: bool) -> Result<()> {
     if waiting {
         db.execute(
@@ -84,14 +71,9 @@ fn profile_empty(ctx: &StoreContext) -> Result<bool> {
         && settings.is_none())
 }
 
-/// Import from an earlier release if the profile is empty; a profile with anything in it is left
-/// alone, unless its earlier database could not be read when the profile was new (`legacy_import`):
-/// that import is retried on every start until it reads, and then only adds what the profile does
-/// not have yet. 2026-11-24: a start that could not read it, followed by one setting changed,
-/// left the earlier games out for good.
 pub fn migrate(ctx: &StoreContext) -> Result<()> {
     if profile_empty(ctx)? {
-        if from_json(ctx)? {
+        if imported_json_backup(ctx)? {
             return Ok(());
         }
         from_legacy(ctx, Target::Empty);
@@ -101,63 +83,44 @@ pub fn migrate(ctx: &StoreContext) -> Result<()> {
     Ok(())
 }
 
-/// The profile an earlier database is imported into.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Target {
-    /// Nothing in it yet: everything is taken.
     Empty,
-    /// Used since a start that could not read the earlier database: its settings, accounts,
-    /// games and logins stay as they are, and only what it lacks is added.
     Used,
 }
 
-/// A JSON file, or why it could not be read or parsed.
 fn read_json(path: &Path) -> std::result::Result<Value, String> {
     fs::read_to_string(path)
         .map_err(|cause| cause.to_string())
         .and_then(|text| serde_json::from_str(&text).map_err(|cause| cause.to_string()))
 }
 
-/// The JSON backup `kchess-data.json` an earlier release wrote. Not an object, it has none of
-/// these; a key absent or null is none.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct Backup {
-    /// Not an object: none. Read key by key over the defaults (`settings_from_stored`), each
-    /// setting by its own rules: its shape is open.
     settings: Loose<Map<String, Value>>,
     accounts: Option<Listed<Object<BackupAccount>>>,
-    /// Each game as it was saved (see [`ImportGame`]).
     games: Option<Listed<Value>>,
 }
 
-/// One of the backup's accounts.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct BackupAccount {
     username: Loose<String>,
-    /// Judged by its truthiness: any shape.
     connected: Option<Value>,
 }
 
-/// A game to import: as it was saved, which is written as it is (`GameRows::write` binds each
-/// column of any shape), and what the import reads of it.
 struct ImportGame {
     saved: Value,
     view: GameView,
 }
 
-/// What the import reads of a saved game; a game that is not an object has none of it.
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct GameView {
-    /// Judged by `is_game_in_progress`, which reads any shape (absent, null or empty: live).
     status: Option<Value>,
-    /// An earlier database's game always has a text account (`legacy_game`).
     account: Loose<String>,
-    /// Bound as `to_sql` binds any value.
     id: Option<Value>,
-    /// `Number(createdAt)`: absent is NaN, null is 0.
     #[serde(deserialize_with = "present")]
     created_at: Option<Value>,
 }
@@ -173,8 +136,6 @@ impl ImportGame {
     }
 }
 
-/// The JSON backup's games, newest first, at most `MAX_GAMES`. Games that are not a list fail
-/// the whole import, not one game.
 fn newest_games(games: Option<Listed<Value>>) -> Result<Vec<ImportGame>> {
     let mut games: Vec<ImportGame> = match games {
         None => Vec::new(),
@@ -183,10 +144,7 @@ fn newest_games(games: Option<Listed<Value>>) -> Result<Vec<ImportGame>> {
             return Err(CoreError::new("The old profile's games are not a list."));
         }
     };
-    // `sort((a, b) => b.createdAt - a.createdAt)`, newest first. A missing or invalid time sorts
-    // last: treating NaN as equal to everything is not a total order, and Rust's sort may panic
-    // on one (poisoning the database lock).
-    let created = |game: &ImportGame| {
+    let created_or_oldest = |game: &ImportGame| {
         let time = js::to_number(game.view.created_at.as_ref());
         if time.is_nan() {
             f64::NEG_INFINITY
@@ -194,12 +152,11 @@ fn newest_games(games: Option<Listed<Value>>) -> Result<Vec<ImportGame>> {
             time
         }
     };
-    games.sort_by(|a, b| created(b).total_cmp(&created(a)));
+    games.sort_by(|a, b| created_or_oldest(b).total_cmp(&created_or_oldest(a)));
     games.truncate(MAX_GAMES as usize);
     Ok(games)
 }
 
-/// The JSON backup's accounts, each with a name (none when the backup has no list).
 fn insert_backup_accounts(
     db: &Connection,
     accounts: Option<&Listed<Object<BackupAccount>>>,
@@ -212,7 +169,6 @@ fn insert_backup_accounts(
         }
     };
     for account in accounts.iter().filter_map(|account| account.0.as_ref()) {
-        // `accounts.username` is a nullable primary key; a NULL row breaks every load.
         let Some(username) = account
             .username
             .0
@@ -234,8 +190,6 @@ fn insert_backup_accounts(
     Ok(())
 }
 
-/// The token backup's encrypted tokens by account, stored as they are (each bound as `to_sql`
-/// binds any value); None when the backup is not an object.
 fn insert_backup_tokens(db: &Connection, tokens: Option<&Map<String, Value>>) -> Result<()> {
     let Some(entries) = tokens else {
         return Err(CoreError::new("tokens is not an object"));
@@ -250,8 +204,7 @@ fn insert_backup_tokens(db: &Connection, tokens: Option<&Map<String, Value>>) ->
     Ok(())
 }
 
-/// True when the JSON backup was imported (and archived).
-fn from_json(ctx: &StoreContext) -> Result<bool> {
+fn imported_json_backup(ctx: &StoreContext) -> Result<bool> {
     let data_path = ctx.config.data_dir.join("kchess-data.json");
     let token_path = ctx.config.data_dir.join("lichess-tokens.json");
     let raw: Value = match read_json(&data_path) {
@@ -323,11 +276,6 @@ fn from_json(ctx: &StoreContext) -> Result<bool> {
     Ok(true)
 }
 
-/// Once these of the earlier database's tokens are sealed in this profile (or given up on), delete
-/// their plaintext copies, overwriting the freed pages (`secure_delete`), so a backup, a sync tool
-/// or another program cannot read a live Lichess login from it. Its games and settings stay, and so
-/// do the logins still waiting to be sealed (`legacy_logins`). Answers whether they are gone; a
-/// failure (the earlier app still holds it open) is logged, and the next start tries again.
 pub fn scrub_legacy_tokens(ctx: &StoreContext, accounts: &[Option<String>]) -> Result<bool> {
     let Some(legacy_path) = ctx.config.legacy_database_path.as_deref() else {
         return Ok(true);
@@ -360,35 +308,24 @@ pub fn scrub_legacy_tokens(ctx: &StoreContext, accounts: &[Option<String>]) -> R
     Ok(true)
 }
 
-/// How many starts try to seal a waiting login (`legacy_logins`) before its plaintext is removed
-/// unsealed: each may ask the keychain, which someone who refuses it is not asked forever.
 pub const LEGACY_LOGIN_ATTEMPTS: i64 = 3;
 
-/// The waiting logins (`legacy_logins`) to seal on this start, and those whose plaintext the
-/// caller removes (`scrub_legacy_tokens`) and then forgets (`forget_legacy_logins`): sealed, given
-/// up on, or of no account. `None` is a login of no account.
 #[derive(Default)]
 pub struct LegacyLogins {
     pub due: Vec<PlainToken>,
     pub done: Vec<Option<String>>,
 }
 
-/// The name a login of no account is recorded under.
 const NO_ACCOUNT: &str = "";
 
 fn recorded(account: Option<&str>) -> &str {
     account.unwrap_or(NO_ACCOUNT)
 }
 
-/// The account a recorded login belongs to.
 fn account_of(username: String) -> Option<String> {
     (username != NO_ACCOUNT).then_some(username)
 }
 
-/// The waiting logins due now, read from the earlier database, each counted as one attempt. One
-/// whose account was removed or connected again since, or that was tried `LEGACY_LOGIN_ATTEMPTS`
-/// times, is given up on: its plaintext is removed. One the earlier database no longer holds is
-/// forgotten. When the earlier database cannot be read, nothing changes and nothing is counted.
 pub fn due_legacy_logins(ctx: &StoreContext) -> Result<LegacyLogins> {
     let db = ctx.db;
     let waiting: Vec<(String, i64, bool)> = {
@@ -445,7 +382,6 @@ pub fn due_legacy_logins(ctx: &StoreContext) -> Result<LegacyLogins> {
                 }
             };
             let Some((account, token)) = token else {
-                // Gone from the earlier database: nothing to seal or remove.
                 db.execute("DELETE FROM legacy_logins WHERE username = ?", [username])
                     .sql()?;
                 continue;
@@ -479,9 +415,6 @@ pub fn due_legacy_logins(ctx: &StoreContext) -> Result<LegacyLogins> {
     Ok(logins)
 }
 
-/// The account and plaintext token of a recorded login in the earlier database, if it holds one.
-/// `Err` when the earlier database cannot be read now: a busy or damaged file is not a login
-/// gone, which a read failure once counted as, and the login was never sealed nor removed.
 fn legacy_token(
     legacy: Option<&Connection>,
     username: &str,
@@ -503,7 +436,6 @@ fn legacy_token(
         .optional()
 }
 
-/// The logins whose plaintext is gone from the earlier database: no longer recorded.
 pub fn forget_legacy_logins(db: &Connection, accounts: &[Option<String>]) -> Result<()> {
     transaction(db, || {
         for account in accounts {
@@ -517,8 +449,6 @@ pub fn forget_legacy_logins(db: &Connection, accounts: &[Option<String>]) -> Res
     })
 }
 
-/// A waiting login sealed at last: stored, its account connected as it was imported, and its
-/// plaintext left to remove (`scrub`), in one transaction.
 pub fn restore_legacy_login(db: &Connection, username: &str, encrypted: &str) -> Result<()> {
     transaction(db, || {
         db.execute(
@@ -549,9 +479,6 @@ fn with_bak(path: &Path) -> std::path::PathBuf {
     name.into()
 }
 
-/// Whether the earlier database has `table` (or a view of that name) with each of `columns`. An
-/// older schema lacks some, and has nothing there to import. SQLite's schema answers: a missing
-/// table fails a read as any other mistake does (`SQLITE_ERROR`), told apart only by its text.
 fn has_columns(db: &Connection, table: &str, columns: &[&str]) -> rusqlite::Result<bool> {
     let mut statement = db.prepare("SELECT name FROM pragma_table_info(?1)")?;
     let found = statement
@@ -563,11 +490,6 @@ fn has_columns(db: &Connection, table: &str, columns: &[&str]) -> rusqlite::Resu
             .all(|column| found.iter().any(|name| name.eq_ignore_ascii_case(column))))
 }
 
-/// The earlier main database, read only. Its logins are recorded in the same transaction as
-/// waiting to be sealed (`legacy_logins`), their accounts disconnected until they are: the start
-/// seals them next (`due_legacy_logins`). Sealed after this import committed, a start that ended
-/// before them (KChess quit at the keychain's prompt) left accounts shown connected without a login
-/// and their plaintext never retried.
 fn from_legacy(ctx: &StoreContext, into: Target) {
     let Some(legacy_path) = ctx
         .config
@@ -575,7 +497,6 @@ fn from_legacy(ctx: &StoreContext, into: Target) {
         .as_deref()
         .filter(|path| path.exists())
     else {
-        // Gone since (or never there): nothing waits to be imported.
         if into == Target::Used {
             set_deferred(ctx.db, false).log_failure(ctx);
         }
@@ -621,8 +542,6 @@ fn from_legacy(ctx: &StoreContext, into: Target) {
         .iter()
         .map(|row| ImportGame::new(legacy_game(row)))
         .collect();
-    // The accounts with a login to seal (a NULL token is none), and whether there is a login of
-    // no account, whose plaintext is only removed.
     let logins: Vec<Option<String>> = token_rows
         .iter()
         .filter(|row| !matches!(row[1], SqlValue::Null))
@@ -634,7 +553,6 @@ fn from_legacy(ctx: &StoreContext, into: Target) {
 
     let used = into == Target::Used;
     let imported = transaction(ctx.db, || {
-        // A used profile keeps the settings chosen in it.
         let chosen = used
             && ctx
                 .db
@@ -648,7 +566,6 @@ fn from_legacy(ctx: &StoreContext, into: Target) {
         insert_legacy_accounts(ctx.db, &account_rows, used)?;
         let mut rows = GameRows::new(ctx.db)?;
         for game in &games {
-            // A game the used profile has (synced since, with its PGN) stays as it is.
             if used && stored_game(ctx.db, game)? {
                 continue;
             }
@@ -675,7 +592,6 @@ fn from_legacy(ctx: &StoreContext, into: Target) {
     }
 }
 
-/// What the import reads from the earlier database.
 struct LegacyRows {
     settings: Vec<Vec<SqlValue>>,
     accounts: Vec<Vec<SqlValue>>,
@@ -683,21 +599,15 @@ struct LegacyRows {
     tokens: Vec<Vec<SqlValue>>,
 }
 
-/// The earlier database's settings, accounts, newest games and logins; a table an older schema
-/// lacks is empty. None when any could not be read (busy, damaged, unreadable).
 fn read_legacy_rows(ctx: &StoreContext, legacy: &Connection) -> Option<LegacyRows> {
     let unreadable = std::cell::Cell::new(false);
     let rows = |table: &str, columns: &[&str], rest: &str| -> Vec<Vec<SqlValue>> {
-        // One table unavailable defers the whole import: the rest are not read, each of which
-        // would wait out the busy timeout again on a file another program holds (2026-12-06: four
-        // waits held a Windows runner's first call for 20 s).
         if unreadable.get() {
             return Vec::new();
         }
         let width = columns.len();
         let read = || -> rusqlite::Result<Vec<Vec<SqlValue>>> {
             if !has_columns(legacy, table, columns)? {
-                // An older schema without them has nothing to import.
                 log(
                     ctx,
                     Level::Debug,
@@ -721,8 +631,6 @@ fn read_legacy_rows(ctx: &StoreContext, legacy: &Connection) -> Option<LegacyRow
         match read() {
             Ok(found) => found,
             Err(cause) => {
-                // Busy, damaged or unreadable: a partial import must not commit, never to be
-                // retried.
                 unreadable.set(true);
                 log(
                     ctx,
@@ -772,7 +680,6 @@ fn read_legacy_rows(ctx: &StoreContext, legacy: &Connection) -> Option<LegacyRow
     })
 }
 
-/// The settings an earlier database's `app_settings` rows chose, the rest left at their defaults.
 fn legacy_settings(rows: &[Vec<SqlValue>]) -> Settings {
     let get = |key: &str| -> SqlValue {
         rows.iter()
@@ -784,7 +691,6 @@ fn legacy_settings(rows: &[Vec<SqlValue>]) -> Settings {
         SqlValue::Null => fallback,
         other => sql_json(other),
     };
-    // A missing setting never equals a string and is false.
     let text = |value: SqlValue| match value {
         SqlValue::Null => String::new(),
         other => js::to_string(Some(&sql_json(other))),
@@ -820,7 +726,6 @@ fn legacy_settings(rows: &[Vec<SqlValue>]) -> Settings {
         }),
     );
     stored.insert("soundEnabled".into(), json!(sound_enabled));
-    // At most 1, and NaN stays NaN (Rust's `min` would drop it).
     let volume = volume / 100.0;
     stored.insert(
         "soundVolume".into(),
@@ -834,8 +739,6 @@ fn legacy_settings(rows: &[Vec<SqlValue>]) -> Settings {
     backup_settings(&stored)
 }
 
-/// The earlier database's accounts with a name. A used profile keeps its own accounts, in any
-/// case, as they are.
 fn insert_legacy_accounts(
     db: &Connection,
     account_rows: &[Vec<SqlValue>],
@@ -850,8 +753,6 @@ fn insert_legacy_accounts(
         if !matches!(&row[0], SqlValue::Text(name) if !name.trim().is_empty()) {
             continue;
         }
-        // `accounts.username` compares case-sensitively; a used profile's account of
-        // another case is the same Lichess account.
         if used
             && db
                 .query_row(
@@ -877,14 +778,9 @@ fn insert_legacy_accounts(
     Ok(())
 }
 
-/// Records the earlier database's logins as waiting to be sealed (`legacy_logins`), their
-/// accounts disconnected until they are; a login of no account, or of an account a used profile
-/// has its own login for, only waits for its plaintext to be removed.
 fn record_legacy_logins(db: &Connection, logins: &[Option<String>], used: bool) -> Result<()> {
     for account in logins {
         match account {
-            // A used profile's own login of the account stays, and so does whether the
-            // account is connected: the earlier plaintext is only removed.
             Some(name) if used && has_login(db, name)? => {
                 db.execute(
                     "INSERT OR REPLACE INTO legacy_logins (username, connect, attempts, scrub)
@@ -920,7 +816,6 @@ fn record_legacy_logins(db: &Connection, logins: &[Option<String>], used: bool) 
     Ok(())
 }
 
-/// Whether the profile has this game of its account already.
 fn stored_game(db: &Connection, game: &ImportGame) -> Result<bool> {
     let account = game
         .view
@@ -936,7 +831,6 @@ fn stored_game(db: &Connection, game: &ImportGame) -> Result<bool> {
     .sql()
 }
 
-/// Whether the profile holds a login of this account.
 fn has_login(db: &Connection, account: &str) -> Result<bool> {
     db.query_row(
         "SELECT EXISTS(SELECT 1 FROM tokens WHERE username = ? COLLATE NOCASE)",
@@ -951,7 +845,6 @@ trait LogFailure {
 }
 
 impl LogFailure for Result<()> {
-    /// The marker could not be written: the import is decided again on the next start.
     fn log_failure(self, ctx: &StoreContext) {
         if let Err(cause) = self {
             log(
@@ -963,7 +856,6 @@ impl LogFailure for Result<()> {
     }
 }
 
-/// One legacy game row as a stored game, its columns converted to text, numbers and flags.
 fn legacy_game(row: &[SqlValue]) -> Value {
     let value = |index: usize| sql_json(row[index].clone());
     let optional_number = |index: usize| match &row[index] {
@@ -999,8 +891,6 @@ fn legacy_game(row: &[SqlValue]) -> Value {
     })
 }
 
-/// A live game is kept as pending (only for a tracked account), any other replaces
-/// the stored game.
 fn insert_game(rows: &mut GameRows<'_>, db: &Connection, game: &ImportGame) -> Result<()> {
     if game.in_progress() {
         if let Some(account) = &game.view.account.0 {
@@ -1014,8 +904,6 @@ fn insert_game(rows: &mut GameRows<'_>, db: &Connection, game: &ImportGame) -> R
     Ok(())
 }
 
-/// A backup game the library can read back: its `LichessGame` fields with their types, and
-/// whole-number times and ratings. Read only to check its shape.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[allow(dead_code, reason = "each field is read only to check its shape")]
@@ -1045,7 +933,6 @@ struct Importable {
     winner: Option<Side>,
 }
 
-/// A finite whole number, sent with or without a fraction.
 struct Whole;
 
 impl<'de> Deserialize<'de> for Whole {
@@ -1068,23 +955,17 @@ enum Side {
     Black,
 }
 
-/// Whether a backup game is [`Importable`]: SQLite keeps a mistyped value as written, and one
-/// such row failed every game page.
 fn importable(game: &Value) -> bool {
     object::<Importable>(game).is_some()
 }
 
-/// What a backup's settings say of an older board: a preset plus two square colors instead of
-/// a board theme.
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct OlderBoard {
-    /// Absent or null: none chosen.
     board_theme: Option<IgnoredAny>,
     board_preset: Loose<String>,
 }
 
-/// A backup's settings over the defaults, with the older forms converted.
 pub fn backup_settings(stored: &Map<String, Value>) -> Settings {
     let mut stored = stored.clone();
     let older = OlderBoard::deserialize(&stored).unwrap_or_default();
@@ -1094,7 +975,6 @@ pub fn backup_settings(stored: &Map<String, Value>) -> Settings {
     settings_from_stored(&stored)
 }
 
-/// A number as JSON; NaN and infinities become null.
 fn number_json(number: f64) -> Value {
     serde_json::Number::from_f64(number).map_or(Value::Null, Value::Number)
 }
