@@ -603,27 +603,6 @@ impl Core {
         self.database.hold_execution().await
     }
 
-    /// Tests only: the broadcast alert watch looks at every alerted tournament now, and this
-    /// returns once it has.
-    #[cfg(any(test, feature = "test-support"))]
-    #[doc(hidden)]
-    pub async fn look_at_broadcast_alerts_for_tests(&self) {
-        let ticket = self.broadcast_alerts.look_now();
-        while self.broadcast_alerts.served() < ticket {
-            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-        }
-    }
-
-    /// Tests only: the Following list is looked up on Lichess now, and this returns once it has.
-    #[cfg(any(test, feature = "test-support"))]
-    #[doc(hidden)]
-    pub async fn look_at_following_for_tests(&self) {
-        let ticket = self.following_alerts.look_now();
-        while self.following_alerts.served() < ticket {
-            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-        }
-    }
-
     /// Tests only: once the "Your games" database follows the games as they are now, what its
     /// keeper has done (`GameDbService::settle_own`).
     #[cfg(any(test, feature = "test-support"))]

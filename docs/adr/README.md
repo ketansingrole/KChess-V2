@@ -93,6 +93,7 @@ the old one's status `Superseded by NNNN`.
 | [0083](0083-launch-window-before-the-core.md) | The window opens before the core, files are written off the main thread, and long lists draw only what shows |
 | [0084](0084-system-locale-formats-through-icu4x.md) | Dates, times, numbers and plural forms follow the system's region, through ICU4X |
 | [0085](0085-colour-roles-elevation-and-text-roles.md) | Colours are roles, shadows are two elevation levels, and a heading takes its weight from its role, held by lints |
+| [0086](0086-page-names-fixed-registry-per-app.md) | Page names are fixed in the shell; what pages do is registered on each App |
 | [0089](0089-linux-window-keeps-its-smallest-size.md) | Linux's window keeps the smallest size too, through a vendored Linux backend |
 | [0090](0090-delete-all-data-erases-before-quitting.md) | Delete all data erases the profile before KChess quits |
 | [0091](0091-f1-opens-help.md) | F1 and ⌘? open KChess Help |

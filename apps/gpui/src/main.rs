@@ -74,7 +74,6 @@ use pages::online::state as online;
 
 fn main() {
     launch::mark_start();
-    pages::register_pages();
     let data_dir = match profile::data_dir() {
         Ok(dir) => dir,
         Err(cause) => {
@@ -114,15 +113,12 @@ fn main() {
         cx.activate(true);
     });
     app.run(move |cx| {
-        gpui_kit::init(cx);
+        startup::init(cx);
         cx.set_global(kchess_ui::Logger(log::write));
         motion::init(cx);
         kchess_ui::contrast::init(cx);
         kchess_ui::text_scale::init(cx);
         kchess_ui::locale::follow_system();
-        menu::init(cx);
-        help::init(cx);
-        notifications::init(cx);
         launch::begin(data_dir.clone(), cx);
     });
 }
