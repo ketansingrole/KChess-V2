@@ -255,6 +255,11 @@ async fn a_join_answered_after_a_logout_remembers_nothing() {
         )
         .await;
         core.call("logout", vec![json!("Alice")]).await.unwrap();
+        assert_eq!(
+            fixture.to("/api/token").len(),
+            1,
+            "the login was revoked while a read was still arriving"
+        );
         details.send(detail(true, false).to_string()).unwrap();
         drop(details);
     };
