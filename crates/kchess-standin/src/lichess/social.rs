@@ -2,8 +2,7 @@
 //! account's bookmarks and notes about players.
 
 use std::net::TcpStream;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::time::Duration;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use kchess_testkit::Request;
 use serde_json::{Value, json};
@@ -14,16 +13,6 @@ use super::{Handle, ndjson_lines, now_ms, pgn, reply};
 
 /// The public games and puzzles a link or anonymous training fetches.
 pub(super) fn public_games(request: &Request, out: &mut TcpStream) -> Option<std::io::Result<()>> {
-    // The same game behind a slow link: its answer waits until a test lets it go.
-    if (request.method.as_str(), request.path()) == ("POST", "/api/games/export/_ids")
-        && request.body.trim() == HELD_GAME
-    {
-        HELD_GAME_ASKED.store(true, Ordering::SeqCst);
-        while !HELD_GAME_RELEASED.load(Ordering::SeqCst) {
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        return Some(pgn(out, LINKED_PGN));
-    }
     // The showcase account's games are public too, as the single export sends one (without
     // an account, so named for the showcase test's player).
     if (request.method.as_str(), request.path()) == ("POST", "/api/games/export/_ids")
@@ -87,11 +76,6 @@ pub(super) fn public_games(request: &Request, out: &mut TcpStream) -> Option<std
 
 /// A finished puzzle race: three racers, one of them anonymous.
 pub const RACE: &str = "kcRace1";
-/// A puzzle race still running: it ends half a minute after it is first read, its racer's
-/// score the more puzzles the more often it is read.
-pub const RUNNING_RACE: &str = "kcRace2";
-static RUNNING_RACE_READS: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
-static RUNNING_RACE_ENDS: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
 /// The theme whose failed puzzles are replayed, from the dashboard: the one trained here, so
 /// its results are taken.
 pub const REPLAYED: &str = TRAINED_THEME;
@@ -121,19 +105,6 @@ pub(super) fn social_public(request: &Request, out: &mut TcpStream) -> Option<st
                          { "name": "Anonymous fox", "score": 30 },
                          { "name": "Tester", "id": "tester", "score": 21 },
                      ] }),
-        ));
-    }
-    if request.path() == format!("/api/racer/{RUNNING_RACE}") {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |since| since.as_millis() as i64);
-        let ends = *RUNNING_RACE_ENDS.get_or_init(|| now + 30_000);
-        let reads = 1 + RUNNING_RACE_READS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        return Some(reply(
-            out,
-            &json!({ "id": RUNNING_RACE, "owner": "racer1", "startsAt": ends - 90_000,
-                     "finishesAt": ends, "puzzles": [{}, {}, {}],
-                     "players": [{ "name": "Racer1", "id": "racer1", "score": reads }] }),
         ));
     }
     if request.path() == "/api/player" {
@@ -239,10 +210,6 @@ fn bookmarks(session: &Handle) -> Vec<String> {
 
 /// The game a Lichess link in the analysis board's import names, and its PGN.
 pub const LINKED_GAME: &str = "kchessE2";
-/// A game whose export is held until `HELD_GAME_RELEASED` (one test uses it).
-pub const HELD_GAME: &str = "kchessH1";
-pub static HELD_GAME_ASKED: AtomicBool = AtomicBool::new(false);
-pub static HELD_GAME_RELEASED: AtomicBool = AtomicBool::new(false);
 
 /// The theme anonymous training draws puzzles in (each one Qxf7#).
 pub const TRAINED_THEME: &str = "mateIn1";
