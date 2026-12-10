@@ -47,10 +47,9 @@ thread_local! {
 
 pub fn page_area_probe() -> impl IntoElement {
     canvas(
-        |area, window, cx| {
+        |area, window, _| {
             let id = window.window_handle().window_id();
             PAGE_AREAS.with_borrow_mut(|areas| areas.insert(id, area.size));
-            board_size::read(cx);
         },
         |_, _, _, _| {},
     )
@@ -190,22 +189,30 @@ pub fn tab_bar<T: PageTab<V>, V: 'static>(
 const STACKED_ROOM_BELOW_BOARD: f32 = 260.;
 const STACKED_BOARD_MAX: f32 = 760.;
 
-#[derive(Default)]
 pub struct PlayLayout {
     area: Measured,
     stacked: Cell<Option<Pixels>>,
 }
 
 impl PlayLayout {
-    pub fn under(above: Above) -> PlayLayout {
+    pub fn under<V: 'static>(above: Above, cx: &mut Context<V>) -> PlayLayout {
+        board_size::observe(cx);
         PlayLayout {
             area: Measured::under(above),
             stacked: Cell::default(),
         }
     }
 
-    pub fn board_size(&self, window: &Window) -> Pixels {
-        self.board_size_beside(px(0.), window)
+    pub fn new<V: 'static>(cx: &mut Context<V>) -> PlayLayout {
+        board_size::observe(cx);
+        PlayLayout {
+            area: Measured::default(),
+            stacked: Cell::default(),
+        }
+    }
+
+    pub fn board_size(&self, window: &Window, cx: &App) -> Pixels {
+        self.board_size_beside(px(0.), window, cx)
     }
 
     pub fn probe<V: 'static>(&self, cx: &mut Context<V>) -> impl IntoElement + use<V> {
@@ -244,8 +251,8 @@ impl PlayLayout {
         room.min(max).max(PANEL_MIN)
     }
 
-    pub(crate) fn board_size_beside(&self, extra: Pixels, window: &Window) -> Pixels {
-        self.board_size_in(extra, px(0.), window)
+    pub(crate) fn board_size_beside(&self, extra: Pixels, window: &Window, cx: &App) -> Pixels {
+        self.board_size_in(extra, px(0.), window, cx)
     }
 
     pub fn board_size_in(
@@ -253,12 +260,14 @@ impl PlayLayout {
         extra_width: Pixels,
         extra_height: Pixels,
         window: &Window,
+        cx: &App,
     ) -> Pixels {
         self.board_size_around(
             extra_width,
             extra_height,
             widgets::PLAYER_LINE * 2. + widgets::STACK_GAP * 2.,
             window,
+            cx,
         )
     }
 
@@ -268,6 +277,7 @@ impl PlayLayout {
         extra_height: Pixels,
         around: Pixels,
         window: &Window,
+        cx: &App,
     ) -> Pixels {
         let page = self.area(window);
         let page_width = self.width(window);
@@ -286,7 +296,7 @@ impl PlayLayout {
                 .min((viewport.height - px(STACKED_ROOM_BELOW_BOARD)).max(floor))
                 .min(px(STACKED_BOARD_MAX))
                 .max(px(160.));
-            let size = whole_squares(board_size::fitted(fit), window.scale_factor());
+            let size = whole_squares(board_size::fitted(fit, window, cx), window.scale_factor());
             self.stacked.set(Some(size + extra_width));
             return size;
         }
@@ -295,7 +305,7 @@ impl PlayLayout {
         let by_height = height - chrome;
         let by_width = width - side_padding(window) * 2. - px(344.);
         let fit = by_height.min(by_width).max(px(260.)).min(px(1200.));
-        whole_squares(board_size::fitted(fit), window.scale_factor())
+        whole_squares(board_size::fitted(fit, window, cx), window.scale_factor())
     }
 
     pub fn is_stacked(&self) -> bool {
@@ -306,8 +316,8 @@ impl PlayLayout {
         self.fixed(self.panel_height_px(board))
     }
 
-    pub fn board_and_panel(&self, around: Pixels, window: &Window) -> (Pixels, Length) {
-        self.board_and_panel_beside(px(0.), around, window)
+    pub fn board_and_panel(&self, around: Pixels, window: &Window, cx: &App) -> (Pixels, Length) {
+        self.board_and_panel_beside(px(0.), around, window, cx)
     }
 
     pub fn board_and_panel_beside(
@@ -315,8 +325,9 @@ impl PlayLayout {
         extra_width: Pixels,
         around: Pixels,
         window: &Window,
+        cx: &App,
     ) -> (Pixels, Length) {
-        let side = self.board_size_around(extra_width, px(0.), around, window);
+        let side = self.board_size_around(extra_width, px(0.), around, window, cx);
         (side, self.fixed(side + around))
     }
 

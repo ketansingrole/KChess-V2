@@ -3,9 +3,6 @@
 //! speech model it loads (`voiceModelStatus`, `voiceModelInstall`, reporting
 //! `voicemodel:progress`, and `voiceModelDelete`).
 
-use kchess_contracts::CoreEvent;
-use std::sync::Arc;
-
 use kchess_contracts::check::{SampleRate, VoiceAudio, VoiceGrammar};
 use kchess_contracts::core_api::VoiceApi;
 use kchess_contracts::voice::{Heard, Status};
@@ -86,11 +83,7 @@ impl VoiceApi for Core {
     }
 
     async fn voice_model_install(&self) -> Result<()> {
-        let host = Arc::clone(&self.host);
-        let progress: crate::voice::Listener = Arc::new(move |progress| {
-            host.emit(CoreEvent::VoiceModelProgress(progress.clone()));
-        });
-        self.voice_model.ensure(Some(progress)).await?;
+        self.voice_model.ensure().await?;
         Ok(())
     }
 

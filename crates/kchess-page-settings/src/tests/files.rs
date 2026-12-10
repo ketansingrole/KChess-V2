@@ -86,7 +86,7 @@ fn settings_are_backed_up_and_restored_from_files_chosen(cx: &mut gpui_kit::Test
     );
     assert!(settings.shows("show-in-folder"));
 
-    let restored = kchess_contracts::defaults::default_settings().expect("defaults");
+    let restored = kchess_contracts::defaults::default_settings();
     settings.script.answer::<calls::SettingsImport>(restored);
     settings.click("data-restore-settings");
     settings.app.cx().run_until_parked();

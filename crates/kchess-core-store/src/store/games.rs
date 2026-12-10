@@ -14,6 +14,7 @@ use super::StoreContext;
 use super::sql::{Sql as _, transaction};
 use crate::host::{Host, Level};
 use kchess_contracts::check::{Username, check};
+use kchess_contracts::defaults::default_settings;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::EngineLevel;
 use kchess_contracts::types::{
@@ -59,13 +60,6 @@ fn list_columns() -> String {
         .copied()
         .collect::<Vec<_>>()
         .join(", ")
-}
-
-/// The default settings, as the contracts define them.
-pub(crate) fn default_settings() -> Settings {
-    // The contracts' defaults read the domain's bundled engine levels, which are known levels.
-    kchess_contracts::defaults::default_settings()
-        .unwrap_or_else(|cause| unreachable!("the bundled default settings are valid: {cause}"))
 }
 
 pub fn as_json<T: Serialize>(value: T) -> Result<Value> {

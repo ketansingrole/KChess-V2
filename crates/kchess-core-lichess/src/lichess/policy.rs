@@ -1,5 +1,4 @@
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::time::Instant;
@@ -19,7 +18,6 @@ const MAX_ACTIVE: usize = 2;
 const MAX_LOOKUPS: usize = 16;
 const MAX_PICTURES: usize = 8;
 const MAX_WAITING: usize = 500;
-const BULK_HOLD: Duration = Duration::from_secs(600);
 const DEFAULT_COOLDOWN: Duration = Duration::from_secs(60);
 const MAX_COOLDOWN: Duration = Duration::from_secs(300);
 const RESENDS: [Duration; EXTRA_SENDS] = [Duration::from_millis(200), Duration::from_secs(1)];
@@ -129,21 +127,7 @@ impl Drop for BulkWait<'_> {
 }
 
 pub struct BulkHold {
-    inner: Arc<HoldInner>,
-    backstop: tokio::task::AbortHandle,
-}
-
-struct HoldInner {
     policy: Arc<Policy>,
-    released: AtomicBool,
-}
-
-impl HoldInner {
-    fn release(&self) {
-        if !self.released.swap(true, Ordering::SeqCst) {
-            self.policy.release_bulk();
-        }
-    }
 }
 
 impl std::fmt::Debug for BulkHold {
@@ -154,8 +138,7 @@ impl std::fmt::Debug for BulkHold {
 
 impl Drop for BulkHold {
     fn drop(&mut self) {
-        self.backstop.abort();
-        self.inner.release();
+        self.policy.release_bulk();
     }
 }
 
@@ -615,19 +598,9 @@ impl Policy {
     }
 
     fn hold(self: &Arc<Self>) -> BulkHold {
-        let inner = Arc::new(HoldInner {
+        BulkHold {
             policy: Arc::clone(self),
-            released: AtomicBool::new(false),
-        });
-        let held = Arc::downgrade(&inner);
-        let backstop = crate::tasks::spawn(async move {
-            tokio::time::sleep(BULK_HOLD).await;
-            if let Some(inner) = held.upgrade() {
-                inner.release();
-            }
-        })
-        .abort_handle();
-        BulkHold { inner, backstop }
+        }
     }
 
     fn release_bulk(&self) {
@@ -669,6 +642,7 @@ fn url_path(url: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::Ordering;
 
     use crate::test_host::TestHost;
 

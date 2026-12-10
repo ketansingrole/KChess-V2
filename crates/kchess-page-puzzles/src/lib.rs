@@ -16,6 +16,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui_app::log::ResultExt as _;
 
@@ -374,6 +375,17 @@ impl PuzzlesPage {
     }
 
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> PuzzlesPage {
+        crate::prefs::observe(cx, |prefs| {
+            (
+                prefs.puzzle_tab,
+                prefs.puzzle_mode,
+                prefs.puzzle_angle.clone(),
+                prefs.puzzle_difficulty,
+                prefs.puzzle_color,
+                prefs.puzzle_account.clone(),
+                prefs.puzzle_opening.clone(),
+            )
+        });
         let theme_list = theme_items(cx);
         let angle = crate::prefs::get(cx)
             .puzzle_angle
@@ -441,7 +453,7 @@ impl PuzzlesPage {
             session: PuzzleSession::new(),
             shown_key: 0,
             puzzle,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>, cx),
             theme_list,
             theme_select,
             difficulty_select,
@@ -972,7 +984,7 @@ pub fn open_race(id: String, window: &mut Window, cx: &mut App) {
         crate::widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
                 .title("Puzzle race")
-                .w(px(420.))
+                .w(DialogSize::Small)
                 .child(results.clone())
         });
     });

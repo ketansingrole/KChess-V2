@@ -1,3 +1,4 @@
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
@@ -297,7 +298,7 @@ impl TeamsPage {
         crate::widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
                 .title(format!("Join {name}"))
-                .w(px(480.))
+                .w(DialogSize::Small)
                 .child(dialog.clone())
         });
     }
@@ -434,7 +435,7 @@ impl TeamsPage {
         crate::widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
                 .title("Message members")
-                .w(px(480.))
+                .w(DialogSize::Small)
                 .child(dialog.clone())
         });
         window.defer(cx, move |window, cx| {

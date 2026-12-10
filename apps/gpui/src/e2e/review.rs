@@ -16,7 +16,7 @@ fn an_earlier_drill_answer_does_not_undo_a_later_one(cx: &mut gpui_kit::TestAppC
         "[SetUp \"1\"]\n[FEN \"8/8/8/8/8/8/1k6/R3K3 w - - 0 1\"]\n\n1. Ra2+ Kxa2 1/2-1/2",
     );
     app.wait_gone("import-run");
-    app.click("Review");
+    app.click(("analysis-tools", 1usize));
     app.click("review-start");
     app.wait_for("the review to finish", |window, cx| {
         window.try_find("review-stop").is_none()

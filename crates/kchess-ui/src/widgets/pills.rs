@@ -32,26 +32,35 @@ pub fn setting_pills(
     )
 }
 /// A full-width row of choices, the chosen one a step up from the row: the
-/// accent is left to the page's main action. `choose` gets the index picked.
-pub fn pill_tabs(
+/// accent is left to the page's main action. `choose` gets the choice picked.
+pub fn pill_tabs<T: Copy + Eq + 'static>(
     id: &'static str,
-    tabs: Vec<(Option<Icon>, SharedString)>,
-    selected: usize,
-    choose: impl Fn(usize, &mut Window, &mut App) + Clone + 'static,
+    tabs: Vec<(T, Option<Icon>, SharedString)>,
+    selected: T,
+    choose: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
     palette: &Palette,
 ) -> impl IntoElement {
+    let choices: Vec<T> = tabs.iter().map(|(choice, _, _)| *choice).collect();
+    let index = choices
+        .iter()
+        .position(|choice| *choice == selected)
+        .unwrap_or(usize::MAX);
     pills(
         id,
         tabs.into_iter()
-            .map(|(glyph, label)| Pill {
+            .map(|(_, glyph, label)| Pill {
                 icon: glyph,
                 label,
                 badge: None,
                 disabled: false,
             })
             .collect(),
-        selected,
-        choose,
+        index,
+        move |index, window, cx| {
+            if let Some(choice) = choices.get(index) {
+                choose(*choice, window, cx);
+            }
+        },
         false,
         palette,
     )

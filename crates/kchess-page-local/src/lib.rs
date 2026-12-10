@@ -17,6 +17,7 @@
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
 
 use kchess_ui::{dates, theme};
@@ -320,6 +321,14 @@ impl LocalPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> LocalPage {
         let started = Instant::now();
         Self::release_faces_with_page(cx);
+        crate::prefs::observe(cx, |prefs| {
+            (
+                prefs.clock_layout,
+                prefs.clock_rotation,
+                prefs.local_mode,
+                prefs.local_autoflip,
+            )
+        });
         let game = match LocalGame::resume(None, 0.) {
             Ok(game) => game,
             Err(cause) => panic!("a new local game always starts: {cause}"),
@@ -392,7 +401,7 @@ impl LocalPage {
             low_time: Default::default(),
             clock_ticker: None,
             clock_faces: Faces::default(),
-            layout: PlayLayout::default(),
+            layout: PlayLayout::new(cx),
             panel: Part::panel(|this, window, cx| this.render_panel(window, cx), cx),
             faces: [
                 Part::new(|this, _, cx| this.render_clock_face(Color::White, cx), cx),
@@ -754,7 +763,7 @@ impl LocalPage {
         crate::widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
                 .title("New game over the board")
-                .w(px(512.))
+                .w(DialogSize::Medium)
                 .child(form.clone())
         });
     }

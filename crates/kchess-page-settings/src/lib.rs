@@ -497,16 +497,27 @@ impl SettingsPage {
             cx.subscribe(
                 &cx.global::<crate::core::AppCore>().events.clone(),
                 |this, _, event: &crate::core::ClientEvent, cx| {
-                    if let crate::core::ClientEvent::Event(
-                        crate::core::CoreEvent::TablebaseProgress(progress),
-                    ) = event
-                    {
-                        this.tablebase_progress(progress, cx);
+                    use crate::core::{ClientEvent, CoreEvent};
+                    match event {
+                        ClientEvent::Event(CoreEvent::TablebaseProgress(progress)) => {
+                            this.tablebase_progress(progress, cx);
+                        }
+                        ClientEvent::Event(CoreEvent::VoiceModelProgress(progress)) => {
+                            this.voice_model_progress(progress, cx);
+                        }
+                        _ => {}
                     }
                 },
             ),
-            crate::core::profile_changes(cx, &[ProfileArea::VoiceHistory], move |cx| {
-                page.update(cx, |page, cx| page.voice_history_changed(cx))
+            crate::core::profile_changes(cx, &[ProfileArea::VoiceHistory], {
+                let page = page.clone();
+                move |cx| {
+                    page.update(cx, |page, cx| page.voice_history_changed(cx))
+                        .ok();
+                }
+            }),
+            crate::core::profile_changes(cx, &[ProfileArea::VoiceModel], move |cx| {
+                page.update(cx, |page, cx| page.voice_model_changed(cx))
                     .ok();
             }),
         ]
@@ -700,7 +711,7 @@ impl SettingsPage {
             self.stop_mic_test(cx);
         }
         self.section = section;
-        crate::prefs::keep(
+        crate::prefs::set(
             cx,
             crate::prefs::ViewPreference::SettingsSection(Some(section)),
         );
@@ -821,13 +832,9 @@ impl SettingsPage {
             REVEAL_LIT
         };
         self.reveals += 1;
-        let task = cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(lit).await;
-            this.update(cx, |this, cx| {
-                this.reveal = None;
-                cx.notify();
-            })
-            .ok();
+        let task = kchess_ui_app::timer::after(lit, cx, |this, cx| {
+            this.reveal = None;
+            cx.notify();
         });
         self.reveal = Some(Reveal {
             title,

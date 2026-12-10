@@ -30,10 +30,8 @@ answer to show when it is refused. Lichess takes players' logins in the query of
   `Lane::Live` and `Lane::Provide` bodies are read without it (`Lane::streamed`); `Lane::Provide`
   headers have no deadline either. `Lane::Live` asks for `Accept-Encoding: identity`.
 - Game exports (`Lane::Export`) also hold a bulk lane of their own, one at a time, from admission
-  until their body is read, cancelled or fails (`BulkHold`); a failed answer frees it at once. A
-  ten-minute backstop (`BULK_HOLD`) frees a hold dropped unread, and is aborted when the hold
-  ends so it never keeps the policy, and through it a closed core's host, HTTP client and usage
-  database, alive.
+  until their body is read, cancelled or fails (`BulkHold`); a failed answer frees it at once,
+  and an export whose body goes silent ends after the stream's idle limit, passing the lane on.
 - Only GET and HEAD are sent again (`Policy::answered`): after a connection that broke without
   an answer, after `RESENDS` (200 ms, then 1 s), and alongside a request still unanswered after
   `HEDGE_AFTER` (5 s), at most `EXTRA_SENDS` (2) extra sends. Mutations and `Lane::Provide` are

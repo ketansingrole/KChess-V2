@@ -43,7 +43,7 @@ impl NameDialog {
             let submit = view.clone();
             dialog
                 .title(title)
-                .w(px(420.))
+                .w(crate::dialog_size::DialogSize::Small)
                 .child(view.clone())
                 // Return is the dialog's OK; the name closes it only once it is taken.
                 .on_ok(move |_, window, cx| {
