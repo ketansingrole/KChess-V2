@@ -45,6 +45,7 @@ impl EventPayload for Box<ChallengeInfo> {}
 impl EventPayload for CoreSettings {}
 impl EventPayload for ProfileChange {}
 impl EventPayload for AlertOwner {}
+impl EventPayload for NetworkState {}
 impl EventPayload for crate::host::HostAsk {}
 
 macro_rules! core_events {
@@ -138,6 +139,7 @@ core_events! {
     ProfileChanged = "profile:changed" (ProfileChange),
     /// Which window raises system notifications now; the others stay quiet.
     AlertsOwner = "alerts:owner" (AlertOwner),
+    Network = "network:changed" (NetworkState),
     /// The core asks its host for a capability (`crate::host`); answered with `host.reply`.
     HostRequest = "host:request" (crate::host::HostAsk),
 }

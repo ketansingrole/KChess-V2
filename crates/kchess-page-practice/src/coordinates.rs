@@ -5,6 +5,7 @@
 
 use crate::loading::Epoch;
 use crate::prefs::{ViewPreference, ViewPreferences};
+use kchess_domain::color::ColorChoice;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::time::Duration;
@@ -195,7 +196,7 @@ pub struct Coordinates {
     mode: Mode,
     run: DrillRun,
     tally: Tally,
-    side: &'static str,
+    side: ColorChoice,
     orientation: Color,
     target: String,
     upcoming: String,
@@ -248,7 +249,7 @@ impl Coordinates {
             mode: Mode::Find,
             run: DrillRun::loaded(RunKind::Coordinates, cx),
             tally: Tally::default(),
-            side: "white",
+            side: ColorChoice::White,
             orientation: Color::White,
             target: "e4".into(),
             upcoming: "d5".into(),
@@ -256,7 +257,7 @@ impl Coordinates {
             flash: None,
             run_limited: false,
             board,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
             flash_timer: None,
             square_box,
             voice: Control::new(false, cx),
@@ -486,9 +487,9 @@ impl Coordinates {
             self.orientation
         } else {
             match self.side {
-                "black" => Color::Black,
-                "white" => Color::White,
-                _ => self.orientation,
+                ColorChoice::Black => Color::Black,
+                ColorChoice::White => Color::White,
+                ColorChoice::Random => self.orientation,
             }
         };
         let position = kchess_domain::rules::setup_start(
@@ -816,7 +817,7 @@ impl Coordinates {
         running: bool,
         palette: &Palette,
     ) -> impl IntoElement {
-        let sides = ["white", "black", "random"];
+        let sides = [ColorChoice::White, ColorChoice::Black, ColorChoice::Random];
         widgets::pills(
             "coordinates-side",
             ["White", "Black", "Random"]

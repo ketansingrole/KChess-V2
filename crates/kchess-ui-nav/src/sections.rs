@@ -4,24 +4,7 @@
 use gpui_kit::component::Icon;
 use kchess_ui::icon;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Section {
-    Appearance,
-    Themes,
-    Gameplay,
-    Gestures,
-    Online,
-    Analysis,
-    Ai,
-    Sound,
-    Notifications,
-    Voice,
-    Engine,
-    Accounts,
-    /// Everything KChess keeps on this computer and downloads, with the disk's free space.
-    Storage,
-    Updates,
-}
+pub use kchess_contracts::types::SettingsSection as Section;
 
 /// The groups of categories the sidebar lists while Settings is open, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,60 +38,49 @@ impl SectionGroup {
     /// Its categories, in the sidebar's order.
     pub fn sections(self) -> impl Iterator<Item = Section> {
         Section::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .filter(move |section| section.group() == self)
     }
 }
 
-impl Section {
-    /// Every category, in the sidebar's order.
-    pub const ALL: [Section; 14] = [
-        Section::Appearance,
-        Section::Themes,
-        Section::Sound,
-        Section::Notifications,
-        Section::Gameplay,
-        Section::Gestures,
-        Section::Voice,
-        Section::Engine,
-        Section::Analysis,
-        Section::Ai,
-        Section::Accounts,
-        Section::Online,
-        Section::Storage,
-        Section::Updates,
-    ];
+pub trait SectionExt {
+    fn label(self) -> &'static str;
+    fn icon(self) -> Icon;
+    fn group(self) -> SectionGroup;
+}
 
-    pub fn label(self) -> &'static str {
-        self.describe().0
+impl SectionExt for Section {
+    fn label(self) -> &'static str {
+        self.as_str()
     }
 
-    pub fn icon(self) -> Icon {
-        icon(self.describe().1)
+    fn icon(self) -> Icon {
+        icon(describe(self).0)
     }
 
-    pub fn group(self) -> SectionGroup {
-        self.describe().2
+    fn group(self) -> SectionGroup {
+        describe(self).1
     }
+}
 
-    /// Its name, icon and group, said once.
-    fn describe(self) -> (&'static str, &'static str, SectionGroup) {
-        use SectionGroup as G;
-        match self {
-            Section::Appearance => ("Appearance", "palette", G::Interface),
-            Section::Themes => ("Themes", "swatch-book", G::Interface),
-            Section::Sound => ("Sound", "volume-2", G::Interface),
-            Section::Notifications => ("Notifications", "bell", G::Interface),
-            Section::Gameplay => ("Gameplay", "chess-knight", G::Play),
-            Section::Gestures => ("Gestures", "hand", G::Play),
-            Section::Voice => ("Voice input", "mic", G::Play),
-            Section::Engine => ("Chess engine", "cpu", G::Analysis),
-            Section::Analysis => ("Cloud evaluation", "cloud", G::Analysis),
-            Section::Ai => ("AI", "lightbulb", G::Analysis),
-            Section::Accounts => ("Accounts", "user", G::Lichess),
-            Section::Online => ("Online play", "globe", G::Lichess),
-            Section::Storage => ("Storage", "hard-drive", G::System),
-            Section::Updates => ("Updates", "refresh-cw", G::System),
-        }
+/// Its icon and group, said once.
+fn describe(section: Section) -> (&'static str, SectionGroup) {
+    use SectionGroup as G;
+    match section {
+        Section::Appearance => ("palette", G::Interface),
+        Section::Themes => ("swatch-book", G::Interface),
+        Section::Sound => ("volume-2", G::Interface),
+        Section::Notifications => ("bell", G::Interface),
+        Section::Gameplay => ("chess-knight", G::Play),
+        Section::Gestures => ("hand", G::Play),
+        Section::Voice => ("mic", G::Play),
+        Section::Engine => ("cpu", G::Analysis),
+        Section::Analysis => ("cloud", G::Analysis),
+        Section::Ai => ("lightbulb", G::Analysis),
+        Section::Accounts => ("user", G::Lichess),
+        Section::Online => ("globe", G::Lichess),
+        Section::Storage => ("hard-drive", G::System),
+        Section::Updates => ("refresh-cw", G::System),
     }
 }

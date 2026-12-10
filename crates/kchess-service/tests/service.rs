@@ -15,8 +15,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use kchess_core::Config;
-use kchess_service::server::{ServeOptions, serve};
-use kchess_service::{Capability, Client, ClientEvent, ConnectError, Hello};
+use kchess_service::server::{ServeOptions, start};
+use kchess_service::{Capability, Client, ClientEvent, Hello};
 use serde_json::Value;
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -29,26 +29,19 @@ fn window(kind: &str) -> Hello {
     }
 }
 
-/// Serves `profile` in this process; resolves when the service stops.
-fn spawn_service(profile: &Path, idle: Duration) -> tokio::task::JoinHandle<Result<(), String>> {
+async fn spawn_service(profile: &Path, idle: Duration) -> tokio::task::JoinHandle<()> {
     let options = ServeOptions {
         config: Config::new(profile.to_path_buf()),
         idle,
     };
-    tokio::spawn(serve(options))
+    let serving = start(options).await.expect("the service starts");
+    tokio::spawn(serving.run())
 }
 
 async fn connect(profile: &Path, kind: &str) -> (Client, UnboundedReceiver<ClientEvent>) {
-    let deadline = tokio::time::Instant::now() + WAIT;
-    loop {
-        match Client::connect(profile, &window(kind)).await {
-            Ok(connected) => return connected,
-            Err(ConnectError::NotRunning) if tokio::time::Instant::now() < deadline => {
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-            Err(error) => panic!("could not connect: {error}"),
-        }
-    }
+    Client::connect(profile, &window(kind))
+        .await
+        .unwrap_or_else(|error| panic!("could not connect: {error}"))
 }
 
 /// The next event named `name`, skipping others.
@@ -74,7 +67,7 @@ async fn event(events: &mut UnboundedReceiver<ClientEvent>, name: &str) -> Value
 #[tokio::test(flavor = "multi_thread")]
 async fn a_dropped_call_stops_its_work_in_the_core() {
     let profile = tempfile::tempdir().expect("profile");
-    let service = spawn_service(profile.path(), Duration::from_secs(30));
+    let service = spawn_service(profile.path(), Duration::from_secs(30)).await;
     let (gpui, mut events) = connect(profile.path(), "gpui").await;
     // The client stays connected: only the call goes.
     let signing_in = tokio::spawn(gpui.call("connectLichess", vec![]));

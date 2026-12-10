@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use kchess_contracts::core_api::{AiApi as _, SystemApi};
-use kchess_contracts::types::{CustomThemeReport, UsageReport};
+use kchess_contracts::types::{CustomThemeReport, NetworkState, UsageReport};
 
 use crate::core::Core;
 use crate::host::Level;
@@ -86,5 +86,13 @@ impl SystemApi for Core {
         tokio::task::spawn_blocking(move || crate::themes::custom_themes(&*host, &data_dir))
             .await
             .map_err(|_| CoreError::new("Custom themes could not be read."))?
+    }
+
+    async fn network(&self) -> Result<NetworkState> {
+        let Some(connectivity) = self.host.connectivity() else {
+            return Ok(NetworkState { online: true });
+        };
+        connectivity.watch(Arc::clone(&self.host));
+        Ok(connectivity.state())
     }
 }

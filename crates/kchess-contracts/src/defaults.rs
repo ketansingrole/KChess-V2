@@ -1,8 +1,8 @@
 //! The default preferences, as data.
 
 use crate::types::{
-    Appearance, CloseAction, CoordinateMode, CoreSettings, EngineLevel, FrontendPreferences,
-    PieceAnimation, PromotionMode, ReviewAuto, Settings,
+    Appearance, CloseAction, CoordinateMode, CoreSettings, FrontendPreferences, PieceAnimation,
+    PromotionMode, ReviewAuto, Settings,
 };
 use kchess_domain::training::engine_levels;
 
@@ -11,20 +11,9 @@ const DEFAULT_CORRESPONDENCE_POLL_MINUTES: f64 = 5.0;
 /// Default sound volume (0.0–1.0).
 const DEFAULT_SOUND_VOLUME: f64 = 0.7;
 
-/// The engine levels in `Settings`, from the domain's training data.
-fn default_engine_levels() -> Result<Vec<EngineLevel>, String> {
-    engine_levels::default_levels()
-        .iter()
-        .map(|level| {
-            serde_json::from_value(serde_json::Value::String(level.clone()))
-                .map_err(|cause| format!("the bundled engine levels are not known levels: {cause}"))
-        })
-        .collect()
-}
-
 /// The default preferences. The engine levels are the domain's data (`training` data).
 pub fn default_settings() -> Result<Settings, String> {
-    let engine_levels = default_engine_levels()?;
+    let engine_levels = engine_levels::default_levels().to_vec();
     Ok(Settings {
         core: CoreSettings {
             engine_path: String::new(),

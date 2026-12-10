@@ -14,6 +14,7 @@ use kchess_hack as _;
 pub mod config;
 pub mod disk;
 pub mod env;
+pub mod executables;
 pub mod http;
 mod redact;
 

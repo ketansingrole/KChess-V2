@@ -10,6 +10,7 @@ use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{IndexPath, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_contracts::types::EngineLevel;
 use kchess_ui::space;
 use shakmaty::Color;
 
@@ -53,7 +54,7 @@ pub(crate) struct Chosen {
     pub setup: Setup,
     pub clock: Option<Clock>,
     pub color: Color,
-    pub level: String,
+    pub level: EngineLevel,
     pub opponent: Opponent,
 }
 
@@ -67,7 +68,7 @@ pub(crate) struct GameOptions {
     clock: Choices,
     color: Choices,
     level: Choices,
-    levels: Vec<String>,
+    levels: Vec<EngineLevel>,
     /// Stockfish, the rating bands (`human::BANDS`), then each player whose games were downloaded,
     /// as `opponents` lists them.
     opponent: Choices,
@@ -87,14 +88,14 @@ pub(crate) struct Current {
     pub setup: Setup,
     pub clock: Option<Clock>,
     pub color: Color,
-    pub level: String,
+    pub level: EngineLevel,
     pub opponent: Opponent,
 }
 
 impl GameOptions {
     pub(crate) fn new(
         current: Current,
-        levels: (Vec<String>, Vec<SharedString>),
+        levels: (Vec<EngineLevel>, Vec<SharedString>),
         on_start: impl Fn(Chosen, &mut Window, &mut App) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -310,8 +311,8 @@ impl GameOptions {
             level: self
                 .levels
                 .get(row(&self.level))
-                .cloned()
-                .unwrap_or_else(|| "club".into()),
+                .copied()
+                .unwrap_or(EngineLevel::Club),
             // Their games start from the usual position; another start leaves them out.
             opponent: if self.start == Start::Standard {
                 self.opponent(cx)

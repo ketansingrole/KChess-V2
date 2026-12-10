@@ -7,6 +7,7 @@ use crate::support;
 use std::sync::Arc;
 
 use kchess_core_engine::engine::EngineContext;
+use kchess_domain::misc::constants::EngineLevel;
 use serde_json::json;
 
 /// The computer's search over the real Fairy-Stockfish, which `random` makes play its random
@@ -49,7 +50,11 @@ async fn the_computer_plays_a_variant_by_its_rules() {
     for random in [1.0, 0.0] {
         let search = variant_search(engine.clone(), random);
         for (variant, fen, moves) in &games {
-            let level = if random == 0.0 { "beginner" } else { "max" };
+            let level = if random == 0.0 {
+                EngineLevel::Beginner
+            } else {
+                EngineLevel::Max
+            };
             let reply = search
                 .best_move(
                     json!(moves),
@@ -58,7 +63,7 @@ async fn the_computer_plays_a_variant_by_its_rules() {
                     json!({ "fen": fen, "variant": variant, "movetime": 100 }),
                 )
                 .await
-                .unwrap_or_else(|cause| panic!("{variant} {level}: {}", cause.message));
+                .unwrap_or_else(|cause| panic!("{variant} {level:?}: {}", cause.message));
             let mut line: Vec<String> = moves.iter().map(|mv| mv.to_string()).collect();
             line.push(reply.clone());
             assert_eq!(
@@ -68,7 +73,7 @@ async fn the_computer_plays_a_variant_by_its_rules() {
                     &line
                 ),
                 Some(line.len()),
-                "{variant} {level} played {reply}"
+                "{variant} {level:?} played {reply}"
             );
         }
         search.stop_engine(true);
