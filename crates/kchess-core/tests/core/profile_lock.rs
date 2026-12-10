@@ -5,7 +5,7 @@
 use std::fs::File;
 use std::sync::Arc;
 
-use kchess_core::profile_lock::ProfileClaim;
+use kchess_core::profile_lock::{ProfileClaim, is_profile_in_use};
 use kchess_core::{Config, Core};
 use kchess_core_base::test_host::TestHost;
 
@@ -29,6 +29,7 @@ fn a_lock_held_elsewhere_refuses_the_claim() {
     let refused = ProfileClaim::claim(dir.path());
     let err = refused.err().expect("held profile is refused");
     assert_eq!(err.to_string(), RUNNING);
+    assert!(is_profile_in_use(&err));
     // Releasing the holder frees the profile without any core involved.
     drop(_holder);
     let claim = ProfileClaim::claim(dir.path()).expect("released profile claims");

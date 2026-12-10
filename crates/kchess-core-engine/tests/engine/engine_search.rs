@@ -8,6 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use kchess_core_engine::engine::search::Search;
+use kchess_domain::misc::constants::EngineLevel;
 use serde_json::json;
 use support::{context, fake_path, host, log_path, received, scheduler};
 
@@ -22,7 +23,7 @@ async fn best_move_sends_the_level_options_and_the_position() {
     let log = log_path("best-move");
     let (search, _) = search_with("search", false, &log);
     // Beginner plays random moves some of the time, so its move is not the engine's.
-    for level in ["casual", "max"] {
+    for level in [EngineLevel::Casual, EngineLevel::Max] {
         let mv = search
             .best_move(
                 json!(["e2e4"]),
@@ -33,7 +34,7 @@ async fn best_move_sends_the_level_options_and_the_position() {
             .await
             .expect("a move");
         // The scripted engine answers with the first move of its principal variation.
-        assert_eq!(mv, "e2e4", "{level}");
+        assert_eq!(mv, "e2e4", "{level:?}");
     }
     let lines = received(&log);
     assert!(
@@ -80,7 +81,7 @@ async fn invalid_moves_are_refused_before_any_engine_starts() {
     let log = log_path("invalid");
     let (search, _) = search_with("search", false, &log);
     let error = search
-        .best_move(json!(["e2e5"]), "max", &fake_path(), json!({}))
+        .best_move(json!(["e2e5"]), EngineLevel::Max, &fake_path(), json!({}))
         .await
         .expect_err("an illegal move");
     assert_eq!(error.message, "Invalid computer position or move history.");

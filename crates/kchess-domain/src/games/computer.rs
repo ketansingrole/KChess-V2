@@ -80,7 +80,7 @@ pub fn pick_from_games(moves: &[(String, u64)], roll: f64) -> Option<String> {
 pub struct State {
     pub moves: Vec<String>,
     pub ply: usize,
-    pub level: String,
+    pub level: EngineLevel,
     #[serde(with = "crate::color::by_name")]
     #[schemars(with = "crate::color::ColorName")]
     pub color: Color,
@@ -122,7 +122,8 @@ impl Runtime {
 pub struct Saved {
     pub moves: Option<Vec<String>>,
     pub ply: Option<usize>,
-    pub level: Option<String>,
+    #[serde(default, deserialize_with = "known_level")]
+    pub level: Option<EngineLevel>,
     #[serde(default, with = "crate::color::option_by_name")]
     #[schemars(with = "Option<crate::color::ColorName>")]
     pub color: Option<Color>,
@@ -145,7 +146,7 @@ impl State {
         let mut state = State {
             moves: saved.moves.unwrap_or_default(),
             ply: saved.ply.unwrap_or(0),
-            level: saved.level.unwrap_or_else(|| "club".into()),
+            level: saved.level.unwrap_or(EngineLevel::Club),
             color: saved.color.unwrap_or(Color::White),
             resigned: saved.resigned.unwrap_or(false),
             setup: saved.setup.unwrap_or_else(Setup::standard),
@@ -202,7 +203,7 @@ pub struct SearchRequest {
     pub epoch: u64,
     pub count: usize,
     pub moves: Vec<String>,
-    pub level: String,
+    pub level: EngineLevel,
     pub options: SearchOptions,
 }
 
@@ -269,8 +270,8 @@ impl ComputerGame {
         self.state.color
     }
 
-    pub fn level(&self) -> &str {
-        &self.state.level
+    pub fn level(&self) -> EngineLevel {
+        self.state.level
     }
 
     pub fn clock(&self) -> Option<Clock> {
@@ -313,8 +314,8 @@ impl ComputerGame {
         self.state.color = color;
     }
 
-    pub fn set_level(&mut self, level: &str) {
-        self.state.level = level.to_string();
+    pub fn set_level(&mut self, level: EngineLevel) {
+        self.state.level = level;
     }
 
     pub fn opponent(&self) -> Opponent {
@@ -325,15 +326,18 @@ impl ComputerGame {
         self.state.set_opponent(opponent);
     }
 
-    pub(crate) fn engine_name(&self) -> Result<String, String> {
+    pub(crate) fn engine_name(&self) -> String {
         if let Some(band) = self.state.people {
-            return Ok(super::human::name(band));
+            return super::human::name(band);
         }
-        let engine = format!("Stockfish ({})", level_info(&self.state.level)?.label);
-        Ok(match &self.state.sparring {
+        let engine = format!(
+            "Stockfish ({})",
+            engine_levels::info(self.state.level).label
+        );
+        match &self.state.sparring {
             Some(sparring) => format!("{engine} as {}", sparring.player),
             None => engine,
-        })
+        }
     }
 
     fn set_board(&mut self, board: Board) {
@@ -508,7 +512,7 @@ impl ComputerGame {
             Some(_) => {
                 let time = match self.state.people {
                     Some(band) => super::human::movetime(band) as f64,
-                    None => level_info(&self.state.level)?.time,
+                    None => engine_levels::info(self.state.level).time,
                 };
                 let increment = self.state.clock.map_or(0.0, |clock| clock.increment);
                 let budget = (left / 30.0 + increment * 800.0).floor();
@@ -527,7 +531,7 @@ impl ComputerGame {
             epoch: self.state.epoch,
             count: self.state.moves.len(),
             moves: self.state.moves.clone(),
-            level: self.state.level.clone(),
+            level: self.state.level,
             options,
         }))
     }
@@ -702,7 +706,7 @@ impl ComputerGame {
         Saved {
             moves: Some(self.state.moves.clone()),
             ply: Some(self.state.ply),
-            level: Some(self.state.level.clone()),
+            level: Some(self.state.level),
             color: Some(self.state.color),
             resigned: Some(self.state.resigned),
             setup: Some(self.state.setup.clone()),
@@ -718,7 +722,7 @@ impl ComputerGame {
         ComputerSession {
             moves: self.state.moves.clone(),
             ply: self.state.ply,
-            level: EngineLevel::from_key(&self.state.level).unwrap_or(EngineLevel::Club),
+            level: self.state.level,
             color: self.state.color,
             resigned: self.state.resigned,
             setup: self.state.setup.clone(),
@@ -731,7 +735,7 @@ impl ComputerGame {
     }
 
     pub fn archive_snapshot(&self) -> Result<Snapshot, String> {
-        let engine = self.engine_name()?;
+        let engine = self.engine_name();
         let (white, black) = players(self.state.color, &engine);
         let (white, black) = (white.to_string(), black.to_string());
         let reason = self
@@ -759,8 +763,11 @@ impl ComputerGame {
     }
 }
 
-fn level_info(level: &str) -> Result<&'static engine_levels::EngineLevelInfo, String> {
-    engine_levels::info(level).ok_or_else(|| format!("unknown engine level {level}"))
+fn known_level<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<EngineLevel>, D::Error> {
+    let saved = Option::<String>::deserialize(deserializer)?;
+    Ok(saved.as_deref().and_then(EngineLevel::from_key))
 }
 
 #[cfg(test)]
@@ -952,6 +959,15 @@ mod tests {
         let game = ComputerGame::resume(Some(serde_json::from_value(flagged).unwrap()), &host(0.))
             .unwrap();
         assert_eq!(json!(game.snapshot(0.))["flagged"], "white");
+    }
+
+    #[test]
+    fn a_session_saved_at_a_level_this_release_does_not_know_plays_at_club() {
+        let saved = json!({ "level": "from-a-later-release", "moves": ["e2e4"] });
+        let game =
+            ComputerGame::resume(Some(serde_json::from_value(saved).unwrap()), &host(0.)).unwrap();
+        assert_eq!(game.level(), EngineLevel::Club);
+        assert_eq!(json!(game.snapshot(0.))["level"], "club");
     }
 
     #[test]
@@ -1148,16 +1164,13 @@ mod tests {
     fn the_imitated_player_is_kept_with_the_game_and_names_the_computer() {
         let mut game = ComputerGame::resume(None, &host(0.)).unwrap();
         assert_eq!(game.opponent(), Opponent::Engine);
-        assert_eq!(game.engine_name().unwrap(), "Stockfish (Club Player)");
+        assert_eq!(game.engine_name(), "Stockfish (Club Player)");
         let sparring = Sparring {
             database: "player-lichess-carlsen".into(),
             player: "Carlsen".into(),
         };
         game.set_opponent(Opponent::Player(sparring.clone()));
-        assert_eq!(
-            game.engine_name().unwrap(),
-            "Stockfish (Club Player) as Carlsen"
-        );
+        assert_eq!(game.engine_name(), "Stockfish (Club Player) as Carlsen");
         let session = game.session(0.);
         assert_eq!(session.sparring.as_ref(), Some(&sparring));
         assert_eq!(session.people, None);
@@ -1173,7 +1186,7 @@ mod tests {
     fn people_of_a_band_are_kept_with_the_game_and_name_the_computer() {
         let mut game = ComputerGame::resume(None, &host(0.)).unwrap();
         game.set_opponent(Opponent::People(1600));
-        assert_eq!(game.engine_name().unwrap(), "Players rated 1600");
+        assert_eq!(game.engine_name(), "Players rated 1600");
         let session = game.session(0.);
         assert_eq!(
             (session.people, session.sparring.as_ref()),

@@ -128,12 +128,7 @@ impl ComputerPage {
     /// Review the game on the analysis board, opened at the move being looked at, with the
     /// level Stockfish played at (or the people it played like).
     pub(crate) fn review_game(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let level = || {
-            format!(
-                "Stockfish ({})",
-                crate::game::engine_level_label(self.game.level())
-            )
-        };
+        let level = || format!("Stockfish ({})", engine_levels::label(self.game.level()));
         let engine = match self.game.opponent() {
             Opponent::Player(sparring) => format!("{} as {}", level(), sparring.player),
             Opponent::People(band) => human::name(band),

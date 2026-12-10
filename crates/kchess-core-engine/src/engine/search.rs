@@ -16,7 +16,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::future::{BoxFuture, ready};
-use serde::Deserialize;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
@@ -33,6 +32,8 @@ use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::BestMoveOptions;
 use kchess_domain::games::human::{self, Candidate};
 use kchess_domain::js::number_to_string as js_number;
+use kchess_domain::misc::constants::EngineLevel;
+use kchess_domain::training::engine_levels::{self, EngineLevelInfo};
 use kchess_domain::training::guess::Eval;
 use kchess_domain::training::uci_info::parse_info;
 
@@ -47,24 +48,11 @@ const WARM_IDLE: Duration = Duration::from_secs(120);
 #[doc(hidden)]
 pub type RandomSource = Arc<dyn Fn() -> f64 + Send + Sync>;
 
-/// `EngineLevelInfo` for the level asked for.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct LevelProfile {
-    time: f64,
-    #[serde(default)]
-    uci_elo: Option<f64>,
-    #[serde(default)]
-    skill: Option<f64>,
-    #[serde(default)]
-    random_move: Option<f64>,
-}
-
 /// How strong the move is: the engine's at a level, or one people of a rating would play, or
 /// the engine's best at full strength with its score (`best_line`).
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 enum Strength {
-    Level(String),
+    Level(EngineLevel),
     Human(u32),
     Line,
 }
@@ -79,7 +67,7 @@ pub struct Found {
 impl std::fmt::Display for Strength {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Strength::Level(level) => write!(f, "level={level}"),
+            Strength::Level(level) => write!(f, "level={}", level.as_str()),
             Strength::Human(rating) => write!(f, "rating={rating}"),
             Strength::Line => write!(f, "line"),
         }
@@ -236,11 +224,11 @@ impl Search {
     pub fn best_move(
         &self,
         moves: Value,
-        level: &str,
+        level: EngineLevel,
         configured: &str,
         options: Value,
     ) -> BoxFuture<'static, Result<String>> {
-        let strength = Strength::Level(level.to_string());
+        let strength = Strength::Level(level);
         moved(self.checked_search(moves, strength, configured, options))
     }
 
@@ -296,11 +284,11 @@ impl Search {
     pub fn best_move_with_settings<'a>(
         &self,
         moves: Vec<String>,
-        level: &str,
+        level: EngineLevel,
         options: BestMoveOptions,
         configured: impl Future<Output = Result<String>> + Send + 'a,
     ) -> BoxFuture<'a, Result<String>> {
-        let strength = Strength::Level(level.to_string());
+        let strength = Strength::Level(level);
         moved(self.search_with_settings(moves, strength, options, configured))
     }
 
@@ -440,18 +428,6 @@ fn prepare(
     })
 }
 
-/// The level's search profile.
-fn level_profile(level: &str) -> Result<LevelProfile> {
-    let info = kchess_domain::training::engine_levels::info(level)
-        .ok_or_else(|| CoreError::new(format!("Unknown engine level {level}.")))?;
-    Ok(LevelProfile {
-        time: info.time,
-        uci_elo: info.uci_elo,
-        skill: info.skill,
-        random_move: info.random_move,
-    })
-}
-
 /// One attempt at the search: waits in line, locates the engine, reuses or starts the warm
 /// process, and searches under the scheduler's lease.
 async fn attempt(
@@ -472,12 +448,6 @@ async fn attempt(
     key.clone_from(&located.key);
     wanted()?;
     let target = shared.warm.open(&located, || token.is_cancelled())?.uci;
-    let profile = match &request.strength {
-        Strength::Level(level) => Some(level_profile(level)?),
-        // Full strength: the strongest level's profile.
-        Strength::Line => Some(level_profile("max")?),
-        Strength::Human(_) => None,
-    };
     shared
         .ctx
         .lease(Priority::Computer, token, async {
@@ -485,20 +455,16 @@ async fn attempt(
             target.ready().await?;
             wanted()?;
             target.write("ucinewgame")?;
-            match (&request.strength, &profile) {
-                (Strength::Level(_) | Strength::Line, Some(profile)) => {
-                    search_under_lease(shared, request, profile, &target, token).await
-                }
-                (Strength::Human(rating), _) => {
-                    human_search(shared, request, *rating, &target, token)
+            let level = match request.strength {
+                Strength::Human(rating) => {
+                    return human_search(shared, request, rating, &target, token)
                         .await
-                        .map(|uci| Found { uci, score: None })
+                        .map(|uci| Found { uci, score: None });
                 }
-                (Strength::Level(level), None) => {
-                    Err(CoreError::new(format!("Unknown engine level {level}.")))
-                }
-                (Strength::Line, None) => Err(CoreError::new("Unknown engine level max.")),
-            }
+                Strength::Level(level) => level,
+                Strength::Line => EngineLevel::Max,
+            };
+            search_under_lease(shared, request, engine_levels::info(level), &target, token).await
         })
         .await
 }
@@ -602,7 +568,7 @@ async fn human_search(
 async fn search_under_lease(
     shared: &Arc<Shared>,
     request: &Request,
-    profile: &LevelProfile,
+    profile: &EngineLevelInfo,
     target: &UciController,
     token: &CancellationToken,
 ) -> Result<Found> {
@@ -732,7 +698,7 @@ mod tests {
             variant: Some(kchess_domain::variant::Variant::Crazyhouse),
             ..BestMoveOptions::default()
         };
-        let max = || Strength::Level("max".into());
+        let max = || Strength::Level(super::EngineLevel::Max);
         let request = prepare(moves.clone(), options, max(), "").expect("a crazyhouse game");
         assert_eq!(request.moves, moves);
         assert_eq!(request.variant, Some("crazyhouse"));

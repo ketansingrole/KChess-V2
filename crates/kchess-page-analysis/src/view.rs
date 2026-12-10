@@ -51,10 +51,7 @@ impl AnalysisPage {
                             .pressable_text(palette.highlighted)
                     })
                     .on_click(move |_, window, cx| {
-                        crate::prefs::set(
-                            cx,
-                            ViewPreference::AnalysisTool(Some(choice.key().into())),
-                        );
+                        crate::prefs::set(cx, ViewPreference::AnalysisTool(Some(choice)));
                         window.refresh();
                     })
                     .child(glyph.size(icon_size::MEDIUM))
@@ -562,12 +559,7 @@ impl AnalysisPage {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let palette = *cx.global::<Palette>();
-        let tool = Tool::of(
-            &crate::prefs::get(cx)
-                .analysis_tool
-                .clone()
-                .unwrap_or_else(|| "moves".into()),
-        );
+        let tool = crate::shown_tool(cx);
         let pause = Self::pause(cx);
         let board_size = self.board_size(window);
         let tool_body: AnyElement = match tool {

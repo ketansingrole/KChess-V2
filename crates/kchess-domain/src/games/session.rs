@@ -199,7 +199,7 @@ impl From<ComputerSession> for super::computer::Saved {
         super::computer::Saved {
             moves: Some(session.moves),
             ply: Some(session.ply),
-            level: Some(session.level.as_str().to_string()),
+            level: Some(session.level),
             color: Some(session.color),
             resigned: Some(session.resigned),
             setup: Some(session.setup),

@@ -20,7 +20,7 @@ use crate::lichess::accounts::path_segment;
 use crate::lichess::challenges::is_game_id;
 use crate::lichess::client::{Auth, Lane as RequestLane};
 use crate::lichess::decode::{List, Loose, each};
-use crate::lichess::settle::{outcome_unknown, read_again, settle};
+use crate::lichess::settle::{read_again, settle};
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 
 use crate::lichess::online::requests::{Emitter, Listen, StreamRequest};
@@ -606,7 +606,7 @@ impl OnlineSession {
                       again.";
         match (sent, before) {
             (Ok(_), _) => Ok(()),
-            (Err(cause), Some(before)) if outcome_unknown(&cause) => {
+            (Err(cause), Some(before)) if cause.may_have_been_done() => {
                 settle(cause, unsure, || async {
                     let now = self.times_said(id, room, &auth, &account, text).await?;
                     Ok((now > before).then_some(()))
@@ -614,7 +614,7 @@ impl OnlineSession {
                 .await
             }
             // The chat could not be read first, so it cannot tell.
-            (Err(cause), None) if outcome_unknown(&cause) => {
+            (Err(cause), None) if cause.may_have_been_done() => {
                 Err(CoreError::new(unsure).with_kind(ErrorKind::Unavailable))
             }
             (Err(cause), _) => Err(cause),

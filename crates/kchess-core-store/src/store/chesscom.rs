@@ -5,26 +5,28 @@
 //! month is not downloaded again, and a month that ended and was read in full is not asked again.
 
 use rusqlite::{Connection, OptionalExtension, params};
-use serde::Serialize;
-use serde_json::Value;
 
-use super::games::{GameRows, as_json, purge_account_data, trim_games};
+use super::games::{GameRows, purge_account_data, trim_games};
 use super::sql::{Sql as _, transaction};
 use crate::time::now_ms;
 use kchess_contracts::error::{CoreError, Result};
-use kchess_contracts::types::ChesscomAccount;
+use kchess_contracts::types::{ChesscomAccount, LichessGame};
 use kchess_domain::chesscom::account_of;
 
 /// What was last read of one month's archive.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Archive {
-    month: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    etag: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    last_modified: Option<String>,
-    complete: bool,
+#[derive(Debug, Clone, PartialEq)]
+pub struct Archive {
+    pub month: String,
+    pub etag: Option<String>,
+    pub last_modified: Option<String>,
+    pub complete: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MonthArchive {
+    pub username: String,
+    pub read: Archive,
+    pub games: Vec<LichessGame>,
 }
 
 pub fn accounts(db: &Connection) -> Result<Vec<ChesscomAccount>> {
@@ -82,13 +84,13 @@ pub fn remove_account(db: &Connection, username: &str) -> Result<Vec<ChesscomAcc
 }
 
 /// What was last read of each month's archive of a player.
-pub fn archives(db: &Connection, username: &str) -> Result<Value> {
+pub fn archives(db: &Connection, username: &str) -> Result<Vec<Archive>> {
     let mut statement = db
         .prepare(
             "SELECT month, etag, lastModified, complete FROM chesscom_archives WHERE username = ? COLLATE NOCASE ORDER BY month",
         )
         .sql()?;
-    let rows = statement
+    statement
         .query_map([username], |row| {
             Ok(Archive {
                 month: row.get(0)?,
@@ -99,27 +101,23 @@ pub fn archives(db: &Connection, username: &str) -> Result<Value> {
         })
         .sql()?
         .collect::<rusqlite::Result<Vec<_>>>()
-        .sql()?;
-    as_json(rows)
+        .sql()
 }
 
 /// One month's games and its validators, in one transaction: a month is never marked read
-/// without its games. `archive` is `{username, month, etag?, lastModified?, complete, games}`,
-/// each game a `games` row (`kchess_readers::chesscom::game_row`).
-pub fn save_archive(db: &Connection, archive: &Value) -> Result<()> {
-    let text = |key: &str| archive.get(key).and_then(Value::as_str);
-    let username = text("username").ok_or_else(|| CoreError::new("Invalid archive."))?;
-    let month = text("month").ok_or_else(|| CoreError::new("Invalid archive."))?;
-    let games = archive
-        .get("games")
-        .and_then(Value::as_array)
-        .map_or(&[][..], Vec::as_slice);
+/// without its games.
+pub fn save_archive(db: &Connection, archive: &MonthArchive) -> Result<()> {
+    let MonthArchive {
+        username,
+        read,
+        games,
+    } = archive;
     transaction(db, || {
         let account = account_of(&stored(db, username)?);
         let mut rows = GameRows::new(db)?;
         for game in games {
             // The row's account is the stored player's, whatever case the archive spelled it in.
-            rows.write(game, Some(&account))?;
+            rows.write_game(game, &account)?;
         }
         db.execute(
             "INSERT INTO chesscom_archives (username, month, etag, lastModified, complete) VALUES (?, ?, ?, ?, ?)
@@ -127,10 +125,10 @@ pub fn save_archive(db: &Connection, archive: &Value) -> Result<()> {
                lastModified = excluded.lastModified, complete = excluded.complete",
             params![
                 username,
-                month,
-                text("etag"),
-                text("lastModified"),
-                archive.get("complete").and_then(Value::as_bool).unwrap_or(false),
+                read.month,
+                read.etag,
+                read.last_modified,
+                read.complete,
             ],
         )
         .sql()?;
@@ -156,7 +154,9 @@ pub fn finish_sync(db: &Connection, username: &str, synced_at: i64) -> Result<()
 mod tests {
     use super::*;
     use crate::store::games::MAX_GAMES;
-    use serde_json::json;
+    use kchess_domain::color::Color;
+    use kchess_domain::perf::{Perf, Speed};
+    use kchess_domain::records::games::GameStatus;
 
     fn database() -> Connection {
         let db = Connection::open_in_memory().unwrap();
@@ -165,14 +165,44 @@ mod tests {
         db
     }
 
-    fn game(id: &str, created_at: i64) -> Value {
-        json!({
-            "id": id, "account": "ignored", "createdAt": created_at, "lastMoveAt": created_at,
-            "rated": true, "speed": "blitz", "perf": "blitz", "status": "resign",
-            "winner": "white", "color": "white", "opponent": "bob", "opponentRating": 1400,
-            "playerRating": 1500, "ratingDiff": null, "opening": null, "moves": "e4 e5",
-            "pgn": "1. e4 e5 1-0",
-        })
+    fn game(id: &str, created_at: i64) -> LichessGame {
+        LichessGame {
+            id: id.into(),
+            account: "ignored".into(),
+            created_at,
+            last_move_at: created_at,
+            rated: true,
+            speed: Speed::Blitz.into(),
+            perf: Perf::Speed(Speed::Blitz).into(),
+            status: GameStatus::Resign.into(),
+            winner: Some(Color::White),
+            color: Color::White,
+            opponent: "bob".into(),
+            opponent_rating: Some(1400),
+            player_rating: Some(1500),
+            rating_diff: None,
+            opening: None,
+            moves: "e4 e5".into(),
+            pgn: Some("1. e4 e5 1-0".into()),
+        }
+    }
+
+    fn month(
+        username: &str,
+        etag: Option<&str>,
+        complete: bool,
+        games: Vec<LichessGame>,
+    ) -> MonthArchive {
+        MonthArchive {
+            username: username.into(),
+            read: Archive {
+                month: "2024/03".into(),
+                etag: etag.map(str::to_owned),
+                last_modified: None,
+                complete,
+            },
+            games,
+        }
     }
 
     fn count(db: &Connection, account: &str) -> i64 {
@@ -201,27 +231,35 @@ mod tests {
             [],
         )
         .unwrap();
-        let archive = json!({
-            "username": "ALICE", "month": "2024/03", "etag": "\"v1\"", "complete": true,
-            "games": [game("cc-l1", 10), game("cc-l2", 20)],
-        });
+        let archive = month(
+            "ALICE",
+            Some("\"v1\""),
+            true,
+            vec![game("cc-l1", 10), game("cc-l2", 20)],
+        );
         save_archive(&db, &archive).unwrap();
         assert_eq!(count(&db, "Alice@chess.com"), 2);
-        let saved = archives(&db, "alice").unwrap();
-        assert_eq!(saved[0]["month"], "2024/03");
-        assert_eq!(saved[0]["etag"], "\"v1\"");
-        assert_eq!(saved[0]["complete"], true);
+        assert_eq!(
+            archives(&db, "alice").unwrap(),
+            std::slice::from_ref(&archive.read)
+        );
+        assert_eq!(
+            super::super::games::synced_game(&db, "cc-l2").unwrap(),
+            Some(LichessGame {
+                account: "Alice@chess.com".into(),
+                ..game("cc-l2", 20)
+            })
+        );
         remove_account(&db, "alice").unwrap();
         assert_eq!(count(&db, "Alice@chess.com"), 0);
         assert_eq!(count(&db, "alice"), 1);
-        assert_eq!(archives(&db, "alice").unwrap(), json!([]));
+        assert_eq!(archives(&db, "alice").unwrap(), []);
     }
 
     #[test]
     fn a_removed_player_takes_no_more_games() {
         let db = database();
-        let archive = json!({ "username": "carol", "month": "2024/03", "complete": true,
-            "games": [game("cc-l1", 10)] });
+        let archive = month("carol", None, true, vec![game("cc-l1", 10)]);
         let error = save_archive(&db, &archive).unwrap_err();
         assert!(error.message.contains("removed"), "{}", error.message);
         assert_eq!(count(&db, "carol@chess.com"), 0);
@@ -232,11 +270,10 @@ mod tests {
     fn a_sync_keeps_the_newest_games() {
         let db = database();
         add_account(&db, "dave").unwrap();
-        let games: Vec<Value> = (0..(MAX_GAMES + 3))
+        let games: Vec<LichessGame> = (0..(MAX_GAMES + 3))
             .map(|n| game(&format!("cc-l{n}"), n))
             .collect();
-        let archive = json!({ "username": "dave", "month": "2024/03", "complete": false,
-            "games": games });
+        let archive = month("dave", None, false, games);
         save_archive(&db, &archive).unwrap();
         finish_sync(&db, "dave", 99).unwrap();
         assert_eq!(count(&db, "dave@chess.com"), MAX_GAMES);

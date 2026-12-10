@@ -94,14 +94,9 @@ impl Repertoire {
                             cx.notify();
                         });
                         if let Some(id) = result.id.clone() {
-                            let side = if color == Color::White {
-                                "white"
-                            } else {
-                                "black"
-                            };
                             crate::prefs::set(
                                 cx,
-                                ViewPreference::RepertoireColor(Some(side.to_string())),
+                                ViewPreference::RepertoireColor(Some(color.into())),
                             );
                             train_study(id, window, cx);
                         }

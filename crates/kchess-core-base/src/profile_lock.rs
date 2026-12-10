@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
 
 use kchess_contracts::error::{CoreError, Result};
+use kchess_host::config::PROFILE_LOCK;
 
 use crate::tasks::lock;
 
@@ -17,8 +18,6 @@ static PROFILES: LazyLock<Mutex<HashMap<PathBuf, u64>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 static CLAIMS: AtomicU64 = AtomicU64::new(1);
 
-/// The lock file a live core holds in its profile directory.
-const PROFILE_LOCK: &str = "profile.lock";
 const DELETE_ALL_DATA: &str = "delete-all-data";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -26,6 +25,27 @@ pub enum Erased {
     NotAsked,
     All,
     AllBut(Vec<String>),
+}
+
+const IN_USE: &str = "A KChess core is already running for this profile.";
+
+#[derive(Debug)]
+pub struct ProfileInUse;
+
+impl std::fmt::Display for ProfileInUse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("another core holds the profile lock")
+    }
+}
+
+impl std::error::Error for ProfileInUse {}
+
+fn in_use() -> CoreError {
+    CoreError::new(IN_USE).with_cause(ProfileInUse)
+}
+
+pub fn is_profile_in_use(error: &CoreError) -> bool {
+    std::error::Error::source(error).is_some_and(|cause| cause.is::<ProfileInUse>())
 }
 
 /// One core's claim on its profile directory.
@@ -44,9 +64,7 @@ impl ProfileClaim {
         let token = CLAIMS.fetch_add(1, Ordering::SeqCst);
         let mut profiles = lock(&PROFILES);
         if profiles.contains_key(&path) {
-            return Err(CoreError::new(
-                "A KChess core is already running for this profile.",
-            ));
+            return Err(in_use());
         }
         // The in-process map cannot see a second process, so the claim also holds an OS
         // advisory lock on a lock file in the data dir for the core's lifetime (`flock` on
@@ -56,9 +74,7 @@ impl ProfileClaim {
             .map_err(|cause| CoreError::caused_by("Could not lock the profile.", cause))?;
         if let Err(cause) = lock.try_lock() {
             return Err(match cause {
-                std::fs::TryLockError::WouldBlock => {
-                    CoreError::new("A KChess core is already running for this profile.")
-                }
+                std::fs::TryLockError::WouldBlock => in_use(),
                 std::fs::TryLockError::Error(locked) => {
                     CoreError::caused_by("Could not lock the profile.", locked)
                 }

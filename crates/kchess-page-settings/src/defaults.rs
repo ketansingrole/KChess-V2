@@ -11,7 +11,7 @@ use gpui_kit::*;
 use kchess_contracts::types::Settings;
 use kchess_ui_app::settings::SettingKey;
 
-use super::{Section, TOGGLES, Toggle};
+use super::{Section, SectionExt as _, TOGGLES, Toggle};
 use kchess_ui::icon;
 
 /// The stored settings that are not yes/no toggles (`TOGGLES`), named as their Settings rows.
@@ -268,7 +268,11 @@ mod tests {
         for key in SettingKey::ALL {
             assert!(name(*key).is_some(), "{key:?} has no name");
         }
-        let restored: Vec<SettingKey> = Section::ALL.into_iter().flat_map(section_keys).collect();
+        let restored: Vec<SettingKey> = Section::ALL
+            .iter()
+            .copied()
+            .flat_map(section_keys)
+            .collect();
         let expected = SettingKey::ALL
             .iter()
             .filter(|key| !KEPT.contains(key))

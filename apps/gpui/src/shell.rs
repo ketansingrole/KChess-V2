@@ -16,6 +16,7 @@ use kchess_ui::space;
 use std::time::Duration;
 
 use crate::assets::icon;
+use crate::pages::PageExt as _;
 use crate::pages::settings::Section;
 use crate::pages::{ActionRole, NavGroup, Page, PageCommand, Pages};
 use crate::part::Part;
@@ -475,8 +476,9 @@ fn window_title(page: Page) -> String {
 }
 
 fn left_on(cx: &App) -> Option<Page> {
-    let name = crate::prefs::get(cx).last_page.as_deref()?;
-    Page::named(name).filter(|page| !matches!(page, Page::Dashboard | Page::Settings))
+    crate::prefs::get(cx)
+        .last_page
+        .filter(|page| !matches!(page, Page::Dashboard | Page::Settings))
 }
 
 /// The pages made ahead, a moment after the window shows: making them is most of their first
@@ -711,7 +713,7 @@ impl Workspace {
     fn choose(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         page.remember();
         if page != Page::Settings {
-            crate::prefs::keep(cx, ViewPreference::LastPage(Some(format!("{page:?}"))));
+            crate::prefs::keep(cx, ViewPreference::LastPage(Some(page)));
         }
         let current = self.pages.current();
         if !self.navigating {

@@ -18,7 +18,10 @@ use crate::reviews::ReviewHandle;
 impl AnalysisPage {
     /// Review the main line now; the engine makes way for it.
     pub(crate) fn request_review(&mut self, cx: &mut Context<Self>) {
-        crate::prefs::set(cx, ViewPreference::AnalysisTool(Some("review".into())));
+        crate::prefs::set(
+            cx,
+            ViewPreference::AnalysisTool(Some(kchess_contracts::types::AnalysisTool::Review)),
+        );
         self.review.request_error = None;
         let moves = self.mainline();
         if moves.is_empty() {
@@ -206,7 +209,12 @@ impl AnalysisPage {
                 } else {
                     this.start_practice(&key, cx);
                     // The move list beside the practice card shows the moves around each position.
-                    crate::prefs::set(cx, ViewPreference::AnalysisTool(Some("moves".into())));
+                    crate::prefs::set(
+                        cx,
+                        ViewPreference::AnalysisTool(Some(
+                            kchess_contracts::types::AnalysisTool::Moves,
+                        )),
+                    );
                 }
                 cx.notify();
             })

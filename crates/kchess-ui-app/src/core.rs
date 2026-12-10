@@ -622,10 +622,6 @@ pub fn alerts_here(cx: &App) -> bool {
         .is_none_or(|owner| owner == own)
 }
 
-pub struct TestLichessOrigin(pub String);
-
-impl Global for TestLichessOrigin {}
-
 #[derive(Clone)]
 pub struct AppCore {
     pub bridge: Arc<CoreBridge>,
