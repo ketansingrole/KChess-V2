@@ -153,7 +153,14 @@ fn retry(repo: &str, id: &str, attempt: &str, gh: Gh, clock: &Clock) -> Result<S
             number -= 1;
         }
     };
-    match decide(repo, attempt, &run, &jobs, &annotated, &outside_attempt_began)? {
+    match decide(
+        repo,
+        attempt,
+        &run,
+        &jobs,
+        &annotated,
+        &outside_attempt_began,
+    )? {
         Decision::Leave(reason) => Ok(format!("{named} stays as it is: {reason}")),
         Decision::RunAgain => {
             if run.event == "pull_request" {
