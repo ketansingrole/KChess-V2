@@ -30,18 +30,18 @@ reviews hold are cited from the published texts as their reviewers know them.
 
 | Area | Baseline | Now | Target |
 | --- | --- | --- | --- |
-| Accessibility | 6.5 | 6.5 | 9.5 |
-| Motion and animation | 8.5 | 8.5 | 9.5 |
+| Accessibility | 6.5 | 9 | 9.5 |
+| Motion and animation | 8.5 | 9.5 | 9.5 |
 | Visual design | 6.5 | 6.5 | 9.5 |
-| Consistency and design system | 7 | 7 | 9.5 |
-| Platform conventions | 6 | 6 | 9.5 |
-| Input and efficiency | 7.5 | 7.5 | 9.5 |
+| Consistency and design system | 7 | 8 | 9.5 |
+| Platform conventions | 6 | 9 | 9.5 |
+| Input and efficiency | 7.5 | 8.5 | 9.5 |
 | Layout and adaptivity | 7.5 | 7.5 | 9.5 |
-| Navigation and structure | 7.5 | 7.5 | 9.5 |
-| Feedback and status | 8 | 8 | 9.5 |
-| Error prevention and recovery | 7 | 7 | 9.5 |
-| Onboarding and help | 6.5 | 6.5 | 9.5 |
-| Writing | 7 | 7 | 9.5 |
+| Navigation and structure | 7.5 | 9 | 9.5 |
+| Feedback and status | 8 | 9 | 9.5 |
+| Error prevention and recovery | 7 | 9 | 9.5 |
+| Onboarding and help | 6.5 | 8.5 | 9.5 |
+| Writing | 7 | 9 | 9.5 |
 | Perceived performance | 8 | 8 | 9.5 |
 | Privacy and trust | 7.5 | 7.5 | 9.5 |
 | Localization | 2 | 2 | 9.5 |
@@ -208,3 +208,5 @@ Largest gain first in each row.
 
 | Pull request | Rows it raises |
 | --- | --- |
+| #967 | Consistency (one spacing scale, with a lint) |
+| #975 | Accessibility, Motion, Platform, Input, Navigation, Feedback, Errors, Onboarding, Writing |

@@ -386,7 +386,7 @@ impl AnalysisPage {
         match self.engine_ready {
             _ if self.lichess_engine.is_some() => {}
             None => return String::new(),
-            Some(false) => return "Stockfish not found".into(),
+            Some(false) => return kchess_ui_nav::engine_setup::TITLE.into(),
             Some(true) => {}
         }
         if let Some(error) = &self.search.error {
@@ -523,14 +523,14 @@ impl AnalysisPage {
                     .unwrap_or_default();
                 h_flex()
                     .gap(space::XS)
-                    .child(format!(
+                    .child(widgets::spoken(format!(
                         "Lichess cloud: {} at depth {} ·",
                         format_eval(Some(best)),
                         self.cloud
                             .as_ref()
                             .map(|cloud| cloud.depth)
                             .unwrap_or_default()
-                    ))
+                    )))
                     .child(
                         div()
                             .id("cloud-play")
@@ -547,15 +547,14 @@ impl AnalysisPage {
                     )
                     .into_any_element()
             }
-            None => div()
-                .child(if self.cloud_busy {
-                    "Asking Lichess cloud…".to_string()
-                } else {
-                    self.cloud_error.clone().unwrap_or_else(|| {
-                        "Lichess cloud has no evaluation of this position".into()
-                    })
-                })
-                .into_any_element(),
+            None => widgets::spoken(if self.cloud_busy {
+                "Asking Lichess cloud…".to_string()
+            } else {
+                self.cloud_error
+                    .clone()
+                    .unwrap_or_else(|| "Lichess cloud has no evaluation of this position".into())
+            })
+            .into_any_element(),
         };
         h_flex()
             .gap(space::XS)
@@ -701,31 +700,14 @@ fn arrows_switch(page: WeakEntity<AnalysisPage>, arrows: bool, engine_on: bool) 
         })
 }
 
-/// No engine yet: a link to set up Stockfish.
+/// No engine yet: what it is needed for, with the ways to set it up.
 fn setup_stockfish(palette: &Palette) -> AnyElement {
-    h_flex()
-        .gap(space::XS)
+    v_flex()
+        .gap(space::S_NUDGE)
         .text_size(font::SMALL)
         .text_color(palette.text_muted)
-        .child(
-            div()
-                .id("setup-stockfish")
-                .test_support()
-                .role(Role::Link)
-                .keyboard_focus(palette.primary)
-                .aria_label("Set up Stockfish")
-                .underline()
-                .cursor_pointer()
-                .on_click(|_, window, cx| {
-                    kchess_ui_nav::shell::open_settings(
-                        kchess_ui_nav::sections::Section::Engine,
-                        window,
-                        cx,
-                    )
-                })
-                .child("Set up Stockfish"),
-        )
-        .child("to see evaluations.")
+        .child(kchess_ui_nav::engine_setup::detail("to see evaluations"))
+        .child(kchess_ui_nav::engine_setup::actions("engine-setup", None))
         .into_any_element()
 }
 

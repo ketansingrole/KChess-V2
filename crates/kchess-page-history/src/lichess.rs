@@ -681,7 +681,7 @@ impl HistoryPage {
             widgets::empty_state(
                 icon("search"),
                 "No games match these filters",
-                None,
+                "Clear a filter or choose a longer period to see more games.",
                 palette,
             )
             .child(
@@ -742,7 +742,7 @@ fn lichess_empty(has_accounts: bool, sync: Button, palette: &Palette) -> Div {
         widgets::empty_state(
             icon("history"),
             "No saved online games",
-            Some("Sync games to get started".into()),
+            "Sync games to get started",
             palette,
         )
         .child(h_flex().mt(space::M).child(sync))
@@ -750,7 +750,7 @@ fn lichess_empty(has_accounts: bool, sync: Button, palette: &Palette) -> Div {
         widgets::empty_state(
             icon("history"),
             "No saved online games",
-            Some("Follow a Lichess player, or add your Chess.com username".into()),
+            "Follow a Lichess player, or add your Chess.com username",
             palette,
         )
         .child(

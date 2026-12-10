@@ -35,11 +35,13 @@ mod e2e;
 mod gallery;
 #[cfg(test)]
 mod gpui_patches;
+mod help;
 mod links;
 mod menu;
 mod notifications;
 mod pages;
 mod palette;
+mod primary_menu;
 mod profile;
 mod setting_notice;
 mod shell;
@@ -113,7 +115,9 @@ fn main() {
         gpui_kit::init(cx);
         cx.set_global(kchess_ui::Logger(log::write));
         motion::init(cx);
+        kchess_ui::contrast::init(cx);
         menu::init(cx);
+        help::init(cx);
         notifications::init(cx);
         if let Err(message) = core::start(data_dir.clone(), cx) {
             log::write(Level::Error, "app", &message);

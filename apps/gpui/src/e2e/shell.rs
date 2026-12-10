@@ -1,6 +1,7 @@
 //! The window and its sidebar.
 
 use super::Harness;
+use gpui_kit::test::TestQueryExt as _;
 
 /// Quitting during a real-time Lichess game asks first: its clock keeps running on Lichess.
 #[gpui_kit::test]
@@ -26,4 +27,121 @@ fn quitting_during_a_live_game_asks_first(cx: &mut gpui_kit::TestAppContext) {
     // Still open.
     app.open("Home");
     app.find("home-play");
+}
+#[gpui_kit::test]
+fn the_top_bar_names_the_page_and_goes_back_and_forward(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    let title = |app: &mut Harness| app.find("page-title").label().map(str::to_string);
+    assert_eq!(title(&mut app).as_deref(), Some("Home"));
+    assert!(!app.enabled("go-back"));
+    app.open("Puzzles");
+    app.wait_for("the title to name the page and its tab", |window, _| {
+        use gpui_kit::test::TestWindowExt as _;
+        window
+            .try_find("page-title")
+            .and_then(|title| title.label().map(|label| label.starts_with("Puzzles › ")))
+            .unwrap_or(false)
+    });
+    assert!(app.enabled("go-back"));
+    app.click("go-back");
+    app.wait_for_page(crate::pages::Page::Dashboard);
+    assert_eq!(title(&mut app).as_deref(), Some("Home"));
+    assert!(app.enabled("go-forward"));
+    app.click("go-forward");
+    app.wait_for_page(crate::pages::Page::Puzzles);
+}
+
+#[gpui_kit::test]
+fn help_opens_at_an_article_quick_pick_finds(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.press("secondary-k");
+    app.type_text("?storm");
+    super::palette::wait_for_first(&mut app, "Puzzles: Train, Storm, Streak and Rush");
+    app.press("enter");
+    app.wait_for("the puzzles article", |window, _| {
+        use gpui_kit::test::TestWindowExt as _;
+        window.try_find("help-article").is_some_and(|article| {
+            article.label() == Some("Puzzles: Train, Storm, Streak and Rush")
+        })
+    });
+}
+
+#[gpui_kit::test]
+fn the_close_key_closes_settings_not_the_window(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.open("Puzzles");
+    app.press("secondary-,");
+    app.find(super::SETTINGS_SHOWN);
+    app.press("secondary-w");
+    app.wait_gone(super::SETTINGS_SHOWN);
+    let shown = app.cx.update(|cx| crate::shell::current_page(cx));
+    assert_eq!(shown, Some(crate::pages::Page::Puzzles));
+    assert_eq!(app.cx.update(|cx| cx.windows().len()), 1);
+}
+
+#[gpui_kit::test]
+fn the_menus_follow_the_window(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.open("Puzzles");
+    let state = |app: &mut Harness| app.cx.update(|cx| crate::menu::menu_state(cx));
+    assert_eq!(state(&mut app).page, Some(crate::pages::Page::Puzzles));
+    assert!(state(&mut app).sidebar_shown);
+    assert!(state(&mut app).can_go_back);
+    app.press(if cfg!(target_os = "macos") {
+        "ctrl-cmd-s"
+    } else {
+        "ctrl-b"
+    });
+    assert!(!state(&mut app).sidebar_shown);
+}
+
+#[gpui_kit::test]
+fn the_menu_button_lists_the_menus(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    if !crate::primary_menu::SHOWN {
+        assert!(!app.shows("primary-menu"));
+        return;
+    }
+    app.press("f10");
+    app.wait_for("the menus listed", |window, _| {
+        window.try_find_by_label("Help").is_some() && window.try_find_by_label("Edit").is_some()
+    });
+    app.press("escape");
+    app.wait_for("the menus closed", |window, _| {
+        window.try_find_by_label("Help").is_none()
+    });
+}
+
+#[gpui_kit::test]
+fn an_error_stays_and_is_kept_in_the_notification_centre(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.with_window(|window, cx| {
+        kchess_ui_app::notifications::error(
+            Some("Could not export the game"),
+            "The disk is full.",
+            window,
+            cx,
+        )
+    });
+    app.wait_for("the error to be kept", |_, cx| {
+        crate::notifications::centre::handle(cx)
+            .read(cx)
+            .entries()
+            .iter()
+            .any(|entry| entry.title == "Could not export the game")
+    });
+}
+
+#[gpui_kit::test]
+fn f6_moves_between_the_sidebar_and_the_page(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.open("Puzzles");
+    let page_has_keys = |app: &mut Harness| {
+        app.with_window(|window, cx| crate::shell::page_holds_focus(window, cx))
+    };
+    assert!(page_has_keys(&mut app));
+    app.press("f6");
+    assert!(!page_has_keys(&mut app));
+    app.press("f6");
+    assert!(page_has_keys(&mut app));
 }

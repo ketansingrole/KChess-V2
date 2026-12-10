@@ -2,14 +2,13 @@
 //! default, the pickers laid out in a grid, and the row a search revealed, lit.
 
 use super::*;
-use gpui_kit::component::animation::cubic_bezier;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 
 /// How long a revealed row stays lit.
 pub(crate) const REVEAL_LIT: std::time::Duration = std::time::Duration::from_millis(2000);
 /// How long its light then takes to go, where the eye may still be on it.
-pub(crate) const REVEAL_FADE: std::time::Duration = std::time::Duration::from_millis(400);
+pub(crate) const REVEAL_FADE: std::time::Duration = kchess_ui::motion::LONG;
 /// The room left above a revealed row.
 pub(super) const REVEAL_ROOM: Pixels = px(16.);
 
@@ -86,7 +85,7 @@ pub(super) fn reveal_faded(t: f32) -> f32 {
     if t <= lit {
         0.
     } else {
-        cubic_bezier(0.77, 0., 0.175, 1.)((t - lit) / (1. - lit))
+        kchess_ui::motion::ease_in_out((t - lit) / (1. - lit))
     }
 }
 

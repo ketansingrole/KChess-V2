@@ -7,9 +7,7 @@ use crate::game_db::{Chosen, GameDbHandle};
 use crate::loading;
 use crate::target;
 use crate::widgets;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -17,6 +15,8 @@ use kchess_contracts::check::{DatabaseId, GameDbGameId, PgnSavePath};
 use kchess_contracts::types::GameResult;
 use kchess_contracts::types::{DatabaseSource, GameDbQuery, GameDbRow, GameDbStructure};
 use kchess_ui::icon;
+use kchess_ui::notice::Notice;
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui_nav::link::Link;
 
 impl DatabasePage {
@@ -176,15 +176,20 @@ impl DatabasePage {
                         .map_err(|cause| loading::failure("database", &cause))
                 }
             };
-            cx.update(|window, cx| {
-                let notification = match saved {
-                    Ok(saved) => Notification::success(format!(
+            cx.update(|window, cx| match saved {
+                Ok(saved) => window.push_notice(
+                    Notice::success(format!(
                         "{} saved",
                         widgets::format_counted(saved as f64, "game", "games")
                     )),
-                    Err(cause) => Notification::error(cause).title("Could not save the games"),
-                };
-                window.push_notification(notification, cx)
+                    cx,
+                ),
+                Err(cause) => kchess_ui_app::notifications::error(
+                    Some("Could not save the games"),
+                    cause,
+                    window,
+                    cx,
+                ),
             })
             .ok();
         })
@@ -255,9 +260,10 @@ impl DatabasePage {
                     };
                     kchess_ui_nav::link::follow(link, window, cx)
                 }
-                Err(cause) => window.push_notification(
-                    Notification::error(loading::failure("database", &cause))
-                        .title("Could not open the game"),
+                Err(cause) => kchess_ui_app::notifications::error(
+                    Some("Could not open the game"),
+                    loading::failure("database", &cause),
+                    window,
                     cx,
                 ),
             })

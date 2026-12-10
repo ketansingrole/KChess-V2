@@ -86,3 +86,5 @@ the old one's status `Superseded by NNNN`.
 | [0073](0073-kchess-voice-library-outlives-functions.md) | libvosk stays loaded for as long as the functions taken from it |
 | [0074](0074-kchess-voice-pipe-protocol.md) | The voice helper answers framed requests on stdin with one JSON line each on stdout |
 | [0075](0075-kchess-ui-spacing-scale.md) | Space takes a step of one spacing scale |
+| [0080](0080-platform-menus-dialogs-and-keys.md) | One set of menus, dialogs and key names, each in the platform's own form |
+| [0076](0076-a11y-spoken-text-contrast-floors.md) | Page text is spoken, notices go through one live region, and every theme meets contrast floors |

@@ -6,6 +6,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{MessageText, TeamId, TeamJoinMessage, TeamPassword, Username};
 use kchess_contracts::types::{LichessTeam, Reply};
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 
 use super::{TeamsPage, members};
@@ -227,7 +228,7 @@ impl MessageMembersDialog {
                 }
                 if let Ok(Reply::Done(_)) = answer {
                     window.close_dialog(cx);
-                    window.push_notification(format!("Message sent to {}", this.team.name), cx);
+                    window.push_notice(format!("Message sent to {}", this.team.name), cx);
                 }
                 cx.notify();
             })

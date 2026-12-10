@@ -5,12 +5,13 @@
 //! `announce` is the one way to alert the player: the app decides whether and how to show it
 //! (its Settings switches, the window in front) and keeps what it showed here.
 
-use gpui_kit::{App, Context, Entity, Global};
+use gpui_kit::{App, Context, Entity, Global, SharedString, Window};
 use kchess_contracts::calls;
 use kchess_contracts::check::NotificationId;
 use kchess_contracts::types::{
     NotificationEntry, NotificationInput, NotificationKind, NotificationLink,
 };
+use kchess_ui::notice::{Notice, PushNotice as _};
 
 use crate::live::Live;
 
@@ -171,6 +172,35 @@ pub fn record(input: NotificationInput, cx: &mut App) {
     handle(cx).update(cx, |centre, cx| centre.record(input, cx));
 }
 
+pub fn error(
+    title: Option<&str>,
+    message: impl Into<SharedString>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let message: SharedString = message.into();
+    let mut notice = Notice::error(message.clone()).autohide(false);
+    if let Some(title) = title {
+        notice = notice.title(title.to_string());
+    }
+    window.push_notice(notice, cx);
+    record(error_input(title, &message), cx);
+}
+
+pub fn error_input(title: Option<&str>, message: &str) -> NotificationInput {
+    let (title, body) = match title {
+        Some(title) => (title.to_string(), message.to_string()),
+        None => (message.to_string(), String::new()),
+    };
+    NotificationInput {
+        title,
+        body,
+        link: NotificationLink::None,
+        read: true,
+        key: None,
+    }
+}
+
 /// Mark `id` read, or every notification.
 pub fn mark_read(id: Option<String>, cx: &mut App) {
     handle(cx).update(cx, |centre, cx| centre.mark_read(id, cx));
@@ -179,4 +209,23 @@ pub fn mark_read(id: Option<String>, cx: &mut App) {
 /// Remove `id`, or every notification.
 pub fn clear(id: Option<String>, cx: &mut App) {
     handle(cx).update(cx, |centre, cx| centre.clear(id, cx));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::error_input;
+
+    #[test]
+    fn an_error_is_kept_with_its_title_and_cause() {
+        let kept = error_input(Some("Could not export the game"), "The disk is full.");
+        assert_eq!(
+            (kept.title.as_str(), kept.body.as_str(), kept.read),
+            ("Could not export the game", "The disk is full.", true)
+        );
+        let kept = error_input(None, "Could not copy the PGN");
+        assert_eq!(
+            (kept.title.as_str(), kept.body.as_str()),
+            ("Could not copy the PGN", "")
+        );
+    }
 }

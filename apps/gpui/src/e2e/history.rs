@@ -18,7 +18,7 @@ fn play_over_the_board(app: &mut Harness, moves: &[&str]) {
 
 /// Game history with the games played over the board listed.
 fn board_games(app: &mut Harness) {
-    app.open("Game history");
+    app.open("Your games");
     app.click(("history-source", 1usize));
 }
 

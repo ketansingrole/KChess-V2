@@ -1,11 +1,11 @@
 //! The engines registered on the connected accounts' Lichess: Settings → Engine lists them and
 //! registers, renames, deletes and serves them; the analysis board can analyse with one.
 
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, SharedString, Window};
 use kchess_contracts::calls;
 use kchess_contracts::check::{LichessEngineId, LichessEngineName, Username};
 use kchess_contracts::types::{LichessEngine, LichessEngineChoice, ProfileArea, Reply};
+use kchess_ui::notice::PushNotice as _;
 
 use crate::loading::Epoch;
 
@@ -68,7 +68,7 @@ pub fn handle(cx: &App) -> Entity<LichessEngines> {
 }
 
 fn say(window: &mut Window, cx: &mut App, message: impl Into<SharedString>) {
-    window.push_notification(message.into(), cx);
+    window.push_notice(message.into(), cx);
 }
 
 fn reconnect_message(account: &str) -> String {

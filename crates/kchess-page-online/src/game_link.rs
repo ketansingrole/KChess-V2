@@ -2,11 +2,12 @@
 //! link as that colour. It takes the form's clock, variant and rating, and can be withdrawn.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, Username};
 use kchess_contracts::types::{ChallengeColor, GameLinks, OnlineOptions, Reply};
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_app::loading::Loading;
@@ -152,7 +153,7 @@ impl OnlinePage {
                                         cx.write_to_clipboard(ClipboardItem::new_string(
                                             copied.clone(),
                                         ));
-                                        window.push_notification("Link copied", cx);
+                                        window.push_notice("Link copied", cx);
                                     }),
                             ),
                     );
@@ -167,12 +168,13 @@ impl OnlinePage {
                         .loading(busy)
                         .on_click(cx.listener(|_, _, window, cx| {
                             let page = cx.entity().downgrade();
-                            widgets::confirm_danger(
+                            widgets::confirm(
                                 window,
                                 cx,
+                                gpui_kit::component::button::ButtonVariant::Danger,
                                 "Cancel this game link?",
-                                "Nobody can join the game through it after this",
-                                "Cancel link",
+                                "Nobody can join the game through it after this.",
+                                ("Cancel link", "Keep link"),
                                 move |_, cx| {
                                     page.update(cx, |page, cx| page.cancel_game_link(cx)).ok();
                                 },

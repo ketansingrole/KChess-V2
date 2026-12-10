@@ -70,7 +70,7 @@ impl LichessError {
         let reason = self.reason();
         match self.kind() {
             ErrorKind::Login => {
-                "Lichess no longer accepts this account’s login. Reconnect it.".into()
+                "Lichess no longer accepts this account's login. Reconnect it.".into()
             }
             ErrorKind::Refused => reason.unwrap_or_else(|| "Lichess refused this.".into()),
             ErrorKind::NotFound => reason
@@ -83,7 +83,7 @@ impl LichessError {
             ErrorKind::RateLimited => {
                 "Lichess asked KChess to slow down. Try again in a minute.".into()
             }
-            _ => "Lichess isn’t working right now. Try again shortly.".into(),
+            _ => "Lichess isn't working right now. Try again shortly.".into(),
         }
     }
 

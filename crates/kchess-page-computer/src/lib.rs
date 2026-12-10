@@ -41,7 +41,6 @@ use kchess_ui_nav::page::PageView;
 use std::time::Instant;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::dialog::AlertDialog;
 use gpui_kit::component::input::{Redo, Undo};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{

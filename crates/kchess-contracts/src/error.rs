@@ -136,6 +136,13 @@ impl CoreError {
         message: impl Into<String>,
         cause: impl std::error::Error + Send + Sync + 'static,
     ) -> CoreError {
+        let mut message = message.into();
+        if let Some(reason) = file_system_reason(&cause)
+            && !message.contains(reason)
+        {
+            message.push(' ');
+            message.push_str(reason);
+        }
         CoreError::new(message).with_cause(cause)
     }
 
@@ -198,4 +205,112 @@ fn chain(error: &(dyn std::error::Error + 'static)) -> String {
     text
 }
 
+pub fn file_system_reason(error: &(dyn std::error::Error + 'static)) -> Option<&'static str> {
+    let mut next = Some(error);
+    while let Some(error) = next {
+        if let Some(io) = error.downcast_ref::<std::io::Error>() {
+            if let Some(reason) = io_kind_reason(io.kind()) {
+                return Some(reason);
+            }
+            if let Some(reason) = io.get_ref().and_then(|inner| file_system_reason(inner)) {
+                return Some(reason);
+            }
+        }
+        next = error.source();
+    }
+    None
+}
+
+fn io_kind_reason(kind: std::io::ErrorKind) -> Option<&'static str> {
+    use std::io::ErrorKind;
+    Some(match kind {
+        ErrorKind::StorageFull | ErrorKind::QuotaExceeded => {
+            "The disk is full. Free some space, then try again."
+        }
+        ErrorKind::PermissionDenied => {
+            "KChess isn't allowed to use that file or folder. Check its permissions, or choose \
+             another folder."
+        }
+        ErrorKind::ReadOnlyFilesystem => "That disk is read-only. Choose another folder.",
+        ErrorKind::NotFound => "The file or folder isn't there: it may have been moved or deleted.",
+        ErrorKind::ResourceBusy | ErrorKind::ExecutableFileBusy => {
+            "Another program is using the file. Close it, then try again."
+        }
+        ErrorKind::FileTooLarge => "The file is too large for that disk. Choose another folder.",
+        ErrorKind::InvalidFilename => "That name isn't allowed there. Choose another name.",
+        ErrorKind::AlreadyExists => "A file with that name is already there. Choose another name.",
+        _ => return None,
+    })
+}
+
 pub type Result<T> = std::result::Result<T, CoreError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Debug)]
+    struct Outer(std::io::Error);
+
+    impl fmt::Display for Outer {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("could not write the page")
+        }
+    }
+
+    impl std::error::Error for Outer {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            Some(&self.0)
+        }
+    }
+
+    fn nested() -> Outer {
+        Outer(std::io::Error::new(
+            std::io::ErrorKind::StorageFull,
+            "no space left",
+        ))
+    }
+
+    #[test]
+    fn a_file_system_cause_says_why_and_what_to_do() {
+        use std::io::{Error as Io, ErrorKind as Kind};
+        let told = |kind: Kind| CoreError::caused_by("Could not save the study.", Io::from(kind));
+        assert_eq!(
+            told(Kind::PermissionDenied).message,
+            "Could not save the study. KChess isn't allowed to use that file or folder. Check its \
+             permissions, or choose another folder."
+        );
+        assert_eq!(
+            told(Kind::NotFound).message,
+            "Could not save the study. The file or folder isn't there: it may have been moved or \
+             deleted."
+        );
+        assert_eq!(
+            told(Kind::ReadOnlyFilesystem).message,
+            "Could not save the study. That disk is read-only. Choose another folder."
+        );
+        assert_eq!(
+            told(Kind::ResourceBusy).message,
+            "Could not save the study. Another program is using the file. Close it, then try again."
+        );
+        assert_eq!(told(Kind::Other).message, "Could not save the study.");
+        assert_eq!(
+            CoreError::caused_by("Could not save the study.", Io::other(nested())).message,
+            "Could not save the study. The disk is full. Free some space, then try again."
+        );
+        assert_eq!(
+            CoreError::caused_by("Could not save the study.", fmt::Error).message,
+            "Could not save the study."
+        );
+        let said = "Could not save. The disk is full. Free some space, then try again.";
+        assert_eq!(
+            CoreError::caused_by(said, Io::from(Kind::StorageFull)).message,
+            said
+        );
+        assert_eq!(
+            file_system_reason(&Io::from(Kind::ConnectionRefused)),
+            None,
+            "a network failure is explained by its own message"
+        );
+    }
+}

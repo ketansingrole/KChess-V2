@@ -2,6 +2,7 @@
 //! other pages open it at.
 
 use super::*;
+use kchess_ui::notice::PushNotice as _;
 
 /// Clocks are looked at this often while something is being watched: slower than
 /// `timer::TICK`, as a broadcast's tick redraws every board of the round.
@@ -30,9 +31,8 @@ impl WatchPage {
                         added,
                     } = event
                     {
-                        use gpui_kit::component::WindowExt as _;
-                        window.push_notification(
-                            gpui_kit::component::notification::Notification::success(format!(
+                        window.push_notice(
+                            kchess_ui::notice::Notice::success(format!(
                                 "{} saved to {}",
                                 widgets::format_counted(*added as f64, "game", "games"),
                                 database.name

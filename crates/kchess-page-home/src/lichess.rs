@@ -441,6 +441,9 @@ impl LichessActivity {
                     .label("Sync games")
                     .loading(busy)
                     .disabled(!online || busy)
+                    .when(!online, |button| {
+                        button.tooltip("Needs a connection to Lichess")
+                    })
                     .on_click(move |_, window, cx| sync_source.sync(&sync_account, window, cx)),
             )
     }
@@ -573,7 +576,7 @@ impl LichessActivity {
             }))
             .when(self.shows_empty(), |card| {
                 card.child(
-                    widgets::empty_state(icon("history"), "No synced games yet", None, palette)
+                    widgets::empty_state(icon("history"), "No synced games yet", "Synced games are kept on this computer, to review and practise your mistakes.", palette)
                         .py(space::XXL)
                         .child(
                             h_flex().mt(space::S).child(
@@ -584,6 +587,9 @@ impl LichessActivity {
                                     .label("Sync games")
                                     .loading(busy)
                                     .disabled(busy || !online)
+                                    .when(!online, |button| {
+                                        button.tooltip("Needs a connection to Lichess")
+                                    })
                                     .on_click(move |_, window, cx| {
                                         source.sync(&account_name, window, cx)
                                     }),

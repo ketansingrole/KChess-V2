@@ -218,6 +218,10 @@ pub trait PageView: Render + Focusable + Sized {
 
     fn step(&mut self, _direction: Direction, _window: &mut Window, _cx: &mut Context<Self>) {}
 
+    fn location(&self, _cx: &App) -> Option<SharedString> {
+        None
+    }
+
     /// Its own search fields, which Find focuses when one is drawn.
     fn search_fields(&self) -> Vec<Entity<InputState>> {
         Vec::new()
@@ -289,6 +293,10 @@ pub trait PageTab: Copy + PartialEq + 'static {
             .copied()
             .find(|tab| stored.is_some_and(|stored| tab.info().key == stored))
             .unwrap_or(first)
+    }
+
+    fn location(cx: &App) -> Option<SharedString> {
+        Some(Self::stored(cx).info().label.into())
     }
 
     fn store(self, cx: &mut App) {
@@ -363,6 +371,8 @@ trait AnyPage {
     fn hidden(&self, window: &mut Window, cx: &mut App);
     fn can_step(&self, direction: Direction, cx: &App) -> bool;
     fn step(&self, direction: Direction, window: &mut Window, cx: &mut App);
+    fn location(&self, cx: &App) -> Option<SharedString>;
+    fn observe(&self, on_change: Box<dyn FnMut(&mut App)>, cx: &mut App) -> Subscription;
     fn search_fields(&self, cx: &App) -> Vec<Entity<InputState>>;
     fn zen(&self, cx: &App) -> bool;
     fn zen_key(&self, cx: &App) -> bool;
@@ -395,6 +405,14 @@ impl<V: PageView> AnyPage for Entity<V> {
 
     fn step(&self, direction: Direction, window: &mut Window, cx: &mut App) {
         self.update(cx, |page, cx| page.step(direction, window, cx));
+    }
+
+    fn location(&self, cx: &App) -> Option<SharedString> {
+        self.read(cx).location(cx)
+    }
+
+    fn observe(&self, mut on_change: Box<dyn FnMut(&mut App)>, cx: &mut App) -> Subscription {
+        cx.observe(self, move |_, cx| on_change(cx))
     }
 
     fn search_fields(&self, cx: &App) -> Vec<Entity<InputState>> {
@@ -580,6 +598,14 @@ impl Pages {
         }
     }
 
+    pub fn holds_focus(&self, window: &Window, cx: &App) -> bool {
+        self.shown.focus(cx).contains_focused(window, cx)
+    }
+
+    pub fn focus_shown(&self, window: &mut Window, cx: &mut App) {
+        window.focus(&self.shown.focus(cx), cx);
+    }
+
     /// Make the page now, without showing it.
     pub fn prepare(&mut self, page: Page, window: &mut Window, cx: &mut App) {
         self.made(page, window, cx);
@@ -625,6 +651,19 @@ impl Pages {
         if let Some(page) = self.current_page().cloned() {
             page.step(direction, window, cx);
         }
+    }
+
+    pub fn location(&self, cx: &App) -> Option<SharedString> {
+        self.current_page().and_then(|page| page.location(cx))
+    }
+
+    pub fn observe_current(
+        &self,
+        on_change: impl FnMut(&mut App) + 'static,
+        cx: &mut App,
+    ) -> Option<Subscription> {
+        let page = self.current_page()?.clone();
+        Some(page.observe(Box::new(on_change), cx))
     }
 
     /// The current page's focus and its search fields.

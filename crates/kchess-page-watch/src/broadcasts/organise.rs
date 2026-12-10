@@ -5,13 +5,13 @@
 use super::*;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{Textarea, TextareaState};
-use gpui_kit::component::notification::Notification;
 use kchess_contracts::check::Username;
 use kchess_contracts::types::{
     BroadcastForm, BroadcastInfo, BroadcastPage, BroadcastRoundForm, BroadcastRoundRef,
     BroadcastScope, BroadcastSource, BroadcastSourceKind, BroadcastVisibility, MyBroadcastRound,
     Reply,
 };
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_data::game_db::GameDbHandle;
@@ -289,9 +289,14 @@ impl WatchPage {
             );
         }
         (directory.mine.is_some() && directory.mine().is_empty()).then(|| {
-            widgets::empty_state(icon("radio"), "No broadcasts yet", None, palette)
-                .child(self.new_broadcast_button(cx))
-                .into_any_element()
+            widgets::empty_state(
+                icon("radio"),
+                "No broadcasts yet",
+                "A broadcast relays the games of your own event to Lichess, round by round.",
+                palette,
+            )
+            .child(self.new_broadcast_button(cx))
+            .into_any_element()
         })
     }
 
@@ -518,24 +523,22 @@ impl WatchPage {
                         let answer = reset.await;
                         cx.update(|window, cx| match answer {
                             Ok(Reply::Done(_)) => {
-                                window.push_notification("Round reset", cx);
+                                window.push_notice("Round reset", cx);
                                 page.update(cx, |this, cx| {
                                     this.open_tour_at(tour, Some(round), String::new(), window, cx)
                                 })
                                 .ok();
                             }
-                            Ok(Reply::NeedsReconnect) => window.push_notification(
-                                Notification::error(format!(
-                                    "Connect @{account} again to allow running broadcasts"
-                                ))
-                                .title("Lichess needs a new permission"),
+                            Ok(Reply::NeedsReconnect) => kchess_ui_app::notifications::error(
+                                Some("Lichess needs a new permission"),
+                                format!("Connect @{account} again to allow running broadcasts"),
+                                window,
                                 cx,
                             ),
-                            Err(cause) => window.push_notification(
-                                Notification::error(kchess_ui_app::loading::failure(
-                                    "watch", &cause,
-                                ))
-                                .title("Could not reset the round"),
+                            Err(cause) => kchess_ui_app::notifications::error(
+                                Some("Could not reset the round"),
+                                kchess_ui_app::loading::failure("watch", &cause),
+                                window,
                                 cx,
                             ),
                         })

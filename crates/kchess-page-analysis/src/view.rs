@@ -70,7 +70,7 @@ impl AnalysisPage {
                 .child(widgets::empty_state(
                     icon("list-tree"),
                     "No moves yet",
-                    Some("Make a move on the board, or import a game".into()),
+                    "Make a move on the board, or import a game.",
                     palette,
                 ))
                 .into_any_element();
@@ -490,7 +490,7 @@ impl AnalysisPage {
                 .child(widgets::empty_state(
                     icon("chart-line"),
                     "Nothing to review yet",
-                    Some("Make some moves or import a game to review it".into()),
+                    "Make some moves or import a game to review it.",
                     palette,
                 ))
                 .into_any_element()

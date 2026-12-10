@@ -19,22 +19,83 @@ pub fn side_panel(palette: &Palette) -> Div {
         .bg(palette.elevated)
 }
 
-/// A panel's or section's heading.
+pub const SECTION_LEVEL: usize = 2;
+
+#[track_caller]
+fn text_id(text: &SharedString) -> ElementId {
+    ElementId::NamedChild(
+        std::sync::Arc::new(ElementId::CodeLocation(*std::panic::Location::caller())),
+        text.clone(),
+    )
+}
+
+#[track_caller]
+pub fn spoken(text: impl Into<SharedString>) -> Stateful<Div> {
+    let text = text.into();
+    div()
+        .id(text_id(&text))
+        .role(Role::Label)
+        .aria_value(text.clone())
+        .child(text)
+}
+
+pub fn spoken_as(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
+    let text = text.into();
+    div()
+        .id(id)
+        .role(Role::Label)
+        .aria_value(text.clone())
+        .child(text)
+}
+
+#[track_caller]
+pub fn spoken_heading(text: impl Into<SharedString>, level: usize) -> Stateful<Div> {
+    let text = text.into();
+    div()
+        .id(text_id(&text))
+        .role(Role::Heading)
+        .aria_level(level)
+        .aria_label(text.clone())
+        .child(text)
+}
+
+#[track_caller]
 pub fn heading(text: impl Into<SharedString>, palette: &Palette) -> Div {
     div()
         .text_size(font::TITLE)
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(palette.highlighted)
-        .child(text.into())
+        .child(spoken_heading(text, SECTION_LEVEL))
+}
+
+pub fn info_tip(
+    id: impl Into<ElementId>,
+    text: impl Into<SharedString>,
+    palette: &Palette,
+) -> Stateful<Div> {
+    let text: SharedString = text.into();
+    let spoken = text.clone();
+    div()
+        .id(id)
+        .flex_none()
+        .text_color(palette.text_muted)
+        .aria_label(spoken)
+        .tooltip(move |window, cx| {
+            gpui_kit::component::tooltip::Tooltip::new(text.clone())
+                .max_w(px(280.))
+                .build(window, cx)
+        })
+        .child(crate::icon("info").size(crate::theme::icon_size::SMALL))
 }
 
 /// A short muted line under a heading.
+#[track_caller]
 pub fn hint(text: impl Into<SharedString>, palette: &Palette) -> Div {
     div()
         .text_size(font::SMALL)
         .line_height(relative(1.5))
         .text_color(palette.text_muted)
-        .child(text.into())
+        .child(spoken(text))
 }
 
 /// Small muted text: a detail, a count, a note beside what it is about.
@@ -61,7 +122,7 @@ pub fn text_button(id: impl Into<ElementId>) -> Button {
     Button::new(id).text().xsmall().min_h(px(24.))
 }
 
-/// `button` reading `label` with `glyph` after it (Next →, View all →), named as it reads: a
+/// `button` reading `label` with `glyph` after it (Next →, Show all →), named as it reads: a
 /// kit button's own icon goes before its label, and text drawn as a child names nothing.
 pub fn trailing_icon(button: Button, label: &'static str, glyph: &'static str) -> Button {
     button.accessibility_label(label).child(
@@ -125,6 +186,7 @@ pub fn loaded_list<T>(
 }
 
 /// Something loading: the turning spinner and a muted line ("Loading…"), as a hint reads.
+#[track_caller]
 pub fn loading(text: impl Into<SharedString>, palette: &Palette) -> Div {
     h_flex()
         .gap(space::S)
@@ -132,7 +194,7 @@ pub fn loading(text: impl Into<SharedString>, palette: &Palette) -> Div {
         .line_height(relative(1.5))
         .text_color(palette.text_muted)
         .child(spinner(px(12.)))
-        .child(text.into())
+        .child(spoken(text))
 }
 
 /// The skeleton's color for placeholders on a card. The kit's is the accented background, one
@@ -246,6 +308,7 @@ pub fn dotted(parts: impl IntoIterator<Item = impl Into<SharedString>>) -> Div {
 }
 
 /// A section title with a muted note beside it, cut short when it does not fit.
+#[track_caller]
 pub fn section_title(
     title: &'static str,
     count: Option<String>,
@@ -261,7 +324,7 @@ pub fn section_title(
                 .text_size(font::TITLE)
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(palette.highlighted)
-                .child(title),
+                .child(spoken_heading(title, SECTION_LEVEL)),
         )
         .children(count.map(|count| {
             div()
@@ -310,6 +373,7 @@ pub enum StatSize {
 
 /// A number with its name above it and an optional muted line under it. The caller sets its
 /// width, and puts it in a `card` where it stands on its own.
+#[track_caller]
 pub fn stat_tile(
     label: impl Into<SharedString>,
     value: impl Into<SharedString>,
@@ -318,13 +382,17 @@ pub fn stat_tile(
     palette: &Palette,
 ) -> Div {
     let headline = size == StatSize::Headline;
+    let (label, value) = (label.into(), value.into());
     v_flex()
         .gap(px(if headline { 4. } else { 2. }))
         .child(
             div()
+                .id(text_id(&label))
+                .role(Role::Label)
+                .aria_value(format!("{label}: {value}"))
                 .text_size(font::SMALL)
                 .text_color(palette.text_muted)
-                .child(label.into()),
+                .child(label),
         )
         .child(
             div()
@@ -335,7 +403,7 @@ pub fn stat_tile(
                 })
                 .font_weight(FontWeight::MEDIUM)
                 .when(headline, |value| value.text_color(palette.highlighted))
-                .child(value.into()),
+                .child(value),
         )
         .children(sub.map(|sub| {
             div()
@@ -346,10 +414,11 @@ pub fn stat_tile(
 }
 
 /// An icon, a title and an optional line under it; the caller adds the actions.
+#[track_caller]
 pub fn empty_state(
     glyph: Icon,
     title: impl Into<SharedString>,
-    description: Option<SharedString>,
+    description: impl Into<SharedString>,
     palette: &Palette,
 ) -> Div {
     v_flex()
@@ -362,15 +431,15 @@ pub fn empty_state(
                 .text_center()
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
-                .child(title.into()),
+                .child(spoken_heading(title, SECTION_LEVEL)),
         )
-        .children(description.map(|description| {
+        .child(
             div()
                 .text_size(font::LARGE)
                 .text_center()
                 .text_color(palette.text_muted)
-                .child(description)
-        }))
+                .child(spoken(description)),
+        )
 }
 
 /// A line of a game's chat: who wrote it and what, muted for a spectator in the players' room.

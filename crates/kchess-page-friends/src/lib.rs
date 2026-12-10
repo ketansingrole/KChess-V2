@@ -971,7 +971,7 @@ impl Render for FriendsPage {
                 .child(widgets::empty_state(
                     icon("users"),
                     "Follow your first player",
-                    Some("Their games and when they play show here".into()),
+                    "See when the players you follow are online and watch their games.",
                     &palette,
                 ))
                 .into_any_element()

@@ -3,6 +3,7 @@
 #![warn(unreachable_pub)]
 
 use kchess_hack as _;
+use kchess_ui::notice::PushNotice as _;
 
 mod draw;
 mod fen;
@@ -11,7 +12,6 @@ mod spoken;
 mod tests;
 
 use gpui_kit::component::IndexPath;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::searchable_list::{SearchableGroup, SearchableVec};
 use gpui_kit::component::select::{SelectEvent, SelectState};
@@ -568,7 +568,7 @@ impl EditorPage {
 
     fn copy_fen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         cx.write_to_clipboard(ClipboardItem::new_string(self.fen()));
-        window.push_notification("FEN copied", cx);
+        window.push_notice("FEN copied", cx);
     }
 
     fn start_position(&mut self, cx: &mut Context<Self>) {
