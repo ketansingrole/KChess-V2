@@ -8,6 +8,7 @@ use crate::prefs::{ViewPreference, ViewPreferences};
 use kchess_domain::color::ColorChoice;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -681,8 +682,7 @@ impl Render for Coordinates {
                             .justify_between()
                             .child(
                                 div()
-                                    .text_size(font::LARGE)
-                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_label()
                                     .text_color(palette.highlighted)
                                     .child("Mode"),
                             )

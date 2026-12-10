@@ -372,11 +372,10 @@ pub fn move_controls(
     count: usize,
     select: impl Fn(usize, &mut Window, &mut App) + Clone + 'static,
     turn: TurnButton,
-    cx: &App,
 ) -> impl IntoElement {
-    let (label, tooltip, click): (SharedString, SharedString, _) = match turn {
-        TurnButton::Flip(click) => ("Flip board".into(), crate::flip_label(cx).into(), click),
-        TurnButton::Named(label, click) => (label.clone(), label, click),
+    let (label, keyed, click): (SharedString, bool, _) = match turn {
+        TurnButton::Flip(click) => ("Flip board".into(), true, click),
+        TurnButton::Named(label, click) => (label, false, click),
     };
     let targets = [
         ("skip-back", "Go to start", 0, ply == 0),
@@ -412,6 +411,7 @@ pub fn move_controls(
                     Button::new(id)
                         .ghost()
                         .small()
+                        .size(kchess_ui::widgets::ICON_TARGET)
                         .icon(glyph)
                         .tooltip(label)
                         .accessibility_label(label)
@@ -423,8 +423,15 @@ pub fn move_controls(
             Button::new("flip")
                 .ghost()
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("arrow-up-down"))
-                .tooltip(tooltip)
+                .map(|button| {
+                    if keyed {
+                        button.tooltip_with_action(label.clone(), &crate::FlipBoard, None)
+                    } else {
+                        button.tooltip(label.clone())
+                    }
+                })
                 .accessibility_label(label)
                 .on_click(click),
         )

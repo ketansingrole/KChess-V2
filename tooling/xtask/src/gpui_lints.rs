@@ -292,9 +292,21 @@ impl<'ast> Visit<'ast> for Lints {
             self.report(
                 call.method.span(),
                 "raw_text_role",
-                "a title, heading or figure given its own weight reads unlike the same role on \
-                 other pages: use `theme::font::TextRole` (`.text_title()`, `.text_heading()`, \
-                 `.text_display()`…)",
+                "a label, title, heading or figure given its own weight reads unlike the same \
+                 role on other pages: use `theme::font::TextRole` (`.text_label()`, \
+                 `.text_title()`, `.text_heading()`, `.text_display()`…)",
+            );
+        }
+        if call.method == "label"
+            && call.args.first().and_then(literal).as_deref() == Some("Try again")
+            && chain_has_icon(&call.receiver, "rotate-cw")
+        {
+            self.report(
+                call.method.span(),
+                "hand_built_try_again",
+                "Try again built by hand drifts in size and look from the others: use \
+                 `widgets::try_again` in a failed load's place, `try_again_beside` among other \
+                 actions, or `try_again_inline` in a line of text",
             );
         }
         if call.method == "opacity" && call.args.first().is_some_and(is_partial_literal) {
@@ -363,6 +375,28 @@ impl<'ast> Visit<'ast> for Lints {
         visit::visit_expr_method_call(self, call);
     }
 
+    fn visit_expr_binary(&mut self, binary: &'ast syn::ExprBinary) {
+        let compares = matches!(
+            binary.op,
+            syn::BinOp::Lt(_) | syn::BinOp::Le(_) | syn::BinOp::Gt(_) | syn::BinOp::Ge(_)
+        );
+        let measures_window =
+            |expr: &syn::Expr| chain_has(expr, "viewport_size") || reads_viewport_field(expr);
+        if compares
+            && ((measures_window(&binary.left) && is_literal_px(&binary.right))
+                || (measures_window(&binary.right) && is_literal_px(&binary.left)))
+        {
+            self.report(
+                binary.span(),
+                "raw_breakpoint",
+                "a breakpoint written out drifts from the others: take the page's \
+                 `size_class::SizeClass` (Compact, Medium, Expanded), or name the width once \
+                 beside what it lays out",
+            );
+        }
+        visit::visit_expr_binary(self, binary);
+    }
+
     fn visit_expr_struct(&mut self, written: &'ast syn::ExprStruct) {
         if written
             .path
@@ -429,7 +463,7 @@ fn is_partial_literal(expr: &syn::Expr) -> bool {
         .is_ok_and(|value| value > 0. && value < 1.)
 }
 
-const ROLE_SIZES: &[&str] = &["TITLE", "HEADING", "DISPLAY", "HERO", "GIANT"];
+const ROLE_SIZES: &[&str] = &["LARGE", "TITLE", "HEADING", "DISPLAY", "HERO", "GIANT"];
 
 fn is_role_size(expr: &syn::Expr) -> bool {
     let syn::Expr::Path(size) = expr else {
@@ -448,6 +482,27 @@ fn chain_has(expr: &syn::Expr, method: &str) -> bool {
     let mut link = expr;
     while let syn::Expr::MethodCall(call) = link {
         if call.method == method {
+            return true;
+        }
+        link = &call.receiver;
+    }
+    false
+}
+
+fn reads_viewport_field(expr: &syn::Expr) -> bool {
+    let syn::Expr::Field(field) = expr else {
+        return false;
+    };
+    chain_has(&field.base, "viewport_size")
+}
+
+fn chain_has_icon(expr: &syn::Expr, glyph: &str) -> bool {
+    let mut link = expr;
+    while let syn::Expr::MethodCall(call) = link {
+        if call.method == "icon"
+            && let Some(syn::Expr::Call(icon)) = call.args.first()
+            && icon.args.first().and_then(literal).as_deref() == Some(glyph)
+        {
             return true;
         }
         link = &call.receiver;
@@ -475,6 +530,8 @@ const SHADOW_SIZES: &[&str] = &[
     "shadow_xl",
     "shadow_2xl",
 ];
+
+const WIDGETS_DIR: &str = "crates/kchess-ui/src/widgets/";
 
 const COLOR_CALLS: &[&str] = &["rgb", "rgba", "hsla", "hsl", "from_rgba8"];
 
@@ -590,6 +647,9 @@ pub fn check(repo: &Path) -> Result {
             findings.retain(|finding| {
                 ![Theme::Color.name(), Theme::Shadow.name(), "raw_opacity"].contains(&finding.lint)
             });
+        }
+        if path.contains(WIDGETS_DIR) {
+            findings.retain(|finding| finding.lint != "hand_built_try_again");
         }
         labelled.extend(buttons.into_iter().map(|button| (path.clone(), button)));
         found.extend(findings.into_iter().map(|finding| {
@@ -741,7 +801,7 @@ fn titles() -> Div {
     div()
         .child(div().text_size(font::TITLE).font_weight(FontWeight::MEDIUM))
         .child(div().font_weight(FontWeight::BOLD).text_size(theme::font::HEADING))
-        .child(div().text_size(font::LARGE).font_weight(FontWeight::MEDIUM))
+        .child(div().text_size(font::BODY).font_weight(FontWeight::MEDIUM))
         .child(div().text_title())
         .child(div().text_size(font::DISPLAY))
 }
@@ -762,6 +822,69 @@ fn faded(palette: &Palette, hidden: bool) -> Div {
 }
 "#;
         assert_eq!(lints_of(text), [("raw_opacity", 4), ("raw_opacity", 5)]);
+    }
+
+    #[test]
+    fn a_breakpoint_written_out_is_refused_and_a_size_class_is_not() {
+        let text = r#"
+fn bar(window: &Window) -> Div {
+    let viewport = window.viewport_size();
+    div()
+        .when(window.viewport_size().width < px(560.), |bar| bar.px(space::M))
+        .when(px(900.) <= window.viewport_size().width, |bar| bar.px(space::M))
+        .when(SizeClass::of_page(window).is_compact(), |bar| bar.px(space::M))
+        .when(window.viewport_size().width >= TOP_BAR_ROOMY_FROM, |bar| bar.px(space::M))
+        .when(width < px(400.), |bar| bar.px(space::M))
+}
+"#;
+        assert_eq!(
+            lints_of(text),
+            [("raw_breakpoint", 5), ("raw_breakpoint", 6)]
+        );
+    }
+
+    #[test]
+    fn try_again_built_by_hand_is_refused_and_the_widgets_are_not() {
+        let text = r#"
+fn retry() -> Div {
+    div()
+        .child(Button::new("retry").small().icon(icon("rotate-cw")).label("Try again"))
+        .child(widgets::text_button("retry").icon(icon("rotate-cw")).label("Try again"))
+        .child(Button::new("again").outline().label("Try again"))
+        .child(widgets::try_again_beside("retry"))
+}
+"#;
+        assert_eq!(
+            lints_of(text),
+            [("hand_built_try_again", 4), ("hand_built_try_again", 5)]
+        );
+    }
+
+    #[test]
+    fn an_icon_only_small_button_is_refused_and_one_given_its_target_is_not() {
+        let text = r#"
+fn row() -> Div {
+    div()
+        .child(Button::new("flip").ghost().small().icon(icon("arrow-up-down")).accessibility_label("Flip"))
+        .child(Button::new("flip").small().size(widgets::ICON_TARGET).icon(icon("x")).accessibility_label("Close"))
+        .child(Button::new("save").small().icon(icon("save")).label("Save"))
+        .child(Button::new("big").icon(icon("x")).accessibility_label("Close"))
+}
+"#;
+        assert_eq!(lints_of(text), [("small_icon_button", 4)]);
+    }
+
+    #[test]
+    fn a_label_given_its_own_weight_is_refused() {
+        let text = r#"
+fn row() -> Div {
+    div()
+        .child(div().text_size(font::LARGE).font_weight(FontWeight::MEDIUM))
+        .child(div().text_label())
+        .child(div().text_size(font::LARGE))
+}
+"#;
+        assert_eq!(lints_of(text), [("raw_text_role", 4)]);
     }
 
     /// The app keeps every rule: a finding fails here with its file and line.

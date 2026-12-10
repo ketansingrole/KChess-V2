@@ -101,11 +101,9 @@ impl AnalysisPage {
         Some(format!("{} {}", opening.eco, opening.name))
     }
 
-    /// First, previous, next and last move, flip, import, and the rest in a menu.
-    fn render_controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn menu_state(&self, cx: &Context<Self>) -> MenuState {
         let at_start = self.path.is_empty();
         let (can_undo, can_redo) = (self.can_undo(), self.can_redo());
-        let at_end = self.node().children.is_empty();
         let on_variation = !self.path.is_empty() && !self.root.on_mainline(&self.path);
         let over = game_over(self.position().as_ref()).is_some();
         let searchable = self.standard_rules()
@@ -118,8 +116,7 @@ impl AnalysisPage {
         let assisted = Self::assistance_allowed(cx);
         let standard = self.standard_rules();
         let practisable = self.can_practise_computer(cx);
-        let page = cx.entity().downgrade();
-        let state = MenuState {
+        MenuState {
             at_start,
             can_undo,
             can_redo,
@@ -129,11 +126,20 @@ impl AnalysisPage {
             assisted,
             standard,
             practisable,
-        };
+        }
+    }
+
+    /// First, previous, next and last move, flip, import, and the rest in a menu.
+    fn render_controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let at_start = self.path.is_empty();
+        let at_end = self.node().children.is_empty();
+        let state = self.menu_state(cx);
+        let page = cx.entity().downgrade();
         let step = |id: &'static str, glyph: &'static str, label: &'static str, disabled: bool| {
             Button::new(id)
                 .ghost()
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(match glyph {
                     "skip-back" => icon("skip-back"),
                     "chevron-left" => icon("chevron-left"),
@@ -168,8 +174,9 @@ impl AnalysisPage {
                 Button::new("analysis-flip")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("arrow-up-down"))
-                    .tooltip(kchess_ui_board::flip_label(cx))
+                    .tooltip_with_action("Flip board", &kchess_ui_board::FlipBoard, None)
                     .accessibility_label("Flip board")
                     .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
             )
@@ -185,6 +192,7 @@ impl AnalysisPage {
                 Button::new("analysis-import")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("import"))
                     .tooltip("Import a PGN or FEN")
                     .accessibility_label("Import")
@@ -194,6 +202,7 @@ impl AnalysisPage {
                 Button::new("analysis-more")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("ellipsis"))
                     .accessibility_label("More analysis actions")
                     .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
@@ -226,12 +235,14 @@ fn edit_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState
     menu.item(
         PopupMenuItem::new("Undo")
             .icon(icon("undo-2"))
+            .action(Box::new(gpui_kit::component::input::Undo))
             .disabled(!state.can_undo)
             .on_click(page_action(page, |page, window, cx| page.undo(window, cx))),
     )
     .item(
         PopupMenuItem::new("Redo")
             .icon(icon("redo-2"))
+            .action(Box::new(gpui_kit::component::input::Redo))
             .disabled(!state.can_redo)
             .on_click(page_action(page, |page, window, cx| page.redo(window, cx))),
     )
@@ -246,6 +257,7 @@ fn edit_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState
     .item(
         PopupMenuItem::new("Copy PGN")
             .icon(icon("file-text"))
+            .action(Box::new(gpui_kit::component::input::Copy))
             .on_click(page_action(page, |page, window, cx| {
                 page.copy_pgn(window, cx)
             })),

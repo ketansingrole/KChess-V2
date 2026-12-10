@@ -3,6 +3,7 @@
 use super::*;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 
 impl LocalPage {
     pub(super) fn clock_snapshot(&self) -> Snapshot {
@@ -197,8 +198,7 @@ impl LocalPage {
             .gap(space::M)
             .child(
                 div()
-                    .text_size(font::LARGE)
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_label()
                     .opacity(kchess_ui::theme::fade::SUBDUED)
                     .child(format!("Player {index}")),
             )

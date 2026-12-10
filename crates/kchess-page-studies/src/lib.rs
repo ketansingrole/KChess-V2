@@ -73,7 +73,7 @@ const SORTS: [(StudiesSort, &str); 2] = [
 ];
 /// The cards' columns.
 const CARD_MIN: Pixels = px(210.);
-const CARD_GAP: Pixels = px(16.);
+const CARD_GAP: Pixels = kchess_ui::space::CARD_GAP;
 /// "Edited 2 min ago" is redrawn this often.
 const CLOCK: Duration = Duration::from_secs(60);
 
@@ -588,6 +588,7 @@ impl StudiesPage {
         Button::new(SharedString::from(format!("study-menu-{id}")))
             .ghost()
             .small()
+            .size(kchess_ui::widgets::ICON_TARGET)
             .icon(icon("ellipsis-vertical"))
             .accessibility_label(format!("Actions for {name}"))
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {

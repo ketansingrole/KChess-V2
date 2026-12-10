@@ -232,7 +232,9 @@ impl Render for DailyPuzzle {
                 None => gpui_kit::component::h_flex()
                     .gap(space::S)
                     .text_color(palette.text_muted)
-                    .child(crate::widgets::spinner(px(16.)))
+                    .child(crate::widgets::spinner(
+                        crate::widgets::SpinnerSize::BesideText,
+                    ))
                     .child(if self.linked.is_some() {
                         "Fetching the puzzle…"
                     } else {
