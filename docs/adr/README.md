@@ -124,10 +124,10 @@ the old one's status `Superseded by NNNN`.
 | [0134](0134-online-presence-poll.md) | Players' presence is polled every five seconds during a real-time game only |
 | [0135](0135-online-start-options-checked-as-core.md) | A game asked for is checked by the core's own validators before it is started |
 | [0136](0136-screenshot-tests-wait-on-app-state.md) | Screenshot tests advance the app's own clock and wait on its state before each picture |
-| [0140](0140-linux-window-keeps-its-smallest-size.md) | Linux's window keeps the smallest size too, through a vendored Linux backend |
-| [0141](0141-delete-all-data-erases-before-quitting.md) | Delete all data erases the profile before KChess quits |
-| [0142](0142-f1-opens-help.md) | F1 and ⌘? open KChess Help |
-| [0143](0143-auto-interface-size-follows-system-text-size.md) | Auto interface size follows the system's text size on Windows and Linux |
-| [0144](0144-menu-access-keys.md) | Menus have access keys on Windows and Linux: Alt and a letter, and Alt alone on Windows |
-| [0145](0145-sidebar-more.md) | Five rarely used pages fold under More in the sidebar; every page stays in the Go menu and Quick Pick |
-| [0146](0146-performance-budgets-and-the-real-window.md) | Launch, move and page-switch budgets held on every CI runner; a real window at 200% keeps its smallest size under Xvfb |
+| [0210](0210-linux-window-keeps-its-smallest-size.md) | Linux's window keeps the smallest size too, through a vendored Linux backend |
+| [0211](0211-delete-all-data-erases-before-quitting.md) | Delete all data erases the profile before KChess quits |
+| [0212](0212-f1-opens-help.md) | F1 and ⌘? open KChess Help |
+| [0213](0213-auto-interface-size-follows-system-text-size.md) | Auto interface size follows the system's text size on Windows and Linux |
+| [0214](0214-menu-access-keys.md) | Menus have access keys on Windows and Linux: Alt and a letter, and Alt alone on Windows |
+| [0215](0215-sidebar-more.md) | Five rarely used pages fold under More in the sidebar; every page stays in the Go menu and Quick Pick |
+| [0216](0216-performance-budgets-and-the-real-window.md) | Launch, move and page-switch budgets held on every CI runner; a real window at 200% keeps its smallest size under Xvfb |

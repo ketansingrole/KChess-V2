@@ -1,7 +1,7 @@
 # What each platform can measure
 
 Every frame figure in these notes came from one Apple M5, except a Linux VM's under Xvfb
-(ADR 0146). This page says what the other
+(ADR 0216). This page says what the other
 platforms, and CI's runners in particular, can and cannot measure, and where each figure is kept.
 
 ## Three kinds of figure
@@ -20,7 +20,7 @@ nightly in CI"). So:
 
 - **Real frames: by hand, and one window on Linux.** `cargo xtask bench` needs a window that
   draws. Xvfb with Mesa's software renderer draws one: on a 4-core VM without a GPU, real frames
-  came within every budget (`docs/adr/0146-performance-budgets-and-the-real-window.md`). CI's
+  came within every budget (`docs/adr/0216-performance-budgets-and-the-real-window.md`). CI's
   Linux job runs the `window-resize` scenario that way, under Openbox, to hold the smallest
   window at 200%; it times nothing, being a debug build. `--budgets` checks one build against
   the budgets for a player's machine; `--fail-above` compares two.
@@ -38,7 +38,7 @@ nightly in CI"). So:
 
 No figure here comes from a low-end machine. The headless figures from the Windows and Linux
 runners (3 or 4 shared cores) are the closest stand-in. A Linux VM with no GPU, drawing
-in software, came within every budget (ADR 0146). A run of `cargo xtask bench --budgets` on a
+in software, came within every budget (ADR 0216). A run of `cargo xtask bench --budgets` on a
 low-end Windows laptop would close the gap; until then the budgets rest on the M5's and the VM's
 figures with room to spare, and the scorecard says so.
 

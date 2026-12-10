@@ -6,7 +6,7 @@ unchanged except for the lines marked `KChess patch`.
 
 ## What the patch does: a smallest window size set after the window opened
 
-KChess's smallest window grows with the interface size (ADR 0081, ADR 0140), set through
+KChess's smallest window grows with the interface size (ADR 0081, ADR 0210), set through
 `Window::set_min_size` (`vendor/gpui-pre/KCHESS-PATCH.md`). The published backend reads
 `WindowOptions::window_min_size` once, when the window opens, and leaves the platform method a
 no-op, so a window at 200% could be dragged down to the size it opened with. The patch implements
