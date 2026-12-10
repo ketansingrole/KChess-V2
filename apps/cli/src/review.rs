@@ -190,9 +190,11 @@ pub async fn run(
             Next::Interrupted | Next::InputEnded => {
                 crate::told_if_failed(
                     "Cancelling the review",
-                    core.request(calls::ReviewCancel {
-                        key: ReviewKey(key.clone()),
-                    })
+                    core.request(calls::build(|| {
+                        Ok(calls::ReviewCancel {
+                            key: ReviewKey::new(key.clone())?,
+                        })
+                    }))
                     .await,
                 );
                 return Err("Review cancelled.".into());

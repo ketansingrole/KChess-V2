@@ -192,14 +192,13 @@ impl LichessActivity {
             self.games.hold(task);
             return;
         }
-        let name = Username(account.to_string());
-        let saved = core.lookup(calls::CachedProfile {
-            username: name.clone(),
-        });
-        let profile = core.lookup(calls::Profile {
-            username: name.clone(),
-        });
-        let history = core.lookup(calls::RatingHistory { username: name });
+        let name = Username::new(account.to_string());
+        let saved = core.lookup(
+            name.clone()
+                .map(|username| calls::CachedProfile { username }),
+        );
+        let profile = core.lookup(name.clone().map(|username| calls::Profile { username }));
+        let history = core.lookup(name.map(|username| calls::RatingHistory { username }));
         let task = cx.spawn(async move |this, cx| {
             // What was saved last time paints first.
             let saved = saved.await;

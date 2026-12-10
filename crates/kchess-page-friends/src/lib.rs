@@ -319,9 +319,11 @@ impl FriendsPage {
                 #[cfg(any(test, feature = "test-support"))]
                 note(format!("{read}: asks for the saved profile of {name}"));
                 if let Some(saved) = core
-                    .request(calls::CachedProfile {
-                        username: Username(name.clone()),
-                    })
+                    .request(calls::build(|| {
+                        Ok(calls::CachedProfile {
+                            username: Username::new(name.clone())?,
+                        })
+                    }))
                     .await
                     .warn_on_err()
                     && let Some(profile) = saved.profile

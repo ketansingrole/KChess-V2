@@ -149,7 +149,7 @@ impl EngineApi for Core {
 
     async fn review_get(
         &self,
-        Fen(fen): Fen,
+        fen: Fen,
         moves: Moves,
         variant: Option<Variant>,
     ) -> Result<Option<StoredReview>> {
@@ -162,7 +162,7 @@ impl EngineApi for Core {
         self.reviews.request_review(request).await
     }
 
-    async fn review_cancel(&self, ReviewKey(key): ReviewKey) -> Result<()> {
+    async fn review_cancel(&self, key: ReviewKey) -> Result<()> {
         self.reviews.cancel_review(&key);
         Ok(())
     }
@@ -185,7 +185,7 @@ impl EngineApi for Core {
     }
 
     async fn lichess_engines(&self, account: Username) -> Result<Reply<Vec<LichessEngine>>> {
-        self.list_lichess_engines(&account.0).await
+        self.list_lichess_engines(account.as_str()).await
     }
 
     async fn lichess_engine(
@@ -193,11 +193,11 @@ impl EngineApi for Core {
         account: Username,
         id: LichessEngineId,
     ) -> Result<Reply<LichessEngine>> {
-        self.get_lichess_engine(&account.0, id.as_str()).await
+        self.get_lichess_engine(account.as_str(), id.as_str()).await
     }
 
     async fn register_lichess_engine(&self, account: Username) -> Result<Reply<LichessEngine>> {
-        self.register_this_engine(&account.0).await
+        self.register_this_engine(account.as_str()).await
     }
 
     async fn rename_lichess_engine(
@@ -206,7 +206,7 @@ impl EngineApi for Core {
         id: LichessEngineId,
         name: LichessEngineName,
     ) -> Result<Reply<LichessEngine>> {
-        self.rename_engine(&account.0, id.as_str(), name.as_str())
+        self.rename_engine(account.as_str(), id.as_str(), name.as_str())
             .await
     }
 
@@ -215,7 +215,7 @@ impl EngineApi for Core {
         account: Username,
         id: LichessEngineId,
     ) -> Result<Reply<bool>> {
-        self.unregister_engine(&account.0, id.as_str()).await
+        self.unregister_engine(account.as_str(), id.as_str()).await
     }
 
     async fn lichess_engine_serving(&self) -> Result<bool> {

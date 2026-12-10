@@ -78,14 +78,16 @@ impl JoinDialog {
         let turn = self.sending.start();
         cx.notify();
         let join = cx.global::<AppCore>().request(calls::build(|| {
-            Ok(calls::JoinTeam {
-                account: Username(self.account.clone()),
-                id: TeamId::new(self.team.id.clone())?,
-                message: message.map(TeamJoinMessage::new).transpose()?,
-                password: (!password.is_empty())
-                    .then(|| TeamPassword::new(password))
-                    .transpose()?,
-            })
+            Ok(calls::build(|| {
+                Ok(calls::JoinTeam {
+                    account: Username::new(self.account.clone())?,
+                    id: TeamId::new(self.team.id.clone())?,
+                    message: message.map(TeamJoinMessage::new).transpose()?,
+                    password: (!password.is_empty())
+                        .then(|| TeamPassword::new(password))
+                        .transpose()?,
+                })
+            }))
         }));
         let requested = !self.team.open;
         cx.spawn_in(window, async move |this, cx| {
@@ -221,11 +223,13 @@ impl MessageMembersDialog {
         cx.notify();
         let send = cx.global::<AppCore>().request(calls::build(|| {
             Ok(calls::build(|| {
-                Ok(calls::MessageTeam {
-                    account: Username(self.account.clone()),
-                    id: TeamId::new(self.team.id.clone())?,
-                    text: MessageText::new(text)?,
-                })
+                Ok(calls::build(|| {
+                    Ok(calls::MessageTeam {
+                        account: Username::new(self.account.clone())?,
+                        id: TeamId::new(self.team.id.clone())?,
+                        text: MessageText::new(text)?,
+                    })
+                }))
             }))
         }));
         cx.spawn_in(window, async move |this, cx| {

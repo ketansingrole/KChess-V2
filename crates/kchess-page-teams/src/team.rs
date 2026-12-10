@@ -94,11 +94,11 @@ fn shown_description(text: &str) -> String {
 impl TeamsPage {
     pub(super) fn load_team(&mut self, id: &str, cx: &mut Context<Self>) {
         let core = cx.global::<AppCore>().clone();
-        let account = OptionalAccount(Self::account(cx).unwrap_or_default());
+        let account = OptionalAccount::new(Self::account(cx).unwrap_or_default());
         let team = core.lookup(calls::build(|| {
             Ok(calls::Team {
                 id: TeamId::new(id.to_string())?,
-                account: account.clone(),
+                account: account.clone()?,
             })
         }));
         self.view.loading.load(
@@ -133,10 +133,12 @@ impl TeamsPage {
             return;
         };
         let members = cx.global::<AppCore>().lookup(calls::build(|| {
-            Ok(calls::TeamMembers {
-                id: TeamId::new(id)?,
-                account: OptionalAccount(Self::account(cx).unwrap_or_default()),
-            })
+            Ok(calls::build(|| {
+                Ok(calls::TeamMembers {
+                    id: TeamId::new(id)?,
+                    account: OptionalAccount::new(Self::account(cx).unwrap_or_default())?,
+                })
+            }))
         }));
         self.view.members_loading.load(
             cx,
@@ -169,10 +171,12 @@ impl TeamsPage {
             return;
         }
         let requests = cx.global::<AppCore>().lookup(calls::build(|| {
-            Ok(calls::TeamRequests {
-                account: Username(account),
-                id: TeamId::new(team.id)?,
-            })
+            Ok(calls::build(|| {
+                Ok(calls::TeamRequests {
+                    account: Username::new(account)?,
+                    id: TeamId::new(team.id)?,
+                })
+            }))
         }));
         self.view.requests_loading.load_reply(
             cx,
@@ -193,11 +197,13 @@ impl TeamsPage {
         };
         self.view.updates_page = page;
         let updates = cx.global::<AppCore>().lookup(calls::build(|| {
-            Ok(calls::TeamUpdates {
-                account: Username(account),
-                team: Some(TeamId::new(id)?),
-                page: Some(Bounded(page as u64 + 1)),
-            })
+            Ok(calls::build(|| {
+                Ok(calls::TeamUpdates {
+                    account: Username::new(account)?,
+                    team: Some(TeamId::new(id)?),
+                    page: Some(Bounded(page as u64 + 1)),
+                })
+            }))
         }));
         self.view.updates_loading.load_reply(
             cx,
@@ -261,12 +267,14 @@ impl TeamsPage {
             return;
         }
         let join = cx.global::<AppCore>().request(calls::build(|| {
-            Ok(calls::JoinTeam {
-                account: Username(account.clone()),
-                id: TeamId::new(team.id.clone())?,
-                message: None,
-                password: None,
-            })
+            Ok(calls::build(|| {
+                Ok(calls::JoinTeam {
+                    account: Username::new(account.clone())?,
+                    id: TeamId::new(team.id.clone())?,
+                    message: None,
+                    password: None,
+                })
+            }))
         }));
         let id = team.id.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -355,10 +363,12 @@ impl TeamsPage {
             return;
         };
         let leave = cx.global::<AppCore>().request(calls::build(|| {
-            Ok(calls::LeaveTeam {
-                account: Username(account),
-                id: TeamId::new(id.clone())?,
-            })
+            Ok(calls::build(|| {
+                Ok(calls::LeaveTeam {
+                    account: Username::new(account)?,
+                    id: TeamId::new(id.clone())?,
+                })
+            }))
         }));
         self.write(
             "leave".into(),
@@ -386,12 +396,14 @@ impl TeamsPage {
             return;
         };
         let answer = cx.global::<AppCore>().request(calls::build(|| {
-            Ok(calls::AnswerTeamRequest {
-                account: Username(account),
-                id: TeamId::new(id)?,
-                username: Username(name.clone()),
-                accept,
-            })
+            Ok(calls::build(|| {
+                Ok(calls::AnswerTeamRequest {
+                    account: Username::new(account)?,
+                    id: TeamId::new(id)?,
+                    username: Username::new(name.clone())?,
+                    accept,
+                })
+            }))
         }));
         let key = format!("request:{}", name.to_lowercase());
         self.write(key, answer, window, cx, move |this, _, _, cx| {
@@ -427,11 +439,13 @@ impl TeamsPage {
             return;
         };
         let kick = cx.global::<AppCore>().request(calls::build(|| {
-            Ok(calls::KickTeamMember {
-                account: Username(account),
-                id: TeamId::new(id)?,
-                username: Username(name.clone()),
-            })
+            Ok(calls::build(|| {
+                Ok(calls::KickTeamMember {
+                    account: Username::new(account)?,
+                    id: TeamId::new(id)?,
+                    username: Username::new(name.clone())?,
+                })
+            }))
         }));
         let key = format!("kick:{}", name.to_lowercase());
         self.write(key, kick, window, cx, move |this, _, _, _| {

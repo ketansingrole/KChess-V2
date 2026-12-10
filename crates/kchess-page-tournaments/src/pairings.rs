@@ -137,9 +137,11 @@ impl BulkPairings {
     }
 
     fn refresh(&mut self, cx: &mut Context<Self>) {
-        let request = cx.global::<AppCore>().request(calls::BulkPairings {
-            account: Username(self.account.clone()),
-        });
+        let request = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::BulkPairings {
+                account: Username::new(self.account.clone())?,
+            })
+        }));
         self.loading.load_reply(
             cx,
             "bulk-pairings",
@@ -191,12 +193,12 @@ impl BulkPairings {
     }
 
     fn start_clocks(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
-        let request = cx
-            .global::<AppCore>()
-            .request(calls::StartBulkPairingClocks {
-                account: Username(self.account.clone()),
-                id: LichessId(id),
-            });
+        let request = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::StartBulkPairingClocks {
+                account: Username::new(self.account.clone())?,
+                id: LichessId::new(id)?,
+            })
+        }));
         self.act(
             request,
             |_, _, window, cx| window.push_notice("Clocks started", cx),
@@ -213,11 +215,13 @@ impl BulkPairings {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let request = cx.global::<AppCore>().request(calls::StartGameClocks {
-            game: GameId(game),
-            white: Username(white),
-            black: Username(black),
-        });
+        let request = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::StartGameClocks {
+                game: GameId::new(game)?,
+                white: Username::new(white)?,
+                black: Username::new(black)?,
+            })
+        }));
         self.act(
             request,
             |_, _, window, cx| window.push_notice("Clocks started", cx),
@@ -227,10 +231,12 @@ impl BulkPairings {
     }
 
     fn cancel(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
-        let request = cx.global::<AppCore>().request(calls::CancelBulkPairing {
-            account: Username(self.account.clone()),
-            id: LichessId(id),
-        });
+        let request = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::CancelBulkPairing {
+                account: Username::new(self.account.clone())?,
+                id: LichessId::new(id)?,
+            })
+        }));
         self.act(request, |_, _, _, _| {}, window, cx);
     }
 
@@ -240,11 +246,13 @@ impl BulkPairings {
             kchess_ui::dates::start_field(bulk.pair_at as f64)
         );
         let request = cx.global::<AppCore>().request(calls::build(|| {
-            Ok(calls::BulkPairingGames {
-                account: Username(self.account.clone()),
-                id: LichessId(bulk.id.clone()),
-                name: DatabaseName::new(name)?,
-            })
+            Ok(calls::build(|| {
+                Ok(calls::BulkPairingGames {
+                    account: Username::new(self.account.clone())?,
+                    id: LichessId::new(bulk.id.clone())?,
+                    name: DatabaseName::new(name)?,
+                })
+            }))
         }));
         self.act(
             request,
@@ -423,10 +431,12 @@ impl BulkPairings {
         let Some(form) = &self.form else {
             return;
         };
-        let request = cx.global::<AppCore>().request(calls::CreateBulkPairing {
-            account: Username(self.account.clone()),
-            pairing: Self::pairing(form, cx),
-        });
+        let request = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::CreateBulkPairing {
+                account: Username::new(self.account.clone())?,
+                pairing: Self::pairing(form, cx),
+            })
+        }));
         self.act(
             request,
             |this, created, window, cx| {

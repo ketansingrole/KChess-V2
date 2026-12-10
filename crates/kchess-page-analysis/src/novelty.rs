@@ -83,17 +83,19 @@ impl AnalysisPage {
                 .transpose()
         };
         let call = calls::build(|| {
-            Ok(calls::GameDbNovelty {
-                fen: Fen(self.root.fen.clone()),
-                moves: Moves::new(moves)?,
-                white: name(self.header("White"))?,
-                black: name(self.header("Black"))?,
-                database: from
-                    .as_ref()
-                    .map(|from| DatabaseId::new(from.database.clone()))
-                    .transpose()?,
-                game: from.as_ref().map(|from| GameDbGameId(from.game)),
-            })
+            Ok(calls::build(|| {
+                Ok(calls::GameDbNovelty {
+                    fen: Fen::new(self.root.fen.clone())?,
+                    moves: Moves::new(moves)?,
+                    white: name(self.header("White"))?,
+                    black: name(self.header("Black"))?,
+                    database: from
+                        .as_ref()
+                        .map(|from| DatabaseId::new(from.database.clone()))
+                        .transpose()?,
+                    game: from.as_ref().map(|from| GameDbGameId(from.game)),
+                })
+            }))
         });
         let core = cx.global::<AppCore>().clone();
         self.novelty.task = Some(cx.spawn(async move |this, cx| {

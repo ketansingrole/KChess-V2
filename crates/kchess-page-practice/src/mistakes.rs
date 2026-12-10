@@ -439,10 +439,12 @@ impl Mistakes {
 
     /// Schedule the drill again: sooner when it went wrong.
     fn answered(&mut self, id: &str, clean: bool, cx: &mut Context<Self>) {
-        let answer = cx.global::<AppCore>().request(calls::AnswerMistake {
-            id: LibraryId(id.to_string()),
-            solved: clean,
-        });
+        let answer = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::AnswerMistake {
+                id: LibraryId::new(id.to_string())?,
+                solved: clean,
+            })
+        }));
         let turn = self.items_reads.start();
         cx.spawn(async move |this, cx| {
             let answer = answer.await;

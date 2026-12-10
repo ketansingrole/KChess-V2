@@ -272,9 +272,11 @@ impl NameMatches {
             && kchess_domain::links::is_username(&term)
             && !shown.is_some_and(|name| name.eq_ignore_ascii_case(&term));
         self.run(asked, matches, cx, async move |core| {
-            let found = core.lookup(calls::SearchPlayers {
-                term: Username(term),
-            });
+            let found = core.lookup(calls::build(|| {
+                Ok(calls::SearchPlayers {
+                    term: Username::new(term)?,
+                })
+            }));
             Some(
                 found
                     .await

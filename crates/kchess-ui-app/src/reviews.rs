@@ -135,11 +135,13 @@ impl ReviewStore {
             return;
         }
         let found = cx.global::<AppCore>().request(calls::build(|| {
-            Ok(calls::ReviewGet {
-                fen: Fen(review.fen.clone()),
-                moves: Moves::new(review.moves.clone())?,
-                variant: None,
-            })
+            Ok(calls::build(|| {
+                Ok(calls::ReviewGet {
+                    fen: Fen::new(review.fen.clone())?,
+                    moves: Moves::new(review.moves.clone())?,
+                    variant: None,
+                })
+            }))
         }));
         cx.spawn(async move |this, cx| match found.await {
             Ok(Some(found)) => {

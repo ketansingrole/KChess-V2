@@ -277,10 +277,12 @@ impl AnalysisPage {
             })
             .ok();
             let answer = core
-                .lookup(calls::CloudEval {
-                    fen: Position(fen),
-                    lines: Bounded(lines as u64),
-                })
+                .lookup(calls::build(|| {
+                    Ok(calls::CloudEval {
+                        fen: Position::new(fen)?,
+                        lines: Bounded(lines as u64),
+                    })
+                }))
                 .await;
             this.update(cx, |this, cx| {
                 this.cloud_busy = false;

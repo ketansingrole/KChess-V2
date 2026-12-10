@@ -295,20 +295,22 @@ impl CreateArena {
         }
         let turn = self.creating.start();
         cx.notify();
-        let account = Username(self.account.clone());
+        let account = Username::new(self.account.clone());
         let arena = self.arena(cx);
         let call = match &self.editing {
             Some(editing) => cx
                 .global::<AppCore>()
-                .request(calls::UpdateTournament {
-                    account,
-                    id: TournamentId(editing.id.clone()),
-                    arena,
-                })
+                .request(calls::build(|| {
+                    Ok(calls::UpdateTournament {
+                        account: account?,
+                        id: TournamentId(editing.id.clone()),
+                        arena,
+                    })
+                }))
                 .boxed_local(),
             None => cx
                 .global::<AppCore>()
-                .request(calls::CreateTournament { account, arena })
+                .request(account.map(|account| calls::CreateTournament { account, arena }))
                 .boxed_local(),
         };
         form::settle_saved(

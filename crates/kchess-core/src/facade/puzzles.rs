@@ -39,7 +39,7 @@ impl PuzzlesApi for Core {
         account: Username,
         days: Days,
     ) -> Result<Reply<PuzzleDashboard>> {
-        lichess::puzzle_dashboard(self.services.lichess(), &account.0, days.0).await
+        lichess::puzzle_dashboard(self.services.lichess(), account.as_str(), days.0).await
     }
 
     async fn puzzle_activity(
@@ -47,7 +47,7 @@ impl PuzzlesApi for Core {
         account: Username,
         max: ActivityMax,
     ) -> Result<Reply<Vec<PuzzleActivityEntry>>> {
-        lichess::puzzle_activity(self.services.lichess(), &account.0, max.0).await
+        lichess::puzzle_activity(self.services.lichess(), account.as_str(), max.0).await
     }
 
     async fn puzzle_replay(
@@ -56,7 +56,13 @@ impl PuzzlesApi for Core {
         days: Days,
         theme: PuzzleAngle,
     ) -> Result<Reply<PuzzleReplay>> {
-        lichess::puzzle_replay(self.services.lichess(), &account.0, days.0, theme.as_str()).await
+        lichess::puzzle_replay(
+            self.services.lichess(),
+            account.as_str(),
+            days.0,
+            theme.as_str(),
+        )
+        .await
     }
 
     async fn puzzle_race(&self, id: RacerId) -> Result<PuzzleRace> {
@@ -64,7 +70,7 @@ impl PuzzlesApi for Core {
     }
 
     async fn storm_dashboard(&self, username: Username, days: Days) -> Result<StormDashboard> {
-        lichess::storm_dashboard(self.services.lichess(), &username.0, days.0).await
+        lichess::storm_dashboard(self.services.lichess(), username.as_str(), days.0).await
     }
 
     async fn puzzle_db_status(&self) -> Result<PuzzleDbStatus> {

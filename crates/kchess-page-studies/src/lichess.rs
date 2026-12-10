@@ -123,9 +123,11 @@ impl StudiesPage {
         let turn = entry.loading.start();
         entry.attempted_at = at;
         cx.notify();
-        let studies = cx.global::<AppCore>().lookup(calls::LichessStudies {
-            account: Username(account),
-        });
+        let studies = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::LichessStudies {
+                account: Username::new(account)?,
+            })
+        }));
         let task = cx.spawn_in(window, async move |this, cx| {
             let result = studies.await;
             this.update_in(cx, |this, window, cx| {
@@ -221,10 +223,12 @@ impl StudiesPage {
         fail: impl FnOnce(String, &mut Window, &mut App) + 'static,
     ) {
         let id = item.id.clone();
-        let chapters = cx.global::<AppCore>().request(calls::LichessStudyChapters {
-            account: Username(account.clone()),
-            id: LichessId(id.clone()),
-        });
+        let chapters = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::LichessStudyChapters {
+                account: Username::new(account.clone())?,
+                id: LichessId::new(id.clone())?,
+            })
+        }));
         let library = cx.global::<StudyHandle>().0.clone();
         window
             .spawn(cx, async move |cx| {
@@ -341,10 +345,12 @@ impl StudiesPage {
             self.fetch(item, account, window, cx);
             return;
         };
-        let modified = cx.global::<AppCore>().request(calls::LichessStudyModified {
-            account: Username(account.clone()),
-            id: LichessId(item.id.clone()),
-        });
+        let modified = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::LichessStudyModified {
+                account: Username::new(account.clone())?,
+                id: LichessId::new(item.id.clone())?,
+            })
+        }));
         // gpui-lints: allow(unguarded_answer) one download at a time: `busy` hides the button until it ends
         cx.spawn_in(window, async move |this, cx| {
             let modified = modified.await;
@@ -438,9 +444,11 @@ impl StudiesPage {
         self.lichess.busy = true;
         self.lichess.message.clear();
         cx.notify();
-        let export = cx.global::<AppCore>().request(calls::LichessStudiesExport {
-            account: Username(account.clone()),
-        });
+        let export = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::LichessStudiesExport {
+                account: Username::new(account.clone())?,
+            })
+        }));
         let library = cx.global::<StudyHandle>().0.clone();
         cx.spawn_in(window, async move |this, cx| {
             let note = match export.await {
@@ -536,12 +544,14 @@ impl StudiesPage {
         self.lichess.message.clear();
         cx.notify();
         let sent = cx.global::<AppCore>().request(calls::build(|| {
-            Ok(calls::ExportToLichessStudy {
-                account: Username(account.clone()),
-                study_id: StudyId::new(target.clone())?,
-                name: ChapterName::new(chapter_name.clone())?,
-                pgn: PgnText(pgn),
-            })
+            Ok(calls::build(|| {
+                Ok(calls::ExportToLichessStudy {
+                    account: Username::new(account.clone())?,
+                    study_id: StudyId::new(target.clone())?,
+                    name: ChapterName::new(chapter_name.clone())?,
+                    pgn: PgnText::new(pgn)?,
+                })
+            }))
         }));
         cx.spawn_in(window, async move |this, cx| {
             let result = sent.await;

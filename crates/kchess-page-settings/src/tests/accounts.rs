@@ -16,7 +16,7 @@ fn accounts_core(script: &kchess_ui_app::scripted::Script, accounts: &Arc<Mutex<
         .on::<calls::SyncGames>(move |_| Ok(app_data(synced.lock().unwrap().clone())))
         .on::<calls::RemoveAccount>(move |call| {
             let mut accounts = removed.lock().unwrap();
-            accounts.retain(|account| account.username != call.username.0);
+            accounts.retain(|account| account.username != call.username.as_str());
             Ok(app_data(accounts.clone()))
         })
         .answer::<calls::AccountKid>(Reply::Done(false));

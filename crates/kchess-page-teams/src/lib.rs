@@ -205,9 +205,11 @@ impl TeamsPage {
             self.updates = None;
             return;
         };
-        let teams = cx.global::<AppCore>().lookup(calls::TeamsOf {
-            username: Username(account.clone()),
-        });
+        let teams = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::TeamsOf {
+                username: Username::new(account.clone())?,
+            })
+        }));
         self.mine_loading.load(
             cx,
             "teams",
@@ -226,11 +228,13 @@ impl TeamsPage {
             return;
         };
         self.updates_page = page;
-        let updates = cx.global::<AppCore>().lookup(calls::TeamUpdates {
-            account: Username(account),
-            team: None,
-            page: Some(Bounded(page as u64 + 1)),
-        });
+        let updates = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::TeamUpdates {
+                account: Username::new(account)?,
+                team: None,
+                page: Some(Bounded(page as u64 + 1)),
+            })
+        }));
         self.updates_loading.load_reply(
             cx,
             "teams",

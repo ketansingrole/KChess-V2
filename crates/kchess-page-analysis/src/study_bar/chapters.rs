@@ -236,12 +236,13 @@ impl StudyBar {
             // The board the chapter left: reopened on the study only while it stays so.
             let emptied = analysis.read_with(cx, |analysis, _| analysis.empty_board());
             let Ok(deleted) = this.update(cx, |_, cx| {
-                cx.global::<crate::core::AppCore>().request(
-                    kchess_contracts::calls::DeleteCloudChapter {
-                        id: kchess_contracts::check::LibraryId(id.clone()),
-                        chapter: kchess_contracts::check::LibraryId(chapter.clone()),
-                    },
-                )
+                cx.global::<crate::core::AppCore>()
+                    .request(kchess_contracts::calls::build(|| {
+                        Ok(kchess_contracts::calls::DeleteCloudChapter {
+                            id: kchess_contracts::check::LibraryId::new(id.clone())?,
+                            chapter: kchess_contracts::check::LibraryId::new(chapter.clone())?,
+                        })
+                    }))
             }) else {
                 return;
             };

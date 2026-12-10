@@ -338,10 +338,12 @@ impl HistoryPage {
             None
         } else {
             Some(cx.global::<AppCore>().lookup(calls::build(|| {
-                Ok(calls::GamePgn {
-                    account: GameAccount::new(game.account.clone())?,
-                    id: GameId(game.id.clone()),
-                })
+                Ok(calls::build(|| {
+                    Ok(calls::GamePgn {
+                        account: GameAccount::new(game.account.clone())?,
+                        id: GameId::new(game.id.clone())?,
+                    })
+                }))
             })))
         };
         let task = cx.spawn_in(window, async move |this, cx| {

@@ -474,9 +474,11 @@ impl WatchPage {
         self.error = None;
         let turn = self.games.player_lookup.start();
         let name = name.to_string();
-        let found = cx.global::<AppCore>().lookup(calls::CurrentGame {
-            username: Username(name.clone()),
-        });
+        let found = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::CurrentGame {
+                username: Username::new(name.clone())?,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let answer = found.await;
             this.update(cx, |this, cx| {
@@ -533,9 +535,11 @@ impl WatchPage {
     }
 
     fn request_chat(&mut self, read: watch_chat::Read, cx: &mut Context<Self>) {
-        let answer = cx.global::<AppCore>().request(calls::GameChat {
-            id: GameId(read.game.clone()),
-        });
+        let answer = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::GameChat {
+                id: GameId::new(read.game.clone())?,
+            })
+        }));
         cx.spawn(async move |this, cx| {
             // The chat is beside the game: a failed read keeps what was shown.
             let lines = answer.await.warn_on_err();

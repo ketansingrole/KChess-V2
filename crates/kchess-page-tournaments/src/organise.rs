@@ -278,11 +278,13 @@ impl TournamentsPage {
             "It ends for every player now, and cannot be started again.",
             ("Cancel event", "Keep event"),
             move |window, cx| {
-                let call = calls::TerminateTournament {
-                    system: summary.system,
-                    id: TournamentId(summary.id.clone()),
-                    account: Username(account.clone()),
-                };
+                let call = calls::build(|| {
+                    Ok(calls::TerminateTournament {
+                        system: summary.system,
+                        id: TournamentId(summary.id.clone()),
+                        account: Username::new(account.clone())?,
+                    })
+                });
                 page.update(cx, |page, cx| {
                     page.act(
                         call,
@@ -383,12 +385,14 @@ impl TeamBattleForm {
             .unwrap_or(5);
         let turn = self.saving.start();
         cx.notify();
-        let call = cx.global::<AppCore>().request(calls::UpdateTeamBattle {
-            account: Username(self.account.clone()),
-            id: TournamentId(self.id.clone()),
-            teams,
-            leaders: Bounded(leaders),
-        });
+        let call = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::UpdateTeamBattle {
+                account: Username::new(self.account.clone())?,
+                id: TournamentId(self.id.clone()),
+                teams,
+                leaders: Bounded(leaders),
+            })
+        }));
         let page = self.page.clone();
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
@@ -529,11 +533,13 @@ impl NextRound {
         }
         let turn = self.saving.start();
         cx.notify();
-        let call = cx.global::<AppCore>().request(calls::ScheduleSwissRound {
-            account: Username(self.account.clone()),
-            id: TournamentId(self.id.clone()),
-            date: Bounded(date as u64),
-        });
+        let call = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::ScheduleSwissRound {
+                account: Username::new(self.account.clone())?,
+                id: TournamentId(self.id.clone()),
+                date: Bounded(date as u64),
+            })
+        }));
         let page = self.page.clone();
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;

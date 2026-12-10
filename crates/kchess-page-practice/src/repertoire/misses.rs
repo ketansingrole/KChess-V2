@@ -82,10 +82,12 @@ impl Repertoire {
             + 1.;
         table.insert(fen.clone(), serde_json::Number::from(count as u64));
         let saved = cx.global::<AppCore>().request(calls::build(|| {
-            Ok(calls::RecordRepertoireMiss {
-                key: RepertoireKey::new(key)?,
-                fen: Position(fen),
-            })
+            Ok(calls::build(|| {
+                Ok(calls::RecordRepertoireMiss {
+                    key: RepertoireKey::new(key)?,
+                    fen: Position::new(fen)?,
+                })
+            }))
         }));
         self.keep_misses(saved, "saving a repertoire miss", cx);
     }

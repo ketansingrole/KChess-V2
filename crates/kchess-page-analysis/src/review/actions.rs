@@ -83,9 +83,11 @@ impl AnalysisPage {
 
     pub(super) fn cancel_review(&mut self, cx: &mut Context<Self>) {
         self.review.requested.clear();
-        let cancel = cx.global::<AppCore>().request(calls::ReviewCancel {
-            key: ReviewKey(self.mainline_key()),
-        });
+        let cancel = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::ReviewCancel {
+                key: ReviewKey::new(self.mainline_key())?,
+            })
+        }));
         cx.background_executor()
             .spawn(async move {
                 if let Err(cause) = cancel.await {
@@ -120,10 +122,12 @@ impl AnalysisPage {
         }
         self.review.saved_mistakes = key.clone();
         let turn = self.review.mistake_answers.start();
-        let added = cx.global::<AppCore>().request(calls::AddMistakes {
-            review_key: ReviewKey(key),
-            color: kchess_domain::color::from_name(&player).map(Side),
-        });
+        let added = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::AddMistakes {
+                review_key: ReviewKey::new(key)?,
+                color: kchess_domain::color::from_name(&player).map(Side),
+            })
+        }));
         cx.spawn(async move |this, cx| {
             let added = added.await;
             this.update(cx, |this, cx| match added {
@@ -173,10 +177,12 @@ impl AnalysisPage {
                     return;
                 };
                 match core
-                    .request(calls::AddMistakes {
-                        review_key: ReviewKey(key.clone()),
-                        color: kchess_domain::color::from_name(color).map(Side),
-                    })
+                    .request(calls::build(|| {
+                        Ok(calls::AddMistakes {
+                            review_key: ReviewKey::new(key.clone())?,
+                            color: kchess_domain::color::from_name(color).map(Side),
+                        })
+                    }))
                     .await
                 {
                     Ok(result) => {

@@ -90,27 +90,30 @@ impl ComputerPage {
     }
 
     /// The position the computer is to move in, as a FEN.
-    fn search_fen(&self, request: &SearchRequest) -> Fen {
-        Fen(self
-            .position_at(request.count)
-            .as_ref()
-            .map(kchess_domain::rules::make_fen)
-            .unwrap_or_default())
+    fn search_fen(&self, request: &SearchRequest) -> Result<Fen, kchess_contracts::CoreError> {
+        Fen::new(
+            self.position_at(request.count)
+                .as_ref()
+                .map(kchess_domain::rules::make_fen)
+                .unwrap_or_default(),
+        )
     }
 
     /// A move people of `band` played here on Lichess, drawn as often as they played it; the
     /// search plays once their games are too few. When the explorer cannot answer (refused,
     /// offline, no login), the search plays for the rest of the game.
     fn move_from_explorer(&mut self, request: SearchRequest, band: u32, cx: &mut Context<Self>) {
-        let lookup = cx.global::<AppCore>().lookup(calls::PositionLookup {
-            kind: PositionLookupKind::Opening,
-            fen: self.search_fen(&request),
-            options: Some(LookupOptions {
-                speeds: Some(vec![Speed::Blitz, Speed::Rapid, Speed::Classical]),
-                ratings: Some(vec![band]),
-                ..LookupOptions::default()
-            }),
-        });
+        let lookup = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::PositionLookup {
+                kind: PositionLookupKind::Opening,
+                fen: self.search_fen(&request)?,
+                options: Some(LookupOptions {
+                    speeds: Some(vec![Speed::Blitz, Speed::Rapid, Speed::Classical]),
+                    ratings: Some(vec![band]),
+                    ..LookupOptions::default()
+                }),
+            })
+        }));
         cx.notify();
         self.search = Some(cx.spawn(async move |this, cx| {
             let found = lookup.await.warn_on_err();
@@ -157,16 +160,18 @@ impl ComputerPage {
         sparring: Sparring,
         cx: &mut Context<Self>,
     ) {
-        let lookup = cx.global::<AppCore>().lookup(calls::PositionLookup {
-            kind: PositionLookupKind::Database,
-            fen: self.search_fen(&request),
-            options: Some(LookupOptions {
-                database: Some(sparring.database),
-                player: Some(sparring.player),
-                color: Some(!self.user_color()),
-                ..LookupOptions::default()
-            }),
-        });
+        let lookup = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::PositionLookup {
+                kind: PositionLookupKind::Database,
+                fen: self.search_fen(&request)?,
+                options: Some(LookupOptions {
+                    database: Some(sparring.database),
+                    player: Some(sparring.player),
+                    color: Some(!self.user_color()),
+                    ..LookupOptions::default()
+                }),
+            })
+        }));
         cx.notify();
         self.search = Some(cx.spawn(async move |this, cx| {
             let found = lookup.await.warn_on_err();

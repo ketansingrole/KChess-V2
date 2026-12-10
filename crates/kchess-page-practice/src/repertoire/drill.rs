@@ -79,11 +79,13 @@ impl Repertoire {
                 };
                 let fen = root.node_at(&path).fen.clone();
                 let found = core
-                    .request(calls::PositionLookup {
-                        kind: PositionLookupKind::Opening,
-                        fen: Fen(fen.clone()),
-                        options: Some(LookupOptions::default()),
-                    })
+                    .request(calls::build(|| {
+                        Ok(calls::PositionLookup {
+                            kind: PositionLookupKind::Opening,
+                            fen: Fen::new(fen.clone())?,
+                            options: Some(LookupOptions::default()),
+                        })
+                    }))
                     .await;
                 let moves = match found {
                     Ok(found) => found.saved.moves,

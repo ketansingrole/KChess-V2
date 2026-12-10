@@ -590,11 +590,13 @@ impl PositionExplorer {
         let prefs = self.shown_prefs(cx);
         // Replaced by a newer lookup (`lookup_task`), it is dropped, which stops it in the core:
         // a game database's lookup may replay a million games.
-        let call = cx.global::<AppCore>().lookup(calls::PositionLookup {
-            kind: prefs.kind,
-            fen: Fen(self.fen.clone()),
-            options: Some(self.options(&prefs)),
-        });
+        let call = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::PositionLookup {
+                kind: prefs.kind,
+                fen: Fen::new(self.fen.clone())?,
+                options: Some(self.options(&prefs)),
+            })
+        }));
         self.busy = true;
         self.failure = None;
         self.refused.asking();
@@ -645,9 +647,11 @@ impl PositionExplorer {
         let core = cx.global::<AppCore>();
         match self.result_kind() {
             Some(PositionLookupKind::Masters) => core
-                .lookup(calls::MastersGame {
-                    id: GameId(id.to_string()),
-                })
+                .lookup(calls::build(|| {
+                    Ok(calls::MastersGame {
+                        id: GameId::new(id.to_string())?,
+                    })
+                }))
                 .boxed_local(),
             Some(PositionLookupKind::Database) => {
                 let database = self.looked_up.database.clone();
@@ -667,9 +671,11 @@ impl PositionExplorer {
                 }
             }
             _ => core
-                .lookup(calls::ExportGame {
-                    id: GameId(id.to_string()),
-                })
+                .lookup(calls::build(|| {
+                    Ok(calls::ExportGame {
+                        id: GameId::new(id.to_string())?,
+                    })
+                }))
                 .boxed_local(),
         }
     }

@@ -163,7 +163,7 @@ fn script_core(script: &Script, kid: &Arc<AtomicBool>) {
         .answer::<calls::SetViewPreference>(())
         .answer::<calls::Leaderboard>(board())
         .answer::<calls::TopPlayers>(tops())
-        .on::<calls::Profile>(|call| Ok(profile(&call.username.0)))
+        .on::<calls::Profile>(|call| Ok(profile(call.username.as_str())))
         .on::<calls::Presence>(|call| {
             Ok(PresenceReport {
                 users: call
@@ -184,12 +184,9 @@ fn script_core(script: &Script, kid: &Arc<AtomicBool>) {
         })
         .on::<calls::Crosstable>(|call| {
             Ok(Crosstable {
-                users: [
-                    (call.a.0.to_lowercase(), 2.5),
-                    (call.b.0.to_lowercase(), 1.5),
-                ]
-                .into_iter()
-                .collect(),
+                users: [(call.a.to_lowercase(), 2.5), (call.b.to_lowercase(), 1.5)]
+                    .into_iter()
+                    .collect(),
                 nb_games: 4,
                 matchup: None,
             })

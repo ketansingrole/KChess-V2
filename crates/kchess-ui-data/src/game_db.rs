@@ -97,20 +97,24 @@ pub fn save_game(
     match (into, replacing) {
         (Some(database), Some(game)) => core
             .request(calls::build(|| {
-                Ok(calls::GameDbReplaceGame {
-                    database: DatabaseId::new(database)?,
-                    game: GameDbGameId(game),
-                    pgn: PgnText(pgn),
-                })
+                Ok(calls::build(|| {
+                    Ok(calls::GameDbReplaceGame {
+                        database: DatabaseId::new(database)?,
+                        game: GameDbGameId(game),
+                        pgn: PgnText::new(pgn)?,
+                    })
+                }))
             }))
             .boxed_local(),
         (into, _) => core
             .request(calls::build(|| {
-                Ok(calls::GameDbAddGames {
-                    pgn: PgnText(pgn),
-                    into: into.map(DatabaseId::new).transpose()?,
-                    name: name.map(DatabaseName::new).transpose()?,
-                })
+                Ok(calls::build(|| {
+                    Ok(calls::GameDbAddGames {
+                        pgn: PgnText::new(pgn)?,
+                        into: into.map(DatabaseId::new).transpose()?,
+                        name: name.map(DatabaseName::new).transpose()?,
+                    })
+                }))
             }))
             .boxed_local(),
     }
@@ -312,12 +316,14 @@ impl GameDb {
     ) {
         let target = into.clone().unwrap_or_default();
         let install = cx.global::<AppCore>().request(calls::build(|| {
-            Ok(calls::GameDbBroadcastInstall {
-                scope,
-                id: LichessId(id),
-                into: into.map(DatabaseId::new).transpose()?,
-                name: name.map(DatabaseName::new).transpose()?,
-            })
+            Ok(calls::build(|| {
+                Ok(calls::GameDbBroadcastInstall {
+                    scope,
+                    id: LichessId::new(id)?,
+                    into: into.map(DatabaseId::new).transpose()?,
+                    name: name.map(DatabaseName::new).transpose()?,
+                })
+            }))
         }));
         self.run(
             GameDbPhase::Downloading,

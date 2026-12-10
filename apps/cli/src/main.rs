@@ -416,11 +416,13 @@ async fn with_core(
                 let (kind, fen, options) = explore_request(rest)?;
                 core.request(calls::ResumeOnline {}).await?;
                 let lookup = core
-                    .request(calls::PositionLookup {
-                        kind,
-                        fen: Fen(fen),
-                        options: Some(options),
-                    })
+                    .request(calls::build(|| {
+                        Ok(calls::PositionLookup {
+                            kind,
+                            fen: Fen::new(fen)?,
+                            options: Some(options),
+                        })
+                    }))
                     .await?;
                 print_json(&lookup);
             }
@@ -505,16 +507,19 @@ async fn watch(
     let session = match target {
         Watched::Feed(target) => core.request(calls::Watch { target }).await?,
         Watched::Round(round) => {
-            let round_id = LichessId(round);
-            core.request(calls::WatchBroadcast { round_id }).await?
+            core.request(LichessId::new(round).map(|round_id| calls::WatchBroadcast { round_id }))
+                .await?
         }
         Watched::Tour(id) => {
-            let id = LichessId(id);
-            let tour = core.request(calls::BroadcastTour { id }).await?;
+            let tour = core
+                .request(LichessId::new(id).map(|id| calls::BroadcastTour { id }))
+                .await?;
             let round = kchess_games::broadcast::opening_round(&tour)
                 .ok_or("That broadcast has no rounds yet.")?;
-            let round_id = LichessId(round.id.clone());
-            core.request(calls::WatchBroadcast { round_id }).await?
+            core.request(
+                LichessId::new(round.id.clone()).map(|round_id| calls::WatchBroadcast { round_id }),
+            )
+            .await?
         }
     };
     let watched = watch_frames(events, session).await;
@@ -531,17 +536,21 @@ async fn linked_pgn(core: &CoreClient, link: &str) -> Result<String, String> {
     use kchess_domain::links::{game_link, study_link};
     if let Some(game) = game_link(link) {
         Ok(core
-            .request(calls::ExportGame {
-                id: GameId(game.id),
-            })
+            .request(calls::build(|| {
+                Ok(calls::ExportGame {
+                    id: GameId::new(game.id)?,
+                })
+            }))
             .await?)
     } else if let Some((study, chapter)) = study_link(link) {
         let chapter = core
             .request(calls::build(|| {
-                Ok(calls::LichessStudyChapter {
-                    id: LichessId(study),
-                    chapter: StudyId::new(chapter)?,
-                })
+                Ok(calls::build(|| {
+                    Ok(calls::LichessStudyChapter {
+                        id: LichessId::new(study)?,
+                        chapter: StudyId::new(chapter)?,
+                    })
+                }))
             }))
             .await?;
         Ok(chapter.pgn)

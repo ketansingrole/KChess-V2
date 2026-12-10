@@ -89,7 +89,7 @@ impl GameDbApi for Core {
             (None, Some(name)) => edit::Into::New(name.into_string()),
             _ => return Err(CoreError::new("Choose a database, or name a new one.")),
         };
-        self.gamedb.add_games(into, pgn.0).await
+        self.gamedb.add_games(into, pgn.into_string()).await
     }
 
     async fn game_db_replace_game(
@@ -99,7 +99,7 @@ impl GameDbApi for Core {
         pgn: PgnText,
     ) -> Result<GameDbSaved> {
         self.gamedb
-            .replace_game(database.as_str(), game.0, pgn.0)
+            .replace_game(database.as_str(), game.0, pgn.into_string())
             .await
     }
 
@@ -118,7 +118,7 @@ impl GameDbApi for Core {
     }
 
     async fn game_db_opening_report(&self, fen: Fen) -> Result<GameDbOpeningReport> {
-        self.gamedb.opening_report(fen.0).await
+        self.gamedb.opening_report(fen.into_string()).await
     }
 
     async fn game_db_event(
@@ -215,7 +215,7 @@ impl GameDbApi for Core {
         name: Option<StudyName>,
     ) -> Result<GameDbMerged> {
         let selection = selection(games, search)?;
-        let into = study.map(|study| study.0);
+        let into = study.map(|study| study.into_string());
         if into.is_none() && name.is_none() {
             return Err(CoreError::new("Choose a study, or name a new one."));
         }
@@ -310,7 +310,7 @@ impl GameDbApi for Core {
         game: Option<GameDbGameId>,
     ) -> Result<GameDbNovelty> {
         let line = novelty::Line {
-            fen: fen.0,
+            fen: fen.into_string(),
             moves: moves.into_vec(),
             white: white.map(|name| name.into_string()),
             black: black.map(|name| name.into_string()),
@@ -364,7 +364,7 @@ impl GameDbApi for Core {
         name: Option<DatabaseName>,
     ) -> Result<GameDbImported> {
         let lichess = self.services.lichess();
-        let label = format!("lichess:broadcast:{}:{}", scope.as_str(), id.0);
+        let label = format!("lichess:broadcast:{}:{}", scope.as_str(), id.as_str());
         self.gamedb
             .tournament_install(
                 &label,
@@ -375,7 +375,7 @@ impl GameDbApi for Core {
                     crate::lichess::watch::broadcast_games(
                         lichess,
                         scope,
-                        &id.0,
+                        id.as_str(),
                         &cancel,
                         &mut |text| sink.pgn(text),
                     )

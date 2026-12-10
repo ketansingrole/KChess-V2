@@ -83,10 +83,12 @@ impl OnlinePage {
             return;
         };
         self.game_link.reconnect = None;
-        let request = cx.global::<AppCore>().request(calls::CancelGameLink {
-            account: Username(account.clone()),
-            id: GameId(links.id),
-        });
+        let request = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::CancelGameLink {
+                account: Username::new(account.clone())?,
+                id: GameId::new(links.id)?,
+            })
+        }));
         self.game_link.request.load(
             cx,
             "online-game",

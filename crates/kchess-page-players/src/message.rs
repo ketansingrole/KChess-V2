@@ -48,11 +48,13 @@ impl MessageDialog {
         let turn = self.sending.start();
         cx.notify();
         let send = cx.global::<AppCore>().request(calls::build(|| {
-            Ok(calls::SendMessage {
-                account: Username(self.account.clone()),
-                username: Username(self.username.clone()),
-                text: MessageText::new(text)?,
-            })
+            Ok(calls::build(|| {
+                Ok(calls::SendMessage {
+                    account: Username::new(self.account.clone())?,
+                    username: Username::new(self.username.clone())?,
+                    text: MessageText::new(text)?,
+                })
+            }))
         }));
         cx.spawn_in(window, async move |this, cx| {
             let answer = send.await;

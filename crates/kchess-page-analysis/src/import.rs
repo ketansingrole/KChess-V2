@@ -167,9 +167,11 @@ impl AnalysisPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let export = cx.global::<AppCore>().request(calls::ExportGame {
-            id: GameId(link.id.clone()),
-        });
+        let export = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::ExportGame {
+                id: GameId::new(link.id.clone())?,
+            })
+        }));
         let pgn = async move {
             match export.await {
                 Ok(pgn) => Ok(Some(pgn)),
@@ -198,10 +200,12 @@ impl AnalysisPage {
         cx: &mut Context<Self>,
     ) {
         let fetch = cx.global::<AppCore>().request(calls::build(|| {
-            Ok(calls::LichessStudyChapter {
-                id: LichessId(study),
-                chapter: StudyId::new(chapter)?,
-            })
+            Ok(calls::build(|| {
+                Ok(calls::LichessStudyChapter {
+                    id: LichessId::new(study)?,
+                    chapter: StudyId::new(chapter)?,
+                })
+            }))
         }));
         let pgn = async move {
             match fetch.await {

@@ -60,11 +60,13 @@ impl WatchPage {
         on: bool,
         cx: &mut Context<Self>,
     ) {
-        let call = calls::SetBroadcastAlert {
-            tour_id: LichessId(tour),
-            on,
-            round_id: round.map(LichessId),
-        };
+        let call = calls::build(|| {
+            Ok(calls::SetBroadcastAlert {
+                tour_id: LichessId::new(tour)?,
+                on,
+                round_id: round.map(LichessId::new).transpose()?,
+            })
+        });
         self.broadcasts.alert_error = None;
         // The alerts as this write left them show unless a later bell's answer is newer.
         let written = self

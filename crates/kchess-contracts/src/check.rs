@@ -363,9 +363,9 @@ pub(crate) fn analysis_position(text: &str, variant: Option<Variant>) -> Result<
 
 /// A FEN as sent, read as text ("Invalid position." otherwise); what it must be is the method's
 /// to check, as it may depend on another argument (a variant's position).
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct Fen(pub String);
+pub struct Fen(String);
 
 impl TryFrom<Value> for Fen {
     type Error = Refusal;
@@ -376,9 +376,9 @@ impl TryFrom<Value> for Fen {
 }
 
 /// A standard chess position the engine can analyse.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct Position(pub String);
+pub struct Position(String);
 
 impl TryFrom<Value> for Position {
     type Error = Refusal;
@@ -395,9 +395,9 @@ impl TryFrom<Value> for Position {
 const USERNAME: &str = "Enter a valid Lichess username.";
 
 /// A Lichess username, trimmed.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct Username(pub String);
+pub struct Username(String);
 
 impl TryFrom<Value> for Username {
     type Error = Refusal;
@@ -418,7 +418,7 @@ pub(crate) fn username(text: &str) -> Result<String, Refusal> {
 /// A connected account, or empty for none; a name is trimmed.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct OptionalAccount(pub String);
+pub struct OptionalAccount(String);
 
 impl TryFrom<Value> for OptionalAccount {
     type Error = Refusal;
@@ -435,9 +435,9 @@ impl TryFrom<Value> for OptionalAccount {
 /* ── Ids ── */
 
 /// The id of a Lichess study, chapter, broadcast or round.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct LichessId(pub String);
+pub struct LichessId(String);
 
 impl TryFrom<Value> for LichessId {
     type Error = Refusal;
@@ -459,9 +459,9 @@ pub fn is_lichess_picture(url: &str) -> bool {
         .is_some_and(|host| LICHESS_PICTURE_HOSTS.contains(&host))
 }
 
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct LichessPictureUrl(pub String);
+pub struct LichessPictureUrl(String);
 
 impl TryFrom<Value> for LichessPictureUrl {
     type Error = Refusal;
@@ -485,9 +485,9 @@ pub(crate) fn uci(text: &str) -> Result<(), Refusal> {
 }
 
 /// A move in UCI notation (`e2e4`, `e7e8q`).
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct Uci(pub String);
+pub struct Uci(String);
 
 impl TryFrom<Value> for Uci {
     type Error = Refusal;
@@ -502,9 +502,9 @@ impl TryFrom<Value> for Uci {
 const GAME_ID: &str = "Invalid game id.";
 
 /// A game's id: a Lichess game, or a Chess.com one as KChess keeps it (`cc-l…`, `cc-d…`).
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct GameId(pub String);
+pub struct GameId(String);
 
 impl TryFrom<Value> for GameId {
     type Error = Refusal;
@@ -517,9 +517,9 @@ impl TryFrom<Value> for GameId {
 }
 
 /// A game or study as PGN text: 1 to 500,000 characters, not all blank. As sent.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct PgnText(pub String);
+pub struct PgnText(String);
 
 impl TryFrom<Value> for PgnText {
     type Error = Refusal;
@@ -533,9 +533,9 @@ impl TryFrom<Value> for PgnText {
     }
 }
 
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct ReviewKey(pub String);
+pub struct ReviewKey(String);
 
 impl TryFrom<Value> for ReviewKey {
     type Error = Refusal;
@@ -551,9 +551,9 @@ impl TryFrom<Value> for ReviewKey {
 /* ── Library ids ── */
 
 /// The id of a library entry (a played game, a drill): 1 to 80 characters.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct LibraryId(pub String);
+pub struct LibraryId(String);
 
 impl TryFrom<Value> for LibraryId {
     type Error = Refusal;
@@ -573,6 +573,20 @@ fn checked<T: DeserializeOwned + Serialize>(value: Value) -> Result<Value, Refus
 }
 
 parsed!(
+    Fen,
+    Position,
+    Username,
+    OptionalAccount,
+    LichessId,
+    LichessPictureUrl,
+    Uci,
+    GameId,
+    PgnText,
+    ReviewKey,
+    LibraryId
+);
+
+text!(
     Fen,
     Position,
     Username,

@@ -465,28 +465,38 @@ impl OnlineState {
             Call::CancelOnline => reply(core.request(calls::CancelOnline {}), done),
             Call::ResumeOnline => reply(core.request(calls::ResumeOnline {}), Reply::Resumed),
             Call::OpenGame { account, id } => reply(
-                core.request(calls::OpenGame {
-                    account: Username(account),
-                    id: GameId(id),
-                }),
+                core.request(calls::build(|| {
+                    Ok(calls::OpenGame {
+                        account: Username::new(account)?,
+                        id: GameId::new(id)?,
+                    })
+                })),
                 done,
             ),
             Call::PlayOnline { id, uci } => reply(
-                core.request(calls::PlayOnline {
-                    id: GameId(id),
-                    r#move: Uci(uci),
-                }),
+                core.request(calls::build(|| {
+                    Ok(calls::PlayOnline {
+                        id: GameId::new(id)?,
+                        r#move: Uci::new(uci)?,
+                    })
+                })),
                 done,
             ),
             Call::OnlineAction { id, action } => reply(
-                core.request(calls::OnlineAction {
-                    id: GameId(id),
-                    action,
-                }),
+                core.request(calls::build(|| {
+                    Ok(calls::OnlineAction {
+                        id: GameId::new(id)?,
+                        action,
+                    })
+                })),
                 done,
             ),
             Call::OnlineChat { id } => reply(
-                core.request(calls::OnlineChat { id: GameId(id) }),
+                core.request(calls::build(|| {
+                    Ok(calls::OnlineChat {
+                        id: GameId::new(id)?,
+                    })
+                })),
                 |lines| {
                     Reply::Chat(
                         lines
@@ -704,11 +714,13 @@ impl OnlineState {
         if id.is_empty() || text.trim().is_empty() {
             return Task::ready(false);
         }
-        let call = cx.global::<AppCore>().request(calls::SendChat {
-            id: GameId(id),
-            room,
-            text: kchess_contracts::check::ChatText(text.trim().to_string()),
-        });
+        let call = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::SendChat {
+                id: GameId::new(id)?,
+                room,
+                text: kchess_contracts::check::ChatText(text.trim().to_string()),
+            })
+        }));
         cx.spawn(async move |_, cx| match call.await {
             Ok(_) => true,
             Err(cause) => {
@@ -1060,9 +1072,11 @@ fn resume_quietly(state: Entity<OnlineState>, quiet_first: bool, cx: &mut App) {
     let core = cx.global::<AppCore>().clone();
     let resume = async move {
         if quiet_first {
-            core.request(calls::StayConnected {
-                account: OptionalAccount(String::new()),
-            })
+            core.request(calls::build(|| {
+                Ok(calls::StayConnected {
+                    account: OptionalAccount::new(String::new())?,
+                })
+            }))
             .await
             .warn_on_err();
         }

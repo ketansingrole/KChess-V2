@@ -900,12 +900,14 @@ async fn push_to_lichess(
         let name: String = study.name.chars().take(100).collect();
         let exported = core
             .request(calls::build(|| {
-                Ok(calls::ExportToLichessStudy {
-                    account: Username(account.to_string()),
-                    study_id: StudyId::default(),
-                    name: ChapterName::new(name)?,
-                    pgn: PgnText(pgn),
-                })
+                Ok(calls::build(|| {
+                    Ok(calls::ExportToLichessStudy {
+                        account: Username::new(account.to_string())?,
+                        study_id: StudyId::default(),
+                        name: ChapterName::new(name)?,
+                        pgn: PgnText::new(pgn)?,
+                    })
+                }))
             }))
             .await
             .map_err(|cause| cause.message)?;
@@ -914,10 +916,12 @@ async fn push_to_lichess(
     let chapters = match synced {
         Some(chapters) => chapters,
         None => {
-            core.request(calls::LichessStudyChapters {
-                account: Username(account.to_string()),
-                id: LichessId(remote.clone()),
-            })
+            core.request(calls::build(|| {
+                Ok(calls::LichessStudyChapters {
+                    account: Username::new(account.to_string())?,
+                    id: LichessId::new(remote.clone())?,
+                })
+            }))
             .await
             .map_err(|cause| cause.message)?
             .done()

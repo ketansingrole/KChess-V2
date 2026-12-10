@@ -44,13 +44,15 @@ fn start(
 ) {
     let (games, search) = chosen.parts();
     let request = cx.global::<AppCore>().request(calls::build(|| {
-        Ok(calls::GameDbMergeGames {
-            database: DatabaseId::new(database)?,
-            games,
-            search,
-            study: study.map(LibraryId),
-            name: name.map(StudyName::new).transpose()?,
-        })
+        Ok(calls::build(|| {
+            Ok(calls::GameDbMergeGames {
+                database: DatabaseId::new(database)?,
+                games,
+                search,
+                study: study.map(LibraryId::new).transpose()?,
+                name: name.map(StudyName::new).transpose()?,
+            })
+        }))
     }));
     window
         .spawn(cx, async move |cx| {

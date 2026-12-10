@@ -256,22 +256,24 @@ impl SwissForm {
         }
         let turn = self.saving.start();
         cx.notify();
-        let account = Username(self.account.clone());
+        let account = Username::new(self.account.clone());
         let swiss = self.swiss(cx);
         let call = match &self.target {
             Target::Event(id) => cx
                 .global::<AppCore>()
-                .request(calls::UpdateSwiss {
-                    account,
-                    id: TournamentId(id.clone()),
-                    swiss,
-                })
+                .request(calls::build(|| {
+                    Ok(calls::UpdateSwiss {
+                        account: account?,
+                        id: TournamentId(id.clone()),
+                        swiss,
+                    })
+                }))
                 .boxed_local(),
             Target::Team => cx
                 .global::<AppCore>()
                 .request(calls::build(|| {
                     Ok(calls::CreateSwiss {
-                        account,
+                        account: account?,
                         team: TeamId::new(Self::chosen(&self.team, cx))?,
                         swiss,
                     })

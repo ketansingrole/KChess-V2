@@ -196,8 +196,12 @@ impl Session<'_> {
                     .await;
                 }
                 Write::RemoveGame(id) => {
-                    self.save(calls::RemoveArchivedGame { id: LibraryId(id) })
-                        .await;
+                    self.save(calls::build(|| {
+                        Ok(calls::RemoveArchivedGame {
+                            id: LibraryId::new(id)?,
+                        })
+                    }))
+                    .await;
                 }
                 Write::SaveSession { kind, identity } => {
                     self.save_session(kind, SessionDocument::Archive(identity))

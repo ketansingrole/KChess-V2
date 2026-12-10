@@ -171,7 +171,7 @@ fn script_core(script: &Script, kept: &Kept) {
             problems: Vec::new(),
         })
         .on::<calls::AddAccount>(move |call| {
-            follows.add(&call.username.0);
+            follows.add(call.username.as_str());
             Ok(follows.data())
         })
         .on::<calls::AddFriends>(move |call| {
@@ -182,7 +182,7 @@ fn script_core(script: &Script, kept: &Kept) {
         })
         .on::<calls::SetGameAlerts>(move |call| {
             for kept in alerts.0.lock().expect("the accounts").iter_mut() {
-                if kept.username == call.username.0 {
+                if kept.username == call.username.as_str() {
                     kept.game_alerts = call.on;
                 }
             }
@@ -193,7 +193,7 @@ fn script_core(script: &Script, kept: &Kept) {
                 .0
                 .lock()
                 .expect("the accounts")
-                .retain(|kept| kept.username != call.username.0);
+                .retain(|kept| kept.username != call.username.as_str());
             Ok(removes.data())
         })
         .on::<calls::SyncGames>(move |_| Ok(syncs.data()))

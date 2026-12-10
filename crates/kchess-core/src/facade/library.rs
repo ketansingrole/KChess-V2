@@ -77,7 +77,7 @@ impl LibraryApi for Core {
         id: LibraryId,
         chapter: LibraryId,
     ) -> Result<Reply<StudyCommandResult>> {
-        let wanted = id.0.clone();
+        let wanted = id.as_str().to_owned();
         let study = self
             .database
             .write_async(move |ctx| {
@@ -89,7 +89,7 @@ impl LibraryApi for Core {
         let index = study
             .chapters
             .iter()
-            .position(|entry| entry.id == chapter.0)
+            .position(|entry| entry.id == chapter.as_str())
             .ok_or_else(|| CoreError::new("That chapter no longer exists."))?;
         if study.chapters.len() == 1 {
             return Err(CoreError::new("A study must keep at least one chapter."));
@@ -106,7 +106,7 @@ impl LibraryApi for Core {
         let remaining: Vec<String> = study
             .chapters
             .iter()
-            .filter(|entry| entry.id != chapter.0)
+            .filter(|entry| entry.id != chapter.as_str())
             .map(|entry| entry.id.clone())
             .collect();
         // The study as it was asked of Lichess: changed since (another window downloaded it
@@ -121,7 +121,7 @@ impl LibraryApi for Core {
         let result = self
             .database
             .write_async(move |ctx| {
-                let now_held = stored_study(ctx.db, &id.0)?;
+                let now_held = stored_study(ctx.db, id.as_str())?;
                 let unchanged = now_held.is_some_and(|study| {
                     study
                         .chapters
@@ -141,8 +141,8 @@ impl LibraryApi for Core {
                 let removed = library::run_study_command(
                     ctx.db,
                     StudyCommand::RemoveChapter {
-                        id: id.0.clone(),
-                        chapter_id: chapter.0,
+                        id: id.as_str().to_owned(),
+                        chapter_id: chapter.into_string(),
                     },
                     now,
                     false,
@@ -152,7 +152,7 @@ impl LibraryApi for Core {
                 let mut linked = library::run_study_command(
                     ctx.db,
                     StudyCommand::MarkCloud {
-                        id: id.0,
+                        id: id.into_string(),
                         account: cloud.account,
                         remote_id: cloud.id,
                         baseline,
@@ -179,7 +179,7 @@ impl LibraryApi for Core {
 
     async fn remove_archived_game(&self, id: LibraryId) -> Result<()> {
         self.database
-            .write_async(move |ctx| library::remove_archived_game(ctx.db, &id.0))
+            .write_async(move |ctx| library::remove_archived_game(ctx.db, id.as_str()))
             .await
     }
 
@@ -191,7 +191,7 @@ impl LibraryApi for Core {
         let (color, now) = (color.map(|side| side.0), now_ms() as f64);
         self.database
             .write_async(move |ctx| {
-                library::add_mistakes(ctx.host, ctx.db, &review_key.0, color, now)
+                library::add_mistakes(ctx.host, ctx.db, review_key.as_str(), color, now)
             })
             .await
     }
@@ -210,7 +210,7 @@ impl LibraryApi for Core {
     async fn answer_mistake(&self, id: LibraryId, solved: bool) -> Result<Vec<Drill>> {
         let now = now_ms() as f64;
         self.database
-            .write_async(move |ctx| library::answer_mistake(ctx.db, &id.0, solved, now))
+            .write_async(move |ctx| library::answer_mistake(ctx.db, id.as_str(), solved, now))
             .await
     }
 
@@ -288,7 +288,7 @@ impl LibraryApi for Core {
     ) -> Result<RepertoireMisses> {
         self.database
             .write_async(move |ctx| {
-                library::record_repertoire_miss(ctx.host, ctx.db, key.as_str(), &fen.0)
+                library::record_repertoire_miss(ctx.host, ctx.db, key.as_str(), fen.as_str())
             })
             .await
     }
