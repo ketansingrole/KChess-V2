@@ -24,3 +24,4 @@ An answer that arrives late is lost, never merged.
 - `crates/kchess-page-online/src/state/mod.rs`: `OnlineState`, `resume_quietly`
 - `crates/kchess-page-online/src/state/challenges.rs`: `OnlineState::stay_connected`, `OnlineState::load_challenges`
 - `crates/kchess-page-online/src/state/assistance.rs`: `OnlineState::read_assistance`
+- `crates/kchess-ui-board/src/testing.rs`: `follow_assistance`, `Reports`
