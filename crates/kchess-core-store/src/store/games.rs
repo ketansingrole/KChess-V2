@@ -940,6 +940,41 @@ impl<'db> GameRows<'db> {
         self.upsert.execute(params_from_iter(params)).sql()?;
         Ok(())
     }
+
+    pub(super) fn write_game(&mut self, game: &LichessGame, account: &str) -> Result<()> {
+        let text = |text: &str| SqlValue::Text(text.to_owned());
+        let optional = |text: Option<&str>| {
+            text.map_or(SqlValue::Null, |text| SqlValue::Text(text.to_owned()))
+        };
+        let number = |number: Option<i64>| number.map_or(SqlValue::Null, SqlValue::Integer);
+        let row: [(&str, SqlValue); GAME_KEYS.len()] = [
+            ("account", text(account)),
+            ("id", text(&game.id)),
+            ("createdAt", SqlValue::Integer(game.created_at)),
+            ("lastMoveAt", SqlValue::Integer(game.last_move_at)),
+            ("rated", SqlValue::Integer(i64::from(game.rated))),
+            ("speed", text(game.speed.as_str())),
+            ("perf", text(game.perf.as_str())),
+            ("status", text(game.status.as_str())),
+            (
+                "winner",
+                optional(game.winner.map(kchess_domain::color::name)),
+            ),
+            ("color", text(kchess_domain::color::name(game.color))),
+            ("opponent", text(&game.opponent)),
+            ("opponentRating", number(game.opponent_rating)),
+            ("playerRating", number(game.player_rating)),
+            ("ratingDiff", number(game.rating_diff)),
+            ("opening", optional(game.opening.as_deref())),
+            ("moves", text(&game.moves)),
+            ("pgn", optional(game.pgn.as_deref())),
+        ];
+        debug_assert!(row.iter().map(|(key, _)| *key).eq(GAME_KEYS));
+        self.upsert
+            .execute(params_from_iter(row.into_iter().map(|(_, value)| value)))
+            .sql()?;
+        Ok(())
+    }
 }
 
 /// A live game waits to be stored until it ends; only a tracked Lichess account's games wait.

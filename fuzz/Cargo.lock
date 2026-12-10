@@ -965,6 +965,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "kchess-contracts"
+version = "2026.11.11"
+dependencies = [
+ "kchess-domain",
+ "kchess-hack",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kchess-domain"
 version = "2026.11.11"
 dependencies = [
@@ -1076,8 +1087,10 @@ dependencies = [
 name = "kchess-readers"
 version = "2026.11.11"
 dependencies = [
+ "kchess-contracts",
  "kchess-domain",
  "kchess-hack",
+ "serde",
  "serde_json",
 ]
 

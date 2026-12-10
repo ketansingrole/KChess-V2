@@ -5597,9 +5597,11 @@ dependencies = [
 name = "kchess-readers"
 version = "2026.11.11"
 dependencies = [
+ "kchess-contracts",
  "kchess-domain",
  "kchess-hack",
  "kchess-testkit",
+ "serde",
  "serde_json",
 ]
 

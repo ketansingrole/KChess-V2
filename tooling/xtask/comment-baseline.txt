@@ -311,7 +311,7 @@ crates/kchess-core-lichess/tests/lichess/lichess_watch_games.rs 4
 crates/kchess-core-lichess/tests/lichess/main.rs 6
 crates/kchess-core-store/src/lib.rs 6
 crates/kchess-core-store/src/store/ai.rs 7
-crates/kchess-core-store/src/store/chesscom.rs 16
+crates/kchess-core-store/src/store/chesscom.rs 15
 crates/kchess-core-store/src/store/decode.rs 5
 crates/kchess-core-store/src/store/documents.rs 15
 crates/kchess-core-store/src/store/engine_provider.rs 4
