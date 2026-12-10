@@ -45,11 +45,15 @@ default for a macOS control and inside Fluent's 32. A reveal button inside a tex
 24 px: the field is the target around it.
 
 **Context menus.** A sidebar row's menu opens its page, its help article, and hides or shows the
-sidebar. GPUI Kit's sidebar keeps one Tab stop and moves between rows with the arrows, so Shift+F10
-and the Menu key reach list rows that take focus themselves (Game history, Database) but not the
-sidebar's. The notification panel has no context menu: it is a kit popover, which closes on a
-press outside it, and a context menu inside it is drawn outside it, so its first item could not
-be clicked. Each notification's actions (open, dismiss) are its own controls.
+sidebar. GPUI Kit's sidebar keeps one Tab stop and moves a focused row inside it with the arrows,
+and a row's context menu listened for Shift+F10 on the row, which never has focus, so the keyboard
+could not open it. KChess vendors GPUI Kit's components (`vendor/gpui-component`, as it vendors
+GPUI) with one patch: the sidebar menu opens its focused row's own context menu on Shift+F10 and
+the Menu key, as the kit's `Tree` does for its selected row. The same menu opens by mouse and by
+key; there is no second one. A notification has no context menu: it sits in a kit popover, which
+closes on a press outside it, and a context menu is drawn outside it, so its first item could not
+be clicked. Each notification has a More actions button instead, a Tab stop with a dropdown menu
+(Open, Mark as read, Dismiss): a dropdown is a popover the kit nests, so it works by mouse and key.
 
 **Help in place of a tour.** Every page has a help article, checked by a test. Help opens at the
 article for the page shown, and a sidebar row's menu opens its article. There is no first-run tour
@@ -68,5 +72,5 @@ icon-only `.small()` button without its target). The wording check refuses "View
 
 ## Consequences
 A new label, spinner, card grid or retry takes the shared one, and the lints say which. A new
-page adds its help article, or the test fails. Keyboard users open a sidebar row's actions
-from Quick Pick and the menus rather than from the row, until GPUI Kit's sidebar takes Shift+F10.
+page adds its help article, or the test fails. The vendored GPUI Kit is pinned with GPUI; a newer
+kit takes the sidebar patch (`vendor/gpui-component/KCHESS-PATCH.md`) until it does the same.

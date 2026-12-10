@@ -35,7 +35,7 @@ reviews hold are cited from the published texts as their reviewers know them.
 | Visual design | 6.5 | 9.5 | 9.5 |
 | Consistency and design system | 7 | 9.5 | 9.5 |
 | Platform conventions | 6 | 9 | 9.5 |
-| Input and efficiency | 7.5 | 9 | 9.5 |
+| Input and efficiency | 7.5 | 9.5 | 9.5 |
 | Layout and adaptivity | 7.5 | 9 | 9.5 |
 | Navigation and structure | 7.5 | 9 | 9.5 |
 | Feedback and status | 8 | 9 | 9.5 |
@@ -144,22 +144,24 @@ a dark theme. What remains:
 - No F11, F1 or Ctrl+? outside macOS; Windows shows ⇧ P rather than Ctrl+Shift+P.
 - Return confirms a destructive dialog, where the HIG makes Cancel the default.
 
-### Input and efficiency (9)
+### Input and efficiency (9.5)
 
 A control with a shortcut shows it in its tooltip as GPUI Kit's key chip (Flip board, Zen mode,
 Copy FEN, Notifications and the top bar's), and menu items show theirs (the analysis menu's Undo,
 Redo and Copy PGN). History and Database rows have context menus, opened by right-click,
-Shift+F10 or, outside macOS, the Menu key; sidebar rows now have one too: Open, the page's help
-article, and Show or Hide Sidebar. The sidebar's footer and Settings' categories are in the Tab
-order (one stop each, arrows within, as the HIG's sidebars), shown by a test that tabs to
-Settings; F6 moves between panes. Icon-only buttons are 28 px, the HIG's macOS default, not the
-24 px minimum, and the `small_icon_button` lint refuses a small icon-only button without its
-target; a dragged piece shows the grabbing cursor. What remains:
+Shift+F10 or, outside macOS, the Menu key; so do sidebar rows (Open, the page's help article,
+Show or Hide Sidebar), and Shift+F10 or the Menu key opens the same menu on the row the arrows
+chose, through a patch to the vendored GPUI Kit (ADR 0086). Each notification has a More actions
+button, a Tab stop, offering Open, Mark as read and Dismiss. The sidebar's footer and Settings'
+categories are in the Tab order (one stop each, arrows within, as the HIG's sidebars); F6 moves
+between panes. Icon-only buttons are 28 px, the HIG's macOS default, not the 24 px minimum, and
+the `small_icon_button` lint refuses a small icon-only button without its target; a dragged
+piece shows the grabbing cursor. Tests tab to Settings, open a sidebar row's menu by Shift+F10
+after the arrows, and tab to a notification's More actions to mark it read and dismiss it. What
+remains:
 
-- A sidebar row's menu opens by right-click only: the sidebar is one Tab stop with roving arrow
-  focus in GPUI Kit, so Shift+F10 reaches the sidebar, not the row.
-- Notifications have no context menu: GPUI Kit dismisses the notification popover on a press
-  outside it, and a context menu inside it is outside.
+- A notification still has no right-click menu: GPUI Kit's popover closes on a press outside it,
+  and a context menu is drawn outside it. The More actions button offers the same actions.
 
 ### Layout and adaptivity (9)
 
@@ -266,4 +268,4 @@ What remains:
 | #975 | Accessibility, Motion, Platform, Input, Navigation, Feedback, Errors, Onboarding, Writing |
 | This pull request | Layout, Perceived performance, Privacy, Localization (the system's formats) |
 | Visual design (`wt/visual2`) | Visual design (colour roles, tint and fade steps, two elevation levels, heading roles and outlined icons, each held by a lint) |
-| Input, onboarding, consistency (`wt/polish`) | Consistency (one component per role, one name per action, the tokens in the gallery, each held by a lint), Input (keys in tooltips and menus, sidebar rows' menus, 28 px icon targets with a lint), Onboarding (help for every page, opened in place; Report a Problem in KChess) |
+| Input, onboarding, consistency (`wt/polish`) | Consistency (one component per role, one name per action, the tokens in the gallery, each held by a lint), Input (keys in tooltips and menus, sidebar rows' menus by mouse and Shift+F10, notifications' More actions, 28 px icon targets with a lint), Onboarding (help for every page, opened in place; Report a Problem in KChess) |

@@ -133,6 +133,76 @@ fn an_error_stays_and_is_kept_in_the_notification_centre(cx: &mut gpui_kit::Test
 }
 
 #[gpui_kit::test]
+fn a_notifications_more_button_is_reached_by_tab_and_offers_its_actions(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    use gpui_kit::test::TestWindowExt as _;
+    let mut app = Harness::start(cx);
+    app.with_window(|_, cx| {
+        kchess_ui_app::notifications::record(
+            kchess_contracts::types::NotificationInput {
+                title: "Could not export the game".into(),
+                body: "The disk is full.".into(),
+                link: kchess_contracts::types::NotificationLink::None,
+                read: false,
+                key: None,
+            },
+            cx,
+        )
+    });
+    let entry = |app: &mut Harness| {
+        app.with_window(|_, cx| {
+            crate::notifications::centre::handle(cx)
+                .read(cx)
+                .entries()
+                .iter()
+                .find(|entry| entry.title == "Could not export the game")
+                .cloned()
+        })
+    };
+    app.wait_for("the error to be kept", |_, cx| {
+        crate::notifications::centre::handle(cx)
+            .read(cx)
+            .entries()
+            .iter()
+            .any(|entry| entry.title == "Could not export the game" && !entry.read)
+    });
+    let id = entry(&mut app).expect("the error").id;
+    let more = format!("notification-more-{id}");
+    app.click("notifications-button");
+    app.find(more.clone());
+    let reached = (0..20).any(|_| {
+        app.press("tab");
+        app.with_window(|window, _| {
+            window
+                .try_find(more.clone())
+                .and_then(|button| button.focused())
+                == Some(true)
+        })
+    });
+    assert!(reached, "Tab never reached the notification's More actions");
+    app.press("enter");
+    app.click_label("Mark as read");
+    app.wait_for("the error read", |_, cx| {
+        crate::notifications::centre::handle(cx)
+            .read(cx)
+            .entries()
+            .iter()
+            .any(|entry| entry.title == "Could not export the game" && entry.read)
+    });
+    app.click(more.clone());
+    app.press("up");
+    app.press("enter");
+    app.wait_for("the error dismissed", |_, cx| {
+        !crate::notifications::centre::handle(cx)
+            .read(cx)
+            .entries()
+            .iter()
+            .any(|entry| entry.title == "Could not export the game")
+    });
+}
+
+#[gpui_kit::test]
 fn f6_moves_between_the_sidebar_and_the_page(cx: &mut gpui_kit::TestAppContext) {
     let mut app = Harness::start(cx);
     app.open("Puzzles");
@@ -187,6 +257,45 @@ fn a_sidebar_row_opens_its_page_or_its_help_from_its_menu(cx: &mut gpui_kit::Tes
     app.click_label("Help: Playing the computer");
     app.wait_for("the computer's article", |window, _| {
         use gpui_kit::test::TestWindowExt as _;
+        window
+            .try_find("help-article")
+            .is_some_and(|article| article.label() == Some("Playing the computer"))
+    });
+}
+
+#[gpui_kit::test]
+fn shift_f10_opens_the_menu_of_the_sidebar_row_chosen_by_the_arrows(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    use gpui_kit::test::TestWindowExt as _;
+    let mut app = Harness::start(cx);
+    let (group, row) = crate::shell::nav_groups()
+        .iter()
+        .enumerate()
+        .find_map(|(group, (_, pages))| {
+            Some((
+                group,
+                pages
+                    .iter()
+                    .position(|page| *page == crate::pages::Page::Computer)?,
+            ))
+        })
+        .expect("the computer's row");
+    app.find(group);
+    let reached = (0..80).any(|_| {
+        app.press("tab");
+        app.with_window(|window, _| {
+            window.try_find(group).and_then(|menu| menu.focused()) == Some(true)
+        })
+    });
+    assert!(reached, "Tab never reached the computer's group in the sidebar");
+    app.press("home");
+    for _ in 0..row {
+        app.press("down");
+    }
+    app.press("shift-f10");
+    app.click_label("Help: Playing the computer");
+    app.wait_for("the computer's article", |window, _| {
         window
             .try_find("help-article")
             .is_some_and(|article| article.label() == Some("Playing the computer"))

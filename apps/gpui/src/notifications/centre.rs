@@ -8,6 +8,7 @@ use crate::theme::font::TextRole as _;
 use crate::theme::icon_size;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -276,6 +277,7 @@ fn row(
 ) -> impl IntoElement {
     let id = entry.id.clone();
     let open = entry.clone();
+    let actions = notification_actions(entry, bell.clone());
     let when = crate::widgets::time_ago(entry.at, now);
     let hovered = cx.theme().accent;
     let detail = detail(&entry.body, expired);
@@ -352,6 +354,26 @@ fn row(
                     end.child(div().size(px(6.)).rounded_full().bg(palette.primary))
                 })
                 .child(
+                    div()
+                        .id(SharedString::from(format!("notification-actions-{}", entry.id)))
+                        .on_click(|_, _, cx| cx.stop_propagation())
+                        .child(
+                            Button::new(SharedString::from(format!(
+                                "notification-more-{}",
+                                entry.id
+                            )))
+                            .ghost()
+                            .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
+                            .icon(icon("ellipsis"))
+                            .accessibility_label("More actions")
+                            .tooltip("More actions")
+                            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+                                actions(menu)
+                            }),
+                        ),
+                )
+                .child(
                     Button::new(SharedString::from(format!(
                         "notification-dismiss-{}",
                         entry.id
@@ -368,6 +390,41 @@ fn row(
                     }),
                 ),
         )
+}
+
+fn notification_actions(
+    entry: &NotificationEntry,
+    bell: WeakEntity<Bell>,
+) -> impl Fn(PopupMenu) -> PopupMenu + 'static {
+    let entry = entry.clone();
+    move |menu| {
+        let opening = entry.clone();
+        let bell = bell.clone();
+        let reading = entry.id.clone();
+        let dismissing = entry.id.clone();
+        menu.when(!matches!(entry.link, NotificationLink::None), |menu| {
+            menu.item(
+                PopupMenuItem::new("Open")
+                    .icon(icon(glyph(&entry.link)))
+                    .on_click(move |_, window, cx| {
+                        bell.update(cx, |bell, cx| bell.set_open(false, cx)).ok();
+                        go(&opening, window, cx);
+                    }),
+            )
+        })
+        .when(!entry.read, |menu| {
+            menu.item(
+                PopupMenuItem::new("Mark as read")
+                    .icon(icon("check"))
+                    .on_click(move |_, _, cx| mark_read(Some(reading.clone()), cx)),
+            )
+        })
+        .item(
+            PopupMenuItem::new("Dismiss")
+                .icon(icon("x"))
+                .on_click(move |_, _, cx| clear(Some(dismissing.clone()), cx)),
+        )
+    }
 }
 
 /// Go where `entry` points, and mark it read.
