@@ -1055,7 +1055,8 @@ impl GuessMoves {
             return div().into_any_element();
         };
         let (board_size, panel_height) =
-            self.layout.board_and_panel(widgets::MOVE_BOX_ROW, window, cx);
+            self.layout
+                .board_and_panel(widgets::MOVE_BOX_ROW, window, cx);
         let your_turn = self.your_turn();
         let finished = self.finished();
         let judged: Vec<Judged> = self.guesses.iter().map(|guess| guess.judged).collect();

@@ -532,9 +532,7 @@ pub enum SpokenMove {
     Confirm,
     Cancel,
     Invalid,
-    Move {
-        choices: Vec<MoveChoice>,
-    },
+    Move { choices: Vec<MoveChoice> },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
