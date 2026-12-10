@@ -398,9 +398,9 @@ checksum = "76a2e8124351fda1ef8aaaa3bbd7ebbcb486bbcd4225aca0aa0d84bb2db8fecb"
 
 [[package]]
 name = "arrayvec"
-version = "0.7.8"
+version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
+checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 
 [[package]]
 name = "as-raw-xcb-connection"
@@ -952,9 +952,9 @@ dependencies = [
 
 [[package]]
 name = "byteorder"
-version = "1.5.0"
+version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b"
+checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
 
 [[package]]
 name = "byteorder-lite"
@@ -2627,7 +2627,7 @@ dependencies = [
  "image",
  "instant",
  "itertools 0.14.0",
- "jiff 1.0.3",
+ "jiff 1.1.0",
  "lsp-types",
  "markdown",
  "markup5ever_rcdom",
@@ -2668,7 +2668,7 @@ dependencies = [
  "gpui-pre-sum-tree",
  "instant",
  "itertools 0.14.0",
- "jiff 1.0.3",
+ "jiff 1.1.0",
  "log",
  "lsp-types",
  "markdown",
@@ -2742,7 +2742,7 @@ dependencies = [
  "image",
  "inventory",
  "itertools 0.14.0",
- "jiff 1.0.3",
+ "jiff 1.1.0",
  "libc",
  "log",
  "lyon_path",
@@ -3921,9 +3921,9 @@ dependencies = [
 
 [[package]]
 name = "http"
-version = "1.5.0"
+version = "1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "918d3568bebf352712bc2ef3d46a8bcf1a75b373be6539de198e9105cbbf9ce0"
+checksum = "a07dc2d082802d1782faa5b3c8ac252f3a4fc89f51e76c3f37dc2d1a5b857c05"
 dependencies = [
  "bytes",
  "itoa",
@@ -4537,12 +4537,12 @@ dependencies = [
 
 [[package]]
 name = "jiff"
-version = "1.0.3"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "107f2e89536b6818514025f6787b0d94d819e54fe3b40365275fc753de485b3f"
+checksum = "379ed44bd4e16d3926160e2b3a78b79ca0952ef5c037f124f554842ba272ef92"
 dependencies = [
  "jiff-core 1.1.0",
- "jiff-static 1.0.3",
+ "jiff-static 1.1.0",
  "jiff-tzdb-platform 1.0.0",
  "js-sys",
  "log",
@@ -4585,9 +4585,9 @@ dependencies = [
 
 [[package]]
 name = "jiff-static"
-version = "1.0.3"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4996f71e569e3a3e32b925c28ef8f0027dc30bb1d594b33eeda409eea185f5c8"
+checksum = "27b729c549d3efb5855b3c80b0ee8ee1850d56330a127382fe2760965741c1f3"
 dependencies = [
  "jiff-core 1.1.0",
  "proc-macro2",
@@ -4758,7 +4758,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "tempfile",
  "tokio",
  "windows-sys 0.61.2",
@@ -4805,7 +4805,7 @@ dependencies = [
  "ruzstd",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "shakmaty",
  "shakmaty-syzygy",
  "tempfile",
@@ -4884,7 +4884,7 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "tar",
  "tempfile",
  "tokio",
@@ -4914,7 +4914,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sevenz-rust2",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "shakmaty",
  "shakmaty-syzygy",
  "tempfile",
@@ -4944,7 +4944,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -4966,7 +4966,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "shakmaty",
  "shakmaty-syzygy",
  "tempfile",
@@ -5013,7 +5013,7 @@ dependencies = [
  "kchess-voice",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -5030,7 +5030,7 @@ dependencies = [
  "ring",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "tempfile",
 ]
 
@@ -5074,7 +5074,7 @@ dependencies = [
  "gpui-pre-apple",
  "gpui-pre-wgpu",
  "gpui-pre-windows",
- "jiff 1.0.3",
+ "jiff 1.1.0",
  "kchess-background",
  "kchess-client",
  "kchess-contracts",
@@ -5185,7 +5185,7 @@ dependencies = [
  "serde",
  "serde_core",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "simd-adler32",
  "slab",
  "smallvec",
@@ -5427,7 +5427,7 @@ name = "kchess-page-openings"
 version = "2026.11.11"
 dependencies = [
  "gpui-kit",
- "jiff 1.0.3",
+ "jiff 1.1.0",
  "kchess-contracts",
  "kchess-domain",
  "kchess-hack",
@@ -5480,7 +5480,7 @@ name = "kchess-page-puzzles"
 version = "2026.11.11"
 dependencies = [
  "gpui-kit",
- "jiff 1.0.3",
+ "jiff 1.1.0",
  "kchess-contracts",
  "kchess-domain",
  "kchess-hack",
@@ -5554,7 +5554,7 @@ version = "2026.11.11"
 dependencies = [
  "futures",
  "gpui-kit",
- "jiff 1.0.3",
+ "jiff 1.1.0",
  "kchess-contracts",
  "kchess-domain",
  "kchess-games",
@@ -5631,14 +5631,14 @@ dependencies = [
 name = "kchess-standin"
 version = "2026.11.11"
 dependencies = [
- "jiff 1.0.3",
+ "jiff 1.1.0",
  "kchess-delta",
  "kchess-hack",
  "kchess-host",
  "kchess-testkit",
  "ruzstd",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "zip",
 ]
 
@@ -5650,7 +5650,7 @@ dependencies = [
  "kchess-hack",
  "kchess-host",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -5666,7 +5666,7 @@ dependencies = [
  "icu_locale_core",
  "icu_plurals",
  "icu_time",
- "jiff 1.0.3",
+ "jiff 1.1.0",
  "kchess-contracts",
  "kchess-domain",
  "kchess-hack",
@@ -5684,7 +5684,7 @@ dependencies = [
  "futures",
  "getrandom 0.4.3",
  "gpui-kit",
- "jiff 1.0.3",
+ "jiff 1.1.0",
  "kchess-client",
  "kchess-contracts",
  "kchess-core",
@@ -5755,7 +5755,7 @@ version = "2026.11.11"
 dependencies = [
  "futures",
  "gpui-kit",
- "jiff 1.0.3",
+ "jiff 1.1.0",
  "kchess-contracts",
  "kchess-domain",
  "kchess-hack",
@@ -5831,7 +5831,7 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "tar",
  "tokio",
 ]
@@ -5906,9 +5906,9 @@ dependencies = [
 
 [[package]]
 name = "ksni"
-version = "0.3.7"
+version = "0.3.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1bcc1cb43797140f74b711f1c4a49f48a7a7429f211c5fb78264e7bcd1e99caf"
+checksum = "d49a7ac89853917f01d75f6bac3e7c8e282ae621dd63fbbfc50fe331304fa580"
 dependencies = [
  "arc-swap",
  "async-executor",
@@ -6121,11 +6121,11 @@ dependencies = [
 
 [[package]]
 name = "lzma-rust2"
-version = "0.25.0"
+version = "0.26.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ef1d73c59a56771343712b22ea5615092c612c16ba291c0979e3105dfeec4890"
+checksum = "4c7861572250348d13073a9035c6a83f3e583ec9a76a65ce92f338fe1107d8f5"
 dependencies = [
- "sha2 0.11.1",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -8350,7 +8350,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "915e33dccbe7deb2b8a342dc4c517503fe85e0230ddbae40a4fb0220493dad9b"
 dependencies = [
  "globset",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "walkdir",
 ]
 
@@ -8444,9 +8444,9 @@ dependencies = [
 
 [[package]]
 name = "rustls"
-version = "0.23.46"
+version = "0.23.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
+checksum = "4ac0e747c10d93d873fd4c50b26ef47ad92d1bfb48f6922003bb514070f6e88c"
 dependencies = [
  "log",
  "once_cell",
@@ -8668,7 +8668,7 @@ dependencies = [
  "num",
  "once_cell",
  "serde",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "zbus 5.19.0",
 ]
 
@@ -8837,9 +8837,9 @@ dependencies = [
 
 [[package]]
 name = "sevenz-rust2"
-version = "0.25.0"
+version = "0.27.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e5e465701779cbc6d0d10cf907f175035cfdd50b8d3cb628d7f1f435ef02972f"
+checksum = "2e668242e054ba8b7360918104c30c6685bdedf847909a784cf267d002f40a6a"
 dependencies = [
  "bzip2",
  "crc32fast",
@@ -8868,9 +8868,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.1"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -11382,7 +11382,7 @@ dependencies = [
  "quote",
  "ring",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "syn 3.0.10",
  "tar",
  "tempfile",
@@ -11787,9 +11787,9 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.8.2"
+version = "9.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d8dbe089cf6b0448b78f5fc50139ab5aaa40d08ac07cdc1baf2c13add35fcce"
+checksum = "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
