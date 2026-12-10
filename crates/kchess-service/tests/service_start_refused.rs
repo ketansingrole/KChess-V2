@@ -91,8 +91,7 @@ async fn a_start_too_slow_to_report_names_the_core_holding_the_profile() {
     kchess_host::env::set("KCHESS_RUNTIME_DIR", runtime.path());
     let profile = tempfile::tempdir().expect("profile");
     let _held = hold_profile(profile.path());
-    let message = failure(
-        connect_or_start_within(profile.path(), &window(), &start(), Duration::ZERO).await,
-    );
+    let message =
+        failure(connect_or_start_within(profile.path(), &window(), &start(), Duration::ZERO).await);
     assert_eq!(message, "Another KChess core still holds this profile.");
 }
