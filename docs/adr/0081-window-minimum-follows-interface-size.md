@@ -30,6 +30,8 @@ offers a zoom that shrinks the workspace below the app's own minimum.
   A page that stacks or drops columns asks the class; Settings asks it of its dialog.
 - A compact Settings dialog shows its category list or one category, with a way back to the list,
   as iOS and macOS System Settings do in a narrow window.
+- On Auto, the size follows the display: when the window's bounds change, the shell applies
+  the zoom again if the display calls for another (`Workspace::follow_window`).
 
 ## Consequences
 A large interface size on a small display is held lower than the person chose; the larger step
@@ -43,3 +45,5 @@ new page lays out by the size class, not a width of its own.
 - `crates/kchess-ui-nav/src/play_layout.rs`: `board_size_around`
 - `apps/gpui/src/shell/settings_dialog.rs`: `Pane`
 - `vendor/gpui-pre/KCHESS-PATCH.md`: `Window::set_min_size`
+- `apps/gpui/src/shell.rs`: `Workspace::follow_window`
+- `crates/kchess-page-home/src/lib.rs`: `HomePage::area`
