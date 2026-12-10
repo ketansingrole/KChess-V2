@@ -31,25 +31,35 @@ impl GameDbService {
         Fut: Future<Output = Result<Sink>>,
     {
         let id = match (&into, &name) {
-            (Some(id), None) => {
-                own::refuse(id, "Your games holds only your own games.").and_then(|()| {
-                    if self.inner.file(id).is_file() {
-                        Ok(id.clone())
-                    } else {
-                        Err(CoreError::new("That database is not on this computer."))
-                    }
-                })
-            }
+            (Some(id), None) => own::refuse(
+                id,
+                kchess_contracts::said::YOUR_GAMES_HOLDS_ONLY_YOUR_OWN_GAMES,
+            )
+            .and_then(|()| {
+                if self.inner.file(id).is_file() {
+                    Ok(id.clone())
+                } else {
+                    Err(CoreError::new(
+                        kchess_contracts::said::THAT_DATABASE_IS_NOT_ON_THIS_COMPUTER,
+                    ))
+                }
+            }),
             (None, Some(name)) => Ok(new_id(name)),
-            _ => Err(CoreError::new("Choose a database, or name a new one.")),
+            _ => Err(CoreError::new(
+                kchess_contracts::said::CHOOSE_A_DATABASE_OR_NAME_A_NEW,
+            )),
         };
         let id = self.inner.logged("tournament download", id)?;
         let target_id = id.clone();
         self.download_run("tournament download", &id, |running| async move {
             let id = target_id;
             let inner = &self.inner;
-            std::fs::create_dir_all(&inner.dir)
-                .map_err(|e| CoreError::caused_by("Could not create the databases folder.", e))?;
+            std::fs::create_dir_all(&inner.dir).map_err(|e| {
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_CREATE_THE_DATABASES_FOLDER,
+                    e,
+                )
+            })?;
             let partial = Partial(inner.dir.join(format!("{id}.pgn.partial")));
             let file = File::create(&partial.0).map_err(Sink::saved)?;
             let mut reporter = Reporter::new(&inner.host, &id, &running.cancel);
@@ -60,7 +70,9 @@ impl GameDbService {
             }
             let (games, mut reporter) = fetched?.finish()?;
             if games == 0 {
-                return Err(CoreError::new("This tournament has no games yet."));
+                return Err(CoreError::new(
+                    kchess_contracts::said::THIS_TOURNAMENT_HAS_NO_GAMES_YET,
+                ));
             }
             let target = match (into, name) {
                 (Some(_), _) => import::Target::Existing {

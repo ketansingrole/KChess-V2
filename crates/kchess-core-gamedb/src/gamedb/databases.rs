@@ -47,7 +47,7 @@ impl GameDbService {
         let mut slot = lock(&self.inner.running);
         if slot.is_some() {
             return Err(CoreError::new(
-                "Another import is running. Wait for it or cancel it first.",
+                kchess_contracts::said::ANOTHER_IMPORT_IS_RUNNING_WAIT_FOR_IT,
             ));
         }
         *slot = Some(Arc::clone(&running));
@@ -85,7 +85,7 @@ impl GameDbService {
                 }
             };
             let database = self.inner.info(id).await?.ok_or_else(|| {
-                CoreError::new("The database could not be read after its games were added.")
+                CoreError::new(kchess_contracts::said::THE_DATABASE_COULD_NOT_BE_READ_AFTER)
             })?;
             guard.end = Some(progress(Phase::Done, id, count, None));
             drop(guard);
@@ -131,11 +131,17 @@ impl GameDbService {
     ) -> Result<GameDbImported> {
         let path = PathBuf::from(path);
         let id = match &into {
-            Some(id) => own::refuse(id, "Your games holds only your own games.").and_then(|()| {
+            Some(id) => own::refuse(
+                id,
+                kchess_contracts::said::YOUR_GAMES_HOLDS_ONLY_YOUR_OWN_GAMES,
+            )
+            .and_then(|()| {
                 if self.inner.file(id).is_file() {
                     Ok(id.clone())
                 } else {
-                    Err(CoreError::new("That database is not on this computer."))
+                    Err(CoreError::new(
+                        kchess_contracts::said::THAT_DATABASE_IS_NOT_ON_THIS_COMPUTER,
+                    ))
                 }
             }),
             None => Ok(new_id(name.as_deref().unwrap_or(&file_stem(&path)))),
@@ -144,8 +150,12 @@ impl GameDbService {
         let target_id = id.clone();
         self.write_run("import", &id, |running| async move {
             let id = target_id;
-            std::fs::create_dir_all(&self.inner.dir)
-                .map_err(|e| CoreError::caused_by("Could not create the databases folder.", e))?;
+            std::fs::create_dir_all(&self.inner.dir).map_err(|e| {
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_CREATE_THE_DATABASES_FOLDER,
+                    e,
+                )
+            })?;
             let target = match into {
                 Some(_) => import::Target::Existing {
                     file: self.inner.file(&id),
@@ -182,7 +192,7 @@ impl GameDbService {
     fn refuse_while_importing(&self, id: &str) -> Result<()> {
         match self.inner.running() {
             Some(running) if running.database == id => Err(CoreError::new(
-                "Cancel the import into this database first.",
+                kchess_contracts::said::CANCEL_THE_IMPORT_INTO_THIS_DATABASE_FIRST,
             )),
             _ => Ok(()),
         }
@@ -191,11 +201,13 @@ impl GameDbService {
     pub async fn delete(&self, id: &str) -> Result<GameDbStatus> {
         own::refuse(
             id,
-            "Your games follows the games you sync and play, so it can't be deleted.",
+            kchess_contracts::said::YOUR_GAMES_FOLLOWS_THE_GAMES_YOU_SYNC,
         )?;
         self.refuse_while_importing(id)?;
         if !self.inner.file(id).is_file() {
-            return Err(CoreError::new("That database is not on this computer."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_DATABASE_IS_NOT_ON_THIS_COMPUTER,
+            ));
         }
         self.inner.release(id).await;
         import::remove_files(&self.inner.file(id));
@@ -205,21 +217,22 @@ impl GameDbService {
     }
 
     pub async fn rename(&self, id: &str, name: String) -> Result<GameDbStatus> {
-        own::refuse(id, "Your games can't be renamed.")?;
+        own::refuse(id, kchess_contracts::said::YOUR_GAMES_CANT_BE_RENAMED)?;
         self.refuse_while_importing(id)?;
         let file = self.inner.file(id);
         if !file.is_file() {
-            return Err(CoreError::new("That database is not on this computer."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_DATABASE_IS_NOT_ON_THIS_COMPUTER,
+            ));
         }
         // Two databases of one name could not be told apart in a picker.
         let taken = self.status().await?.databases.into_iter().any(|other| {
             other.id != id && other.name.trim().to_lowercase() == name.trim().to_lowercase()
         });
         if taken {
-            return Err(CoreError::new(format!(
-                "Another database is named “{}”.",
-                name.trim()
-            )));
+            return Err(CoreError::new(
+                kchess_contracts::said::another_database_is_named(name.trim().to_string()),
+            ));
         }
         let result = tokio::task::spawn_blocking(move || {
             let db = schema::open_write(&file)?;
@@ -228,7 +241,9 @@ impl GameDbService {
             Ok(())
         })
         .await
-        .map_err(|_| CoreError::new("Game database stopped. Retry the operation."))
+        .map_err(|_| {
+            CoreError::new(kchess_contracts::said::GAME_DATABASE_STOPPED_RETRY_THE_OPERATION)
+        })
         .and_then(|result| result);
         self.inner.logged("rename", result)?;
         self.status().await

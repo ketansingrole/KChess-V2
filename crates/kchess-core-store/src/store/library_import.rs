@@ -46,7 +46,12 @@ pub fn migrate_studies(db: &Connection) -> Result<()> {
             let units = utf16_len(&study_text(study)) as i64;
             super::studies::store_study(db, study, position as i64, units)?;
         }
-        write_document(db, STUDIES, &json!({ "version": 3 }), "")?;
+        write_document(
+            db,
+            STUDIES,
+            &json!({ "version": 3 }),
+            &kchess_contracts::said::Said::data(""),
+        )?;
         Ok(())
     };
     if db.is_autocommit() {
@@ -231,7 +236,7 @@ pub fn library(host: &dyn Host, db: &Connection, now: f64) -> Result<Library> {
     let (studies, study_error) = match read_studies(db) {
         Ok(studies) => (studies, None),
         Err(error) if error.kind == Some(kchess_contracts::ErrorKind::Damaged) => {
-            host.log(Level::Warn, "library", DAMAGED_STUDIES);
+            host.log(Level::Warn, "library", &DAMAGED_STUDIES.to_string());
             (Vec::new(), Some(error.message))
         }
         Err(error) => return Err(error),

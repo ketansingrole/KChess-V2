@@ -32,8 +32,8 @@ pub(crate) const LOST_CONNECTION: &str =
 /// trade it about once a second.
 pub(crate) const SUPERSEDED_WITHIN: Duration = Duration::from_secs(10);
 pub(crate) const SUPERSEDED_TIMES: u32 = 2;
-pub(crate) const PLAYED_ELSEWHERE: &str =
-    "This game is open on another device. Reconnect to play it here.";
+pub(crate) const PLAYED_ELSEWHERE: kchess_contracts::said::Said =
+    kchess_contracts::said::THIS_GAME_IS_OPEN_ON_ANOTHER_DEVICE;
 /// A game stream's state once it is gone for good.
 pub(crate) const LOST_STREAM: &str = "Lost connection to Lichess. Reconnect to recover the game.";
 

@@ -233,7 +233,8 @@ use crate::tasks::lock;
 
 /// A request Lichess did not answer within its deadline.
 pub(crate) fn timed_out() -> CoreError {
-    CoreError::new("Lichess didn't answer in time.").with_kind(ErrorKind::TimedOut)
+    CoreError::new(kchess_contracts::said::LICHESS_DIDNT_ANSWER_IN_TIME)
+        .with_kind(ErrorKind::TimedOut)
 }
 
 use crate::tasks::aborted;
@@ -558,7 +559,7 @@ impl Policy {
                         );
                         if attempts.is_empty() {
                             let Some(wait) = resend else {
-                                return Err(CoreError::new("Could not reach Lichess").with_kind(ErrorKind::Offline));
+                                return Err(CoreError::new(kchess_contracts::said::COULD_NOT_REACH_LICHESS).with_kind(ErrorKind::Offline));
                             };
                             next_send = Some(Instant::now() + *wait);
                         }
@@ -615,7 +616,7 @@ impl Policy {
             }
             if lanes.waiting.len() >= MAX_WAITING {
                 return Err(CoreError::new(
-                    "Too many Lichess requests are pending. Retry shortly.",
+                    kchess_contracts::said::TOO_MANY_LICHESS_REQUESTS_ARE_PENDING_RETRY,
                 )
                 .with_kind(ErrorKind::RateLimited));
             }
@@ -701,8 +702,11 @@ impl Policy {
 fn rate_limited(left: Duration) -> CoreError {
     let seconds = left.as_millis().div_ceil(1000).max(1);
     let unit = if seconds == 1 { "second" } else { "seconds" };
-    CoreError::new(format!("Too many lookups. Try again in {seconds} {unit}."))
-        .with_kind(ErrorKind::RateLimited)
+    CoreError::new(kchess_contracts::said::too_many_lookups_try_again_in(
+        seconds.to_string(),
+        unit.to_string(),
+    ))
+    .with_kind(ErrorKind::RateLimited)
 }
 
 /// `cause` followed by each error beneath it, as `a: b: c`.

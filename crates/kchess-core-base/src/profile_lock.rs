@@ -27,7 +27,8 @@ pub enum Erased {
     AllBut(Vec<String>),
 }
 
-const IN_USE: &str = "A KChess core is already running for this profile.";
+const IN_USE: kchess_contracts::said::Said =
+    kchess_contracts::said::A_KCHESS_CORE_IS_ALREADY_RUNNING_FOR;
 
 #[derive(Debug)]
 pub struct ProfileInUse;
@@ -59,8 +60,12 @@ pub struct ProfileClaim {
 impl ProfileClaim {
     /// Claims the profile at `data_dir` (its real path), or fails when a core already runs there.
     pub fn claim(data_dir: &Path) -> Result<ProfileClaim> {
-        let path = std::fs::canonicalize(data_dir)
-            .map_err(|cause| CoreError::caused_by("Could not open the profile folder.", cause))?;
+        let path = std::fs::canonicalize(data_dir).map_err(|cause| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_OPEN_THE_PROFILE_FOLDER,
+                cause,
+            )
+        })?;
         let token = CLAIMS.fetch_add(1, Ordering::SeqCst);
         let mut profiles = lock(&PROFILES);
         if profiles.contains_key(&path) {
@@ -70,13 +75,14 @@ impl ProfileClaim {
         // advisory lock on a lock file in the data dir for the core's lifetime (`flock` on
         // Unix, `LockFileEx` on Windows: both conflict across open file descriptions, which
         // is exactly how a second process opens the same file).
-        let lock = std::fs::File::create(path.join(PROFILE_LOCK))
-            .map_err(|cause| CoreError::caused_by("Could not lock the profile.", cause))?;
+        let lock = std::fs::File::create(path.join(PROFILE_LOCK)).map_err(|cause| {
+            CoreError::caused_by(kchess_contracts::said::COULD_NOT_LOCK_THE_PROFILE, cause)
+        })?;
         if let Err(cause) = lock.try_lock() {
             return Err(match cause {
                 std::fs::TryLockError::WouldBlock => in_use(),
                 std::fs::TryLockError::Error(locked) => {
-                    CoreError::caused_by("Could not lock the profile.", locked)
+                    CoreError::caused_by(kchess_contracts::said::COULD_NOT_LOCK_THE_PROFILE, locked)
                 }
             });
         }
@@ -89,8 +95,9 @@ impl ProfileClaim {
     }
 
     pub fn ask_to_erase(&self) -> Result<()> {
-        std::fs::write(self.path.join(DELETE_ALL_DATA), b"")
-            .map_err(|cause| CoreError::caused_by("Could not delete KChess's data.", cause))
+        std::fs::write(self.path.join(DELETE_ALL_DATA), b"").map_err(|cause| {
+            CoreError::caused_by(kchess_contracts::said::COULD_NOT_DELETE_KCHESSS_DATA, cause)
+        })
     }
 
     pub fn erase_if_asked(&self, last_try: bool) -> Erased {

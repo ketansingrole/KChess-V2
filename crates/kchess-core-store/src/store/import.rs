@@ -141,7 +141,9 @@ fn newest_games(games: Option<Listed<Value>>) -> Result<Vec<ImportGame>> {
         None => Vec::new(),
         Some(Listed::List(items)) => items.into_iter().map(ImportGame::new).collect(),
         Some(Listed::Other) => {
-            return Err(CoreError::new("The old profile's games are not a list."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THE_OLD_PROFILES_GAMES_ARE_NOT_A,
+            ));
         }
     };
     let created_or_oldest = |game: &ImportGame| {
@@ -165,7 +167,9 @@ fn insert_backup_accounts(
         None => &[][..],
         Some(Listed::List(accounts)) => accounts.as_slice(),
         Some(Listed::Other) => {
-            return Err(CoreError::new("The old profile's accounts are not a list."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THE_OLD_PROFILES_ACCOUNTS_ARE_NOT_A,
+            ));
         }
     };
     for account in accounts.iter().filter_map(|account| account.0.as_ref()) {
@@ -192,7 +196,9 @@ fn insert_backup_accounts(
 
 fn insert_backup_tokens(db: &Connection, tokens: Option<&Map<String, Value>>) -> Result<()> {
     let Some(entries) = tokens else {
-        return Err(CoreError::new("tokens is not an object"));
+        return Err(CoreError::new(
+            kchess_contracts::said::TOKENS_IS_NOT_AN_OBJECT,
+        ));
     };
     for (username, encrypted) in entries {
         db.execute(

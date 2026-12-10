@@ -319,7 +319,9 @@ pub async fn broadcast_round(lichess: &Lichess, id: &str) -> CoreResult<Broadcas
         .and_then(|raw| raw.tour.0)
         .and_then(|tour| tour.id.0)
         .filter(|tour| !tour.is_empty())
-        .ok_or_else(|| CoreError::new("Lichess sent an unreadable broadcast."))?;
+        .ok_or_else(|| {
+            CoreError::new(kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_BROADCAST)
+        })?;
     Ok(BroadcastRoundPlace {
         tour_id: tour,
         round_id: id.to_owned(),
@@ -334,7 +336,8 @@ pub async fn broadcast_tour(lichess: &Lichess, id: &str) -> CoreResult<Broadcast
         .get(&path, &lichess.anonymous(UsageKind::Watch))
         .read_json()
         .await?;
-    let unreadable = || CoreError::new("Lichess sent an unreadable broadcast.");
+    let unreadable =
+        || CoreError::new(kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_BROADCAST);
     tour_detail(raw.0.ok_or_else(unreadable)?)
 }
 
@@ -346,9 +349,9 @@ pub(super) fn tour_detail(raw: TourDetailRaw) -> CoreResult<BroadcastTourDetail>
         default_round_id,
         group,
     } = raw;
-    let tour = tour
-        .0
-        .ok_or_else(|| CoreError::new("Lichess sent an unreadable broadcast."))?;
+    let tour = tour.0.ok_or_else(|| {
+        CoreError::new(kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_BROADCAST)
+    })?;
     let rounds = rounds
         .0
         .map(|rounds| {

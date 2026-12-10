@@ -258,7 +258,8 @@ pub fn list(value: &Value) -> &[Value] {
 
 /// Settings as the facade reads them from a frontend.
 pub fn parse_settings(value: Value) -> Result<Settings, CoreError> {
-    check::<Settings>(value).map_err(CoreError::new)
+    check::<Settings>(value)
+        .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))
 }
 
 fn config(dir: &Path, legacy: Option<PathBuf>) -> Config {
@@ -289,7 +290,8 @@ pub fn insights_query(query: &Value) -> InsightsQuery {
 
 /// A page of the game library as the facade answers `gamePage`, the query checked first.
 pub fn game_page(c: &StoreContext, query: &Value) -> Result<Value, CoreError> {
-    let query = check_page_query(query).map_err(CoreError::new)?;
+    let query = check_page_query(query)
+        .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))?;
     Ok(serde_json::to_value(games::game_page(c, &query)?).expect("a page"))
 }
 

@@ -50,7 +50,11 @@ impl OnlineSession {
                 crate::tasks::spawn(async move {
                     let attached = crate::tasks::caught(this.attach(&account, &game_id))
                         .await
-                        .unwrap_or_else(|_| Err(CoreError::new("The game could not be opened.")));
+                        .unwrap_or_else(|_| {
+                            Err(CoreError::new(
+                                kchess_contracts::said::THE_GAME_COULD_NOT_BE_OPENED,
+                            ))
+                        });
                     if let Err(cause) = attached {
                         this.log(
                             Level::Warn,

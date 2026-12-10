@@ -50,10 +50,13 @@ const SILENCE: Duration = Duration::from_secs(60);
 /// Progress is reported each time this many more bytes have arrived.
 const REPORT_EVERY: u64 = 2 * 1024 * 1024;
 
-const RUNNING: &str = "The tablebases are already downloading.";
-const DOWNLOADING: &str = "The tablebases are still downloading.";
-const CLOSING: &str = "KChess is closing.";
-const MISMATCH: &str = "A tablebase file did not download correctly. Try again.";
+const RUNNING: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_TABLEBASES_ARE_ALREADY_DOWNLOADING;
+const DOWNLOADING: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_TABLEBASES_ARE_STILL_DOWNLOADING;
+const CLOSING: kchess_contracts::said::Said = kchess_contracts::said::KCHESS_IS_CLOSING;
+const MISMATCH: kchess_contracts::said::Said =
+    kchess_contracts::said::A_TABLEBASE_FILE_DID_NOT_DOWNLOAD_CORRECTLY;
 
 /// One table file as the mirror publishes it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,7 +82,11 @@ impl TableFile {
 /// The files `text` lists (`files.txt`'s lines). A line that is not a plain file name, a size and
 /// a SHA-256 is refused, so no listed name can reach outside the folder.
 pub fn parse_files(text: &str) -> Result<Vec<TableFile>> {
-    let refused = |line: &str| CoreError::new(format!("Unreadable tablebase list line: {line}"));
+    let refused = |line: &str| {
+        CoreError::new(kchess_contracts::said::unreadable_tablebase_list_line(
+            line.to_string(),
+        ))
+    };
     text.lines()
         .filter(|line| !line.trim().is_empty())
         .map(|line| {
@@ -286,7 +293,7 @@ impl Tablebases {
             Err(cause) if cause.kind() == std::io::ErrorKind::NotFound => {}
             Err(cause) => {
                 return Err(CoreError::caused_by(
-                    "Could not delete the tablebases.",
+                    kchess_contracts::said::COULD_NOT_DELETE_THE_TABLEBASES,
                     cause,
                 ));
             }
@@ -321,7 +328,10 @@ impl Tablebases {
         tokio::fs::create_dir_all(directory)
             .await
             .map_err(|cause| {
-                CoreError::caused_by("Could not create the tablebases folder.", cause)
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_CREATE_THE_TABLEBASES_FOLDER,
+                    cause,
+                )
             })?;
         let present = self.present().await;
         let total: u64 = self.inner.files.iter().map(|file| file.bytes).sum();
@@ -382,9 +392,12 @@ impl Tablebases {
         let outcome = self.write(client, &file, &part, token, tell).await;
         // A file that failed stays a `.part`, which `install` removes.
         outcome?;
-        tokio::fs::rename(&part, &path)
-            .await
-            .map_err(|cause| CoreError::caused_by("Could not keep a tablebase file.", cause))
+        tokio::fs::rename(&part, &path).await.map_err(|cause| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_KEEP_A_TABLEBASE_FILE,
+                cause,
+            )
+        })
     }
 
     async fn write(
@@ -406,20 +419,29 @@ impl Tablebases {
         };
         let mut body =
             download::open(client, || client.get(&url), limits, token, usage, &WORDING).await?;
-        let mut out = tokio::fs::File::create(part)
-            .await
-            .map_err(|cause| CoreError::caused_by("Could not save a tablebase file.", cause))?;
+        let mut out = tokio::fs::File::create(part).await.map_err(|cause| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_SAVE_A_TABLEBASE_FILE,
+                cause,
+            )
+        })?;
         let mut hash = Sha256::new();
         while let Some(chunk) = body.next().await? {
             hash.update(&chunk);
-            out.write_all(&chunk)
-                .await
-                .map_err(|cause| CoreError::caused_by("Could not save a tablebase file.", cause))?;
+            out.write_all(&chunk).await.map_err(|cause| {
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_SAVE_A_TABLEBASE_FILE,
+                    cause,
+                )
+            })?;
             tell(chunk.len() as u64);
         }
-        out.flush()
-            .await
-            .map_err(|cause| CoreError::caused_by("Could not save a tablebase file.", cause))?;
+        out.flush().await.map_err(|cause| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_SAVE_A_TABLEBASE_FILE,
+                cause,
+            )
+        })?;
         if body.received() != file.bytes || kchess_delta::hex(&hash.finalize()) != file.sha256 {
             return Err(CoreError::new(MISMATCH));
         }
@@ -483,9 +505,9 @@ impl Tablebases {
 }
 
 /// How the downloads word their failures.
-const WORDING: download::Wording = download::Wording {
-    what: "the tablebases",
-    from: "Lichess",
+static WORDING: download::Wording = download::Wording {
+    what: kchess_contracts::said::THE_TABLEBASES,
+    from: kchess_contracts::said::LICHESS,
 };
 
 /// The outcome as Lichess's tablebase names it.

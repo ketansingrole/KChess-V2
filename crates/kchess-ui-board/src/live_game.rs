@@ -224,7 +224,10 @@ mod tests {
     }
 
     fn withheld() -> Result<(), CoreError> {
-        Err(CoreError::new("Held back.").with_kind(ErrorKind::Withheld))
+        Err(
+            CoreError::new(kchess_contracts::said::Said::data("Held back."))
+                .with_kind(ErrorKind::Withheld),
+        )
     }
 
     fn asked(page: &gpui_kit::Entity<Page>, cx: &mut gpui_kit::TestAppContext) -> usize {

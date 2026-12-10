@@ -37,7 +37,8 @@ pub(crate) mod tournaments;
 mod voice;
 
 /// The error of a closed core (`The KChess core is closed.`).
-pub(crate) const CLOSED: &str = "The KChess core is closed.";
+pub(crate) const CLOSED: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_KCHESS_CORE_IS_CLOSED;
 
 /// The host of a core: its events stop reaching the frontend once the core is closed. Capability
 /// requests still pass, so a call that is closing can be answered; logs always pass.
@@ -161,7 +162,11 @@ impl Core {
                 self.tracker
                     .spawn(migration.run())
                     .await
-                    .unwrap_or_else(|_| Err(CoreError::new("The profile import stopped.")))
+                    .unwrap_or_else(|_| {
+                        Err(CoreError::new(
+                            kchess_contracts::said::THE_PROFILE_IMPORT_STOPPED,
+                        ))
+                    })
             })
             .await
             .map(|_| ())
@@ -261,7 +266,7 @@ impl Core {
             && !self.search.is_trusted_engine_path(&PathBuf::from(path))
         {
             return Err(CoreError::new(
-                "Choose the Stockfish executable with the file picker.",
+                kchess_contracts::said::CHOOSE_THE_STOCKFISH_EXECUTABLE_WITH_THE_FILE,
             ));
         }
         let saved = self

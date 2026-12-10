@@ -49,8 +49,12 @@ impl EngineApi for Core {
         let installed = self
             .managed_request(id, Mutation::Install, &LocationOverride::default())
             .await?;
-        serde_json::from_value(installed)
-            .map_err(|cause| CoreError::caused_by("Could not read the installed engine.", cause))
+        serde_json::from_value(installed).map_err(|cause| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_READ_THE_INSTALLED_ENGINE,
+                cause,
+            )
+        })
     }
 
     async fn delete_engine(&self) -> Result<()> {
@@ -102,7 +106,8 @@ impl EngineApi for Core {
         options: Option<BestMoveOptions>,
     ) -> Result<String> {
         let configured = self.configured_engine(Assist::Engine);
-        let rating = u32::try_from(rating.0).map_err(|_| CoreError::new("Invalid rating."))?;
+        let rating = u32::try_from(rating.0)
+            .map_err(|_| CoreError::new(kchess_contracts::said::INVALID_RATING))?;
         self.search
             .human_move_with_settings(moves, rating, options.unwrap_or_default(), configured)
             .await

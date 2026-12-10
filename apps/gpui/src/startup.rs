@@ -198,14 +198,21 @@ mod tests {
             Ok((json!("settings"), json!("library")))
         );
         let failed = read(
-            Err::<(), _>(CoreError::new("The settings file is locked")),
+            Err::<(), _>(CoreError::new(kchess_contracts::said::Said::data(
+                "The settings file is locked",
+            ))),
             || Ok(Value::Null),
         );
         assert_eq!(
             failed.map_err(|e| e.message),
             Err("The settings file is locked".into())
         );
-        assert!(read(Ok(()), || Err::<(), _>(CoreError::new("x"))).is_err());
+        assert!(
+            read(Ok(()), || Err::<(), _>(CoreError::new(
+                kchess_contracts::said::Said::data("x")
+            )))
+            .is_err()
+        );
     }
 
     #[gpui_kit::test]

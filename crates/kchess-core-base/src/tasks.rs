@@ -12,7 +12,8 @@ use futures_util::FutureExt;
 use kchess_contracts::error::CoreError;
 
 /// The message of work stopped because its caller cancelled it.
-pub const ABORTED: &str = "This operation was aborted";
+pub const ABORTED: kchess_contracts::said::Said =
+    kchess_contracts::said::THIS_OPERATION_WAS_ABORTED;
 
 /// The error of work stopped because its caller cancelled it.
 pub fn aborted() -> CoreError {

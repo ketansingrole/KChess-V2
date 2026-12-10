@@ -205,11 +205,13 @@ fn unzip_pgn(
         if let zip::result::ZipError::UnsupportedArchive(why) = cause
             && why == zip::result::ZipError::PASSWORD_REQUIRED
         {
-            return CoreError::new("That .zip is password-protected.");
+            return CoreError::new(kchess_contracts::said::THAT_ZIP_IS_PASSWORD_PROTECTED);
         }
-        CoreError::caused_by("That .zip could not be read.", cause)
+        CoreError::caused_by(kchess_contracts::said::THAT_ZIP_COULD_NOT_BE_READ, cause)
     };
-    let stopped = |cause: io::Error| CoreError::caused_by("That .zip could not be read.", cause);
+    let stopped = |cause: io::Error| {
+        CoreError::caused_by(kchess_contracts::said::THAT_ZIP_COULD_NOT_BE_READ, cause)
+    };
     let mut archive = zip::ZipArchive::new(reader).map_err(unreadable)?;
     let mut found = false;
     let mut chunk = vec![0u8; 64 * 1024];
@@ -233,7 +235,9 @@ fn unzip_pgn(
         sink(b"\n\n").map_err(stopped)?;
     }
     if !found {
-        return Err(CoreError::new("That .zip holds no .pgn file."));
+        return Err(CoreError::new(
+            kchess_contracts::said::THAT_ZIP_HOLDS_NO_PGN_FILE,
+        ));
     }
     Ok(())
 }
@@ -246,17 +250,17 @@ fn un7z_pgn(
     mut sink: impl FnMut(&[u8]) -> io::Result<()>,
 ) -> Result<()> {
     use sevenz_rust2::{ArchiveReader, Error, Password};
-    let locked = || CoreError::new("That .7z is password-protected.");
+    let locked = || CoreError::new(kchess_contracts::said::THAT_7Z_IS_PASSWORD_PROTECTED);
     let unreadable = |cause: Error| match cause {
         Error::PasswordRequired | Error::MaybeBadPassword(_) => locked(),
         Error::UnsupportedCompressionMethod(method) if method.contains("AES") => locked(),
         Error::UnsupportedCompressionMethod(_) => {
-            CoreError::new("That .7z uses a compression KChess can't read.")
+            CoreError::new(kchess_contracts::said::THAT_7Z_USES_A_COMPRESSION_KCHESS_CANT)
         }
         Error::MaxMemLimited { .. } => {
-            CoreError::new("That .7z needs more memory than KChess allows.")
+            CoreError::new(kchess_contracts::said::THAT_7Z_NEEDS_MORE_MEMORY_THAN_KCHESS)
         }
-        cause => CoreError::caused_by("That .7z could not be read.", cause),
+        cause => CoreError::caused_by(kchess_contracts::said::THAT_7Z_COULD_NOT_BE_READ, cause),
     };
     let mut archive =
         ArchiveReader::new_with_memory_limit(reader, Password::empty(), SEVEN_ZIP_MEMORY_KB)
@@ -274,7 +278,9 @@ fn un7z_pgn(
         .map(|(index, _)| index)
         .collect();
     if pgn.is_empty() {
-        return Err(CoreError::new("That .7z holds no .pgn file."));
+        return Err(CoreError::new(
+            kchess_contracts::said::THAT_7Z_HOLDS_NO_PGN_FILE,
+        ));
     }
     if pgn.iter().any(|&index| about.is_file_encrypted(index)) {
         return Err(locked());
@@ -299,7 +305,12 @@ fn un7z_pgn(
 }
 
 fn bunzip_pgn(reader: impl Read, mut sink: impl FnMut(&[u8]) -> io::Result<()>) -> Result<()> {
-    let unreadable = |cause| CoreError::caused_by("That file is not a readable .pgn.bz2.", cause);
+    let unreadable = |cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::THAT_FILE_IS_NOT_A_READABLE_PGN,
+            cause,
+        )
+    };
     let mut decoder = bzip2::read::MultiBzDecoder::new(BufReader::new(reader));
     let mut chunk = vec![0u8; 64 * 1024];
     loop {
@@ -312,7 +323,7 @@ fn bunzip_pgn(reader: impl Read, mut sink: impl FnMut(&[u8]) -> io::Result<()>) 
 }
 
 fn cancelled_error() -> CoreError {
-    CoreError::new("Import cancelled.")
+    CoreError::new(kchess_contracts::said::IMPORT_CANCELLED)
 }
 
 pub(crate) struct Source {
@@ -323,17 +334,20 @@ pub(crate) struct Source {
 
 impl Source {
     pub(crate) fn chosen(path: &Path, profile: &Path) -> Result<Source> {
-        let unreadable = |e| CoreError::caused_by("Could not read that file.", e);
+        let unreadable =
+            |e| CoreError::caused_by(kchess_contracts::said::COULD_NOT_READ_THAT_FILE, e);
         let real = std::fs::canonicalize(path).map_err(unreadable)?;
         if let Ok(profile) = std::fs::canonicalize(profile)
             && real.starts_with(&profile)
         {
-            return Err(CoreError::new("Choose a file outside KChess's own folder."));
+            return Err(CoreError::new(
+                kchess_contracts::said::CHOOSE_A_FILE_OUTSIDE_KCHESSS_OWN_FOLDER,
+            ));
         }
         let file = File::open(&real).map_err(unreadable)?;
         if !file.metadata().map_err(unreadable)?.is_file() {
             return Err(CoreError::new(
-                "Choose a .pgn, .pgn.zst, .pgn.bz2, .zip or .7z file.",
+                kchess_contracts::said::CHOOSE_A_PGN_PGN_ZST_PGN_BZ2,
             ));
         }
         let name = path
@@ -347,8 +361,9 @@ impl Source {
     }
 
     pub(crate) fn downloaded(path: &Path, name: &str) -> Result<Source> {
-        let file = File::open(path)
-            .map_err(|e| CoreError::caused_by("Could not read the download.", e))?;
+        let file = File::open(path).map_err(|e| {
+            CoreError::caused_by(kchess_contracts::said::COULD_NOT_READ_THE_DOWNLOAD, e)
+        })?;
         Ok(Source {
             file,
             name: Some(name.to_string()),
@@ -618,9 +633,9 @@ pub(crate) fn read_into<R: Read + Seek + Send + 'static>(
                 total_bytes,
                 watch,
             );
-            let decoded = decoder
-                .join()
-                .map_err(|_| CoreError::new("The import stopped. Try again."))?;
+            let decoded = decoder.join().map_err(|_| {
+                CoreError::new(kchess_contracts::said::THE_IMPORT_STOPPED_TRY_AGAIN)
+            })?;
             match (games, decoded) {
                 (Ok(games), Ok(())) => Ok(games),
                 (Err(error), _) | (Ok(_), Err(error)) => Err(error),
@@ -654,7 +669,7 @@ pub(crate) fn read_into<R: Read + Seek + Send + 'static>(
     if let Target::New { file, partial, .. } = target {
         std::fs::rename(partial, file).map_err(|e| {
             remove_files(partial);
-            CoreError::caused_by("Could not save the database.", e)
+            CoreError::caused_by(kchess_contracts::said::COULD_NOT_SAVE_THE_DATABASE, e)
         })?;
     }
     Ok(count)
@@ -723,11 +738,14 @@ fn start_decoder<R: Read + Seek + Send + 'static>(
                 PgnPacking::SevenZip => un7z_pgn(counted, wanted, sink),
                 PgnPacking::Bzip2 => bunzip_pgn(counted, sink),
                 _ => crate::zst::decode(counted, sink).map_err(|cause| {
-                    CoreError::caused_by("That file is not a readable .pgn.zst.", cause)
+                    CoreError::caused_by(
+                        kchess_contracts::said::THAT_FILE_IS_NOT_A_READABLE_PGN_2,
+                        cause,
+                    )
                 }),
             }
         })
-        .map_err(|e| CoreError::caused_by("Could not start the import.", e))?;
+        .map_err(|e| CoreError::caused_by(kchess_contracts::said::COULD_NOT_START_THE_IMPORT, e))?;
     Ok((receive, decoder))
 }
 
@@ -816,7 +834,9 @@ fn read_games(
     let mut open = false;
     let result = (|| {
         for item in PgnReader::new(input) {
-            let item = item.map_err(|e| CoreError::caused_by("Could not read that file.", e))?;
+            let item = item.map_err(|e| {
+                CoreError::caused_by(kchess_contracts::said::COULD_NOT_READ_THAT_FILE, e)
+            })?;
             let stored = match item {
                 PgnItem::Game(game) => gamedb::store(&game).ok(),
                 PgnItem::TooLarge => None,
@@ -927,7 +947,9 @@ mod tests {
             Connection::open_with_flags(&file, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
         let target = Target::Existing { file: file.clone() };
         let error = undone(
-            CoreError::new("Could not import the games."),
+            CoreError::new(kchess_contracts::said::Said::data(
+                "Could not import the games.",
+            )),
             read_only,
             &target,
         );
@@ -939,7 +961,13 @@ mod tests {
         );
 
         let db = schema::open_write(&file).unwrap();
-        let error = undone(CoreError::new("Could not import the games."), db, &target);
+        let error = undone(
+            CoreError::new(kchess_contracts::said::Said::data(
+                "Could not import the games.",
+            )),
+            db,
+            &target,
+        );
         assert_eq!(error.detail, None);
         let left: i64 = Connection::open(&file)
             .unwrap()

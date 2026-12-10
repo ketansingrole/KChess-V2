@@ -11,9 +11,11 @@ use crate::core::Core;
 use kchess_contracts::error::{CoreError, Result};
 
 /// Another client's audio while one has voice input: one microphone at a time.
-const ELSEWHERE: &str = "Voice input is in use in another KChess window.";
+const ELSEWHERE: kchess_contracts::said::Said =
+    kchess_contracts::said::VOICE_INPUT_IS_IN_USE_IN_ANOTHER;
 /// The model in use cannot be deleted.
-const LISTENING: &str = "Turn voice input off to delete its speech model.";
+const LISTENING: kchess_contracts::said::Said =
+    kchess_contracts::said::TURN_VOICE_INPUT_OFF_TO_DELETE_ITS;
 
 /// Whether `caller` has voice input, or nobody does yet.
 fn is_mine(owner: Option<u64>, caller: u64) -> bool {

@@ -130,9 +130,9 @@ pub(super) fn installed(db: &Connection) -> Result<HashSet<String>> {
 }
 
 /// How the broadcast games download words its failures.
-const WORDING: download::Wording = download::Wording {
-    what: "the broadcast games",
-    from: "Lichess",
+static WORDING: download::Wording = download::Wording {
+    what: kchess_contracts::said::THE_BROADCAST_GAMES,
+    from: kchess_contracts::said::LICHESS,
 };
 
 /// A download saved to a file, removed however its import ends.
@@ -162,7 +162,7 @@ pub(super) async fn fetch_text(
         .bytes()
         .await?;
     String::from_utf8(body)
-        .map_err(|_| CoreError::new("Lichess's list of games could not be read."))
+        .map_err(|_| CoreError::new(kchess_contracts::said::LICHESSS_LIST_OF_GAMES_COULD_NOT_BE))
 }
 
 /// Downloads `month` from `url` into `path`, reporting its bytes, and checks its digest.
@@ -175,7 +175,8 @@ pub(super) async fn fetch_file(
     usage: download::Usage<'_>,
     reporter: &mut Reporter,
 ) -> Result<()> {
-    let staging = |cause| CoreError::caused_by("Could not save the download.", cause);
+    let staging =
+        |cause| CoreError::caused_by(kchess_contracts::said::COULD_NOT_SAVE_THE_DOWNLOAD, cause);
     let limits = download::Limits {
         max_bytes: expected.max_bytes,
         deadline: None,
@@ -224,7 +225,7 @@ pub(super) struct Expected<'a> {
     pub sha256: &'a str,
     pub max_bytes: u64,
     pub wording: &'a download::Wording,
-    pub broken: String,
+    pub broken: kchess_contracts::said::Said,
 }
 
 impl GameDbService {
@@ -276,7 +277,7 @@ impl GameDbService {
         }
         if months.is_empty() {
             return Err(CoreError::new(
-                "Lichess lists no broadcast games to download.",
+                kchess_contracts::said::LICHESS_LISTS_NO_BROADCAST_GAMES_TO_DOWNLOAD,
             ));
         }
         let file = inner.file(ID);
@@ -285,8 +286,12 @@ impl GameDbService {
         } else {
             HashSet::new()
         };
-        std::fs::create_dir_all(&inner.dir)
-            .map_err(|e| CoreError::caused_by("Could not create the databases folder.", e))?;
+        std::fs::create_dir_all(&inner.dir).map_err(|e| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_CREATE_THE_DATABASES_FOLDER,
+                e,
+            )
+        })?;
         let mut total = import::Count::default();
         for month in months.into_iter().filter(|m| !held.contains(&m.file)) {
             let partial = Partial(
@@ -302,9 +307,8 @@ impl GameDbService {
                 sha256: &month.sha256,
                 max_bytes: MAX_MONTH,
                 wording: &WORDING,
-                broken: format!(
-                    "The broadcast games of {} did not arrive intact. Try again.",
-                    month.month
+                broken: kchess_contracts::said::the_broadcast_games_of_did_not_arrive(
+                    month.month.to_string(),
                 ),
             };
             fetch_file(

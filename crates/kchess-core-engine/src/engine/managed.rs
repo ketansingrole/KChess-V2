@@ -64,8 +64,8 @@ const EXTRACT_TIMEOUT: Duration = Duration::from_secs(60);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
 const VERSION_FILE: &str = "VERSION";
 
-const COULD_NOT_START: &str =
-    "The downloaded Stockfish could not start. The previous engine was retained.";
+const COULD_NOT_START: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_DOWNLOADED_STOCKFISH_COULD_NOT_START_THE;
 
 /// The executable name of the managed engine on this host.
 pub(crate) fn executable_name() -> &'static str {
@@ -291,13 +291,13 @@ async fn delete(location: &ManagedLocation) -> Result<()> {
             Ok(()) => Ok(()),
             Err(cause) if cause.kind() == io::ErrorKind::NotFound => Ok(()),
             Err(cause) => Err(CoreError::caused_by(
-                "Could not delete the Stockfish folder.",
+                kchess_contracts::said::COULD_NOT_DELETE_THE_STOCKFISH_FOLDER,
                 cause,
             )),
         }
     })
     .await
-    .map_err(|_| CoreError::new("Could not delete the Stockfish folder."))?
+    .map_err(|_| CoreError::new(kchess_contracts::said::COULD_NOT_DELETE_THE_STOCKFISH_FOLDER))?
 }
 
 /// Install the latest official native build, verified against the digest GitHub publishes.
@@ -334,13 +334,14 @@ async fn install(
 ) -> Result<InstallResult> {
     if kchess_host::app_store() {
         return Err(CoreError::new(
-            "The App Store version uses the Stockfish it comes with.",
+            kchess_contracts::said::THE_APP_STORE_VERSION_USES_THE_STOCKFISH,
         ));
     }
     let dir = location.dir.clone();
     let cancel = &location.cancel;
-    let client = download::client(host, None)
-        .map_err(|_| CoreError::new("Could not start the Stockfish download."))?;
+    let client = download::client(host, None).map_err(|_| {
+        CoreError::new(kchess_contracts::said::COULD_NOT_START_THE_STOCKFISH_DOWNLOAD)
+    })?;
 
     let release = fetch_release(
         &*location.meter,
@@ -364,27 +365,37 @@ async fn install(
     let staging = tempfile::Builder::new()
         .prefix("kchess-stockfish-")
         .tempdir()
-        .map_err(|cause| CoreError::caused_by("Could not create a staging folder.", cause))?;
+        .map_err(|cause| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_CREATE_A_STAGING_FOLDER,
+                cause,
+            )
+        })?;
     let archive = staging.path().join(&download.name);
     let (digest, received) =
         download_archive(&*location.meter, &client, &download.url, &archive, cancel).await?;
     if received as f64 != download.size {
-        return Err(CoreError::new("Stockfish download was incomplete."));
+        return Err(CoreError::new(
+            kchess_contracts::said::STOCKFISH_DOWNLOAD_WAS_INCOMPLETE,
+        ));
     }
     if digest != download.digest {
         return Err(CoreError::new(
-            "Stockfish download failed its SHA-256 check.",
+            kchess_contracts::said::STOCKFISH_DOWNLOAD_FAILED_ITS_SHA_256_CHECK,
         ));
     }
     let kind = archive_kind(&download.name)
-        .ok_or_else(|| CoreError::new("Unsupported Stockfish archive."))?;
+        .ok_or_else(|| CoreError::new(kchess_contracts::said::UNSUPPORTED_STOCKFISH_ARCHIVE))?;
 
     let extracted = staging.path().join("extracted");
     let source = extract_engine(kind, archive, extracted).await?;
 
-    tokio::fs::create_dir_all(&dir)
-        .await
-        .map_err(|cause| CoreError::caused_by("Could not create the Stockfish folder.", cause))?;
+    tokio::fs::create_dir_all(&dir).await.map_err(|cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_CREATE_THE_STOCKFISH_FOLDER,
+            cause,
+        )
+    })?;
     let path = dir.join(executable_name());
     let pending = dir.join(format!("{}.pending", executable_name()));
     let pending_version = dir.join(format!("{VERSION_FILE}.pending"));
@@ -396,7 +407,10 @@ async fn install(
             .map_err(std::io::Error::other)
             .and_then(|copied| copied)
             .map_err(|cause| {
-                CoreError::caused_by("Could not stage the Stockfish executable.", cause)
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_STAGE_THE_STOCKFISH_EXECUTABLE,
+                    cause,
+                )
             })?;
         set_executable(&pending)?;
         // Verify UCI before replacing the working engine; this catches wrong architecture and
@@ -404,7 +418,12 @@ async fn install(
         probe_engine(&pending).await?;
         tokio::fs::write(&pending_version, &version_text)
             .await
-            .map_err(|cause| CoreError::caused_by("Could not stage the Stockfish version.", cause))
+            .map_err(|cause| {
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_STAGE_THE_STOCKFISH_VERSION,
+                    cause,
+                )
+            })
     }
     .await;
     if let Err(error) = prepared {
@@ -436,10 +455,12 @@ fn choose_download(location: &ManagedLocation, release: &Release) -> Result<Down
     let pin = match location.pinned {
         Some(pinned) => {
             if release.tag != pinned.tag {
-                return Err(CoreError::new(format!(
-                    "GitHub answered Stockfish {} for the pinned {}.",
-                    release.tag, pinned.tag
-                )));
+                return Err(CoreError::new(
+                    kchess_contracts::said::github_answered_stockfish_for_the_pinned(
+                        release.tag.to_string(),
+                        pinned.tag.to_string(),
+                    ),
+                ));
             }
             let entry = pinned
                 .assets
@@ -447,7 +468,11 @@ fn choose_download(location: &ManagedLocation, release: &Release) -> Result<Down
                 .find(|(platform, arch, _, _)| {
                     *platform == location.target.platform && *arch == location.target.arch
                 })
-                .ok_or_else(|| CoreError::new("No pinned Stockfish download for this platform."))?;
+                .ok_or_else(|| {
+                    CoreError::new(
+                        kchess_contracts::said::NO_PINNED_STOCKFISH_DOWNLOAD_FOR_THIS_PLATFORM,
+                    )
+                })?;
             Some((entry.2, entry.3))
         }
         None => None,
@@ -460,23 +485,29 @@ fn choose_download(location: &ManagedLocation, release: &Release) -> Result<Down
             location.target.arch,
         ),
     }
-    .ok_or_else(|| CoreError::new("No compatible official Stockfish download was found."))?
+    .ok_or_else(|| {
+        CoreError::new(kchess_contracts::said::NO_COMPATIBLE_OFFICIAL_STOCKFISH_DOWNLOAD_WAS_FOUND)
+    })?
     .clone();
     let (Some(url), Some(size)) = (asset.browser_download_url.clone(), asset.size) else {
-        return Err(CoreError::new("Invalid Stockfish download metadata."));
+        return Err(CoreError::new(
+            kchess_contracts::said::INVALID_STOCKFISH_DOWNLOAD_METADATA,
+        ));
     };
     if !size.is_finite() || !is_plain_file_name(&asset.name) {
-        return Err(CoreError::new("Invalid Stockfish download metadata."));
+        return Err(CoreError::new(
+            kchess_contracts::said::INVALID_STOCKFISH_DOWNLOAD_METADATA,
+        ));
     }
     if !download_allowed(&location.release_url, &release.tag, &asset.name, &url) {
         return Err(CoreError::new(
-            "The Stockfish download is not from the official release.",
+            kchess_contracts::said::THE_STOCKFISH_DOWNLOAD_IS_NOT_FROM_THE,
         ));
     }
     let digest = match pin {
         Some((_, digest)) => digest.to_string(),
         None => expected_digest(asset.digest.as_deref()).ok_or_else(|| {
-            CoreError::new("The Stockfish release has no SHA-256 digest, so it cannot be verified.")
+            CoreError::new(kchess_contracts::said::THE_STOCKFISH_RELEASE_HAS_NO_SHA_256)
         })?,
     };
     if size > MAX_DOWNLOAD_BYTES as f64 {
@@ -528,16 +559,24 @@ async fn publish(
         tokio::task::spawn_blocking(move || {
             let _guards = (held, suspended, keep_alive);
             std::fs::rename(&pending, &path).map_err(|cause| {
-                CoreError::caused_by("Could not replace the Stockfish executable.", cause)
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_REPLACE_THE_STOCKFISH_EXECUTABLE,
+                    cause,
+                )
             })?;
             std::fs::rename(&pending_version, &version_path).map_err(|cause| {
-                CoreError::caused_by("Could not record the Stockfish version.", cause)
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_RECORD_THE_STOCKFISH_VERSION,
+                    cause,
+                )
             })
         })
     };
     let committed = renamed
         .await
-        .map_err(|_| CoreError::new("Could not replace the Stockfish executable."))
+        .map_err(|_| {
+            CoreError::new(kchess_contracts::said::COULD_NOT_REPLACE_THE_STOCKFISH_EXECUTABLE)
+        })
         .and_then(|renamed| renamed);
     if let Err(error) = committed {
         discard(&[pending, pending_version]).await;
@@ -553,15 +592,15 @@ struct Release {
 }
 
 /// How the release check words its failures.
-const RELEASE_WORDING: download::Wording = download::Wording {
-    what: "the list of Stockfish releases",
-    from: "GitHub",
+static RELEASE_WORDING: download::Wording = download::Wording {
+    what: kchess_contracts::said::THE_LIST_OF_STOCKFISH_RELEASES,
+    from: kchess_contracts::said::GITHUB,
 };
 
 /// How the download words its failures.
-const DOWNLOAD_WORDING: download::Wording = download::Wording {
-    what: "Stockfish",
-    from: "GitHub",
+static DOWNLOAD_WORDING: download::Wording = download::Wording {
+    what: kchess_contracts::said::STOCKFISH,
+    from: kchess_contracts::said::GITHUB,
 };
 
 /// The most the release metadata may take.
@@ -606,11 +645,13 @@ async fn fetch_release(
     .bytes()
     .await?;
     let value: Value = serde_json::from_slice(&body)
-        .map_err(|_| CoreError::new("Invalid Stockfish release metadata."))?;
+        .map_err(|_| CoreError::new(kchess_contracts::said::INVALID_STOCKFISH_RELEASE_METADATA))?;
     let tag = value.get("tag_name").and_then(Value::as_str);
     let assets = value.get("assets").and_then(Value::as_array);
     let (Some(tag), Some(assets)) = (tag, assets) else {
-        return Err(CoreError::new("Invalid Stockfish release metadata."));
+        return Err(CoreError::new(
+            kchess_contracts::said::INVALID_STOCKFISH_RELEASE_METADATA,
+        ));
     };
     let assets = assets
         .iter()
@@ -643,19 +684,28 @@ async fn download_archive(
         &DOWNLOAD_WORDING,
     )
     .await?;
-    let mut file = tokio::fs::File::create(archive)
-        .await
-        .map_err(|cause| CoreError::caused_by("Could not stage the Stockfish download.", cause))?;
+    let mut file = tokio::fs::File::create(archive).await.map_err(|cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_STAGE_THE_STOCKFISH_DOWNLOAD,
+            cause,
+        )
+    })?;
     let mut hasher = Sha256::new();
     while let Some(chunk) = body.next().await? {
         hasher.update(&chunk);
         file.write_all(&chunk).await.map_err(|cause| {
-            CoreError::caused_by("Could not stage the Stockfish download.", cause)
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_STAGE_THE_STOCKFISH_DOWNLOAD,
+                cause,
+            )
         })?;
     }
-    file.flush()
-        .await
-        .map_err(|cause| CoreError::caused_by("Could not stage the Stockfish download.", cause))?;
+    file.flush().await.map_err(|cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_STAGE_THE_STOCKFISH_DOWNLOAD,
+            cause,
+        )
+    })?;
     Ok((hex(&hasher.finalize()), body.received()))
 }
 
@@ -706,7 +756,8 @@ async fn extract_engine(
         extract(kind, &archive, &extracted, Some(&flag))?;
         find_binary(&extracted)
     });
-    let failed = || CoreError::new("Stockfish archive could not be extracted.");
+    let failed =
+        || CoreError::new(kchess_contracts::said::STOCKFISH_ARCHIVE_COULD_NOT_BE_EXTRACTED);
     let found = match tokio::time::timeout(EXTRACT_TIMEOUT, &mut work).await {
         Ok(joined) => joined.map_err(|_| failed())??,
         Err(_) => {
@@ -715,7 +766,9 @@ async fn extract_engine(
             return Err(failed());
         }
     };
-    found.ok_or_else(|| CoreError::new("Stockfish executable was missing from the release."))
+    found.ok_or_else(|| {
+        CoreError::new(kchess_contracts::said::STOCKFISH_EXECUTABLE_WAS_MISSING_FROM_THE_RELEASE)
+    })
 }
 
 /// Extract `archive` into `root`: regular files and folders only, each strictly inside `root`.
@@ -725,10 +778,18 @@ fn extract(
     root: &Path,
     cancel: Option<&CancellationToken>,
 ) -> Result<()> {
-    fs::create_dir_all(root)
-        .map_err(|cause| CoreError::caused_by("Could not extract the Stockfish archive.", cause))?;
-    let file = fs::File::open(archive)
-        .map_err(|cause| CoreError::caused_by("Could not read the Stockfish archive.", cause))?;
+    fs::create_dir_all(root).map_err(|cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_EXTRACT_THE_STOCKFISH_ARCHIVE,
+            cause,
+        )
+    })?;
+    let file = fs::File::open(archive).map_err(|cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_READ_THE_STOCKFISH_ARCHIVE,
+            cause,
+        )
+    })?;
     let to = archive::Unpack {
         root,
         budget: MAX_EXTRACTED_BYTES,
@@ -743,19 +804,27 @@ fn extract(
         ArchiveKind::Tar => archive::unpack_tar(BufReader::new(file), &to),
     };
     unpacked.map(|_| ()).map_err(|refusal| match refusal {
-        Refusal::Unreadable(cause) => {
-            CoreError::wrap("Could not extract the Stockfish archive.", cause)
-        }
-        Refusal::Link => CoreError::new("Stockfish archive contains a link."),
+        Refusal::Unreadable(cause) => CoreError::wrap(
+            kchess_contracts::said::COULD_NOT_EXTRACT_THE_STOCKFISH_ARCHIVE,
+            cause,
+        ),
+        Refusal::Link => CoreError::new(kchess_contracts::said::STOCKFISH_ARCHIVE_CONTAINS_A_LINK),
         Refusal::UnsafePath | Refusal::Outside => {
-            CoreError::new("Stockfish archive has an unsafe path.")
+            CoreError::new(kchess_contracts::said::STOCKFISH_ARCHIVE_HAS_AN_UNSAFE_PATH)
         }
-        Refusal::Unsupported => CoreError::new("Stockfish archive contains an unsupported entry."),
-        Refusal::TooLarge => CoreError::new("Stockfish archive is unexpectedly large."),
-        Refusal::Cancelled => CoreError::new("Stockfish archive could not be extracted."),
-        Refusal::Io(cause) => {
-            CoreError::caused_by("Could not extract the Stockfish archive.", cause)
+        Refusal::Unsupported => {
+            CoreError::new(kchess_contracts::said::STOCKFISH_ARCHIVE_CONTAINS_AN_UNSUPPORTED_ENTRY)
         }
+        Refusal::TooLarge => {
+            CoreError::new(kchess_contracts::said::STOCKFISH_ARCHIVE_IS_UNEXPECTEDLY_LARGE)
+        }
+        Refusal::Cancelled => {
+            CoreError::new(kchess_contracts::said::STOCKFISH_ARCHIVE_COULD_NOT_BE_EXTRACTED)
+        }
+        Refusal::Io(cause) => CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_EXTRACT_THE_STOCKFISH_ARCHIVE,
+            cause,
+        ),
     })
 }
 
@@ -763,14 +832,23 @@ fn extract(
 /// documentation. Links are not followed.
 fn find_binary(root: &Path) -> Result<Option<PathBuf>> {
     let entries = fs::read_dir(root).map_err(|cause| {
-        CoreError::caused_by("Could not read the extracted Stockfish archive.", cause)
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_READ_THE_EXTRACTED_STOCKFISH_ARCHIVE,
+            cause,
+        )
     })?;
     for entry in entries {
         let entry = entry.map_err(|cause| {
-            CoreError::caused_by("Could not read the extracted Stockfish archive.", cause)
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_READ_THE_EXTRACTED_STOCKFISH_ARCHIVE,
+                cause,
+            )
         })?;
         let file_type = entry.file_type().map_err(|cause| {
-            CoreError::caused_by("Could not read the extracted Stockfish archive.", cause)
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_READ_THE_EXTRACTED_STOCKFISH_ARCHIVE,
+                cause,
+            )
         })?;
         let path = entry.path();
         if file_type.is_dir() {
@@ -811,7 +889,10 @@ fn set_executable(path: &Path) -> Result<()> {
     {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(path, fs::Permissions::from_mode(0o755)).map_err(|cause| {
-            CoreError::caused_by("Could not make the Stockfish executable runnable.", cause)
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_MAKE_THE_STOCKFISH_EXECUTABLE_RUNNABLE,
+                cause,
+            )
         })?;
     }
     #[cfg(not(unix))]

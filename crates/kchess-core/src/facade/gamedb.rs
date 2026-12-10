@@ -24,7 +24,9 @@ fn selection(games: Option<GameDbGameIds>, search: Option<GameDbQuery>) -> Resul
     match (games, search) {
         (Some(games), None) => Ok(Selection::Games(games.0)),
         (None, Some(search)) => Ok(Selection::Search(Box::new(search))),
-        _ => Err(CoreError::new("Choose the games, or a search.")),
+        _ => Err(CoreError::new(
+            kchess_contracts::said::CHOOSE_THE_GAMES_OR_A_SEARCH,
+        )),
     }
 }
 
@@ -85,7 +87,11 @@ impl GameDbApi for Core {
         let into = match (into, name) {
             (Some(into), None) => edit::Into::Existing(into.0),
             (None, Some(name)) => edit::Into::New(name.0),
-            _ => return Err(CoreError::new("Choose a database, or name a new one.")),
+            _ => {
+                return Err(CoreError::new(
+                    kchess_contracts::said::CHOOSE_A_DATABASE_OR_NAME_A_NEW,
+                ));
+            }
         };
         self.gamedb.add_games(into, pgn.0).await
     }
@@ -207,13 +213,20 @@ impl GameDbApi for Core {
         let selection = selection(games, search)?;
         let into = study.map(|study| study.0);
         if into.is_none() && name.is_none() {
-            return Err(CoreError::new("Choose a study, or name a new one."));
+            return Err(CoreError::new(
+                kchess_contracts::said::CHOOSE_A_STUDY_OR_NAME_A_NEW,
+            ));
         }
         let (merged, database_name) = self.gamedb.merge_games(&database.0, selection).await?;
-        let pgn = merged.tree.to_pgn().map_err(CoreError::new)?;
+        let pgn = merged
+            .tree
+            .to_pgn()
+            .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))?;
         // Read back as a chapter is opened: past a chapter's limits, nothing is saved.
         if !kchess_domain::tree::valid_pgn(&pgn) {
-            return Err(CoreError::new("These games are too many for one chapter."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THESE_GAMES_ARE_TOO_MANY_FOR_ONE,
+            ));
         }
         let name = name.map_or(database_name, |name| name.0);
         let now = crate::time::now_ms() as f64;

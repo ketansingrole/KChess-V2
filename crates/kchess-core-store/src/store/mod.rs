@@ -413,8 +413,8 @@ impl Database {
         let lane = Lane::new(
             "db",
             LaneMessages {
-                closed: "The database is closed.",
-                stopped: "Database worker failed.",
+                closed: kchess_contracts::said::THE_DATABASE_IS_CLOSED,
+                stopped: kchess_contracts::said::DATABASE_WORKER_FAILED,
             },
             Arc::clone(&host),
             move |host| {
@@ -630,7 +630,10 @@ pub(crate) fn in_memory<T>(work: impl FnOnce(&StoreContext) -> T) -> T {
 /// cache, migrations, then 0600 permissions.
 pub fn open(path: &Path, host: &dyn Host) -> Result<Connection> {
     let db = Connection::open(path).map_err(|e| {
-        kchess_contracts::error::CoreError::caused_by("Could not open the database.", e)
+        kchess_contracts::error::CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_OPEN_THE_DATABASE,
+            e,
+        )
     })?;
     db.execute_batch(
         "PRAGMA busy_timeout = 5000;

@@ -68,7 +68,9 @@ pub(crate) fn your_endgames(
     let (mut games, mut found) = (0, Vec::new());
     while let Some(row) = rows.next().sql()? {
         if stop.load(Ordering::Relaxed) {
-            return Err(CoreError::new("Looking through your endgames stopped."));
+            return Err(CoreError::new(
+                kchess_contracts::said::LOOKING_THROUGH_YOUR_ENDGAMES_STOPPED,
+            ));
         }
         let (white, black): (String, String) = (row.get(1).sql()?, row.get(2).sql()?);
         let (you, opponent) = if names.contains(&white.trim().to_lowercase()) {

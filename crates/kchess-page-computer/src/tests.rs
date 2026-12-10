@@ -76,7 +76,11 @@ fn script_core(script: &Script, saved: Option<SessionDocument>) {
         .on::<calls::BestMove>(|call| {
             PLAN.get(call.moves.0.len())
                 .map(|uci| uci.to_string())
-                .ok_or_else(|| kchess_contracts::CoreError::new("no move planned"))
+                .ok_or_else(|| {
+                    kchess_contracts::CoreError::new(kchess_contracts::said::Said::data(
+                        "no move planned",
+                    ))
+                })
         })
         .answer::<calls::StopEngine>(())
         .answer::<calls::SaveSession>(())

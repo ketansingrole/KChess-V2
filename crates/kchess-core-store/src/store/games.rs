@@ -63,8 +63,9 @@ fn list_columns() -> String {
 }
 
 pub fn as_json<T: Serialize>(value: T) -> Result<Value> {
-    serde_json::to_value(value)
-        .map_err(|cause| CoreError::caused_by("Could not save the game.", cause))
+    serde_json::to_value(value).map_err(|cause| {
+        CoreError::caused_by(kchess_contracts::said::COULD_NOT_SAVE_THE_GAME, cause)
+    })
 }
 
 /// A legacy token that could not be sealed again: the token goes, the account and games stay.
@@ -120,7 +121,11 @@ pub(super) fn to_sql(value: Option<&Value>) -> Result<SqlValue> {
                 .collect::<Vec<_>>()
                 .join(","),
         ),
-        Some(other) => return Err(CoreError::new(format!("Unsupported value {other}."))),
+        Some(other) => {
+            return Err(CoreError::new(kchess_contracts::said::unsupported_value(
+                other.to_string(),
+            )));
+        }
     })
 }
 
@@ -244,7 +249,9 @@ fn read_settings(db: &Connection) -> Result<Option<Settings>> {
 /// Stores every setting, each bound as `to_sql` binds it; the settings as stored.
 pub fn save_settings(db: &Connection, settings: &Settings) -> Result<Settings> {
     let Value::Object(object) = as_json(settings)? else {
-        return Err(CoreError::new("The settings are not an object."));
+        return Err(CoreError::new(
+            kchess_contracts::said::THE_SETTINGS_ARE_NOT_AN_OBJECT,
+        ));
     };
     let keys: Vec<&String> = object.keys().collect();
     let params = object
@@ -636,7 +643,7 @@ pub fn write_api_cache(db: &Connection, key: &str, value: &Value) -> Result<()> 
 fn username(name: &str) -> Result<String> {
     check::<Username>(Value::String(name.to_owned()))
         .map(|Username(name)| name)
-        .map_err(CoreError::new)
+        .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))
 }
 
 pub fn add_account(db: &Connection, username_: &str, connected: bool) -> Result<AppData> {
@@ -838,7 +845,9 @@ pub fn set_game_alerts(db: &Connection, username: &str, on: bool) -> Result<AppD
         )
         .sql()?;
     if changed == 0 {
-        return Err(CoreError::new("That player is not on your Following list."));
+        return Err(CoreError::new(
+            kchess_contracts::said::THAT_PLAYER_IS_NOT_ON_YOUR_FOLLOWING,
+        ));
     }
     load_app_data(db)
 }
@@ -1013,7 +1022,9 @@ fn upsert_games(
             .optional()
             .sql()?;
         if exists.is_none() {
-            return Err(CoreError::new("This account was removed during sync."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THIS_ACCOUNT_WAS_REMOVED_DURING_SYNC,
+            ));
         }
         let mut rows = GameRows::new(db)?;
         for game in games {

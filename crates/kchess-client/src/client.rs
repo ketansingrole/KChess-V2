@@ -28,7 +28,7 @@ use crate::transport;
 const START_DEADLINE: Duration = Duration::from_secs(30);
 /// How long a core has to answer `hello`.
 const HANDSHAKE_DEADLINE: Duration = Duration::from_secs(5);
-const STOPPED: &str = "The KChess core stopped.";
+const STOPPED: kchess_contracts::said::Said = kchess_contracts::said::THE_KCHESS_CORE_STOPPED;
 
 /// Who this client is, for `hello`.
 #[derive(Clone, Debug)]

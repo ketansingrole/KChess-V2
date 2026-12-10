@@ -29,7 +29,8 @@ use kchess_domain::coach::{self, Brief};
 use kchess_domain::tactics::Mates;
 
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(300);
-const UNREADABLE: &str = "The ChatGPT connection saved in this profile could not be read.";
+const UNREADABLE: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_CHATGPT_CONNECTION_SAVED_IN_THIS_PROFILE;
 /// How long the engine looks for the answer to a wrong puzzle move, in milliseconds.
 const REFUTATION_TIME: u64 = 500;
 
@@ -52,16 +53,18 @@ async fn save_connection(
     database: &std::sync::Arc<crate::store::Database>,
     connection: &Connection,
 ) -> Result<()> {
-    let value = serde_json::to_value(connection)
-        .map_err(|_| CoreError::new("ChatGPT connection could not be saved."))?;
+    let value = serde_json::to_value(connection).map_err(|_| {
+        CoreError::new(kchess_contracts::said::CHATGPT_CONNECTION_COULD_NOT_BE_SAVED)
+    })?;
     database
         .write_async(move |ctx| crate::store::ai::save_connection(ctx, &value))
         .await
 }
 
 async fn seal(capabilities: &crate::capabilities::Capabilities, tokens: &Tokens) -> Result<String> {
-    let text = serde_json::to_string(tokens)
-        .map_err(|_| CoreError::new("ChatGPT connection could not be saved."))?;
+    let text = serde_json::to_string(tokens).map_err(|_| {
+        CoreError::new(kchess_contracts::said::CHATGPT_CONNECTION_COULD_NOT_BE_SAVED)
+    })?;
     capabilities.encrypt(&text).await
 }
 
@@ -208,18 +211,22 @@ impl Core {
         let (state, nonce) = (new_state()?, new_state()?);
         let listener = match TcpListener::bind(("127.0.0.1", self.ai.callback_port())).await {
             Ok(listener) => listener,
-            Err(_) if connection.client_id.is_some() => TcpListener::bind("127.0.0.1:0")
-                .await
-                .map_err(|_| CoreError::new("Could not open the sign-in callback."))?,
+            Err(_) if connection.client_id.is_some() => {
+                TcpListener::bind("127.0.0.1:0").await.map_err(|_| {
+                    CoreError::new(kchess_contracts::said::COULD_NOT_OPEN_THE_SIGN_IN_CALLBACK)
+                })?
+            }
             Err(_) => {
-                return Err(CoreError::new(format!(
-                    "Port {FIRST_PORT} is busy. Close what uses it and retry."
-                )));
+                return Err(CoreError::new(
+                    kchess_contracts::said::port_is_busy_close_what_uses_it(FIRST_PORT.to_string()),
+                ));
             }
         };
         let port = listener
             .local_addr()
-            .map_err(|_| CoreError::new("Could not open the sign-in callback."))?
+            .map_err(|_| {
+                CoreError::new(kchess_contracts::said::COULD_NOT_OPEN_THE_SIGN_IN_CALLBACK)
+            })?
             .port();
         let redirect = format!("http://127.0.0.1:{port}{CALLBACK_PATH}");
         let url = self.ai.authorize_url(&Attempt {
@@ -243,7 +250,7 @@ impl Core {
                     path: CALLBACK_PATH,
                     state: &state,
                     page: &page,
-                    timed_out: "ChatGPT sign-in timed out.",
+                    timed_out: kchess_contracts::said::CHATGPT_SIGN_IN_TIMED_OUT,
                     timeout: SIGN_IN_TIMEOUT,
                 },
                 self.ai.lifetime(),
@@ -260,14 +267,20 @@ impl Core {
         }
         let code = returned
             .code
-            .ok_or_else(|| CoreError::new("ChatGPT sign-in was cancelled."))?;
+            .ok_or_else(|| CoreError::new(kchess_contracts::said::CHATGPT_SIGN_IN_WAS_CANCELLED))?;
         let client_id = match (&connection.client_id, returned.client_id) {
             (Some(known), Some(issued)) if *known != issued => {
-                return Err(CoreError::new("ChatGPT returned a different registration."));
+                return Err(CoreError::new(
+                    kchess_contracts::said::CHATGPT_RETURNED_A_DIFFERENT_REGISTRATION,
+                ));
             }
             (Some(known), _) => known.clone(),
             (None, Some(issued)) if issued != "dynamic_agent_client" => issued,
-            _ => return Err(CoreError::new("ChatGPT registration did not finish.")),
+            _ => {
+                return Err(CoreError::new(
+                    kchess_contracts::said::CHATGPT_REGISTRATION_DID_NOT_FINISH,
+                ));
+            }
         };
         let signed = self
             .ai
@@ -286,7 +299,7 @@ impl Core {
         let renewing = self.ai.refreshing.lock().await;
         if *renewing != disconnects {
             return Err(CoreError::new(
-                "ChatGPT was disconnected during the sign-in.",
+                kchess_contracts::said::CHATGPT_WAS_DISCONNECTED_DURING_THE_SIGN_IN,
             ));
         }
         let mut saved = self.ai_connection().await?;
@@ -421,7 +434,7 @@ impl Core {
     }
 
     async fn ai_brief(&self, request: &AiRequest) -> Result<Brief> {
-        let invalid = || CoreError::new("That position cannot be explained.");
+        let invalid = || CoreError::new(kchess_contracts::said::THAT_POSITION_CANNOT_BE_EXPLAINED);
         let (fen, moves) = (request.fen.as_str(), &request.moves);
         match request.kind {
             AiKind::Move => {

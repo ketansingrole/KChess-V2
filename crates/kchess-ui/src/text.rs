@@ -36,6 +36,13 @@ macro_rules! areas {
                 german: include_str!("text/de.ftl"),
                 arabic: include_str!("text/ar.ftl"),
             },
+            Area {
+                labels: &[],
+                messages: kchess_contracts::said::MESSAGES,
+                catalog: kchess_contracts::said::ENGLISH,
+                german: kchess_contracts::said::GERMAN,
+                arabic: kchess_contracts::said::ARABIC,
+            },
             $(Area {
                 labels: $area::LABELS,
                 messages: $area::MESSAGES,
@@ -404,6 +411,15 @@ pub fn format(id: &str, args: Option<&FluentArgs>) -> String {
     }
 }
 
+pub fn said(said: &kchess_contracts::said::Said) -> String {
+    let args = said.fluent_args(&said_in_words);
+    format(&said.id, Some(&args))
+}
+
+fn said_in_words(nested: &kchess_contracts::said::Said) -> String {
+    said(nested)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Message {
     id: &'static str,
@@ -644,3 +660,9 @@ fn accented(letter: char) -> char {
 
 #[cfg(test)]
 mod tests;
+
+impl From<Message> for kchess_contracts::said::Said {
+    fn from(message: Message) -> Self {
+        kchess_contracts::said::Said::data(message.text().to_string())
+    }
+}

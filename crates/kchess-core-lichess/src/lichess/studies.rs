@@ -23,7 +23,7 @@ use kchess_domain::{js, position};
 /// The most of a study export that is read, in UTF-16 units.
 const STUDY_PGN_LIMIT: TextLimit<'static> = TextLimit {
     utf16_units: 4_000_000,
-    message: "That study is too large to import.",
+    message: &kchess_contracts::said::THAT_STUDY_IS_TOO_LARGE_TO_IMPORT,
 };
 /// Most chapters a study sync or import handles.
 const MAX_CHAPTERS: usize = 64;
@@ -164,7 +164,7 @@ pub async fn lichess_study_chapters(
 /// The most of every study of an account that is read at once, in UTF-16 units.
 const ALL_STUDIES_LIMIT: TextLimit<'static> = TextLimit {
     utf16_units: 40_000_000,
-    message: "Your studies are too large to download at once.",
+    message: &kchess_contracts::said::YOUR_STUDIES_ARE_TOO_LARGE_TO_DOWNLOAD,
 };
 
 /// Every study `account` can read of `owner`'s, with its chapters, in one request
@@ -363,7 +363,7 @@ pub async fn public_study_chapter(
     let pgn = split_pgn(&text)
         .into_iter()
         .next()
-        .ok_or_else(|| CoreError::new("That study has no chapter to open."))?;
+        .ok_or_else(|| CoreError::new(kchess_contracts::said::THAT_STUDY_HAS_NO_CHAPTER_TO_OPEN))?;
     Ok(ChapterInput {
         name: chapter_name(&pgn, 0),
         pgn,
@@ -402,7 +402,9 @@ pub async fn export_to_lichess_study(
                     .0
                     .and_then(|created| created.id.0)
                     .filter(|id| !id.is_empty())
-                    .ok_or_else(|| CoreError::new("Lichess did not create the study."))?;
+                    .ok_or_else(|| {
+                        CoreError::new(kchess_contracts::said::LICHESS_DID_NOT_CREATE_THE_STUDY)
+                    })?;
             }
             let path = format!("/api/study/{}/import-pgn", path_segment(&id));
             let imported: Object<Imported> = lichess
@@ -440,14 +442,20 @@ fn imported_all(imported: &Object<Imported>, games: usize) -> CoreResult<()> {
         .and_then(|imported| imported.chapters.0.as_ref())
         .map_or(0, Vec::len);
     if added == 0 {
-        return Err(CoreError::new(format!(
-            "Lichess added no chapters. A study holds at most {MAX_CHAPTERS} chapters."
-        )));
+        return Err(CoreError::new(
+            kchess_contracts::said::lichess_added_no_chapters_a_study_holds(
+                MAX_CHAPTERS.to_string(),
+            ),
+        ));
     }
     if added < games {
-        return Err(CoreError::new(format!(
-            "Lichess added only {added} of {games} chapters. A study holds at most {MAX_CHAPTERS} chapters."
-        )));
+        return Err(CoreError::new(
+            kchess_contracts::said::lichess_added_only_of_chapters_a_study(
+                added.to_string(),
+                games.to_string(),
+                MAX_CHAPTERS.to_string(),
+            ),
+        ));
     }
     Ok(())
 }
@@ -487,7 +495,7 @@ fn pending_chapters(
     }
     if changed_remotely {
         return Err(CoreError::new(
-            "The cloud study changed. Download its latest copy before uploading; your offline edits are kept.",
+            kchess_contracts::said::THE_CLOUD_STUDY_CHANGED_DOWNLOAD_ITS_LATEST,
         ));
     }
     Ok(pending)
@@ -502,7 +510,7 @@ fn chapter_ids(chapters: &[Chapter], study_id: &str) -> CoreResult<Vec<String>> 
             Some((study, chapter)) if study == study_id => ids.push(chapter),
             _ => {
                 return Err(CoreError::new(
-                    "Missing cloud chapter identity. Download the study again first.",
+                    kchess_contracts::said::MISSING_CLOUD_CHAPTER_IDENTITY_DOWNLOAD_THE_STUDY,
                 ));
             }
         }
@@ -551,7 +559,7 @@ pub async fn sync_lichess_study(
     let wanted = after.len();
     if before.is_empty() || before.len() > after.len() || before.len() > MAX_CHAPTERS {
         return Err(CoreError::new(
-            "Chapter structure changed. Upload a new cloud copy instead.",
+            kchess_contracts::said::CHAPTER_STRUCTURE_CHANGED_UPLOAD_A_NEW_CLOUD,
         ));
     }
     let current = done_or_reconnect!(
@@ -615,11 +623,12 @@ pub async fn sync_lichess_study(
     )
     .chapters;
     if chapters.len() < wanted {
-        return Err(CoreError::new(format!(
-            "Lichess holds only {} of {} chapters. Upload again to finish; your offline edits are kept.",
-            chapters.len(),
-            wanted
-        )));
+        return Err(CoreError::new(
+            kchess_contracts::said::lichess_holds_only_of_chapters_upload_again(
+                chapters.len().to_string(),
+                wanted.to_string(),
+            ),
+        ));
     }
     Ok(Reply::Done(chapters))
 }
@@ -719,13 +728,23 @@ struct Chapter {
 fn valid_chapters(pgn: &str) -> CoreResult<Vec<Chapter>> {
     let games = position::pgn_games(pgn);
     if games.is_empty() || games.len() > MAX_CHAPTERS {
-        return Err(CoreError::new("Use up to 64 valid chapters."));
+        return Err(CoreError::new(
+            kchess_contracts::said::USE_UP_TO_64_VALID_CHAPTERS,
+        ));
     }
     let mut chapters = Vec::with_capacity(games.len());
     for game in games {
         match game.problem {
-            Some("start") => return Err(CoreError::new("Invalid chapter starting position.")),
-            Some("move") => return Err(CoreError::new("The chapter contains an illegal move.")),
+            Some("start") => {
+                return Err(CoreError::new(
+                    kchess_contracts::said::INVALID_CHAPTER_STARTING_POSITION,
+                ));
+            }
+            Some("move") => {
+                return Err(CoreError::new(
+                    kchess_contracts::said::THE_CHAPTER_CONTAINS_AN_ILLEGAL_MOVE,
+                ));
+            }
             _ => {}
         }
         let mut headers = Vec::new();

@@ -92,7 +92,7 @@ pub(crate) fn duplicates(db: &Connection, stop: &AtomicBool) -> Result<Vec<i64>>
         ids.push(row.get(0).sql()?);
         read += 1;
         if read.is_multiple_of(10_000) && stop.load(std::sync::atomic::Ordering::Relaxed) {
-            return Err(CoreError::aborted("Cancelled."));
+            return Err(CoreError::aborted(kchess_contracts::said::CANCELLED_2));
         }
     }
     Ok(ids)
@@ -109,7 +109,7 @@ pub(crate) fn write_pgn(
     let mut written = 0u64;
     for (index, &id) in ids.iter().enumerate() {
         if index % 1_000 == 0 && cancelled() {
-            return Err(CoreError::aborted("Cancelled."));
+            return Err(CoreError::aborted(kchess_contracts::said::CANCELLED_2));
         }
         let Some(stored) = search::stored(db, id as u64)? else {
             continue;
@@ -119,11 +119,14 @@ pub(crate) fn write_pgn(
         };
         out.write_all(pgn.trim_end().as_bytes())
             .and_then(|()| out.write_all(b"\n\n"))
-            .map_err(|cause| CoreError::caused_by("Could not write the games.", cause))?;
+            .map_err(|cause| {
+                CoreError::caused_by(kchess_contracts::said::COULD_NOT_WRITE_THE_GAMES, cause)
+            })?;
         written += 1;
     }
-    out.flush()
-        .map_err(|cause| CoreError::caused_by("Could not write the games.", cause))?;
+    out.flush().map_err(|cause| {
+        CoreError::caused_by(kchess_contracts::said::COULD_NOT_WRITE_THE_GAMES, cause)
+    })?;
     Ok(written)
 }
 
@@ -223,7 +226,7 @@ fn reindex(
             count.games += 1;
             if count.games.is_multiple_of(5_000) {
                 if watch.cancelled() {
-                    return Err(CoreError::aborted("Cancelled."));
+                    return Err(CoreError::aborted(kchess_contracts::said::CANCELLED_2));
                 }
                 watch.indexing(count);
             }

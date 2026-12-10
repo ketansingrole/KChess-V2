@@ -20,7 +20,9 @@ use kchess_contracts::error::{CoreError, Result};
 impl Core {
     fn refuse_watch_while_playing(&self) -> Result<()> {
         if self.services.online().playing() {
-            return Err(CoreError::new("Finish your game before watching another."));
+            return Err(CoreError::new(
+                kchess_contracts::said::FINISH_YOUR_GAME_BEFORE_WATCHING_ANOTHER,
+            ));
         }
         Ok(())
     }

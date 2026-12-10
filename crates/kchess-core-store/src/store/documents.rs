@@ -49,11 +49,11 @@ pub(crate) fn write_document(
     db: &Connection,
     key: &str,
     value: &Value,
-    too_large: &str,
+    too_large: &kchess_contracts::said::Said,
 ) -> Result<Value> {
     let body = js_json(value);
     if utf16_len(&body) > MAX_DOCUMENT {
-        return Err(CoreError::new(too_large));
+        return Err(CoreError::new(too_large.clone()));
     }
     let now = now_ms();
     db.execute(
@@ -79,7 +79,8 @@ pub(crate) fn decode_archived_game_text(text: &str) -> Option<kchess_domain::lib
 
 /// A document this release cannot read in full is never replaced: a mutation would write what
 /// it could read (often nothing) over it.
-pub(crate) const DAMAGED_DOCUMENT: &str = "This saved data is damaged or from a newer KChess. It has been preserved; restore a backup or update KChess before changing it.";
+pub(crate) const DAMAGED_DOCUMENT: kchess_contracts::said::Said =
+    kchess_contracts::said::THIS_SAVED_DATA_IS_DAMAGED_OR_FROM;
 
 /// A versioned document's `version`: None when it is not a number, or the document is not an
 /// object.
@@ -133,7 +134,8 @@ pub(crate) fn damaged_studies() -> CoreError {
     CoreError::new(DAMAGED_STUDIES).with_kind(kchess_contracts::ErrorKind::Damaged)
 }
 
-pub(crate) const DAMAGED_STUDIES: &str = "The saved study library is damaged. Its data has been preserved; restore a backup before editing studies.";
+pub(crate) const DAMAGED_STUDIES: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_SAVED_STUDY_LIBRARY_IS_DAMAGED_ITS;
 
 /// Stored documents must not silently discard invalid or excess studies on the next mutation.
 pub(crate) fn stored_studies(text: &str) -> Result<Vec<Study>> {

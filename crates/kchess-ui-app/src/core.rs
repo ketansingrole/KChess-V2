@@ -291,6 +291,17 @@ impl CoreBridge {
     where
         C::Answer: Send,
     {
+        let answer = self.answer(call);
+        async move { answer.await.map_err(in_words_shown) }
+    }
+
+    fn answer<C: CoreCall + Send + 'static>(
+        &self,
+        call: C,
+    ) -> impl Future<Output = Result<C::Answer, CoreError>> + 'static + use<C>
+    where
+        C::Answer: Send,
+    {
         #[cfg(any(test, feature = "test-support"))]
         if let Some(script) = &self.script {
             return futures::future::Either::Left(self.scripted_answer(script, call));
@@ -688,4 +699,9 @@ mod tests {
             "the work went on after its lookup was dropped"
         );
     }
+}
+
+fn in_words_shown(mut error: CoreError) -> CoreError {
+    error.message = kchess_ui::text::said(&error.said);
+    error
 }

@@ -47,8 +47,9 @@ pub(crate) fn dir(data_dir: &Path) -> PathBuf {
 /// Every valid theme file; a bad file is reported, never fatal.
 pub(crate) fn custom_themes(host: &dyn Host, data_dir: &Path) -> Result<CustomThemeReport> {
     let dir = dir(data_dir);
-    std::fs::create_dir_all(&dir)
-        .map_err(|e| CoreError::caused_by("Could not open the themes folder.", e))?;
+    std::fs::create_dir_all(&dir).map_err(|e| {
+        CoreError::caused_by(kchess_contracts::said::COULD_NOT_OPEN_THE_THEMES_FOLDER, e)
+    })?;
     let template = dir.join("_template.json");
     if !template.exists() {
         host.log(
@@ -56,11 +57,17 @@ pub(crate) fn custom_themes(host: &dyn Host, data_dir: &Path) -> Result<CustomTh
             "themes",
             "Theme template is missing, creating it.",
         );
-        std::fs::write(&template, TEMPLATE)
-            .map_err(|e| CoreError::caused_by("Could not create the theme template.", e))?;
+        std::fs::write(&template, TEMPLATE).map_err(|e| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_CREATE_THE_THEME_TEMPLATE,
+                e,
+            )
+        })?;
     }
     let mut files: Vec<String> = std::fs::read_dir(&dir)
-        .map_err(|e| CoreError::caused_by("Could not open the themes folder.", e))?
+        .map_err(|e| {
+            CoreError::caused_by(kchess_contracts::said::COULD_NOT_OPEN_THE_THEMES_FOLDER, e)
+        })?
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
         .filter(|name| name.ends_with(".json") && !name.starts_with('_') && !name.starts_with('.'))
         .collect();
@@ -95,15 +102,19 @@ pub(crate) fn custom_themes(host: &dyn Host, data_dir: &Path) -> Result<CustomTh
 
 fn read_theme(path: &Path) -> Result<AppTheme> {
     let size = std::fs::metadata(path)
-        .map_err(|_| CoreError::new("unreadable"))?
+        .map_err(|_| CoreError::new(kchess_contracts::said::UNREADABLE))?
         .len();
     if size > MAX_BYTES {
-        return Err(CoreError::new("The file is too large."));
+        return Err(CoreError::new(
+            kchess_contracts::said::THE_FILE_IS_TOO_LARGE,
+        ));
     }
-    let text = std::fs::read_to_string(path).map_err(|_| CoreError::new("unreadable"))?;
-    let value: Value =
-        serde_json::from_str(&text).map_err(|_| CoreError::new("The file is not valid JSON."))?;
-    check::<AppTheme>(value).map_err(CoreError::new)
+    let text = std::fs::read_to_string(path)
+        .map_err(|_| CoreError::new(kchess_contracts::said::UNREADABLE))?;
+    let value: Value = serde_json::from_str(&text)
+        .map_err(|_| CoreError::new(kchess_contracts::said::THE_FILE_IS_NOT_VALID_JSON))?;
+    check::<AppTheme>(value)
+        .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))
 }
 
 #[cfg(test)]

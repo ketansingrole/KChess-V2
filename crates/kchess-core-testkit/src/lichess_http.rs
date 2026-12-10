@@ -224,7 +224,7 @@ impl LichessStore for MemoryStore {
         Box::pin(async move {
             if !current() {
                 return Err(kchess_contracts::error::CoreError::new(
-                    "Sync was cancelled.",
+                    kchess_contracts::said::Said::data("Sync was cancelled."),
                 ));
             }
             let mut stored = self.games.lock().unwrap();
@@ -249,7 +249,7 @@ impl LichessStore for MemoryStore {
         Box::pin(async move {
             if !current() {
                 return Err(kchess_contracts::error::CoreError::new(
-                    "Sync was cancelled.",
+                    kchess_contracts::said::Said::data("Sync was cancelled."),
                 ));
             }
             self.reviews.lock().unwrap().extend(reviews.iter().cloned());
@@ -278,7 +278,7 @@ impl LichessStore for MemoryStore {
         Box::pin(async move {
             if !current() {
                 return Err(kchess_contracts::error::CoreError::aborted(
-                    "Sync was cancelled.",
+                    kchess_contracts::said::Said::data("Sync was cancelled."),
                 ));
             }
             self.checked.lock().unwrap().extend(ids.iter().cloned());
@@ -295,7 +295,7 @@ impl LichessStore for MemoryStore {
         Box::pin(async move {
             if !current() {
                 return Err(kchess_contracts::error::CoreError::new(
-                    "Sync was cancelled.",
+                    kchess_contracts::said::Said::data("Sync was cancelled."),
                 ));
             }
             self.cursors
@@ -359,7 +359,7 @@ impl LichessStore for MemoryStore {
         Box::pin(async move {
             if !current() {
                 return Err(kchess_contracts::error::CoreError::aborted(
-                    "Login was cancelled by logout.",
+                    kchess_contracts::said::Said::data("Login was cancelled by logout."),
                 ));
             }
             self.logins

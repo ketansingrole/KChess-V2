@@ -503,7 +503,9 @@ mod tests {
         let saving = Saving {
             send: Box::new(move |call| {
                 let result = if *refuse.lock().unwrap() {
-                    Err(CoreError::new("disk full"))
+                    Err(CoreError::new(kchess_contracts::said::Said::data(
+                        "disk full",
+                    )))
                 } else {
                     if let StudyCommand::Save { pgn, .. } = &call.command {
                         saved.lock().unwrap().push(pgn.clone());

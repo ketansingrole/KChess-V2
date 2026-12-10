@@ -73,7 +73,7 @@ impl Shelf {
         let study = studies
             .iter_mut()
             .find(|study| study.id == id)
-            .ok_or_else(|| CoreError::new("No such study"))?;
+            .ok_or_else(|| CoreError::new(kchess_contracts::said::Said::data("No such study")))?;
         let named = change(study);
         Ok(StudyCommandResult {
             id: named,
@@ -193,7 +193,10 @@ impl Shelf {
                 study.chapters.insert(index as usize, chapter);
                 Some(restored)
             }),
-            other => Err(CoreError::new(format!("{} is not kept here", other.op()))),
+            other => Err(CoreError::new(kchess_contracts::said::Said::data(format!(
+                "{} is not kept here",
+                other.op()
+            )))),
         }
     }
 }
@@ -273,9 +276,11 @@ fn unsaved_moves_are_saved_as_a_study_before_they_are_replaced(cx: &mut gpui_kit
 fn a_save_another_window_overtook_keeps_an_unsaved_copy(cx: &mut gpui_kit::TestAppContext) {
     let (mut board, shelf) = shelved(cx, vec![openings()]);
     open_study(&mut board, "openings");
-    board
-        .script
-        .on::<calls::StudyCommand>(|_| Err(CoreError::new("The disk is full")));
+    board.script.on::<calls::StudyCommand>(|_| {
+        Err(CoreError::new(kchess_contracts::said::Said::data(
+            "The disk is full",
+        )))
+    });
     board.click("analysis-end");
     board.drag_square("g8", "f6", true);
     board.wait(std::time::Duration::from_secs(5));
@@ -284,7 +289,10 @@ fn a_save_another_window_overtook_keeps_an_unsaved_copy(cx: &mut gpui_kit::TestA
     assert!(error.is_some_and(|error| error.contains("The disk is full")));
 
     board.script.on::<calls::StudyCommand>(|_| {
-        Err(CoreError::new("Changed elsewhere").with_kind(kchess_contracts::ErrorKind::Conflict))
+        Err(
+            CoreError::new(kchess_contracts::said::Said::data("Changed elsewhere"))
+                .with_kind(kchess_contracts::ErrorKind::Conflict),
+        )
     });
     board.drag_square("e1", "g1", true);
     board.wait(std::time::Duration::from_secs(5));

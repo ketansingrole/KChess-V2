@@ -12,6 +12,9 @@ serde.workspace = true
 # The wire schema (`kchess-contracts/tests/wire_schema.rs`).
 schemars.workspace = true
 serde_json.workspace = true
+# Core messages in English for the log and older clients (`src/said.rs`).
+fluent-bundle = "0.16"
+unic-langid = "0.9"
 kchess-hack = { version = "0.1", path = "../kchess-hack" }
 
 [dev-dependencies]

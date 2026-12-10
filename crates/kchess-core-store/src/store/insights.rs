@@ -142,8 +142,9 @@ pub fn report_key(
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .sql()?;
-    let filter = serde_json::to_string(query)
-        .map_err(|cause| CoreError::caused_by("Could not read that filter.", cause))?;
+    let filter = serde_json::to_string(query).map_err(|cause| {
+        CoreError::caused_by(kchess_contracts::said::COULD_NOT_READ_THAT_FILTER, cause)
+    })?;
     Ok(format!("{filter} {:?} {offset:?}", tables.map(Arc::as_ptr)))
 }
 
@@ -311,10 +312,9 @@ impl Tally {
             "white" => 0,
             "black" => 1,
             _ => {
-                return Err(CoreError::new(format!(
-                    "A saved game was played as \"{}\", which is neither white nor black.",
-                    row.color
-                )));
+                return Err(CoreError::new(
+                    kchess_contracts::said::a_saved_game_was_played_as_which(row.color.to_string()),
+                ));
             }
         };
         add(&mut self.by_color[side], &row.result);

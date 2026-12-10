@@ -33,9 +33,12 @@ const STARTUP_DEADLINE: Duration = Duration::from_secs(60);
 /// A 100 ms chunk is recognized in milliseconds; anything this slow has hung.
 const REQUEST_DEADLINE: Duration = Duration::from_secs(10);
 
-const UNAVAILABLE: &str = "Voice input isn't available in this build.";
-const NOT_INSTALLED: &str = "The offline voice model isn't installed. Download it and try again.";
-const STOPPED: &str = "Speech recognition stopped. Try again.";
+const UNAVAILABLE: kchess_contracts::said::Said =
+    kchess_contracts::said::VOICE_INPUT_ISNT_AVAILABLE_IN_THIS_BUILD;
+const NOT_INSTALLED: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_OFFLINE_VOICE_MODEL_ISNT_INSTALLED_DOWNLOAD;
+const STOPPED: kchess_contracts::said::Said =
+    kchess_contracts::said::SPEECH_RECOGNITION_STOPPED_TRY_AGAIN;
 
 struct Helper {
     // Held for `kill_on_drop`: dropping the helper ends the process.
@@ -152,7 +155,7 @@ impl VoiceRecognizer {
                     &format!("Voice helper refused to start: {message}"),
                 );
                 Err(CoreError::new(
-                    "The offline voice model could not load. Try again.",
+                    kchess_contracts::said::THE_OFFLINE_VOICE_MODEL_COULD_NOT_LOAD,
                 ))
             }
             Ok(Ok(_)) => Err(CoreError::new(STOPPED)),
@@ -164,7 +167,7 @@ impl VoiceRecognizer {
                 Err(CoreError::new(STOPPED))
             }
             Err(_) => Err(CoreError::new(
-                "The voice model took too long to load. Try again.",
+                kchess_contracts::said::THE_VOICE_MODEL_TOOK_TOO_LONG_TO,
             )),
         }
     }
@@ -178,7 +181,7 @@ impl VoiceRecognizer {
         // instead, the helper ends, and the next `start` launches a new one.
         let mut helper = slot
             .take()
-            .ok_or_else(|| CoreError::new("Voice input isn't listening."))?;
+            .ok_or_else(|| CoreError::new(kchess_contracts::said::VOICE_INPUT_ISNT_LISTENING))?;
         match tokio::time::timeout(deadline, helper.request(tag, payload)).await {
             Ok(Ok(Answer::Error(message))) => {
                 *slot = Some(helper);
@@ -219,7 +222,9 @@ impl VoiceRecognizer {
         };
         let payload = serde_json::to_vec(&grammar).unwrap_or_default();
         if payload.len() > MAX_PAYLOAD {
-            return Err(CoreError::new("Invalid voice grammar."));
+            return Err(CoreError::new(
+                kchess_contracts::said::INVALID_VOICE_GRAMMAR,
+            ));
         }
         // Not the per-chunk bound: a new helper's first request and a large grammar take longer
         // than a chunk of audio, and a helper that is merely slow to set up has not hung.
@@ -237,9 +242,9 @@ impl VoiceRecognizer {
     pub async fn accept(&self, audio: &str) -> Result<Heard> {
         let pcm = STANDARD
             .decode(audio)
-            .map_err(|_| CoreError::new("Invalid audio."))?;
+            .map_err(|_| CoreError::new(kchess_contracts::said::INVALID_AUDIO))?;
         if pcm.len() % 2 != 0 || pcm.len() > MAX_PAYLOAD {
-            return Err(CoreError::new("Invalid audio."));
+            return Err(CoreError::new(kchess_contracts::said::INVALID_AUDIO));
         }
         heard(
             self.exchange(Tag::Audio, &pcm, self.request_deadline)

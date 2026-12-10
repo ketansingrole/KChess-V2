@@ -263,7 +263,12 @@ async fn hold_start_lock(profile: &Path) -> Result<std::fs::File, StartReport> {
     .await
     .map_err(std::io::Error::other)
     .and_then(|held| held);
-    held.map_err(|cause| failed(&CoreError::caused_by("Could not lock the profile.", cause)))
+    held.map_err(|cause| {
+        failed(&CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_LOCK_THE_PROFILE,
+            cause,
+        ))
+    })
 }
 
 fn failed(error: &CoreError) -> StartReport {
@@ -547,7 +552,8 @@ async fn serve_client(
                 if calls.cancel(id) {
                     let cancelled = sender.try_send(Frame::Result {
                         id,
-                        answer: CoreError::aborted("The call was cancelled.").into(),
+                        answer: CoreError::aborted(kchess_contracts::said::THE_CALL_WAS_CANCELLED)
+                            .into(),
                     });
                     if cancelled.is_err() {
                         behind = true;
@@ -766,7 +772,8 @@ async fn send<W: tokio::io::AsyncWrite + Unpin>(
         {
             let refused = Frame::Result {
                 id: *id,
-                answer: CoreError::new("The answer was too large to send.").into(),
+                answer: CoreError::new(kchess_contracts::said::THE_ANSWER_WAS_TOO_LARGE_TO_SEND)
+                    .into(),
             };
             write_frame(writer, &refused).await
         }

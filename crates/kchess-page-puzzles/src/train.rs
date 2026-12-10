@@ -129,7 +129,9 @@ pub(super) fn as_contract<T: kchess_contracts::check::Validate>(
     let value = serde_json::to_value(value).map_err(|cause| {
         kchess_contracts::CoreError::wrap(text::puzzles::COULD_NOT_READ_THE_PUZZLE_SESSION, cause)
     })?;
-    T::validate(value).map_err(kchess_contracts::CoreError::new)
+    T::validate(value).map_err(|cause| {
+        kchess_contracts::CoreError::new(kchess_contracts::said::Said::data(cause))
+    })
 }
 
 /// A call sent, its answer as the session reads it.

@@ -78,7 +78,9 @@ impl GameDbService {
     /// The position `fen` looked up in the database `options` names, as the explorer shows it.
     pub async fn lookup(&self, fen: String, options: LookupOptions) -> Result<PositionLookup> {
         let Some(id) = options.database.clone() else {
-            return Err(CoreError::new("Choose a game database."));
+            return Err(CoreError::new(
+                kchess_contracts::said::CHOOSE_A_GAME_DATABASE,
+            ));
         };
         // A caller that drops the lookup (a newer one replaced it) stops its replay, which would
         // otherwise run on, holding the file's reader, for nobody.

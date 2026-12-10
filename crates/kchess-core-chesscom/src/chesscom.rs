@@ -52,15 +52,17 @@ struct Answer {
 }
 
 fn cancelled() -> CoreError {
-    CoreError::new("Sync was cancelled.")
+    CoreError::new(kchess_contracts::said::SYNC_WAS_CANCELLED)
 }
 
 fn unreachable() -> CoreError {
-    CoreError::new("Chess.com could not be reached. Try again later.")
+    CoreError::new(kchess_contracts::said::CHESS_COM_COULD_NOT_BE_REACHED_TRY)
 }
 
 fn no_such_player(name: &str) -> CoreError {
-    CoreError::new(format!("No Chess.com player is called {name}."))
+    CoreError::new(kchess_contracts::said::no_chess_com_player_is_called(
+        name.to_string(),
+    ))
 }
 
 fn spelled(profile: &Value, name: &str) -> String {
@@ -147,7 +149,9 @@ impl Chesscom {
             None,
             host.as_ref(),
         )
-        .map_err(|cause| CoreError::caused_by("Could not start a connection.", cause))?;
+        .map_err(|cause| {
+            CoreError::caused_by(kchess_contracts::said::COULD_NOT_START_A_CONNECTION, cause)
+        })?;
         Ok(Chesscom {
             http,
             base: origin.unwrap_or_else(|| BASE_URL.to_string()),
@@ -253,7 +257,9 @@ impl Chesscom {
         let body = read_bounded(&mut response, MAX_BODY)
             .await
             .map_err(|_| unreachable())?
-            .ok_or_else(|| CoreError::new("Chess.com sent more than KChess reads."))?;
+            .ok_or_else(|| {
+                CoreError::new(kchess_contracts::said::CHESS_COM_SENT_MORE_THAN_KCHESS_READS)
+            })?;
         Ok(Answer {
             status,
             etag,
@@ -264,8 +270,9 @@ impl Chesscom {
     }
 
     fn json(answer: &Answer) -> Result<Value> {
-        serde_json::from_slice(&answer.body)
-            .map_err(|_| CoreError::new("Chess.com sent an answer KChess cannot read."))
+        serde_json::from_slice(&answer.body).map_err(|_| {
+            CoreError::new(kchess_contracts::said::CHESS_COM_SENT_AN_ANSWER_KCHESS_CANNOT)
+        })
     }
 
     async fn player(&self, name: &str, current: Current<'_>) -> Result<String> {
@@ -453,7 +460,9 @@ impl Chesscom {
         let listed = index
             .get("archives")
             .and_then(Value::as_array)
-            .ok_or_else(|| CoreError::new("Chess.com sent an answer KChess cannot read."))?;
+            .ok_or_else(|| {
+                CoreError::new(kchess_contracts::said::CHESS_COM_SENT_AN_ANSWER_KCHESS_CANNOT)
+            })?;
         let mut months: Vec<String> = listed
             .iter()
             .filter_map(Value::as_str)
@@ -497,7 +506,7 @@ impl Chesscom {
             StatusCode::OK => {
                 let body = Self::json(&answer)?;
                 let games = month_games(name, &body).ok_or_else(|| {
-                    CoreError::new("Chess.com sent an answer KChess cannot read.")
+                    CoreError::new(kchess_contracts::said::CHESS_COM_SENT_AN_ANSWER_KCHESS_CANNOT)
                 })?;
                 let count = games.len();
                 let archive = Archive {
@@ -522,7 +531,7 @@ impl Chesscom {
         cancel: &CancellationToken,
         on_game: &mut (dyn FnMut(&ArchivedGame) -> Result<()> + Send),
     ) -> Result<()> {
-        let stopped = || CoreError::new("Download cancelled.");
+        let stopped = || CoreError::new(kchess_contracts::said::DOWNLOAD_CANCELLED);
         let current = || !cancel.is_cancelled() && !self.lifetime.is_cancelled();
         let player = name.to_lowercase();
         let read = async {
@@ -541,8 +550,9 @@ impl Chesscom {
                     StatusCode::NOT_FOUND | StatusCode::GONE => continue,
                     _ => return Err(unreachable()),
                 }
-                let month: ArchivedMonth = serde_json::from_slice(&answer.body)
-                    .map_err(|_| CoreError::new("Chess.com sent an answer KChess cannot read."))?;
+                let month: ArchivedMonth = serde_json::from_slice(&answer.body).map_err(|_| {
+                    CoreError::new(kchess_contracts::said::CHESS_COM_SENT_AN_ANSWER_KCHESS_CANNOT)
+                })?;
                 for game in month.games() {
                     on_game(game)?;
                 }

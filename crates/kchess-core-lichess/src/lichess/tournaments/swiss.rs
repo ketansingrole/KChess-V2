@@ -90,9 +90,9 @@ pub(super) async fn swiss_detail(
 ) -> CoreResult<TournamentDetail> {
     let path = format!("/api/swiss/{}", path_segment(id));
     let raw: Loose<RawSwiss> = lichess.client().get(&path, auth).read_json().await?;
-    let raw = raw
-        .0
-        .ok_or_else(|| CoreError::new("Lichess sent details KChess could not read."))?;
+    let raw = raw.0.ok_or_else(|| {
+        CoreError::new(kchess_contracts::said::LICHESS_SENT_DETAILS_KCHESS_COULD_NOT_READ)
+    })?;
     let (summary, swiss) = swiss_read(raw, None);
     let results = format!("/api/swiss/{}/results", path_segment(id));
     let standing = lichess
@@ -168,9 +168,7 @@ async fn post_swiss(
                 .read_json()
                 .await?;
             let raw = raw.0.ok_or_else(|| {
-                CoreError::new(
-                    "Lichess saved the Swiss event but sent details KChess could not read.",
-                )
+                CoreError::new(kchess_contracts::said::LICHESS_SAVED_THE_SWISS_EVENT_BUT_SENT)
             })?;
             Ok(swiss_read(raw, team).0)
         })
@@ -223,7 +221,7 @@ pub async fn schedule_swiss_round(
 /// A Swiss event's Tournament Report File (FIDE's format) is a few lines a player and round.
 const TRF_LIMIT: TextLimit<'static> = TextLimit {
     utf16_units: 4 * 1024 * 1024,
-    message: "The tournament report is too large.",
+    message: &kchess_contracts::said::THE_TOURNAMENT_REPORT_IS_TOO_LARGE,
 };
 
 /// A Swiss event in FIDE's Tournament Report File format.

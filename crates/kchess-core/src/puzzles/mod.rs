@@ -95,8 +95,12 @@ pub(crate) struct PuzzleService {
 /// Write `rows` as the downloaded puzzle database in `data_dir`, as a finished download leaves it:
 /// for test profiles and fixtures, which cannot reach Lichess's database.
 pub fn write_database(data_dir: &Path, rows: &[queries::DbPuzzle]) -> Result<usize> {
-    let db = Connection::open(data_dir.join("puzzles.db"))
-        .map_err(|e| CoreError::caused_by("Could not open the puzzle database.", e))?;
+    let db = Connection::open(data_dir.join("puzzles.db")).map_err(|e| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_OPEN_THE_PUZZLE_DATABASE,
+            e,
+        )
+    })?;
     queries::create_schema(&db)?;
     attempts::create_schema(&db)?;
     let count = queries::store_sample(&db, rows, &|| false)?;
@@ -108,8 +112,12 @@ pub fn write_database(data_dir: &Path, rows: &[queries::DbPuzzle]) -> Result<usi
 /// The schema, permissions and one-time import from the old main database.
 fn open(config: &Config, host: &dyn Host) -> Result<Connection> {
     let path = config.data_dir.join("puzzles.db");
-    let db = Connection::open(&path)
-        .map_err(|e| CoreError::caused_by("Could not open the puzzle database.", e))?;
+    let db = Connection::open(&path).map_err(|e| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_OPEN_THE_PUZZLE_DATABASE,
+            e,
+        )
+    })?;
     db.execute_batch("PRAGMA busy_timeout = 5000;").sql()?;
     queries::create_schema(&db)?;
     attempts::create_schema(&db)?;
@@ -205,8 +213,8 @@ impl PuzzleService {
         let lane = Lane::new(
             "puzzles",
             LaneMessages {
-                closed: "Puzzle service closed.",
-                stopped: "Puzzle service stopped. Retry the operation.",
+                closed: kchess_contracts::said::PUZZLE_SERVICE_CLOSED,
+                stopped: kchess_contracts::said::PUZZLE_SERVICE_STOPPED_RETRY_THE_OPERATION,
             },
             Arc::clone(&host),
             move |host| open(&config, host),
@@ -289,7 +297,7 @@ impl PuzzleService {
     pub(crate) async fn delete(&self) -> Result<PuzzleDbStatus> {
         let result = if self.inner.running().is_some() {
             Err(CoreError::new(
-                "Cancel the download before deleting puzzles.",
+                kchess_contracts::said::CANCEL_THE_DOWNLOAD_BEFORE_DELETING_PUZZLES,
             ))
         } else {
             self.inner
@@ -330,7 +338,9 @@ impl PuzzleService {
             let _ending = lock(&self.inner.ending);
             let mut running = lock(&self.inner.running);
             if running.is_some() {
-                let error = CoreError::new("The puzzle database is already downloading.");
+                let error = CoreError::new(
+                    kchess_contracts::said::THE_PUZZLE_DATABASE_IS_ALREADY_DOWNLOADING,
+                );
                 self.inner.failed("install", &error);
                 return Err(error);
             }
@@ -425,8 +435,15 @@ impl PuzzleService {
                     count.store(sampler.count(), Ordering::Relaxed);
                     Ok(())
                 })
-                .map_err(|e| CoreError::caused_by("Could not read the puzzle database.", e))?;
-                sampler.finish().map_err(CoreError::new)?;
+                .map_err(|e| {
+                    CoreError::caused_by(
+                        kchess_contracts::said::COULD_NOT_READ_THE_PUZZLE_DATABASE,
+                        e,
+                    )
+                })?;
+                sampler
+                    .finish()
+                    .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))?;
                 let rows = sampler
                     .kept()
                     .into_iter()
@@ -457,9 +474,9 @@ impl PuzzleService {
         .await;
         drop(body);
         drop(send);
-        let sampled = sampling
-            .await
-            .map_err(|_| CoreError::new("Puzzle service stopped. Retry the operation."))?;
+        let sampled = sampling.await.map_err(|_| {
+            CoreError::new(kchess_contracts::said::PUZZLE_SERVICE_STOPPED_RETRY_THE_OPERATION)
+        })?;
         fed?;
         let (rows, kept) = sampled?;
         if download.cancel.is_cancelled() {
@@ -475,9 +492,9 @@ impl PuzzleService {
 }
 
 /// How the database download words its failures.
-const WORDING: crate::download::Wording = crate::download::Wording {
-    what: "the puzzle database",
-    from: "Lichess",
+static WORDING: crate::download::Wording = crate::download::Wording {
+    what: kchess_contracts::said::THE_PUZZLE_DATABASE,
+    from: kchess_contracts::said::LICHESS,
 };
 
 struct Progress {

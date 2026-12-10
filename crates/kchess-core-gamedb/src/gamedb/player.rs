@@ -143,7 +143,10 @@ impl Sink {
     }
 
     pub(super) fn saved(cause: std::io::Error) -> CoreError {
-        CoreError::caused_by("Could not save the player's games.", cause)
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_SAVE_THE_PLAYERS_GAMES,
+            cause,
+        )
     }
 
     /// A piece of a PGN text as it arrives (a network read's worth), on disk once it returns:
@@ -239,8 +242,12 @@ impl GameDbService {
         Fut: Future<Output = Result<Sink>>,
     {
         let inner = &self.inner;
-        std::fs::create_dir_all(&inner.dir)
-            .map_err(|e| CoreError::caused_by("Could not create the databases folder.", e))?;
+        std::fs::create_dir_all(&inner.dir).map_err(|e| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_CREATE_THE_DATABASES_FOLDER,
+                e,
+            )
+        })?;
         let partial = Partial(inner.dir.join(format!("{id}.pgn.partial")));
         let file = File::create(&partial.0).map_err(Sink::saved)?;
         let mut reporter = Reporter::new(&inner.host, id, cancel);
@@ -253,10 +260,9 @@ impl GameDbService {
         let sink = fetched?;
         let (games, mut reporter) = sink.finish()?;
         if games == 0 {
-            return Err(CoreError::new(format!(
-                "{} has no games that match.",
-                request.username
-            )));
+            return Err(CoreError::new(
+                kchess_contracts::said::has_no_games_that_match(request.username.to_string()),
+            ));
         }
         let file = inner.file(id);
         let target = if file.is_file() {
@@ -286,7 +292,9 @@ impl GameDbService {
             schema::set_player(&db, &kept)
         })
         .await
-        .map_err(|_| CoreError::new("Game database stopped. Retry the operation."))??;
+        .map_err(|_| {
+            CoreError::new(kchess_contracts::said::GAME_DATABASE_STOPPED_RETRY_THE_OPERATION)
+        })??;
         // The last position search's games may be this database's old ones.
         inner.listed.forget();
         Ok(count)

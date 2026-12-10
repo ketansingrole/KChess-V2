@@ -4822,12 +4822,14 @@ dependencies = [
 name = "kchess-contracts"
 version = "2026.11.11"
 dependencies = [
+ "fluent-bundle",
  "kchess-domain",
  "kchess-hack",
  "kchess-host",
  "schemars",
  "serde",
  "serde_json",
+ "unic-langid",
 ]
 
 [[package]]

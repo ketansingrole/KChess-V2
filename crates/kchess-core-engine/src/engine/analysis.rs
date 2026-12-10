@@ -148,7 +148,8 @@ impl Analysis {
     /// `startAnalysis` for the calling connection: supersedes only its own analysis.
     #[doc(hidden)]
     pub fn start_analysis(&self, raw: Value, configured: &str, send: AnalysisSink) -> Result<u64> {
-        let request = check::<AnalysisRequest>(raw).map_err(CoreError::new)?;
+        let request = check::<AnalysisRequest>(raw)
+            .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))?;
         let (engine, pending) = self.admit(request)?;
         Ok(engine.start_pending(pending, configured.to_string(), send, None))
     }

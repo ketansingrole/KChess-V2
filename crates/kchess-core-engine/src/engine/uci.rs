@@ -34,8 +34,8 @@ const TERMINATION_DEADLINE: Duration = Duration::from_secs(1);
 /// How long maintenance and shutdown wait for engines to exit.
 pub(crate) const EXIT_DEADLINE: Duration = Duration::from_secs(4);
 /// Engines that outlived `EXIT_DEADLINE` during a replacement.
-pub(crate) const EXIT_TIMEOUT_MESSAGE: &str =
-    "Stockfish did not exit. The previous engine was retained.";
+pub(crate) const EXIT_TIMEOUT_MESSAGE: kchess_contracts::said::Said =
+    kchess_contracts::said::STOCKFISH_DID_NOT_EXIT_THE_PREVIOUS_ENGINE;
 /// The longest output line an engine may write; a longer one fails the engine.
 const LINE_LIMIT: u64 = 1_000_000;
 /// Bytes of stderr kept for failure diagnostics.
@@ -48,7 +48,7 @@ type LineSink = Arc<Mutex<OnLine>>;
 /// The search was stopped on purpose.
 #[doc(hidden)]
 pub fn search_cancelled() -> CoreError {
-    CoreError::aborted("Engine search cancelled.")
+    CoreError::aborted(kchess_contracts::said::ENGINE_SEARCH_CANCELLED)
 }
 
 use crate::tasks::lock;
@@ -62,7 +62,7 @@ pub(crate) async fn cancelled_or_pending(cancel: Option<&CancellationToken>) {
 }
 
 fn stopped_unexpectedly() -> CoreError {
-    CoreError::new("Stockfish stopped unexpectedly. Choose another engine or retry.")
+    CoreError::new(kchess_contracts::said::STOCKFISH_STOPPED_UNEXPECTEDLY_CHOOSE_ANOTHER_ENGINE_OR)
 }
 
 /// Owns the engines this core started, so maintenance and shutdown can reach them.
@@ -117,18 +117,20 @@ impl EngineHub {
     #[doc(hidden)]
     pub fn assert_available(&self) -> Result<()> {
         if self.maintenance.load(Ordering::SeqCst) {
-            return Err(CoreError::new("Stockfish is being updated. Retry shortly."));
+            return Err(CoreError::new(
+                kchess_contracts::said::STOCKFISH_IS_BEING_UPDATED_RETRY_SHORTLY,
+            ));
         }
         Ok(())
     }
 
     /// Terminates every engine and waits for their exit.
     pub async fn close_engines(&self) -> Result<()> {
-        self.close_all("Stockfish did not exit during shutdown.")
+        self.close_all(kchess_contracts::said::STOCKFISH_DID_NOT_EXIT_DURING_SHUTDOWN)
             .await
     }
 
-    async fn close_all(&self, message: &str) -> Result<()> {
+    async fn close_all(&self, message: kchess_contracts::said::Said) -> Result<()> {
         let exits = join_all(self.live().into_iter().map(|engine| async move {
             engine.close();
             engine.closed().await;
@@ -172,12 +174,15 @@ impl UciController {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-        let mut child = crate::process::spawn(&mut command)
-            .map_err(|error| CoreError::caused_by("Could not start the engine.", error))?;
+        let mut child = crate::process::spawn(&mut command).map_err(|error| {
+            CoreError::caused_by(kchess_contracts::said::COULD_NOT_START_THE_ENGINE, error)
+        })?;
         let (Some(stdin), Some(stdout), Some(stderr)) =
             (child.stdin.take(), child.stdout.take(), child.stderr.take())
         else {
-            return Err(CoreError::new("Engine pipes are unavailable."));
+            return Err(CoreError::new(
+                kchess_contracts::said::ENGINE_PIPES_ARE_UNAVAILABLE,
+            ));
         };
         let (writes, write_queue) = mpsc::unbounded_channel();
         let (kill, kill_requests) = mpsc::unbounded_channel();
@@ -201,7 +206,7 @@ impl UciController {
             let inner = Arc::clone(&inner);
             crate::tasks::spawn_guarded(work, move || {
                 inner.fail(CoreError::new(
-                    "The engine stopped after an internal error.",
+                    kchess_contracts::said::THE_ENGINE_STOPPED_AFTER_AN_INTERNAL_ERROR,
                 ));
             });
         };
@@ -385,7 +390,9 @@ impl Inner {
             return Err(error);
         }
         if command.contains(['\r', '\n']) {
-            return Err(CoreError::new("Invalid engine command."));
+            return Err(CoreError::new(
+                kchess_contracts::said::INVALID_ENGINE_COMMAND,
+            ));
         }
         self.writes
             .send(format!("{command}\n"))
@@ -451,7 +458,7 @@ impl Inner {
                         ),
                     );
                     self.fail(CoreError::new(
-                        "Stockfish timed out. Retry or choose another engine.",
+                        kchess_contracts::said::STOCKFISH_TIMED_OUT_RETRY_OR_CHOOSE_ANOTHER,
                     ));
                     (&mut waiting).await
                 }
@@ -477,7 +484,9 @@ impl Inner {
         {
             let mut state = lock(&self.state);
             if state.searching {
-                return Err(CoreError::new("An engine search is already active."));
+                return Err(CoreError::new(
+                    kchess_contracts::said::AN_ENGINE_SEARCH_IS_ALREADY_ACTIVE,
+                ));
             }
             state.searching = true;
             state.stop = Some(stop.clone());
@@ -512,7 +521,7 @@ impl Inner {
                 }
                 _ = sleep_until(stop_at.unwrap_or_else(Instant::now)), if stop_at.is_some() => {
                     stop_at = None;
-                    self.fail(CoreError::new("Stockfish did not stop. Retry the search."));
+                    self.fail(CoreError::new(kchess_contracts::said::STOCKFISH_DID_NOT_STOP_RETRY_THE_SEARCH));
                 }
             }
         };
@@ -689,7 +698,7 @@ async fn write_commands(
             line = queue.recv() => {
                 let Some(line) = line else { break };
                 if let Err(error) = stdin.write_all(line.as_bytes()).await {
-                    inner.fail(CoreError::caused_by("Could not send a command to the engine.", error));
+                    inner.fail(CoreError::caused_by(kchess_contracts::said::COULD_NOT_SEND_A_COMMAND_TO_THE, error));
                     break;
                 }
             }
@@ -710,7 +719,9 @@ async fn read_lines(inner: Arc<Inner>, stdout: ChildStdout) {
         {
             Ok(0) => break,
             Ok(read) if cut_off(read, &buffer) => {
-                inner.fail(CoreError::new("Invalid engine output."));
+                inner.fail(CoreError::new(
+                    kchess_contracts::said::INVALID_ENGINE_OUTPUT,
+                ));
                 return;
             }
             Ok(_) => {
@@ -737,7 +748,9 @@ async fn read_lines(inner: Arc<Inner>, stdout: ChildStdout) {
         }
     };
     if tokio::time::timeout(STOP_DEADLINE, exits).await.is_err() {
-        inner.fail(CoreError::new("The engine stopped answering."));
+        inner.fail(CoreError::new(
+            kchess_contracts::said::THE_ENGINE_STOPPED_ANSWERING,
+        ));
     }
 }
 

@@ -21,7 +21,8 @@ use crate::tasks::lock;
 use kchess_contracts::error::{CoreError, Result};
 
 const DEADLINE: Duration = Duration::from_secs(30);
-const HOST_CLOSED: &str = "The host closed before answering.";
+const HOST_CLOSED: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_HOST_CLOSED_BEFORE_ANSWERING;
 
 /// An unanswered request: the connection it was routed to (`None` when every client heard it),
 /// and where its answer goes.
@@ -93,9 +94,11 @@ impl Capabilities {
                 match connections.route(request.needs(), crate::connection::current()) {
                     Some(target) => Some(target),
                     None => {
-                        return Err(CoreError::new(format!(
-                            "No KChess window can answer {kind} now."
-                        )));
+                        return Err(CoreError::new(
+                            kchess_contracts::said::no_kchess_window_can_answer_now(
+                                kind.to_string(),
+                            ),
+                        ));
                     }
                 }
             }
@@ -123,9 +126,13 @@ impl Capabilities {
         let answer = tokio::time::timeout(deadline, receive).await;
         match answer {
             Ok(Ok(Ok(value))) => Ok(value),
-            Ok(Ok(Err(message))) => Err(CoreError::new(message)),
+            Ok(Ok(Err(message))) => {
+                Err(CoreError::new(kchess_contracts::said::Said::data(message)))
+            }
             Ok(Err(_)) => Err(CoreError::new(HOST_CLOSED)),
-            Err(_) => Err(CoreError::new(format!("The host did not answer {kind}."))),
+            Err(_) => Err(CoreError::new(
+                kchess_contracts::said::the_host_did_not_answer(kind.to_string()),
+            )),
         }
     }
 
@@ -193,7 +200,7 @@ impl Capabilities {
         let Some(credentials) = &self.credentials else {
             if secrets::is_sealed(ciphertext) {
                 return Err(CoreError::new(
-                    "This account was saved by another KChess app. Reconnect your account.",
+                    kchess_contracts::said::THIS_ACCOUNT_WAS_SAVED_BY_ANOTHER_KCHESS,
                 ));
             }
             return text(
@@ -203,7 +210,7 @@ impl Capabilities {
         };
         if !secrets::is_sealed(ciphertext) {
             return Err(CoreError::new(
-                "This account was saved by an older KChess. Reconnect your account.",
+                kchess_contracts::said::THIS_ACCOUNT_WAS_SAVED_BY_AN_OLDER,
             ));
         }
         let (credentials, sealed) = (Arc::clone(credentials), ciphertext.to_string());
@@ -228,14 +235,13 @@ async fn blocking<T: Send + 'static>(
 ) -> Result<T> {
     tokio::task::spawn_blocking(work)
         .await
-        .map_err(|_| CoreError::new("The credential store is unavailable."))?
+        .map_err(|_| CoreError::new(kchess_contracts::said::THE_CREDENTIAL_STORE_IS_UNAVAILABLE))?
 }
 
 fn text(value: Value) -> Result<String> {
-    value
-        .as_str()
-        .map(str::to_string)
-        .ok_or_else(|| CoreError::new("The host answered with something other than text."))
+    value.as_str().map(str::to_string).ok_or_else(|| {
+        CoreError::new(kchess_contracts::said::THE_HOST_ANSWERED_WITH_SOMETHING_OTHER_THAN)
+    })
 }
 
 #[cfg(test)]

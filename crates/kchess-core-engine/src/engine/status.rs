@@ -139,9 +139,12 @@ pub async fn engine_identity(status: &EngineStatus) -> Result<String> {
     if status.bundled {
         return Ok(BUNDLED_ENGINE_IDENTITY.to_string());
     }
-    let metadata = tokio::fs::metadata(&status.path)
-        .await
-        .map_err(|cause| CoreError::caused_by("Could not read the engine executable.", cause))?;
+    let metadata = tokio::fs::metadata(&status.path).await.map_err(|cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_READ_THE_ENGINE_EXECUTABLE,
+            cause,
+        )
+    })?;
     let modified_ms = metadata
         .modified()
         .ok()

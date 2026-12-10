@@ -128,7 +128,7 @@ impl Core {
             studies
                 .iter()
                 .position(|study| study.id == id)
-                .ok_or_else(|| CoreError::new("No such study"))
+                .ok_or_else(|| CoreError::new(kchess_contracts::said::Said::data("No such study")))
         };
         match command {
             StudyCommand::Rename { id, name } => {
@@ -231,7 +231,12 @@ impl Core {
                 });
                 result.id = Some(id);
             }
-            other => return Err(CoreError::new(format!("{} is not scripted", other.op()))),
+            other => {
+                return Err(CoreError::new(kchess_contracts::said::Said::data(format!(
+                    "{} is not scripted",
+                    other.op()
+                ))));
+            }
         }
         result.studies = studies.clone();
         *lock(&self.studies) = studies;

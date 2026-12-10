@@ -337,7 +337,9 @@ impl Lichess {
     pub async fn leaderboard(&self, perf: PerfType) -> CoreResult<Vec<LeaderboardEntry>> {
         let perf = perf.as_str();
         if perf == "correspondence" {
-            return Err(CoreError::new("Lichess has no correspondence leaderboard."));
+            return Err(CoreError::new(
+                kchess_contracts::said::LICHESS_HAS_NO_CORRESPONDENCE_LEADERBOARD,
+            ));
         }
         let text = self
             .client()
@@ -348,8 +350,9 @@ impl Lichess {
             .accept("application/vnd.lichess.v3+json")
             .read_text(None)
             .await?;
-        let body: Loose<LeaderboardRaw> = serde_json::from_str(&text)
-            .map_err(|_| CoreError::new("Lichess returned an invalid leaderboard."))?;
+        let body: Loose<LeaderboardRaw> = serde_json::from_str(&text).map_err(|_| {
+            CoreError::new(kchess_contracts::said::LICHESS_RETURNED_AN_INVALID_LEADERBOARD)
+        })?;
         Ok(read_leaderboard(&body.0.unwrap_or_default(), perf))
     }
 
@@ -470,7 +473,9 @@ impl Lichess {
             .read_json()
             .await
             .map_err(|failure| match failure.kind {
-                Some(ErrorKind::Refused) => CoreError::new("Lichess could not read that game."),
+                Some(ErrorKind::Refused) => {
+                    CoreError::new(kchess_contracts::said::LICHESS_COULD_NOT_READ_THAT_GAME)
+                }
                 _ => failure,
             })?;
         match answer.0 {
@@ -478,7 +483,7 @@ impl Lichess {
                 Ok(ImportedGame { id, url })
             }
             _ => Err(CoreError::new(
-                "Lichess returned an invalid import response.",
+                kchess_contracts::said::LICHESS_RETURNED_AN_INVALID_IMPORT_RESPONSE,
             )),
         }
     }
@@ -561,7 +566,9 @@ impl Lichess {
                     // with its event, so one more than the most kept means the last kept is whole.
                     full = text.matches("[Event ").count() > IMPORTS_MAX;
                     if full {
-                        return Err(CoreError::new("enough imported games"));
+                        return Err(CoreError::new(
+                            kchess_contracts::said::ENOUGH_IMPORTED_GAMES,
+                        ));
                     }
                     Ok(())
                 })

@@ -34,19 +34,19 @@ pub(crate) fn failure(cause: rusqlite::Error) -> CoreError {
     use rusqlite::ErrorCode;
     let message = match cause.sqlite_error_code() {
         Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => {
-            "KChess's data is in use. Try again in a moment."
+            kchess_contracts::said::KCHESSS_DATA_IS_IN_USE_TRY_AGAIN
         }
-        Some(ErrorCode::DiskFull) => "The disk is full, so KChess could not save.",
+        Some(ErrorCode::DiskFull) => kchess_contracts::said::THE_DISK_IS_FULL_SO_KCHESS_COULD,
         Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase) => {
-            "KChess's data file is damaged."
+            kchess_contracts::said::KCHESSS_DATA_FILE_IS_DAMAGED
         }
         Some(
             ErrorCode::ReadOnly
             | ErrorCode::CannotOpen
             | ErrorCode::PermissionDenied
             | ErrorCode::SystemIoFailure,
-        ) => "KChess could not read or write its data file.",
-        _ => "KChess could not read or save its data.",
+        ) => kchess_contracts::said::KCHESS_COULD_NOT_READ_OR_WRITE_ITS,
+        _ => kchess_contracts::said::KCHESS_COULD_NOT_READ_OR_SAVE_ITS,
     };
     CoreError::caused_by(message, cause)
 }
@@ -87,10 +87,14 @@ pub fn schema_version(db: &Connection) -> Result<usize> {
 /// Applies the `migrations` the file has not had, each with its new `user_version` in one
 /// transaction. A file a newer release migrated, past the list, is refused with `newer` rather
 /// than changed.
-pub fn migrate(db: &Connection, migrations: &[&str], newer: &str) -> Result<()> {
+pub fn migrate(
+    db: &Connection,
+    migrations: &[&str],
+    newer: &kchess_contracts::said::Said,
+) -> Result<()> {
     let start = schema_version(db)?;
     if start > migrations.len() {
-        return Err(CoreError::new(newer));
+        return Err(CoreError::new(newer.clone()));
     }
     for (index, sql) in migrations.iter().enumerate().skip(start) {
         transaction(db, || {
@@ -122,7 +126,7 @@ pub fn stop_when(db: &mut Connection, stopped: Arc<AtomicBool>) -> Result<()> {
 }
 
 /// What a call cancelled by its caller fails with (`Lane::run_stoppable`).
-const STOPPED: &str = "The read stopped.";
+const STOPPED: kchess_contracts::said::Said = kchess_contracts::said::THE_READ_STOPPED;
 
 /// The stop flag of the call on a lane that its caller may give up on, if one runs.
 type Watched = Arc<Mutex<Option<Arc<AtomicBool>>>>;
@@ -133,9 +137,9 @@ type Opener = Box<dyn Fn(&dyn Host) -> Result<Connection> + Send + Sync>;
 /// The messages a lane's callers see.
 pub struct LaneMessages {
     /// After `close`: the file is released and no more work is admitted.
-    pub closed: &'static str,
+    pub closed: kchess_contracts::said::Said,
     /// The worker running a call failed (it panicked).
-    pub stopped: &'static str,
+    pub stopped: kchess_contracts::said::Said,
 }
 
 /// The most a file's write-ahead log keeps on disk once a checkpoint has emptied it.
@@ -205,7 +209,7 @@ impl Lane {
     pub(crate) fn run_here<T>(&self, work: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
         let mut db = usable_connection(&self.connection, self.host.as_ref(), self.scope);
         if self.closed.load(Ordering::SeqCst) {
-            return Err(CoreError::new(self.messages.closed));
+            return Err(CoreError::new(self.messages.closed.clone()));
         }
         if db.is_none() {
             let mut connection = (self.open)(self.host.as_ref())?;
@@ -226,13 +230,13 @@ impl Lane {
                 .sql()?;
             // A close that began while the file opened keeps it released.
             if self.closed.load(Ordering::SeqCst) {
-                return Err(CoreError::new(self.messages.closed));
+                return Err(CoreError::new(self.messages.closed.clone()));
             }
             *db = Some(connection);
         }
         match db.as_ref() {
             Some(connection) => work(connection),
-            None => Err(CoreError::new(self.messages.stopped)),
+            None => Err(CoreError::new(self.messages.stopped.clone())),
         }
     }
 
@@ -304,7 +308,7 @@ impl Lane {
                 let (_permit, _tracked) = (permit, tracked);
                 let _ = answer.send(worker.run_here(work));
             });
-            let stopped = || CoreError::new(lane.messages.stopped);
+            let stopped = || CoreError::new(lane.messages.stopped.clone());
             tokio::task::spawn_blocking(job)
                 .await
                 .map_err(|_| stopped())?;
@@ -331,7 +335,7 @@ impl Lane {
         Arc::clone(&self.execution)
             .acquire_owned()
             .await
-            .map_err(|_| CoreError::new(self.messages.closed))
+            .map_err(|_| CoreError::new(self.messages.closed.clone()))
     }
 
     /// Refuses new work, waits for the admitted work to end, then releases the file.
@@ -481,8 +485,8 @@ mod tests {
     use std::sync::atomic::AtomicUsize;
 
     const MESSAGES: LaneMessages = LaneMessages {
-        closed: "closed",
-        stopped: "stopped",
+        closed: kchess_contracts::said::Said::of("closed"),
+        stopped: kchess_contracts::said::Said::of("stopped"),
     };
 
     fn memory_lane(opens: Arc<AtomicUsize>) -> Arc<Lane> {
@@ -500,7 +504,9 @@ mod tests {
         let failed = transaction(&db, || -> Result<()> {
             // Ends the transaction, so the helper's own ROLLBACK fails.
             db.execute_batch("COMMIT").sql()?;
-            Err(CoreError::new("disk failure"))
+            Err(CoreError::new(kchess_contracts::said::Said::data(
+                "disk failure",
+            )))
         })
         .expect_err("the work failed");
         assert_eq!(failed.message, "disk failure");
@@ -511,8 +517,12 @@ mod tests {
                 .is_some_and(|detail| detail.starts_with("rollback failed:")),
             "{failed:#}"
         );
-        let failed = transaction(&db, || -> Result<()> { Err(CoreError::new("refused")) })
-            .expect_err("the work failed");
+        let failed = transaction(&db, || -> Result<()> {
+            Err(CoreError::new(kchess_contracts::said::Said::data(
+                "refused",
+            )))
+        })
+        .expect_err("the work failed");
         assert_eq!(failed.message, "refused");
         assert!(db.is_autocommit());
     }
@@ -524,7 +534,7 @@ mod tests {
         transaction(&db, || db.execute("INSERT INTO t VALUES (1)", []).sql()).expect("committed");
         let _ = transaction(&db, || -> Result<()> {
             db.execute("INSERT INTO t VALUES (2)", []).sql()?;
-            Err(CoreError::new("undo"))
+            Err(CoreError::new(kchess_contracts::said::Said::data("undo")))
         });
         let count: i64 = db
             .query_row("SELECT COUNT(*) FROM t", [], |row| row.get(0))

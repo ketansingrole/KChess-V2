@@ -63,7 +63,9 @@ pub(crate) fn merge(file: &Path, into: &str, names: &[String]) -> Result<u64> {
         .sql()
     };
     let Some(into_id) = id_of(into)? else {
-        return Err(CoreError::new("That name is not in this database."));
+        return Err(CoreError::new(
+            kchess_contracts::said::THAT_NAME_IS_NOT_IN_THIS_DATABASE,
+        ));
     };
     let mut changed = 0u64;
     transaction(&db, || {

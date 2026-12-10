@@ -13,7 +13,8 @@ fn uuid_of(bytes: [u8; 16]) -> String {
 /// A new random version 4 UUID.
 pub fn random_uuid() -> Result<String> {
     let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes)
-        .map_err(|cause| CoreError::caused_by("Could not create an id.", cause))?;
+    getrandom::fill(&mut bytes).map_err(|cause| {
+        CoreError::caused_by(kchess_contracts::said::COULD_NOT_CREATE_AN_ID, cause)
+    })?;
     Ok(uuid_of(bytes))
 }

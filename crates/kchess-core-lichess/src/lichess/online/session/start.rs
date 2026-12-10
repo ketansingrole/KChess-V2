@@ -46,7 +46,7 @@ impl OnlineSession {
             let correspondence = st.live.as_ref().is_some_and(|game| game.correspondence);
             if !correspondence && (st.live.is_some() || !st.protected_game.is_empty()) {
                 return Err(CoreError::new(
-                    "Reconnect to your current game before finding another.",
+                    kchess_contracts::said::RECONNECT_TO_YOUR_CURRENT_GAME_BEFORE_FINDING,
                 ));
             }
         }
@@ -63,17 +63,21 @@ impl OnlineSession {
         // refuse its position.
         let rated = options.rated && options.ai_level.is_none();
         let rejection = if has_fen && (!direct || rated) {
-            Some(
-                "A game from a set-up position must be a casual challenge to a player.".to_string(),
-            )
+            Some(kchess_contracts::said::A_GAME_FROM_A_SET_UP_POSITION)
         } else if !correspondence && direct && !can_direct_challenge(minutes, increment) {
-            Some(format!(
-                "Lichess blocks {perf} ({label}) even for direct challenges. The Board API allows Blitz and slower — pick at least 3 minutes of estimated play (time + 40 × increment)."
-            ))
+            Some(
+                kchess_contracts::said::lichess_blocks_even_for_direct_challenges_the(
+                    perf.to_string(),
+                    label.to_string(),
+                ),
+            )
         } else if !correspondence && !direct && !can_board_seek(minutes, increment) {
-            Some(format!(
-                "Lichess blocks {perf} ({label}) for public seeks. The Board API allows Rapid and slower for matchmaking — add a username to challenge directly (Blitz allowed) or pick a longer control."
-            ))
+            Some(
+                kchess_contracts::said::lichess_blocks_for_public_seeks_the_board(
+                    perf.to_string(),
+                    label.to_string(),
+                ),
+            )
         } else {
             None
         };
@@ -153,7 +157,7 @@ impl OnlineSession {
         }
         if connected.is_empty() {
             return Err(CoreError::new(
-                "Connect your Lichess account in Settings › Accounts first.",
+                kchess_contracts::said::CONNECT_YOUR_LICHESS_ACCOUNT_IN_SETTINGS_ACCOUNTS,
             )
             .with_kind(ErrorKind::Login));
         }
@@ -164,9 +168,11 @@ impl OnlineSession {
                 .find(|name| name.eq_ignore_ascii_case(wanted))
                 .cloned()
                 .ok_or_else(|| {
-                    CoreError::new(format!(
-                        "@{wanted} is not connected. Connect it in Settings › Accounts."
-                    ))
+                    CoreError::new(
+                        kchess_contracts::said::is_not_connected_connect_it_in_settings(
+                            wanted.to_string(),
+                        ),
+                    )
                     .with_kind(ErrorKind::Login)
                 })?,
             None => connected[0].clone(),
@@ -285,7 +291,7 @@ impl OnlineSession {
         };
         let reply = creation
             .await
-            .map_err(|_| CoreError::new("The challenge could not be sent."))?;
+            .map_err(|_| CoreError::new(kchess_contracts::said::THE_CHALLENGE_COULD_NOT_BE_SENT))?;
         // Claimed: from here this start withdraws it, or the session keeps it pending.
         let unclaimed = crate::tasks::lock(created).take();
         let challenge = match reply {
@@ -295,10 +301,13 @@ impl OnlineSession {
             }
             Err(cause) => {
                 if cause.kind == Some(ErrorKind::Refused) {
-                    return Err(CoreError::new(format!(
-                        "Lichess rejected this {perf} ({label}) challenge: {}. The Board API allows Blitz and slower for direct challenges.",
-                        cause.message
-                    )));
+                    return Err(CoreError::new(
+                        kchess_contracts::said::lichess_rejected_this_challenge_the_board_api(
+                            perf.to_string(),
+                            label.to_string(),
+                            cause.message.to_string(),
+                        ),
+                    ));
                 }
                 return Err(cause);
             }
@@ -494,7 +503,7 @@ impl OnlineSession {
             let st = self.st();
             if st.realtime_live() {
                 return Err(CoreError::new(
-                    "Finish the game on the board before accepting another.",
+                    kchess_contracts::said::FINISH_THE_GAME_ON_THE_BOARD_BEFORE_2,
                 ));
             }
         }

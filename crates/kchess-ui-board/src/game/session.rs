@@ -319,7 +319,9 @@ mod tests {
             (SessionKind::Local, Ok(None)),
             (
                 SessionKind::ArchiveBoard,
-                Err(CoreError::new("the profile is locked")),
+                Err(CoreError::new(kchess_contracts::said::Said::data(
+                    "the profile is locked",
+                ))),
             ),
         ]);
         assert_eq!(

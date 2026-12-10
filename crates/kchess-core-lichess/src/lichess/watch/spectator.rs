@@ -252,8 +252,8 @@ struct GameRecord {
 const STANDARD_START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 /// What a viewer is told when a feed's task panicked (the panic hook logged it).
-const FEED_PANICKED: &str =
-    "The feed stopped after an internal error. Choose Try again to reconnect.";
+const FEED_PANICKED: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_FEED_STOPPED_AFTER_AN_INTERNAL_ERROR;
 
 /* ── Spectator ── */
 
@@ -642,7 +642,10 @@ impl Inner {
         line: &str,
     ) -> CoreResult<()> {
         let message: Value = serde_json::from_str(line).map_err(|cause| {
-            CoreError::caused_by("Lichess sent an unreadable TV record.", cause)
+            CoreError::caused_by(
+                kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_TV_RECORD,
+                cause,
+            )
         })?;
         match read::<TvRecord>(&message).unwrap_or(TvRecord::Other) {
             TvRecord::Featured(data) => {
@@ -981,9 +984,12 @@ impl Inner {
         let line = text
             .lines()
             .find(|line| !line.trim().is_empty())
-            .ok_or_else(|| CoreError::new("Lichess has no such game."))?;
+            .ok_or_else(|| CoreError::new(kchess_contracts::said::LICHESS_HAS_NO_SUCH_GAME))?;
         let raw: Value = serde_json::from_str(line).map_err(|cause| {
-            CoreError::caused_by("Lichess sent an unreadable game record.", cause)
+            CoreError::caused_by(
+                kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_GAME_RECORD,
+                cause,
+            )
         })?;
         Ok(parse_tv_game(&raw))
     }
@@ -1095,7 +1101,10 @@ impl Inner {
                     }
                     // A malformed record ends the game as it arrives.
                     let data: Value = serde_json::from_str(line).map_err(|cause| {
-                        CoreError::caused_by("Lichess sent an unreadable game record.", cause)
+                        CoreError::caused_by(
+                            kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_GAME_RECORD,
+                            cause,
+                        )
                     })?;
                     let record: GameRecord = read(&data).unwrap_or_default();
                     let fen = display_fen(record.fen.0.as_deref().unwrap_or(""));

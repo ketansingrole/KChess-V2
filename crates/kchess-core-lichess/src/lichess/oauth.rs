@@ -38,8 +38,9 @@ pub struct Pkce {
 
 fn random_bytes<const N: usize>() -> CoreResult<[u8; N]> {
     let mut bytes = [0u8; N];
-    getrandom::fill(&mut bytes)
-        .map_err(|cause| CoreError::caused_by("Random bytes are unavailable.", cause))?;
+    getrandom::fill(&mut bytes).map_err(|cause| {
+        CoreError::caused_by(kchess_contracts::said::RANDOM_BYTES_ARE_UNAVAILABLE, cause)
+    })?;
     Ok(bytes)
 }
 
@@ -66,8 +67,9 @@ pub(crate) fn authorize_url(
     state: &str,
     scopes: &[&str],
 ) -> CoreResult<String> {
-    let mut url = reqwest::Url::parse(&format!("{base}/oauth"))
-        .map_err(|cause| CoreError::caused_by("Invalid Lichess URL.", cause))?;
+    let mut url = reqwest::Url::parse(&format!("{base}/oauth")).map_err(|cause| {
+        CoreError::caused_by(kchess_contracts::said::INVALID_LICHESS_URL, cause)
+    })?;
     url.query_pairs_mut()
         .append_pair("response_type", "code")
         .append_pair("client_id", OAUTH_CLIENT_ID)
@@ -165,7 +167,7 @@ pub struct Redirect<'a> {
     pub path: &'a str,
     pub state: &'a str,
     pub page: &'a (dyn Fn(bool) -> String + Sync),
-    pub timed_out: &'a str,
+    pub timed_out: kchess_contracts::said::Said,
     pub timeout: Duration,
 }
 
@@ -192,11 +194,11 @@ pub async fn wait_for_redirect(
     let mut heads = tokio::task::JoinSet::new();
     loop {
         let (mut socket, head) = tokio::select! {
-            _ = cancel.cancelled() => return Err(CoreError::aborted("Core closed.")),
-            _ = &mut deadline => return Err(CoreError::new(timed_out)),
+            _ = cancel.cancelled() => return Err(CoreError::aborted(kchess_contracts::said::CORE_CLOSED)),
+            _ = &mut deadline => return Err(CoreError::new(timed_out.clone())),
             accepted = listener.accept(), if heads.len() < PENDING_HEADS => {
                 let (mut socket, _) = accepted.map_err(|cause| {
-                    CoreError::caused_by("Could not start the Lichess sign-in.", cause)
+                    CoreError::caused_by(kchess_contracts::said::COULD_NOT_START_THE_LICHESS_SIGN_IN, cause)
                 })?;
                 heads.spawn(async move {
                     let head = tokio::time::timeout(HEAD_TIMEOUT, read_head(&mut socket)).await;
@@ -266,13 +268,13 @@ pub(crate) async fn wait_for_callback(
         path: "/callback",
         state,
         page: &page,
-        timed_out: "Lichess login timed out.",
+        timed_out: kchess_contracts::said::LICHESS_LOGIN_TIMED_OUT,
         timeout,
     };
     let callback = wait_for_redirect(listener, redirect, cancel, on_return).await?;
     callback
         .code
-        .ok_or_else(|| CoreError::new("Lichess login was not completed."))
+        .ok_or_else(|| CoreError::new(kchess_contracts::said::LICHESS_LOGIN_WAS_NOT_COMPLETED))
 }
 
 #[derive(Deserialize)]
@@ -311,12 +313,20 @@ impl Lichess {
         let epoch = self.login_epoch();
         let pkce = new_pkce()?;
         let state = new_state()?;
-        let listener = TcpListener::bind("127.0.0.1:0")
-            .await
-            .map_err(|cause| CoreError::caused_by("Could not start the Lichess sign-in.", cause))?;
+        let listener = TcpListener::bind("127.0.0.1:0").await.map_err(|cause| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_START_THE_LICHESS_SIGN_IN,
+                cause,
+            )
+        })?;
         let port = listener
             .local_addr()
-            .map_err(|cause| CoreError::caused_by("Could not start the Lichess sign-in.", cause))?
+            .map_err(|cause| {
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_START_THE_LICHESS_SIGN_IN,
+                    cause,
+                )
+            })?
             .port();
         let redirect = format!("http://127.0.0.1:{port}/callback");
         let scopes = self.scopes_to_ask().await;
@@ -388,10 +398,14 @@ impl Lichess {
     /// account, unless a logout ran since the login began.
     async fn save_login(&self, username: &str, token: &str, epoch: u64) -> CoreResult<()> {
         if epoch != self.login_epoch() {
-            return Err(CoreError::new("Login was cancelled by logout."));
+            return Err(CoreError::new(
+                kchess_contracts::said::LOGIN_WAS_CANCELLED_BY_LOGOUT,
+            ));
         }
         if !self.capabilities().secrets_available().await? {
-            return Err(CoreError::new("OS credential encryption is unavailable."));
+            return Err(CoreError::new(
+                kchess_contracts::said::OS_CREDENTIAL_ENCRYPTION_IS_UNAVAILABLE,
+            ));
         }
         let ciphertext = self.capabilities().encrypt(token).await?;
         let current = || epoch == self.login_epoch();

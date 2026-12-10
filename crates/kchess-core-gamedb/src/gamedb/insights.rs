@@ -73,7 +73,7 @@ pub(crate) fn insights(
     let mut mistakes = Mistakes::default();
     for (game, row) in kept.iter().zip(&rows) {
         if stop.load(Ordering::Relaxed) {
-            return Err(CoreError::new("Insights stopped."));
+            return Err(CoreError::new(kchess_contracts::said::INSIGHTS_STOPPED));
         }
         let replay = !replays.full();
         let notes = game.notes && !(clocks.full() && mistakes.full());
@@ -178,7 +178,7 @@ fn read(
     let mut last_day = i64::MAX;
     while let Some(row) = rows.next().sql()? {
         if stop.load(Ordering::Relaxed) {
-            return Err(CoreError::new("Insights stopped."));
+            return Err(CoreError::new(kchess_contracts::said::INSIGHTS_STOPPED));
         }
         let date_key: i64 = row.get(18).sql()?;
         // The games come by day, newest first: once enough are in, a game of an earlier day is

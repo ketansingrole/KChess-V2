@@ -94,7 +94,7 @@ impl Lichess {
         };
         self.syncs
             .run(&row.username.to_lowercase(), run, || {
-                Err(CoreError::new("Sync was cancelled."))
+                Err(CoreError::new(kchess_contracts::said::SYNC_WAS_CANCELLED))
             })
             .await
     }
@@ -300,7 +300,7 @@ impl Lichess {
 }
 
 fn sync_cancelled() -> CoreError {
-    CoreError::new("Sync was cancelled.")
+    CoreError::new(kchess_contracts::said::SYNC_WAS_CANCELLED)
 }
 
 /// Games that ended this long ago have had their chance to be analysed on Lichess.

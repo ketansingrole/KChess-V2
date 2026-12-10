@@ -452,7 +452,7 @@ impl OnlineSession {
         // or the stream would reconnect about once a second forever.
         let malformed = line_error.is_some();
         let outcome = match line_error.take() {
-            Some(message) => Err(CoreError::new(message)),
+            Some(message) => Err(CoreError::new(kchess_contracts::said::Said::data(message))),
             None => outcome,
         };
         StreamRead {

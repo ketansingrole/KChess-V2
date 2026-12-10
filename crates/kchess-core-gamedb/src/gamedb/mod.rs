@@ -273,7 +273,9 @@ impl Inner {
     /// The read lane of database `id`, made on first use.
     fn reader(&self, id: &str) -> Result<Arc<Lane>> {
         if !kchess_contracts::check::is_database_id(id) || !self.file(id).is_file() {
-            return Err(CoreError::new("That database is not on this computer."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_DATABASE_IS_NOT_ON_THIS_COMPUTER,
+            ));
         }
         let mut readers = lock(&self.readers);
         if let Some(lane) = readers.get(id) {
@@ -283,8 +285,8 @@ impl Inner {
         let lane = Arc::new(Lane::new(
             "gamedb",
             LaneMessages {
-                closed: "Game database closed.",
-                stopped: "Game database stopped. Retry the operation.",
+                closed: kchess_contracts::said::GAME_DATABASE_CLOSED,
+                stopped: kchess_contracts::said::GAME_DATABASE_STOPPED_RETRY_THE_OPERATION,
             },
             Arc::clone(&self.host),
             move |host| {
@@ -409,7 +411,7 @@ impl Inner {
             result
         })
         .await
-        .map_err(|_| CoreError::new("The import stopped. Try again."))?
+        .map_err(|_| CoreError::new(kchess_contracts::said::THE_IMPORT_STOPPED_TRY_AGAIN))?
     }
 }
 
@@ -435,7 +437,7 @@ fn open_stoppable(file: &Path, stopped: &Arc<AtomicBool>) -> Result<rusqlite::Co
 
 /// What a download asked to stop answers, whatever stopped it.
 fn cancelled() -> CoreError {
-    CoreError::new("Download cancelled.")
+    CoreError::new(kchess_contracts::said::DOWNLOAD_CANCELLED)
 }
 
 /// The last report of a run that ended in `error`: cancelled when it was asked to stop.
@@ -532,13 +534,14 @@ pub(crate) fn write_database(data_dir: &Path, name: &str, pgn: &str) -> Result<S
             false
         }
     }
-    let source =
-        tempfile::tempdir().map_err(|e| CoreError::caused_by("No temporary folder.", e))?;
+    let source = tempfile::tempdir()
+        .map_err(|e| CoreError::caused_by(kchess_contracts::said::NO_TEMPORARY_FOLDER, e))?;
     let path = source.path().join("games.pgn");
     std::fs::write(&path, pgn)
-        .map_err(|e| CoreError::caused_by("Could not write the games.", e))?;
+        .map_err(|e| CoreError::caused_by(kchess_contracts::said::COULD_NOT_WRITE_THE_GAMES, e))?;
     let dir = data_dir.join("databases");
-    std::fs::create_dir_all(&dir).map_err(|e| CoreError::caused_by("No databases folder.", e))?;
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| CoreError::caused_by(kchess_contracts::said::NO_DATABASES_FOLDER, e))?;
     let id = new_id(name);
     let file = dir.join(format!("{id}.{}", schema::EXTENSION));
     let target = import::Target::New {

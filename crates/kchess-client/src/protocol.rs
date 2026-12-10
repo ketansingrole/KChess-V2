@@ -3,6 +3,7 @@
 //! service answers `welcome` or `refuse`. After that, calls, results, cancellations, events and
 //! focus reports flow until either side closes.
 
+use kchess_contracts::said::Said;
 use kchess_contracts::{CoreError, ErrorKind};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -97,6 +98,8 @@ pub enum Answer {
     Failed {
         error: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        said: Option<Said>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         kind: Option<ErrorKind>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         aborted: bool,
@@ -113,17 +116,20 @@ impl Answer {
             Answer::Value { value } => Ok(value),
             Answer::Failed {
                 error,
+                said,
                 kind,
                 aborted,
                 detail,
             } => {
+                let said = said.unwrap_or_else(|| Said::data(error.clone()));
                 // What crosses is the error's words; the error behind it stayed in the core's
                 // process (`CoreError::source`).
                 let mut failure = if aborted {
-                    CoreError::aborted(error)
+                    CoreError::aborted(said)
                 } else {
-                    CoreError::new(error)
+                    CoreError::new(said)
                 };
+                failure.message = error;
                 failure.kind = kind;
                 failure.detail = detail;
                 Err(failure)
@@ -145,6 +151,7 @@ impl From<CoreError> for Answer {
     fn from(cause: CoreError) -> Answer {
         Answer::Failed {
             error: cause.message,
+            said: Some(cause.said),
             kind: cause.kind,
             aborted: cause.aborted,
             detail: cause.detail,
@@ -354,9 +361,11 @@ mod tests {
     fn a_failure_carries_its_kind() {
         let refused = Frame::Result {
             id: 2,
-            answer: CoreError::new("This game cannot be played with the Board API.")
-                .with_kind(ErrorKind::Refused)
-                .into(),
+            answer: CoreError::new(kchess_contracts::said::Said::data(
+                "This game cannot be played with the Board API.",
+            ))
+            .with_kind(ErrorKind::Refused)
+            .into(),
         };
         let text = serde_json::to_string(&refused).expect("json");
         assert!(text.contains(r#""kind":"refused""#), "{text}");
@@ -373,7 +382,10 @@ mod tests {
         let Frame::Result { answer, .. } = plain else {
             panic!("a result");
         };
-        assert_eq!(answer.into_result(), Err(CoreError::new("No.")));
+        assert_eq!(
+            answer.into_result(),
+            Err(CoreError::new(kchess_contracts::said::Said::data("No.")))
+        );
     }
 
     /// The cause behind a failure crosses the service for the client's log, apart from the
@@ -383,7 +395,7 @@ mod tests {
         let failed = Frame::Result {
             id: 5,
             answer: CoreError::wrap(
-                "Could not save the games.",
+                kchess_contracts::said::Said::data("Could not save the games."),
                 "No space left on device (os error 28)",
             )
             .with_kind(ErrorKind::Unavailable)
@@ -396,6 +408,7 @@ mod tests {
                 "type": "result",
                 "id": 5,
                 "error": "Could not save the games.",
+                "said": { "id": "said-data", "args": { "text": "Could not save the games." } },
                 "kind": "unavailable",
                 "detail": "No space left on device (os error 28)",
             })
@@ -409,7 +422,7 @@ mod tests {
         assert_eq!(
             cause,
             CoreError::wrap(
-                "Could not save the games.",
+                kchess_contracts::said::Said::data("Could not save the games."),
                 "No space left on device (os error 28)"
             )
             .with_kind(ErrorKind::Unavailable)
@@ -418,10 +431,18 @@ mod tests {
         // A failure without a cause sends none.
         let plain = serde_json::to_value(Frame::Result {
             id: 6,
-            answer: CoreError::new("No.").into(),
+            answer: CoreError::new(kchess_contracts::said::Said::data("No.")).into(),
         })
         .expect("json");
-        assert_eq!(plain, json!({ "type": "result", "id": 6, "error": "No." }));
+        assert_eq!(
+            plain,
+            json!({
+                "type": "result",
+                "id": 6,
+                "error": "No.",
+                "said": { "id": "said-data", "args": { "text": "No." } },
+            })
+        );
     }
 
     /// A cancellation crosses the service as one, so a page can tell it from a failure (an
@@ -430,7 +451,7 @@ mod tests {
     fn a_cancellation_crosses_as_one() {
         let cancelled = Frame::Result {
             id: 4,
-            answer: CoreError::aborted("This operation was aborted").into(),
+            answer: CoreError::aborted(kchess_contracts::said::THIS_OPERATION_WAS_ABORTED).into(),
         };
         let text = serde_json::to_value(&cancelled).expect("json");
         assert_eq!(text["aborted"], json!(true));

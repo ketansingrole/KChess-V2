@@ -213,7 +213,7 @@ pub async fn fetch_lichess_reviews(
         .await?;
     // Nothing is written until the download is over: a logout meanwhile keeps it all off disk.
     if epoch != lichess.account_epoch(account) {
-        return Err(CoreError::new("Sync was cancelled."));
+        return Err(CoreError::new(kchess_contracts::said::SYNC_WAS_CANCELLED));
     }
     let current = || lichess.account_epoch(account) == epoch;
     let found = lichess.store().save_reviews(&parsed, &current).await?;

@@ -140,7 +140,8 @@ pub struct Core {
 }
 
 fn json<T: serde::Serialize>(value: T) -> Result<Value> {
-    serde_json::to_value(value).map_err(|e| CoreError::caused_by("Could not send the answer.", e))
+    serde_json::to_value(value)
+        .map_err(|e| CoreError::caused_by(kchess_contracts::said::COULD_NOT_SEND_THE_ANSWER, e))
 }
 
 /// Where a managed engine change works: a test's directory and release endpoint, or the core's.
@@ -158,7 +159,11 @@ async fn caught_as<T>(
 ) -> Result<T> {
     crate::tasks::caught(crate::connection::scope(connection, call))
         .await
-        .unwrap_or_else(|_| Err(CoreError::new(format!("KChess could not finish {method}."))))
+        .unwrap_or_else(|_| {
+            Err(CoreError::new(
+                kchess_contracts::said::kchess_could_not_finish(method.to_string()),
+            ))
+        })
 }
 
 fn engine_locations(config: &Config) -> EngineLocations {
@@ -505,9 +510,9 @@ impl Core {
             let id = args
                 .first()
                 .and_then(Value::as_u64)
-                .ok_or_else(|| CoreError::new("Invalid id."))?;
+                .ok_or_else(|| CoreError::new(kchess_contracts::said::INVALID_ID))?;
             let reply = serde_json::from_value(args.get(1).cloned().unwrap_or_default())
-                .map_err(|_| CoreError::new("Invalid host reply."))?;
+                .map_err(|_| CoreError::new(kchess_contracts::said::INVALID_HOST_REPLY))?;
             return self.host_reply(id, reply).map(|()| Value::Null);
         }
         // Boxed: the method table is one large future, too big to lay out on a worker's stack.

@@ -73,7 +73,11 @@ impl Script {
     /// `C`'s calls fail with `message`, every time.
     pub fn fail<C: CoreCall>(&self, message: &str) -> &Script {
         let message = message.to_string();
-        self.on::<C>(move |_| Err(CoreError::new(message.clone())))
+        self.on::<C>(move |_| {
+            Err(CoreError::new(kchess_contracts::said::Said::data(
+                message.clone(),
+            )))
+        })
     }
 
     /// The arguments of every call to `C` so far, in order, as the core's checks read them.
@@ -149,7 +153,9 @@ impl Script {
                 Some(handler) => handler(call),
                 None => {
                     inner.unscripted.push(C::METHOD);
-                    Err(CoreError::new(text::services::is_not_scripted(C::METHOD)))
+                    Err(CoreError::new(kchess_contracts::said::Said::data(
+                        text::services::is_not_scripted(C::METHOD),
+                    )))
                 }
             };
             let held = inner.holding.get_mut(C::METHOD).map(|held| {

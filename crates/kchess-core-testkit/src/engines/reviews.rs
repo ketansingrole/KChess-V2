@@ -217,7 +217,9 @@ impl ReviewHost for ScriptedHost {
                 .expect("fetched")
                 .push((account, ids.clone()));
             if self.fail_lookups.load(Ordering::SeqCst) {
-                return Err(kchess_contracts::error::CoreError::new("offline"));
+                return Err(kchess_contracts::error::CoreError::new(
+                    kchess_contracts::said::Said::data("offline"),
+                ));
             }
             // What the real host does: the games are marked checked, nothing came back.
             self.store.mark_checked(ids).await?;

@@ -997,7 +997,7 @@ impl OnlineState {
 fn typed<T: Validate>(sent: &impl serde::Serialize) -> Result<T, CoreError> {
     let sent = serde_json::to_value(sent)
         .map_err(|cause| CoreError::wrap(text::online::COULD_NOT_CHECK_THE_GAME, cause))?;
-    T::validate(sent).map_err(CoreError::new)
+    T::validate(sent).map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))
 }
 
 #[derive(serde::Serialize)]

@@ -20,7 +20,7 @@ use kchess_domain::variant::Variant;
 /// A bulk pairing's games: up to 500, a few kilobytes each.
 const GAMES_LIMIT: TextLimit<'static> = TextLimit {
     utf16_units: 20_000_000,
-    message: "The bulk pairing's games are too large to download.",
+    message: &kchess_contracts::said::THE_BULK_PAIRINGS_GAMES_ARE_TOO_LARGE,
 };
 
 #[derive(Deserialize)]
@@ -94,7 +94,10 @@ fn made_by(bulk: &RawBulk, pairing: &NewBulkPairing, sent_at: i64) -> bool {
 
 /// A player of a pairing named as a connected account is not one.
 fn not_connected(name: &str) -> CoreError {
-    CoreError::new(format!("Connect @{name} in KChess to pair them.")).with_kind(ErrorKind::Refused)
+    CoreError::new(kchess_contracts::said::connect_in_kchess_to_pair_them(
+        name.to_string(),
+    ))
+    .with_kind(ErrorKind::Refused)
 }
 
 impl Lichess {
@@ -211,8 +214,7 @@ impl Lichess {
         sent_at: i64,
         cause: CoreError,
     ) -> CoreResult<BulkPairing> {
-        let unsure = "Lichess may have scheduled these games. Check the list before scheduling \
-                      them again.";
+        let unsure = kchess_contracts::said::LICHESS_MAY_HAVE_SCHEDULED_THESE_GAMES_CHECK;
         settle(cause, unsure, || async {
             let listed = self
                 .client()

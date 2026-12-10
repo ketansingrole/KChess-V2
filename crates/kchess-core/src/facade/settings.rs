@@ -56,9 +56,15 @@ impl SettingsApi for Core {
         let text = serde_json::to_string_pretty(&serde_json::json!({
             BACKUP_KEY: settings,
         }))
-        .map_err(|cause| CoreError::caused_by("Could not write the settings.", cause))?;
-        std::fs::write(&path.0, text)
-            .map_err(|cause| CoreError::caused_by("Could not save the settings there.", cause))
+        .map_err(|cause| {
+            CoreError::caused_by(kchess_contracts::said::COULD_NOT_WRITE_THE_SETTINGS, cause)
+        })?;
+        std::fs::write(&path.0, text).map_err(|cause| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_SAVE_THE_SETTINGS_THERE,
+                cause,
+            )
+        })
     }
 
     async fn settings_import(&self, path: SettingsFilePath) -> Result<Settings> {
@@ -73,20 +79,25 @@ impl SettingsApi for Core {
 const BACKUP_KEY: &str = "kchessSettings";
 
 fn read_backup(path: &std::path::Path) -> Result<Settings> {
-    const UNREADABLE: &str = "That file is not a KChess settings backup.";
+    const UNREADABLE: kchess_contracts::said::Said =
+        kchess_contracts::said::THAT_FILE_IS_NOT_A_KCHESS_SETTINGS;
     let size = std::fs::metadata(path)
-        .map_err(|cause| CoreError::caused_by("Could not read that file.", cause))?
+        .map_err(|cause| {
+            CoreError::caused_by(kchess_contracts::said::COULD_NOT_READ_THAT_FILE, cause)
+        })?
         .len();
     if size > 1024 * 1024 {
         return Err(CoreError::new(UNREADABLE));
     }
-    let text = std::fs::read_to_string(path)
-        .map_err(|cause| CoreError::caused_by("Could not read that file.", cause))?;
+    let text = std::fs::read_to_string(path).map_err(|cause| {
+        CoreError::caused_by(kchess_contracts::said::COULD_NOT_READ_THAT_FILE, cause)
+    })?;
     let mut value: serde_json::Value =
         serde_json::from_str(&text).map_err(|_| CoreError::new(UNREADABLE))?;
     let settings = value
         .get_mut(BACKUP_KEY)
         .map(serde_json::Value::take)
         .ok_or_else(|| CoreError::new(UNREADABLE))?;
-    check::<Settings>(settings).map_err(CoreError::new)
+    check::<Settings>(settings)
+        .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))
 }

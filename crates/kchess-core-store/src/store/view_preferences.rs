@@ -44,7 +44,9 @@ pub fn set(ctx: &StoreContext, preference: &ViewPreference) -> Result<()> {
     if let Some(value) = &value
         && utf16_len(&js_json(value)) > MAX_VALUE
     {
-        return Err(CoreError::new("This view preference is too large to save."));
+        return Err(CoreError::new(
+            kchess_contracts::said::THIS_VIEW_PREFERENCE_IS_TOO_LARGE_TO,
+        ));
     }
     let mut preferences = stored(ctx)?;
     match value {
@@ -58,7 +60,9 @@ pub fn set(ctx: &StoreContext, preference: &ViewPreference) -> Result<()> {
                 return Ok(());
             }
             if !preferences.contains_key(key) && preferences.len() >= MAX_KEYS {
-                return Err(CoreError::new("Too many view preferences are saved."));
+                return Err(CoreError::new(
+                    kchess_contracts::said::TOO_MANY_VIEW_PREFERENCES_ARE_SAVED,
+                ));
             }
             preferences.insert(key.to_string(), value);
         }
@@ -67,7 +71,7 @@ pub fn set(ctx: &StoreContext, preference: &ViewPreference) -> Result<()> {
         ctx.db,
         VIEW_PREFERENCES,
         &Value::Object(preferences),
-        "Too many view preferences are saved.",
+        &kchess_contracts::said::TOO_MANY_VIEW_PREFERENCES_ARE_SAVED,
     )
     .map(|_| ())
 }
@@ -91,7 +95,13 @@ mod tests {
                 "kchess:knight-length": "long",
                 "kchess:from-a-later-release": [1, 2],
             });
-            write_document(ctx.db, VIEW_PREFERENCES, &kept, "too many").unwrap();
+            write_document(
+                ctx.db,
+                VIEW_PREFERENCES,
+                &kept,
+                &kchess_contracts::said::Said::data("too many"),
+            )
+            .unwrap();
             let read = all(ctx).unwrap();
             assert_eq!(read.watch_tab, Some(WatchTab::Friends));
             assert_eq!(read.analysis_lines, Some(4));
