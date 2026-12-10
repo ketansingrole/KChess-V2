@@ -1,6 +1,3 @@
-//! Library document decoders: semantic validation before a document reaches the library or a
-//! board. Each returns the document normalized.
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -20,14 +17,10 @@ pub const MAX_MISTAKES: usize = 500;
 
 use crate::variant::{Setup, Variant};
 
-/// A string no longer than `max` UTF-16 units.
 fn within(text: String, max: usize) -> Option<String> {
     (js::utf16_len(&text) <= max).then_some(text)
 }
 
-/* ── Studies ── */
-
-/// A study's chapter: its id, name and PGN.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 pub struct StudyChapter {
@@ -36,29 +29,20 @@ pub struct StudyChapter {
     pub pgn: String,
 }
 
-/// The Lichess study a local one is a copy of, and the PGN as it was downloaded.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StudyCloud {
     pub account: String,
     pub id: String,
     pub downloaded_pgn: String,
-    /// Chapters were added, removed or moved since the download.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub structure_changed: bool,
-    /// When the study was downloaded or last uploaded, by this computer's clock, in milliseconds.
-    /// Absent for a link made before it was kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub downloaded_at: Option<f64>,
-    /// When Lichess said the study last changed, in milliseconds, as the download of
-    /// `downloaded_pgn` said (its `Last-Modified`): a study Lichess has not changed since need not
-    /// be downloaded again. Absent when Lichess did not say, after an upload, and for a link made
-    /// before it was kept: such a copy is downloaded again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lichess_modified: Option<f64>,
 }
 
-/// A study as the library keeps it. Its `pgn` is its first chapter's.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Study {
@@ -66,8 +50,6 @@ pub struct Study {
     pub name: String,
     pub pgn: String,
     pub chapters: Vec<StudyChapter>,
-    /// In milliseconds since the epoch, in the form it was written: whole when a command wrote
-    /// it, fractional when read back from the profile.
     pub updated_at: serde_json::Number,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud: Option<StudyCloud>,
@@ -83,8 +65,6 @@ impl Study {
     }
 }
 
-/// A stored or sent study as written: each key read once. The texts must be strings and the
-/// time a number, or the study is not one.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct StoredStudy {
@@ -92,11 +72,8 @@ struct StoredStudy {
     name: String,
     pgn: String,
     updated_at: f64,
-    /// Absent or null: a study from before chapters. Anything but a list is no study, and so is
-    /// a list holding anything but chapters.
     #[serde(default)]
     chapters: Option<Vec<Object<StoredChapter>>>,
-    /// A broken link is dropped and the study kept.
     #[serde(default)]
     cloud: Object<StoredCloud>,
 }
@@ -145,8 +122,6 @@ fn cloud_id(s: &str) -> bool {
     s.len() == 8 && s.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
-/// A stored or sent study, checked: every chapter's PGN valid. A study from before chapters is
-/// its one chapter, and a broken cloud link is dropped.
 pub fn decode_study(raw: &Value) -> Option<Study> {
     study_of(object(raw)?)
 }
@@ -180,8 +155,6 @@ fn study_of(item: StoredStudy) -> Option<Study> {
     })
 }
 
-/// The studies document: its version, which JavaScript's `Number(…)` read (so `"2"` is 2), and
-/// its items.
 #[derive(Deserialize)]
 struct StoredStudies {
     #[serde(default, deserialize_with = "present")]
@@ -190,7 +163,6 @@ struct StoredStudies {
     items: Loose<Vec<Object<StoredStudy>>>,
 }
 
-/// Invalid studies are left out rather than failing the whole library.
 pub fn decode_studies(raw: &Value) -> Option<Vec<Study>> {
     let doc: StoredStudies = object(raw)?;
     let version = js::to_number(doc.version.as_ref());
@@ -207,36 +179,26 @@ pub fn decode_studies(raw: &Value) -> Option<Vec<Study>> {
     )
 }
 
-/* ── Played games ── */
-
-/// A game played in KChess as Game history keeps it.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayedGame {
     pub id: String,
     pub source: HistoryKind,
-    /// When its first move was played, in milliseconds since the epoch.
     pub started_at: f64,
     pub updated_at: f64,
     pub white: String,
     pub black: String,
-    /// `*` while it is unfinished.
     pub result: GameResult,
     pub reason: String,
-    /// It will not be played on (a resumed game's entry is open until then).
     pub finished: bool,
     pub setup: Setup,
-    /// UCI moves from the setup.
     pub moves: Vec<String>,
     pub time_control: String,
-    /// The clocks at the end, for a chess clock game.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clock_summary: Option<String>,
 }
 
 impl PlayedGame {
-    /// The player's side in a computer game: the one `computer::players` named
-    /// `computer::PLAYER`. A game at the board or on the clock has none.
     pub fn player_side(&self) -> Option<shakmaty::Color> {
         use crate::games::computer::PLAYER;
         if self.source != HistoryKind::Computer {
@@ -250,9 +212,6 @@ impl PlayedGame {
         }
     }
 
-    /// How the game ended for its player: `win`, `loss` or `draw` for the player's side, the
-    /// winning colour (`white`, `black`) or `draw` at the board; `unfinished`, `ongoing` or
-    /// `clock` when it has no result.
     pub fn outcome(&self) -> &'static str {
         if self.source == HistoryKind::Clock {
             return "clock";
@@ -270,8 +229,6 @@ impl PlayedGame {
     }
 }
 
-/// A stored or sent played game as written: each key read once. Every one but the clock
-/// summary is needed, with its type: a game missing one, or holding another, is not one.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct StoredGame {
@@ -285,7 +242,6 @@ struct StoredGame {
     black: String,
     reason: String,
     time_control: String,
-    /// Optional, but a string when present (null is not).
     #[serde(default, deserialize_with = "present")]
     clock_summary: Option<String>,
     setup: Object<StoredSetup>,
@@ -298,7 +254,6 @@ struct StoredSetup {
     fen: String,
 }
 
-/// A stored or sent played game, checked: every field in bounds and every move legal.
 pub fn decode_archived_game(raw: &Value) -> Option<PlayedGame> {
     let g: StoredGame = object(raw)?;
     let id = within(g.id, 80)?;
@@ -340,37 +295,23 @@ pub fn decode_archived_game(raw: &Value) -> Option<PlayedGame> {
 
 pub const MAX_ARCHIVED_GAMES: usize = 500;
 
-/* ── Mistake drills ── */
-
-/// A position from a reviewed game to practise: the move that was missed and the line after it.
-/// Its numbers keep the form they were written in (a drill answered since it was read writes
-/// whole numbers, one read back from the profile fractional ones): the `*_ms`, `streak` and
-/// `attempts` methods read them.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Drill {
-    /// The review's key and the ply, `key:ply`.
     pub id: String,
     pub fen: String,
-    /// The best move, then the line after it (UCI).
     pub solution: Vec<String>,
-    /// How bad the missed move was. A judgment this release does not know is kept as it was
-    /// stored.
     pub judgment: Named<Judgment>,
     pub due_at: serde_json::Number,
-    /// Right answers in a row.
     pub streak: serde_json::Number,
     pub attempts: serde_json::Number,
-    /// Played by this variant's rules; standard chess when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variant: Option<Variant>,
-    /// The tactic behind the mistake, when one is named.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tactic: Option<MissedTactic>,
 }
 
 impl Drill {
-    /// When it is next due, in milliseconds since the epoch.
     pub fn due_at_ms(&self) -> f64 {
         self.due_at.as_f64().unwrap_or_default()
     }
@@ -384,12 +325,10 @@ impl Drill {
     }
 }
 
-/// A finite number, written as `serde_json` writes an `f64` (with a fraction).
 fn float(n: f64) -> serde_json::Number {
     serde_json::Number::from_f64(n).unwrap_or_else(|| 0.into())
 }
 
-/// The mistakes document: version 1 and its items.
 #[derive(Deserialize)]
 struct StoredMistakes {
     #[serde(default)]
@@ -398,24 +337,19 @@ struct StoredMistakes {
     items: Loose<Vec<Object<StoredDrill>>>,
 }
 
-/// A stored drill as written: each key read once. The texts, the solution and the numbers are
-/// needed, with their types: a drill missing one, or holding another, is left out.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct StoredDrill {
     id: String,
     fen: String,
     solution: Vec<String>,
-    /// Absent or null: standard chess. Any other value must name a variant.
     #[serde(default)]
     variant: Option<String>,
     due_at: f64,
     streak: f64,
     attempts: f64,
-    /// A kind this release does not know is no kind, not a broken drill.
     #[serde(default)]
     tactic: Loose<String>,
-    /// Kept as JavaScript's `String(…)` wrote it: absent is `undefined`.
     #[serde(default, deserialize_with = "present")]
     judgment: Option<Value>,
 }
@@ -436,7 +370,6 @@ pub fn decode_mistakes(raw: &Value) -> Option<Vec<Drill>> {
 }
 
 fn drill_of(item: StoredDrill) -> Option<Drill> {
-    // A drill from a variant game is played by that variant's rules.
     let variant = match item.variant {
         None => None,
         Some(variant) => Some(Variant::from_key(&variant)?),
@@ -478,8 +411,6 @@ mod tests {
         })
     }
 
-    /// A game Game history stored while its result was a string reads with every result, and
-    /// writes back exactly as it was stored; any other result is still refused.
     #[test]
     fn stored_played_games_keep_their_result_strings() {
         for result in ["*", "1-0", "0-1", "1/2-1/2"] {
@@ -514,9 +445,6 @@ mod tests {
         assert_eq!(studies[0].chapters[0].id, "s");
     }
 
-    /// A study from before chapters is its one chapter, read back in the library's key order with
-    /// its time fractional and a link without `structureChanged` written without it; a broken
-    /// link is dropped and the study kept.
     #[test]
     fn a_stored_study_reads_back_as_the_library_writes_it() {
         let stored = json!({ "updatedAt": 7, "pgn": "1. e4 *", "name": "S", "id": "s",
@@ -529,8 +457,6 @@ mod tests {
         assert_eq!(decode_study(&broken).unwrap().cloud, None);
     }
 
-    /// A drill keeps the tactic behind it; one this release does not know leaves the drill
-    /// without one rather than dropping it.
     #[test]
     fn a_drill_keeps_its_tactic_and_survives_an_unknown_one() {
         let tactic = |tactic: Value| {
@@ -545,8 +471,6 @@ mod tests {
         assert_eq!(tactic(Value::Null), None);
     }
 
-    /// A drill's judgment reads as the judgment it names and writes back as the same text; one
-    /// this release does not know, or none, keeps the drill and its text.
     #[test]
     fn a_drill_keeps_its_judgment_text() {
         let judgment = |judgment: Value| {
@@ -575,7 +499,6 @@ mod tests {
         assert_eq!((read.known(), written), (None, json!("undefined")));
     }
 
-    /// A cloud link names a Lichess study by its eight-character id.
     #[test]
     fn a_cloud_link_needs_an_eight_character_id() {
         let cloud = |id: &str| {
@@ -589,7 +512,6 @@ mod tests {
         }
     }
 
-    /// A study library is version 1 or 2, with its items.
     #[test]
     fn a_study_library_has_a_known_version_and_its_items() {
         let study = json!({ "id": "s", "name": "S", "pgn": "1. e4 *", "updatedAt": 1 });
@@ -617,7 +539,6 @@ mod tests {
         assert!(decode_archived_game(&game(&shuffle(1025))).is_none());
     }
 
-    /// A drill from a variant game is replayed by that variant's rules, and kept with it.
     #[test]
     fn a_variant_drill_is_kept_when_its_solution_is_playable() {
         let drills = |solution: Value| {
@@ -633,8 +554,6 @@ mod tests {
         assert!(drills(json!(["e2e4", "e2e4"])).is_empty());
     }
 
-    /// A played game keeps the variant it was played in, and one KChess does not know is
-    /// refused rather than read as standard chess.
     #[test]
     fn a_played_game_keeps_its_variant() {
         let mut atomic = game(&["e2e4"]);
@@ -647,14 +566,11 @@ mod tests {
         assert!(decode_archived_game(&atomic).is_none());
     }
 
-    /// The readers the records replaced, picking each field from the `Value`: the oracle that
-    /// the records read every stored document as they did.
     mod by_value {
         use super::super::*;
         use crate::js::string;
         use serde_json::{Map, Value};
 
-        /// `typeof v === 'string' && v.length <= max`
         fn text(v: Option<&Value>, max: usize) -> Option<&str> {
             match v {
                 Some(Value::String(s)) if js::utf16_len(s) <= max => Some(s),
@@ -662,7 +578,6 @@ mod tests {
             }
         }
 
-        /// `Number.isFinite(v)`: a number (JSON numbers are always finite).
         fn finite(v: Option<&Value>) -> Option<f64> {
             match v {
                 Some(Value::Number(n)) => n.as_f64(),

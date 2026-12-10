@@ -1,15 +1,3 @@
-//! Infinite and bounded analysis. A request streams
-//! `engine:analysis` updates as the engine's lines change (at most every 120 ms), and ends with
-//! exactly one final update: `completed` when the search finished, `interrupted` when it was
-//! superseded or stopped (never completed), or `failed` with the error.
-//!
-//! Analysis runs on its own task: `start_analysis` returns its id at once, and `stop_analysis`
-//! (or a newer request) ends it.
-//!
-//! The core runs a connection's calls in any order, so a stop sent before a start can land after
-//! it. A client numbers its requests (`clientId`, rising): a stop or a start naming a client
-//! older than the newest one the connection has heard of comes too late, and changes nothing.
-
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
@@ -34,17 +22,11 @@ pub use kchess_contracts::types::{AnalysisReason as Reason, AnalysisUpdate, Engi
 use kchess_domain::training::uci_info::parse_info;
 use kchess_domain::variant::Variant;
 
-/// Depth a bounded analysis searches to.
 pub(crate) const DEPTH_LIMIT: u32 = 26;
-/// Time a bounded analysis may take.
 pub(crate) const TIME_LIMIT_MS: u64 = 60_000;
-/// How long an idle analysis engine is kept.
 const IDLE: Duration = Duration::from_secs(120);
-/// Updates are sent at most this often while lines change.
 const EMIT_EVERY: Duration = Duration::from_millis(120);
 
-/// An engine registered on Lichess that analyses in place of this computer's: its host, id,
-/// the secret that asks it, and how much it takes.
 #[derive(Clone)]
 pub struct Remote {
     pub host: Arc<dyn ExternalEngineHost>,
@@ -54,29 +36,20 @@ pub struct Remote {
     pub max_hash: u32,
 }
 
-/// The depth an infinite analysis asks a registered engine for: Lichess's requests need a limit.
 const REMOTE_INFINITE_DEPTH: u32 = 99;
-/// The most hash a registered engine is asked for, in MiB.
 const REMOTE_HASH: u32 = 256;
 
-/// Where updates go: the host's `engine:analysis` event, or a test's recorder.
 #[doc(hidden)]
 pub type AnalysisSink = Arc<dyn Fn(AnalysisUpdate) + Send + Sync>;
 
-/// The analysis service's state.
 #[derive(Default)]
 struct State {
-    /// The request in progress.
     current: Option<Current>,
     next_id: u64,
-    /// The newest `clientId` a start or a stop named: a start naming it or an older one is
-    /// refused, since the core already ran that client's stop or a newer start.
     newest_client: u64,
-    /// The analyses in the order they were asked for.
     line: Line,
 }
 
-/// The request in progress: its id, its client's own id for it, and its cancellation.
 struct Current {
     id: u64,
     client: Option<u64>,
@@ -89,24 +62,15 @@ struct Shared {
     engine: Arc<EngineSlot>,
 }
 
-/// One client's analysis: its engine and the request in progress. Cloning shares them.
 #[derive(Clone)]
 pub(crate) struct AnalysisEngine {
     shared: Arc<Shared>,
 }
 
-/// The analysis service: one `AnalysisEngine` per connection (`crate::connection`). The
-/// scheduler gives the whole thread budget to one lease at a time (`EngineContext::lease`), so
-/// the newest request wins: starting an analysis interrupts every other connection's, whose
-/// window restarts it when the person returns to it. An idle engine closes after two minutes as
-/// before. Cloning shares them.
 #[derive(Clone)]
 pub struct Analysis {
     ctx: EngineContext,
     engines: Arc<Mutex<BTreeMap<u64, AnalysisEngine>>>,
-    /// Held from interrupting the others to reserving the new request: two connections starting
-    /// at once would otherwise each interrupt nothing and both keep a request, the later one
-    /// then waiting for the engine forever behind an infinite analysis.
     admission: Arc<Mutex<()>>,
 }
 
@@ -119,7 +83,6 @@ impl Analysis {
         }
     }
 
-    /// The analysis of the calling connection, made on first use.
     fn mine(&self) -> AnalysisEngine {
         let connection = crate::connection::current_or_app();
         lock(&self.engines)
@@ -132,7 +95,6 @@ impl Analysis {
         lock(&self.engines).values().cloned().collect()
     }
 
-    /// Interrupts every other connection's analysis: the engine goes to the newest request.
     fn interrupt_others(&self) {
         let connection = crate::connection::current_or_app();
         let others: Vec<AnalysisEngine> = lock(&self.engines)
@@ -145,7 +107,6 @@ impl Analysis {
         }
     }
 
-    /// `startAnalysis` for the calling connection: supersedes only its own analysis.
     #[doc(hidden)]
     pub fn start_analysis(&self, raw: Value, configured: &str, send: AnalysisSink) -> Result<u64> {
         let request = check::<AnalysisRequest>(raw)
@@ -154,9 +115,6 @@ impl Analysis {
         Ok(engine.start_pending(pending, configured.to_string(), send, None))
     }
 
-    /// Reserves `request` for the calling connection and interrupts every other connection's
-    /// analysis, as one step (`admission`). A request that comes too late
-    /// (`AnalysisEngine::reserve`) is refused and interrupts nothing.
     fn admit(&self, request: AnalysisRequest) -> Result<(AnalysisEngine, PendingAnalysis)> {
         let _admission = lock(&self.admission);
         let engine = self.mine();
@@ -165,8 +123,6 @@ impl Analysis {
         Ok((engine, pending))
     }
 
-    /// `startAnalysis`, run by this computer's engine or, with `remote`, by an engine
-    /// registered on Lichess.
     pub async fn start_analysis_with_settings(
         &self,
         request: AnalysisRequest,
@@ -180,34 +136,26 @@ impl Analysis {
             .await
     }
 
-    /// Any connection's analysis is in progress (the review queue waits for them).
     pub fn analysis_running(&self) -> bool {
         self.all().iter().any(AnalysisEngine::analysis_running)
     }
 
-    /// Stops every connection's analysis: a live game, an engine being replaced, closing.
     pub fn stop_analysis(&self, kill: bool) {
         for engine in self.all() {
             engine.stop_analysis(kill);
         }
     }
 
-    /// Finishes once every connection's analysis queued so far has ended (`AnalysisEngine::settled`).
     pub async fn settled(&self) {
         for engine in self.all() {
             engine.settled().await;
         }
     }
 
-    /// `stopAnalysis` from a client: stops the calling connection's analysis only; with
-    /// `client`, only that client's search or an older one (`AnalysisEngine::stop_client`).
     pub fn stop_mine(&self, kill: bool, client: Option<u64>) {
-        // Kept even before the connection's first start: that start may be the one this stop
-        // was sent after.
         self.mine().stop_client(kill, client);
     }
 
-    /// A connection went away: its analysis stops and its engine closes.
     pub fn forget(&self, connection: u64) {
         let engine = lock(&self.engines).remove(&connection);
         if let Some(engine) = engine {
@@ -216,7 +164,6 @@ impl Analysis {
     }
 }
 
-/// What one analysis reports as it goes (`lines`, `nps`, the engine key), under its own lock.
 struct Session {
     id: u64,
     fen: String,
@@ -235,7 +182,6 @@ struct Progress {
 }
 
 impl Session {
-    /// The update as it stands. `reason` marks the final update.
     fn snapshot(
         &self,
         reason: Option<Reason>,
@@ -258,14 +204,11 @@ impl Session {
         }
     }
 
-    /// Sends the final or a progress update; `send` runs without the progress lock.
     fn emit(&self, reason: Option<Reason>, error: Option<kchess_contracts::said::Said>) {
         let update = self.snapshot(reason, error);
         (self.sink)(update);
     }
 
-    /// One `info` line of the search. Lines past the requested count, and lines once the request
-    /// is superseded, are ignored.
     fn on_info(&self, text: &str, white_to_move: bool, wanted: u32, token: &CancellationToken) {
         if token.is_cancelled() {
             return;
@@ -273,12 +216,9 @@ impl Session {
         let Some(parsed) = parse_info(text, white_to_move) else {
             return;
         };
-        let rank = parsed.line.rank;
-        // A rank the engine did not write as a number is no line.
-        if !rank.is_finite() || rank > f64::from(wanted) {
+        let Some(rank) = requested_rank(parsed.line.rank, wanted) else {
             return;
-        }
-        let rank = rank as u32;
+        };
         let due = {
             let mut progress = lock(&self.progress);
             progress.lines.insert(
@@ -308,13 +248,16 @@ impl Session {
     }
 }
 
-/// Runs when an analysis ends, however it ends: forgets it as current and starts the idle countdown.
+fn requested_rank(multipv: f64, wanted: u32) -> Option<u32> {
+    let written_as_number = multipv.is_finite();
+    (written_as_number && multipv <= f64::from(wanted)).then_some(multipv as u32)
+}
+
 struct Finish {
     shared: Arc<Shared>,
     id: u64,
 }
 
-/// An admitted request owns cancellation and its place in line, including while settings load.
 struct PendingAnalysis {
     request: AnalysisRequest,
     id: u64,
@@ -348,8 +291,6 @@ impl AnalysisEngine {
         }
     }
 
-    /// Admitted before the first await; stopping the service cancels pending settings reads
-    /// too.
     async fn start_reserved(
         &self,
         mut pending: PendingAnalysis,
@@ -362,9 +303,6 @@ impl AnalysisEngine {
         Ok(self.start_pending(pending, configured, send, remote))
     }
 
-    /// Supersedes the request running with `request`, unless `request` comes too late: the core
-    /// already ran its client's stop for it, or a newer start (`State::newest_client`). Then it
-    /// is refused as aborted, and what runs carries on.
     fn reserve(&self, request: AnalysisRequest) -> Result<PendingAnalysis> {
         let (id, token, place) = {
             let mut state = lock(&self.shared.state);
@@ -416,8 +354,6 @@ impl AnalysisEngine {
         } = pending;
         let shared = Arc::clone(&self.shared);
         crate::tasks::spawn(async move {
-            // Declared before the finish bookkeeping, which so runs first: then the next
-            // analysis may start.
             let mut place = place;
             let _finish = finish;
             place.turn().await;
@@ -485,15 +421,10 @@ impl AnalysisEngine {
         lock(&self.shared.state).current.is_some()
     }
 
-    /// Ends the analysis in progress (its final update is `interrupted`); with `kill`, also
-    /// closes the engine.
     pub(crate) fn stop_analysis(&self, kill: bool) {
         self.stop_client(kill, None);
     }
 
-    /// `stop_analysis`, from `client` when it says which of its searches it stops: then a newer
-    /// search of the connection (a later client id) carries on, engine and all, and a start for
-    /// `client` or an older one that the core runs after this stop is refused.
     pub(crate) fn stop_client(&self, kill: bool, client: Option<u64>) {
         let mut state = lock(&self.shared.state);
         if let Some(client) = client {
@@ -515,16 +446,12 @@ impl AnalysisEngine {
         }
     }
 
-    /// Finishes once every analysis queued so far has ended: its final update sent and it no
-    /// longer current. It takes its own place in the `serial` line, so an analysis queued after
-    /// it still waits its turn.
     pub(crate) async fn settled(&self) {
         let mut place = lock(&self.shared.state).line.join();
         place.turn().await;
     }
 }
 
-/// The analysis itself: the engine for the request's identity, under the scheduler's lease.
 async fn analyse(
     shared: &Arc<Shared>,
     session: &Arc<Session>,
@@ -537,7 +464,6 @@ async fn analyse(
     if token.is_cancelled() {
         return Err(signal_aborted());
     }
-    // Variants other than Chess960 go to the bundled Fairy-Stockfish, whatever engine is chosen.
     let fairy = request.variant.and_then(Variant::fairy_name);
     let located = shared.engine.locate(configured, fairy.is_some()).await;
     if token.is_cancelled() {
@@ -554,8 +480,6 @@ async fn analyse(
             if token.is_cancelled() {
                 return Err(signal_aborted());
             }
-            // Stepping through a game reuses this process with identical options; only changed
-            // values are sent.
             let threads = shared.ctx.scheduler.search_threads().to_string();
             let lines = request.lines.to_string();
             let options = [
@@ -596,8 +520,6 @@ async fn analyse(
         .await
 }
 
-/// The analysis by an engine registered on Lichess: its reports become the lines of this
-/// computer's engine would, and the request's limit is a depth (Lichess asks for one).
 async fn analyse_remote(
     session: &Arc<Session>,
     request: &AnalysisRequest,
@@ -654,8 +576,6 @@ async fn analyse_remote(
     Ok(())
 }
 
-/// A report's line as the UCI `info` line an engine here writes: its score back from the side
-/// to move, as `parse_info` reads it.
 fn info_line(report: &Analysed, index: usize, pv: &AnalysedPv, white_to_move: bool) -> String {
     let mover = |value: i64| if white_to_move { value } else { -value };
     let score = match (pv.mate, pv.cp) {
@@ -678,8 +598,6 @@ fn info_line(report: &Analysed, index: usize, pv: &AnalysedPv, white_to_move: bo
 mod tests {
     use super::*;
 
-    /// A registered engine's report reads as this computer's engine's lines: scores from White's
-    /// side stay so whoever is to move.
     #[test]
     fn a_registered_engines_report_reads_as_lines() {
         let report = Analysed {
