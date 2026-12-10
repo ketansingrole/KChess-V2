@@ -1,4 +1,4 @@
-# 0094. Tests run under coverage floors measured on Linux, which only ratchet up
+# 0095. Tests run under coverage floors measured on Linux, which only ratchet up
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

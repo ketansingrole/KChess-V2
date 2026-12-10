@@ -1,4 +1,4 @@
-# 0088. The simulated arena's start is sent on the wall clock so it ends a minute after its pairing stops
+# 0089. The simulated arena's start is sent on the wall clock so it ends a minute after its pairing stops
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

@@ -1,15 +1,11 @@
 //! Lichess's engine host and the engines registered on the account.
 
 use std::net::TcpStream;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use kchess_testkit::Request;
 use serde_json::{Value, json};
 
 use super::{Handle, ndjson_lines, not_found, reply};
-
-/// How many analyses Lichess's engine host was asked for, as an engine registered there.
-pub static ENGINE_ANALYSES: AtomicUsize = AtomicUsize::new(0);
 
 /// Lichess's engine host, which takes no login: no work waits for an engine served from here,
 /// and an engine registered on Lichess analyses any position as 1. e4 e5 at +0.35.
@@ -21,7 +17,6 @@ pub(super) fn engine_host(out: &mut TcpStream, request: &Request) -> Option<std:
         return Some(kchess_testkit::respond(out, 204, "text/plain", b""));
     }
     path.strip_suffix("/analyse")?;
-    ENGINE_ANALYSES.fetch_add(1, Ordering::SeqCst);
     let report = |depth: u32| {
         json!({
             "time": depth * 100, "depth": depth, "nodes": depth * 100_000,

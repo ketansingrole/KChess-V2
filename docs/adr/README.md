@@ -93,16 +93,17 @@ the old one's status `Superseded by NNNN`.
 | [0083](0083-launch-window-before-the-core.md) | The window opens before the core, files are written off the main thread, and long lists draw only what shows |
 | [0084](0084-system-locale-formats-through-icu4x.md) | Dates, times, numbers and plural forms follow the system's region, through ICU4X |
 | [0085](0085-colour-roles-elevation-and-text-roles.md) | Colours are roles, shadows are two elevation levels, and a heading takes its weight from its role, held by lints |
-| [0086](0086-kchess-contracts-gamedb-wire-meanings.md) | The game database's wire types carry fixed units, orders and meanings of absence |
-| [0087](0087-lichess-sim-own-generators.md) | The Lichess simulation draws each request's and each actor's luck from a generator of its own |
-| [0088](0088-lichess-sim-arena-wall-clock.md) | The simulated arena's start is sent on the wall clock so it ends a minute after its pairing stops |
-| [0089](0089-lichess-sim-follows-lila.md) | The Lichess simulation reproduces lila's own rules where KChess depends on them |
-| [0090](0090-kchess-recognise-square-silhouettes.md) | A square is read as the silhouette of what differs from its own colour, compared with the bundled pieces drawn the same way |
-| [0091](0091-xtask-check-fast-selection.md) | `check-fast` tests every package a changed file can reach |
-| [0092](0092-xtask-tests-under-nextest.md) | Tests run under cargo-nextest, but the app's under `cargo test`, and no doctests run |
-| [0093](0093-xtask-app-tests-in-gpui-job.md) | The app's and its UI crates' tests run in CI's Linux `gpui` job, not in `check` |
-| [0094](0094-xtask-coverage-floors.md) | Tests run under coverage floors measured on Linux, which only ratchet up |
-| [0095](0095-xtask-clippy-runs.md) | Clippy runs twice: every target with the benchmarks, then the app as it ships |
-| [0096](0096-xtask-fuzz-targets-checked.md) | `check` compiles the fuzz targets on stable Cargo |
-| [0097](0097-xtask-gpui-libraries-first.md) | On Linux, `check` refuses at once when GPUI's system libraries are missing |
-| [0098](0098-xtask-ci-changes-scope.md) | CI runs its code jobs only for more than documents, and its packaging jobs only for what packaging reads |
+| [0086](0086-page-names-fixed-registry-per-app.md) | Page names are fixed in the shell; what pages do is registered on each App |
+| [0087](0087-kchess-contracts-gamedb-wire-meanings.md) | The game database's wire types carry fixed units, orders and meanings of absence |
+| [0088](0088-lichess-sim-own-generators.md) | The Lichess simulation draws each request's and each actor's luck from a generator of its own |
+| [0089](0089-lichess-sim-arena-wall-clock.md) | The simulated arena's start is sent on the wall clock so it ends a minute after its pairing stops |
+| [0090](0090-lichess-sim-follows-lila.md) | The Lichess simulation reproduces lila's own rules where KChess depends on them |
+| [0091](0091-kchess-recognise-square-silhouettes.md) | A square is read as the silhouette of what differs from its own colour, compared with the bundled pieces drawn the same way |
+| [0092](0092-xtask-check-fast-selection.md) | `check-fast` tests every package a changed file can reach |
+| [0093](0093-xtask-tests-under-nextest.md) | Tests run under cargo-nextest, but the app's under `cargo test`, and no doctests run |
+| [0094](0094-xtask-app-tests-in-gpui-job.md) | The app's and its UI crates' tests run in CI's Linux `gpui` job, not in `check` |
+| [0095](0095-xtask-coverage-floors.md) | Tests run under coverage floors measured on Linux, which only ratchet up |
+| [0096](0096-xtask-clippy-runs.md) | Clippy runs twice: every target with the benchmarks, then the app as it ships |
+| [0097](0097-xtask-fuzz-targets-checked.md) | `check` compiles the fuzz targets on stable Cargo |
+| [0098](0098-xtask-gpui-libraries-first.md) | On Linux, `check` refuses at once when GPUI's system libraries are missing |
+| [0099](0099-xtask-ci-changes-scope.md) | CI runs its code jobs only for more than documents, and its packaging jobs only for what packaging reads |

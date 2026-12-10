@@ -2,7 +2,6 @@
 //! online and the leaderboards.
 
 use std::net::TcpStream;
-use std::sync::atomic::Ordering;
 
 use kchess_testkit::Request;
 use serde_json::{Value, json};
@@ -11,7 +10,7 @@ use super::account::hold_games;
 use super::showcase::{
     Showcase, showcase_account, showcase_games, showcase_history, showcase_public,
 };
-use super::watch::{COMES_ONLINE_ON_WATCH, COMES_ONLINE_ON_WATCH_NOW, WATCHED_PLAYER};
+use super::watch::WATCHED_PLAYER;
 use super::{Handle, ndjson, ndjson_lines, not_found, reply};
 
 /// The FIDE player the stand-in Lichess knows, as its spec's example has him.
@@ -129,21 +128,18 @@ pub(super) fn public_rankings(
     session: Option<&Handle>,
     out: &mut TcpStream,
 ) -> Option<std::io::Result<()>> {
-    // Presence is public: a row for each player asked about, as Lichess answers, none online but
-    // `COMES_ONLINE_ON_WATCH` once it has come.
+    // Presence is public: a row for each player asked about, as Lichess answers.
     if request.path() == "/api/users/status" {
         let asked = request.query("ids").unwrap_or_default().replace("%2C", ",");
         let rows: Vec<Value> = asked
             .split(',')
             .filter(|name| !name.is_empty())
             .map(|name| {
-                let online = name.eq_ignore_ascii_case(COMES_ONLINE_ON_WATCH)
-                    && COMES_ONLINE_ON_WATCH_NOW.load(Ordering::SeqCst);
                 // The watched player is playing, which is all Watch needs to find their game.
                 let playing = name.eq_ignore_ascii_case(WATCHED_PLAYER);
                 json!({
                     "id": name.to_lowercase(), "name": name,
-                    "online": online || playing, "playing": playing,
+                    "online": playing, "playing": playing,
                 })
             })
             .collect();
