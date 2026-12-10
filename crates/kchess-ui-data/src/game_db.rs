@@ -37,35 +37,14 @@ const MASTER: &str = "master";
 const TCEC: &str = "tcec";
 
 pub enum GameDbEvent {
-    PlayerInstalled {
-        database: String,
-        username: String,
-    },
-    LichessInstalled {
-        database: String,
-    },
-    Copied {
-        database: DatabaseInfo,
-        added: u64,
-    },
-    DuplicatesRemoved {
-        removed: u64,
-    },
-    GamesDeleted {
-        database: String,
-        removed: u64,
-    },
-    GamesRestored {
-        added: u64,
-    },
-    TournamentDownloaded {
-        database: DatabaseInfo,
-        added: u64,
-    },
-    BroadcastDownloaded {
-        database: DatabaseInfo,
-        added: u64,
-    },
+    PlayerInstalled { database: String, username: String },
+    LichessInstalled { database: String },
+    Copied { database: DatabaseInfo, added: u64 },
+    DuplicatesRemoved { removed: u64 },
+    GamesDeleted { database: String, removed: u64 },
+    GamesRestored { added: u64 },
+    TournamentDownloaded { database: DatabaseInfo, added: u64 },
+    BroadcastDownloaded { database: DatabaseInfo, added: u64 },
 }
 
 pub fn save_game(

@@ -366,7 +366,11 @@ impl Delta {
                 header.format
             ));
         }
-        if let Some(entry) = header.entries.iter().find(|entry| !stays_inside(entry.path())) {
+        if let Some(entry) = header
+            .entries
+            .iter()
+            .find(|entry| !stays_inside(entry.path()))
+        {
             return fail(format!(
                 "The update patch names a file outside the app: {}",
                 entry.path()
