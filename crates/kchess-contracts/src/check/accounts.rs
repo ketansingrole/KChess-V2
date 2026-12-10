@@ -527,7 +527,7 @@ impl TryFrom<Value> for GamePageQuery {
         if let Some(search) = query.search.take() {
             let search = search.trim();
             if search.chars().count() > 100 {
-                return Err(GAME_SEARCH.into());
+                return Err(GAME_SEARCH);
             }
             query.search = (!search.is_empty()).then(|| search.to_string());
         }

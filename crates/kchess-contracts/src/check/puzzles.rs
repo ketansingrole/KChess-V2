@@ -31,7 +31,7 @@ fn local_day(text: &str, msg: crate::said::Said) -> Result<(), Refusal> {
 
 /// A whole number from `min` to `max`; any rejection is `msg`.
 fn integer(value: Value, min: u64, max: u64, msg: crate::said::Said) -> Result<u64, Refusal> {
-    let n: u64 = decode(value, plain).map_err(|_| msg.to_owned())?;
+    let n: u64 = decode(value, plain).map_err(|_| msg.clone())?;
     within(n, min, max, Some(msg), "")?;
     Ok(n)
 }

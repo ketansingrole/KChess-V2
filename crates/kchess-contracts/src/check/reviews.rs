@@ -143,7 +143,7 @@ mod tests {
     fn a_review_of_moves_that_do_not_replay_is_refused() {
         let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
         let asked = (Fen(start.into()), Moves::new(["e2e5"]).unwrap(), None);
-        assert_eq!(review_get(&asked), Err(HISTORY.into()));
+        assert_eq!(review_get(&asked), Err(HISTORY));
         let asked = (
             Fen(start.into()),
             Moves::new(["e2e4"]).unwrap(),

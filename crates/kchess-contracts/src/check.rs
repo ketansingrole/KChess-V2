@@ -675,7 +675,7 @@ mod tests {
         );
         assert_eq!(checked::<GameId>(json!("abcd1234")), Ok(json!("abcd1234")));
         assert_eq!(checked::<GameId>(json!("cc-l42")), Ok(json!("cc-l42")));
-        assert_eq!(checked::<GameId>(json!("ab")), Err(GAME_ID.into()));
+        assert_eq!(checked::<GameId>(json!("ab")), Err(GAME_ID));
     }
 
     #[test]

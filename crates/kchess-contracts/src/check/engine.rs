@@ -28,7 +28,7 @@ impl TryFrom<Value> for LichessEngineId {
             (1..=32).contains(&rest.len()) && rest.bytes().all(|b| b.is_ascii_alphanumeric())
         });
         if !valid {
-            return Err(INVALID.into());
+            return Err(INVALID);
         }
         Ok(LichessEngineId(text))
     }

@@ -214,7 +214,7 @@ impl TryFrom<Value> for VoiceGrammar {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: crate::said::Said = crate::said::CHECK_INVALID_VOICE_GRAMMAR;
-        let phrases: Vec<String> = decode(value, plain).map_err(|_| INVALID.to_owned())?;
+        let phrases: Vec<String> = decode(value, plain).map_err(|_| INVALID.clone())?;
         within(phrases.len(), 1, 4096, Some(INVALID), "")?;
         for phrase in &phrases {
             max_chars(phrase, 200, Some(INVALID), "")?;
@@ -233,7 +233,7 @@ impl TryFrom<Value> for SampleRate {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: crate::said::Said = crate::said::CHECK_INVALID_SAMPLE_RATE;
-        let rate: f64 = decode(value, plain).map_err(|_| INVALID.to_owned())?;
+        let rate: f64 = decode(value, plain).map_err(|_| INVALID.clone())?;
         ensure(rate.is_finite(), Some(INVALID), "", || {
             "a finite number".into()
         })?;
