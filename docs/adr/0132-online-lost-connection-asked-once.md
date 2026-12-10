@@ -1,0 +1,27 @@
+# 0132. A game connection lost for good is put to the player in one dialog per loss
+
+Status: Accepted. Recorded from code comments, 2026-12-10.
+
+## Context
+A game connection gone for good (lost, taken by another device, its login refused) stops play
+until the player acts. A connection reconnecting on its own comes and goes with each try. On
+launch the game's page opening and the loss arrive in either order, and the event stream can
+announce a game whose board stream already failed for good, after which the core opens no new
+stream. A correspondence game, played without a live connection, reads as disconnected with
+nothing lost. Only a failure that ended the stream carries an error kind, and the event stream's
+own states must not clear the game's failure.
+
+## Decision
+A lost game connection is noted (`lost`) and asked about in a dialog once the game's page shows
+it (`connection_lost`), once per loss (`alerted`, cleared when the connection comes back).
+Reconnecting is told only in the game's panel. The failed state is kept (`failed_state`) and
+replayed when a game start for the same game arrives after it. `failure` is set from the game
+lane's reports, and only raised, never cleared, by the event lane's.
+
+## Consequences
+Only a loss the core reported is asked about. A change to the reports' order on launch must keep
+the failure standing.
+
+## Where
+- `crates/kchess-page-online/src/state/mod.rs`: `OnlineState::alert_if_lost`, `OnlineState::mark_alerted`, `OnlineState::receive`
+- `crates/kchess-page-online/src/game/connection.rs`: `connection_lost`
