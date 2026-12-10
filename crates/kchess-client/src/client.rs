@@ -401,10 +401,10 @@ pub async fn connect_or_start_within(
             released(profile, deadline).await?;
         }
         let started = launch(profile, start)?;
-        let report = tokio::time::timeout_at(deadline, started)
-            .await
-            .map_err(|_| ConnectError::Failed(NOT_STARTED_IN_TIME.into()))?
-            .map_err(|_| ConnectError::Failed(STOPPED_STARTING.into()))?;
+        let report = match tokio::time::timeout_at(deadline, started).await {
+            Ok(report) => report.map_err(|_| ConnectError::Failed(STOPPED_STARTING.into()))?,
+            Err(_) => return Err(ConnectError::Failed(late_start(profile).into())),
+        };
         match report {
             Launched::Reported(StartReport::Ready) => {
                 return Client::connect(profile, hello).await;
@@ -440,6 +440,23 @@ pub async fn connect_or_start_within(
 const NOT_STARTED_IN_TIME: &str = "The KChess core did not start in time.";
 const STOPPED_STARTING: &str = "The KChess core stopped as it started.";
 const STILL_RUNNING: &str = "Another KChess core still holds this profile.";
+
+fn late_start(profile: &Path) -> &'static str {
+    let held = std::fs::OpenOptions::new()
+        .read(true)
+        .open(profile.join(kchess_host::config::PROFILE_LOCK))
+        .is_ok_and(|file| {
+            matches!(
+                file.try_lock_shared(),
+                Err(std::fs::TryLockError::WouldBlock)
+            )
+        });
+    if held {
+        STILL_RUNNING
+    } else {
+        NOT_STARTED_IN_TIME
+    }
+}
 
 async fn released(profile: &Path, deadline: tokio::time::Instant) -> Result<(), ConnectError> {
     let lock = profile.join(kchess_host::config::PROFILE_LOCK);
