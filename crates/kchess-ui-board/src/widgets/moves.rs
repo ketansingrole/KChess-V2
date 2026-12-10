@@ -97,7 +97,7 @@ pub fn move_button(
         .rounded(radii::SMALL)
         .cursor_pointer()
         .when(active, |cell| {
-            cell.bg(tint(palette.primary, 26.))
+            cell.bg(tint(palette.primary, kchess_ui::theme::Tint::Soft))
                 .font_weight(FontWeight::MEDIUM)
         })
         .when(!active, |cell| cell.pressable(palette))

@@ -57,13 +57,13 @@ impl ChessBoard {
                         .w(relative(0.125))
                         .h_full()
                         .when(focused && at_cursor, |cell| {
-                            let [outer, inner] = looks::CURSOR_TONES;
-                            cell.border(px(2.)).border_color(rgb(outer)).child(
+                            let [outer, inner] = chess::cursor();
+                            cell.border(px(2.)).border_color(outer).child(
                                 div()
                                     .absolute()
                                     .inset_0()
                                     .border(px(2.))
-                                    .border_color(rgb(inner)),
+                                    .border_color(inner),
                             )
                         })
                         .into_any_element()
@@ -229,8 +229,7 @@ impl ChessBoard {
         let from_top = color == self.state.orientation;
         let side = self.square_size();
         let unit = side / 64.;
-        let disc = |blur: f32, spread: f32, color: u32| disc_shadow(unit, blur, spread, color);
-        let pointed = disc(48., 8., 0xd64f00);
+        let pointed = chess::promotion_disc(unit, true);
         let marked = self.promotion_choice % keyboard::PROMOTION.len();
         let dim = cx.theme().background.opacity(0.7);
         Some(
@@ -284,9 +283,11 @@ impl ChessBoard {
                                     .items_center()
                                     .justify_center()
                                     .cursor_pointer()
-                                    .bg(rgb(chess::PROMOTION_CHOICE))
+                                    .bg(chess::promotion_choice())
                                     .when(!lit, |choice| {
-                                        choice.rounded_full().shadow(disc(25., 3., 0x808080))
+                                        choice
+                                            .rounded_full()
+                                            .shadow(chess::promotion_disc(unit, false))
                                     })
                                     .when(lit, |choice| {
                                         choice.shadow(pointed.clone()).border_2().border_color(ring)
@@ -675,13 +676,13 @@ impl ChessBoard {
                     .rounded_full()
                     .bg(badge.color)
                     .border_1()
-                    .border_color(rgb(chess::BADGE_TEXT))
+                    .border_color(chess::badge_text())
                     .flex()
                     .items_center()
                     .justify_center()
                     .text_size(diameter * 0.55)
                     .font_weight(FontWeight::MEDIUM)
-                    .text_color(rgb(chess::BADGE_TEXT))
+                    .text_color(chess::badge_text())
                     .child(badge.glyph)
             })
     }
@@ -900,17 +901,6 @@ impl Render for ChessBoard {
             .map(|board| Self::on_pointer(board, cx))
             .cursor(self.pointer_style())
     }
-}
-
-/// A promotion choice's disc: an inner shadow `blur` and `spread` sixty-fourths of a square deep.
-fn disc_shadow(unit: Pixels, blur: f32, spread: f32, color: u32) -> Vec<BoxShadow> {
-    vec![BoxShadow {
-        color: rgb(color).into(),
-        offset: point(px(0.), px(0.)),
-        blur_radius: unit * blur,
-        spread_radius: unit * spread,
-        inset: true,
-    }]
 }
 
 /// `element` with the board's `corners`, one by one (a card's picture rounds only its top).

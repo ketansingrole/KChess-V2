@@ -16,6 +16,7 @@ use kchess_contracts::types::{BroadcastSection, BroadcastSummary};
 use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 use kchess_ui_nav::play_layout::side_padding;
 
@@ -67,12 +68,7 @@ impl WatchPage {
             .justify_between()
             .flex_wrap()
             .gap(space::M)
-            .child(
-                div()
-                    .text_size(font::HEADING)
-                    .font_weight(FontWeight::MEDIUM)
-                    .child("Tournament broadcasts"),
-            )
+            .child(div().text_heading().child("Tournament broadcasts"))
             .child(
                 h_flex()
                     .gap(space::S)

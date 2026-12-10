@@ -8,7 +8,7 @@ use crate::theme::font;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
-use crate::theme::{Palette, radii, tint};
+use crate::theme::{Palette, Tint, radii, tint};
 
 /// Room for the value labels left of the plot, the dates under it and the top.
 const LEFT: f32 = 40.;
@@ -288,7 +288,7 @@ fn paint_chart(bounds: Bounds<Pixels>, painted: &Painted, border: Hsla, window: 
     for y in tick_ys {
         window.paint_quad(fill(
             Bounds::new(at(LEFT, *y), size(px(right - LEFT), px(1.))),
-            tint(border, 60.),
+            tint(border, Tint::Heavy),
         ));
     }
     window.paint_quad(fill(

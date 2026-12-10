@@ -1,7 +1,6 @@
 //! Settings as a dialog over the page it was opened from: its categories in headed groups on the
 //! left, the one chosen on the right.
 
-use crate::theme::font;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::sidebar::{SidebarItem as _, SidebarMenu};
 use gpui_kit::component::{ActiveTheme as _, Collapsible as _, Sizable as _, h_flex, v_flex};
@@ -14,6 +13,7 @@ use super::{NavBlock, TOPBAR_HEIGHT, Workspace, nav_item, page_style};
 use crate::assets::icon;
 use crate::pages::settings::{Section, SectionGroup, SettingsPage};
 use crate::theme::Palette;
+use crate::theme::font::TextRole as _;
 
 /// The categories' list: to the top as the dialog opens, and to the category it shows.
 #[derive(Default)]
@@ -140,8 +140,7 @@ impl Workspace {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_size(font::TITLE)
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_title()
                     .text_color(palette.highlighted)
                     .child(title),
             )

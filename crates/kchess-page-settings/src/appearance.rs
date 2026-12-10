@@ -13,10 +13,10 @@ pub(super) fn picture_width(width: Pixels) -> Pixels {
 fn piece_preview(set: &str, width: Pixels) -> impl IntoElement {
     let side = picture_width(width) / 2.;
     // Each square takes the preview's outer corners: GPUI clips to rectangles, not rounded ones.
-    let square = |piece: Piece, color: u32, first: bool| {
+    let square = |piece: Piece, color: Hsla, first: bool| {
         crate::widgets::bar_segment(div(), (first, !first), radii::SMALL)
             .size(side)
-            .bg(rgb(color))
+            .bg(color)
             .child(
                 img(SharedString::from(looks::piece_path(set, piece)))
                     .size(side)
@@ -31,7 +31,7 @@ fn piece_preview(set: &str, width: Pixels) -> impl IntoElement {
                 color: Color::White,
                 role: Role::Knight,
             },
-            0xf0d9b5,
+            kchess_ui::theme::chess::light_square(),
             true,
         ))
         .child(square(
@@ -39,7 +39,7 @@ fn piece_preview(set: &str, width: Pixels) -> impl IntoElement {
                 color: Color::Black,
                 role: Role::Queen,
             },
-            0xb58863,
+            kchess_ui::theme::chess::dark_square(),
             false,
         ))
 }

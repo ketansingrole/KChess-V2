@@ -13,9 +13,6 @@ use kchess_contracts::types::GameDbNovelty;
 /// The line settles before it is looked up: a game played out move by move asks once.
 const NOVELTY_DELAY: Duration = Duration::from_millis(500);
 
-/// The board's N over the novelty's square: a blue the white letter reads on in either theme.
-const NOVELTY_BADGE: u32 = 0x2f6fbf;
-
 #[derive(Default)]
 pub(super) struct Novelty {
     /// The line, databases and origin the answer is for.
@@ -129,7 +126,7 @@ impl AnalysisPage {
         Some(Badge {
             square: to,
             glyph: "N",
-            color: rgb(NOVELTY_BADGE).into(),
+            color: kchess_ui::theme::chess::novelty(),
         })
     }
 }

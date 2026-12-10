@@ -3,6 +3,7 @@
 use super::*;
 use crate::space;
 use crate::theme::font;
+use crate::theme::font::TextRole as _;
 use crate::theme::icon_size;
 
 /// The panel beside a board.
@@ -62,8 +63,7 @@ pub fn spoken_heading(text: impl Into<SharedString>, level: usize) -> Stateful<D
 #[track_caller]
 pub fn heading(text: impl Into<SharedString>, palette: &Palette) -> Div {
     div()
-        .text_size(font::TITLE)
-        .font_weight(FontWeight::SEMIBOLD)
+        .text_title()
         .text_color(palette.highlighted)
         .child(spoken_heading(text, SECTION_LEVEL))
 }
@@ -321,8 +321,7 @@ pub fn section_title(
         .child(
             div()
                 .flex_none()
-                .text_size(font::TITLE)
-                .font_weight(FontWeight::SEMIBOLD)
+                .text_title()
                 .text_color(palette.highlighted)
                 .child(spoken_heading(title, SECTION_LEVEL)),
         )
@@ -463,9 +462,8 @@ pub fn empty_state(
         .child(glyph.size(icon_size::XL).text_color(palette.text_muted))
         .child(
             div()
-                .text_size(font::TITLE)
+                .text_title()
                 .text_center()
-                .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
                 .child(spoken_heading(title, SECTION_LEVEL)),
         )

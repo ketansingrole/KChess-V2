@@ -23,6 +23,7 @@ use crate::widgets;
 use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
 use kchess_ui::icon;
+use kchess_ui::theme::font::TextRole as _;
 
 impl AnalysisPage {
     pub(crate) fn render_review(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
@@ -461,8 +462,7 @@ fn accuracy_row(analysis: &GameAnalysis, palette: &Palette) -> Div {
         .children(SIDES.map(|color| {
             table_cell(
                 div()
-                    .text_size(font::TITLE)
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_title()
                     .child(percent(
                         analysis
                             .side(color)

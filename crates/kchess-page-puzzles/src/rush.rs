@@ -26,9 +26,10 @@ use super::stats::PuzzleStats;
 use crate::core::AppCore;
 use crate::game::puzzle::PuzzleStatus;
 use crate::puzzle_board::{PuzzleBoard, PuzzleBoardEvent};
-use crate::theme::{Palette, radii, tint};
+use crate::theme::{Palette, Tint, radii, tint};
 use crate::widgets::{self, KeyboardFocus as _, Tone};
 use kchess_ui::icon;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_nav::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout, tab_bar_height};
 
 /// The opponent replies faster in a run.
@@ -514,7 +515,7 @@ impl PuzzleRush {
             .when(chosen, |choice| {
                 choice
                     .border_color(palette.primary)
-                    .bg(tint(palette.primary, 12.))
+                    .bg(tint(palette.primary, Tint::Faint))
             })
             .when(!chosen, |choice| {
                 choice.border_color(palette.border).bg(palette.bg)
@@ -631,12 +632,7 @@ impl PuzzleRush {
                 h_flex()
                     .gap(space::S)
                     .items_baseline()
-                    .child(
-                        div()
-                            .text_size(font::DISPLAY)
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(state.score.to_string()),
-                    )
+                    .child(div().text_display().child(state.score.to_string()))
                     .child(div().text_color(palette.text_muted).child("solved")),
             );
         let combo = combo_on.then(|| {
@@ -1016,12 +1012,7 @@ fn result_figure(label: &str, value: String, palette: &Palette) -> Div {
     v_flex()
         .min_w(px(100.))
         .child(widgets::caption(label.to_string(), palette))
-        .child(
-            div()
-                .text_size(font::HEADING)
-                .font_weight(FontWeight::MEDIUM)
-                .child(value),
-        )
+        .child(div().text_heading().child(value))
 }
 
 impl Render for PuzzleRush {
