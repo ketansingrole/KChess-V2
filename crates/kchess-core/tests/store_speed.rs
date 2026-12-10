@@ -8,7 +8,7 @@
     reason = "the core reads Lichess and Chess.com, and keeps the profile, as JSON; what it answers is typed by `core_api!`"
 )]
 
-use kchess_contracts::types::GamePageQuery;
+use kchess_contracts::types::{GamePageQuery, GamePageQueryFields};
 use std::time::{Duration, Instant};
 
 use kchess_contracts::CoreError;
@@ -115,7 +115,7 @@ fn full_library(db: &Connection, cache: &StoreCache, games: usize, studies: usiz
             pos.play_unchecked(m);
         }
         pgn.push('*');
-        let command = kchess_contracts::types::StudyCommand::Save {
+        let command = kchess_contracts::types::StudyCommandFields::Save {
             name: format!("Study {n}"),
             pgn,
             id: None,
@@ -192,12 +192,13 @@ fn game_pages_from_newest_to_oldest() {
     for (label, account) in [("every account", None), ("one account", Some("alice"))] {
         let mut figures = Vec::new();
         for page in [0, 100, 500, 999] {
-            let query = GamePageQuery {
+            let query = GamePageQuery::new(GamePageQueryFields {
                 account: account.map(str::to_string),
                 offset: (page * size) as u64,
                 limit: size as u64,
-                ..GamePageQuery::default()
-            };
+                ..GamePageQueryFields::default()
+            })
+            .expect("a page the core takes");
             let time = median(15, || {
                 let answer = run(&db, &cache, |c| games::game_page(c, &query));
                 assert_eq!(answer.games.len(), size);

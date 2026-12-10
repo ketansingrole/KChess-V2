@@ -87,11 +87,13 @@ impl AnalysisPage {
             self.review.requested.clear();
             let moves = self.mainline();
             if store.read(cx).get(&key).is_none() && !moves.is_empty() {
-                let found = cx.global::<AppCore>().request(calls::ReviewGet {
-                    fen: Fen(self.root.fen.clone()),
-                    moves: Moves(moves),
-                    variant: self.fairy_variant(),
-                });
+                let found = cx.global::<AppCore>().request(calls::build(|| {
+                    Ok(calls::ReviewGet {
+                        fen: Fen::new(self.root.fen.clone())?,
+                        moves: Moves::new(moves)?,
+                        variant: self.fairy_variant(),
+                    })
+                }));
                 let store = store.clone();
                 cx.spawn(async move |this, cx| match found.await {
                     Ok(Some(review)) => {

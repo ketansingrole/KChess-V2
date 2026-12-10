@@ -9,7 +9,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::LichessMonth;
-use kchess_contracts::types::{LichessArchive, LichessGames};
+use kchess_contracts::types::{LichessArchive, LichessGames, LichessGamesFields};
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui_app::log::ResultExt as _;
@@ -188,9 +188,11 @@ impl LichessDialog {
         if month != self.month || self.size.is_none() {
             self.size = None;
             self.sizing = month.clone().map(|month| {
-                let request = cx.global::<AppCore>().request(calls::GameDbLichessSize {
-                    month: LichessMonth(month),
-                });
+                let request = cx.global::<AppCore>().request(calls::build(|| {
+                    Ok(calls::GameDbLichessSize {
+                        month: LichessMonth::new(month)?,
+                    })
+                }));
                 cx.spawn(async move |this, cx| {
                     let size = request.await.warn_on_err().flatten();
                     this.update(cx, |this, cx| {
@@ -208,11 +210,11 @@ impl LichessDialog {
     /// Starts the download, once the request is one the core takes, and closes the dialog: its
     /// progress shows on the page.
     fn download(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let request = LichessGames {
+        let request = LichessGames::new(LichessGamesFields {
             month: self.month.clone(),
             min_rating: self.rating,
-        };
-        let request = match kchess_contracts::check::lichess_games(&request) {
+        });
+        let request = match request.map_err(|refusal| refusal.message) {
             Ok(request) => request,
             Err(refusal) => {
                 self.error = Some(refusal.into());

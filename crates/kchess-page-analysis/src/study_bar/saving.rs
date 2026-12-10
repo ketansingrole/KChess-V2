@@ -13,7 +13,7 @@ use crate::AnalysisPage;
 use crate::game::played::DatabaseGame;
 use crate::game_db::GameDbHandle;
 use crate::name_dialog::NameDialog;
-use kchess_contracts::types::{Study, StudyCommand};
+use kchess_contracts::types::{Study, StudyCommandFields};
 
 impl StudyBar {
     pub(super) fn rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -28,7 +28,7 @@ impl StudyBar {
             return;
         }
         let library = Self::library(cx);
-        let answer = library.read(cx).command(StudyCommand::Rename {
+        let answer = library.read(cx).command(StudyCommandFields::Rename {
             id: study.id.clone(),
             name,
         });
@@ -182,7 +182,7 @@ impl StudyBar {
         let library = Self::library(cx);
         let answer = library
             .read(cx)
-            .command(StudyCommand::Remove { id: id.clone() });
+            .command(StudyCommandFields::Remove { id: id.clone() });
         window
             .spawn(cx, async move |cx| {
                 let result = answer.await;
@@ -257,7 +257,7 @@ fn restore(
 ) {
     let answer = library
         .read(cx)
-        .command(StudyCommand::Restore { study: removed });
+        .command(StudyCommandFields::Restore { study: removed });
     let (library, analysis) = (library.clone(), analysis.clone());
     window
         .spawn(cx, async move |cx| {
