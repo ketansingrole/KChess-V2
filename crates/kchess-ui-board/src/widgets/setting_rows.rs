@@ -1,6 +1,7 @@
 //! Rows of a settings section: a label, its hint and its control.
 
 use super::*;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -149,7 +150,7 @@ pub fn setting_row(info: Div, control: impl IntoElement) -> Div {
         .gap_x(space::XXL)
         .gap_y(space::S)
         .child(info.flex_1())
-        .child(h_flex().flex_none().justify_end().child(control))
+        .child(h_flex().flex_none().justify_row_end().child(control))
 }
 
 /// A setting row that ends in its reset slot (`setting_reset`), as Settings' rows do.

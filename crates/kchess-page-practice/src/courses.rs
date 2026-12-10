@@ -2,10 +2,11 @@
 //! their chapters are finished, and the cards and grid the tabs list them in.
 
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::{Icon, h_flex, v_flex};
+use gpui_kit::component::{Icon, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::RunSummary;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;

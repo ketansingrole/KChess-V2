@@ -2,6 +2,7 @@
 //! writes them, and figures of one width.
 
 use super::*;
+use crate::direction::LogicalEdges as _;
 use crate::space;
 use crate::theme::font;
 use crate::theme::icon_size;
@@ -214,7 +215,7 @@ pub fn result_row(
                 .child(
                     div()
                         .w(px(88.))
-                        .text_right()
+                        .text_align_end()
                         .text_color(palette.text_muted)
                         .child(games),
                 ),

@@ -1,6 +1,7 @@
 //! The book open: opened, its pages drawn as they scroll near and let go as they leave, its
 //! diagrams outlined on them, and its toolbar and pager.
 
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -8,9 +9,10 @@ use kchess_ui::theme::font::TextRole as _;
 use std::path::PathBuf;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui_reader::book::{self, Cover, DrawnPage};
 use kchess_ui_reader::picture::Area;
@@ -361,8 +363,8 @@ impl BooksPage {
         h_flex()
             .absolute()
             .bottom(px(16.))
-            .left_0()
-            .right_0()
+            .inset_start_0()
+            .inset_end_0()
             .justify_center()
             .child(
                 h_flex()
@@ -466,7 +468,7 @@ impl BooksPage {
             // The diagram's place on the page, and its outline a little outside it.
             div()
                 .absolute()
-                .left(part(area.x, drawn.width))
+                .inset_start(part(area.x, drawn.width))
                 .top(part(area.y, drawn.height))
                 .w(part(area.width, drawn.width))
                 .h(part(area.height, drawn.height))

@@ -20,9 +20,9 @@ pub(super) fn nav_item(label: impl Into<SharedString>, glyph: Icon) -> SidebarMe
 }
 
 fn current_mark(item: SidebarMenuItem, color: Hsla) -> SidebarMenuItem {
-    item.border_l(CURRENT_MARK)
+    item.border_start(CURRENT_MARK)
         .border_color(color)
-        .pl(NAV_INSET - CURRENT_MARK)
+        .pad_start(NAV_INSET - CURRENT_MARK)
 }
 
 const CURRENT_MARK: Pixels = px(3.);
@@ -116,7 +116,7 @@ impl SidebarItem for NavBlock {
                                 .test_support()
                                 .absolute()
                                 .top(px(5. + 32. * row as f32 + 3.))
-                                .left(px(18.))
+                                .inset_start(px(18.))
                                 .size(px(12.))
                                 .rounded_full()
                                 .border_2()
@@ -319,7 +319,7 @@ impl Workspace {
             .bg(cx.theme().tokens.sidebar)
             .text_color(cx.theme().sidebar_foreground)
             .border_color(border)
-            .when(!mac, |sidebar| sidebar.border_r(SIDEBAR_BORDER))
+            .when(!mac, |sidebar| sidebar.border_end(SIDEBAR_BORDER))
             .child(
                 title_bar("sidebar-header")
                     .h(TOPBAR_HEIGHT)
@@ -332,7 +332,7 @@ impl Workspace {
                     .flex_1()
                     .min_h_0()
                     .border_color(border)
-                    .when(mac, |rest| rest.border_r(SIDEBAR_BORDER))
+                    .when(mac, |rest| rest.border_end(SIDEBAR_BORDER))
                     .child(
                         v_flex()
                             .id("sidebar-body")
@@ -340,8 +340,8 @@ impl Workspace {
                             .min_h_0()
                             .overflow_y_scroll()
                             .track_scroll(&self.sidebar_scroll)
-                            .pl(SIDEBAR_INSET)
-                            .pr(SIDEBAR_INSET - SIDEBAR_BORDER)
+                            .pad_start(SIDEBAR_INSET)
+                            .pad_end(SIDEBAR_INSET - SIDEBAR_BORDER)
                             .py_2()
                             .gap_1()
                             .child(div().track_focus(&self.sidebar_pane))
@@ -350,8 +350,8 @@ impl Workspace {
                     .child(
                         v_flex()
                             .flex_none()
-                            .pl(SIDEBAR_INSET)
-                            .pr(SIDEBAR_INSET - SIDEBAR_BORDER)
+                            .pad_start(SIDEBAR_INSET)
+                            .pad_end(SIDEBAR_INSET - SIDEBAR_BORDER)
                             .py_2()
                             .border_t_1()
                             .border_color(border)
@@ -476,7 +476,7 @@ impl Workspace {
                         .items_center()
                         .flex_1()
                         .h_full()
-                        .pl_2()
+                        .pad_start(rems(0.5))
                         .text_sm()
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(name)

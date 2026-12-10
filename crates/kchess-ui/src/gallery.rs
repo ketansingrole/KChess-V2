@@ -5,9 +5,10 @@
 //!
 //! A new shared widget adds its samples to `samples`, one for each state a page draws it in.
 
+use crate::direction::h_flex;
 use crate::space;
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::*;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};

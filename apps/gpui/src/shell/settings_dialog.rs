@@ -3,9 +3,11 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::sidebar::{SidebarItem as _, SidebarMenu};
-use gpui_kit::component::{ActiveTheme as _, Collapsible as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Collapsible as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui_nav::size_class::SizeClass;
@@ -178,8 +180,8 @@ impl Workspace {
             .id("settings-backdrop")
             .absolute()
             .top(TOPBAR_HEIGHT)
-            .left_0()
-            .right_0()
+            .inset_start_0()
+            .inset_end_0()
             .bottom_0()
             .occlude()
             .bg(overlay)
@@ -241,11 +243,11 @@ impl Workspace {
             .when(pane == Pane::Both, |list| {
                 list.w(SECTIONS_WIDTH)
                     .flex_none()
-                    .border_r_1()
+                    .border_end_1()
                     .border_color(palette.border)
             })
             .when(pane == Pane::ListAlone, |list| {
-                list.flex_1().rounded_br(inner_corner())
+                list.flex_1().rounded_bottom_end(inner_corner())
             })
             .overflow_y_scroll()
             .track_scroll(&self.sections.scroll)
@@ -255,7 +257,7 @@ impl Workspace {
             .bg(cx.theme().tokens.sidebar)
             // GPUI clips the dialog to a rectangle, not its rounded
             // one: the sidebar's fill takes the corner, inside the border.
-            .rounded_bl(inner_corner())
+            .rounded_bottom_start(inner_corner())
             .children(blocks);
         let page = div()
             .flex_1()

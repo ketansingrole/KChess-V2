@@ -4,12 +4,13 @@
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Icon, Sizable as _, h_flex};
+use gpui_kit::component::{Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::RunKind;
 use kchess_domain::training::endgames::{self, EndgameGoal, Status};
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui_app::runs::Records;

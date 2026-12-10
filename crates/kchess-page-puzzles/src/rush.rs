@@ -4,6 +4,7 @@
 
 use crate::loading::{Epoch, Turn};
 use kchess_contracts::calls;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -13,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{LocalLadderQuery, Puzzle, RunKind, RunRecord, RunSaved};
@@ -21,6 +22,7 @@ use kchess_domain::training::data::data;
 use kchess_domain::training::rush::{
     RushChoice, RushConfig, RushEnd, RushState, RushVariant, combo_progress, format_run_clock,
 };
+use kchess_ui::direction::h_flex;
 use kchess_ui_app::runs::Records;
 
 use super::stats::PuzzleStats;
@@ -906,7 +908,7 @@ impl PuzzleRush {
                 div()
                     .absolute()
                     .top(px(12.))
-                    .right(px(12.))
+                    .inset_end(px(12.))
                     .px(space::M)
                     .py(space::XS)
                     .rounded_full()

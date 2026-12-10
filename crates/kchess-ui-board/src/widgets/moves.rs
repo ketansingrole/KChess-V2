@@ -3,6 +3,7 @@
 use super::*;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use kchess_domain::variant::Setup;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -62,8 +63,8 @@ pub fn sheet_number(
         .test_support()
         .w(SHEET_NUMBER_WIDTH)
         .flex_none()
-        .pr(space::S)
-        .text_right()
+        .pad_end(space::S)
+        .text_align_end()
         .text_color(palette.dimmed)
         .child(number.to_string())
 }
@@ -494,7 +495,7 @@ pub fn text_entry(
                     .flex()
                     .items_center()
                     .justify_center()
-                    .border_l_1()
+                    .border_start_1()
                     .border_color(palette.border)
                     .text_color(palette.text_muted)
                     .child("↵"),
@@ -555,12 +556,12 @@ pub fn lone_entry(entry: Div) -> Div {
 }
 
 fn entry_line(entry: Div, controls: Option<AnyElement>) -> Div {
-    h_flex().w_full().min_w_0().justify_end().child(
+    h_flex().w_full().min_w_0().justify_row_end().child(
         h_flex()
             .flex_1()
             .min_w_0()
             .gap(space::S)
-            .justify_end()
+            .justify_row_end()
             .child(entry)
             .children(controls.map(|controls| {
                 div()

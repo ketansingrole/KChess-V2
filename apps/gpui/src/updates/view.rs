@@ -6,10 +6,11 @@
 use crate::theme::font;
 use crate::theme::icon_size;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::Settings;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 

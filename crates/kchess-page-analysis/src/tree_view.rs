@@ -3,6 +3,7 @@
 //! each move.
 
 use super::*;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -192,7 +193,7 @@ impl TreeView<'_> {
             .child(crate::notation::shown(&node.san, &self.figurine))
             .children(glyph.map(|(glyph, _)| {
                 div()
-                    .ml(space::HAIRLINE)
+                    .margin_start(space::HAIRLINE)
                     .font_weight(FontWeight::MEDIUM)
                     .child(glyph)
             }))
@@ -213,7 +214,7 @@ impl TreeView<'_> {
                                 .id(SharedString::from(format!("label-{path}")))
                                 .test_support()
                                 .aria_label(label.clone())
-                                .ml(space::HAIRLINE)
+                                .margin_start(space::HAIRLINE)
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(color)
                                 .tooltip(move |window, cx| {
@@ -230,7 +231,7 @@ impl TreeView<'_> {
                     .id(SharedString::from(format!("novelty-{path}")))
                     .test_support()
                     .aria_label(said.clone())
-                    .ml(space::XXS)
+                    .margin_start(space::XXS)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(palette.info)
                     .tooltip(move |window, cx| {
@@ -288,7 +289,7 @@ impl TreeView<'_> {
             .when(!number.is_empty(), |chip| {
                 chip.child(
                     div()
-                        .mr(space::XXS)
+                        .margin_end(space::XXS)
                         .font_weight(FontWeight::NORMAL)
                         .text_color(palette.dimmed)
                         .child(number),
@@ -318,9 +319,9 @@ impl TreeView<'_> {
                     .w_full()
                     .px(space::S)
                     .py(space::XS)
-                    .border_l_2()
+                    .border_start(px(2.))
                     .border_color(tint(palette.primary, kchess_ui::theme::Tint::Heavy))
-                    .rounded_r(radii::BOX)
+                    .rounded_end(radii::BOX)
                     .bg(palette.elevated)
             })
             .when(!block, |comment| comment.mx(space::XS))
@@ -435,9 +436,9 @@ impl TreeView<'_> {
             .when(!lines.is_empty(), |block| {
                 block.child(
                     v_flex()
-                        .ml(space::S)
-                        .pl(space::S)
-                        .border_l_2()
+                        .margin_start(space::S)
+                        .pad_start(space::S)
+                        .border_start(px(2.))
                         .border_color(palette.border)
                         .children(lines),
                 )

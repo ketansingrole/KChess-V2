@@ -2,6 +2,7 @@
 //! panel beside it.
 
 use super::*;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -169,7 +170,7 @@ impl ComputerPage {
                     h_flex()
                         .w(px(236.))
                         .min_w_0()
-                        .pl(space::S)
+                        .pad_start(space::S)
                         .gap(space::XS)
                         .rounded(radii::BOX)
                         .bg(palette.elevated)

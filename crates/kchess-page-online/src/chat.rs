@@ -4,10 +4,12 @@
 use crate::prefs::ViewPreference;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::online_game::model::ChatEntry;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::icon_size;
@@ -117,7 +119,7 @@ impl OnlinePage {
                 .id("chat-dock")
                 .occlude()
                 .absolute()
-                .right(px(16.))
+                .inset_end(px(16.))
                 .bottom_0()
                 .w(px(320.))
                 .rounded_t(radii::BOX)

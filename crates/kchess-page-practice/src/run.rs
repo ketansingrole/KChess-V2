@@ -3,15 +3,16 @@
 //! and the best scores the core keeps for each drill (`kchess_ui_app::runs::Records`).
 
 use kchess_contracts::types::{RunInput, RunKind};
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::time::{Duration, Instant};
 
-use gpui_kit::component::h_flex;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use kchess_ui_app::runs::Records;
 
 use crate::theme::{Palette, Tint, radii, tint};
@@ -393,7 +394,7 @@ pub(crate) fn training_list(
                         .child(div().min_w_0().child(item.title))
                         .children(item.aside.map(|aside| {
                             div()
-                                .ml_auto()
+                                .margin_start(auto())
                                 .text_size(font::SMALL)
                                 .text_color(palette.text_muted)
                                 .child(aside)

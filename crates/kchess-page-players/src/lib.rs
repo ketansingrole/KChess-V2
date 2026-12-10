@@ -49,11 +49,12 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputState, Textarea, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{FidePlayer, LeaderboardCategory, LeaderboardTitles, LichessUser};
 use kchess_domain::perf::{Perf, Speed};
+use kchess_ui::direction::h_flex;
 
 use kchess_ui::icon;
 use kchess_ui::theme::{Palette, radii};

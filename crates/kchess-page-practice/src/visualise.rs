@@ -3,6 +3,7 @@
 //! played out on the board and the next round starts; a timed run keeps a best per level and
 //! length, untimed practice none.
 
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use std::sync::OnceLock;
@@ -10,11 +11,12 @@ use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Disableable as _, IndexPath, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, IndexPath, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{CoordinateMode, RunKind};
 use kchess_domain::training::visualise::{self, Answer, LEVEL_PLIES, Question, Round};
+use kchess_ui::direction::h_flex;
 use shakmaty::uci::UciMove;
 use shakmaty::variant::VariantPosition;
 use shakmaty::{CastlingMode, Chess, Color, Move, Position as _, Square};
@@ -589,7 +591,7 @@ impl Visualise {
         cx: &mut Context<Self>,
     ) -> E {
         panel = panel
-            .child(h_flex().justify_end().child(widgets::view_toggles(cx)))
+            .child(h_flex().justify_row_end().child(widgets::view_toggles(cx)))
             .child(run::field(
                 text::practice::LEVEL.as_str(),
                 Select::new(&self.level_select)

@@ -142,6 +142,7 @@ const ICONS: &[(&str, Option<&str>)] = &[
     ("mouse-pointer-click", Some("cursor_hover")),
     ("palette", Some("color")),
     ("panel-left", Some("panel_left")),
+    ("panel-right", Some("panel_right")),
     ("pause", Some("pause")),
     ("pencil", Some("edit")),
     ("pencil-ruler", Some("pen")),

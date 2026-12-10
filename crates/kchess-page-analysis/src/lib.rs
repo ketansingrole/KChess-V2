@@ -150,12 +150,11 @@ use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMen
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::select::{Select, SelectState};
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{
-    Disableable as _, IndexPath, Sizable as _, WindowExt as _, h_flex, v_flex,
-};
+use gpui_kit::component::{Disableable as _, IndexPath, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::{CoreError, Level};
+use kchess_ui::direction::h_flex;
 use shakmaty::{Color, Square};
 
 use crate::board::{Badge, BoardState, ChessBoard};

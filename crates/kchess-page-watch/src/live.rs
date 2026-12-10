@@ -8,6 +8,7 @@ use kchess_contracts::types::{Crosstable, Named, TvPastGame, WatchFrame, WatchPh
 use kchess_domain::perf::Speed;
 use kchess_domain::training::clock::format_clock;
 use kchess_domain::variant::{Setup, Variant};
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -17,9 +18,10 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use shakmaty::Color;
 
 use super::{WatchPage, label, live_badge, origin_of, player_of};
@@ -1152,8 +1154,8 @@ fn h2h_row(
             div()
                 .id(("watch-h2h-all", index))
                 .w(px(48.))
-                .pr(space::M_NUDGE)
-                .text_right()
+                .pad_end(space::M_NUDGE)
+                .text_align_end()
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(lead(row.all_time, other.all_time))
                 .tooltip(move |window, cx| {

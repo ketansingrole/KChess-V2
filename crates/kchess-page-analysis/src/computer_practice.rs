@@ -11,7 +11,7 @@ use kchess_ui::theme::font::TextRole as _;
 use std::time::Instant;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
@@ -21,6 +21,7 @@ use kchess_domain::games::Host;
 use kchess_domain::games::computer::Effect;
 use kchess_domain::games::practice::{Line, Practice, Rating, Request};
 use kchess_domain::variant::Setup;
+use kchess_ui::direction::h_flex;
 use shakmaty::{Color, Square};
 
 use super::AnalysisPage;

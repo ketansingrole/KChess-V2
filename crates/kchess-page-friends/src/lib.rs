@@ -11,6 +11,7 @@
 
 use kchess_hack as _;
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -34,9 +35,10 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 
 use kchess_ui::icon;
 use kchess_ui::theme::{Palette, radii};
@@ -702,7 +704,7 @@ fn friend_actions(
         (name.clone(), name.clone(), name.clone(), name.clone());
     h_flex()
         .w(px(218.))
-        .justify_end()
+        .justify_row_end()
         .gap(space::XS)
         .when(playing, |row| {
             row.child(
@@ -1044,7 +1046,7 @@ impl FriendsPage {
             .gap(space::M)
             .child(player_search::centred_search(search, None))
             .when(!actions.is_empty(), |header| {
-                header.child(h_flex().justify_end().gap(space::S).children(actions))
+                header.child(h_flex().justify_row_end().gap(space::S).children(actions))
             });
         let body = if friends.is_empty() {
             widgets::card(palette)

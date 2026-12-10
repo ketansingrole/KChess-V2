@@ -31,9 +31,10 @@ use kchess_ui_nav::page::{Page, PageView};
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 
 use crate::core::AppCore;
 use crate::theme::{Palette, radii};

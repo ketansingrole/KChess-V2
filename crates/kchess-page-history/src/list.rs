@@ -3,6 +3,7 @@
 
 use super::*;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -324,8 +325,8 @@ impl HistoryPage {
         columns(
             h_flex()
                 .id("history-head")
-                .pl(space::M)
-                .pr(space::S)
+                .pad_start(space::M)
+                .pad_end(space::S)
                 .pb(space::S)
                 .border_b_1()
                 .border_color(palette.border),
@@ -428,8 +429,8 @@ impl HistoryPage {
                     game.white.as_str(),
                     game.black.as_str(),
                 ))
-                .pl(space::M)
-                .pr(space::S)
+                .pad_start(space::M)
+                .pad_end(space::S)
                 .py(space::M)
                 .when(index > 0, |row| {
                     row.border_t_1().border_color(palette.border)

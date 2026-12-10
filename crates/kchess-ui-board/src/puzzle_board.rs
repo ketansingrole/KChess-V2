@@ -8,11 +8,12 @@ use kchess_ui::text;
 use std::time::Duration;
 
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use kchess_contracts::types::{Puzzle, PuzzleWrongMove};
 use kchess_domain::trainer::puzzle_session::Detail;
 use kchess_domain::variant::Setup;
+use kchess_ui::direction::h_flex;
 use shakmaty::Color;
 
 use crate::board::{Arrow, BoardEvent, BoardState, ChessBoard};

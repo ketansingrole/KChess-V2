@@ -60,13 +60,14 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{Disableable as _, Icon, IndexPath, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Icon, IndexPath, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{
     AppTheme, Appearance, CloseAction, CoordinateMode, EngineLevel, EngineStatus, PieceAnimation,
     ProfileArea, PromotionMode, Settings,
 };
+use kchess_ui::direction::h_flex;
 use shakmaty::{Color, Piece, Role};
 
 use crate::board::looks;

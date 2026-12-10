@@ -2,10 +2,11 @@
 //! the engine, the moves played, and what went wrong.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::variant::{Setup, Variant};
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::text;

@@ -1,7 +1,9 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::text::TextView;
-use gpui_kit::component::{Selectable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Selectable as _, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::*;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 
@@ -294,7 +296,7 @@ impl Render for HelpView {
                     .ghost()
                     .small()
                     .w_full()
-                    .justify_start()
+                    .justify_row_start()
                     .icon(icon(article.icon))
                     .label(article.title())
                     .selected(selected)
@@ -311,7 +313,7 @@ impl Render for HelpView {
             .min_w_0()
             .h_full()
             .overflow_y_scroll()
-            .pr(space::S)
+            .pad_end(space::S)
             .gap(space::S)
             .child(
                 div()

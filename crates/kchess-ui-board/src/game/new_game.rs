@@ -5,9 +5,11 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::select::{Select, SelectState};
-use gpui_kit::component::{Disableable as _, IndexPath, WindowExt as _, h_flex};
+use gpui_kit::component::{Disableable as _, IndexPath, WindowExt as _};
 use gpui_kit::*;
 use kchess_domain::variant::Variant;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -160,7 +162,7 @@ pub fn actions(
     on_start: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Div {
     h_flex()
-        .justify_end()
+        .justify_row_end()
         .gap(space::S)
         .child(
             Button::new(cancel)

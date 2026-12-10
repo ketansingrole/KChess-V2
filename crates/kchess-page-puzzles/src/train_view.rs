@@ -1,6 +1,7 @@
 //! The Train tab drawn: its choices, the board or what stands in for it, and the status panel.
 
 use super::*;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -317,7 +318,7 @@ impl PuzzlesPage {
         }
         line = line.child(
             h_flex()
-                .ml_auto()
+                .margin_start(auto())
                 .gap(space::S)
                 .when(day_streak >= 2., |row| {
                     row.child(

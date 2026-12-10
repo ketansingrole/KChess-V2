@@ -15,6 +15,7 @@ use kchess_contracts::{CoreError, calls};
 
 pub(crate) fn init(cx: &mut App) {
     gpui_kit::init(cx);
+    kchess_ui::direction::follow_language(cx);
     crate::pages::register_pages(cx);
     crate::menu::init(cx);
     crate::help::init(cx);

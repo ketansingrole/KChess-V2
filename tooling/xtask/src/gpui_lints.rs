@@ -59,6 +59,7 @@ mod dropped_failure;
 mod icon_per_label;
 mod literal_text;
 mod motion;
+mod physical_edge;
 mod render;
 mod unguarded_answer;
 mod unlogged_failure;
@@ -653,6 +654,14 @@ pub fn check(repo: &Path) -> Result {
             let lines: Vec<&str> = text.lines().collect();
             findings.extend(
                 literal_text::found(&file)
+                    .into_iter()
+                    .filter(|finding| !allowed(&lines, finding.line, finding.lint)),
+            );
+        }
+        if physical_edge::applies_to(path) {
+            let lines: Vec<&str> = text.lines().collect();
+            findings.extend(
+                physical_edge::found(&file)
                     .into_iter()
                     .filter(|finding| !allowed(&lines, finding.line, finding.lint)),
             );

@@ -1,11 +1,12 @@
 //! The bots online on Lichess, each challenged as a player is, with the form's game.
 
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::OnlineBot;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;

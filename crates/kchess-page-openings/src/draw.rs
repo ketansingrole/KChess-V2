@@ -1,4 +1,5 @@
 use super::*;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -136,9 +137,9 @@ impl OpeningsPage {
             .when(open, |entry| {
                 entry.child(
                     v_flex()
-                        .ml(space::M)
-                        .pl(space::M)
-                        .border_l_1()
+                        .margin_start(space::M)
+                        .pad_start(space::M)
+                        .border_start_1()
                         .border_color(palette.border)
                         .children(
                             node.children
@@ -314,8 +315,8 @@ impl OpeningsPage {
             .aria_label(recent.name.clone())
             .w(item)
             .gap(space::S)
-            .pl(space::S_NUDGE)
-            .pr(space::M)
+            .pad_start(space::S_NUDGE)
+            .pad_end(space::M)
             .py(space::S_NUDGE)
             .border_1()
             .border_color(palette.border)

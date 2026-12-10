@@ -8,11 +8,13 @@ use crate::widgets::Pressable as _;
 use crate::widgets::{self, KeyboardFocus as _};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::LichessId;
 use kchess_contracts::types::{BroadcastAlert, BroadcastTourDetail};
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -187,8 +189,8 @@ impl WatchPage {
                     .flex_none()
                     .gap(space::M)
                     .py(space::S_NUDGE)
-                    .pl(space::M)
-                    .pr(space::S_NUDGE)
+                    .pad_start(space::M)
+                    .pad_end(space::S_NUDGE)
                     .rounded(radii::BOX)
                     .border_1()
                     .border_color(palette.border)

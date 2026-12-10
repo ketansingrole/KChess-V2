@@ -10,6 +10,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::Puzzle;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 
@@ -213,7 +214,7 @@ impl Render for DailyPuzzle {
                     &palette,
                 )
                 .child(
-                    gpui_kit::component::h_flex()
+                    h_flex()
                         .mt(space::M)
                         .gap(space::S)
                         .child(
@@ -230,7 +231,7 @@ impl Render for DailyPuzzle {
                         ),
                 )
                 .into_any_element(),
-                None => gpui_kit::component::h_flex()
+                None => h_flex()
                     .gap(space::S)
                     .text_color(palette.text_muted)
                     .child(crate::widgets::spinner(

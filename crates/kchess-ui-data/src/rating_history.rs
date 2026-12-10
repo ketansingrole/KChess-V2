@@ -8,9 +8,10 @@ use kchess_ui::theme::font;
 use std::rc::Rc;
 
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 
 use crate::chart::{ChartPoint, LineChart};
 use crate::theme::Palette;

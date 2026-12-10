@@ -9,12 +9,13 @@ use std::time::Duration;
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::{RunKind, RunSummary};
 use kchess_domain::training::lessons::{self, Goal, Reason, Status};
+use kchess_ui::direction::h_flex;
 use kchess_ui_app::runs::Records;
 use shakmaty::Color;
 

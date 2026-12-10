@@ -2,13 +2,14 @@
 //! a team battle's teams, the top game, the games in progress and the totals.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{
     TournamentDetail, TournamentFeatured, TournamentPlayer, TournamentStatus, TournamentSystem,
 };
 use kchess_domain::training::clock::format_clock;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;

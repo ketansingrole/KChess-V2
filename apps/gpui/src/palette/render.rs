@@ -3,9 +3,11 @@
 use crate::theme::font;
 use crate::theme::icon_size;
 use gpui_kit::component::input::Input;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 
@@ -76,8 +78,8 @@ impl Render for CommandPalette {
             .id("palette-panel")
             .absolute()
             .top_0()
-            .left_0()
-            .right_0()
+            .inset_start_0()
+            .inset_end_0()
             .rounded(radii::BOX)
             .border_1()
             .border_color(palette.border_accented)
@@ -310,7 +312,7 @@ fn palette_footer(palette: &Palette) -> Div {
         .child(hint(text::app::ESC.as_str(), text::app::CLOSE_2.as_str()))
         .child(
             h_flex()
-                .ml_auto()
+                .margin_start(auto())
                 .gap(space::XS)
                 .child(kbd(">", palette))
                 .child(text::app::COMMANDS_2)

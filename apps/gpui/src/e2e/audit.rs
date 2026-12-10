@@ -180,11 +180,31 @@ fn every_page_lays_out_its_controls_at_the_largest_interface_sizes(
 
 #[gpui_kit::test]
 fn the_translated_pages_hold_their_place_when_their_words_grow(cx: &mut gpui_kit::TestAppContext) {
-    use kchess_ui::text::{Language, use_language_on_this_thread};
-    use_language_on_this_thread(Some(Language::Pseudo));
+    use kchess_ui::text::Language;
+    let findings = every_page_in(Language::Pseudo, cx, |label| label.contains('['));
+    assert_no_findings(&findings);
+}
+
+#[gpui_kit::test]
+fn the_pages_hold_their_place_when_they_read_right_to_left(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui::text::{Language, RIGHT_TO_LEFT_MARK};
+    let findings = every_page_in(Language::PseudoRightToLeft, cx, |label| {
+        label.starts_with(RIGHT_TO_LEFT_MARK)
+    });
+    assert_no_findings(&findings);
+}
+
+fn every_page_in(
+    language: kchess_ui::text::Language,
+    cx: &mut gpui_kit::TestAppContext,
+    translated: impl Fn(&str) -> bool,
+) -> Findings {
+    use kchess_ui::text::use_language_on_this_thread;
+    use_language_on_this_thread(Some(language));
     let mut app = Harness::start(cx);
+    app.with_window(|_, cx| kchess_ui::direction::follow_language(cx));
     let home = Page::Dashboard.info().label.text();
-    assert!(home.starts_with('[') && home.ends_with(']'), "{home}");
+    assert!(translated(&home), "{home}");
     let pages: Vec<(Page, gpui_kit::SharedString)> = Page::all()
         .map(|page| (page, page.info().label.text()))
         .collect();
@@ -203,15 +223,40 @@ fn the_translated_pages_hold_their_place_when_their_words_grow(cx: &mut gpui_kit
                 elements
                     .iter()
                     .filter_map(ElementSnapshot::label)
-                    .any(|label| label.starts_with('[')),
-                "{place}: no name in the pseudo-locale"
+                    .any(&translated),
+                "{place}: no name in {language:?}"
             );
             check(&place, across, &elements, &mut findings);
             named_inside(&place, across, &elements, &mut findings);
+            starts_on_its_side(&place, across, &home, language, &elements, &mut findings);
         }
     }
     use_language_on_this_thread(None);
-    assert_no_findings(&findings);
+    app.with_window(|_, cx| kchess_ui::direction::follow_language(cx));
+    findings
+}
+
+fn starts_on_its_side(
+    place: &str,
+    across: f32,
+    home: &str,
+    language: kchess_ui::text::Language,
+    elements: &[ElementSnapshot],
+    findings: &mut Findings,
+) {
+    for named_home in elements
+        .iter()
+        .filter(|element| element.visible() && element.label() == Some(home))
+    {
+        let centre = f32::from(named_home.bounds().center().x);
+        if (centre > across / 2.) != language.is_right_to_left() {
+            findings.problems.push(format!(
+                "{place}: {home} ({:?}) is at {centre} of {across}, on the wrong side for \
+                 {language:?}",
+                named_home.role()
+            ));
+        }
+    }
 }
 
 fn named_inside(page: &str, width: f32, elements: &[ElementSnapshot], findings: &mut Findings) {

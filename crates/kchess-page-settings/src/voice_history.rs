@@ -10,11 +10,12 @@ use kchess_ui::theme::icon_size;
 use std::collections::HashMap;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::check::VoiceLimit;
 use kchess_contracts::types::{VoiceAttempt, VoiceOutcome};
+use kchess_ui::direction::h_flex;
 use kchess_ui::notice::PushNotice as _;
 
 use crate::core::AppCore;

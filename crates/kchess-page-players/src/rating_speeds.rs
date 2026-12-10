@@ -8,9 +8,10 @@ use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::collections::HashSet;
 
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use std::collections::BTreeMap;
 
 use kchess_contracts::types::{RatingSeries, UserPerf};

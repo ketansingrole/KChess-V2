@@ -17,6 +17,7 @@
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -37,14 +38,13 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{
-    Disableable as _, IndexPath, Sizable as _, WindowExt as _, h_flex, v_flex,
-};
+use gpui_kit::component::{Disableable as _, IndexPath, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::{ChapterInput, Study, StudyCommand, StudyCommandResult};
 use kchess_domain::records::studies::StudySummary;
+use kchess_ui::direction::h_flex;
 use kchess_ui::notice::Notice;
 use shakmaty::Color;
 
@@ -1011,7 +1011,7 @@ impl Render for StudiesPage {
                     .when(count > 0 || lichess, |page| {
                         page.child(
                             h_flex()
-                                .justify_end()
+                                .justify_row_end()
                                 .mb(space::XL)
                                 .child(Self::header_actions()),
                         )

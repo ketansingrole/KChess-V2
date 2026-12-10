@@ -1,9 +1,10 @@
 //! Settings → Updates: this version, whether a newer one is out, its download and installation
 //! (the app's updater draws them, `host::Updater`), the update preferences, and About's links.
 
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use kchess_contracts::types::Settings;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;

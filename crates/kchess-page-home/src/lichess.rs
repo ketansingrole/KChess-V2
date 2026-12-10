@@ -7,7 +7,7 @@
 use crate::loading::{Loading, failure};
 use crate::widgets::KeyboardFocus as _;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::check::{GameAccount, Username};
@@ -16,6 +16,7 @@ use kchess_contracts::types::{
     RatingSeries, UserPerf,
 };
 use kchess_contracts::{CoreError, calls};
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text::{self, Message};
 use kchess_ui::theme::font;

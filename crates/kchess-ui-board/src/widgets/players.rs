@@ -1,6 +1,7 @@
 //! The player line above and below a board: names, avatars, clocks and material.
 
 use super::*;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::chess;
@@ -50,7 +51,7 @@ pub fn avatar(glyph: Icon, side: Side, active: bool, palette: &Palette) -> impl 
                 div()
                     .absolute()
                     .top(px(-2.))
-                    .left(px(-2.))
+                    .inset_start(px(-2.))
                     .size(px(34.))
                     .rounded(radii::BOX)
                     .border_2()
@@ -60,7 +61,7 @@ pub fn avatar(glyph: Icon, side: Side, active: bool, palette: &Palette) -> impl 
         .child(
             div()
                 .absolute()
-                .right(px(-4.))
+                .inset_end(px(-4.))
                 .bottom(px(-4.))
                 .size(px(13.))
                 .rounded_full()
@@ -164,7 +165,7 @@ pub fn material(fen: &str, white: bool, set: &str, palette: &Palette) -> Option<
                         .path(path.clone())
                         .size(px(16.))
                         .text_color(palette.toned)
-                        .when(n > 0, |piece| piece.ml(-CAPTURED_OVERLAP))
+                        .when(n > 0, |piece| piece.margin_start(-CAPTURED_OVERLAP))
                 }))
             }))
             .when(lead > 0., |row| row.child(format!("+{lead}")))

@@ -4,7 +4,7 @@
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -12,6 +12,8 @@ use kchess_contracts::check::{DatabaseId, PlayerName};
 use kchess_contracts::types::{GameDbPlayerReport, GameDbRecord, GameDbRow, GameDbSideReport};
 use kchess_ui::chart::{ChartPoint, LineChart};
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -207,11 +209,11 @@ impl PlayerReport {
                     div()
                         .w(px(40.))
                         .flex_none()
-                        .text_right()
+                        .text_align_end()
                         .text_color(muted)
                         .child(opening.record.games.to_string()),
                 )
-                .child(div().w(px(40.)).flex_none().text_right().child(score))
+                .child(div().w(px(40.)).flex_none().text_align_end().child(score))
         });
         v_flex()
             .flex_1()

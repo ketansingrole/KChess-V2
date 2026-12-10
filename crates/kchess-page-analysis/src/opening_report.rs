@@ -11,6 +11,7 @@ use kchess_contracts::types::{
 use kchess_domain::tree::pv_san;
 use kchess_domain::variant::Variant;
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -118,7 +119,7 @@ impl OpeningReport {
                 div()
                     .w(px(56.))
                     .flex_none()
-                    .text_right()
+                    .text_align_end()
                     .text_size(font::SMALL)
                     .text_color(palette.text_muted)
                     .child(widgets::format_count(games as f64)),

@@ -44,7 +44,7 @@ reviews hold are cited from the published texts as their reviewers know them.
 | Writing | 7 | 9 | 9.5 |
 | Perceived performance | 8 | 9 | 9.5 |
 | Privacy and trust | 7.5 | 9 | 9.5 |
-| Localization | 2 | 7 | 9.5 |
+| Localization | 2 | 8 | 9.5 |
 
 ## What holds it up
 
@@ -240,7 +240,7 @@ profile (ADR 0082). What remains:
 - Delete all data erases the profile when KChess quits: erase it before quitting, so a crash in
   between cannot leave it.
 
-### Localization (7)
+### Localization (8)
 
 Dates, times, numbers and plural forms follow the system's region, through ICU4X's CLDR
 formatters (ADR 0084): the region is read on macOS (with its 24-hour switch), Windows (with its
@@ -261,8 +261,17 @@ boilerplate) read the catalog as well as the code. A pseudo-locale (accented, 40
 bracketed; `KCHESS_PSEUDO_LOCALE=1` in development builds) runs the layout audit over every page
 at every audit size, and nothing is cut off or overlaps; it found six layouts that broke when
 words grew (Tournaments' toolbar, Analysis's tool tabs, Settings' rows, Board editor's castling
-boxes, Puzzles' empty-board buttons, a one-symbol segment), which now wrap or shorten. What
-remains:
+boxes, Puzzles' empty-board buttons, a one-symbol segment), which now wrap or shorten.
+
+The layout reads right to left (ADR 0202). Every row is `kchess_ui::direction::h_flex`, which
+follows the language's direction, and the 123 edges outside the board and the charts are logical
+(`pad_start`, `inset_end`, `border_start_1`, `text_align_end`…); GPUI Kit's components follow the
+same direction, set from the language. Direction-bearing icons (chevrons, arrows, the sidebar's
+panel) mirror; the board, the charts and Tournaments' timeline do not, by design. Fluent's
+isolation marks are on in right-to-left languages. A right-to-left pseudo-locale
+(`KCHESS_PSEUDO_LOCALE=rtl`) runs the layout audit over every page at every size and checks that
+the sidebar and the page title sit on the right; a lint (`physical_edge`) refuses a new physical
+edge or a left-to-right-only row. What remains:
 
 - Messages composed in the core stay English: about 1,100 literals in `kchess-core*` and
   `kchess-contracts` (errors, notices, Lichess's reasons) reach the app as text. Each needs a typed
@@ -272,10 +281,10 @@ remains:
   still English words a page shows.
 - English is the only language, and the formats are English's in the system's region (`en-DE`
   for `de-DE`), so month and weekday names stay English until real locales arrive.
-- 167 physical edges and no logical ones, though GPUI Kit offers both; Fluent's isolation marks
-  are off until the right-to-left audit.
-- The stages left: logical edges and a right-to-left audit (stage 4); German and Arabic, drafted
-  by machine and then reviewed (stage 5).
+- The right-to-left lint reads syntax: an edge written into a `StyleRefinement`, or a
+  `div().flex()` row, passes it, and only the audit sees them. How macOS's traffic lights and
+  Windows' caption buttons sit beside a right-to-left layout is not verified.
+- The stage left: German and Arabic, drafted by machine and then reviewed (stage 5).
 
 ## Progress
 

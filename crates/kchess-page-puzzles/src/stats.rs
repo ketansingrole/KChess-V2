@@ -6,7 +6,7 @@
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -14,6 +14,8 @@ use kchess_contracts::check::{Days, Username};
 use kchess_contracts::types::{
     LichessUser, PuzzleDashboard, RatingSeries, Reply, StormDashboard, StormHighs,
 };
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::locale::Form;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -564,7 +566,7 @@ impl PuzzleStats {
     /// The account and period, and Refresh.
     fn render_controls(&self, cx: &Context<Self>) -> Div {
         h_flex()
-            .justify_end()
+            .justify_row_end()
             .gap(space::S)
             .when(self.accounts.len() > 1, |row| {
                 row.child(
@@ -751,7 +753,7 @@ impl PuzzleStats {
             )
             .into_any_element()
         } else {
-            let cell = |width: f32| div().w(px(width)).text_right();
+            let cell = |width: f32| div().w(px(width)).text_align_end();
             v_flex()
                 .text_size(font::BODY)
                 .child(
@@ -784,7 +786,7 @@ impl PuzzleStats {
         palette: &Palette,
         cx: &Context<Self>,
     ) -> Div {
-        let cell = |width: f32| div().w(px(width)).text_right();
+        let cell = |width: f32| div().w(px(width)).text_align_end();
         let key = row.key.clone();
         let replay = (row.unfixed > 0).then(|| {
             let theme = row.key.clone();
@@ -819,7 +821,7 @@ impl PuzzleStats {
             .child(
                 h_flex()
                     .w(px(ACTIONS))
-                    .justify_end()
+                    .justify_row_end()
                     .children(replay)
                     .child(
                         Button::new(("stats-train", index))

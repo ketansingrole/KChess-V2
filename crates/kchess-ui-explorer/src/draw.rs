@@ -2,6 +2,7 @@
 //! boards, and the games from the position.
 
 use super::*;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::chess;
@@ -380,7 +381,7 @@ impl PositionExplorer {
                         row.child(
                             div()
                                 .w(px(64.))
-                                .text_right()
+                                .text_align_end()
                                 .text_size(font::SMALL)
                                 .text_color(palette.text_muted)
                                 .child(widgets::format_count(games(entry) as f64)),

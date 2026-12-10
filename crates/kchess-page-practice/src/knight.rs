@@ -9,9 +9,10 @@ use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{IndexPath, Sizable as _, h_flex};
+use gpui_kit::component::{IndexPath, Sizable as _};
 use gpui_kit::*;
 use kchess_contracts::types::{CoordinateMode, RunKind};
+use kchess_ui::direction::h_flex;
 use shakmaty::{Color, Square};
 
 use super::run::{self, Drill, DrillRun, Stage};

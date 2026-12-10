@@ -18,6 +18,7 @@
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
@@ -31,13 +32,14 @@ use kchess_ui_board::{board, game, widgets};
 use kchess_ui_data::rating_history;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Icon, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::types::{ComputerSession, HistoryKind, PlayedGame, SessionDocument};
 use kchess_domain::variant::Setup;
+use kchess_ui::direction::h_flex;
 use kchess_ui_nav::page::PageView;
 use shakmaty::{Color, Position as _};
 
@@ -1029,7 +1031,7 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
                         .child(
                             div()
                                 .flex_none()
-                                .text_right()
+                                .text_align_end()
                                 .text_color(palette.text_muted)
                                 .child(game_detail(&game)),
                         )
@@ -1037,7 +1039,7 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
                             div()
                                 .w(px(52.))
                                 .flex_none()
-                                .text_right()
+                                .text_align_end()
                                 .text_color(palette.text_muted)
                                 .child(short_date(game.started_at)),
                         )

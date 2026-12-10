@@ -10,10 +10,12 @@ use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::popover::Popover;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{NotificationEntry, NotificationLink};
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 
@@ -129,7 +131,7 @@ impl Render for Bell {
                     .test_support()
                     .absolute()
                     .top(px(3.))
-                    .right(px(3.))
+                    .inset_end(px(3.))
                     .size(px(8.))
                     .rounded_full()
                     .border_1()

@@ -1,6 +1,7 @@
 //! The side panel's building blocks: headings, hints, cards, columns and empty states.
 
 use super::*;
+use crate::direction::LogicalEdges as _;
 use crate::space;
 use crate::theme::font;
 use crate::theme::font::TextRole as _;
@@ -363,8 +364,8 @@ pub fn columns(width: Pixels, min: Pixels, gap: Pixels) -> (usize, Pixels) {
 /// border.
 pub fn bar_segment(segment: Div, (first, last): (bool, bool), radius: Pixels) -> Div {
     segment
-        .when(first, |segment| segment.rounded_l(radius))
-        .when(last, |segment| segment.rounded_r(radius))
+        .when(first, |segment| segment.rounded_start(radius))
+        .when(last, |segment| segment.rounded_end(radius))
 }
 
 /// A bordered, raised box with the page's standard padding.
@@ -386,8 +387,8 @@ pub enum CardPart {
 pub fn card_part(part: CardPart, palette: &Palette) -> Div {
     let part_of = v_flex()
         .px(space::M)
-        .border_l_1()
-        .border_r_1()
+        .border_start_1()
+        .border_end_1()
         .border_color(palette.border)
         .bg(palette.elevated);
     match part {

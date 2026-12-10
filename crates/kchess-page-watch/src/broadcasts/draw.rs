@@ -12,11 +12,13 @@ use crate::widgets::{self, KeyboardFocus as _, Side, Tone};
 use crate::{WatchPage, label, origin_of, player_of};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::Select;
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::BroadcastGame;
 use kchess_domain::training::clock::format_clock;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -261,7 +263,7 @@ impl WatchPage {
             .w(board_size + bar_room)
             .flex_none()
             .gap(widgets::STACK_GAP)
-            .child(div().pl(bar_room).child(line(!orientation)))
+            .child(div().pad_start(bar_room).child(line(!orientation)))
             .child(
                 h_flex()
                     .h(board_size)
@@ -270,7 +272,7 @@ impl WatchPage {
                     .gap(space::S)
                     .map(|row| match eval_bar {
                         Some(bar) => row.child(bar),
-                        None => row.pl(bar_room),
+                        None => row.pad_start(bar_room),
                     })
                     .child(
                         div()
@@ -278,7 +280,7 @@ impl WatchPage {
                             .child(crate::board::cached(&broadcasts.board)),
                     ),
             )
-            .child(div().pl(bar_room).child(line(orientation)));
+            .child(div().pad_start(bar_room).child(line(orientation)));
         let board_column = crate::game::surface::wheel(board_column, cx);
         let sans = view::sans(&setup, &moves);
         let select = select_ply(cx.entity().downgrade());

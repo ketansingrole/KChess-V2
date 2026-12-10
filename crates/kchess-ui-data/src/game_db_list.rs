@@ -3,10 +3,11 @@
 //! room, each row a button with a slot at its end for what the page puts there.
 
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::GameDbRow;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -37,7 +38,7 @@ pub fn head(narrow: bool, palette: &Palette) -> Div {
             head.child(div().flex_1().child("EVENT"))
                 .child(column(84.).child("DATE"))
                 .child(column(44.).child("ECO"))
-                .child(column(52.).text_right().child("MOVES"))
+                .child(column(52.).text_align_end().child("MOVES"))
         })
         .child(div().w(px(END)).flex_none())
 }
@@ -110,7 +111,7 @@ pub fn row(
             )
             .child(
                 column(52.)
-                    .text_right()
+                    .text_align_end()
                     .text_color(muted)
                     .child(game.plies.div_ceil(2).to_string()),
             )

@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::future::Future;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::CoreError;
@@ -16,6 +16,7 @@ use kchess_contracts::check::{Bounded, OptionalAccount, TeamId, Username};
 use kchess_contracts::types::{
     LichessTeam, Reply, TeamJoinRequest, TeamMember, TeamUpdatePage, TournamentSummary,
 };
+use kchess_ui::direction::h_flex;
 
 use super::dialogs::{JoinDialog, MessageMembersDialog};
 use super::{TeamsPage, ago, members, update_row};

@@ -1,6 +1,7 @@
 //! Square colours: is this square light or dark? Answer with the buttons
 //! L and D, or by voice, for thirty seconds; the best score stays on this computer.
 
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::chess;
@@ -8,10 +9,11 @@ use kchess_ui::theme::font;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::RunKind;
+use kchess_ui::direction::h_flex;
 
 use super::coordinates::random_square;
 use super::run::{self, Drill, DrillRun, Stage, Tally};
@@ -356,7 +358,7 @@ impl SquareColors {
 /// A key that answers, beside its answer.
 fn shortcut_key(key: &'static str, palette: &Palette) -> Div {
     div()
-        .ml(space::S_NUDGE)
+        .margin_start(space::S_NUDGE)
         .px(space::XS)
         .rounded(radii::SMALL)
         .border_1()

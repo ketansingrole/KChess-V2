@@ -8,10 +8,12 @@ use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as
 use gpui_kit::component::sidebar::{SidebarItem, SidebarMenu, SidebarMenuItem};
 use gpui_kit::component::{
     ActiveTheme as _, Collapsible, Disableable as _, Icon, Selectable as _, Sizable as _, TitleBar,
-    h_flex, v_flex,
+    v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text::{self, Message};
 use std::time::Duration;
@@ -145,7 +147,12 @@ fn toggle_style(open: bool, window: &Window) -> StyleRefinement {
         ..Default::default()
     };
     style.inset.top = Some(px(0.).into());
-    style.inset.left = Some(toggle_left(window).into());
+    let edge = Some(toggle_left(window).into());
+    if kchess_ui::direction::is_right_to_left() {
+        style.inset.right = edge;
+    } else {
+        style.inset.left = edge;
+    }
     style.size.width = Some(if open { px(100.) } else { TOGGLE_SIDE }.into());
     style.size.height = Some(TOPBAR_HEIGHT.into());
     style
@@ -859,7 +866,7 @@ impl Workspace {
                         .role(Role::Heading)
                         .aria_level(1)
                         .aria_label(title.clone())
-                        .ml(space::S_NUDGE)
+                        .margin_start(space::S_NUDGE)
                         .min_w_0()
                         .truncate()
                         .text_label()
@@ -933,8 +940,8 @@ impl Workspace {
                 .absolute()
                 .top(relative(0.5))
                 .mt(px(-size / 2.))
-                .when(back, |edge| edge.left(px(offset)))
-                .when(!back, |edge| edge.right(px(offset)))
+                .when(back, |edge| edge.inset_start(px(offset)))
+                .when(!back, |edge| edge.inset_end(px(offset)))
                 .size(px(size))
                 .rounded_full()
                 .flex()
@@ -982,7 +989,7 @@ impl Workspace {
     fn render_topbar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         TitleBar::new()
             .h(TOPBAR_HEIGHT)
-            .pl_0()
+            .pad_start(px(0.))
             .bg(cx.theme().background)
             .border_color(cx.theme().border)
             .on_close_window(|_, window, cx| crate::menu::close_window(window.window_handle(), cx))
@@ -996,7 +1003,7 @@ impl Workspace {
         // GPUI Kit's `TitleBar` around it moves and zooms the window.
         div()
             .id("topbar")
-            .flex()
+            .flex_reading_row()
             .flex_1()
             .min_w_0()
             .items_center()
@@ -1035,7 +1042,7 @@ impl Workspace {
             .flex_1()
             .flex_basis(px(0.))
             .min_w(TOP_BAR_SIDE_MIN)
-            .justify_end()
+            .justify_row_end()
             .gap(space::S)
             .when(!crate::network::online(cx), |bar| {
                 bar.child(
@@ -1193,7 +1200,7 @@ impl Render for Workspace {
                                 div()
                                     .size_full()
                                     .relative()
-                                    .left(px(self.swipe_shift))
+                                    .inset_start(px(self.swipe_shift))
                                     // Settings opens over the page it was opened from.
                                     .child(
                                         self.pages

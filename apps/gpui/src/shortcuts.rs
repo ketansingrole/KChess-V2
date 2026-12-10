@@ -2,9 +2,10 @@
 //! app's, and the keys the boards take while no text field has them.
 
 use crate::theme::font;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text::{self, Message};
 

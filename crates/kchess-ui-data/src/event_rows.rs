@@ -2,9 +2,10 @@
 //! (Tournaments' Swiss events, a player's tournaments on Players, a team's events on Teams).
 
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::{Icon, h_flex, v_flex};
+use gpui_kit::component::{Icon, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::{TournamentClock, TournamentStatus, TournamentSummary};
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::text;

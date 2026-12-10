@@ -6,6 +6,7 @@
 use crate::loading::Epoch;
 use crate::prefs::{ViewPreference, ViewPreferences};
 use kchess_domain::color::ColorChoice;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -13,10 +14,11 @@ use kchess_ui::theme::font::TextRole as _;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{CoordinateMode, RunKind, RunRecord, RunSummary};
+use kchess_ui::direction::h_flex;
 use shakmaty::{Color, Square};
 
 use super::run::{self, Drill, DrillRun, Stage, Tally};
@@ -73,7 +75,7 @@ fn shadowed(text: String, size: Pixels, weight: FontWeight, opacity: f32) -> imp
         div()
             .absolute()
             .top(px(dy))
-            .left(px(dx))
+            .inset_start(px(dx))
             .text_color(kchess_ui::theme::chess::over_board_halo().opacity(alpha))
             .child(text.clone())
     };

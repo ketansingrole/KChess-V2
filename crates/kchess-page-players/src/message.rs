@@ -1,6 +1,7 @@
 //! Writing to a player: the message dialog.
 
 use super::*;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -97,7 +98,7 @@ impl Render for MessageDialog {
             }))
             .child(
                 h_flex()
-                    .justify_end()
+                    .justify_row_end()
                     .gap(space::S)
                     .child(
                         Button::new("message-cancel")

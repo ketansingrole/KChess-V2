@@ -4,10 +4,10 @@
 //! its own toolbar (History's games, a database's) and keeps what goes around it: closing, the
 //! previous and next game.
 
-use gpui_kit::component::h_flex;
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use kchess_domain::variant::Setup;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 use shakmaty::{Color, Position as _};

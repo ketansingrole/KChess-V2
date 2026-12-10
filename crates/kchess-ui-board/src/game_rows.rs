@@ -2,12 +2,13 @@
 //! length (History, Home), and a synced Lichess game's row (History, Home, Practice).
 
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::h_flex;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{LichessGame, PlayedGame, ReviewSide};
 use kchess_domain::variant::Variant;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -153,7 +154,7 @@ fn brief_rating_change(diff: Option<i64>, palette: &Palette) -> Div {
     div()
         .w(px(36.))
         .flex_none()
-        .text_right()
+        .text_align_end()
         .text_size(font::SMALL)
         .font_weight(FontWeight::MEDIUM)
         .text_color(match diff {
@@ -284,7 +285,7 @@ pub fn game_row(
             div()
                 .w(px(if detailed { 100. } else { 52. }))
                 .flex_none()
-                .when(!detailed, |date| date.text_right())
+                .when(!detailed, |date| date.text_align_end())
                 .text_color(muted)
                 .child(if detailed {
                     crate::game::game_date(game.created_at as f64)

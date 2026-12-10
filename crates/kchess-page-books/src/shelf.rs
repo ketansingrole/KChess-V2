@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui_reader::book::{self, Cover};
 

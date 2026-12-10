@@ -4,6 +4,7 @@
 use super::*;
 use kchess_contracts::check::BroadcastPlayerId;
 use kchess_contracts::types::{BroadcastPlayer, BroadcastPlayerDetail, BroadcastTeam};
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -427,5 +428,5 @@ fn player_game(
                 diff.to_string()
             })
         }))
-        .child(div().w(px(32.)).flex_none().text_right().child(result))
+        .child(div().w(px(32.)).flex_none().text_align_end().child(result))
 }

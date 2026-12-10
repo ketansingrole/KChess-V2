@@ -4,6 +4,7 @@
 use super::position::{game_over, result_of};
 use super::*;
 use crate::prefs::ViewPreference;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -661,7 +662,7 @@ impl AnalysisPage {
         cx: &Context<Self>,
     ) -> Div {
         v_flex()
-            .pl(EVAL_BAR + EVAL_GAP)
+            .pad_start(EVAL_BAR + EVAL_GAP)
             .gap(space::XS)
             .child(
                 h_flex()
@@ -710,7 +711,7 @@ impl Render for AnalysisPage {
         // A Crazyhouse game's pockets: the far side's above the board, the near side's below.
         let pocket = |color: Color| {
             crate::board::pocket(&self.board, color, cx)
-                .map(|pocket| div().pl(EVAL_BAR + EVAL_GAP).child(pocket))
+                .map(|pocket| div().pad_start(EVAL_BAR + EVAL_GAP).child(pocket))
         };
         let (top_pocket, bottom_pocket) = (pocket(!self.orientation), pocket(self.orientation));
         // What each side has won, as in a game: the far side's above the board, the near
@@ -728,7 +729,7 @@ impl Render for AnalysisPage {
             .child(
                 h_flex()
                     .h(MATERIAL_ROW)
-                    .pl(EVAL_BAR + EVAL_GAP)
+                    .pad_start(EVAL_BAR + EVAL_GAP)
                     .children(material(!self.orientation, "analysis-material-far")),
             )
             .children(top_pocket)
@@ -748,7 +749,7 @@ impl Render for AnalysisPage {
                     })
                     // The bar's place and the gap after it, so the board holds still as the
                     // engine turns on and off.
-                    .when(!show_bar, |row| row.pl(EVAL_BAR + EVAL_GAP))
+                    .when(!show_bar, |row| row.pad_start(EVAL_BAR + EVAL_GAP))
                     .child(
                         crate::game::surface::wheel(div().id("analysis-board").test_support(), cx)
                             .w(board_size)

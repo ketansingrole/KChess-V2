@@ -2,6 +2,7 @@
 //! default, the pickers laid out in a grid, and the row a search revealed, lit.
 
 use super::*;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 
@@ -116,7 +117,7 @@ impl RowMark {
         )
         .absolute()
         .top_0()
-        .left_0()
+        .inset_start_0()
         .size_full();
         let primary = palette.primary;
         let lit = div()

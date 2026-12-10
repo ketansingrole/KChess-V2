@@ -2,6 +2,7 @@
 //! the days played and the recent games.
 
 use super::*;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -663,7 +664,7 @@ impl PlayersPage {
                                 div()
                                     .w(px(20.))
                                     .flex_none()
-                                    .text_right()
+                                    .text_align_end()
                                     .text_color(palette.text_muted)
                                     .child((index + 1).to_string()),
                             )
@@ -860,7 +861,7 @@ fn numeric(width: f32) -> Div {
     div()
         .w(px(width))
         .flex_none()
-        .text_right()
+        .text_align_end()
         .font_features(widgets::tabular())
 }
 

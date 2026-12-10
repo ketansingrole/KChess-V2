@@ -14,10 +14,12 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::select::{Select, SelectState};
-use gpui_kit::component::{Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Selectable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource, GameDbResult};
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -489,7 +491,7 @@ impl DatabasePage {
         self.found(cx).filter(|_| paged).map(|chosen| {
             let count = self.total as u64;
             let menu = self.games_menu(chosen, count, None, cx);
-            h_flex().justify_end().pb(space::XS).child(
+            h_flex().justify_row_end().pb(space::XS).child(
                 Button::new("database-found")
                     .ghost()
                     .small()

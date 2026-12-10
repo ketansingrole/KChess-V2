@@ -3,6 +3,7 @@
 //! it back in ten minutes), and the games they come from.
 
 use kchess_contracts::calls;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -12,7 +13,7 @@ use std::time::Duration;
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
@@ -20,6 +21,7 @@ use kchess_contracts::check::LibraryId;
 use kchess_contracts::types::{
     Drill, InsightsQuery, Judgment, MissedTactic, MistakeGame, ProfileArea, Puzzle, ReviewSide,
 };
+use kchess_ui::direction::h_flex;
 
 use crate::core::AppCore;
 use crate::puzzle_board::{PuzzleBoard, PuzzleBoardEvent};
@@ -686,7 +688,7 @@ impl Mistakes {
             .child(
                 h_flex()
                     .flex_wrap()
-                    .justify_end()
+                    .justify_row_end()
                     .gap_x(space::S)
                     .gap_y(space::XXS)
                     .text_size(font::SMALL)

@@ -2,8 +2,10 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::Select;
-use gpui_kit::component::{Disableable as _, IndexPath, Sizable as _, h_flex};
+use gpui_kit::component::{Disableable as _, IndexPath, Sizable as _};
 use gpui_kit::*;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 
@@ -97,7 +99,7 @@ impl SettingsPage {
         let account = if connected {
             h_flex()
                 .gap(space::S)
-                .justify_end()
+                .justify_row_end()
                 .child(
                     Button::new("ai-usage")
                         .ghost()

@@ -3,7 +3,7 @@
 //! positions as Practice → Your mistakes does (`answerMistake`).
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
@@ -11,6 +11,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::LibraryId;
 use kchess_contracts::types::{Drill, Judgment, Named};
 use kchess_domain::variant::Variant;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;

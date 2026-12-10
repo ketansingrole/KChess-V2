@@ -4,12 +4,14 @@
 //! their report.
 
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, GameDbGameId};
 use kchess_contracts::types::{GameDbEventPlayer, GameDbEventReport, GameDbEventResult};
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -222,7 +224,7 @@ impl EventTable {
         let muted = palette.text_muted;
         let count = report.players.len();
         let grid = crosstable(count);
-        let number = |text: SharedString| div().w(NUMBER).flex_none().text_right().child(text);
+        let number = |text: SharedString| div().w(NUMBER).flex_none().text_align_end().child(text);
         let header = h_flex()
             .gap(GAP)
             .px(space::XS)

@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -21,6 +21,7 @@ use kchess_contracts::types::{
     GameDbRepertoireCheck, GameDbRepertoireMove, GameDbVerdict, RepertoireStep, StudyChapter,
 };
 use kchess_domain::training::repertoire_check::{Counts, ENOUGH};
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui_board::analysis::{self, Open};
 use shakmaty::Color;

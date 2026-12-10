@@ -38,7 +38,7 @@ use gpui_kit::component::searchable_list::{
     SearchableGroup, SearchableListDelegate as _, SearchableVec,
 };
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Disableable as _, Icon, IndexPath, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Icon, IndexPath, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
@@ -47,6 +47,7 @@ use kchess_contracts::types::{
     PuzzleProgressQuery, PuzzleTrainMode,
 };
 use kchess_domain::records::accounts::{ListedAccount, connected_account_index};
+use kchess_ui::direction::h_flex;
 use shakmaty::Color;
 
 use crate::core::AppCore;

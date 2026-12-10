@@ -1,6 +1,7 @@
 //! The engine's evaluation as the analysis board and the broadcast board show it: the bar beside
 //! the board and the lines under the score.
 
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::chess;
@@ -9,10 +10,11 @@ use std::rc::Rc;
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::skeleton::Skeleton;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{EngineLine, GameResult};
+use kchess_ui::direction::h_flex;
 use shakmaty::Color;
 
 use crate::game::tree::{format_eval, pv_san, winning_chances};
@@ -549,7 +551,7 @@ pub fn engine_head(head: EngineHead, palette: &Palette) -> Div {
                         .text_size(font::SMALL)
                         .font_weight(FontWeight::MEDIUM)
                         // In line with the status under it, past the spinner's place.
-                        .pl(SPINNER_SLOT + SPINNER_GAP)
+                        .pad_start(SPINNER_SLOT + SPINNER_GAP)
                         .truncate()
                         .child(text::board::STOCKFISH),
                 )
@@ -591,7 +593,7 @@ pub fn engine_head(head: EngineHead, palette: &Palette) -> Div {
                 .flex_none()
                 // Wide enough for "−12.45": a longer score grows into it, so the box holds still.
                 .min_w(px(72.))
-                .text_right()
+                .text_align_end()
                 .text_heading()
                 .font_features(crate::widgets::tabular())
                 .text_color(if head.live {

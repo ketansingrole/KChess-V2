@@ -10,9 +10,11 @@ use crate::widgets::{self, Pill, Tone};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::popover::Popover;
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -338,12 +340,12 @@ pub(super) fn comment_note(text: String, palette: &Palette) -> Div {
     div()
         .px(space::M)
         .py(space::S_NUDGE)
-        .border_l_2()
+        .border_start(px(2.))
         .border_color(crate::theme::tint(
             palette.primary,
             kchess_ui::theme::Tint::Heavy,
         ))
-        .rounded_r(radii::BOX)
+        .rounded_end(radii::BOX)
         .bg(palette.elevated)
         .text_size(font::BODY)
         .text_color(palette.toned)

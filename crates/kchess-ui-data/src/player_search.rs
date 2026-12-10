@@ -10,6 +10,8 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{FideQuery, Username};
 use kchess_contracts::types::{FidePlayer, GameSite, PlayerSuggestion};
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -597,8 +599,9 @@ fn name_list<V: 'static>(
     palette: &Palette,
     cx: &mut Context<V>,
 ) -> impl IntoElement + use<V> {
-    use gpui_kit::component::{h_flex, v_flex};
+    use gpui_kit::component::v_flex;
     use gpui_kit::prelude::FluentBuilder as _;
+    use kchess_ui::direction::h_flex;
     let mut at = 0usize;
     let sections: Vec<AnyElement> = sections
         .into_iter()
@@ -642,8 +645,8 @@ fn name_list<V: 'static>(
             .role(Role::ListBox)
             .absolute()
             .top(relative(1.))
-            .left_0()
-            .right_0()
+            .inset_start_0()
+            .inset_end_0()
             .mt(space::XS)
             .max_h(px(336.))
             .overflow_y_scroll()
@@ -673,7 +676,6 @@ fn name_row<V: 'static>(
     palette: &Palette,
     cx: &mut Context<V>,
 ) -> AnyElement {
-    use gpui_kit::component::h_flex;
     use gpui_kit::prelude::FluentBuilder as _;
     let (hover_name, pick_name) = (row.pick.clone(), row.pick.clone());
     let mut label = match &row.title {
@@ -783,7 +785,6 @@ fn name_row<V: 'static>(
 /// name needs, with what goes before it (a way back) at the left and what goes after it (where
 /// to search) at its right. The two sides share the room left, so the field stays in the middle.
 pub fn centred_search(search: impl IntoElement, before: Option<AnyElement>) -> Div {
-    use gpui_kit::component::h_flex;
     h_flex()
         .w_full()
         .gap(space::M)

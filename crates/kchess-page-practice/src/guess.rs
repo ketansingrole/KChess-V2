@@ -13,11 +13,12 @@ use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Textarea, TextareaState};
-use gpui_kit::component::{Disableable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::training::guess::{self, Eval, Evals, Flaw, Grade, Judged};
 use kchess_domain::variant::{Setup, Variant};
+use kchess_ui::direction::h_flex;
 use shakmaty::{Color, Position as _};
 
 use super::guess_find::{Found, GameFinder};

@@ -104,12 +104,14 @@ pub struct Area {
 }
 pub const CATALOG_LANGUAGE: &str = "en-GB";
 pub const PSEUDO_LOCALE_VARIABLE: &str = "KCHESS_PSEUDO_LOCALE";
+pub const RIGHT_TO_LEFT_MARK: char = '\u{200F}';
 pub const PSEUDO_GROWTH: f32 = 0.4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Language {
     English,
     Pseudo,
+    PseudoRightToLeft,
 }
 
 impl Language {
@@ -117,14 +119,24 @@ impl Language {
         match self {
             Language::English => 0,
             Language::Pseudo => 1,
+            Language::PseudoRightToLeft => 2,
         }
     }
 
     const fn from_code(code: u8) -> Self {
         match code {
             1 => Language::Pseudo,
+            2 => Language::PseudoRightToLeft,
             _ => Language::English,
         }
+    }
+
+    pub const fn is_right_to_left(self) -> bool {
+        matches!(self, Language::PseudoRightToLeft)
+    }
+
+    pub const fn is_pseudo(self) -> bool {
+        matches!(self, Language::Pseudo | Language::PseudoRightToLeft)
     }
 }
 
@@ -160,20 +172,27 @@ pub fn language() -> Language {
 }
 
 pub fn follow_environment() {
-    let pseudo = kchess_host::dev_override(PSEUDO_LOCALE_VARIABLE)
-        .is_some_and(|value| value != "0" && value != "false");
-    if pseudo {
-        use_language(Language::Pseudo);
+    let chosen = kchess_host::dev_override(PSEUDO_LOCALE_VARIABLE);
+    match chosen
+        .as_ref()
+        .map(|value| value.to_string_lossy())
+        .as_deref()
+    {
+        None | Some("0" | "false") => {}
+        Some("rtl") => use_language(Language::PseudoRightToLeft),
+        Some(_) => use_language(Language::Pseudo),
     }
 }
 
 pub fn bundle(language: Language) -> Option<FluentBundle<FluentResource>> {
     let language_id: LanguageIdentifier = CATALOG_LANGUAGE.parse().ok()?;
     let mut bundle = FluentBundle::new(vec![language_id]);
-    bundle.set_use_isolating(false);
+    bundle.set_use_isolating(language.is_right_to_left());
     bundle.set_formatter(Some(number));
-    if language == Language::Pseudo {
-        bundle.set_transform(Some(pseudo_text));
+    match language {
+        Language::English => {}
+        Language::Pseudo => bundle.set_transform(Some(pseudo_text)),
+        Language::PseudoRightToLeft => bundle.set_transform(Some(pseudo_right_to_left_text)),
     }
     for area in AREAS {
         let resource = FluentResource::try_new(area.catalog.to_string()).ok()?;
@@ -216,6 +235,9 @@ pub fn format(id: &str, args: Option<&FluentArgs>) -> String {
     match language {
         Language::English => written,
         Language::Pseudo => format!("[{written}]"),
+        Language::PseudoRightToLeft => {
+            format!("{RIGHT_TO_LEFT_MARK}[{written}]{RIGHT_TO_LEFT_MARK}")
+        }
     }
 }
 
@@ -438,6 +460,10 @@ pub fn pseudo_text(text: &str) -> Cow<'_, str> {
     }
     written.extend(std::iter::repeat_n('~', extra));
     Cow::Owned(written)
+}
+
+pub fn pseudo_right_to_left_text(text: &str) -> Cow<'_, str> {
+    Cow::Owned(pseudo_text(text).chars().rev().collect())
 }
 
 fn accented(letter: char) -> char {
