@@ -33,6 +33,7 @@ pub mod power;
 pub mod process;
 pub mod profile_lock;
 pub mod record;
+pub mod retry;
 pub mod secrets;
 #[cfg(test)]
 mod source_scan;

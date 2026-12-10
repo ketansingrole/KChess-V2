@@ -595,7 +595,8 @@ impl Policy {
             if lanes.waiting.len() >= MAX_WAITING {
                 return Err(CoreError::new(
                     "Too many Lichess requests are pending. Retry shortly.",
-                ));
+                )
+                .with_kind(ErrorKind::RateLimited));
             }
             lanes.next += 1;
             let id = lanes.next;

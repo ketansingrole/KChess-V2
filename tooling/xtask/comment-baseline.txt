@@ -259,7 +259,7 @@ crates/kchess-core-lichess/src/lichess/oauth/page.rs 6
 crates/kchess-core-lichess/src/lichess/online.rs 16
 crates/kchess-core-lichess/src/lichess/online/ongoing.rs 19
 crates/kchess-core-lichess/src/lichess/online/requests.rs 13
-crates/kchess-core-lichess/src/lichess/online/session.rs 61
+crates/kchess-core-lichess/src/lichess/online/session.rs 60
 crates/kchess-core-lichess/src/lichess/online/session/arenas.rs 15
 crates/kchess-core-lichess/src/lichess/online/session/lobby.rs 12
 crates/kchess-core-lichess/src/lichess/online/session/play.rs 84
@@ -272,9 +272,9 @@ crates/kchess-core-lichess/src/lichess/policy.rs 108
 crates/kchess-core-lichess/src/lichess/puzzles.rs 41
 crates/kchess-core-lichess/src/lichess/reviews.rs 19
 crates/kchess-core-lichess/src/lichess/services.rs 30
-crates/kchess-core-lichess/src/lichess/settle.rs 18
+crates/kchess-core-lichess/src/lichess/settle.rs 15
 crates/kchess-core-lichess/src/lichess/social.rs 67
-crates/kchess-core-lichess/src/lichess/stream.rs 36
+crates/kchess-core-lichess/src/lichess/stream.rs 33
 crates/kchess-core-lichess/src/lichess/studies.rs 96
 crates/kchess-core-lichess/src/lichess/teams.rs 49
 crates/kchess-core-lichess/src/lichess/tournaments/arena.rs 20
