@@ -39,6 +39,9 @@ const MAX_WAITING: usize = 500;
 const BULK_HOLD: Duration = Duration::from_secs(600);
 const DEFAULT_COOLDOWN: Duration = Duration::from_secs(60);
 const MAX_COOLDOWN: Duration = Duration::from_secs(300);
+const RESENDS: [Duration; EXTRA_SENDS] = [Duration::from_millis(200), Duration::from_secs(1)];
+const HEDGE_AFTER: Duration = Duration::from_secs(5);
+const EXTRA_SENDS: usize = 2;
 /// The shortest cooldown: `Retry-After: 0` must not let a refused burst repeat at once.
 const MIN_COOLDOWN: Duration = Duration::from_secs(1);
 
@@ -497,7 +500,6 @@ impl Policy {
                 reqwest::header::HeaderValue::from_static("identity"),
             );
         }
-        let fut = self.http.execute(request);
         // The deadline covers the headers; `read_body` extends it to the body of a non-stream.
         // A provider's request is answered when it ends, however long that is.
         let deadline = if lane == Lane::Provide {
@@ -505,22 +507,7 @@ impl Policy {
         } else {
             self.timeout
         };
-        let response = tokio::select! {
-            _ = cancel.cancelled() => return Err(aborted()),
-            answer = tokio::time::timeout(deadline, fut) => match answer {
-                Ok(Ok(response)) => response,
-                Ok(Err(cause)) => {
-                    // The cause is for the log: it names the address, which says nothing to a player.
-                    // Never its query, which can hold a player's login (`start-clocks`).
-                    let cause = cause.without_query();
-                    // Its sources too: reqwest's own text is the same for a refused, reset or
-                    // timed-out connection, and only the OS error beneath says which it was.
-                    self.host.log(Level::Warn, "request-policy", &format!("Lichess request failed: {}", with_sources(&cause)));
-                    return Err(CoreError::new("Could not reach Lichess").with_kind(ErrorKind::Offline));
-                }
-                Err(_) => return Err(timed_out()),
-            },
-        };
+        let response = self.answered(request, lane, deadline, cancel).await?;
         if response.status().as_u16() == 429 {
             let cooldown = cooldown_for(response.headers());
             let until = if interactive {
@@ -545,6 +532,61 @@ impl Policy {
             );
         }
         Ok(response)
+    }
+
+    async fn answered(
+        &self,
+        request: reqwest::Request,
+        lane: Lane,
+        deadline: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<reqwest::Response> {
+        use futures_util::StreamExt as _;
+        let spare = matches!(
+            *request.method(),
+            reqwest::Method::GET | reqwest::Method::HEAD
+        )
+        .then(|| request.try_clone())
+        .flatten()
+        .filter(|_| lane != Lane::Provide);
+        let mut attempts = futures_util::stream::FuturesUnordered::new();
+        attempts.push(self.http.execute(request));
+        let mut extra = 0;
+        let mut next_send = spare.as_ref().map(|_| Instant::now() + HEDGE_AFTER);
+        let ends = tokio::time::sleep(deadline);
+        tokio::pin!(ends);
+        loop {
+            tokio::select! {
+                _ = cancel.cancelled() => return Err(aborted()),
+                () = &mut ends => return Err(timed_out()),
+                () = tokio::time::sleep_until(next_send.unwrap_or_else(Instant::now)), if next_send.is_some() => {
+                    if let Some(again) = spare.as_ref().and_then(reqwest::Request::try_clone) {
+                        attempts.push(self.http.execute(again));
+                    }
+                    extra += 1;
+                    next_send = (extra < EXTRA_SENDS).then(|| Instant::now() + HEDGE_AFTER);
+                }
+                Some(answer) = attempts.next() => match answer {
+                    Ok(response) => return Ok(response),
+                    Err(cause) => {
+                        let resend = RESENDS
+                            .get(extra)
+                            .filter(|_| spare.is_some() && cause.never_answered());
+                        self.host.log(
+                            Level::Warn,
+                            "request-policy",
+                            &format!("Lichess request failed: {}", with_sources(&cause.without_query())),
+                        );
+                        if attempts.is_empty() {
+                            let Some(wait) = resend else {
+                                return Err(CoreError::new("Could not reach Lichess").with_kind(ErrorKind::Offline));
+                            };
+                            next_send = Some(Instant::now() + *wait);
+                        }
+                    }
+                },
+            }
+        }
     }
 
     /// What is left of the cooldown a request of this kind waits out. A background request that
@@ -719,6 +761,167 @@ mod tests {
     use super::*;
 
     use crate::test_host::TestHost;
+
+    struct Breaks {
+        broken: std::sync::atomic::AtomicUsize,
+        dead: std::sync::atomic::AtomicUsize,
+        seen: Mutex<Vec<reqwest::Method>>,
+    }
+
+    impl crate::net::Transport for Breaks {
+        fn execute(&self, request: reqwest::Request) -> crate::net::Answer {
+            lock(&self.seen).push(request.method().clone());
+            let broken = self
+                .broken
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                    left.checked_sub(1)
+                })
+                .is_ok();
+            let dead = self
+                .dead
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                    left.checked_sub(1)
+                })
+                .is_ok();
+            let url = request.url().clone();
+            Box::pin(async move {
+                if dead {
+                    std::future::pending::<()>().await;
+                }
+                if broken {
+                    return Err(crate::net::NetError::Transport {
+                        timeout: false,
+                        message: "connection reset by peer".into(),
+                    });
+                }
+                crate::net::answer(url, 200, &[], futures_util::stream::empty())
+            })
+        }
+    }
+
+    async fn sent_over(broken: usize, method: reqwest::Method) -> (bool, Vec<reqwest::Method>) {
+        sent_over_dead(0, broken, method).await
+    }
+
+    async fn sent_over_dead(
+        dead: usize,
+        broken: usize,
+        method: reqwest::Method,
+    ) -> (bool, Vec<reqwest::Method>) {
+        let transport = Arc::new(Breaks {
+            broken: broken.into(),
+            dead: dead.into(),
+            seen: Mutex::default(),
+        });
+        let http = crate::net::Http::build(
+            kchess_host::http::client(),
+            None,
+            None,
+            Some(Arc::clone(&transport) as Arc<dyn crate::net::Transport>),
+        )
+        .unwrap();
+        let policy = Policy::new(
+            Arc::new(TestHost::default()),
+            Arc::new(Unmetered),
+            http,
+            CancellationToken::new(),
+        );
+        let request = policy
+            .http()
+            .request(method, "http://lichess.test/api/account")
+            .build()
+            .unwrap();
+        let usage = policy.usage("alice", UsageKind::Other);
+        let answered = policy
+            .send(request, Lane::Background, &usage, &CancellationToken::new())
+            .await
+            .is_ok();
+        let seen = lock(&transport.seen).clone();
+        (answered, seen)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_read_is_sent_again_when_its_connection_breaks() {
+        assert_eq!(
+            sent_over(2, reqwest::Method::GET).await,
+            (true, vec![reqwest::Method::GET; 3])
+        );
+        assert_eq!(
+            sent_over(3, reqwest::Method::GET).await,
+            (false, vec![reqwest::Method::GET; 3])
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_read_on_a_dead_connection_is_sent_again_beside_it() {
+        let begun = Instant::now();
+        assert_eq!(
+            sent_over_dead(1, 0, reqwest::Method::GET).await,
+            (true, vec![reqwest::Method::GET; 2])
+        );
+        assert_eq!(begun.elapsed(), HEDGE_AFTER);
+        assert_eq!(
+            sent_over_dead(1, 0, reqwest::Method::POST).await,
+            (false, vec![reqwest::Method::POST])
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_request_that_changes_something_is_sent_once() {
+        assert_eq!(
+            sent_over(1, reqwest::Method::POST).await,
+            (false, vec![reqwest::Method::POST])
+        );
+    }
+
+    struct Drips {
+        every: Duration,
+    }
+
+    impl crate::net::Transport for Drips {
+        fn execute(&self, request: reqwest::Request) -> crate::net::Answer {
+            let every = self.every;
+            let url = request.url().clone();
+            let chunks = futures_util::stream::unfold(0, move |sent| async move {
+                (sent < 3).then_some(())?;
+                tokio::time::sleep(every).await;
+                Some((
+                    Ok::<_, std::io::Error>(format!("{sent}").into_bytes().into()),
+                    sent + 1,
+                ))
+            });
+            Box::pin(async move { crate::net::answer(url, 200, &[], chunks) })
+        }
+    }
+
+    async fn read_drip(every: Duration) -> Result<String> {
+        let http = crate::net::Http::build(
+            kchess_host::http::client(),
+            None,
+            None,
+            Some(Arc::new(Drips { every }) as Arc<dyn crate::net::Transport>),
+        )
+        .unwrap();
+        let policy = Policy::new(
+            Arc::new(TestHost::default()),
+            Arc::new(Unmetered),
+            http,
+            CancellationToken::new(),
+        );
+        let client =
+            crate::lichess::client::LichessClient::with_base("http://lichess.test", policy);
+        let auth = client.anonymous(UsageKind::Other);
+        client.get("/api/games", &auth).read_text(None).await
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_answer_still_arriving_is_read_past_the_deadline() {
+        assert_eq!(read_drip(REQUEST_TIMEOUT / 2).await.unwrap(), "012");
+        let silent = read_drip(REQUEST_TIMEOUT + Duration::from_secs(1))
+            .await
+            .unwrap_err();
+        assert_eq!(silent.kind, Some(ErrorKind::TimedOut));
+    }
 
     /// Lichess takes players' logins in the query of `start-clocks`: a failed request is
     /// logged without it.

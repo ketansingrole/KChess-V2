@@ -1,6 +1,3 @@
-//! A game against the engine: its clock, the engine's replies and the cancellation of work that
-//! is no longer wanted.
-
 use serde::{Deserialize, Serialize};
 use shakmaty::Color;
 
@@ -13,12 +10,9 @@ use crate::result::GameResult;
 use crate::training::engine_levels;
 use crate::variant::Variant;
 
-/// What a computer game names the player's side.
 pub const PLAYER: &str = "You";
-/// Its PGN's `Event`.
 pub const EVENT: &str = "Computer game (KChess)";
 
-/// White's and Black's names in a game the player plays as `color` against `engine`.
 pub fn players(color: Color, engine: &str) -> (&str, &str) {
     match color {
         Color::White => (PLAYER, engine),
@@ -26,33 +20,22 @@ pub fn players(color: Color, engine: &str) -> (&str, &str) {
     }
 }
 
-/// A player the computer imitates in the opening: while its position is among that player's
-/// games of `database` (a player's downloaded games), the computer plays one of their moves,
-/// drawn as often as they played it, and the engine takes over once it is not.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Sparring {
     pub database: String,
-    /// Their name in the database's games.
     pub player: String,
 }
 
-/// Who the computer's side plays as.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub enum Opponent {
-    /// The engine at its level.
     #[default]
     Engine,
-    /// A downloaded player's own moves in the opening, then the engine at its level.
     Player(Sparring),
-    /// People of a rating band (`human::BANDS`): the moves they play in the opening, then the
-    /// kind of mistakes they make.
     People(u32),
 }
 
 impl Opponent {
-    /// The opponent a saved game names: its imitated player, else its band, else the engine.
-    /// A band not offered is the engine.
     fn of(sparring: Option<Sparring>, people: Option<u32>) -> Opponent {
         match (sparring, people) {
             (Some(sparring), _) => Opponent::Player(sparring),
@@ -61,7 +44,6 @@ impl Opponent {
         }
     }
 
-    /// The player it imitates, if it is one.
     pub fn sparring(&self) -> Option<&Sparring> {
         match self {
             Opponent::Player(sparring) => Some(sparring),
@@ -69,7 +51,6 @@ impl Opponent {
         }
     }
 
-    /// The rating band it plays like, if it is one.
     pub fn people(&self) -> Option<u32> {
         match self {
             Opponent::People(band) => Some(*band),
@@ -78,8 +59,6 @@ impl Opponent {
     }
 }
 
-/// One of the imitated player's moves from `moves` (each with how often they played it), drawn
-/// in proportion by `roll` in [0, 1); none when they have no move here.
 pub fn pick_from_games(moves: &[(String, u64)], roll: f64) -> Option<String> {
     let total: u64 = moves.iter().map(|(_, count)| count).sum();
     if total == 0 {
@@ -96,7 +75,6 @@ pub fn pick_from_games(moves: &[(String, u64)], roll: f64) -> Option<String> {
     None
 }
 
-/// The session document and the engine turn's bookkeeping.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct State {
@@ -115,16 +93,12 @@ pub struct State {
     pub flagged: Option<Color>,
     pub thinking: bool,
     pub epoch: u64,
-    /// The player the computer imitates in the opening, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sparring: Option<Sparring>,
-    /// The rating band of the people the computer plays like, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub people: Option<u32>,
 }
 
-/// What the game keeps beside the state: when the turn began, whether the engine may play, and
-/// whether the game was closed (a closed game ignores every input).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Runtime {
@@ -134,7 +108,6 @@ pub struct Runtime {
 }
 
 impl Runtime {
-    /// The runtime of a new game: the clock and availability as the host reports them now.
     pub fn start(host: &Host) -> Runtime {
         Runtime {
             turn_started: host.now,
@@ -144,7 +117,6 @@ impl Runtime {
     }
 }
 
-/// A saved session: every field may be missing when it is read back.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Saved {
@@ -169,7 +141,6 @@ pub struct Saved {
 }
 
 impl State {
-    /// A fresh state from a saved session.
     pub fn from_saved(saved: Saved) -> State {
         let opponent = Opponent::of(saved.sparring, saved.people);
         let mut state = State {
@@ -191,7 +162,6 @@ impl State {
         state
     }
 
-    /// Play as `opponent`: one of its fields names it, the other none.
     fn set_opponent(&mut self, opponent: Opponent) {
         (self.sparring, self.people) = match opponent {
             Opponent::Engine => (None, None),
@@ -201,7 +171,6 @@ impl State {
     }
 }
 
-/// What the game asks its caller to do, in order.
 #[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Effect {
@@ -211,31 +180,24 @@ pub enum Effect {
         san: String,
         computer: bool,
     },
-    /// It is the engine's turn: start a search (`search_start`).
     ComputerTurn,
-    /// The engine's search failed.
     Failed,
-    /// A search cancelled meanwhile failed: expected, and silent.
     #[serde(rename = "debug")]
     Cancelled,
 }
 
-/// The options of an engine search.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct SearchOptions {
-    /// The start, when it is not the usual one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fen: Option<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub chess960: bool,
-    /// A variant not played by standard rules: Fairy-Stockfish plays it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub variant: Option<Variant>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub movetime: Option<f64>,
 }
 
-/// An engine search to send; its reply must still match the epoch and move count.
 #[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct SearchRequest {
     pub epoch: u64,
@@ -245,7 +207,6 @@ pub struct SearchRequest {
     pub options: SearchOptions,
 }
 
-/// Whether the player won, lost or drew.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Kind {
@@ -254,7 +215,6 @@ pub enum Kind {
     Draw,
 }
 
-/// The result from the player's side.
 #[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Verdict {
     pub kind: Kind,
@@ -262,7 +222,6 @@ pub struct Verdict {
     pub detail: String,
 }
 
-/// A game against the engine.
 #[derive(Clone, Debug)]
 pub struct ComputerGame {
     state: State,
@@ -272,7 +231,6 @@ pub struct ComputerGame {
 }
 
 impl ComputerGame {
-    /// The game of a state and its runtime; an illegal setup is refused.
     pub fn new(state: State, runtime: Runtime) -> Result<ComputerGame, String> {
         let board = Board::new(state.setup.clone(), state.moves.clone())?;
         Ok(ComputerGame {
@@ -283,13 +241,10 @@ impl ComputerGame {
         })
     }
 
-    /// A game from a saved session, or a new one; a session on an illegal setup is refused. It
-    /// goes on from its last legal move (`Board::playable`).
     pub fn resume(saved: Option<Saved>, host: &Host) -> Result<ComputerGame, String> {
         let mut state = State::from_saved(saved.unwrap_or_default());
         let board = Board::playable(state.setup.clone(), std::mem::take(&mut state.moves))?;
         state.moves = board.moves().to_vec();
-        // The move shown was among those dropped: the last one played is.
         state.ply = state.ply.min(state.moves.len());
         Ok(ComputerGame {
             state,
@@ -299,7 +254,6 @@ impl ComputerGame {
         })
     }
 
-    /// The game's start.
     pub fn setup(&self) -> &Setup {
         &self.state.setup
     }
@@ -308,12 +262,10 @@ impl ComputerGame {
         &self.state.moves
     }
 
-    /// The move shown: the moves before it are on the board.
     pub fn ply(&self) -> usize {
         self.state.ply.min(self.state.moves.len())
     }
 
-    /// The player's side.
     pub fn color(&self) -> Color {
         self.state.color
     }
@@ -322,7 +274,6 @@ impl ComputerGame {
         self.state.level
     }
 
-    /// The clock chosen, none when untimed.
     pub fn clock(&self) -> Option<Clock> {
         self.state.clock
     }
@@ -339,7 +290,6 @@ impl ComputerGame {
         self.state.flagged.is_some()
     }
 
-    /// The result once the game has ended.
     pub fn outcome(&self) -> Option<Outcome> {
         Outcome::of(self.over(), self.winner())
     }
@@ -356,34 +306,26 @@ impl ComputerGame {
         &self.board
     }
 
-    /// Show the position after `ply` moves (at most every move).
     pub fn show_ply(&mut self, ply: usize) {
         self.state.ply = ply.min(self.state.moves.len());
     }
 
-    /// Play `color` from the next game on.
     pub fn set_color(&mut self, color: Color) {
         self.state.color = color;
     }
 
-    /// Play at `level` from the next search on.
     pub fn set_level(&mut self, level: EngineLevel) {
         self.state.level = level;
     }
 
-    /// Who the computer's side plays as.
     pub fn opponent(&self) -> Opponent {
         Opponent::of(self.state.sparring.clone(), self.state.people)
     }
 
-    /// Play as `opponent` from now on.
     pub fn set_opponent(&mut self, opponent: Opponent) {
         self.state.set_opponent(opponent);
     }
 
-    /// What the computer's side is called: the engine at its level, as the player it imitates
-    /// when it imitates one ("Stockfish (Club Player) as Carlsen"), or the people it plays like
-    /// ("Players rated 1600").
     pub(crate) fn engine_name(&self) -> String {
         if let Some(band) = self.state.people {
             return super::human::name(band);
@@ -403,7 +345,6 @@ impl ComputerGame {
         self.board = board;
     }
 
-    /// Resigned, flagged, the position ended, or a draw reached.
     pub fn over(&self) -> bool {
         self.state.resigned
             || self.state.flagged.is_some()
@@ -411,7 +352,6 @@ impl ComputerGame {
             || self.board.draw().is_some()
     }
 
-    /// A clock is set, both sides have moved and the game goes on.
     pub fn running(&self) -> bool {
         self.runtime.permitted
             && self.state.times.is_some()
@@ -428,17 +368,14 @@ impl ComputerGame {
         }
     }
 
-    /// A side's clock in milliseconds at `at`.
     pub fn remaining(&self, color: Color, at: f64) -> f64 {
         self.clocking().remaining(color, at)
     }
 
-    /// The repetition or fifty-move draw reached, if any.
     pub fn draw(&self) -> Option<&str> {
         self.board.draw()
     }
 
-    /// The side that won, or none for a draw or a game going on.
     pub fn winner(&self) -> Option<Color> {
         if !self.over() {
             return None;
@@ -452,7 +389,6 @@ impl ComputerGame {
         }
     }
 
-    /// The result from the player's side, once the game is over.
     pub fn result(&self) -> Option<Verdict> {
         if !self.over() {
             return None;
@@ -495,8 +431,7 @@ impl ComputerGame {
         })
     }
 
-    /// Stop the engine and invalidate any reply it may still send.
-    fn cancel(&mut self, fx: &mut Vec<Effect>) {
+    fn cancel_search(&mut self, fx: &mut Vec<Effect>) {
         self.state.epoch += 1;
         self.state.thinking = false;
         fx.push(Effect::StopEngine);
@@ -510,19 +445,17 @@ impl ComputerGame {
             times.set(turn, 0.0);
         }
         self.state.flagged = Some(turn);
-        self.cancel(fx);
+        self.cancel_search(fx);
         fx.push(Effect::Flagged);
         true
     }
 
-    /// Flag the side on the clock when its time is up at `at`.
     pub fn expire(&mut self, at: f64) -> Vec<Effect> {
         let mut fx = Vec::new();
         self.expire_into(at, &mut fx);
         fx
     }
 
-    /// Play a legal move, charge the clock and report it.
     fn commit(&mut self, uci: &str, at: f64, computer: bool, fx: &mut Vec<Effect>) -> bool {
         let Some((board, san)) = self.board.with_move(uci) else {
             return false;
@@ -543,7 +476,6 @@ impl ComputerGame {
         true
     }
 
-    /// The player's move, when it is theirs to make: whether it was played.
     pub fn play(&mut self, uci: &str, host: &Host) -> (bool, Vec<Effect>) {
         let mut fx = Vec::new();
         if self.runtime.disposed || !host.allowed || !host.ready {
@@ -564,7 +496,6 @@ impl ComputerGame {
         (true, fx)
     }
 
-    /// The start of an engine turn, when one is due: the request to send.
     pub fn search_start(&mut self, host: &Host) -> Result<Option<SearchRequest>, String> {
         if self.runtime.disposed || self.state.thinking {
             return Ok(None);
@@ -579,7 +510,6 @@ impl ComputerGame {
         let left = self.remaining(self.board.turn(), host.now);
         let movetime = match self.state.times {
             Some(_) => {
-                // People think for their band's time, the engine for its level's.
                 let time = match self.state.people {
                     Some(band) => super::human::movetime(band) as f64,
                     None => engine_levels::info(self.state.level).time,
@@ -606,8 +536,6 @@ impl ComputerGame {
         }))
     }
 
-    /// The engine's reply to the search of `epoch` at `count` moves, if it is still wanted: the
-    /// move is played (or the clock flags). The search goes on until `search_end`.
     pub fn reply(&mut self, epoch: u64, count: usize, reply: &str, host: &Host) -> Vec<Effect> {
         let mut fx = Vec::new();
         if self.runtime.disposed
@@ -625,7 +553,6 @@ impl ComputerGame {
         fx
     }
 
-    /// The engine's reply to `request`, which ends its search.
     pub fn search_reply(
         &mut self,
         request: &SearchRequest,
@@ -637,7 +564,6 @@ impl ComputerGame {
         effects
     }
 
-    /// The search of `epoch` failed: reported unless it was cancelled meanwhile.
     pub fn failure(&self, epoch: u64) -> Effect {
         if epoch == self.state.epoch && !self.runtime.disposed {
             Effect::Failed
@@ -646,23 +572,18 @@ impl ComputerGame {
         }
     }
 
-    /// The search of `request` failed, which ends it: `Failed` unless it was cancelled
-    /// meanwhile.
     pub fn search_failed(&mut self, request: &SearchRequest) -> Vec<Effect> {
         let effect = self.failure(request.epoch);
         self.search_end(request.epoch);
         vec![effect]
     }
 
-    /// The end of the search of `epoch`, however it finished.
     pub fn search_end(&mut self, epoch: u64) {
         if epoch == self.state.epoch {
             self.state.thinking = false;
         }
     }
 
-    /// A new game; `setup` and `clock` default to the current game's. An illegal setup or clock
-    /// is refused.
     pub fn start(
         &mut self,
         setup: Option<Setup>,
@@ -677,7 +598,7 @@ impl ComputerGame {
             return Ok(fx);
         }
         let board = Board::new(setup.clone(), Vec::new())?;
-        self.cancel(&mut fx);
+        self.cancel_search(&mut fx);
         self.state.setup = setup;
         self.state.clock = clock;
         self.set_board(board);
@@ -697,25 +618,22 @@ impl ComputerGame {
         Ok(fx)
     }
 
-    /// Undo back to the player's last turn. A time-out is final: undoing it left the flagged
-    /// side on 0 ms, to lose on time again on its next move.
     pub fn takeback(&mut self, host: &Host) -> Vec<Effect> {
         let mut fx = Vec::new();
         if self.runtime.disposed || self.state.moves.is_empty() || self.state.flagged.is_some() {
             return fx;
         }
-        self.cancel(&mut fx);
+        self.cancel_search(&mut fx);
         self.state.resigned = false;
         self.state.flagged = None;
         if !self.taken_back.starts_with(&self.state.moves) {
             self.taken_back = self.state.moves.clone();
         }
-        // The last position before the latest move with the player to move, else the start.
-        let kept = (1..self.state.moves.len())
+        let players_last_turn = (1..self.state.moves.len())
             .rev()
-            .find(|&kept| self.board.turn_after(kept) == self.state.color)
+            .find(|&ply| self.board.turn_after(ply) == self.state.color)
             .unwrap_or(0);
-        let moves = self.state.moves[..kept].to_vec();
+        let moves = self.state.moves[..players_last_turn].to_vec();
         if let Ok(board) = Board::new(self.state.setup.clone(), moves) {
             self.set_board(board);
         }
@@ -748,7 +666,7 @@ impl ComputerGame {
         let Ok(board) = Board::new(self.state.setup.clone(), self.taken_back[..to].to_vec()) else {
             return fx;
         };
-        self.cancel(&mut fx);
+        self.cancel_search(&mut fx);
         self.set_board(board);
         self.state.ply = self.state.moves.len();
         self.runtime.turn_started = host.now;
@@ -761,13 +679,12 @@ impl ComputerGame {
         if self.runtime.disposed || self.state.moves.is_empty() || self.over() {
             return fx;
         }
-        self.cancel(&mut fx);
+        self.cancel_search(&mut fx);
         self.state.resigned = true;
         self.state.ply = self.state.moves.len();
         fx
     }
 
-    /// Assistance was allowed or stopped: freeze the clocks and cancel the engine when it stops.
     pub fn availability_changed(&mut self, host: &Host) -> Vec<Effect> {
         let mut fx = Vec::new();
         let permitted = host.allowed;
@@ -776,7 +693,7 @@ impl ComputerGame {
             if self.state.times.is_some() {
                 self.state.times = Some(self.clocking().times_at(at));
             }
-            self.cancel(&mut fx);
+            self.cancel_search(&mut fx);
         }
         if permitted != self.runtime.permitted {
             self.runtime.turn_started = at;
@@ -785,7 +702,6 @@ impl ComputerGame {
         fx
     }
 
-    /// The session to save, with each side's remaining time at `at`.
     pub fn snapshot(&self, at: f64) -> Saved {
         Saved {
             moves: Some(self.state.moves.clone()),
@@ -802,7 +718,6 @@ impl ComputerGame {
         }
     }
 
-    /// The session to save, as the library keeps it.
     pub fn session(&self, at: f64) -> ComputerSession {
         ComputerSession {
             moves: self.state.moves.clone(),
@@ -819,7 +734,6 @@ impl ComputerGame {
         }
     }
 
-    /// The game as the archive stores it.
     pub fn archive_snapshot(&self) -> Result<Snapshot, String> {
         let engine = self.engine_name();
         let (white, black) = players(self.state.color, &engine);
@@ -849,7 +763,6 @@ impl ComputerGame {
     }
 }
 
-/// A saved level, or none for one this release does not know: the game is then played at Club.
 fn known_level<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<EngineLevel>, D::Error> {
@@ -891,7 +804,6 @@ mod tests {
         let request = game.search_start(&host(20.)).unwrap().expect("a search");
         assert_eq!(request.moves, vec!["e2e4"]);
         assert!(game.thinking());
-        // A second start while it searches sends nothing.
         assert!(game.search_start(&host(21.)).unwrap().is_none());
         let effects = game.search_reply(&request, "e7e5", &host(30.));
         assert!(
@@ -903,8 +815,6 @@ mod tests {
         assert!(!game.thinking());
     }
 
-    /// Taking back after the player's flag fell left their clock at 0 ms: the game went on and
-    /// they lost on time again with their next move. As on Lichess, a time-out is final.
     #[test]
     fn a_time_out_is_not_taken_back() {
         let mut game = ComputerGame::resume(None, &host(0.)).unwrap();
@@ -919,8 +829,6 @@ mod tests {
         assert_eq!(game.moves(), ["e2e4", "e7e5"]);
     }
 
-    /// Another variant's game is played by its rules and searched in it: a drop is a move, and
-    /// the engine is told the variant (Fairy-Stockfish plays it) and the start.
     #[test]
     fn a_crazyhouse_game_searches_in_its_variant() {
         let mut game = ComputerGame::resume(None, &host(0.)).unwrap();
@@ -946,13 +854,10 @@ mod tests {
         assert_eq!(json!(request.options)["chess960"], Value::Null);
     }
 
-    /// The engine's clock runs out on its turn: the engine stops, its flag falls and the player
-    /// wins; the views report it all.
     #[test]
     fn the_engines_flag_falls_on_its_turn() {
         let mut game = ComputerGame::resume(None, &host(0.)).unwrap();
         game.start(None, one_minute(), &host(0.)).unwrap();
-        // Each side's first move is free.
         assert!(game.play("e2e4", &host(0.)).0);
         let request = game.search_start(&host(0.)).unwrap().unwrap();
         game.search_reply(&request, "e7e5", &host(500.));
@@ -976,8 +881,6 @@ mod tests {
         assert_eq!(archived["timeControl"], "60+0");
     }
 
-    /// A finished computer game is written with its winner, not as a draw: its result view is
-    /// the player's win or loss and names no winner. The tag matches its history entry's.
     #[test]
     fn a_resigned_computer_game_is_a_loss_for_the_player() {
         let mut game = ComputerGame::resume(None, &host(0.)).unwrap();
@@ -1000,7 +903,6 @@ mod tests {
         assert_eq!(GameResult::from(game.outcome()).as_str(), "1-0");
     }
 
-    /// Assistance stopping mid-search cancels the engine.
     #[test]
     fn losing_permission_stops_the_engine() {
         let mut game = ComputerGame::resume(None, &host(0.)).unwrap();
@@ -1015,7 +917,6 @@ mod tests {
         assert!(!game.thinking());
     }
 
-    /// A failed search is reported, and one cancelled meanwhile is not.
     #[test]
     fn a_failed_search_is_reported_unless_it_was_cancelled() {
         let mut game = ComputerGame::resume(None, &host(0.)).unwrap();
@@ -1028,8 +929,6 @@ mod tests {
         assert_eq!(game.search_failed(&request), [Effect::Cancelled]);
     }
 
-    /// A session as the library stores it today reads back exactly: the sides stay named
-    /// `white` and `black`, a missing flag stays missing, and a saved game writes the same shape.
     #[test]
     fn a_stored_session_reads_and_writes_as_before() {
         let stored = json!({
@@ -1071,9 +970,6 @@ mod tests {
         assert_eq!(json!(game.snapshot(0.))["level"], "club");
     }
 
-    /// A saved game holding a move the rules refuse goes on from the last legal move. The moves
-    /// from that one were kept and never played, so every later move was refused too, yours and
-    /// the engine's, and the engine was asked about moves it could not play.
     #[test]
     fn a_saved_game_goes_on_from_its_last_legal_move() {
         let saved = Saved {
@@ -1092,7 +988,6 @@ mod tests {
         assert_eq!(game.board().sans(), ["e4", "e5", "Nf3", "Nc6"]);
     }
 
-    /// A game of `moves` from the usual start with the player on `color`.
     fn game_of(moves: &[&str], color: Color) -> ComputerGame {
         let state = State {
             moves: moves.iter().map(|m| m.to_string()).collect(),
@@ -1103,8 +998,6 @@ mod tests {
         ComputerGame::new(state, Runtime::start(&host(0.))).unwrap()
     }
 
-    /// A takeback goes back to the player's last turn: past the engine's reply and the player's
-    /// own move, to the start when that was the player's only one.
     #[test]
     fn a_takeback_returns_to_the_players_last_turn() {
         let table: [(&[&str], Color, &[&str]); 4] = [
@@ -1150,7 +1043,6 @@ mod tests {
         assert_eq!(game.redo(&host(7.)), []);
     }
 
-    /// Each way a game ends on its own ends it: mate, and a draw by repetition.
     #[test]
     fn mate_and_repetition_end_the_game() {
         let mate = game_of(&["f2f3", "e7e5", "g2g4", "d8h4"], Color::White);
@@ -1165,7 +1057,6 @@ mod tests {
         assert_eq!(repeated.result().unwrap().kind, Kind::Draw);
     }
 
-    /// The player moves only when every condition holds; each one alone refuses the move.
     #[test]
     fn a_move_is_refused_unless_it_is_the_players_turn_to_make() {
         let played = |game: &mut ComputerGame, host: Host| game.play("g1f3", &host).0;
@@ -1198,8 +1089,6 @@ mod tests {
         assert!(!played(&mut resigned, host(1.)));
     }
 
-    /// The engine searches only on its turn in a game going on, ready and allowed, and not
-    /// already searching; each condition alone holds the search back.
     #[test]
     fn a_search_starts_only_when_due() {
         let fresh = || game_of(&["e2e4"], Color::White);
@@ -1229,8 +1118,6 @@ mod tests {
         assert!(!starts(&mut fresh(), refused));
     }
 
-    /// The engine's reply is played only while it is still wanted; each stale condition alone
-    /// drops it.
     #[test]
     fn a_reply_is_played_only_while_wanted() {
         let searching = || {
@@ -1284,22 +1171,17 @@ mod tests {
         };
         game.set_opponent(Opponent::Player(sparring.clone()));
         assert_eq!(game.engine_name(), "Stockfish (Club Player) as Carlsen");
-        // A saved game comes back with the player it imitated, through the library's session.
         let session = game.session(0.);
         assert_eq!(session.sparring.as_ref(), Some(&sparring));
         assert_eq!(session.people, None);
         let resumed = ComputerGame::resume(Some(session.into()), &host(0.)).unwrap();
         assert_eq!(resumed.opponent(), Opponent::Player(sparring));
-        // A game without one saves none, as before.
         game.set_opponent(Opponent::Engine);
         let plain = serde_json::to_value(game.session(0.)).unwrap();
         assert!(plain.get("sparring").is_none(), "{plain}");
         assert!(plain.get("people").is_none(), "{plain}");
     }
 
-    /// Playing like people rated 1600 is saved with the game, names the computer, and thinks
-    /// for its band's time on the clock; a session saved before bands, with a `sparring`, still
-    /// reads.
     #[test]
     fn people_of_a_band_are_kept_with_the_game_and_name_the_computer() {
         let mut game = ComputerGame::resume(None, &host(0.)).unwrap();
@@ -1318,14 +1200,12 @@ mod tests {
             resumed.archive_snapshot().unwrap().black,
             "Players rated 1600"
         );
-        // Picking a player after a band forgets the band.
         let sparring = Sparring {
             database: "player-lichess-carlsen".into(),
             player: "Carlsen".into(),
         };
         game.set_opponent(Opponent::Player(sparring.clone()));
         assert_eq!(game.state().people, None);
-        // A session from before bands: its `sparring` reads as it did.
         let mut old =
             serde_json::to_value(ComputerGame::resume(None, &host(0.)).unwrap().session(0.))
                 .unwrap();
@@ -1333,7 +1213,6 @@ mod tests {
         let read: ComputerSession = serde_json::from_value(old).unwrap();
         let resumed = ComputerGame::resume(Some(read.into()), &host(0.)).unwrap();
         assert_eq!(resumed.opponent(), Opponent::Player(sparring));
-        // A band not offered plays as the engine.
         let odd = Saved {
             people: Some(1500),
             ..Saved::default()

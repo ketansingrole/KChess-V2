@@ -274,7 +274,7 @@ fn retry_wait(
     outcome: &std::result::Result<reqwest::Response, crate::net::NetError>,
 ) -> Option<Duration> {
     match outcome {
-        Err(error) => (error.is_request() && !error.is_timeout()).then_some(Duration::ZERO),
+        Err(error) => error.never_answered().then_some(Duration::ZERO),
         Ok(response) => match response.status() {
             StatusCode::BAD_GATEWAY
             | StatusCode::SERVICE_UNAVAILABLE
