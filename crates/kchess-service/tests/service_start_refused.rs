@@ -18,10 +18,11 @@ fn window() -> Hello {
     }
 }
 
-fn start() -> Start {
+fn start(runtime: &Path) -> Start {
     Start {
         binary: env!("CARGO_BIN_EXE_kchess-service").into(),
         config: kchess_core::Config::default(),
+        runtime: Some(runtime.to_path_buf()),
     }
 }
 
@@ -42,13 +43,12 @@ fn failure(started: Result<impl Sized, ConnectError>) -> String {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_core_that_cannot_start_says_why_at_once_and_one_held_elsewhere_waits_for_it() {
     let runtime = tempfile::tempdir().expect("runtime");
-    kchess_host::env::set("KCHESS_RUNTIME_DIR", runtime.path());
 
     let folder = tempfile::tempdir().expect("folder");
     let not_a_folder = folder.path().join("profile");
     std::fs::write(&not_a_folder, b"a file").expect("a file");
     let asked = Instant::now();
-    let message = failure(connect_or_start(&not_a_folder, &window(), &start()).await);
+    let message = failure(connect_or_start(&not_a_folder, &window(), &start(runtime.path())).await);
     assert!(
         message.starts_with("Could not lock the profile."),
         "{message}"
@@ -63,14 +63,20 @@ async fn a_core_that_cannot_start_says_why_at_once_and_one_held_elsewhere_waits_
     let held = hold_profile(profile.path());
     let asked = Instant::now();
     let message = failure(
-        connect_or_start_within(profile.path(), &window(), &start(), Duration::from_secs(1)).await,
+        connect_or_start_within(
+            profile.path(),
+            &window(),
+            &start(runtime.path()),
+            Duration::from_secs(1),
+        )
+        .await,
     );
     assert_eq!(message, "Another KChess core still holds this profile.");
     assert!(asked.elapsed() >= Duration::from_secs(1));
 
     let starting = tokio::spawn({
-        let profile = profile.path().to_path_buf();
-        async move { connect_or_start(&profile, &window(), &start()).await }
+        let (profile, runtime) = (profile.path().to_path_buf(), runtime.path().to_path_buf());
+        async move { connect_or_start(&profile, &window(), &start(&runtime)).await }
     });
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(
@@ -88,10 +94,16 @@ async fn a_core_that_cannot_start_says_why_at_once_and_one_held_elsewhere_waits_
 #[tokio::test(flavor = "multi_thread")]
 async fn a_start_too_slow_to_report_names_the_core_holding_the_profile() {
     let runtime = tempfile::tempdir().expect("runtime");
-    kchess_host::env::set("KCHESS_RUNTIME_DIR", runtime.path());
     let profile = tempfile::tempdir().expect("profile");
     let _held = hold_profile(profile.path());
-    let message =
-        failure(connect_or_start_within(profile.path(), &window(), &start(), Duration::ZERO).await);
+    let message = failure(
+        connect_or_start_within(
+            profile.path(),
+            &window(),
+            &start(runtime.path()),
+            Duration::ZERO,
+        )
+        .await,
+    );
     assert_eq!(message, "Another KChess core still holds this profile.");
 }

@@ -7,18 +7,19 @@ use std::time::Duration;
 use kchess_testkit::Request;
 use serde_json::{Value, json};
 
-use super::{GAME, Handle, every_scope, ndjson_lines, reply, server};
+use super::{GAME, Handle, Stand, ndjson_lines, reply};
 
 /// The public reads about accounts: which permissions logins have, the server's version, a
 /// player's activity and profiles.
 pub(super) fn public_accounts(
+    stand: &Stand,
     request: &Request,
     out: &mut TcpStream,
 ) -> Option<std::io::Result<()>> {
     // Lichess says which permissions each login has, by the logins in the body: every one KChess
     // asks for, or the first few for a login granted before the rest were added.
     if (request.method.as_str(), request.path()) == ("POST", "/api/token/test") {
-        let sessions = kchess_host::lock(&server().sessions);
+        let sessions = kchess_host::lock(&stand.sessions);
         let answer: serde_json::Map<String, Value> = request
             .body
             .split(',')
@@ -30,7 +31,7 @@ pub(super) fn public_accounts(
                         let scopes = if session.lock().old_login {
                             "board:play,challenge:read,challenge:write".to_string()
                         } else {
-                            every_scope()
+                            stand.every_scope.clone()
                         };
                         json!({ "scopes": scopes, "expires": null })
                     })
@@ -57,7 +58,7 @@ pub(super) fn public_accounts(
     }
     // Profiles are public: many at once, by the comma-separated names in the body.
     if request.method == "POST" && request.path() == "/api/users" {
-        let played = kchess_host::lock(&server().played);
+        let played = kchess_host::lock(&stand.played);
         let users: Vec<Value> = request
             .body
             .split(',')

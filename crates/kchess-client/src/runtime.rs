@@ -7,17 +7,13 @@ use std::path::{Path, PathBuf};
 
 use kchess_delta::file_digest;
 
-use crate::discovery;
 use crate::protocol;
 
 /// This release's copy of `bundled` in the runtime folder, made (or remade, if it differs) from
 /// the app's own binary. The copy is written under a temporary name and renamed into place, so
 /// two apps copying at once never leave a broken file.
-pub(crate) fn install(bundled: &Path) -> std::io::Result<PathBuf> {
-    let dir = discovery::runtime_dir()
-        .ok_or_else(|| std::io::Error::other("no runtime folder"))?
-        .join(protocol::release());
-    install_into(bundled, &dir)
+pub(crate) fn install(bundled: &Path, runtime: &Path) -> std::io::Result<PathBuf> {
+    install_into(bundled, &runtime.join(protocol::release()))
 }
 
 pub(crate) fn install_into(bundled: &Path, dir: &Path) -> std::io::Result<PathBuf> {
@@ -46,12 +42,9 @@ pub(crate) fn install_into(bundled: &Path, dir: &Path) -> std::io::Result<PathBu
 
 /// Removes other releases' copies. A running service's file can be deleted on macOS and Linux
 /// (it keeps running); on Windows the delete fails and the folder stays until the next start.
-pub fn remove_other_releases() {
-    let Some(root) = discovery::runtime_dir() else {
-        return;
-    };
+pub fn remove_other_releases(root: &Path) {
     let ours = protocol::release();
-    let Ok(entries) = std::fs::read_dir(&root) else {
+    let Ok(entries) = std::fs::read_dir(root) else {
         return;
     };
     for entry in entries.flatten() {

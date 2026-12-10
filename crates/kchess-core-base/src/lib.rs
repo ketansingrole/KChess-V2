@@ -16,6 +16,7 @@
 use kchess_hack as _;
 
 pub mod archive;
+pub mod cache;
 pub mod capabilities;
 pub mod connection;
 pub mod connectivity;
