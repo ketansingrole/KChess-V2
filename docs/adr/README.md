@@ -94,3 +94,20 @@ the old one's status `Superseded by NNNN`.
 | [0084](0084-system-locale-formats-through-icu4x.md) | Dates, times, numbers and plural forms follow the system's region, through ICU4X |
 | [0085](0085-colour-roles-elevation-and-text-roles.md) | Colours are roles, shadows are two elevation levels, and a heading takes its weight from its role, held by lints |
 | [0086](0086-page-names-fixed-registry-per-app.md) | Page names are fixed in the shell; what pages do is registered on each App |
+| [0200](0200-time-out-is-final.md) | A time-out in a computer game is final and cannot be taken back |
+| [0201](0201-gamedb-position-lookup-at-any-depth.md) | A database position lookup sums the opening tree and the position index, and replays games when filtered |
+| [0202](0202-gamedb-position-search-cache.md) | The games a position search found are kept for its pages, keyed by the search and the last finished import |
+| [0203](0203-gamedb-replay-reading.md) | A lookup's replay reads a few games by their index and many in file order, on every core, a batch at a time |
+| [0204](0204-earlier-database-import-deferred.md) | An earlier database that cannot be read defers its import to later starts, which add only what the profile lacks |
+| [0205](0205-earlier-database-logins-sealed-then-removed.md) | The earlier database's plaintext logins wait to be sealed, at most three starts, then are removed with secure_delete |
+| [0206](0206-earlier-release-import.md) | An earlier release's data is imported once into an empty profile, read as that release read it |
+| [0207](0207-online-challenges-kept-until-listed.md) | A challenge opened by its link or just received stays listed until Lichess lists or answers it |
+| [0208](0208-online-check-again-after-restart-or-connect.md) | A restarted core or a newly connected account checks for a live game afresh |
+| [0209](0209-online-engine-help-held-until-checked.md) | Engine help stays off while a Lichess game is live, sought or not yet known to be over |
+| [0210](0210-online-game-follows-lichess-cues.md) | The live game sounds, opens and warns as lichess.org does |
+| [0211](0211-online-latest-answer-wins.md) | The live game's state keeps only the latest answer to each kind of request |
+| [0212](0212-online-lost-connection-asked-once.md) | A game connection lost for good is put to the player in one dialog per loss |
+| [0213](0213-online-notice-after-update.md) | A notice from the live game is pushed once the current update is over |
+| [0214](0214-online-presence-poll.md) | Players' presence is polled every five seconds during a real-time game only |
+| [0215](0215-online-start-options-checked-as-core.md) | A game asked for is checked by the core's own validators before it is started |
+| [0216](0216-screenshot-tests-wait-on-app-state.md) | Screenshot tests advance the app's own clock and wait on its state before each picture |

@@ -1,0 +1,23 @@
+# 0203. A lookup's replay reads a few games by their index and many in file order, on every core, a batch at a time
+
+Status: Accepted. Recorded from code comments, 2026-12-10.
+
+## Context
+A filtered lookup replays every game its filters keep, which on a large database can be most of a million games. Reading a game one by one through an index costs far more than reading the file in order: on 1.3 million games, 0.57 µs a game by the rating index against 0.03 µs a game read in order across the cores. Years have no index of their own, so a year filter reads the whole file anyway. The replay needs only a tenth of a game's row: its moves and what a filter checks.
+
+## Decision
+Games are read through the replay index (`games_replay` in `schema`), which holds those columns, whenever the file has it.
+
+- A filter that picks out a few games (a player, an opponent, an event, an opening, a rating fewer than 5% of games pass, the position index's games) is narrow (`broad`, `BROAD_SHARE`): its ids come from the header's own index in a subquery, then each game in id order from the replay index. The calling thread reads them, and starts a replaying thread for each full batch, up to the core count (`by_index`); a lookup that fits in one batch is replayed on the calling thread.
+- A broad one (years, a rating most games have, none at all) reads the whole replay index in id order. The id range is split into four stretches per core (`STRETCHES_PER_CORE`) so that a stretch with more games to replay does not keep the others waiting, and each core reads and replays its own stretches on a connection of its own (`in_file_order`). Without the replay index a broad read is `NOT INDEXED`, finding a stretch's ends by the table's own key.
+- Deciding how broad a rating is takes two counts from indexes alone, a few milliseconds. The id range's ends are read with two queries, because SQLite reads a lone MIN or MAX off the key's end but scans the table for both in one.
+- A batch's games are replayed in the order of their moves, so the plies a game shares with the one before it are not played again: an opening a thousand games played is replayed once.
+- The ids from the position index go into the SQL as integers written out (`id IN (...)`): nothing in them can reach the SQL as anything but a number.
+- In `by_index`, the batch sender and the answer sender are moved into the thread scope, so that leaving it however it leaves (an error, a stop) closes them and the replaying threads end. A dropped lookup stops between batches.
+
+## Consequences
+`BROAD_SHARE` and `STRETCHES_PER_CORE` rest on the measurement above; a change to the replay index's columns or to the indexes on `games` should measure again. A new filter must be classed as narrow or broad in `broad` and given its clause in `Filters::of`. The number of threads follows `kchess_host::env::cores` (ADR 0021).
+
+## Where
+- `crates/kchess-core-gamedb/src/gamedb/explore.rs`: `broad`, `BROAD_SHARE`, `STRETCHES_PER_CORE`, `Filters::of`, `by_index`, `in_file_order`, `replay`
+- `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `games_replay`
