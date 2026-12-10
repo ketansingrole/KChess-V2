@@ -1,0 +1,291 @@
+use std::borrow::Cow;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicU8, Ordering};
+
+use fluent_bundle::types::{FluentNumber, FluentNumberOptions};
+use fluent_bundle::{FluentArgs, FluentBundle, FluentResource, FluentValue};
+use gpui_kit::{IntoElement, SharedString};
+use unic_langid::LanguageIdentifier;
+
+mod messages;
+
+pub use messages::*;
+
+pub const CATALOG: &str = include_str!("text/en-GB.ftl");
+pub const CATALOG_LANGUAGE: &str = "en-GB";
+pub const PSEUDO_LOCALE_VARIABLE: &str = "KCHESS_PSEUDO_LOCALE";
+pub const PSEUDO_GROWTH: f32 = 0.4;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Language {
+    English,
+    Pseudo,
+}
+
+impl Language {
+    const fn code(self) -> u8 {
+        match self {
+            Language::English => 0,
+            Language::Pseudo => 1,
+        }
+    }
+
+    const fn from_code(code: u8) -> Self {
+        match code {
+            1 => Language::Pseudo,
+            _ => Language::English,
+        }
+    }
+}
+
+static CHOSEN: AtomicU8 = AtomicU8::new(Language::English.code());
+
+thread_local! {
+    static ON_THIS_THREAD: std::cell::Cell<Option<Language>> = const { std::cell::Cell::new(None) };
+    static LOADED: RefCell<Option<Loaded>> = const { RefCell::new(None) };
+}
+
+struct Loaded {
+    language: Language,
+    bundle: Rc<FluentBundle<FluentResource>>,
+    labels: HashMap<&'static str, SharedString>,
+}
+
+pub fn use_language(language: Language) {
+    CHOSEN.store(language.code(), Ordering::Release);
+}
+
+pub fn use_language_on_this_thread(language: Option<Language>) {
+    ON_THIS_THREAD.with(|chosen| chosen.set(language));
+}
+
+pub fn language() -> Language {
+    ON_THIS_THREAD
+        .with(std::cell::Cell::get)
+        .unwrap_or_else(|| Language::from_code(CHOSEN.load(Ordering::Acquire)))
+}
+
+pub fn follow_environment() {
+    let pseudo = kchess_host::dev_override(PSEUDO_LOCALE_VARIABLE)
+        .is_some_and(|value| value != "0" && value != "false");
+    if pseudo {
+        use_language(Language::Pseudo);
+    }
+}
+
+pub fn bundle(language: Language) -> Option<FluentBundle<FluentResource>> {
+    let resource = FluentResource::try_new(CATALOG.to_string()).ok()?;
+    let language_id: LanguageIdentifier = CATALOG_LANGUAGE.parse().ok()?;
+    let mut bundle = FluentBundle::new(vec![language_id]);
+    bundle.set_use_isolating(false);
+    bundle.set_formatter(Some(number));
+    if language == Language::Pseudo {
+        bundle.set_transform(Some(pseudo_text));
+    }
+    bundle.add_resource(resource).ok()?;
+    Some(bundle)
+}
+
+fn with_loaded<T>(read: impl FnOnce(&mut Loaded) -> T) -> Option<T> {
+    let language = language();
+    LOADED.with(|loaded| {
+        let mut loaded = loaded.borrow_mut();
+        if loaded
+            .as_ref()
+            .is_none_or(|loaded| loaded.language != language)
+        {
+            *loaded = Some(Loaded {
+                language,
+                bundle: Rc::new(bundle(language)?),
+                labels: HashMap::new(),
+            });
+        }
+        loaded.as_mut().map(read)
+    })
+}
+
+pub fn format(id: &str, args: Option<&FluentArgs>) -> String {
+    let language = language();
+    let bundle = with_loaded(|loaded| loaded.bundle.clone());
+    let written = bundle.and_then(|bundle| {
+        let pattern = bundle.get_message(id)?.value()?;
+        let mut errors = Vec::new();
+        Some(
+            bundle
+                .format_pattern(pattern, args, &mut errors)
+                .into_owned(),
+        )
+    });
+    let written = written.unwrap_or_else(|| id.to_string());
+    match language {
+        Language::English => written,
+        Language::Pseudo => format!("[{written}]"),
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Message(&'static str);
+
+impl Message {
+    pub const fn id(self) -> &'static str {
+        self.0
+    }
+
+    pub fn text(self) -> SharedString {
+        let cached = with_loaded(|loaded| loaded.labels.get(self.0).cloned()).flatten();
+        if let Some(text) = cached {
+            return text;
+        }
+        let text = SharedString::from(format(self.0, None));
+        with_loaded(|loaded| loaded.labels.insert(self.0, text.clone()));
+        text
+    }
+}
+
+impl std::fmt::Display for Message {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text())
+    }
+}
+
+impl From<Message> for SharedString {
+    fn from(message: Message) -> Self {
+        message.text()
+    }
+}
+
+impl IntoElement for Message {
+    type Element = SharedString;
+
+    fn into_element(self) -> Self::Element {
+        self.text()
+    }
+}
+
+pub trait Argument {
+    fn value(self) -> FluentValue<'static>;
+}
+
+macro_rules! numbers {
+    ($($number:ty),*) => {
+        $(impl Argument for $number {
+            fn value(self) -> FluentValue<'static> {
+                FluentValue::from(self)
+            }
+        })*
+    };
+}
+
+numbers!(u8, u16, u32, u64, usize, i32, i64);
+
+impl Argument for &str {
+    fn value(self) -> FluentValue<'static> {
+        FluentValue::String(Cow::Owned(self.to_string()))
+    }
+}
+
+impl Argument for String {
+    fn value(self) -> FluentValue<'static> {
+        FluentValue::String(Cow::Owned(self))
+    }
+}
+
+impl Argument for SharedString {
+    fn value(self) -> FluentValue<'static> {
+        FluentValue::String(Cow::Owned(self.to_string()))
+    }
+}
+
+impl Argument for Message {
+    fn value(self) -> FluentValue<'static> {
+        FluentValue::String(Cow::Owned(self.text().to_string()))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Decimal {
+    pub value: f64,
+    pub fraction_digits: u8,
+}
+
+impl Decimal {
+    pub const fn new(value: f64, fraction_digits: u8) -> Self {
+        Self {
+            value,
+            fraction_digits,
+        }
+    }
+}
+
+impl Argument for Decimal {
+    fn value(self) -> FluentValue<'static> {
+        let digits = usize::from(self.fraction_digits);
+        FluentValue::Number(FluentNumber::new(
+            self.value,
+            FluentNumberOptions {
+                minimum_fraction_digits: Some(digits),
+                maximum_fraction_digits: Some(digits),
+                ..FluentNumberOptions::default()
+            },
+        ))
+    }
+}
+
+pub fn arguments<const N: usize>(
+    values: [(&'static str, FluentValue<'static>); N],
+) -> FluentArgs<'static> {
+    let mut args = FluentArgs::with_capacity(N);
+    for (name, value) in values {
+        args.set(name, value);
+    }
+    args
+}
+
+fn number<M>(value: &FluentValue, _: &M) -> Option<String> {
+    let FluentValue::Number(number) = value else {
+        return None;
+    };
+    let digits = number
+        .options
+        .maximum_fraction_digits
+        .or(number.options.minimum_fraction_digits)
+        .unwrap_or(0);
+    Some(crate::locale::decimal(
+        number.value,
+        u8::try_from(digits).ok()?,
+    ))
+}
+
+pub fn pseudo_text(text: &str) -> Cow<'_, str> {
+    let length = text.chars().count();
+    let mut extra = (length as f32 * PSEUDO_GROWTH).ceil() as usize;
+    let mut written = String::with_capacity(text.len() * 3);
+    for letter in text.chars() {
+        let accented = accented(letter);
+        written.push(accented);
+        if extra > 0 && "aeiouyAEIOUY".contains(letter) {
+            written.push(accented);
+            extra -= 1;
+        }
+    }
+    written.extend(std::iter::repeat_n('~', extra));
+    Cow::Owned(written)
+}
+
+fn accented(letter: char) -> char {
+    const PLAIN: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const ACCENTED: [char; 52] = [
+        'å', 'ƀ', 'ç', 'ð', 'é', 'ƒ', 'ĝ', 'ĥ', 'î', 'ĵ', 'ķ', 'ļ', 'ɱ', 'ñ', 'ö', 'þ', 'ǫ', 'ŕ',
+        'š', 'ţ', 'û', 'ṽ', 'ŵ', 'ẋ', 'ý', 'ž', 'Å', 'Ɓ', 'Ç', 'Ð', 'É', 'Ƒ', 'Ĝ', 'Ĥ', 'Î', 'Ĵ',
+        'Ķ', 'Ļ', 'Ṁ', 'Ñ', 'Ö', 'Þ', 'Ǫ', 'Ŕ', 'Š', 'Ţ', 'Û', 'Ṽ', 'Ŵ', 'Ẋ', 'Ý', 'Ž',
+    ];
+    PLAIN
+        .find(letter)
+        .and_then(|at| ACCENTED.get(at).copied())
+        .unwrap_or(letter)
+}
+
+#[cfg(test)]
+mod tests;
