@@ -4,7 +4,7 @@ Status: Accepted. Recorded from code comments, 2026-12-10.
 
 ## Context
 Some GPUI mistakes compile and then fail at run time, or leave the app inconsistent. Zed finds
-its own with dylint lints (`tooling/lints` in Zed's repository), but those run inside rustc on a
+its own with dylint lints in its own repository, but those run inside rustc on a
 pinned nightly with Zed's private crates, which would build the whole workspace a second time in
 CI. Each of KChess's lints exists because of a failure seen in the app:
 
