@@ -1,7 +1,3 @@
-//! A Lichess permission asked when a feature first needs it, end to end: the feature refused
-//! for a missing scope asks to connect again, the browser is sent to Lichess for that scope
-//! beside the ones already granted, and the feature works with the new login.
-
 use std::collections::HashMap;
 
 use crate::fixtures::{Reply, http_client, serve};
