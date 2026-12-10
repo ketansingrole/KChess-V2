@@ -1,4 +1,4 @@
-# 0092. Auto interface size follows the system's text size
+# 0105. Auto interface size follows the system's text size
 
 Status: Accepted, 2026-12-10.
 

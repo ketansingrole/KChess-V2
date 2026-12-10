@@ -1,6 +1,6 @@
 # 0080. One set of menus, dialogs and key names, each in the platform's own form
 
-Status: Accepted, 2026-12-09. Its F1 and ⌘? bindings are superseded by 0091.
+Status: Accepted, 2026-12-09. Its F1 and ⌘? bindings are superseded by 0104.
 
 ## Context
 KChess runs on macOS, Windows and Linux. macOS draws the menus `cx.set_menus` gives it in its menu

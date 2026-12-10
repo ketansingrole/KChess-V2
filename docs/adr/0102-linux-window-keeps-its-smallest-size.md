@@ -1,4 +1,4 @@
-# 0089. Linux's window keeps the smallest size too
+# 0102. Linux's window keeps the smallest size too
 
 Status: Accepted, 2026-12-10. Supersedes the Linux consequence of 0081.
 

@@ -1,4 +1,4 @@
-# 0090. Delete all data erases the profile before KChess quits
+# 0103. Delete all data erases the profile before KChess quits
 
 Status: Accepted, 2026-12-10. Supersedes the part of 0082 that leaves the files until the core
 closes.

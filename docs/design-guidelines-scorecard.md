@@ -76,7 +76,7 @@ double ring and GPUI Kit's controls a 3 px one; every preset reaches 4.5:1 for t
 accented borders; the review chart's judgments have shapes; notification rows take the keyboard,
 and a notice with Undo stays until closed (ADR 0076). High contrast follows Increase Contrast,
 Windows's contrast themes and GNOME's high contrast, and Auto interface size follows the text size
-set in Windows and GNOME (ADR 0092). What remains is outside KChess's control or unverified here:
+set in Windows and GNOME (ADR 0105). What remains is outside KChess's control or unverified here:
 
 - macOS gives apps no system-wide text size to read; there Auto follows the display alone.
 - The Windows text size is read from the registry by code compiled and run only in CI's Windows
@@ -124,7 +124,7 @@ Windows and Linux have the menus as a top-bar button opened by F10, with About, 
 Quit in their places; menus follow the window's state; dialog buttons take the platform's order
 and Return never confirms a destructive one; key names are written the platform's way; F11 is
 full screen and ⌘W closes Settings (ADR 0080). F1 opens KChess Help on Windows and Linux and ⌘?
-on macOS, with Ctrl+? listing the shortcuts as GNOME does (ADR 0091). What remains:
+on macOS, with Ctrl+? listing the shortcuts as GNOME does (ADR 0104). What remains:
 
 - Alt alone does not open the menu on Windows, and the menu's items have no access keys
   (underlined letters), which Windows's guidelines ask for: GPUI Kit's popup menu has none.
@@ -143,7 +143,7 @@ The smallest window is 640×620 of the app's pixels at every interface size, and
 size is held to the largest step whose smallest window fits the display; one size class, measured
 from the page at Material's steps, lays out every page; History drops its secondary columns and
 Settings shows its list or one category when compact (ADR 0081). Linux's X11 and Wayland windows
-now take the new smallest size too, through a vendored backend (ADR 0089). What remains:
+now take the new smallest size too, through a vendored backend (ADR 0102). What remains:
 
 - The minimum-size patches are tested headless only: resize a real window at 200% on macOS and
   Windows; Linux has its smallest size from the patched backend but no real-window run either.
@@ -210,7 +210,7 @@ Lichess for that scope beside those already granted, and the feature then works
 (`lichess_permissions.rs`). The privacy policy is built from the registry of hosts and opens
 inside KChess from About; the ChatGPT row says what goes to OpenAI; Delete all data signs out,
 removes the keychain key and erases the profile before it answers, so a crash before quitting
-cannot leave it (ADR 0082, ADR 0090). What remains is outside KChess's control:
+cannot leave it (ADR 0082, ADR 0103). What remains is outside KChess's control:
 
 - A file another process holds open on Windows (an engine still running) is removed when KChess
   closes or next starts, not at once.
