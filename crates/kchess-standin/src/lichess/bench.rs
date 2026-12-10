@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::{Handle, START_FEN, Session, server, stream};
+use super::{Handle, Lichess, START_FEN, Session, stream};
 
 /// What a benchmark (`cargo xtask bench`) plays against the stand-in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,14 +28,12 @@ pub(super) const BENCH_CODE: &str = "bench";
 /// How often a scripted line moves: the benchmark's line lasts its warm-up and a 30 s run.
 pub const LINE_MOVE_EVERY: Duration = Duration::from_millis(1500);
 
-/// The line a TV feed plays, when a benchmark asks for it.
-pub(super) static TV_LINE: Mutex<Option<&'static [(&'static str, &'static str)]>> =
-    Mutex::new(None);
-
-/// Sets the stand-in up for one benchmark scenario, playing `line` (UCI moves, each with the FEN
-/// it reaches), and returns its origin: `Bench` signs in with the code the benchmark's login
-/// returns, replacing an earlier scenario's session.
-pub fn bench(script: Script, line: &'static [(&'static str, &'static str)]) -> String {
+/// A stand-in of its own for one benchmark scenario, playing `line` (UCI moves, each with the FEN
+/// it reaches): `Bench` signs in with the code the benchmark's login returns.
+pub fn bench(
+    script: Script,
+    line: &'static [(&'static str, &'static str)],
+) -> std::io::Result<Lichess> {
     let moves: &'static [&'static str] = Box::leak(
         line.iter()
             .map(|(uci, _)| *uci)
@@ -48,10 +46,10 @@ pub fn bench(script: Script, line: &'static [(&'static str, &'static str)]) -> S
         autoplay: (script == Script::Game).then_some(moves),
         ..Session::default()
     })));
-    let server = server();
-    kchess_host::lock(&server.sessions).insert(BENCH_CODE.to_string(), session);
-    *kchess_host::lock(&TV_LINE) = (script == Script::Tv).then_some(line);
-    server.http.base().to_string()
+    let lichess = Lichess::start(&[])?;
+    kchess_host::lock(&lichess.stand.sessions).insert(BENCH_CODE.to_string(), session);
+    *kchess_host::lock(&lichess.stand.tv_line) = (script == Script::Tv).then_some(line);
+    Ok(lichess)
 }
 
 /// A TV feed playing `line` from the usual start, one move every `LINE_MOVE_EVERY` from when it
