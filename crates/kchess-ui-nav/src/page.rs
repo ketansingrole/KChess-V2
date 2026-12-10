@@ -940,7 +940,8 @@ mod actions {
             /// A new game on the page shown (⌘N): a page's `ActionRole::New` action.
             New,
             /// Settings (⌘,), which opens the Settings page (`PageView::opened_by`).
-            OpenSettings
+            OpenSettings,
+            ReportProblem
         ]
     );
 }

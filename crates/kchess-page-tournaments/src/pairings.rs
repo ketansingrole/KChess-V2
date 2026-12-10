@@ -711,6 +711,7 @@ impl BulkPairings {
                 line.child(
                     Button::new(("bulk-remove-pair", index))
                         .small()
+                        .size(kchess_ui::widgets::ICON_TARGET)
                         .ghost()
                         .icon(icon("x"))
                         .accessibility_label(SharedString::from(format!(

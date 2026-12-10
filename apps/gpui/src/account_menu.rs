@@ -132,9 +132,9 @@ fn account_items(
                 .on_click(|_, window, cx| crate::whats_new::open(window, cx)),
         )
         .item(
-            PopupMenuItem::new("Report a problem")
+            PopupMenuItem::new("Report a problem…")
                 .icon(icon("message-circle"))
-                .on_click(|_, _, cx| cx.open_url(crate::pages::settings::updates::ISSUES)),
+                .on_click(|_, window, cx| crate::report::open(window, cx)),
         );
     if let Some(active) = active {
         menu = menu.separator().item(

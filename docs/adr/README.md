@@ -163,16 +163,17 @@ the old one's status `Superseded by NNNN`.
 | [0153](0153-workflow-files-checked.md) | Every workflow and repository action is checked by xtask's tests before it reaches GitHub |
 | [0154](0154-xtask-program-cache.md) | CI's `changes` job and the release tag's jobs run xtask's program from a cache keyed by every source it is built from |
 | [0155](0155-executables-written-and-started-under-one-lock.md) | An executable is written and a child process started under one lock |
-| [0205](0205-system-notifications-through-gpui.md) | System notifications go through GPUI as KChess, except from a bare macOS binary |
-| [0206](0206-when-kchess-alerts.md) | KChess alerts inside the window while in front, by the system while away, and never about the board in view |
-| [0207](0207-recognise-sprites-read-together.md) | Squares that show one drawing are read as one sprite, and the sprites together within what a position allows |
-| [0208](0208-kchess-db-files-private.md) | A database and its `-wal` and `-shm` files are made readable by their owner alone |
-| [0209](0209-kchess-db-one-connection-kept-reads.md) | `kchess.db` has one connection, owned by the core, and its expensive reads are kept until a table they came from changes |
-| [0210](0210-kchess-db-unreported-writes-announced.md) | A write no client's call reported is announced to the windows showing the tables it changed |
-| [0211](0211-missed-tactic-follows-coach-and-has-an-answer.md) | The tactic behind a mistake is read in the coach's order, and counted only where there is an answer to practise |
-| [0212](0212-tactics-credited-only-when-the-line-collects.md) | A tactic is named only when the engine line goes on to collect from it |
-| [0213](0213-kchess-page-tournaments-arena-results.md) | A finished arena's results are read from the top down to the page shown, at most 1,000 |
-| [0214](0214-kchess-page-tournaments-header-layout.md) | Tournaments' header keeps its controls in place and its key at least two entries wide |
-| [0215](0215-kchess-page-tournaments-joining.md) | A tournament is joined only when Lichess would accept it, with the account's battle team, and a failure is a notification |
-| [0216](0216-kchess-page-tournaments-latest-answer.md) | Tournaments shows only the latest answer to each of its reads |
-| [0217](0217-kchess-page-tournaments-refresh-cadence.md) | An open tournament is read again every 15 seconds while it runs, every minute before it starts, and only while Tournaments is shown |
+| [0200](0200-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |
+| [0217](0217-system-notifications-through-gpui.md) | System notifications go through GPUI as KChess, except from a bare macOS binary |
+| [0218](0218-when-kchess-alerts.md) | KChess alerts inside the window while in front, by the system while away, and never about the board in view |
+| [0219](0219-recognise-sprites-read-together.md) | Squares that show one drawing are read as one sprite, and the sprites together within what a position allows |
+| [0220](0220-kchess-db-files-private.md) | A database and its `-wal` and `-shm` files are made readable by their owner alone |
+| [0221](0221-kchess-db-one-connection-kept-reads.md) | `kchess.db` has one connection, owned by the core, and its expensive reads are kept until a table they came from changes |
+| [0222](0222-kchess-db-unreported-writes-announced.md) | A write no client's call reported is announced to the windows showing the tables it changed |
+| [0223](0223-missed-tactic-follows-coach-and-has-an-answer.md) | The tactic behind a mistake is read in the coach's order, and counted only where there is an answer to practise |
+| [0224](0224-tactics-credited-only-when-the-line-collects.md) | A tactic is named only when the engine line goes on to collect from it |
+| [0225](0225-kchess-page-tournaments-arena-results.md) | A finished arena's results are read from the top down to the page shown, at most 1,000 |
+| [0226](0226-kchess-page-tournaments-header-layout.md) | Tournaments' header keeps its controls in place and its key at least two entries wide |
+| [0227](0227-kchess-page-tournaments-joining.md) | A tournament is joined only when Lichess would accept it, with the account's battle team, and a failure is a notification |
+| [0228](0228-kchess-page-tournaments-latest-answer.md) | Tournaments shows only the latest answer to each of its reads |
+| [0229](0229-kchess-page-tournaments-refresh-cadence.md) | An open tournament is read again every 15 seconds while it runs, every minute before it starts, and only while Tournaments is shown |

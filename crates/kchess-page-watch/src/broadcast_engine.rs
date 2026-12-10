@@ -613,6 +613,7 @@ fn engine_settings(
             Button::new("broadcast-engine-settings-button")
                 .ghost()
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("settings-2"))
                 .accessibility_label("Broadcast analysis settings"),
         )
