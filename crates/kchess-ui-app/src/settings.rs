@@ -1,7 +1,3 @@
-//! The profile's settings as the app holds them: the core's and the desktop's together
-//! (`desktopSettings`). Views read `AppSettings` and save through it;
-//! saves wait for a pause in editing and are written one at a time.
-
 use crate::log::ResultExt as _;
 use std::time::{Duration, Instant};
 
@@ -16,51 +12,34 @@ pub use kchess_contracts::setting_key::SettingKey;
 use kchess_contracts::types::{AppTheme, CustomThemeReport, Settings};
 use kchess_contracts::{CoreError, Level};
 
-/// How long edits settle before they are saved.
 const SAVE_DELAY: Duration = Duration::from_millis(400);
 
-/// How long further changes to the same settings count as one change that Undo takes back
-/// whole (a slider dragged, choices tried in turn): about as long as the Undo notice shows.
 const EDIT_WINDOW: Duration = Duration::from_secs(5);
 
-/// The settings and the user's own themes, as last read from the core.
 pub struct AppSettings {
     pub settings: Settings,
-    /// The settings as the core last stored them: what this window's edits started from.
     stored: Settings,
     pub custom_themes: Vec<AppTheme>,
-    /// The folder the user's themes are read from, and the files that could not be used.
     pub themes_dir: String,
     pub theme_problems: Vec<String>,
-    /// Edits not yet stored: the core's copy is not reloaded over them.
     dirty: bool,
-    /// Saves sent and not yet answered, and the newest of them: the next save is based on it,
-    /// so a change undone while an earlier save is still writing is written too.
     pending: usize,
     queued: Settings,
-    /// The last save failed: its edits stay shown and are sent again with the next save.
     failed: bool,
     save_soon: crate::timer::Debounce,
     writes: Writer<Save>,
     reads: Reads,
-    /// The person's latest change, which Undo takes back, and how many changes were recorded.
     last_edit: Option<Edit>,
     edits: u64,
 }
 
-/// A change a person made to their settings, which Undo takes back.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Edit {
-    /// Counts the changes, so the notice of an older one cannot take back a newer one.
     pub id: u64,
-    /// The settings it changed, each with its value before and after.
     pub changes: Vec<Change>,
-    /// When it was last changed.
     at: Instant,
 }
 
-/// One setting an edit changed: the settings before and after it, of which `key` is the one
-/// this change is about.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Change {
     pub key: SettingKey,
@@ -69,12 +48,10 @@ pub struct Change {
 }
 
 impl Change {
-    /// The setting holds something else after than before.
     pub(crate) fn changes(&self) -> bool {
         !self.key.same(&self.before, &self.after)
     }
 
-    /// Whether the change turned a yes/no setting on; `None` for any other setting.
     pub fn switched_on(&self) -> Option<bool> {
         self.key.switch(&self.after)
     }
@@ -91,33 +68,26 @@ impl Edit {
     }
 }
 
-/// Sent when a person changes a setting (`change`): the change Undo would take back.
 pub struct SettingsEdited(pub Edit);
 
 impl EventEmitter<SettingsEdited> for AppSettings {}
 
-/// A save: the settings shown, and those they were edited from, as only what changed is written.
 struct Save {
     sent: Settings,
     base: Settings,
 }
 
-/// What the writer is called once it has stopped.
 const CLOSED: &str = "The settings writer stopped";
 
-/// Sent when the settings or themes change.
 pub struct SettingsChanged;
 
 impl EventEmitter<SettingsChanged> for AppSettings {}
 
-/// How views reach the settings: `cx.global::<SettingsHandle>().0`.
 #[derive(Clone)]
 pub struct SettingsHandle(pub Entity<AppSettings>);
 
 impl Global for SettingsHandle {}
 
-/// Settings at their defaults with no core behind them, for the tests of the crates the app is
-/// built from (`test-support`): their saves go nowhere.
 #[cfg(any(test, feature = "test-support"))]
 pub fn init_for_tests(cx: &mut App) -> Entity<AppSettings> {
     let (writes, _) = Writer::queued(CLOSED);
@@ -142,18 +112,11 @@ pub fn init_for_tests(cx: &mut App) -> Entity<AppSettings> {
     entity
 }
 
-/// What a fresh profile stores (the contract defaults): only tests start from them, since the
-/// app starts from what its startup read (`init`).
 #[cfg(any(test, feature = "test-support"))]
 fn defaults() -> Settings {
     kchess_contracts::defaults::default_settings()
 }
 
-/// Starts from `settings` and the custom themes, as the app's startup read them from the core
-/// (`startup::check`, which refuses to start without the settings). Both are in before the window
-/// opens, so it opens in the chosen theme. The themes are read with the rest: read here, they kept
-/// the main thread waiting after the startup screen's Try again (2026-11-24). Themes that could
-/// not be read leave only the built-in ones.
 pub fn init(settings: Settings, themes: Result<CustomThemeReport, CoreError>, cx: &mut App) {
     let report = themes.warn_on_err().unwrap_or_else(|| CustomThemeReport {
         themes: Vec::new(),
@@ -193,7 +156,6 @@ pub fn init(settings: Settings, themes: Result<CustomThemeReport, CoreError>, cx
     cx.subscribe(&events, {
         let entity = entity.clone();
         move |_, event: &ClientEvent, cx| {
-            // Another window saved, or this one reconnected and may have missed a save.
             if matches!(
                 event,
                 ClientEvent::Event(CoreEvent::SettingsSaved(_)) | ClientEvent::Reconnected
@@ -205,15 +167,11 @@ pub fn init(settings: Settings, themes: Result<CustomThemeReport, CoreError>, cx
     .detach();
 }
 
-/// Read the settings and themes again: after this window's saves already sent, and only the
-/// newest read, so an older answer never becomes the base of this window's next save.
 pub fn reload(entity: &Entity<AppSettings>, cx: &mut App) {
     entity.update(cx, |this, cx| this.reload(cx));
 }
 
 impl AppSettings {
-    /// `reload`, on the settings already being updated: a read answered after a local change
-    /// reads again from here, since updating the entity again inside its own update panics.
     fn reload(&mut self, cx: &mut gpui_kit::Context<Self>) {
         let (read, sent) = (self.reads.start(), self.sent());
         cx.spawn(async move |entity, cx| {
@@ -235,7 +193,6 @@ impl AppSettings {
                         Answer::Superseded => return,
                     }
                     match settings {
-                        // Edits not yet stored stay; every other setting shows what is stored.
                         Ok(settings) => {
                             this.settings = if this.dirty {
                                 adopt(&this.settings, &this.stored, &settings)
@@ -271,12 +228,8 @@ impl AppSettings {
     }
 }
 
-/// The settings' saves (`Writer`), one at a time in the order they were made. A save that
-/// failed keeps its edits shown, to be sent again with the next save (`rebased`); its answer, or
-/// why it failed, goes to `show_saves`.
 struct Saving {
     core: AppCore,
-    /// The last save, if it failed: with the settings it was based on, and why.
     failed: Option<(Settings, Settings, String)>,
     stored: mpsc::UnboundedSender<(Settings, Result<Settings, CoreError>)>,
 }
@@ -300,8 +253,6 @@ impl Store for Saving {
         let _ = self.stored.unbounded_send((sent, saved));
     }
 
-    /// A failed save is sent again from the window, with its edits and any since
-    /// (`AppSettings::flushed`), so there is nothing here to retry.
     async fn flush(&mut self, _retry: bool) -> Saved {
         match &self.failed {
             Some((_, _, cause)) => Err(format!("Settings could not be saved: {cause}")),
@@ -310,7 +261,6 @@ impl Store for Saving {
     }
 }
 
-/// Show each save's answer: what the core stored, or why it failed.
 fn show_saves(
     entity: WeakEntity<AppSettings>,
     mut results: mpsc::UnboundedReceiver<(Settings, Result<Settings, CoreError>)>,
@@ -329,9 +279,6 @@ fn show_saves(
                                 this.dirty = this.save_soon.is_pending() || this.pending > 0;
                                 this.settings = stored.clone();
                             } else {
-                                // Edited meanwhile: only those edits stay; every other setting takes
-                                // the stored copy, so the next save does not write back what another
-                                // window changed.
                                 this.settings = adopt(&this.settings, &sent, &stored);
                             }
                             this.stored = stored;
@@ -342,7 +289,6 @@ fn show_saves(
                                 "settings",
                                 &format!("Saving settings failed: {}", cause.message),
                             );
-                            // The edits stay, unsaved: what another window stored shows beside them.
                             this.dirty = true;
                             this.reload(cx);
                         }
@@ -357,7 +303,6 @@ fn show_saves(
 }
 
 impl AppSettings {
-    /// Change settings; the views see the change at once and it is saved after a pause.
     #[doc(hidden)]
     pub fn update(&mut self, change: impl FnOnce(&mut Settings), cx: &mut gpui_kit::Context<Self>) {
         let before = self.settings.clone();
@@ -373,14 +318,11 @@ impl AppSettings {
         self.edited(cx);
     }
 
-    /// The person's latest change, which Undo would take back.
     #[cfg(any(test, feature = "test-support"))]
     pub fn last_edit(&self) -> Option<&Edit> {
         self.last_edit.as_ref()
     }
 
-    /// Take back the change `id` (`undo`): each setting it changed that still shows what it
-    /// set goes back to what it was; a setting changed since, here or in another window, stays.
     fn undo(&mut self, id: u64, cx: &mut gpui_kit::Context<Self>) {
         let Some(edit) = self.last_edit.take_if(|edit| edit.id == id) else {
             return;
@@ -392,8 +334,6 @@ impl AppSettings {
         }
     }
 
-    /// Note the person's change: one more change to the same settings soon after the last
-    /// joins it, so Undo goes back to before the first; any other is a change of its own.
     fn record(&mut self, changes: Vec<Change>, now: Instant) -> Edit {
         self.edits += 1;
         let joined = self.last_edit.take().and_then(|last| {
@@ -409,8 +349,6 @@ impl AppSettings {
                     ..first
                 })
                 .collect();
-            // Back where it started (a switch turned on and off again): that is a change of
-            // its own, which Undo takes back.
             joined.iter().any(Change::changes).then_some(joined)
         });
         let edit = Edit {
@@ -422,7 +360,6 @@ impl AppSettings {
         edit
     }
 
-    /// The settings shown changed: the views redraw and it is saved after a pause.
     fn edited(&mut self, cx: &mut gpui_kit::Context<Self>) {
         self.dirty = true;
         cx.emit(SettingsChanged);
@@ -431,8 +368,6 @@ impl AppSettings {
             .restart(SAVE_DELAY, cx, |this, _| this.save_now());
     }
 
-    /// Send the edits to be saved now: what changed since the newest save still writing, or
-    /// else since what is stored.
     fn save_now(&mut self) {
         self.save_soon.cancel();
         self.reads.edited();
@@ -449,8 +384,6 @@ impl AppSettings {
         });
     }
 
-    /// Save waiting edits (and those a failed save left) now, and wait for every save so far:
-    /// with why the last failed, if it did (before the app quits).
     fn flushed(&mut self) -> BoxedSave {
         if self.save_soon.is_pending() || (self.failed && self.dirty) {
             self.save_now();
@@ -458,14 +391,11 @@ impl AppSettings {
         self.sent()
     }
 
-    /// Wait for the saves already sent.
     fn sent(&self) -> BoxedSave {
         self.writes.written()
     }
 }
 
-/// The base to write `base`'s save from: when it was based on a save that failed, that save's own
-/// base, so the failed save's edits are written with this one rather than lost.
 fn rebased(base: Settings, failed: Option<&(Settings, Settings, String)>) -> Settings {
     match failed {
         Some((sent, failed_base, _)) if *sent == base => failed_base.clone(),
@@ -473,8 +403,6 @@ fn rebased(base: Settings, failed: Option<&(Settings, Settings, String)>) -> Set
     }
 }
 
-/// `shown`, with every setting it has not changed from `stored` taken from `next` (another
-/// window's save): this window's own edits stay, still to be saved.
 fn adopt(shown: &Settings, stored: &Settings, next: &Settings) -> Settings {
     let mut merged = shown.clone();
     for key in SettingKey::ALL {
@@ -485,7 +413,6 @@ fn adopt(shown: &Settings, stored: &Settings, next: &Settings) -> Settings {
     merged
 }
 
-/// Each setting `after` holds differently from `before`, in stored order.
 pub fn changes(before: &Settings, after: &Settings) -> Vec<Change> {
     kchess_contracts::setting_key::changed(before, after)
         .map(|key| Change {
@@ -496,7 +423,6 @@ pub fn changes(before: &Settings, after: &Settings) -> Vec<Change> {
         .collect()
 }
 
-/// `settings` with each of `changes` taken back where it still holds its `after` value.
 fn restored(settings: &Settings, changes: &[Change]) -> Settings {
     let mut shown = settings.clone();
     for change in changes {
@@ -507,7 +433,6 @@ fn restored(settings: &Settings, changes: &[Change]) -> Settings {
     shown
 }
 
-/// `settings` with each of `keys` as `defaults` has it: Restore defaults.
 pub fn reset(settings: &Settings, defaults: &Settings, keys: &[SettingKey]) -> Settings {
     let mut shown = settings.clone();
     for key in keys {
@@ -516,25 +441,20 @@ pub fn reset(settings: &Settings, defaults: &Settings, keys: &[SettingKey]) -> S
     shown
 }
 
-/// The app's own preferences, as shown now.
 pub fn frontend(cx: &App) -> &kchess_contracts::types::FrontendPreferences {
     &cx.global::<SettingsHandle>().0.read(cx).settings.frontend
 }
 
-/// Change settings from a view; they save themselves.
 pub fn change(cx: &mut App, change: impl FnOnce(&mut Settings) + 'static) {
     let handle = cx.global::<SettingsHandle>().0.clone();
     handle.update(cx, |settings, cx| settings.update(change, cx));
 }
 
-/// Take back the person's change `id` (the Undo of its notice), unless they changed settings
-/// again since; it saves itself.
 pub fn undo(cx: &mut App, id: u64) {
     let handle = cx.global::<SettingsHandle>().0.clone();
     handle.update(cx, |settings, cx| settings.undo(id, cx));
 }
 
-/// Save waiting edits now; done once the core has them (before asking it about what they set).
 pub fn flush(cx: &mut App) -> BoxedSave {
     let handle = cx.global::<SettingsHandle>().0.clone();
     handle.update(cx, |settings, _| settings.flushed())

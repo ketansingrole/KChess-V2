@@ -133,10 +133,10 @@ The goal is to keep **exactly one core per profile** and let **any number of cli
   - `focus`: `{ focused }`, the client's window gained or lost focus.
   - `suspend`: the client has no window open; what it started stops, and every other client's
     work carries on. No client closes the shared core: it closes once idle.
-- Backpressure: each connection has a bounded outgoing queue. High-rate events (`engine:analysis`,
-  `watch:frame`, `puzzledb:progress`) are coalesced per connection (the latest per session wins)
-  when a client falls behind; replies and every other event are never dropped. A client that stays
-  full past a deadline is disconnected and reconnects.
+- Backpressure: each connection has a bounded outgoing queue. When it is full, a high-rate event
+  (`CoreEvent::coalesced`: `engine:analysis`, `watch:frame` and every progress event but the
+  last) is dropped, as a later one carries the state. Replies and other events are never
+  dropped: one that does not fit cuts the client off at once, and it reconnects.
 
 ## Lifecycle
 

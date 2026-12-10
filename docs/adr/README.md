@@ -164,3 +164,16 @@ the old one's status `Superseded by NNNN`.
 | [0154](0154-xtask-program-cache.md) | CI's `changes` job and the release tag's jobs run xtask's program from a cache keyed by every source it is built from |
 | [0155](0155-executables-written-and-started-under-one-lock.md) | An executable is written and a child process started under one lock |
 | [0200](0200-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |
+| [0253](0253-service-answer-too-large-sent-as-error.md) | An answer too large for a frame is sent as an error and the connection lasts |
+| [0254](0254-service-calls-started-in-order-and-awaited.md) | A client's calls start in the order sent and are awaited when it leaves |
+| [0255](0255-service-closing-under-admission-lock.md) | The shared core decides to close under the lock that admits clients |
+| [0256](0256-service-discovery-files-removed-under-profile-lock.md) | The service removes `core.json` and `core.token` only while it holds the profile's lock |
+| [0257](0257-service-log-one-write-per-line.md) | The service log writes each line in one write and starts afresh beyond 5 MiB |
+| [0258](0258-service-slow-client-cut-off.md) | A client that falls behind loses only progress events, or is cut off and reconnects |
+| [0259](0259-service-welcome-then-alert-owner.md) | A new client is sent `welcome`, then the alert owner, then every event |
+| [0260](0260-watch-games-streams.md) | Watch's games streams follow Lichess's limits, reopen to drop a board, and keep early updates |
+| [0261](0261-rules-keep-chessops-semantics.md) | Chess rules keep the semantics earlier releases had with chessops, on top of shakmaty |
+| [0262](0262-explorer-databases-by-variant.md) | The explorer looks up a variant position only in a database that holds that variant, and falls back to Lichess's |
+| [0263](0263-explorer-preview-boards-pruned.md) | The explorer's grid lets go of preview boards when a result arrives, not while drawing |
+| [0264](0264-settings-saves-and-undo.md) | Settings edits are saved after a pause, one write at a time against what they were edited from, and Undo takes back a burst of changes to the same settings |
+| [0265](0265-uci-controller-owns-the-engine-process.md) | A UCI controller owns its engine process, answers each line to the oldest matching command, and never reuses a process whose answer is still on the way |
