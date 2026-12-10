@@ -16,6 +16,7 @@ use super::{Handle, not_found, reply};
 /// TV, the tablebase, the social, tournament, team, Watch and broadcast reads, and the games
 /// archives.
 pub(super) fn public_archives(
+    stand: &super::Stand,
     request: &Request,
     session: Option<&Handle>,
     out: &mut TcpStream,
@@ -27,7 +28,7 @@ pub(super) fn public_archives(
     // results, teams, games, a Swiss event and a player's arenas.
     // So are teams: finding them, and each one with its members and events, which say whether
     // the account asking is in it.
-    if let Some(answer) = tv(out, request)
+    if let Some(answer) = tv(stand, out, request)
         .or_else(|| variant_tablebase(out, request))
         .or_else(|| social_public(request, out))
         .or_else(|| tournament_public(request, out))
@@ -37,7 +38,7 @@ pub(super) fn public_archives(
     }
     // Watch's other public reads: a player's game and its chat, streamers, simuls, a channel's other
     // games, the followed players' games and boards side by side.
-    if let Some(answer) = watching(out, request) {
+    if let Some(answer) = watching(stand, out, request) {
         return Some(answer);
     }
     // A broadcast's other public reads: the official list, a creator's, its players and team

@@ -19,9 +19,6 @@ pub(crate) use kchess_upstream::sources;
 
 use sources::Source;
 
-/// The core's table files, `<name> <bytes> <sha256>` a line.
-const TABLE_FILES: &str = include_str!("../../../crates/kchess-core-store/src/tablebase/files.txt");
-
 /// The longest a request may take, connecting included.
 const MAX_SECONDS: u32 = 60;
 /// The longest a connection may take to open.
@@ -111,7 +108,7 @@ pub type Fetch<'a> = dyn FnMut(&Request) -> Result<Answer> + 'a;
 type Found = Result<String>;
 
 /// What the checks compare against besides the answers: today's UTC month, and the table files
-/// the core pins (`files.txt`'s lines).
+/// the core pins (`kchess_upstream::tablebases::FILES`' lines).
 #[derive(Clone, Copy)]
 struct Known<'a> {
     today: (i64, u32),
@@ -362,7 +359,7 @@ fn syzygy(fetch: &mut Fetch, tables: &str) -> Found {
                 (parts.next() == Some(name)).then(|| (parts.next(), parts.next()))
             })
             .and_then(|(bytes, sha256)| Some((bytes?.parse::<usize>().ok()?, sha256?)))
-            .ok_or_else(|| format!("the core's files.txt does not pin {name}"))?;
+            .ok_or_else(|| format!("kchess-upstream's tablebases.txt does not pin {name}"))?;
         let folder = if name.ends_with(".rtbz") {
             "3-4-5-dtz"
         } else {
@@ -568,7 +565,7 @@ pub fn run(_args: &[String]) -> Result {
     let (year, month, _) = civil_date(unix_now());
     let known = Known {
         today: (year, month),
-        tables: TABLE_FILES,
+        tables: kchess_upstream::tablebases::FILES,
     };
     let results = check_all(&mut curl, &known);
     for (source, found) in &results {
