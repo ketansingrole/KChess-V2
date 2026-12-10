@@ -4849,6 +4849,7 @@ dependencies = [
 name = "kchess-core-chesscom"
 version = "2026.11.11"
 dependencies = [
+ "futures-util",
  "kchess-contracts",
  "kchess-core-base",
  "kchess-core-store",
