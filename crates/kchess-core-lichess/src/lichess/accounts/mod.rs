@@ -1,14 +1,3 @@
-//! Lichess accounts, profiles and game sync (the account half of the Lichess services): account
-//! logins and their epochs, the profile cache, followed players, game export and the game sync
-//! (`sync.rs`).
-//!
-//! Storage goes through `LichessStore`, which mirrors the store calls the sync makes, and
-//! tokens through `TokenSource` (`client.rs`). The sync also saves Lichess's analysis of each page
-//! (`review_from_lichess`, in `reviews.rs`) through the store's `save_reviews` and `mark_checked`,
-//! which default to no-ops until the store wiring implements them. Not in this module: online
-//! sessions and challenges (`online.rs`, `challenges.rs`), tournaments, and the puzzle, study,
-//! watch and lookup services in their own modules.
-
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -43,20 +32,14 @@ use kchess_domain::perf::{Perf, Speed};
 use kchess_domain::records::games::GameStatus;
 use kchess_domain::result::GameResult;
 
-/// The most games one sync keeps walking back through.
 pub(crate) const MAX_GAMES: usize = 5000;
-/// Profile data changes slowly; five minutes of reuse saves a round trip per visit.
 const PROFILE_TTL: Duration = Duration::from_secs(5 * 60);
 const PROFILE_CACHE_MAX: usize = 100;
-/// How long signing out waits for Lichess to revoke one login.
 const REVOKE_TIMEOUT: Duration = Duration::from_secs(5);
-/// How many games a recent-games request returns.
 const RECENT_GAMES: usize = 10;
 const RATED_GAMES: usize = 200;
-/// A longer PGN is refused (UTF-16 units, as `pgn.length` counts them).
-const MAX_PGN_UNITS: usize = 200_000;
+const MAX_PGN_UTF16_UNITS: usize = 200_000;
 
-/// The account rows the store keeps.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccountRow {
     pub username: String,
@@ -64,34 +47,24 @@ pub struct AccountRow {
     pub last_synced_at: Option<i64>,
 }
 
-/// A value of the persisted API cache with the time it was fetched.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CachedValue {
     pub value: Value,
     pub fetched_at: i64,
 }
 
-/// What an account's call answers: the result, or that the account must connect again (no login, or
-/// one Lichess refuses).
 #[doc(hidden)]
 pub use kchess_contracts::types::Reply;
 
-/// The storage the Lichess services read and write, behind a trait so the wiring can plug the store in.
-/// Every method returns the store's result; `current` is the caller's "still signed in"
-/// check, read again by the store right before it writes.
 pub trait LichessStore: Send + Sync {
     fn accounts<'a>(&'a self) -> futures_util::future::BoxFuture<'a, CoreResult<Vec<AccountRow>>>;
-    /// Lowercase usernames the user dismissed as friends.
     fn dismissed_friends<'a>(
         &'a self,
     ) -> futures_util::future::BoxFuture<'a, CoreResult<Vec<String>>>;
-    /// Games of `account` that were unfinished at the last sync.
     fn pending_game_ids<'a>(
         &'a self,
         account: &'a str,
     ) -> futures_util::future::BoxFuture<'a, CoreResult<Vec<String>>>;
-    /// Saves a page of games and the reviews Lichess returned with them, in one transaction, unless
-    /// `current` turned false.
     fn save_games_page<'a>(
         &'a self,
         account: &'a str,
@@ -99,7 +72,6 @@ pub trait LichessStore: Send + Sync {
         reviews: &'a [StoredReview],
         current: &'a (dyn Fn() -> bool + Sync),
     ) -> futures_util::future::BoxFuture<'a, CoreResult<()>>;
-    /// Moves the sync cursor of `account` to `synced_at`.
     fn save_games_cursor<'a>(
         &'a self,
         account: &'a str,
@@ -116,30 +88,24 @@ pub trait LichessStore: Send + Sync {
         value: &'a Value,
         current: &'a (dyn Fn() -> bool + Sync),
     ) -> futures_util::future::BoxFuture<'a, CoreResult<()>>;
-    /// Saves the encrypted token and the connected account, together.
     fn save_login<'a>(
         &'a self,
         username: &'a str,
         ciphertext: &'a str,
         current: &'a (dyn Fn() -> bool + Sync),
     ) -> futures_util::future::BoxFuture<'a, CoreResult<()>>;
-    /// Reviews without a page of games (the review queue's fetch): written, and the stored reviews
-    /// returned.
     fn save_reviews<'a>(
         &'a self,
         reviews: &'a [StoredReview],
         current: &'a (dyn Fn() -> bool + Sync),
     ) -> futures_util::future::BoxFuture<'a, CoreResult<Vec<StoredReview>>>;
-    /// The player's Lichess play time when their games were synced.
     fn save_synced_play_time<'a>(
         &'a self,
         account: &'a str,
         play_time: i64,
         current: &'a (dyn Fn() -> bool + Sync),
     ) -> futures_util::future::BoxFuture<'a, CoreResult<()>>;
-    /// Whether the user takes challenges.
     fn receives_challenges<'a>(&'a self) -> futures_util::future::BoxFuture<'a, CoreResult<bool>>;
-    /// Games Lichess was asked about, so they are not asked again soon.
     fn mark_checked<'a>(
         &'a self,
         ids: &'a [String],
@@ -147,7 +113,6 @@ pub trait LichessStore: Send + Sync {
     ) -> futures_util::future::BoxFuture<'a, CoreResult<()>>;
 }
 
-/// The parts of a `GameJson` (`@lichess-org/types`) the sync reads.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct GameJson {
@@ -179,7 +144,6 @@ pub(crate) struct Players {
     pub black: Player,
 }
 
-/// A side of a game: a Lichess user, or the Stockfish level an AI played.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Player {
@@ -206,7 +170,6 @@ pub(crate) struct Opening {
     pub name: String,
 }
 
-/// A user's name, the AI level, or "Anonymous".
 fn player_name(player: &Player) -> String {
     if let Some(user) = &player.user {
         return user
@@ -221,7 +184,6 @@ fn player_name(player: &Player) -> String {
     }
 }
 
-/// The game seen from `account`'s side.
 pub(crate) fn normalize_game(raw: &GameJson, account: &str) -> LichessGame {
     let white = player_name(&raw.players.white);
     let black = player_name(&raw.players.black);
@@ -258,11 +220,7 @@ pub(crate) fn normalize_game(raw: &GameJson, account: &str) -> LichessGame {
     }
 }
 
-/// Percent-encodes one path segment (a username).
 pub(crate) fn path_segment(text: &str) -> String {
-    // `.` and `..` (also when percent-encoded, `%2e`) are dot segments that URL parsing resolves,
-    // so an id from a response could otherwise send an authorized request to another path. As
-    // the literal text `%2E` they name nothing.
     if text == "." || text == ".." {
         return "%252E".repeat(text.len());
     }
@@ -277,7 +235,6 @@ pub(crate) fn path_segment(text: &str) -> String {
     out
 }
 
-/// A followed player's keys the Following list shows; one of another shape reads as absent.
 #[derive(Default, Deserialize)]
 struct FollowedRaw {
     #[serde(default)]
@@ -294,7 +251,6 @@ struct PerfRatingRaw {
     rating: Loose<i64>,
 }
 
-/// What Lichess sent (or the cache kept of it) read as `T`.
 fn decoded<T: serde::de::DeserializeOwned>(raw: &Value, what: &str) -> CoreResult<T> {
     T::deserialize(raw)
         .map_err(|cause| CoreError::caused_by(format!("Lichess sent an unreadable {what}."), cause))
@@ -304,9 +260,6 @@ pub(super) fn profile_key(username: &str, kind: &str) -> String {
     format!("{}:{kind}", username.to_lowercase())
 }
 
-/// The Lichess service: one per process. It holds the client, the storage and token traits,
-/// the login and account epochs (a logout or removal ends work started under an older epoch),
-/// the profile cache and the running syncs.
 pub struct Lichess {
     client: LichessClient,
     capabilities: Arc<Capabilities>,
@@ -316,13 +269,10 @@ pub struct Lichess {
     login_epoch: AtomicU64,
     account_epochs: Mutex<HashMap<String, u64>>,
     profiles: Mutex<HashMap<String, (Instant, Value)>>,
-    /// Network reads in flight, keyed by `epoch:cache key`: concurrent callers for the same
-    /// profile share one request instead of sending one each.
     pending: Mutex<HashMap<String, Arc<OnceCell<CoreResult<Value>>>>>,
     last_following: Mutex<HashMap<String, Value>>,
     last_following_epoch: AtomicU64,
     syncs: crate::tasks::SingleFlight<CoreResult<usize>>,
-    /// Puzzle ids recently drawn per account, oldest first (see `puzzles::puzzle_next`).
     drawn_puzzles: Mutex<HashMap<String, VecDeque<String>>>,
 }
 
@@ -353,7 +303,6 @@ impl Lichess {
         }
     }
 
-    /// Puzzle ids recently drawn per lowercased account, oldest first.
     pub(crate) fn drawn_puzzles(&self) -> MutexGuard<'_, HashMap<String, VecDeque<String>>> {
         lock(&self.drawn_puzzles)
     }
@@ -374,7 +323,6 @@ impl Lichess {
         &self.host
     }
 
-    /// The core's lifetime, which the client's policy holds: closing ends every request.
     #[doc(hidden)]
     pub fn lifetime(&self) -> &CancellationToken {
         self.client.policy().lifetime()
@@ -389,7 +337,6 @@ impl Lichess {
         self.login_epoch.fetch_add(1, Ordering::SeqCst);
     }
 
-    /// The epoch of an account (lowercase); work from an older epoch is discarded.
     pub fn account_epoch(&self, account: &str) -> u64 {
         lock(&self.account_epochs)
             .get(&account.to_lowercase())
@@ -397,16 +344,12 @@ impl Lichess {
             .unwrap_or(0)
     }
 
-    /// A logout. The login epoch moves, the followed-users cache is dropped
-    /// and the syncs of these accounts are cancelled.
     pub fn invalidate_login(&self, accounts: &[String]) {
         self.bump_login_epoch();
         lock(&self.last_following).clear();
         self.cancel_account_syncs(accounts);
     }
 
-    /// `account`'s stored login: None when it has none. A store that cannot answer is logged
-    /// and its error returned.
     pub(crate) async fn stored_login(&self, account: &str) -> CoreResult<Option<String>> {
         self.tokens.token(account).await.inspect_err(|cause| {
             self.host.log(
@@ -417,8 +360,6 @@ impl Lichess {
         })
     }
 
-    /// `account`'s requests counted as `kind`, with its login when it has one. Without a login,
-    /// or with one the store cannot read (logged), they go anonymously.
     pub(crate) async fn optional_login(&self, account: &str, kind: UsageKind) -> Auth {
         let auth = self.client.counted(account, kind);
         if account.is_empty() {
@@ -430,7 +371,6 @@ impl Lichess {
         }
     }
 
-    /// The signed-in accounts, in the stored order.
     pub async fn connected_accounts(&self) -> CoreResult<Vec<String>> {
         Ok(self
             .store
@@ -442,13 +382,10 @@ impl Lichess {
             .collect())
     }
 
-    /// A caller without a login, counted as `kind` against nobody.
     pub(crate) fn anonymous(&self, kind: UsageKind) -> Auth {
         self.client.anonymous(kind)
     }
 
-    /// `account`'s login, counted as `kind` against it. Without a usable login it fails with
-    /// the kind `Login`: the account must be connected again.
     pub(crate) async fn signed_in(&self, account: &str, kind: UsageKind) -> CoreResult<Auth> {
         match self.stored_login(account).await {
             Ok(Some(token)) => Ok(self.client.counted(account, kind).with_token(token)),
@@ -456,10 +393,6 @@ impl Lichess {
         }
     }
 
-    /// Revoke the stored logins of these accounts on Lichess (`DELETE /api/token`) before they are
-    /// deleted here, or of every connected account when `accounts` is None. Signing out never
-    /// waits on Lichess: a refusal, a missing login or no connection is logged and passed over,
-    /// and each account has a few seconds.
     pub async fn revoke_logins(&self, accounts: Option<&[String]>) {
         let names: Vec<String> = match accounts {
             Some(names) => names.to_vec(),
@@ -497,8 +430,6 @@ impl Lichess {
         }
     }
 
-    /// Stops the running syncs of these accounts before they save anything
-    /// more, without ending the login.
     pub fn cancel_account_syncs(&self, accounts: &[String]) {
         for name in accounts {
             let key = name.to_lowercase();
@@ -512,7 +443,6 @@ impl Lichess {
         }
     }
 
-    /// Ends every login epoch and running sync, and drops the in-memory profiles.
     #[doc(hidden)]
     pub fn reset(&self) {
         self.login_epoch.fetch_add(1, Ordering::SeqCst);
@@ -522,16 +452,12 @@ impl Lichess {
         lock(&self.last_following).clear();
     }
 
-    /// The in-memory copies of an account's profile and rating history.
     pub fn forget_profile(&self, username: &str) {
         let mut profiles = lock(&self.profiles);
         profiles.remove(&profile_key(username, "profile"));
         profiles.remove(&profile_key(username, "rating"));
     }
 
-    /// Runs `call` with the account's own login when it has one, counted as `kind` against
-    /// it. A refused login falls back to the anonymous request, so a sync is never worse than an
-    /// anonymous one.
     pub(crate) async fn as_owner<T, F, Fut>(
         &self,
         account: &str,
@@ -546,9 +472,6 @@ impl Lichess {
         Ok(result)
     }
 
-    /// `as_owner`, and whether the request fell back to anonymous because the stored login was
-    /// missing, unreadable or refused: the game sync then does not advance its cursor on partial
-    /// data.
     pub(crate) async fn as_owner_downgraded<T, F, Fut>(
         &self,
         account: &str,
@@ -563,7 +486,6 @@ impl Lichess {
         self.owner_or_anonymous(account, anonymous, call).await
     }
 
-    /// `call` as `owner` when it has a login, counted as `anonymous` is.
     async fn owner_or_anonymous<T, F, Fut>(
         &self,
         owner: &str,
@@ -574,8 +496,6 @@ impl Lichess {
         F: Fn(Auth) -> Fut,
         Fut: Future<Output = CoreResult<T>>,
     {
-        // A corrupt OS keychain must not silently degrade to a partial sync: `stored_login`
-        // logs it, and the answer is marked downgraded.
         let Ok(Some(token)) = self.stored_login(owner).await else {
             return Ok((call(anonymous).await?, true));
         };
@@ -592,9 +512,6 @@ impl Lichess {
         }
     }
 
-    /// Some public lookups answer only to a signed-in app. Uses a connected login, preferring
-    /// `account`; a refused login falls back to asking anonymously. Counted as `kind` against
-    /// `account`, or nobody.
     pub(crate) async fn as_any_account<T, F, Fut>(
         &self,
         account: Option<&str>,
@@ -631,8 +548,6 @@ impl Lichess {
         }
     }
 
-    /// Runs `work` with the account's login, counted as `kind` against it. A missing or
-    /// unreadable login, or one Lichess refuses, answers "reconnect" instead of failing.
     pub(crate) async fn as_account<T, F, Fut>(
         &self,
         account: &str,
@@ -648,17 +563,11 @@ impl Lichess {
         };
         match work(auth).await {
             Ok(value) => Ok(Reply::Done(value)),
-            // Only a refused login asks to reconnect: a 403 for a reason Lichess gave ("not
-            // your study", a closed tournament) said "reconnect your account", and reconnecting
-            // changed nothing.
             Err(error) if error.kind == Some(ErrorKind::Login) => Ok(Reply::NeedsReconnect),
             Err(error) => Err(error),
         }
     }
 
-    /// Memory first (five minutes), then the network. The result is persisted;
-    /// when Lichess is unreachable the last persisted copy is served instead of an error.
-    /// Concurrent callers for the same key and account epoch share one network request.
     pub(super) async fn cached_fetch<F, Fut>(
         &self,
         key: &str,
@@ -677,8 +586,6 @@ impl Lichess {
         let cell = {
             let mut pending = lock(&self.pending);
             if pending.len() > 256 {
-                // A cell only the map still holds has no caller waiting on it: every caller was
-                // cancelled (or it is about to be removed), so the next caller can start over.
                 pending.retain(|_, cell| Arc::strong_count(cell) > 1);
             }
             Arc::clone(
@@ -703,7 +610,6 @@ impl Lichess {
         result
     }
 
-    /// The request (or stale-cache fallback) one shared `cached_fetch` cell runs.
     async fn fetch_and_cache<F, Fut>(
         &self,
         key: &str,
@@ -752,10 +658,6 @@ impl Lichess {
                 }
                 match stale {
                     Some(stale) => {
-                        // Intentional offline fallback with no freshness bound: any age may
-                        // serve after prolonged offline. Callers show it as-is; the
-                        // persisted `fetchedAt` travels with `cached_profile` so the UI
-                        // can label staleness where it matters.
                         self.host.log(
                             Level::Debug,
                             "lichess-cache",
@@ -786,20 +688,18 @@ impl Lichess {
 
     fn remember(&self, key: &str, value: &Value) {
         let mut profiles = lock(&self.profiles);
-        if profiles.len() >= PROFILE_CACHE_MAX && !profiles.contains_key(key) {
-            // Evict the oldest entry: the cache is a convenience, not a record.
-            if let Some(oldest) = profiles
+        if profiles.len() >= PROFILE_CACHE_MAX
+            && !profiles.contains_key(key)
+            && let Some(oldest) = profiles
                 .iter()
                 .min_by_key(|(_, (stored, _))| *stored)
                 .map(|(key, _)| key.clone())
-            {
-                profiles.remove(&oldest);
-            }
+        {
+            profiles.remove(&oldest);
         }
         profiles.insert(key.to_string(), (Instant::now(), value.clone()));
     }
 
-    /// The last persisted profile and rating history, with no network.
     pub async fn cached_profile(&self, username: &str) -> CoreResult<CachedProfile> {
         let profile = self
             .read_cache_or_log(&profile_key(username, "profile"), username)
@@ -828,8 +728,6 @@ impl Lichess {
         }
     }
 
-    /// Everyone the connected accounts follow. Needs `follow:read`; accounts
-    /// connected before it was requested come back as a problem to reconnect.
     pub async fn followed_users(&self) -> CoreResult<FollowingReport> {
         let epoch = self.login_epoch();
         let rows = self.store.accounts().await?;
@@ -858,7 +756,6 @@ impl Lichess {
             match outcome {
                 Ok(users) => {
                     for user in users {
-                        // The whole profile is kept for `prime_profiles`; these keys are read.
                         let raw: FollowedRaw = read(&user).unwrap_or_default();
                         let name = raw.username.0.unwrap_or_default();
                         let key = name.to_lowercase();
@@ -906,7 +803,6 @@ impl Lichess {
                 }
             }
         }
-        // A logout during the download: this list belonged to an account that is gone.
         if epoch != self.login_epoch() {
             return Err(CoreError::new("Login was cancelled by logout."));
         }
@@ -914,8 +810,6 @@ impl Lichess {
             let mut last = lock(&self.last_following);
             last.clear();
             last.extend(following);
-            // Thread the epoch that produced this snapshot so `prime_profiles`
-            // (a separate call) does not write cache keys after a logout in between.
             self.last_following_epoch.store(epoch, Ordering::SeqCst);
         }
         let mut users: Vec<FollowedUser> = by_name.into_values().collect();
@@ -924,13 +818,9 @@ impl Lichess {
         Ok(FollowingReport { users, problems })
     }
 
-    /// Saves the profiles `followed_users` just fetched for the players added.
-    /// Writes are keyed to the epoch that produced that snapshot: a logout
-    /// between the two calls invalidates the primed keys instead of caching after logout.
     pub async fn prime_profiles(&self, usernames: &[String]) -> CoreResult<()> {
         let snapshot_epoch = self.last_following_epoch.load(Ordering::SeqCst);
         let current = || self.login_epoch() == snapshot_epoch;
-        // If the snapshot predates a logout, skip all writes.
         if self.login_epoch() != snapshot_epoch {
             return Ok(());
         }
@@ -951,7 +841,6 @@ impl Lichess {
         Ok(())
     }
 
-    /// A Lichess user, cached. A missing user names the user.
     pub async fn profile(&self, username: &str) -> CoreResult<LichessUser> {
         let key = profile_key(username, "profile");
         let raw = self
@@ -967,7 +856,6 @@ impl Lichess {
         decoded(&raw, "profile")
     }
 
-    /// One player's record in one rating category (public).
     pub async fn player_perf(&self, username: &str, perf: PerfType) -> CoreResult<PerfStats> {
         let path = format!(
             "/api/user/{}/perf/{}",
@@ -983,9 +871,6 @@ impl Lichess {
         Ok(perf_stats(perf, raw))
     }
 
-    /// A finished game as PGN with clocks, for the analysis board. A game fetched
-    /// once is kept (the newest of them), so without a connection it still opens, and a kept game
-    /// that had finished opens from the copy: a finished game does not change.
     pub async fn export_game(&self, id: &str) -> CoreResult<String> {
         let key = format!("{EXPORTED_GAME_CACHE}{id}");
         if let Ok(Some(kept)) = self.store.read_api_cache(&key).await
@@ -993,8 +878,6 @@ impl Lichess {
         {
             return Ok(pgn.to_string());
         }
-        // `/game/export/{id}` sends a request without an account to its sign-up page; the export
-        // of ids answers without one. One game does not wait for the bulk export lane.
         let fetched = self
             .client
             .post("/api/games/export/_ids", &self.anonymous(UsageKind::Games))
@@ -1025,7 +908,7 @@ impl Lichess {
                 CoreError::new("That game is not on Lichess.").with_kind(ErrorKind::NotFound)
             );
         }
-        if pgn.encode_utf16().count() > MAX_PGN_UNITS {
+        if pgn.encode_utf16().count() > MAX_PGN_UTF16_UNITS {
             return Err(CoreError::new("That game is too long to open."));
         }
         if let Err(cause) = self
@@ -1042,8 +925,6 @@ impl Lichess {
         Ok(pgn)
     }
 
-    /// A player's latest public games, newest first, seen from their side. `rated`
-    /// asks for more of their rated games, to chart their ratings.
     pub async fn recent_games(&self, username: &str, rated: bool) -> CoreResult<Vec<LichessGame>> {
         let max = if rated { RATED_GAMES } else { RECENT_GAMES };
         self.as_any_account(None, UsageKind::Profile, |auth| async move {
@@ -1069,14 +950,9 @@ impl Lichess {
                 .await
         })
         .await
-        // Named, as a profile is: Guess the move said "Lichess has no such thing."
         .map_err(|failure| no_such_user(username, failure))
     }
 
-    /// A player's games as PGN (`/api/games/user/{name}` asked `query`), each piece of the text
-    /// given to `on_text` as it arrives, read with a connected account's login when there is
-    /// one (Lichess then sends them faster). `cancel` stops the download. A player Lichess does
-    /// not know is refused by name.
     pub async fn export_pgn(
         &self,
         username: &str,
@@ -1112,8 +988,6 @@ impl Lichess {
         }
     }
 
-    /// A private message from `account`. A login made before messaging was
-    /// requested answers "reconnect".
     pub async fn send_message(
         &self,
         account: &str,
@@ -1131,7 +1005,6 @@ impl Lichess {
         .await
     }
 
-    /// Lifetime score between two players, and their current matchup if playing.
     pub async fn crosstable(&self, a: &str, b: &str) -> CoreResult<Crosstable> {
         let raw: CrosstableRaw = self
             .client
@@ -1152,7 +1025,6 @@ impl Lichess {
         })
     }
 
-    /// The rating history of a player, cached.
     pub async fn rating_history(&self, username: &str) -> CoreResult<Vec<RatingSeries>> {
         let key = profile_key(username, "rating");
         let raw = self
@@ -1170,13 +1042,11 @@ impl Lichess {
     }
 }
 
-/// A game record Lichess sent, read as a game.
 pub(crate) fn read_game(value: &Value) -> CoreResult<GameJson> {
     GameJson::deserialize(value)
         .map_err(|cause| CoreError::caused_by("Lichess sent an unreadable game record.", cause))
 }
 
-/// Lichess's generic 404 becomes a message that names the user.
 pub(crate) fn no_such_user(username: &str, error: CoreError) -> CoreError {
     if error.kind == Some(ErrorKind::NotFound) {
         CoreError::new(format!("No such Lichess user \"{username}\"."))
@@ -1186,7 +1056,6 @@ pub(crate) fn no_such_user(username: &str, error: CoreError) -> CoreError {
     }
 }
 
-/// The error of an account whose stored login cannot be used: it must be connected again.
 pub(crate) fn login_unavailable(account: &str) -> CoreError {
     CoreError::new(format!(
         "@{account}'s Lichess login is unavailable. Reconnect it in Settings › Accounts."
@@ -1364,8 +1233,6 @@ struct CrosstableMatchupRaw {
     nb_games: i64,
 }
 
-/// Whether `pgn` records a decided result (`[Result "1-0"]`, `"0-1"` or `"1/2-1/2"`); a game
-/// still being played, or one whose result is not named, is `false`.
 fn finished_pgn(pgn: &str) -> bool {
     pgn.lines()
         .take_while(|line| line.starts_with('['))
