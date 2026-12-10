@@ -13,7 +13,6 @@ use std::future::Future;
 use std::io::{BufWriter, Write as _};
 use std::path::PathBuf;
 
-use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 use tokio_util::sync::CancellationToken;
 
@@ -24,6 +23,7 @@ use kchess_contracts::types::{
     DatabaseSource, GameDbImported, GameDbPhase as Phase, GameSite, PlayerGames, Speed,
 };
 use kchess_domain::calendar::{civil_from_days, days_from_civil};
+use kchess_domain::chesscom::{ArchivedGame, Rules, TimeClass};
 
 /// The speeds of a standard game on Lichess: asked for when the request names none, so that
 /// variants' games are not downloaded only to be skipped.
@@ -97,23 +97,22 @@ pub fn chesscom_from(request: &PlayerGames, now_ms: i64) -> Option<String> {
 /// Whether a game of a Chess.com archive is one the request asks for: standard chess of a speed
 /// asked (Chess.com's rapid stands for rapid and classical, daily for correspondence), rated
 /// when asked.
-pub fn chesscom_keeps(request: &PlayerGames, game: &Value) -> bool {
-    let text = |key| game.get(key).and_then(Value::as_str);
-    if text("rules") != Some("chess") || text("pgn").is_none_or(|pgn| pgn.trim().is_empty()) {
+pub fn chesscom_keeps(request: &PlayerGames, game: &ArchivedGame) -> bool {
+    if game.rules != Rules::Chess || game.pgn.trim().is_empty() {
         return false;
     }
-    if request.rated && game.get("rated").and_then(Value::as_bool) != Some(true) {
+    if request.rated && !game.rated {
         return false;
     }
     let Some(speeds) = &request.speeds else {
         return true;
     };
-    let matching: &[Speed] = match text("time_class") {
-        Some("bullet") => &[Speed::UltraBullet, Speed::Bullet],
-        Some("blitz") => &[Speed::Blitz],
-        Some("rapid") => &[Speed::Rapid, Speed::Classical],
-        Some("daily") => &[Speed::Correspondence],
-        _ => &[],
+    let matching: &[Speed] = match game.time_class {
+        TimeClass::Bullet => &[Speed::UltraBullet, Speed::Bullet],
+        TimeClass::Blitz => &[Speed::Blitz],
+        TimeClass::Rapid => &[Speed::Rapid, Speed::Classical],
+        TimeClass::Daily => &[Speed::Correspondence],
+        TimeClass::Other => &[],
     };
     matching.iter().any(|speed| speeds.contains(speed))
 }

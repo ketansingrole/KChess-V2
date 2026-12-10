@@ -2,7 +2,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use kchess_contracts::types::LichessGame;
-use kchess_domain::chesscom::{account_of, game_id};
+use kchess_domain::chesscom::{Rules, account_of, game_id};
 use kchess_domain::color::Color;
 use kchess_domain::perf::{Perf, Speed};
 use kchess_domain::pgn::{Game, parse_pgn};
@@ -44,19 +44,6 @@ struct Side {
 
 #[derive(Deserialize, Default, Clone, Copy, PartialEq, Debug)]
 #[serde(rename_all = "lowercase")]
-enum Rules {
-    Chess,
-    Chess960,
-    KingOfTheHill,
-    ThreeCheck,
-    Crazyhouse,
-    #[default]
-    #[serde(other)]
-    Unplayable,
-}
-
-#[derive(Deserialize, Default, Clone, Copy, PartialEq, Debug)]
-#[serde(rename_all = "lowercase")]
 enum SideResult {
     Win,
     Checkmated,
@@ -92,7 +79,7 @@ fn variant(rules: Rules) -> Option<Variant> {
         Rules::KingOfTheHill => Variant::KingOfTheHill,
         Rules::ThreeCheck => Variant::ThreeCheck,
         Rules::Crazyhouse => Variant::Crazyhouse,
-        Rules::Unplayable => return None,
+        Rules::Other => return None,
     })
 }
 

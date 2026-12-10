@@ -131,6 +131,7 @@ pub struct KnightPaths {
 
 impl KnightPaths {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> KnightPaths {
+        crate::prefs::observe(cx, |prefs| prefs.knight_length);
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let level_select = cx.new(|cx| {
             SelectState::new(
@@ -188,7 +189,7 @@ impl KnightPaths {
             notice: None,
             level_select,
             board,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>, cx),
             advance: None,
             square_box,
             voice: Control::new(false, cx),
@@ -260,9 +261,8 @@ impl KnightPaths {
                 self.missed += 1;
             }
             self.notice = Some(notice);
-            self.advance = Some(cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(ADVANCE).await;
-                this.update(cx, |this, cx| this.next_round(cx)).ok();
+            self.advance = Some(kchess_ui_app::timer::after(ADVANCE, cx, |this, cx| {
+                this.next_round(cx)
             }));
         }
         self.redraw(cx);
@@ -419,7 +419,9 @@ impl Render for KnightPaths {
             self.goal,
             widgets::format_counted(self.best as f64, "jump", "jumps")
         );
-        let (board_size, panel_height) = self.layout.board_and_panel(under_board::height(), window);
+        let (board_size, panel_height) =
+            self.layout
+                .board_and_panel(under_board::height(), window, cx);
         let length = Self::length(cx);
         let mut panel = widgets::side_panel(&palette)
             .id("knight-panel")

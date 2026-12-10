@@ -249,7 +249,9 @@ impl WatchPage {
         let line = |color: Color| player_line(&game, color, clocks, &fen, &set, palette);
         // The bar's room is kept beside the board whether or not it shows.
         let bar_room = crate::engine_view::EVAL_BAR + px(8.);
-        let board_size = self.layout.board_size_in(bar_room, crate::HEADER, window);
+        let board_size = self
+            .layout
+            .board_size_in(bar_room, crate::HEADER, window, cx);
         let eval_bar = self.broadcast_eval_bar(cx);
         let board_column = v_flex()
             .w(board_size + bar_room)

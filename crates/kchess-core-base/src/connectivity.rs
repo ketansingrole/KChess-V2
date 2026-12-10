@@ -1,3 +1,4 @@
+use std::future::Future;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::time::Duration;
@@ -15,7 +16,7 @@ const ANSWERED: u8 = 1;
 const UNREACHED: u8 = 2;
 
 pub struct Connectivity {
-    online: AtomicBool,
+    online: tokio::sync::watch::Sender<bool>,
     pinned: bool,
     heard: AtomicU8,
     watching: AtomicBool,
@@ -41,7 +42,7 @@ impl Connectivity {
 
     pub fn pinned_online() -> Arc<Connectivity> {
         Arc::new(Connectivity {
-            online: AtomicBool::new(true),
+            online: tokio::sync::watch::Sender::new(true),
             pinned: true,
             heard: AtomicU8::new(NOTHING_HEARD),
             watching: AtomicBool::new(false),
@@ -53,7 +54,7 @@ impl Connectivity {
 
     pub fn looking_with(route_out: fn() -> bool) -> Arc<Connectivity> {
         Arc::new(Connectivity {
-            online: AtomicBool::new(route_out()),
+            online: tokio::sync::watch::Sender::new(route_out()),
             pinned: false,
             heard: AtomicU8::new(NOTHING_HEARD),
             watching: AtomicBool::new(false),
@@ -65,7 +66,19 @@ impl Connectivity {
 
     pub fn state(&self) -> NetworkState {
         NetworkState {
-            online: self.online.load(Ordering::SeqCst),
+            online: *self.online.borrow(),
+        }
+    }
+
+    pub fn back_online(&self) -> impl Future<Output = ()> + Send + 'static {
+        let mut changes = self.online.subscribe();
+        async move {
+            while changes.changed().await.is_ok() {
+                if *changes.borrow_and_update() {
+                    return;
+                }
+            }
+            std::future::pending().await
         }
     }
 
@@ -74,14 +87,14 @@ impl Connectivity {
             return;
         }
         *crate::tasks::lock(&self.answered_at) = Some(tokio::time::Instant::now());
-        if !self.online.load(Ordering::SeqCst) {
+        if !*self.online.borrow() {
             self.heard.store(ANSWERED, Ordering::SeqCst);
             self.wake.notify_one();
         }
     }
 
     pub fn unreached(&self) {
-        if !self.pinned && self.online.load(Ordering::SeqCst) {
+        if !self.pinned && *self.online.borrow() {
             self.heard.store(UNREACHED, Ordering::SeqCst);
             self.wake.notify_one();
         }
@@ -116,7 +129,12 @@ impl Connectivity {
             UNREACHED => (self.route_out)(),
             _ => self.answered_lately() || (self.route_out)(),
         };
-        if self.online.swap(online, Ordering::SeqCst) != online {
+        let changed = self.online.send_if_modified(|was| {
+            let changed = *was != online;
+            *was = online;
+            changed
+        });
+        if changed {
             host.emit(CoreEvent::Network(NetworkState { online }));
             return SOONEST;
         }
@@ -213,6 +231,33 @@ mod tests {
             changes(&host),
             [json!({ "online": true }), json!({ "online": false })]
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn back_online_waits_for_the_network_to_return_from_being_down() {
+        static ROUTE: AtomicBool = AtomicBool::new(true);
+        let connectivity = Connectivity::looking_with(|| ROUTE.load(Ordering::SeqCst));
+        let host = TestHost::new();
+        connectivity.watch(host.clone());
+        let returned = Arc::new(AtomicBool::new(false));
+        let waiting = connectivity.back_online();
+        tokio::spawn({
+            let returned = Arc::clone(&returned);
+            async move {
+                waiting.await;
+                returned.store(true, Ordering::SeqCst);
+            }
+        });
+        pass(LATEST).await;
+        assert!(!returned.load(Ordering::SeqCst), "it was online all along");
+        ROUTE.store(false, Ordering::SeqCst);
+        connectivity.unreached();
+        settle().await;
+        assert!(!returned.load(Ordering::SeqCst));
+        ROUTE.store(true, Ordering::SeqCst);
+        connectivity.answered();
+        settle().await;
+        assert!(returned.load(Ordering::SeqCst));
     }
 
     struct Answers;

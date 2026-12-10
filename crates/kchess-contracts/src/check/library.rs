@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use kchess_domain::color::{self, Color};
+use kchess_domain::games::session::SESSION_REFUSED;
 use kchess_domain::library::MAX_CHAPTERS;
 use kchess_domain::misc::MAX_DOCUMENT;
 use kchess_domain::misc::patterns;
@@ -49,22 +50,9 @@ impl Validate for SessionKind {
     }
 }
 
-/// A page's unfinished session as sent: any object, which the core reads by its kind.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
-#[serde(transparent)]
-pub struct SessionObject(pub Value);
-
-impl SessionObject {
-    /// A session, to send.
-    pub fn of(session: &crate::types::SessionDocument) -> SessionObject {
-        SessionObject(serde_json::to_value(session).unwrap_or(Value::Null))
-    }
-}
-
-impl Validate for SessionObject {
+impl Validate for crate::types::SessionDocument {
     fn validate(value: Value) -> Result<Self, Refusal> {
-        ensure(is_object(&value), None, "", || "an object".into())?;
-        Ok(SessionObject(value))
+        serde_json::from_value(value).map_err(|_| SESSION_REFUSED.into())
     }
 }
 
@@ -72,14 +60,14 @@ impl Validate for SessionObject {
 /// profile had none): the core refuses a save over a session changed elsewhere since.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct SessionBase {
-    pub session: Option<SessionObject>,
+    pub session: Option<crate::types::SessionDocument>,
 }
 
 impl SessionBase {
     /// The session last read or saved, to send.
     pub fn of(session: Option<&crate::types::SessionDocument>) -> SessionBase {
         SessionBase {
-            session: session.map(SessionObject::of),
+            session: session.cloned(),
         }
     }
 }
@@ -89,8 +77,7 @@ impl Validate for SessionBase {
         ensure(is_object(&value), None, "", || "an object".into())?;
         let session = match value.get("session") {
             None | Some(Value::Null) => None,
-            Some(session) if is_object(session) => Some(SessionObject(session.clone())),
-            Some(_) => return Err("session must be an object or null".into()),
+            Some(session) => Some(Validate::validate(session.clone())?),
         };
         Ok(SessionBase { session })
     }

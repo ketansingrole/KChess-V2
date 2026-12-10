@@ -21,7 +21,6 @@ use crate::host::{Host, Level};
 use kchess_contracts::error::Result;
 use kchess_domain::js::utf16_len;
 use kchess_domain::library::MAX_STUDIES;
-use kchess_domain::misc::value::J;
 
 /// Migrate an earlier release's document atomically, retaining it unchanged on any failure.
 pub fn migrate_studies(db: &Connection) -> Result<()> {
@@ -141,7 +140,7 @@ pub fn read_mistakes(db: &Connection) -> Result<Vec<Drill>> {
 pub(crate) fn read_misses(host: &dyn Host, db: &Connection) -> Result<RepertoireMisses> {
     let raw = read_document(host, db, MISSES)?.unwrap_or(Value::Null);
     Ok(kchess_domain::misc::documents::decode_repertoire_misses(
-        &J::from(&raw),
+        &raw,
     ))
 }
 
@@ -153,8 +152,9 @@ pub(crate) fn read_schedule_lines(host: &dyn Host, db: &Connection) -> Result<Re
 
 pub(crate) fn read_joined(host: &dyn Host, db: &Connection) -> Result<Vec<JoinedTournament>> {
     let raw = read_document(host, db, JOINED)?.unwrap_or(Value::Null);
-    let decoded = kchess_domain::misc::documents::decode_joined_tournaments(&J::from(&raw));
-    Ok(serde_json::from_value(decoded.into_value()).unwrap_or_default())
+    Ok(kchess_domain::misc::documents::decode_joined_tournaments(
+        &raw,
+    ))
 }
 
 /// The decoded session, none when there is none (or it is no longer one of its kind).
@@ -163,9 +163,8 @@ pub(crate) fn read_session(
     db: &Connection,
     kind: SessionKind,
 ) -> Result<Option<SessionDocument>> {
-    let raw =
-        read_document(host, db, &format!("session:{}", kind.as_str()))?.unwrap_or(Value::Null);
-    Ok(SessionDocument::decode(kind, &J::from(&raw)))
+    let stored = read_document(host, db, &super::library::session_key(kind))?;
+    Ok(stored.and_then(|stored| SessionDocument::from_stored(kind, &stored)))
 }
 
 /// The played games, newest first; a game that no longer replays is skipped.

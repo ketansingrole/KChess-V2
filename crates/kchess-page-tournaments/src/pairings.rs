@@ -13,6 +13,7 @@ use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseName, GameId, LichessId, Username};
 use kchess_contracts::types::{BulkClock, BulkPair, BulkPairing, BulkRule, NewBulkPairing, Reply};
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
@@ -125,7 +126,7 @@ impl BulkPairings {
         widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
                 .title("Bulk pairings")
-                .w(px(600.))
+                .w(DialogSize::Large)
                 .child(view.clone())
         });
     }

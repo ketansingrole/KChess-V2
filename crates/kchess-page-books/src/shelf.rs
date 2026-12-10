@@ -49,7 +49,7 @@ pub(crate) fn listed(cx: &App) -> Vec<Listed> {
 
 pub(crate) fn keep_listed(cx: &mut App, mut books: Vec<Listed>) {
     books.truncate(KEPT_BOOKS);
-    crate::prefs::keep(cx, ViewPreference::Books(Some(books)));
+    crate::prefs::set(cx, ViewPreference::Books(Some(books)));
 }
 
 /// A book's name: its file's, without `.pdf`.

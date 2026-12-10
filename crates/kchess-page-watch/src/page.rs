@@ -80,6 +80,16 @@ impl WatchPage {
 
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> WatchPage {
         let subscriptions = Self::subscribe(window, cx);
+        crate::prefs::observe(cx, |prefs| {
+            (
+                prefs.broadcast_engine,
+                prefs.broadcast_engine_lines,
+                prefs.broadcast_engine_infinite,
+                prefs.broadcast_engine_arrows,
+                prefs.broadcast_engine_bar,
+                prefs.broadcast_grid_evaluations,
+            )
+        });
         let tab = Tab::stored(cx);
         WatchPage {
             tab,
@@ -122,7 +132,7 @@ impl WatchPage {
             ],
             live_faces_shown: Faces::default(),
             live_clocks: Faces::default(),
-            layout: PlayLayout::default(),
+            layout: PlayLayout::new(cx),
             shown: false,
             focus: cx.focus_handle(),
             wheel: Default::default(),

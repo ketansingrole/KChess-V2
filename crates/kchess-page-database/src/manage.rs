@@ -6,6 +6,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource};
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::icon;
 use kchess_ui::name_dialog::NameDialog;
 use kchess_ui::space;
@@ -130,7 +131,7 @@ pub(crate) fn open(window: &mut Window, cx: &mut App) {
     widgets::open_dialog(window, cx, move |dialog_box, _, _| {
         dialog_box
             .title("Game databases")
-            .w(px(560.))
+            .w(DialogSize::Medium)
             .child(view.clone())
     });
 }

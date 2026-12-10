@@ -393,7 +393,7 @@ impl OpeningsPage {
         let title = opening
             .as_ref()
             .map_or_else(|| "Starting position".to_string(), |(name, _)| name.clone());
-        let board_size = self.layout.board_size(window);
+        let board_size = self.layout.board_size(window, cx);
         let board_column = v_flex()
             .w(board_size)
             .flex_none()

@@ -414,7 +414,7 @@ impl LocalPage {
         let vertical = clock_layout(cx) == ClockLayout::Vertical;
         // The clocks take the board's place, so switching modes moves nothing else: its side
         // across, and its column's height beside the panel (its side again when stacked).
-        let board_size = self.board_size(window);
+        let board_size = self.board_size(window, cx);
         let page_stacked = self.layout.is_stacked();
         let area = size(
             board_size,

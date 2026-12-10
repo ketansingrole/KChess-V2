@@ -36,9 +36,7 @@ struct Kept(Arc<Mutex<Vec<Account>>>);
 impl Kept {
     fn data(&self) -> AppData {
         AppData {
-            settings: kchess_contracts::defaults::default_settings()
-                .expect("the default settings")
-                .core,
+            settings: kchess_contracts::defaults::default_settings().core,
             accounts: self.0.lock().expect("the accounts").clone(),
             game_count: 0,
         }

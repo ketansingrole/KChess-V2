@@ -33,6 +33,7 @@ pub use kchess_domain::misc::constants::{
     APPEARANCES, Appearance, ENGINE_LEVELS, EngineLevel, HistoryKind, NotificationKind,
     SESSION_KINDS, SessionKind, TournamentSystem,
 };
+pub use kchess_domain::misc::documents::JoinedTournament;
 pub use kchess_domain::named::Named;
 pub use kchess_domain::online_game::connection::{Lane, OnlineConnection, OnlinePhase};
 pub use kchess_domain::online_game::model::{
@@ -231,6 +232,7 @@ pub enum ProfileArea {
     /// The local game databases (`gameDb*`).
     GameDb,
     VoiceHistory,
+    VoiceModel,
     Usage,
     Engine,
     ViewPreferences,

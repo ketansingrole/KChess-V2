@@ -371,3 +371,46 @@ pub mod number {
         }
     }
 }
+
+pub fn integral(value: Value) -> Value {
+    match value {
+        Value::Number(n) if n.is_f64() => n.as_f64().map_or(Value::Number(n), number_to_json),
+        Value::Array(items) => Value::Array(items.into_iter().map(integral).collect()),
+        Value::Object(fields) => {
+            Value::Object(fields.into_iter().map(|(k, v)| (k, integral(v))).collect())
+        }
+        other => other,
+    }
+}
+
+pub(crate) mod whole {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub(crate) fn serialize<T: Serialize, S: Serializer>(
+        value: &T,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        let value = serde_json::to_value(value).map_err(serde::ser::Error::custom)?;
+        super::integral(value).serialize(serializer)
+    }
+
+    pub(crate) fn deserialize<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<T, D::Error> {
+        T::deserialize(deserializer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn integral_leaves_integers_exact() {
+        let big = serde_json::json!([9_007_199_254_740_993_i64, u64::MAX, 2.0, 2.5]);
+        assert_eq!(
+            integral(big),
+            serde_json::json!([9_007_199_254_740_993_i64, u64::MAX, 2, 2.5])
+        );
+    }
+}

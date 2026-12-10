@@ -5,7 +5,7 @@
 //! built and laid out again. A `Part` holds a slice of its owner's render (the shell's sidebar, a
 //! page's panel) and is embedded with `AnyView::cached`. It redraws when its owner is notified
 //! (the owner's own state changed), when a view inside it is, or when the windows refresh
-//! (settings, preferences); while the owner only redraws for a view beside it, the part's last
+//! (settings); while the owner only redraws for a view beside it, the part's last
 //! frame, layout included, is reused.
 
 use gpui_kit::*;

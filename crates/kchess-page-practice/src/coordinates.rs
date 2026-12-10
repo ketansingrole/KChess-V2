@@ -224,6 +224,17 @@ pub struct Coordinates {
 
 impl Coordinates {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Coordinates {
+        crate::prefs::observe(cx, |prefs| {
+            (
+                prefs.coordinates_length,
+                prefs.coordinates_show,
+                prefs.coordinates_on_squares,
+                prefs.coordinates_pieces,
+                prefs.coordinates_limited,
+                prefs.coordinates_files.clone(),
+                prefs.coordinates_ranks.clone(),
+            )
+        });
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let voice = crate::voice::handle(cx);
         let (square_box, typed) = SquareBox::new(Self::typed, window, cx);
@@ -258,7 +269,7 @@ impl Coordinates {
             flash: None,
             run_limited: false,
             board,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>, cx),
             flash_timer: None,
             square_box,
             voice: Control::new(false, cx),
@@ -357,13 +368,9 @@ impl Coordinates {
         }
         let correct = square == self.target;
         self.flash = Some((square.to_string(), correct));
-        self.flash_timer = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(FLASH).await;
-            this.update(cx, |this, cx| {
-                this.flash = None;
-                this.redraw(cx);
-            })
-            .ok();
+        self.flash_timer = Some(kchess_ui_app::timer::after(FLASH, cx, |this, cx| {
+            this.flash = None;
+            this.redraw(cx);
         }));
         self.tally.record(correct);
         if correct {
@@ -631,7 +638,9 @@ impl Render for Coordinates {
         let palette = *cx.global::<Palette>();
         let running = self.run.running();
         // No player lines take height: only the row under the board.
-        let (board_size, panel_height) = self.layout.board_and_panel(under_board::height(), window);
+        let (board_size, panel_height) =
+            self.layout
+                .board_and_panel(under_board::height(), window, cx);
         // As on Lichess: the square to find over the board, so no row above it takes height.
         let prompt = (running && self.mode == Mode::Find).then(|| self.render_prompt(board_size));
         let page = cx.entity().downgrade();

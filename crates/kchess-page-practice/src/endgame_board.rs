@@ -67,7 +67,7 @@ impl Play {
             board,
             move_box,
             voice: VoiceMoves::new(crate::voice::VoiceSource::Endgames, cx),
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>, cx),
             _subscriptions: subscriptions,
         }
     }

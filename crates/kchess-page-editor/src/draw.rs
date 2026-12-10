@@ -400,7 +400,7 @@ impl Render for EditorPage {
         let problem = self.problem();
         let board_size = self
             .layout
-            .board_size_in(px(0.), SPARE_ROWS + VOICE_BAR, window);
+            .board_size_in(px(0.), SPARE_ROWS + VOICE_BAR, window, cx);
         let board_column = self.render_board_column(board_size, &set, &palette, cx);
         let settings = v_flex()
             .id("editor-settings")
