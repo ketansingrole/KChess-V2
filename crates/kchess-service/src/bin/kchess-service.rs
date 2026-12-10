@@ -59,34 +59,14 @@ fn main() -> std::process::ExitCode {
             return std::process::ExitCode::from(2);
         }
     }
-    let (mut profile, mut config, mut idle) = (None, Config::default(), IDLE);
-    while let Some(flag) = args.next() {
-        let value = args.next();
-        match (flag.as_str(), value) {
-            ("--profile", Some(path)) => profile = Some(PathBuf::from(path)),
-            ("--config", Some(json)) => match serde_json::from_str(&json) {
-                Ok(parsed) => config = parsed,
-                Err(error) => {
-                    eprintln!("kchess-service: invalid --config: {error}");
-                    return std::process::ExitCode::from(2);
-                }
-            },
-            ("--idle-ms", Some(ms)) => match ms.parse::<u64>() {
-                Ok(ms) => idle = Duration::from_millis(ms),
-                Err(error) => {
-                    eprintln!("kchess-service: invalid --idle-ms: {error}");
-                    return std::process::ExitCode::from(2);
-                }
-            },
-            (flag, _) => {
-                eprintln!("kchess-service: unknown or incomplete option {flag}");
-                return std::process::ExitCode::from(2);
-            }
+    let (profile, config, idle) = match serve_arguments(args) {
+        Ok(arguments) => arguments,
+        Err(wrong) => {
+            report_not_started(&StartReport::Failed {
+                message: format!("The KChess core could not start: {wrong}"),
+            });
+            return std::process::ExitCode::from(2);
         }
-    }
-    let Some(profile) = profile else {
-        eprintln!("kchess-service: --profile is required");
-        return std::process::ExitCode::from(2);
     };
     let runtime = match kchess_service::core_runtime() {
         Ok(runtime) => runtime,
@@ -114,6 +94,31 @@ fn main() -> std::process::ExitCode {
     }
 }
 
+fn serve_arguments(
+    mut args: impl Iterator<Item = String>,
+) -> Result<(PathBuf, Config, Duration), String> {
+    let (mut profile, mut config, mut idle) = (None, Config::default(), IDLE);
+    while let Some(flag) = args.next() {
+        let value = args.next();
+        match (flag.as_str(), value) {
+            ("--profile", Some(path)) => profile = Some(PathBuf::from(path)),
+            ("--config", Some(json)) => {
+                config = serde_json::from_str(&json)
+                    .map_err(|error| format!("invalid --config: {error}"))?;
+            }
+            ("--idle-ms", Some(ms)) => {
+                let ms = ms
+                    .parse::<u64>()
+                    .map_err(|error| format!("invalid --idle-ms: {error}"))?;
+                idle = Duration::from_millis(ms);
+            }
+            (flag, _) => return Err(format!("unknown or incomplete option {flag}")),
+        }
+    }
+    let profile = profile.ok_or("--profile is required")?;
+    Ok((profile, config, idle))
+}
+
 fn report(started: &StartReport) {
     let mut out = std::io::stdout().lock();
     let _ = out.write_all(started.line().as_bytes());
@@ -121,6 +126,11 @@ fn report(started: &StartReport) {
 }
 
 fn not_started(started: &StartReport) -> std::process::ExitCode {
+    report_not_started(started);
+    std::process::ExitCode::FAILURE
+}
+
+fn report_not_started(started: &StartReport) {
     report(started);
     match started {
         StartReport::Failed { message } => eprintln!("kchess-service: {message}"),
@@ -129,5 +139,4 @@ fn not_started(started: &StartReport) -> std::process::ExitCode {
         }
         StartReport::Ready => {}
     }
-    std::process::ExitCode::FAILURE
 }

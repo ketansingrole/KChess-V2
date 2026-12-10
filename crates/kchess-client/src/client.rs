@@ -477,8 +477,8 @@ fn service_binary(bundled: &Path, sandboxed: bool) -> PathBuf {
 }
 
 /// Starts the service for `profile` from this release's runtime copy, detached from this app:
-/// closing the window that started it does not stop it. Two clients starting at once are
-/// settled by the profile lock: the second service exits.
+/// closing the window that started it does not stop it. Of two started at once, the second waits
+/// on `core.start.lock`, then reports the first already running and exits.
 fn launch(profile: &Path, start: &Start) -> Result<oneshot::Receiver<Launched>, ConnectError> {
     let binary = service_binary(&start.binary, kchess_host::app_store());
     let config = serde_json::to_string(&start.config)

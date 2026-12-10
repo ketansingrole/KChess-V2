@@ -156,10 +156,10 @@ Starting means `kchess-service serve --profile <dir>`, detached from the app (it
 session, so closing the window that started it does not end it), with its standard output a pipe
 to the app. The service writes one line there as soon as it knows (`StartReport` in
 `kchess-client/src/protocol.rs`): `ready` once it serves, `alreadyRunning` when another core holds
-the profile, or `failed` with the reason (a profile it cannot lock, a socket it cannot open). The
-app waits for that line, not a fixed time: on `ready` it connects, on `failed` it shows the reason
-at once, and if the service ends without a line it reports how it ended. Thirty seconds bound the
-whole start, a bound rather than a wait.
+the profile, or `failed` with the reason (arguments it cannot read, a profile it cannot lock, a
+socket it cannot open). The app waits for that line, not a fixed time: on `ready` it connects, on
+`failed` it shows the reason at once, and if the service ends without a line it reports how it
+ended. Thirty seconds bound the whole start, a bound rather than a wait.
 
 - Two apps may find no core at the same moment and both start one. The services take
   `core.start.lock` in turn, held from before the profile's claim until `core.json` is written:
