@@ -1,4 +1,4 @@
-# 0410. The page is drawn as a cached view, told of the shared models it reads
+# 0185. The page is drawn as a cached view, told of the shared models it reads
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

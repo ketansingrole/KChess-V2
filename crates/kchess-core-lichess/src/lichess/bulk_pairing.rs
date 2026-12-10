@@ -12,7 +12,7 @@ use serde::Deserialize;
 
 use super::accounts::{Lichess, Reply, path_segment};
 use super::client::{Auth, TextLimit};
-use super::settle::{outcome_unknown, settle};
+use super::settle::settle;
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 use kchess_contracts::types::{BulkClock, BulkGame, BulkPairing, Named, NewBulkPairing, UsageKind};
 use kchess_domain::variant::Variant;
@@ -193,7 +193,7 @@ impl Lichess {
                 .await;
             match sent {
                 Ok(raw) => Ok(BulkPairing::from(raw)),
-                Err(cause) if outcome_unknown(&cause) => {
+                Err(cause) if cause.may_have_been_done() => {
                     self.settle_schedule(&auth, pairing, sent_at, cause).await
                 }
                 Err(cause) => Err(cause),

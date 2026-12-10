@@ -112,18 +112,12 @@ impl AnalysisPage {
 
     /// E shows the explorer, or the moves again.
     pub(super) fn toggle_explorer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let shown = Tool::of(
-            &crate::prefs::get(cx)
-                .analysis_tool
-                .clone()
-                .unwrap_or_else(|| "moves".into()),
-        );
-        let next = if shown == Tool::Explorer {
+        let next = if crate::shown_tool(cx) == Tool::Explorer {
             Tool::Moves
         } else {
             Tool::Explorer
         };
-        crate::prefs::set(cx, ViewPreference::AnalysisTool(Some(next.key().into())));
+        crate::prefs::set(cx, ViewPreference::AnalysisTool(Some(next)));
         window.refresh();
         cx.notify();
     }

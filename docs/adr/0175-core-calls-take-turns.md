@@ -1,4 +1,4 @@
-# 0400. Core calls start one at a time in the order they came, after the import, and a panic is an answer
+# 0175. Core calls start one at a time in the order they came, after the import, and a panic is an answer
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

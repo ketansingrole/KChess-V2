@@ -38,7 +38,7 @@ pub fn client(host: &dyn crate::host::Host, silence: Option<Duration>) -> Result
         .user_agent(kchess_contracts::USER_AGENT)
         .connect_timeout(CONNECT_TIMEOUT)
         .no_gzip();
-    crate::net::Http::build(builder, None, silence, host.transport())
+    crate::net::Http::build(builder, None, silence, host)
         .map_err(|cause| CoreError::caused_by("Could not start the download.", cause))
 }
 

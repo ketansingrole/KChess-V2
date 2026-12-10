@@ -211,6 +211,15 @@ fn voice_services(
     (voice, voice_model)
 }
 
+fn gated(host: Arc<dyn Host>, closed: &Arc<AtomicBool>, testing: bool) -> Arc<dyn Host> {
+    let connectivity = if testing {
+        crate::connectivity::Connectivity::pinned_online()
+    } else {
+        crate::connectivity::Connectivity::new()
+    };
+    Arc::new(GatedHost::new(host, Arc::clone(closed), connectivity))
+}
+
 impl Core {
     pub fn open(config: Config, host: Arc<dyn Host>) -> Result<Core> {
         let scope = crate::tasks::Scope::default();
@@ -224,7 +233,7 @@ impl Core {
         let testing = config.test_switches().is_some();
         let connections = Arc::new(Connections::new());
         let closed = Arc::new(AtomicBool::new(false));
-        let host: Arc<dyn Host> = Arc::new(GatedHost::new(host, Arc::clone(&closed)));
+        let host = gated(host, &closed, testing);
         crate::panics::report_to(&host);
         let database = Arc::new(Database::new(config.clone(), Arc::clone(&host)));
         let capabilities = capabilities(&config, testing, &host, &connections);
@@ -268,7 +277,7 @@ impl Core {
             CancellationToken::new(),
         )?;
         let data_dir = config.data_dir.clone();
-        let transport = host.transport();
+        let route = crate::net::Route::from(host.as_ref());
         Ok(Core {
             data_dir,
             connections,
@@ -294,10 +303,10 @@ impl Core {
             reviews,
             provider,
             provider_edits: Arc::new(AsyncMutex::new(())),
-            ai: Arc::new(crate::ai::Ai::with_transport(
+            ai: Arc::new(crate::ai::Ai::with_route(
                 test.openai_origin,
                 CancellationToken::new(),
-                transport,
+                route,
             )?),
             chesscom,
             services,

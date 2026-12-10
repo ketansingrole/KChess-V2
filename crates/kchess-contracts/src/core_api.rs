@@ -374,6 +374,9 @@ core_api! {
         ) -> Vec<LiveGame>;
         LiveStreamers = "liveStreamers" fn live_streamers() -> Vec<LiveStreamer>;
         CurrentSimuls = "currentSimuls" fn current_simuls() -> Vec<Simul>;
+        LichessPicture = "lichessPicture" fn lichess_picture(
+            url: LichessPictureUrl
+        ) -> crate::types::LichessPicture;
         WatchPlayersGames = "watchPlayersGames" fn watch_players_games(
             usernames: StreamUsers
         ) -> u64;
@@ -950,5 +953,6 @@ core_api! {
         #[writes(Accounts)]
         DeleteAllData = "deleteAllData" fn delete_all_data() -> ();
         CustomThemes = "customThemes" fn custom_themes() -> CustomThemeReport;
+        Network = "network" fn network() -> crate::types::NetworkState;
     }
 }

@@ -50,7 +50,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::{HistoryKind, SessionDocument, SessionKind, Sessions};
+use kchess_domain::color::ColorChoice;
 use kchess_domain::games::archive::Identity;
+use kchess_domain::training::engine_levels;
 use shakmaty::Color;
 
 use crate::board::{BoardEvent, ChessBoard};
@@ -127,7 +129,7 @@ pub struct ComputerPage {
     exporter: Entity<Exporter>,
     level: Entity<SelectState<Vec<SharedString>>>,
     /// The level ids in the order `level` lists them.
-    levels: Vec<String>,
+    levels: Vec<EngineLevel>,
     moves: MoveBox,
     started: Instant,
     engine: Engine,
@@ -171,9 +173,8 @@ pub struct ComputerPage {
 }
 
 /// Play Stockfish at a level and side, from Quick Pick.
-pub fn play_level(level: &str, color: &'static str, window: &mut Window, cx: &mut App) {
-    let level = level.to_string();
+pub fn play_level(level: EngineLevel, color: ColorChoice, window: &mut Window, cx: &mut App) {
     kchess_ui_nav::shell::show::<ComputerPage>(window, cx, move |page, window, cx| {
-        page.play_level(&level, color, window, cx)
+        page.play_level(level, color, window, cx)
     });
 }

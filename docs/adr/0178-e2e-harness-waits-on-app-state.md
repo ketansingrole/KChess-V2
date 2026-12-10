@@ -1,4 +1,4 @@
-# 0403. The app's end-to-end tests wait on what the window shows, in real time, for up to 30 s
+# 0178. The app's end-to-end tests wait on what the window shows, in real time, for up to 30 s
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

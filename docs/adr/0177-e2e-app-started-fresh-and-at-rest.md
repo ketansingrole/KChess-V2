@@ -1,4 +1,4 @@
-# 0402. The app's end-to-end tests start it over a fresh profile, against stand-ins, online, roomy and without motion
+# 0177. The app's end-to-end tests start it over a fresh profile, against stand-ins, roomy and without motion
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 
@@ -29,13 +29,13 @@ in) and the stand-in Chess.com (where only `e2e…` players exist); a voice mode
 had, so voice fails at once; and no update feed, so Settings → Updates shows one state everywhere.
 `Harness::boot` gives each test its own profile, lets the executor park while the core answers,
 turns motion off, pins free space to `ROOMY` (1 TiB) unless a test pins less, retries opening the
-profile while the earlier core still holds it (a restart only, up to `TIMEOUT`), activates the
-window, and pins the network on. Dropping a harness quits the app (saves flushed, core closed)
+profile while the earlier core still holds it (a restart only, up to `TIMEOUT`), and activates the
+window. Dropping a harness quits the app (saves flushed, core closed)
 before the profile is removed, and an app a harness made is kept in `KEPT_APPS` until the
 thread ends.
 
 ## Consequences
-A test that needs the network off, less room or motion sets it itself after start. A new online
+A test that needs less room or motion sets it itself after start. A new online
 service needs a stand-in and a switch here before a test can reach it. `KEPT_APPS` keeps every
 restarted app alive for the rest of the test thread.
 

@@ -1,4 +1,4 @@
-# 0401. State several clients change is changed under one lock, and a client is asked only what it can answer
+# 0176. State several clients change is changed under one lock, and a client is asked only what it can answer
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

@@ -1,4 +1,4 @@
-# 0406. A board's side is rounded down so each square is a whole number of device pixels
+# 0181. A board's side is rounded down so each square is a whole number of device pixels
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

@@ -1,4 +1,4 @@
-# 0411. Local play and the analysis board are made a moment after the window shows
+# 0186. Local play and the analysis board are made a moment after the window shows
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

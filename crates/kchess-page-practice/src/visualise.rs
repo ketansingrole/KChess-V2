@@ -149,7 +149,7 @@ impl Visualise {
             asked: 0,
             level_select,
             board,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
             playback: None,
             square_box,
             _subscriptions: subscriptions,

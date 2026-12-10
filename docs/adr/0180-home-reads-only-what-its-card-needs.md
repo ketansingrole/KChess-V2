@@ -1,4 +1,4 @@
-# 0405. Home reads only the computer session, caches its newest games by revision, and keeps its card when a read fails
+# 0180. Home reads only the computer session, caches its newest games by revision, and keeps its card when a read fails
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

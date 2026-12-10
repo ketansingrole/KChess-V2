@@ -143,7 +143,7 @@ impl Practice {
         let state = State {
             ply: moves.len(),
             moves,
-            level: "max".into(),
+            level: crate::misc::constants::EngineLevel::Max,
             color: Color::White,
             resigned: false,
             setup,
@@ -296,7 +296,7 @@ impl Practice {
                     epoch: request.epoch,
                     count,
                     moves: request.moves.clone(),
-                    level: self.game.level().to_string(),
+                    level: self.game.level(),
                     options: request.options.clone(),
                 };
                 self.game.search_reply(&search, &line.uci, host)
@@ -320,7 +320,7 @@ impl Practice {
                     epoch: request.epoch,
                     count: request.moves.len(),
                     moves: request.moves.clone(),
-                    level: self.game.level().to_string(),
+                    level: self.game.level(),
                     options: request.options.clone(),
                 };
                 let effects = self.game.search_failed(&search);

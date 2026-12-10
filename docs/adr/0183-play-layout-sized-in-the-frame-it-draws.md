@@ -1,4 +1,4 @@
-# 0408. A board page sizes its board and panel in the frame it draws, from the shell's page area
+# 0183. A board page sizes its board and panel in the frame it draws, from the shell's page area
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

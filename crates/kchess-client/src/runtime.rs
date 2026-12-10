@@ -35,7 +35,7 @@ pub(crate) fn install_into(bundled: &Path, dir: &Path) -> std::io::Result<PathBu
         name.to_string_lossy(),
         std::process::id()
     ));
-    std::fs::copy(bundled, &temporary)?;
+    kchess_host::executables::copy_executable(bundled, &temporary)?;
     if file_digest(&temporary)? != wanted {
         let _ = std::fs::remove_file(&temporary);
         return Err(std::io::Error::other("the copied service binary differs"));

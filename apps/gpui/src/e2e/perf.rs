@@ -16,6 +16,7 @@ use shakmaty::{CastlingMode, Chess, Position};
 
 use super::{Harness, draw};
 use crate::pages::Page;
+use crate::pages::PageExt as _;
 use kchess_contracts::calls;
 
 /// xorshift64: the same games on every run.
@@ -131,7 +132,6 @@ fn timed_start(cx: TestAppContext, profile: tempfile::TempDir) -> (Harness, [f64
         owns_app: true,
         quit: false,
     };
-    app.online();
     app.find("settings");
     (app, [ms(core), ms(models), ms(frame)])
 }
@@ -425,14 +425,13 @@ fn launched_ready_ms(cx: &mut TestAppContext) -> (Harness, f64) {
     cx.update_window(window, |_, window, cx| draw(window, cx))
         .expect("the window draws");
     let ready = ms(began.elapsed());
-    let mut app = Harness {
+    let app = Harness {
         cx: cx.clone(),
         window,
         profile: Some(profile),
         owns_app: false,
         quit: false,
     };
-    app.online();
     (app, ready)
 }
 

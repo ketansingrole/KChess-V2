@@ -1,4 +1,4 @@
-# 0409. Lichess requests are admitted through shared lanes, separate 429 cooldowns and a deadline, and only reads are sent again
+# 0184. Lichess requests are admitted through shared lanes, separate 429 cooldowns and a deadline, and only reads are sent again
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

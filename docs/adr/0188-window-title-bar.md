@@ -1,4 +1,4 @@
-# 0413. The window's title bar answers each press once, and leaves room for each platform's own controls
+# 0188. The window's title bar answers each press once, and leaves room for each platform's own controls
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

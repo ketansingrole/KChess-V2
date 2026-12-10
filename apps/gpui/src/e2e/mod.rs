@@ -37,6 +37,7 @@ mod tournaments;
 mod watch_tv;
 mod whats_new;
 
+use crate::pages::PageExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -166,20 +167,6 @@ impl Harness {
         self
     }
 
-    pub(crate) fn online(&mut self) {
-        self.set_online(true);
-    }
-
-    pub(crate) fn set_online(&mut self, online: bool) {
-        self.cx.update(|cx| {
-            let network = cx.global::<crate::network::NetworkHandle>().0.clone();
-            network.update(cx, |network, cx| {
-                network.pin(online);
-                cx.notify();
-            });
-        });
-    }
-
     pub(crate) fn restart(mut self) -> Harness {
         let profile = self.profile.take().expect("the profile");
         let cx = self.cx.new_app();
@@ -235,7 +222,6 @@ impl Harness {
             owns_app,
             quit: false,
         };
-        harness.online();
         harness.find("settings");
         harness
     }
@@ -654,9 +640,10 @@ impl Harness {
         if self.shows("settings-categories") {
             self.click("settings-categories");
         }
-        use crate::pages::settings::{Section, SectionGroup};
+        use crate::pages::settings::{Section, SectionExt as _, SectionGroup};
         let section = Section::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .find(|section| section.label() == label)
             .unwrap_or_else(|| panic!("no Settings category {label:?}"));
         let group = section.group();
@@ -672,7 +659,10 @@ impl Harness {
     }
 }
 
-pub(crate) fn tab<T: crate::pages::PageTab>(tabs: &'static str, tab: T) -> (&'static str, usize) {
+pub(crate) fn tab<V, T: crate::pages::PageTab<V>>(
+    tabs: &'static str,
+    tab: T,
+) -> (&'static str, usize) {
     (tabs, tab.index())
 }
 

@@ -4,13 +4,14 @@
 
 use std::collections::HashMap;
 use std::io::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kchess_contracts::{CoreError, CoreEvent};
 use kchess_core::connection::ClientInfo;
+use kchess_core::profile_lock::is_profile_in_use;
 use kchess_core::{Config, Core, Host, Level};
 use tokio::io::{ReadHalf, WriteHalf};
 use tokio::sync::{Notify, Semaphore, mpsc};
@@ -18,7 +19,8 @@ use tokio::task::JoinHandle;
 
 use crate::discovery::{self, CoreInfo};
 use crate::protocol::{
-    self, ClientSummary, Frame, MAX_HELLO, RefuseReason, read_frame, read_frame_within, write_frame,
+    self, ClientSummary, Frame, MAX_HELLO, RefuseReason, StartReport, read_frame,
+    read_frame_within, write_frame,
 };
 use crate::transport::{self, Listener, Stream};
 
@@ -239,15 +241,55 @@ impl State {
     }
 }
 
-/// Opens the profile's core and serves it until it has been idle for `options.idle`. Fails when
-/// another core holds the profile (`A KChess core is already running for this profile.`).
-pub async fn serve(options: ServeOptions) -> Result<(), String> {
+pub struct Serving {
+    core: Arc<Core>,
+    host: Arc<ServiceHost>,
+    state: Arc<State>,
+    listener: Listener,
+    idle: Duration,
+}
+
+async fn hold_start_lock(profile: &Path) -> Result<std::fs::File, StartReport> {
+    let path = profile.join(discovery::START_LOCK);
+    let held = tokio::task::spawn_blocking(move || {
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(path)?;
+        file.lock()?;
+        Ok::<_, std::io::Error>(file)
+    })
+    .await
+    .map_err(std::io::Error::other)
+    .and_then(|held| held);
+    held.map_err(|cause| failed(&CoreError::caused_by("Could not lock the profile.", cause)))
+}
+
+fn failed(error: &CoreError) -> StartReport {
+    StartReport::Failed {
+        message: error.message.clone(),
+    }
+}
+
+fn failed_with(message: String) -> StartReport {
+    StartReport::Failed { message }
+}
+
+pub async fn start(options: ServeOptions) -> Result<Serving, StartReport> {
     let profile: PathBuf = discovery::canonical(&options.config.data_dir)
-        .map_err(|error| format!("The profile is unavailable: {error}"))?;
+        .map_err(|error| failed_with(format!("The profile is unavailable: {error}")))?;
+    let starting = hold_start_lock(&profile).await?;
     let host = Arc::new(ServiceHost::new(&profile));
     let mut config = options.config;
     config.data_dir = profile.clone();
-    let core = Core::open(config, Arc::clone(&host) as Arc<dyn Host>).map_err(|e| e.message)?;
+    let core = Core::open(config, Arc::clone(&host) as Arc<dyn Host>).map_err(|error| {
+        if is_profile_in_use(&error) {
+            StartReport::AlreadyRunning
+        } else {
+            failed(&error)
+        }
+    })?;
     core.serve_connections();
     let core = Arc::new(core);
 
@@ -256,9 +298,9 @@ pub async fn serve(options: ServeOptions) -> Result<(), String> {
     let _ = std::fs::remove_file(profile.join(discovery::INFO_FILE));
     let _ = std::fs::remove_file(profile.join(discovery::TOKEN_FILE));
     let socket = discovery::socket_path(&profile)
-        .map_err(|error| format!("The socket folder is unavailable: {error}"))?;
-    let listener =
-        Listener::bind(&socket).map_err(|error| format!("The socket could not open: {error}"))?;
+        .map_err(|error| failed_with(format!("The socket folder is unavailable: {error}")))?;
+    let listener = Listener::bind(&socket)
+        .map_err(|error| failed_with(format!("The socket could not open: {error}")))?;
     // Removed while the closing core still holds the lock: once it is released, a successor may
     // bind the same socket path and write its own discovery files, which a removal after the close
     // took away, leaving the new core unreachable.
@@ -271,9 +313,10 @@ pub async fn serve(options: ServeOptions) -> Result<(), String> {
             let _ = std::fs::remove_file(profile.join(discovery::TOKEN_FILE));
         });
     }
-    let token = discovery::new_token().map_err(|error| format!("No token: {error}"))?;
+    let token =
+        discovery::new_token().map_err(|error| failed_with(format!("No token: {error}")))?;
     discovery::write_private(&profile.join(discovery::TOKEN_FILE), token.as_bytes())
-        .map_err(|error| format!("The token could not be written: {error}"))?;
+        .map_err(|error| failed_with(format!("The token could not be written: {error}")))?;
     let info = CoreInfo {
         pid: std::process::id(),
         socket: socket.to_string_lossy().to_string(),
@@ -281,9 +324,10 @@ pub async fn serve(options: ServeOptions) -> Result<(), String> {
         protocol: protocol::protocol(),
         started_at: u64::try_from(kchess_core::time::now_ms()).unwrap_or(0),
     };
-    let text = serde_json::to_vec_pretty(&info).map_err(|error| error.to_string())?;
+    let text = serde_json::to_vec_pretty(&info).map_err(|error| failed_with(error.to_string()))?;
     discovery::write_private(&profile.join(discovery::INFO_FILE), &text)
-        .map_err(|error| format!("core.json could not be written: {error}"))?;
+        .map_err(|error| failed_with(format!("core.json could not be written: {error}")))?;
+    drop(starting);
     host.log(
         Level::Info,
         "service",
@@ -296,25 +340,43 @@ pub async fn serve(options: ServeOptions) -> Result<(), String> {
     );
 
     let state = State::new(Arc::clone(&core), Arc::clone(&host), token);
-    tokio::spawn(idle_watch(Arc::clone(&state), options.idle));
+    Ok(Serving {
+        core,
+        host,
+        state,
+        listener,
+        idle: options.idle,
+    })
+}
 
-    loop {
-        tokio::select! {
-            accepted = listener.accept() => match accepted {
-                Ok((stream, same_user)) => {
-                    let state = Arc::clone(&state);
-                    tokio::spawn(async move { handle(state, stream, same_user).await });
-                }
-                Err(error) => host.log(Level::Warn, "service", &format!("Accept failed: {error}")),
-            },
-            () = state.shutdown.notified() => break,
-            () = terminated() => break,
+impl Serving {
+    pub async fn run(self) {
+        let Serving {
+            core,
+            host,
+            state,
+            listener,
+            idle,
+        } = self;
+        tokio::spawn(idle_watch(Arc::clone(&state), idle));
+
+        loop {
+            tokio::select! {
+                accepted = listener.accept() => match accepted {
+                    Ok((stream, same_user)) => {
+                        let state = Arc::clone(&state);
+                        tokio::spawn(async move { handle(state, stream, same_user).await });
+                    }
+                    Err(error) => host.log(Level::Warn, "service", &format!("Accept failed: {error}")),
+                },
+                () = state.shutdown.notified() => break,
+                () = terminated() => break,
+            }
         }
-    }
 
-    host.log(Level::Info, "service", "Closing.");
-    core.close().await;
-    Ok(())
+        host.log(Level::Info, "service", "Closing.");
+        core.close().await;
+    }
 }
 
 /// Resolves when the system asks the service to stop.

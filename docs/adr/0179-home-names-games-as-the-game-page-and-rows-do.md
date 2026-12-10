@@ -1,4 +1,4 @@
-# 0404. Home's board card names its game as the game page and the Recent games row do
+# 0179. Home's board card names its game as the game page and the Recent games row do
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

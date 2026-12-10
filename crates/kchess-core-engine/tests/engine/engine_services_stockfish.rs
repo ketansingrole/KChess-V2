@@ -9,6 +9,7 @@ use kchess_core_engine::engine::EngineContext;
 use kchess_core_engine::engine::managed::Target;
 use kchess_core_engine::engine::search::Search;
 use kchess_core_engine::engine::status::EngineLocations;
+use kchess_domain::misc::constants::EngineLevel;
 use serde_json::json;
 
 #[tokio::test]
@@ -35,7 +36,12 @@ async fn bundled_stockfish_answers_a_move_for_the_position() {
     let search = Search::new(ctx);
     // After 1. e4 it is Black's move: Stockfish answers with a Black move, never White's e2e4.
     let mv = search
-        .best_move(json!(["e2e4"]), "max", "", json!({ "movetime": 200 }))
+        .best_move(
+            json!(["e2e4"]),
+            EngineLevel::Max,
+            "",
+            json!({ "movetime": 200 }),
+        )
         .await
         .expect("Stockfish answers");
     assert!(mv.len() == 4 || mv.len() == 5, "a UCI move, got {mv:?}");

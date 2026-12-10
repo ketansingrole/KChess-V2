@@ -4,19 +4,22 @@ use std::time::Duration;
 
 use reqwest::StatusCode;
 use reqwest::header::{ETAG, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED};
-use serde_json::{Value, json};
+use serde_json::Value;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 use kchess_contracts::error::{CoreError, Result};
-use kchess_contracts::types::{ChesscomAccount, ChesscomPlayer, ChesscomRating, ChesscomSpeed};
+use kchess_contracts::types::{
+    ChesscomAccount, ChesscomPlayer, ChesscomRating, ChesscomSpeed, LichessGame,
+};
 use kchess_core_base::host::{Host, Level};
 use kchess_core_base::net::{Builder, Http, read_bounded, retry_after};
 use kchess_core_base::tasks::{SingleFlight, lock};
 use kchess_core_store::store::chesscom as store;
+use kchess_core_store::store::chesscom::{Archive, MonthArchive};
 use kchess_core_store::store::games::MAX_GAMES;
 use kchess_core_store::store::{Database, StoreContext};
-use kchess_readers::chesscom::{archive_month, game_row};
+use kchess_readers::chesscom::{archive_month, month_games};
 
 const BASE_URL: &str = kchess_core_base::sources::CHESSCOM.url;
 
@@ -45,14 +48,6 @@ struct Answer {
     last_modified: Option<String>,
     retry_after: Option<Duration>,
     body: Vec<u8>,
-}
-
-struct MonthArchive<'a> {
-    month: &'a str,
-    etag: Option<&'a str>,
-    last_modified: Option<&'a str>,
-    complete: bool,
-    games: &'a [Value],
 }
 
 fn cancelled() -> CoreError {
@@ -149,7 +144,7 @@ impl Chesscom {
                 .connect_timeout(Duration::from_secs(15)),
             Some(REQUEST_TIMEOUT),
             None,
-            host.transport(),
+            host.as_ref(),
         )
         .map_err(|cause| CoreError::caused_by("Could not start a connection.", cause))?;
         Ok(Chesscom {
@@ -398,38 +393,30 @@ impl Chesscom {
             .database
             .read_async(move |ctx| store::archives(ctx.db, &owner))
             .await?;
-        let known: HashMap<String, &Value> = stored
-            .as_array()
-            .map(Vec::as_slice)
-            .unwrap_or_default()
+        let known: HashMap<&str, &Archive> = stored
             .iter()
-            .filter_map(|row| Some((row.get("month")?.as_str()?.to_string(), row)))
+            .map(|archive| (archive.month.as_str(), archive))
             .collect();
         let now = this_month();
         let mut fetched = 0usize;
         for month in months.iter().rev() {
-            let previous = known.get(month);
-            let complete_before = previous
-                .and_then(|row| row.get("complete"))
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
-            if complete_before {
+            let previous = known.get(month.as_str()).copied();
+            if previous.is_some_and(|archive| archive.complete) {
                 continue;
             }
             let ended = month.as_str() < now.as_str();
             if fetched >= MAX_GAMES as usize {
-                let archive = MonthArchive {
-                    month,
+                let archive = Archive {
+                    month: month.clone(),
                     etag: None,
                     last_modified: None,
                     complete: ended,
-                    games: &[],
                 };
-                self.save(name, archive, &current).await?;
+                self.save(name, archive, Vec::new(), &current).await?;
                 continue;
             }
             fetched += self
-                .read_month(name, month, previous.copied(), ended, &current)
+                .read_month(name, month, previous, ended, &current)
                 .await?;
         }
         if !current() {
@@ -480,54 +467,46 @@ impl Chesscom {
         &self,
         name: &str,
         month: &str,
-        previous: Option<&Value>,
+        previous: Option<&Archive>,
         ended: bool,
         current: Current<'_>,
     ) -> Result<usize> {
-        let validator = |key| {
-            previous
-                .and_then(|row| row.get(key))
-                .and_then(Value::as_str)
-        };
+        let etag = previous.and_then(|archive| archive.etag.clone());
+        let last_modified = previous.and_then(|archive| archive.last_modified.clone());
         let player = name.to_lowercase();
         let answer = self
             .get(
                 &format!("/pub/player/{player}/games/{month}"),
-                (validator("etag"), validator("lastModified")),
+                (etag.as_deref(), last_modified.as_deref()),
                 current,
             )
             .await?;
         match answer.status {
             StatusCode::NOT_MODIFIED => {
                 if ended {
-                    let archive = MonthArchive {
-                        month,
-                        etag: validator("etag"),
-                        last_modified: validator("lastModified"),
+                    let archive = Archive {
+                        month: month.to_owned(),
+                        etag,
+                        last_modified,
                         complete: true,
-                        games: &[],
                     };
-                    self.save(name, archive, current).await?;
+                    self.save(name, archive, Vec::new(), current).await?;
                 }
             }
             StatusCode::OK => {
                 let body = Self::json(&answer)?;
-                let listed = body.get("games").and_then(Value::as_array).ok_or_else(|| {
+                let games = month_games(name, &body).ok_or_else(|| {
                     CoreError::new("Chess.com sent an answer KChess cannot read.")
                 })?;
-                let games: Vec<Value> = listed
-                    .iter()
-                    .filter_map(|game| game_row(name, game))
-                    .collect();
-                let archive = MonthArchive {
-                    month,
-                    etag: answer.etag.as_deref(),
-                    last_modified: answer.last_modified.as_deref(),
+                let count = games.len();
+                let archive = Archive {
+                    month: month.to_owned(),
+                    etag: answer.etag.clone(),
+                    last_modified: answer.last_modified.clone(),
                     complete: ended,
-                    games: &games,
                 };
-                self.save(name, archive, current).await?;
-                return Ok(games.len());
+                self.save(name, archive, games, current).await?;
+                return Ok(count);
             }
             StatusCode::NOT_FOUND | StatusCode::GONE => {}
             _ => return Err(unreachable()),
@@ -583,20 +562,18 @@ impl Chesscom {
     async fn save(
         &self,
         name: &str,
-        archive: MonthArchive<'_>,
+        read: Archive,
+        games: Vec<LichessGame>,
         current: Current<'_>,
     ) -> Result<()> {
         if !current() {
             return Err(cancelled());
         }
-        let archive = json!({
-            "username": name,
-            "month": archive.month,
-            "etag": archive.etag,
-            "lastModified": archive.last_modified,
-            "complete": archive.complete,
-            "games": archive.games,
-        });
+        let archive = MonthArchive {
+            username: name.to_owned(),
+            read,
+            games,
+        };
         self.database
             .write_admitted(|| {
                 if !current() {

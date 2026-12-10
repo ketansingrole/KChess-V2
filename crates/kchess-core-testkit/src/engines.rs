@@ -97,7 +97,7 @@ pub fn fake_command(fake_uci: &str, mode: &str, log: Option<&Path>) -> Command {
 /// core starts a configured engine. A copy rather than a shell script, so it runs on Windows too.
 pub fn copy_of(fake_uci: &str, dir: &Path, mode: &str) -> String {
     let path = dir.join(format!("engine-{mode}{}", std::env::consts::EXE_SUFFIX));
-    std::fs::copy(fake_uci, &path).expect("the engine copy");
+    kchess_host::executables::copy_executable(Path::new(fake_uci), &path).expect("the engine copy");
     path.display().to_string()
 }
 

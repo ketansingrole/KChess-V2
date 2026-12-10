@@ -1,4 +1,4 @@
-# 0412. The sidebar collapses to a rail on the icons' column, and a narrow window opens it only for the moment
+# 0187. The sidebar collapses to a rail on the icons' column, and a narrow window opens it only for the moment
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

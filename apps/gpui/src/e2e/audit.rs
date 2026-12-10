@@ -7,6 +7,7 @@ use gpui_kit::{Role, px, size};
 
 use super::{Harness, SIZES};
 use crate::pages::Page;
+use crate::pages::PageExt as _;
 
 const CONTROLS: [Role; 15] = [
     Role::Button,

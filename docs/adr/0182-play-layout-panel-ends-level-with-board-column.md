@@ -1,4 +1,4 @@
-# 0407. A panel beside a board ends level with the board's column
+# 0182. A panel beside a board ends level with the board's column
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 
