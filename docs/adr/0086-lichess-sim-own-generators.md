@@ -1,4 +1,4 @@
-# 0082. The Lichess simulation draws each request's and each actor's luck from a generator of its own
+# 0086. The Lichess simulation draws each request's and each actor's luck from a generator of its own
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

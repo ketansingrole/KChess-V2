@@ -1,4 +1,4 @@
-# 0086. `check-fast` tests every package a changed file can reach
+# 0090. `check-fast` tests every package a changed file can reach
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

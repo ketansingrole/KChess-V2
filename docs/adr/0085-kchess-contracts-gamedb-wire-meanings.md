@@ -1,4 +1,4 @@
-# 0081. The game database's wire types carry fixed units, orders and meanings of absence
+# 0085. The game database's wire types carry fixed units, orders and meanings of absence
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

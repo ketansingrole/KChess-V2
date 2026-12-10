@@ -1,4 +1,4 @@
-# 0087. Tests run under cargo-nextest, but the app's under `cargo test`, and no doctests run
+# 0091. Tests run under cargo-nextest, but the app's under `cargo test`, and no doctests run
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

@@ -1,4 +1,4 @@
-# 0084. The Lichess simulation reproduces lila's own rules where KChess depends on them
+# 0088. The Lichess simulation reproduces lila's own rules where KChess depends on them
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

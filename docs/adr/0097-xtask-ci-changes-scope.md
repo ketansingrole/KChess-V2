@@ -1,4 +1,4 @@
-# 0093. CI runs its code jobs only for more than documents, and its packaging jobs only for what packaging reads
+# 0097. CI runs its code jobs only for more than documents, and its packaging jobs only for what packaging reads
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

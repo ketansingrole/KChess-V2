@@ -1,4 +1,4 @@
-# 0091. `check` compiles the fuzz targets on stable Cargo
+# 0095. `check` compiles the fuzz targets on stable Cargo
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 
