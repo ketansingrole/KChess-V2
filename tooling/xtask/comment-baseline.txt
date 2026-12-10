@@ -244,7 +244,7 @@ crates/kchess-core-lichess/src/lichess/accounts/sync.rs 37
 crates/kchess-core-lichess/src/lichess/adapters.rs 19
 crates/kchess-core-lichess/src/lichess/bulk_pairing.rs 25
 crates/kchess-core-lichess/src/lichess/challenges.rs 65
-crates/kchess-core-lichess/src/lichess/client.rs 77
+crates/kchess-core-lichess/src/lichess/client.rs 75
 crates/kchess-core-lichess/src/lichess/decode.rs 10
 crates/kchess-core-lichess/src/lichess/external_engine.rs 23
 crates/kchess-core-lichess/src/lichess/fide.rs 19
@@ -265,7 +265,7 @@ crates/kchess-core-lichess/src/lichess/online/session/start.rs 62
 crates/kchess-core-lichess/src/lichess/online/session/watchers.rs 34
 crates/kchess-core-lichess/src/lichess/online/state.rs 80
 crates/kchess-core-lichess/src/lichess/play.rs 15
-crates/kchess-core-lichess/src/lichess/policy.rs 108
+crates/kchess-core-lichess/src/lichess/policy.rs 104
 crates/kchess-core-lichess/src/lichess/puzzles.rs 41
 crates/kchess-core-lichess/src/lichess/reviews.rs 19
 crates/kchess-core-lichess/src/lichess/services.rs 30
