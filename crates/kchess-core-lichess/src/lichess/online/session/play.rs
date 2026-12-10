@@ -157,7 +157,7 @@ impl OnlineSession {
         };
         let request =
             StreamRequest::get(format!("/api/board/game/stream/{}", path_segment(id)), auth)
-                .kept_alive();
+                .kept_alive(crate::lichess::stream::EVENTS_KEEP_ALIVE);
         let this = self.clone();
         let game_id = id.to_string();
         let cancel = handle.token.clone();

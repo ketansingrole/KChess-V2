@@ -1,4 +1,4 @@
-# 0156. The Lichess streams that carry keep-alives count as stalled after 22 s
+# 0156. The Lichess streams that carry keep-alives count as stalled after three missed ones
 
 Status: Accepted, 2026-12-10.
 
@@ -14,20 +14,22 @@ Facts about Lichess the code cannot show:
   itself (lila `modules/api/src/main/EventStream.scala` and
   `modules/bot/src/main/GameStateStream.scala`: `scheduleOnce(7.second, self, CheckOnline)`, then
   `queue.offer(None)`).
-- The seek stream (`POST /api/board/seek`) shows no keep-alive in the code read, and TV and watched
-  games have none: they are silent while a player thinks.
+- The seek stream (`POST /api/board/seek`) sends one every 10 s, after the first 10 s
+  (lila `modules/lobby/src/main/BoardApiHookStream.scala`: `scheduleWithFixedDelay(10.seconds,
+  10.seconds)`, then `queue.offer(None)`).
+- TV and watched games have none: they are silent while a player thinks.
 
 ## Decision
-The event stream and the board game stream are `kept_alive`: they count as stalled after
-`KEPT_ALIVE_IDLE`, 22 s, three missed keep-alives and a second to spare. Every other stream keeps
-`IDLE`, 45 s.
+A stream Lichess keeps alive names how often (`StreamRequest::kept_alive`), and counts as stalled
+after `stalled_after` that: three missed keep-alives and a second to spare. The event stream and
+the board game stream (`EVENTS_KEEP_ALIVE`, 7 s) stall after 22 s, the seek stream
+(`SEEK_KEEP_ALIVE`, 10 s) after 31 s. Every other stream keeps `IDLE`, 45 s.
 
 ## Consequences
 A dead live game is noticed after about 18 s instead of 41 s. Should Lichess space its
-keep-alives out past about 7 s, these streams would reconnect while healthy; the stall deadline
-has to follow it. The seek stream may join once it is known to carry keep-alives.
+keep-alives out, these streams would reconnect while healthy; the intervals have to follow it.
 
 ## Where
-- `crates/kchess-core-lichess/src/lichess/stream.rs`: `KEPT_ALIVE_IDLE`
+- `crates/kchess-core-lichess/src/lichess/stream.rs`: `EVENTS_KEEP_ALIVE`, `SEEK_KEEP_ALIVE`, `stalled_after`
 - `crates/kchess-core-lichess/src/lichess/online/requests.rs`: `StreamRequest::kept_alive`
-- `crates/kchess-core-lichess/src/lichess/online/session.rs`, `session/play.rs`: the streams marked
+- `crates/kchess-core-lichess/src/lichess/online/session.rs`, `session/play.rs`, `session/start.rs`: the streams marked

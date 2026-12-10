@@ -17,7 +17,7 @@ pub(crate) struct StreamRequest {
     pub(crate) query: Vec<(&'static str, String)>,
     pub(crate) auth: Auth,
     pub(crate) form: Option<Vec<(&'static str, String)>>,
-    pub(crate) kept_alive: bool,
+    pub(crate) keep_alive: Option<std::time::Duration>,
 }
 
 impl StreamRequest {
@@ -28,13 +28,13 @@ impl StreamRequest {
             query: Vec::new(),
             auth: auth.clone(),
             form: None,
-            kept_alive: false,
+            keep_alive: None,
         }
     }
 
-    pub(crate) fn kept_alive(self) -> StreamRequest {
+    pub(crate) fn kept_alive(self, every: std::time::Duration) -> StreamRequest {
         StreamRequest {
-            kept_alive: true,
+            keep_alive: Some(every),
             ..self
         }
     }

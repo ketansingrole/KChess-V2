@@ -252,7 +252,7 @@ pub struct Request<'c> {
     max_bytes: Option<(usize, &'static str)>,
     /// `lines` passes keep-alive blank lines on as empty lines (`heartbeats`).
     heartbeats: bool,
-    kept_alive: bool,
+    keep_alive: Option<Duration>,
 }
 
 impl<'c> Request<'c> {
@@ -320,8 +320,8 @@ impl<'c> Request<'c> {
     }
 
     #[doc(hidden)]
-    pub fn kept_alive(mut self) -> Self {
-        self.kept_alive = true;
+    pub fn kept_alive(mut self, every: Duration) -> Self {
+        self.keep_alive = Some(every);
         self
     }
 
@@ -561,11 +561,11 @@ impl<'c> Request<'c> {
             .client
             .policy
             .metered(response.bytes_stream(), &self.auth.usage);
-        let idle = if self.kept_alive {
-            self.client.stream_idle.min(super::stream::KEPT_ALIVE_IDLE)
-        } else {
-            self.client.stream_idle
-        };
+        let idle = self.keep_alive.map_or(self.client.stream_idle, |every| {
+            self.client
+                .stream_idle
+                .min(super::stream::stalled_after(every))
+        });
         let options = LineOptions {
             idle,
             heartbeats: self.heartbeats,
@@ -705,7 +705,7 @@ impl LichessClient {
             cancel: self.policy.lifetime().clone(),
             max_bytes: None,
             heartbeats: false,
-            kept_alive: false,
+            keep_alive: None,
         }
     }
 
@@ -907,7 +907,7 @@ mod tests {
         }
     }
 
-    async fn silent_for(kept_alive: bool) -> Duration {
+    async fn silent_for(keep_alive: Option<Duration>) -> Duration {
         let http = crate::net::Http::build(
             http_client_builder(),
             None,
@@ -927,8 +927,8 @@ mod tests {
             .get("/api/stream/event", &auth)
             .lane(Lane::Live)
             .heartbeats();
-        if kept_alive {
-            request = request.kept_alive();
+        if let Some(every) = keep_alive {
+            request = request.kept_alive(every);
         }
         let began = tokio::time::Instant::now();
         let stalled = request.lines(|| {}, |_| Ok(())).await.unwrap_err();
@@ -938,10 +938,15 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_stream_lichess_keeps_alive_is_given_up_after_three_missed_keep_alives() {
+        use super::super::stream::{EVENTS_KEEP_ALIVE, IDLE, SEEK_KEEP_ALIVE};
         assert_eq!(
-            silent_for(true).await,
-            super::super::stream::KEPT_ALIVE_IDLE
+            silent_for(Some(EVENTS_KEEP_ALIVE)).await,
+            Duration::from_secs(22)
         );
-        assert_eq!(silent_for(false).await, super::super::stream::IDLE);
+        assert_eq!(
+            silent_for(Some(SEEK_KEEP_ALIVE)).await,
+            Duration::from_secs(31)
+        );
+        assert_eq!(silent_for(None).await, IDLE);
     }
 }
