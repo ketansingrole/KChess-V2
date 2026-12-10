@@ -1,31 +1,3 @@
-//! Lichess in memory, for a simulation: the core's transport (`kchess_core::net::Transport`)
-//! answers each request from Alice's games and challenges instead of the network, on tokio's
-//! clock, so a test runs the real core against it on the paused clock in milliseconds and every
-//! run of a seed is the same run. Each request, and each thing Lichess does later by itself
-//! (Bob's reply, a pairing), draws from a generator of its own, made from the seed and what it is:
-//! the core's blocking work (its credential store, its files) runs on real threads, so two
-//! requests sent at one instant can reach Lichess in either order, and neither takes the other's
-//! luck.
-//!
-//! Alice plays white in every game; Bob, black, replies by himself after he thinks. In a
-//! correspondence game Alice has a second device too, her phone, which sometimes plays her move
-//! before KChess does, so a reply typed into an earlier notification goes stale. Bob answers
-//! Alice's challenges (accepts, declines or ignores them) and sends her his, which he may
-//! withdraw. As on Lichess, a challenge Alice withdraws after Bob accepted it aborts its game
-//! before either side has moved. In an arena, Lichess pairs Alice with Bob a moment after each
-//! game ends, for as long as she is in it, not paused, and the arena runs; in a Swiss event, once
-//! a round, each round starting a while after the last one's game ended. A bulk pairing Alice
-//! schedules between her and Bob, with each player's login, makes its games when its time comes,
-//! unless she cancelled it first. A simul takes players for a while, then its host plays every
-//! board in turn, the opponents replying by themselves; anyone can watch a board's game on its
-//! stream, which Lichess closes once that game ends.
-//!
-//! The seed decides the faults: how long each answer and each of Bob's moves takes, which lines
-//! arrive split across chunks, which streams drop or fall silent and when, and what becomes of
-//! each move: played, played with its answer lost or answered 502 (the ambiguous answers a move
-//! must never be retried on), or refused for too many requests. Every request is kept, with when
-//! it came, so a test checks what the core sent as well as what it reported.
-
 #![allow(dead_code)]
 
 use std::collections::BTreeMap;
@@ -52,49 +24,30 @@ pub mod teams;
 #[path = "lichess_sim_tv.rs"]
 pub mod tv;
 
-/// Where the simulated Lichess is; nothing listens there.
 pub const ORIGIN: &str = "http://lichess.test";
-/// How often an open stream sends a keep-alive blank line, as Lichess does.
 const HEARTBEAT: Duration = Duration::from_secs(6);
-/// Days a move in a correspondence game.
 const DAYS: u32 = 3;
-/// The moves of a bulk pairing's games: the Scholar's mate, white mates.
 pub const BULK_SCRIPT: [&str; 7] = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"];
-/// The least Bob or Alice's phone takes to move in a correspondence game.
 pub const CORRESPONDENCE_PAUSE: Duration = Duration::from_secs(10);
 
 type Chunk = Result<Bytes, std::io::Error>;
 
-/// What goes wrong, and how often: chances are in a hundred.
 #[derive(Clone, Debug)]
 pub struct Faults {
-    /// The longest an answer takes to start.
     pub latency: Duration,
-    /// The longest Bob takes to reply in a real-time game, or to answer a challenge.
     pub think: Duration,
-    /// A line arrives in two chunks.
     pub split_line: u32,
-    /// A stream drops after one of its lines.
     pub drop_stream: u32,
-    /// A stream falls silent after one of its lines, keep-alives too, and stays open.
     pub stall_stream: u32,
-    /// A move is played, or a challenge withdrawn or a bulk pairing scheduled, but its answer
-    /// never arrives.
     pub lose_answer: u32,
-    /// A move is played but answered 502.
     pub fail_answer: u32,
-    /// A move is refused for too many requests, unplayed.
     pub throttle: u32,
-    /// A read other than a stream, or a challenge or an answer to one, answers 503 undone.
     pub unavailable: u32,
-    /// Alice's phone plays her correspondence move before KChess does.
     pub phone: u32,
-    /// Bob accepts a challenge of Alice's (else he declines it or leaves it unanswered).
     pub accept: u32,
 }
 
 impl Faults {
-    /// Faults drawn from `rng`: some seeds run on a calm network, others on a bad one.
     pub fn drawn(rng: &mut Rng) -> Faults {
         Faults {
             latency: Duration::from_millis(rng.below(1_500) as u64),
@@ -112,27 +65,20 @@ impl Faults {
     }
 }
 
-/// One request as Lichess received it.
 #[derive(Clone, Debug)]
 pub struct Seen {
     pub method: String,
     pub path: String,
     pub at: Instant,
-    /// Its answer's status; 0 when it got none.
     pub status: u16,
 }
 
-/// What became of a move Lichess received.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum MoveFate {
     Played,
-    /// Played, and its answer lost.
     PlayedUnanswered,
-    /// Played, and answered 502.
     PlayedFailed,
-    /// Refused for too many requests, unplayed.
     Throttled,
-    /// Refused: not that move's turn, or the game is over.
     Refused,
 }
 
@@ -145,25 +91,21 @@ impl MoveFate {
     }
 }
 
-/// A move Lichess received from KChess.
 #[derive(Clone, Debug)]
 pub struct Sent {
     pub game: String,
     pub uci: String,
-    /// The moves the game had when it arrived.
     pub ply: usize,
     pub fate: MoveFate,
     pub at: Instant,
 }
 
-/// Whether a game has a clock or days a move.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Speed {
     Rapid,
     Correspondence,
 }
 
-/// Where a challenge stands on Lichess.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Standing {
     Open,
@@ -172,19 +114,15 @@ pub enum Standing {
     Canceled,
 }
 
-/// A challenge between Alice and Bob.
 #[derive(Clone, Debug)]
 pub struct Challenge {
     pub id: String,
-    /// Bob's to Alice; else Alice's to Bob.
     pub incoming: bool,
     pub speed: Speed,
     pub standing: Standing,
-    /// The moves of the game it starts once accepted.
     script: Vec<&'static str>,
 }
 
-/// An open stream: Lichess writes its lines, and a keep-alive while it is not silent.
 struct Open {
     sender: UnboundedSender<Chunk>,
     silent: Arc<AtomicBool>,
@@ -195,8 +133,6 @@ impl Open {
         Open::with_keepalive(true)
     }
 
-    /// A stream that sends only its lines, as a watched game's does: it is silent while a
-    /// player thinks.
     fn quiet() -> (Open, UnboundedReceiver<Chunk>) {
         Open::with_keepalive(false)
     }
@@ -223,28 +159,20 @@ impl Open {
     }
 }
 
-/// What a stream does after a line.
 enum Next {
     Stays,
     Drops,
     FallsSilent,
 }
 
-/// One of Alice's games.
 struct Game {
     speed: Speed,
-    /// The game's moves, white's first.
     script: Vec<&'static str>,
     played: usize,
     over: bool,
-    /// Over before a move: the challenge was withdrawn just after Bob accepted it.
     aborted: bool,
-    /// The event that paired it: an arena's id, or a Swiss event's.
     tournament: Option<(Kind, String)>,
-    /// One of a simul's boards.
     simul: bool,
-    /// Bob is a bot, as lichess-bot runs one: it greets both rooms when the game starts and
-    /// says goodbye in both once it ends, and says nothing else.
     bot: bool,
     streams: Vec<Open>,
     chat: chat::Chat,
@@ -266,19 +194,18 @@ impl Game {
         }
     }
 
-    /// Whether its players have a chat on the web: not in an event's game, whose page shows the
-    /// event's chat instead (lila's `hasChat`). The Board API reads and writes it all the same,
-    /// so Bob, on the web, says nothing there and never reads what Alice says.
     fn players_talk(&self) -> bool {
         self.tournament.is_none() && !self.simul
     }
 
-    /// Whether Bob chats along: a person, where the players' chat is on the web.
     fn bob_chats(&self) -> bool {
         self.players_talk() && !self.bot
     }
 
-    /// The board's placement after the moves played, as Lichess lists it (`fen`).
+    fn won_by_alice(&self) -> bool {
+        self.over && !self.aborted
+    }
+
     fn placement(&self) -> String {
         let mut position = Chess::default();
         for uci in &self.script[..self.played] {
@@ -370,23 +297,15 @@ impl Game {
     }
 }
 
-/// How an event pairs.
 #[derive(Clone, Copy, Debug)]
 enum Kind {
-    /// An arena: it pairs Alice a moment after she joins and after each of her games ends, while
-    /// she is in it and not paused, for `length` from her first join.
     Arena { length: Duration },
-    /// A Swiss event of `rounds` rounds: each starts `interval` after the last one's game ended
-    /// (after Alice's first join for the first), and pairs her if she is in it and not withdrawn.
     Swiss { rounds: usize, interval: Duration },
 }
 
-/// A bulk pairing as Lichess keeps it: its games' ids are drawn as it is scheduled, and the games
-/// are made at `pair_at` (on the wall clock, in milliseconds) unless it was cancelled first.
 #[derive(Clone, Debug)]
 pub struct Bulk {
     pub id: String,
-    /// White's and Black's names, a game each.
     pub players: Vec<(String, String)>,
     pub games: Vec<String>,
     pub pair_at: i64,
@@ -394,7 +313,6 @@ pub struct Bulk {
     pub scheduled_at: i64,
     pub paired_at: Option<i64>,
     pub cancelled: bool,
-    /// Whether its clocks were started by hand.
     pub clocks_started: bool,
 }
 
@@ -419,31 +337,26 @@ impl Bulk {
     }
 }
 
-/// One board of a simul: the host plays white.
 struct Board {
     id: String,
     opponent: String,
     script: Vec<&'static str>,
     played: usize,
     over: bool,
-    /// Who watches it.
     streams: Vec<Open>,
 }
 
 impl Board {
-    /// The position after `ply` moves, as a watch reports it: placement and side to move.
     fn position(&self, ply: usize) -> String {
         positions(&self.script)[ply].clone()
     }
 
-    /// Who won, once it is over: the one who made the last move, which mates.
     fn winner(&self) -> Option<&'static str> {
         let white_moved_last = !self.played.is_multiple_of(2);
         self.over
             .then_some(if white_moved_last { "white" } else { "black" })
     }
 
-    /// The description a watcher gets first, and again as the game ends.
     fn description(&self, host: &str) -> Value {
         let (status, id) = if self.over {
             ("mate", 30)
@@ -473,7 +386,6 @@ impl Board {
     }
 }
 
-/// The positions of `script`, from the start: placement and side to move.
 fn positions(script: &[&str]) -> Vec<String> {
     let mut position = Chess::default();
     let mut all = vec![format!("{} w", position.board())];
@@ -493,7 +405,6 @@ fn positions(script: &[&str]) -> Vec<String> {
     all
 }
 
-/// The full FEN after `moves`.
 fn full_fen(moves: &[&str]) -> String {
     let mut position = Chess::default();
     for uci in moves {
@@ -506,8 +417,6 @@ fn full_fen(moves: &[&str]) -> String {
     shakmaty::fen::Fen::from_position(&position, shakmaty::EnPassantMode::Legal).to_string()
 }
 
-/// A simul: it takes players until `starts`, then its host plays every board in turn until each
-/// is over.
 struct Simul {
     id: String,
     host: String,
@@ -516,7 +425,6 @@ struct Simul {
     finished: bool,
     applicants: usize,
     boards: Vec<Board>,
-    /// The board the host is at.
     focus: usize,
 }
 
@@ -537,8 +445,6 @@ impl Simul {
     }
 }
 
-/// What a watcher of a simul's board can check: the board's id, every position it went
-/// through, how far it got and whether it is over.
 #[derive(Clone, Debug)]
 pub struct SimulBoard {
     pub id: String,
@@ -548,36 +454,23 @@ pub struct SimulBoard {
     pub winner: Option<&'static str>,
 }
 
-/// Alice's tournament, an arena or a Swiss event. A game still on as it stops pairing is played to
-/// its end, and the event is over after it.
 struct Event {
     id: String,
     kind: Kind,
     script: Vec<&'static str>,
-    /// An arena's end of pairing, once Alice first joined.
     ends: Option<Instant>,
-    /// A Swiss event's rounds started, and when the last one's game ended (or she first joined).
     round: usize,
     rested_from: Option<Instant>,
-    /// Alice is in it, and whether she paused (withdrew): a paused player is not paired.
     joined: bool,
     paused: bool,
     finished: bool,
-    /// The games it paired, in order.
     games: Vec<String>,
-    /// Each join and withdrawal Lichess did, with when.
     log: Vec<(&'static str, Instant)>,
-    /// An arena that is a team battle: its teams, with Alice's team in it once she joined.
     battle: Option<Battle>,
-    /// The team a Swiss event belongs to, or an arena's only players are from (`teams`): only
-    /// its members join it.
     team: Option<String>,
-    /// A Swiss event's other players: name, points, tie-break, rating and title, which do not
-    /// change.
     field: Vec<SwissPlayer>,
 }
 
-/// A player of a Swiss event other than Alice and Bob.
 #[derive(Clone, Debug)]
 pub struct SwissPlayer {
     pub name: String,
@@ -587,34 +480,25 @@ pub struct SwissPlayer {
     pub title: Option<String>,
 }
 
-/// A team battle: its teams (id, name and flair), and which of them Alice is in.
 #[derive(Clone, Debug)]
 pub struct Battle {
     pub teams: Vec<(String, String, Option<String>)>,
     pub alices: Vec<String>,
-    /// The team she joined with, as Lichess keeps it.
     pub joined_with: Option<String>,
-    /// The other players: their team, name and score, which do not change.
     pub others: Vec<(String, String, u64)>,
 }
 
-/// How many of a team's best players score for it (lila's `nbLeaders`).
 const BATTLE_LEADERS: usize = 5;
 
-/// The title of a battle's player who scored `score`: the best are FMs.
 pub fn battle_title(score: u64) -> Option<&'static str> {
     (score >= 25).then_some("FM")
 }
 
-/// A team's leaders, each name and score, best first.
 pub type Leaders = Vec<(String, u64)>;
 
-/// A team's place in a battle: its rank, id, score, and its leaders.
 pub type TeamPlace = (u64, String, u64, Leaders);
 
 impl Battle {
-    /// The teams' standings as lila ranks them: each team scores its leaders' points, and
-    /// shows them (`apiTeamStanding`). Alice scores for the team she joined with.
     fn standings(&self, alice: u64) -> Vec<TeamPlace> {
         let mut places: Vec<(String, u64, Leaders)> = self
             .teams
@@ -664,7 +548,6 @@ impl Event {
         }
     }
 
-    /// Its endpoints' path piece: `tournament` for an arena, `swiss` for a Swiss event.
     fn path(&self) -> &'static str {
         match self.kind {
             Kind::Arena { .. } => "tournament",
@@ -672,8 +555,6 @@ impl Event {
         }
     }
 
-    /// Alice's arena score from the games she finished, as lila counts it: a win 2, a draw 1, a
-    /// loss 0, and double after two wins in a row until she fails to win.
     fn arena_score(&self, games: &BTreeMap<String, Game>) -> u64 {
         let (mut score, mut wins) = (0, 0);
         for game in self.games.iter().filter_map(|id| games.get(id)) {
@@ -681,8 +562,7 @@ impl Event {
                 continue;
             }
             let fire = if wins >= 2 { 2 } else { 1 };
-            // Alice plays White in every game the event pairs, and a game played out is hers.
-            if !game.aborted {
+            if game.won_by_alice() {
                 score += 2 * fire;
                 wins += 1;
             } else {
@@ -698,7 +578,6 @@ impl Event {
             .is_some_and(|id| games.get(id).is_some_and(|game| !game.over))
     }
 
-    /// Its details as Alice reads them; `member` says whether she is in its team.
     fn detail(&self, games: &BTreeMap<String, Game>, member: bool) -> Value {
         match self.kind {
             Kind::Arena { length } => self.arena_detail(games, length, member),
@@ -718,9 +597,6 @@ impl Event {
             "nbPlayers": 2, "startsAt": "2026-12-01T18:00:00Z", "isFinished": self.finished,
             "secondsToStart": 0, "berserkable": true, "standing": { "page": 1, "players": [] }
         });
-        // Its start and length, which Lichess sends instead of its end. They are on the wall
-        // clock, which stands still here while the paused one runs: it ends, from now, as it does
-        // on the paused clock and a minute more, so the core's lock outlasts the pairing.
         if let Some(ends) = self.ends {
             let wall = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -731,8 +607,6 @@ impl Event {
             detail["minutes"] = json!(minutes);
             detail["startsAt"] = json!(kchess_domain::calendar::iso_millis(starts));
         }
-        // An arena for a team's members: whether Alice may join, as lila's verdicts say. Joined
-        // before, she comes back as she pleases (`verify.rejoin`).
         if let Some(team) = &self.team {
             let accepted = member || self.joined;
             let verdict = if accepted {
@@ -745,7 +619,6 @@ impl Event {
                 "accepted": accepted,
             });
         }
-        // As lila writes it: each team's name and flair, and the teams Alice may join with.
         if let Some(battle) = &self.battle {
             let teams: serde_json::Map<String, Value> = battle
                 .teams
@@ -768,15 +641,12 @@ impl Event {
         detail
     }
 
-    /// A Swiss event's results, the best first, as lila's `playerResult` writes them: a point a
-    /// win, Alice's from the games she won, Bob's none; ranked by points, then tie-break
-    /// (Sonneborn-Berger: Alice's wins are over Bob, who has none, so hers is 0), then name.
     fn swiss_results(&self, games: &BTreeMap<String, Game>) -> Vec<Value> {
         let won = self
             .games
             .iter()
             .filter_map(|id| games.get(id))
-            .filter(|game| game.over && !game.aborted)
+            .filter(|game| game.won_by_alice())
             .count() as f64;
         let mut players = self.field.clone();
         players.push(SwissPlayer {
@@ -843,41 +713,30 @@ impl Event {
 }
 
 struct World {
-    /// The draws of whoever holds the world (`SimLichess::turn`); the test's own between turns.
     rng: Rng,
     seed: u64,
-    /// When Lichess started, on the paused clock.
     epoch: Instant,
-    /// How many requests were answered with each method and path at each instant.
     asked: BTreeMap<(String, String, Duration), u64>,
     faults: Faults,
     games: BTreeMap<String, Game>,
     challenges: BTreeMap<String, Challenge>,
     event_streams: Vec<Open>,
-    /// Streams fallen silent, held open: their readers have to notice.
     silent: Vec<Open>,
     seen: Vec<Seen>,
     moves: Vec<Sent>,
-    /// The moves Alice's phone played: its game, the ply and when.
     phone_moves: Vec<(String, usize, Instant)>,
-    /// What KChess asked of each challenge, in order, with whether Lichess did it.
     answers: Vec<(String, &'static str, bool)>,
-    /// The script of each challenge KChess sends, in turn.
     outgoing_scripts: Vec<Vec<&'static str>>,
     event: Option<Event>,
-    /// The bulk pairings Alice scheduled, cancelled ones too.
     bulks: Vec<Bulk>,
     simul: Option<Simul>,
     teams: teams::Teams,
-    /// A TV channel, and its feeds open.
     tv: Option<tv::Tv>,
     tv_feeds: Vec<Open>,
-    /// The wall clock at `epoch`, in milliseconds: it runs with the paused one here.
     wall_epoch: i64,
     unknown: BTreeMap<String, usize>,
 }
 
-/// The world while one actor holds it, drawing from its own generator.
 struct Turn<'a> {
     world: MutexGuard<'a, World>,
     rng: &'a mut Rng,
@@ -903,14 +762,12 @@ impl Drop for Turn<'_> {
     }
 }
 
-/// Lichess, as far as Alice's games and challenges go.
 #[derive(Clone)]
 pub struct SimLichess {
     world: Arc<Mutex<World>>,
 }
 
 impl SimLichess {
-    /// Lichess with no game; the run's faults and choices come from `seed`.
     pub fn new(seed: u64) -> SimLichess {
         let mut rng = Rng::new(seed);
         let faults = Faults::drawn(&mut rng);
@@ -945,7 +802,6 @@ impl SimLichess {
         }
     }
 
-    /// Alice's game `id` in progress, white to move, its moves `script`.
     pub fn with_game(self, id: &str, speed: Speed, script: Vec<&'static str>) -> SimLichess {
         self.world()
             .games
@@ -953,7 +809,6 @@ impl SimLichess {
         self
     }
 
-    /// Makes the arena a team battle between `teams` (id, name and flair), Alice in `alices`.
     pub fn with_battle(
         self,
         teams: Vec<(String, String, Option<String>)>,
@@ -971,7 +826,6 @@ impl SimLichess {
         self
     }
 
-    /// The team battle as Lichess has it.
     pub fn battle(&self) -> Option<Battle> {
         self.world()
             .event
@@ -979,7 +833,6 @@ impl SimLichess {
             .and_then(|event| event.battle.clone())
     }
 
-    /// The team battle's standings now, best first.
     pub fn battle_standings(&self) -> Vec<TeamPlace> {
         let world = self.world();
         world.event.as_ref().map_or_else(Vec::new, |event| {
@@ -989,19 +842,15 @@ impl SimLichess {
         })
     }
 
-    /// Lichess's teams, before anyone acts.
     pub fn with_teams(self, teams: Vec<teams::Team>) -> SimLichess {
         self.world().teams.teams = teams;
         self
     }
 
-    /// The teams as Lichess has them now.
     pub fn teams(&self) -> teams::Teams {
         self.world().teams.clone()
     }
 
-    /// Game `id`'s players and spectators talk while it is played: Bob now and then after a move
-    /// and in answer to Alice, and a spectator now and then.
     pub fn with_chat(self, id: &str) -> SimLichess {
         if let Some(game) = self.world().games.get_mut(id) {
             game.chat.chatty = true;
@@ -1009,7 +858,6 @@ impl SimLichess {
         self
     }
 
-    /// Game `id` is a round of a Swiss event.
     pub fn in_swiss(self, id: &str) -> SimLichess {
         let kind = Kind::Swiss {
             rounds: 1,
@@ -1018,7 +866,6 @@ impl SimLichess {
         self.in_event(id, kind, "Swiss001")
     }
 
-    /// Game `id` is an arena's pairing.
     pub fn in_arena(self, id: &str) -> SimLichess {
         let kind = Kind::Arena {
             length: Duration::from_secs(3_600),
@@ -1026,7 +873,6 @@ impl SimLichess {
         self.in_event(id, kind, "Arena001")
     }
 
-    /// Bob is a bot in game `id`.
     pub fn against_bot(self, id: &str) -> SimLichess {
         if let Some(game) = self.world().games.get_mut(id) {
             game.bot = true;
@@ -1034,7 +880,6 @@ impl SimLichess {
         self
     }
 
-    /// Game `id` is one of a simul's boards, Bob its host.
     pub fn in_simul(self, id: &str) -> SimLichess {
         if let Some(game) = self.world().games.get_mut(id) {
             game.simul = true;
@@ -1042,7 +887,6 @@ impl SimLichess {
         self
     }
 
-    /// Game `id` was paired by event `event`, of `kind`.
     fn in_event(self, id: &str, kind: Kind, event: &str) -> SimLichess {
         if let Some(game) = self.world().games.get_mut(id) {
             game.tournament = Some((kind, event.to_string()));
@@ -1050,10 +894,6 @@ impl SimLichess {
         self
     }
 
-    /// Game `id` has a gallery: spectators who talk among themselves while it is on, whenever they
-    /// like rather than after a move, as they do over a correspondence game's days. Now and then
-    /// one says a few lines in a row, or the same line again, which flood control drops; one game
-    /// in four draws a crowd that talks far more than lila keeps.
     pub fn with_spectators(self, id: &str) -> SimLichess {
         const GALLERY: [&str; 3] = ["Carol", "Dave", "Erin"];
         let mut own = Rng::new(self.world().rng.next_u64());
@@ -1091,10 +931,6 @@ impl SimLichess {
         self
     }
 
-    /// TV channel `channel`, featuring a game of each of `scripts` in turn, played to its end by
-    /// others: most moves come after a few seconds, one in four after a think of half a minute to
-    /// a minute and a half. The channel moves on a while after each game ends. Its gallery talks
-    /// in each game's spectators' room while it is on, and until the channel moves on.
     pub fn with_tv(self, channel: &str, scripts: Vec<Vec<&'static str>>) -> SimLichess {
         let games = scripts
             .into_iter()
@@ -1185,19 +1021,15 @@ impl SimLichess {
         self
     }
 
-    /// Whether the TV channel showed all its games.
     pub fn tv_done(&self) -> bool {
         self.world().tv.as_ref().is_none_or(|tv| tv.done)
     }
 
-    /// The TV game featured.
     pub fn tv_featured(&self) -> Option<String> {
         let world = self.world();
         world.tv.as_ref().map(|tv| tv.featured().id.clone())
     }
 
-    /// Every line said in TV game `id`'s spectators' room so far, including those lila no longer
-    /// keeps: who said each, and what.
     pub fn tv_chat(&self, id: &str) -> Vec<(String, String)> {
         let world = self.world();
         world
@@ -1207,8 +1039,6 @@ impl SimLichess {
             .map_or_else(Vec::new, |game| game.chat.room(chat::SPECTATOR))
     }
 
-    /// Lines said in game `id` before KChess first opens it: each its room, who said it, and
-    /// what.
     pub fn with_chat_history(self, id: &str, lines: &[(&'static str, &str, &str)]) -> SimLichess {
         {
             let mut world = self.world();
@@ -1219,8 +1049,6 @@ impl SimLichess {
         self
     }
 
-    /// Game `id`'s chat in `room` (`chat::PLAYER` or `chat::SPECTATOR`): who said each line and
-    /// what, in order, with how many of them were said before the game ended.
     pub fn chat(&self, id: &str, room: &str) -> (Vec<(String, String)>, usize) {
         let world = self.world();
         world.games.get(id).map_or((Vec::new(), 0), |game| {
@@ -1228,7 +1056,6 @@ impl SimLichess {
         })
     }
 
-    /// The lines of game `id` flood control dropped: who sent each, and what.
     pub fn chat_dropped(&self, id: &str) -> Vec<(String, String)> {
         let world = self.world();
         world
@@ -1237,20 +1064,16 @@ impl SimLichess {
             .map_or_else(Vec::new, |game| game.chat.dropped.clone())
     }
 
-    /// The games Alice's next challenges to Bob start once he accepts them, in turn.
     pub fn with_outgoing(self, scripts: Vec<Vec<&'static str>>) -> SimLichess {
         self.world().outgoing_scripts = scripts;
         self
     }
 
-    /// Arena `id`, whose games play `script`; it pairs for `length` from Alice's first join.
     pub fn with_arena(self, id: &str, length: Duration, script: Vec<&'static str>) -> SimLichess {
         self.world().event = Some(Event::new(id, Kind::Arena { length }, script));
         self
     }
 
-    /// Swiss event `id` of `rounds` rounds, whose games play `script`; each round starts
-    /// `interval` after the last one's game ended, the first after Alice first joins.
     pub fn with_swiss(
         self,
         id: &str,
@@ -1262,7 +1085,6 @@ impl SimLichess {
         self
     }
 
-    /// Makes the event team `team`'s, one of `with_teams`: a first join needs its membership.
     pub fn with_event_team(self, team: &str) -> SimLichess {
         if let Some(event) = self.world().event.as_mut() {
             event.team = Some(team.to_string());
@@ -1270,7 +1092,6 @@ impl SimLichess {
         self
     }
 
-    /// A Swiss event's other players.
     pub fn with_swiss_field(self, field: Vec<SwissPlayer>) -> SimLichess {
         if let Some(event) = self.world().event.as_mut() {
             event.field = field;
@@ -1278,7 +1099,6 @@ impl SimLichess {
         self
     }
 
-    /// A Swiss event's results now, the best first.
     pub fn swiss_results(&self) -> Vec<Value> {
         let world = self.world();
         world
@@ -1287,7 +1107,6 @@ impl SimLichess {
             .map_or_else(Vec::new, |event| event.swiss_results(&world.games))
     }
 
-    /// Whether Alice joined the event, ever.
     pub fn event_joined(&self) -> bool {
         self.world()
             .event
@@ -1295,7 +1114,6 @@ impl SimLichess {
             .is_some_and(|event| event.joined)
     }
 
-    /// The team the event belongs to.
     pub fn event_team(&self) -> Option<String> {
         self.world()
             .event
@@ -1303,7 +1121,6 @@ impl SimLichess {
             .and_then(|event| event.team.clone())
     }
 
-    /// Whether `user` is in team `team` now.
     pub fn in_team(&self, team: &str, user: &str) -> bool {
         let mut world = self.world();
         let now = world.wall_ms();
@@ -1314,7 +1131,6 @@ impl SimLichess {
             .is_some_and(|team| team.is_member(user))
     }
 
-    /// Whether the event still pairs: Alice has not joined yet, or it has more to pair.
     pub fn event_pairs(&self) -> bool {
         self.world().event.as_ref().is_some_and(|event| {
             !event.finished
@@ -1325,7 +1141,6 @@ impl SimLichess {
         })
     }
 
-    /// The games the event paired, in order.
     pub fn event_games(&self) -> Vec<String> {
         self.world()
             .event
@@ -1333,7 +1148,6 @@ impl SimLichess {
             .map_or_else(Vec::new, |event| event.games.clone())
     }
 
-    /// Whether the event is over: it stopped pairing and its last game ended.
     pub fn event_finished(&self) -> bool {
         self.world()
             .event
@@ -1341,7 +1155,6 @@ impl SimLichess {
             .is_some_and(|event| event.finished)
     }
 
-    /// Whether Alice is in the event, and whether she paused.
     pub fn event_place(&self) -> (bool, bool) {
         self.world()
             .event
@@ -1349,7 +1162,6 @@ impl SimLichess {
             .map_or((false, false), |event| (event.joined, event.paused))
     }
 
-    /// Each join and withdrawal Lichess did in the event, with when.
     pub fn event_log(&self) -> Vec<(&'static str, Instant)> {
         self.world()
             .event
@@ -1357,13 +1169,10 @@ impl SimLichess {
             .map_or_else(Vec::new, |event| event.log.clone())
     }
 
-    /// Lichess's wall clock now, in milliseconds: it runs with the paused clock.
     pub fn wall_ms(&self) -> i64 {
         self.world().wall_ms()
     }
 
-    /// A simul by `host` that takes players for `taking`, then plays one board per script, the
-    /// host white. Its first board is the one the host sits at first.
     pub fn with_simul(
         self,
         id: &str,
@@ -1399,12 +1208,10 @@ impl SimLichess {
         self
     }
 
-    /// Whether a stream ever fell silent while open, as a fault (`stall_stream`).
     pub fn stream_fell_silent(&self) -> bool {
         !self.world().silent.is_empty()
     }
 
-    /// The simul's boards as they stand.
     pub fn simul_boards(&self) -> Vec<SimulBoard> {
         let world = self.world();
         let Some(simul) = &world.simul else {
@@ -1423,17 +1230,12 @@ impl SimLichess {
             .collect()
     }
 
-    /// Whether the simul started, and whether it finished; and how many applied while it took
-    /// players.
     pub fn simul_state(&self) -> (bool, bool, usize) {
         let world = self.world();
         let simul = world.simul.as_ref().expect("a simul");
         (simul.started, simul.finished, simul.applicants)
     }
 
-    /// The simul runs: players apply until it starts, then its host moves on the board he sits
-    /// at, if it is his turn there, and goes on to the next board still on; each opponent
-    /// replies a while after.
     fn run_simul(&self, rng: &mut Rng) {
         let this = self.clone();
         let mut own = Rng::new(rng.next_u64());
@@ -1460,7 +1262,6 @@ impl SimLichess {
                 let board = &simul.boards[at];
                 let reply =
                     (!board.over && board.played.is_multiple_of(2)).then(|| board.id.clone());
-                // On to the next board still on (this one, when it is the last).
                 let count = simul.boards.len();
                 if let Some(next) = (1..=count)
                     .map(|step| (at + step) % count)
@@ -1476,7 +1277,6 @@ impl SimLichess {
                         .and_then(|simul| simul.boards.iter().find(|board| board.id == id))
                         .is_some_and(|board| !board.over);
                     if still_on {
-                        // Mostly quick, now and then long: a minute and more.
                         let most = if world.rng.chance(20) { 90_000 } else { 8_000 };
                         let think = Duration::from_millis(1_000 + world.rng.below(most) as u64);
                         let mut opponent = Rng::new(world.rng.next_u64());
@@ -1501,7 +1301,6 @@ impl SimLichess {
         });
     }
 
-    /// The bulk pairings Alice scheduled, cancelled ones too.
     pub fn bulks(&self) -> Vec<Bulk> {
         self.world().bulks.clone()
     }
@@ -1510,7 +1309,6 @@ impl SimLichess {
         self.world().faults.clone()
     }
 
-    /// The moves Lichess has played in game `id`; none when there is no such game.
     pub fn played(&self, id: &str) -> Vec<String> {
         let world = self.world();
         world.games.get(id).map_or_else(Vec::new, |game| {
@@ -1521,7 +1319,6 @@ impl SimLichess {
         })
     }
 
-    /// Whether game `id` exists on Lichess.
     pub fn has_game(&self, id: &str) -> bool {
         self.world().games.contains_key(id)
     }
@@ -1530,7 +1327,6 @@ impl SimLichess {
         self.world().games.get(id).is_some_and(|game| game.over)
     }
 
-    /// Whether game `id` is a correspondence game.
     pub fn correspondence(&self, id: &str) -> bool {
         self.world()
             .games
@@ -1538,12 +1334,10 @@ impl SimLichess {
             .is_some_and(|game| game.speed == Speed::Correspondence)
     }
 
-    /// Whether game `id` was aborted, its challenge withdrawn after it was accepted.
     pub fn aborted(&self, id: &str) -> bool {
         self.world().games.get(id).is_some_and(|game| game.aborted)
     }
 
-    /// The real-time games still on.
     pub fn live_games(&self) -> Vec<String> {
         let world = self.world();
         world
@@ -1554,17 +1348,14 @@ impl SimLichess {
             .collect()
     }
 
-    /// Every request so far, in order.
     pub fn seen(&self) -> Vec<Seen> {
         self.world().seen.clone()
     }
 
-    /// Every move Lichess received from KChess.
     pub fn moves(&self) -> Vec<Sent> {
         self.world().moves.clone()
     }
 
-    /// The moves Alice's phone played.
     pub fn phone_moves(&self) -> Vec<(String, usize, Instant)> {
         self.world().phone_moves.clone()
     }
@@ -1577,8 +1368,6 @@ impl SimLichess {
         self.world().challenges.values().cloned().collect()
     }
 
-    /// What KChess asked of challenge `id`: `accept`, `decline` or `cancel`, with whether
-    /// Lichess did it.
     pub fn answers(&self, id: &str) -> Vec<(&'static str, bool)> {
         let world = self.world();
         world
@@ -1589,13 +1378,10 @@ impl SimLichess {
             .collect()
     }
 
-    /// The paths Lichess had no answer for, with how often each was asked.
     pub fn unknown(&self) -> BTreeMap<String, usize> {
         self.world().unknown.clone()
     }
 
-    /// Bob challenges Alice to a game that plays `script`; he withdraws it after `withdraw`
-    /// when given, unless she answered first.
     pub fn bob_challenges(
         &self,
         id: &str,
@@ -1632,8 +1418,6 @@ impl SimLichess {
         }
     }
 
-    /// Lichess pairs the event while it runs, as its kind does (`Kind`). Started at Alice's
-    /// first join.
     fn pair_while_open(&self, rng: &mut Rng) {
         let this = self.clone();
         let mut own = Rng::new(rng.next_u64());
@@ -1676,7 +1460,6 @@ impl SimLichess {
                             event.finished = true;
                             return;
                         }
-                        // The round starts: Alice sits it out if she is not in the event.
                         event.round += 1;
                         event.rested_from = None;
                         true
@@ -1696,8 +1479,6 @@ impl SimLichess {
         });
     }
 
-    /// `POST /api/tournament/{id}/join` or `/withdraw`, or the same under `/api/swiss/`:
-    /// withdrawing pauses, and a join again comes back.
     fn event_post(
         &self,
         rng: &mut Rng,
@@ -1740,9 +1521,6 @@ impl SimLichess {
             else {
                 return not_found(url);
             };
-            // A Swiss event takes only its team's members, a player coming back too (lila's
-            // `SwissApi.join`); an arena for a team's members takes them, or a player who joined
-            // before (`TournamentApi.join`'s verdicts). Withdrawing needs no team.
             if action == "join" && outside {
                 match event.kind {
                     Kind::Swiss { .. } => {
@@ -1766,9 +1544,6 @@ impl SimLichess {
             }
             let first_join = match action {
                 "join" => {
-                    // A team battle takes a first join only with one of its teams the player is
-                    // in; joined before, the player comes back without one (lila's
-                    // `TournamentApi.join`).
                     if let Some(battle) = event.battle.as_mut() {
                         let allowed = match &team {
                             None => event.joined,
@@ -1816,8 +1591,6 @@ impl SimLichess {
         Ok(json_answer(url, 200, json!({ "ok": true })))
     }
 
-    /// `POST /api/bulk-pairing`: each game's players are logins, `white:black`. Lichess refuses a
-    /// pairing with an unpaired one of Alice's that has a player of it and pairs at the same time.
     fn bulk_create(
         &self,
         rng: &mut Rng,
@@ -1903,8 +1676,6 @@ impl SimLichess {
         Ok(json_answer(url, 200, bulk.json()))
     }
 
-    /// Makes the games of `bulk` once its time comes, on Lichess's next look at the scheduled
-    /// pairings (every second), unless it was cancelled first.
     fn pair_bulk_later(&self, rng: &mut Rng, bulk: &Bulk) {
         let this = self.clone();
         let mut own = Rng::new(rng.next_u64());
@@ -1936,8 +1707,6 @@ impl SimLichess {
         });
     }
 
-    /// `DELETE /api/bulk-pairing/{id}`, which Lichess does only before its games are made, and
-    /// `POST /api/bulk-pairing/{id}/start-clocks`.
     fn bulk_change(
         &self,
         rng: &mut Rng,
@@ -1981,8 +1750,6 @@ impl SimLichess {
         self.world.lock().unwrap()
     }
 
-    /// A team route (`teams`): unavailable now and then, and a write's answer lost after it
-    /// was done.
     fn team_answer(
         &self,
         rng: &mut Rng,
@@ -2022,16 +1789,12 @@ impl SimLichess {
         })
     }
 
-    /// The world for one actor, a request or something Lichess does by itself: what it draws
-    /// comes from `rng`, its own.
     fn turn<'a>(&'a self, rng: &'a mut Rng) -> Turn<'a> {
         let mut world = self.world();
         std::mem::swap(&mut world.rng, rng);
         Turn { world, rng }
     }
 
-    /// Black's reply in game `id` to the move at `ply`, after Bob thinks; then, in a
-    /// correspondence game, Alice's phone may play her next move before KChess does.
     fn reply_later(&self, rng: &mut Rng, id: &str, ply: usize) {
         let mut own = Rng::new(rng.next_u64());
         let think = {
@@ -2062,7 +1825,6 @@ impl SimLichess {
         });
     }
 
-    /// Alice's phone plays her move at `ply` in game `id`, unless KChess played it first.
     fn phone_later(&self, rng: &mut Rng, id: &str, ply: usize) {
         let mut own = Rng::new(rng.next_u64());
         let wait = self.turn(&mut own).pause(Some(Speed::Correspondence));
@@ -2079,8 +1841,6 @@ impl SimLichess {
                 }
                 world.phone_moves.push((id.clone(), ply, Instant::now()));
                 world.play(&id);
-                // Alice says something from her phone now and then, where KChess hears it only
-                // on the game's stream, or by reading the chat.
                 let on = world
                     .games
                     .get(&id)
@@ -2096,8 +1856,6 @@ impl SimLichess {
         });
     }
 
-    /// Bob answers Alice's challenge `id` after he thinks: he accepts or declines it, or now
-    /// and then leaves it unanswered.
     fn answer_later(&self, rng: &mut Rng, id: &str) {
         let mut own = Rng::new(rng.next_u64());
         let (think, accepts) = {
@@ -2127,8 +1885,6 @@ impl SimLichess {
 }
 
 impl World {
-    /// The next move of simul board `id`, sent to its watchers; the game's end is described to
-    /// them again and closes their streams.
     fn simul_move(&mut self, id: &str, host: &str) {
         let Some(simul) = self.simul.as_mut() else {
             return;
@@ -2153,7 +1909,6 @@ impl World {
         let kept = self.write(streams, &line);
         let board = &mut self.simul.as_mut().expect("the simul").boards[at];
         if over {
-            // Lichess closes a game's stream once it is over.
             drop(kept);
         } else {
             board.streams = kept;
@@ -2164,10 +1919,6 @@ impl World {
         self.wall_epoch + (Instant::now() - self.epoch).as_millis() as i64
     }
 
-    /// The generator of a request with `method` and `path` now: the same in every run of the
-    /// seed, whichever request of the same instant came first. `counted` tells apart the
-    /// requests answered at one instant with the same method and path; its latency is drawn
-    /// uncounted, as it arrives.
     fn request_rng(&mut self, method: &str, path: &str, counted: bool) -> Rng {
         let at = Instant::now() - self.epoch;
         let nth = if counted {
@@ -2185,7 +1936,6 @@ impl World {
         Rng::new(hasher.finish())
     }
 
-    /// How long Bob (or Alice's phone) takes to move in a game of `speed`.
     fn pause(&mut self, speed: Option<Speed>) -> Duration {
         match speed {
             Some(Speed::Correspondence) => {
@@ -2198,8 +1948,6 @@ impl World {
         }
     }
 
-    /// The next move of game `id` is played: its streams hear it, and once the script is played
-    /// the game is over, its streams close and the event streams hear it finished.
     fn play(&mut self, id: &str) {
         let Some(game) = self.games.get_mut(id) else {
             return;
@@ -2243,9 +1991,6 @@ impl World {
         }
     }
 
-    /// `user` says `text` in `room` of game `id`, and its streams hear a players' line: false when
-    /// flood control dropped it. Lila sends the spectators' room only to a bot's stream
-    /// (`GameStateStream`), and Alice plays with a Board account.
     fn say(&mut self, id: &str, room: &'static str, user: &str, text: &str) -> bool {
         let Some(game) = self.games.get_mut(id) else {
             return false;
@@ -2264,8 +2009,6 @@ impl World {
         true
     }
 
-    /// Game `id`, not yet begun, is aborted: its streams hear it and close, and the event streams
-    /// hear it finished.
     fn abort(&mut self, id: &str) {
         let Some(game) = self.games.get_mut(id) else {
             return;
@@ -2280,7 +2023,6 @@ impl World {
         self.broadcast(&finish);
     }
 
-    /// Challenge `id` leaves `Open` for `to`; false when it was no longer open.
     fn settle(&mut self, id: &str, to: Standing) -> bool {
         match self.challenges.get_mut(id) {
             Some(challenge) if challenge.standing == Standing::Open => {
@@ -2291,7 +2033,6 @@ impl World {
         }
     }
 
-    /// The game an accepted challenge starts, under the challenge's id.
     fn start_game(&mut self, id: &str) {
         let Some(challenge) = self.challenges.get(id) else {
             return;
@@ -2339,8 +2080,6 @@ impl World {
                 "compat": { "board": true, "bot": false } })
     }
 
-    /// Every event stream hears `line`.
-    /// Writes `line` to the TV channel's feeds.
     fn tell_tv(&mut self, line: &Value) {
         let feeds = std::mem::take(&mut self.tv_feeds);
         self.tv_feeds = self.write(feeds, line);
@@ -2351,7 +2090,6 @@ impl World {
         self.event_streams = self.write(streams, line);
     }
 
-    /// Writes `line` to each of `streams`, and keeps those still open.
     fn write(&mut self, streams: Vec<Open>, line: &Value) -> Vec<Open> {
         let mut kept = Vec::new();
         for stream in streams {
@@ -2386,7 +2124,6 @@ impl World {
         }
     }
 
-    /// Sends `line` down `stream`, in one chunk or two; false when nobody reads it any more.
     fn send(&mut self, stream: &Open, line: &Value) -> bool {
         let text = Bytes::from(format!("{line}\n"));
         let percent = self.faults.split_line;
@@ -2408,7 +2145,6 @@ impl World {
         json!({ "nowPlaying": now_playing })
     }
 
-    /// A move of Alice's arrived for game `id`.
     fn receive_move(&mut self, id: &str, uci: &str) -> (usize, MoveFate) {
         let Some(game) = self.games.get(id) else {
             return (0, MoveFate::Refused);
@@ -2470,7 +2206,6 @@ fn ndjson_answer(url: reqwest::Url, receiver: UnboundedReceiver<Chunk>) -> reqwe
     .unwrap()
 }
 
-/// An answer that never arrives: the connection reset after Lichess acted.
 fn lost_answer() -> NetError {
     NetError::Transport {
         timeout: false,
@@ -2489,7 +2224,6 @@ impl Transport for SimLichess {
             let url = request.url().clone();
             let method = request.method().as_str().to_string();
             let path = url.path().to_string();
-            // Who asks: the login's player, as Lichess knows them by their token.
             let user = request
                 .headers()
                 .get("Authorization")
@@ -2517,8 +2251,6 @@ impl Transport for SimLichess {
                 (world.seen.len() - 1, Duration::from_millis(latency as u64))
             };
             tokio::time::sleep(latency).await;
-            // Drawn once it is answered: a request the core drops on its way, which can happen at
-            // the instant another goes out or not, takes nobody's draws.
             let mut rng = this.world().request_rng(&method, &path, true);
             let answered = if teams::Teams::routes(&path) {
                 this.team_answer(&mut rng, url, user, &method, &body)
@@ -2656,7 +2388,6 @@ impl SimLichess {
                 let detail = event.detail(&world.games, member);
                 Ok(json_answer(url, 200, detail))
             }
-            // A team battle's teams, best first, with their leaders (lila's `apiTeamStanding`).
             ("GET", teams)
                 if world.event.as_ref().is_some_and(|event| {
                     event.battle.is_some() && teams == format!("/api/tournament/{}/teams", event.id)
@@ -2671,8 +2402,6 @@ impl SimLichess {
                         let players: Vec<Value> = players
                             .into_iter()
                             .map(|(name, score)| {
-                                // As lila's light user: a title, a flair and patron colours
-                                // now and then.
                                 let mut user = json!({ "name": name, "id": name.to_lowercase() });
                                 if let Some(title) = battle_title(score) {
                                     user["title"] = json!(title);
@@ -2693,7 +2422,6 @@ impl SimLichess {
                     json!({ "id": event.id, "teams": teams }),
                 ))
             }
-            // A Swiss event's standing, one player a line.
             ("GET", results)
                 if world
                     .event
@@ -2765,7 +2493,6 @@ impl SimLichess {
         }
     }
 
-    /// A game's stream: the game in full, then each state; a finished game's closes after it.
     fn game_stream(
         &self,
         rng: &mut Rng,
@@ -2790,8 +2517,6 @@ impl SimLichess {
         Ok(ndjson_answer(url, receiver))
     }
 
-    /// A game's stream for anyone watching it, a simul's board here: its description, then each
-    /// move as it is played; a finished game's ends after its description.
     fn watch_stream(
         &self,
         rng: &mut Rng,
@@ -2822,8 +2547,6 @@ impl SimLichess {
         Ok(ndjson_answer(url, receiver))
     }
 
-    /// A TV channel's feed: the game featured, then each move, and the next game featured once
-    /// the channel moves on.
     fn tv_feed(
         &self,
         rng: &mut Rng,
@@ -2845,8 +2568,6 @@ impl SimLichess {
         Ok(ndjson_answer(url, receiver))
     }
 
-    /// The account's stream: Lichess replays the games in progress and the open challenges on
-    /// every connect.
     fn event_stream(&self, rng: &mut Rng, url: reqwest::Url) -> reqwest::Response {
         let mut world = self.turn(rng);
         let mut replayed: Vec<Value> = world
@@ -2903,9 +2624,6 @@ impl SimLichess {
         }
     }
 
-    /// A game's chat: the players' room as a player reads or writes it on the Board API, or the
-    /// spectators' room as anyone reads it. Bob answers some of Alice's lines in the players' room,
-    /// after a while.
     fn chat_answer(
         &self,
         rng: &mut Rng,
@@ -2940,7 +2658,6 @@ impl SimLichess {
             if method == "GET" {
                 let lines = match read {
                     chat::PLAYER => game.chat.players_json(),
-                    // Lila has no spectators' chat until someone speaks in it (`Api.gameChat`).
                     _ if game.chat.room(chat::SPECTATOR).is_empty() => return not_found(url),
                     _ => game.chat.spectators_json(),
                 };
@@ -2969,8 +2686,6 @@ impl SimLichess {
         Ok(json_answer(url, 200, json!({ "ok": true })))
     }
 
-    /// Bob answers Alice's line `text` in game `id` half the time, after a while, if the game is
-    /// still on.
     fn answer_chat_later(&self, rng: &mut Rng, id: &str, text: &str) {
         let mut own = Rng::new(rng.next_u64());
         let (wait, answers) = {
@@ -2995,7 +2710,6 @@ impl SimLichess {
         });
     }
 
-    /// `POST /api/challenge/…`: a challenge to Bob, or an answer to one.
     fn challenge_post(
         &self,
         rng: &mut Rng,
@@ -3008,8 +2722,7 @@ impl SimLichess {
         if world.rng.chance(percent) {
             return Ok(json_answer(url, 503, json!({ "error": "unavailable" })));
         }
-        // A withdrawal done whose answer is lost: KChess cannot tell it from one never sent.
-        let lost = |world: &mut World| {
+        let withdrawal_answer_lost = |world: &mut World| {
             let percent = world.faults.lose_answer;
             world.rng.chance(percent)
         };
@@ -3019,7 +2732,6 @@ impl SimLichess {
             }
             let id = format!("Ch{:06}", world.challenges.len() + 1);
             let script = world.outgoing_scripts.remove(0);
-            // Days a move make it a correspondence challenge; else it has a clock.
             let speed = if teams::field(body, "days").is_some() {
                 Speed::Correspondence
             } else {
@@ -3052,7 +2764,6 @@ impl SimLichess {
             .challenges
             .get(id)
             .is_some_and(|challenge| challenge.incoming == wanted);
-        // Lichess aborts the game of a challenge withdrawn once accepted, before anyone moved.
         let unplayed = world
             .games
             .get(id)
@@ -3063,7 +2774,7 @@ impl SimLichess {
                 challenge.standing = Standing::Canceled;
             }
             world.answers.push((id.to_string(), action, true));
-            if lost(&mut world) {
+            if withdrawal_answer_lost(&mut world) {
                 return Err(lost_answer());
             }
             return Ok(json_answer(url, 200, json!({ "ok": true })));
@@ -3085,7 +2796,7 @@ impl SimLichess {
             }
             Standing::Open => {}
         }
-        if to == Standing::Canceled && lost(&mut world) {
+        if to == Standing::Canceled && withdrawal_answer_lost(&mut world) {
             return Err(lost_answer());
         }
         Ok(json_answer(url, 200, json!({ "ok": true })))
