@@ -30,7 +30,7 @@ reviews hold are cited from the published texts as their reviewers know them.
 
 | Area | Baseline | Now | Target |
 | --- | --- | --- | --- |
-| Accessibility | 6.5 | 9 | 9.5 |
+| Accessibility | 6.5 | 9.5 | 9.5 |
 | Motion and animation | 8.5 | 9.5 | 9.5 |
 | Visual design | 6.5 | 9.5 | 9.5 |
 | Consistency and design system | 7 | 8 | 9.5 |
@@ -43,7 +43,7 @@ reviews hold are cited from the published texts as their reviewers know them.
 | Onboarding and help | 6.5 | 8.5 | 9.5 |
 | Writing | 7 | 9 | 9.5 |
 | Perceived performance | 8 | 9 | 9.5 |
-| Privacy and trust | 7.5 | 9 | 9.5 |
+| Privacy and trust | 7.5 | 9.5 | 9.5 |
 | Localization | 2 | 4 | 9.5 |
 
 ## What holds it up
@@ -68,23 +68,19 @@ reviews hold are cited from the published texts as their reviewers know them.
 
 Largest gain first in each row.
 
-### Accessibility (6.5)
+### Accessibility (9.5)
 
-- Page text is invisible to a screen reader: GPUI exposes only elements with an id and a role,
-  so headings, clocks, player names, the eval bar and the engine line are not read (WCAG 1.3.1,
-  4.1.2). Give headings `Role::Heading`, the clock a timer's role, the eval bar a meter's, and
-  hold page text to the audit.
-- Notices are never announced (WCAG 4.1.3), nor the illegal-move message.
-- The board's keyboard cursor reaches 1.08–2.2:1 against the squares and the kit's controls get a
-  1 px focus line (WCAG 2.4.7, 2.4.13): a two-tone ring on the board and a 2 px ring on controls.
-- Text field and switch borders are 1.5:1 (light) and 1.8:1 (dark), and the selected tab differs
-  from its neighbours by 1.08:1 (WCAG 1.4.11): lift the accented border to 3:1.
-- Five presets put body text under 4.5:1 (ayu light 2.61, monokai 2.64, aura 2.84, onedarkpro
-  2.99, nord 3.50) and warning text drops to 1.68 (WCAG 1.4.3): hold every preset to AA.
-- Increase Contrast, Windows contrast themes and the system's text size are not read (HIG
-  Accessibility).
-- The review chart's judgments differ by color alone (WCAG 1.4.1); notification rows cannot be
-  reached by keyboard; notices with Undo close on a timer (WCAG 2.2.1).
+Headings, hints, clocks, the evaluation meter and the engine line are in the accessibility tree;
+every notice, and the move box's refusal, goes through a live region; the board's cursor is a
+double ring and GPUI Kit's controls a 3 px one; every preset reaches 4.5:1 for text and 3:1 for
+accented borders; the review chart's judgments have shapes; notification rows take the keyboard,
+and a notice with Undo stays until closed (ADR 0076). High contrast follows Increase Contrast,
+Windows's contrast themes and GNOME's high contrast, and Auto interface size follows the text size
+set in Windows and GNOME (ADR 0092). What remains is outside KChess's control or unverified here:
+
+- macOS gives apps no system-wide text size to read; there Auto follows the display alone.
+- The Windows text size is read from the registry by code compiled and run only in CI's Windows
+  jobs, not yet tried on a Windows machine with Text size raised.
 
 ### Motion and animation (8.5)
 
@@ -122,17 +118,16 @@ theme. KChess's own 17 icons are filled outlines, as Fluent's are, and a 14 pt i
 - Show more, Show all and View all name one action; the gallery lacks dialogs, inputs and the
   tokens themselves.
 
-### Platform conventions (6)
+### Platform conventions (9)
 
-- No menu at all on Windows and Linux: View, Go, Window and Help (Quit too) are unreachable
-  but by key. A primary menu in the top bar, opened by F10 and Alt (Windows, GNOME HIG).
-- Cancel comes first on Windows, where the primary button leads (Windows dialog guidelines).
-- Menu items never change: Toggle Sidebar and Toggle Full Screen never read Show or Hide, nothing
-  is checked or disabled (HIG The menu bar).
-- No About item, no File menu, Find in View rather than Edit, no ⌘? for Help.
-- ⌘W with Settings open closes the window behind it.
-- No F11, F1 or Ctrl+? outside macOS; Windows shows ⇧ P rather than Ctrl+Shift+P.
-- Return confirms a destructive dialog, where the HIG makes Cancel the default.
+Windows and Linux have the menus as a top-bar button opened by F10, with About, File, Exit or
+Quit in their places; menus follow the window's state; dialog buttons take the platform's order
+and Return never confirms a destructive one; key names are written the platform's way; F11 is
+full screen and ⌘W closes Settings (ADR 0080). F1 opens KChess Help on Windows and Linux and ⌘?
+on macOS, with Ctrl+? listing the shortcuts as GNOME does (ADR 0091). What remains:
+
+- Alt alone does not open the menu on Windows, and the menu's items have no access keys
+  (underlined letters), which Windows's guidelines ask for: GPUI Kit's popup menu has none.
 
 ### Input and efficiency (7.5)
 
@@ -147,33 +142,36 @@ theme. KChess's own 17 icons are filled outlines, as Fluent's are, and a 14 pt i
 The smallest window is 640×620 of the app's pixels at every interface size, and the interface
 size is held to the largest step whose smallest window fits the display; one size class, measured
 from the page at Material's steps, lays out every page; History drops its secondary columns and
-Settings shows its list or one category when compact (ADR 0081). What remains:
+Settings shows its list or one category when compact (ADR 0081). Linux's X11 and Wayland windows
+now take the new smallest size too, through a vendored backend (ADR 0089). What remains:
 
-- Linux's GPUI backend has no minimum size of its own: the window grows to it on each zoom change
-  but can be dragged below it. Patch the X11 and Wayland windows as macOS and Windows are.
-- The minimum-size patch is tested headless only: resize a real window at 200% on macOS and
-  Windows.
+- The minimum-size patches are tested headless only: resize a real window at 200% on macOS and
+  Windows. (Linux was checked under Xvfb, on X11 only.)
 
-### Navigation and structure (7.5)
+### Navigation and structure (9)
 
-- No page title on screen, and back and forward only by key, gesture or menu (NN/g 1, 6).
-- Nineteen sidebar pages, seven under Lichess; "Play" is a group and a row; your own games go by
-  four names.
+The top bar names the page and tab with Back and Forward beside it, and every page has a level-1
+heading. What remains:
 
-### Feedback and status (8)
+- Nineteen sidebar pages, seven under Lichess (Hick's law): group or merge them.
 
-- The top bar says Working… and nothing else; imports, downloads and reviews show no progress
-  away from their page. One Activity item with what runs and its progress.
-- Error notices close after five seconds and are not kept in the notification list.
+### Feedback and status (9)
 
-### Error prevention and recovery (7)
+One Activity item in the top bar names what runs and how far, on every page: imports, the puzzle
+download, the endgame tablebases' download, reviews, syncing and Lichess waits; error notices stay
+until closed and are kept in the notification list. What remains:
 
-- About 15% of 313 core messages name a remedy; 72 are a bare "Could not …"; a full disk reads
-  "Could not save the games." Name the cause and the next step.
-- Errors send people to Settings sections by names they no longer have, as text, not as a button.
-- Four different missing-engine messages: one, with Download.
-- "Cancel this game link?" offers Cancel link beside Cancel; buttons disabled offline do not say
-  why.
+- The speech model's and Stockfish's downloads show their progress in Settings only.
+
+### Error prevention and recovery (9)
+
+File and download errors name their cause (`CoreError::caused_by`); a missing engine has one
+message with Download; errors link to Settings sections by their names; "Cancel this game link?"
+offers Keep link. What remains:
+
+- Eight core messages are still a bare "Could not …" with no cause or next step ("Could not
+  import the games.", "Could not reach Lichess"), and no test refuses a new one. How many of the
+  other 400 name a next step has not been counted again since the baseline.
 
 ### Onboarding and help (6.5)
 
@@ -183,35 +181,39 @@ Settings shows its list or one category when compact (ADR 0081). What remains:
   works without an account.
 - Storm, Streak, Rush, Arena, Swiss and centipawn are never explained.
 
-### Writing (7)
+### Writing (9)
 
-- British and American spelling mixed; 138 straight apostrophes against 34 curly; › and → both
-  separate a path; Could not and Couldn't both used; Toggle in menu titles; sentence case in a
-  title-case menu bar; Puzzles' Solution cut to Sol…; Avg.; "white" for the side.
+British spelling, straight apostrophes, › between Settings' sections, "Could not", no "Avg." and
+no Toggle in menus are held by `the_app_writes_one_way` (`tooling/xtask/src/wording.rs`). What
+remains:
+
+- The core's messages are outside that test, and still use an old name ("Game history is full")
+  in places; the voice hints write "Didn't".
 
 ### Perceived performance (9)
 
 The window now opens before the core, in its last place and theme, and fills in as the profile
-loads; exports write off the main thread; Database and Friends draw only the rows in view; `local-move` times
-a move to its frame; and launch has budgets (ADR 0083). What remains:
+loads; exports write off the main thread; Database and Friends draw only the rows in view; a
+finished arena's results draw one page of 25 and a team's members one page of 20, each held by a
+test; `local-move` times a move to its frame; and launch has budgets (ADR 0083). What remains:
 
 - The budgets (500 ms to the window, 2 s to ready, 50 ms from a move to its frame) rest on the
   M5's figures: run `cargo xtask bench --budgets` on a low-end Windows laptop and a Linux desktop
   without a discrete GPU. CI times only the main thread's share, headless, on each platform
   (`docs/benchmarks/platforms.md`).
-- A tournament's results (up to 1,000) and a team's members still draw every row: give them
-  the list Database and Friends use (`widgets::fit_long_list`).
 
-### Privacy and trust (9)
+### Privacy and trust (9.5)
 
-Lichess is asked for each permission when a feature first needs it, never for email; the privacy
-policy is built from the registry of hosts and opens inside KChess from About; the ChatGPT row
-says what goes to OpenAI; Delete all data signs out, removes the keychain key and erases the
-profile (ADR 0082). What remains:
+Lichess is asked for each permission when a feature first needs it, never for email, and an end to
+end test holds it: a feature refused for a missing scope asks to reconnect, the browser is sent to
+Lichess for that scope beside those already granted, and the feature then works
+(`lichess_permissions.rs`). The privacy policy is built from the registry of hosts and opens
+inside KChess from About; the ChatGPT row says what goes to OpenAI; Delete all data signs out,
+removes the keychain key and erases the profile before it answers, so a crash before quitting
+cannot leave it (ADR 0082, ADR 0090). What remains is outside KChess's control:
 
-- An end-to-end test of a feature's permission asked after sign-in, through the browser.
-- Delete all data erases the profile when KChess quits: erase it before quitting, so a crash in
-  between cannot leave it.
+- A file another process holds open on Windows (an engine still running) is removed when KChess
+  closes or next starts, not at once.
 
 ### Localization (4)
 
@@ -241,3 +243,4 @@ What remains:
 | #975 | Accessibility, Motion, Platform, Input, Navigation, Feedback, Errors, Onboarding, Writing |
 | This pull request | Layout, Perceived performance, Privacy, Localization (the system's formats) |
 | Visual design (`wt/visual2`) | Visual design (colour roles, tint and fade steps, two elevation levels, heading roles and outlined icons, each held by a lint) |
+| `wt/nines` | Accessibility (the system's text size), Privacy (permissions end to end, erasing before quitting); Layout, Platform, Feedback and Perceived performance closer (Linux's smallest window, F1 for Help, tablebases in Activity, one page of results) |
