@@ -14,8 +14,8 @@ use kchess_contracts::calls;
 use kchess_contracts::check::DatabaseId;
 use kchess_contracts::types::{
     Blunders, DatabaseSource, EndgameRecord, EndgameReport, GameRecord, InsightsFilters,
-    InsightsQuery, InsightsReport, OpeningRecord, Speed, StructureRecord, StructureReport,
-    TacticsReport, TimeUseReport,
+    InsightsFiltersFields, InsightsQuery, InsightsQueryFields, InsightsReport, OpeningRecord,
+    Speed, StructureRecord, StructureReport, TacticsReport, TimeUseReport,
 };
 use kchess_domain::time_use::Phase;
 use kchess_domain::variant::Variant;

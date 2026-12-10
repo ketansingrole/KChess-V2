@@ -74,7 +74,7 @@ fn script_core(script: &Script, saved: Option<SessionDocument>) {
         })
         .answer::<calls::EngineStatus>(engine_status(true))
         .on::<calls::BestMove>(|call| {
-            PLAN.get(call.moves.0.len())
+            PLAN.get(call.moves.len())
                 .map(|uci| uci.to_string())
                 .ok_or_else(|| kchess_contracts::CoreError::new("no move planned"))
         })

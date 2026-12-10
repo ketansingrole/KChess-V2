@@ -7,7 +7,7 @@ use crate::fixtures;
 use std::sync::Arc;
 
 use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, lichess_service, serve};
-use kchess_contracts::types::PuzzleSolveRequest;
+use kchess_contracts::types::{PuzzleSolveRequest, PuzzleSolveRequestFields};
 use kchess_core_lichess::lichess::accounts::Reply as Outcome;
 use kchess_core_lichess::lichess::puzzles::puzzle_solve;
 
@@ -25,18 +25,19 @@ async fn reports_a_solved_puzzle_as_json_and_returns_the_rating_change() {
     let fixture = serve(|_| {
         Reply::Json(
             200,
-            "{\"rounds\":[{\"id\":\"p1\",\"ratingDiff\":12}]}".into(),
+            "{\"rounds\":[{\"id\":\"p0001\",\"ratingDiff\":12}]}".into(),
         )
     })
     .await;
     let lichess = service(&fixture.base);
-    let request = PuzzleSolveRequest {
+    let request = PuzzleSolveRequest::new(PuzzleSolveRequestFields {
         account: "Alice".into(),
         angle: "mateIn2".into(),
-        id: "p1".into(),
+        id: "p0001".into(),
         win: true,
         rated: true,
-    };
+    })
+    .unwrap();
     let Outcome::Done(result) = puzzle_solve(&lichess, &request).await.unwrap() else {
         panic!("the login is connected");
     };
@@ -48,6 +49,6 @@ async fn reports_a_solved_puzzle_as_json_and_returns_the_rating_change() {
     let body: serde_json::Value = serde_json::from_str(&sent.body).unwrap();
     assert_eq!(
         body,
-        serde_json::json!({ "solutions": [{ "id": "p1", "win": true, "rated": true }] })
+        serde_json::json!({ "solutions": [{ "id": "p0001", "win": true, "rated": true }] })
     );
 }

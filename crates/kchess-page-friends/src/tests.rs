@@ -148,12 +148,12 @@ fn script_core(script: &Script, kept: &Kept) {
         .on::<calls::Profiles>(|call| {
             Ok(call
                 .usernames
-                .0
+                .into_vec()
                 .iter()
                 .map(|name| profile(name, 1900, 600))
                 .collect())
         })
-        .on::<calls::Presence>(|call| Ok(report(&call.usernames.0, &[], &[DANA])))
+        .on::<calls::Presence>(|call| Ok(report(call.usernames.as_slice(), &[], &[DANA])))
         .answer::<calls::GameLibraryOverview>(GameLibraryOverview {
             by_account: BTreeMap::new(),
             versus: won_once(),
@@ -171,18 +171,18 @@ fn script_core(script: &Script, kept: &Kept) {
             problems: Vec::new(),
         })
         .on::<calls::AddAccount>(move |call| {
-            follows.add(&call.username.0);
+            follows.add(call.username.as_str());
             Ok(follows.data())
         })
         .on::<calls::AddFriends>(move |call| {
-            for name in &call.usernames.0 {
+            for name in call.usernames.as_slice() {
                 imports.add(name);
             }
             Ok(imports.data())
         })
         .on::<calls::SetGameAlerts>(move |call| {
             for kept in alerts.0.lock().expect("the accounts").iter_mut() {
-                if kept.username == call.username.0 {
+                if kept.username == call.username.as_str() {
                     kept.game_alerts = call.on;
                 }
             }
@@ -193,7 +193,7 @@ fn script_core(script: &Script, kept: &Kept) {
                 .0
                 .lock()
                 .expect("the accounts")
-                .retain(|kept| kept.username != call.username.0);
+                .retain(|kept| kept.username != call.username.as_str());
             Ok(removes.data())
         })
         .on::<calls::SyncGames>(move |_| Ok(syncs.data()))

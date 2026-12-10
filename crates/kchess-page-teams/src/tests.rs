@@ -1,3 +1,4 @@
+use gpui_kit::test::TestWindowExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     LichessTeam, Reply, TeamJoinRequest, TeamList, TeamMember, TeamUpdate, TeamUpdatePage,
@@ -72,8 +73,8 @@ fn arena() -> TournamentSummary {
 fn script_lichess(script: &Script, leader: bool) {
     script
         .on::<calls::SearchTeams>(|call| {
-            let text = call.text.map(|text| text.0).unwrap_or_default();
-            let page = call.page.map_or(1, |page| page.0);
+            let text = call.text.map(|text| text.into_string()).unwrap_or_default();
+            let page = call.page.map_or(1, |page| page.get());
             Ok(if text == "quiet" || page == 2 {
                 list(vec![team(QUIET, "Quiet Bishops", 2)], page as u32, 2)
             } else {
@@ -83,7 +84,7 @@ fn script_lichess(script: &Script, leader: bool) {
         .answer::<calls::TeamsOf>(vec![club(leader)])
         .answer::<calls::TeamUpdates>(Reply::Done(messages()))
         .on::<calls::Team>(move |call| {
-            Ok(match call.id.0.as_str() {
+            Ok(match call.id.as_str() {
                 CLUB => club(leader),
                 QUIET => LichessTeam {
                     open: false,
@@ -217,4 +218,36 @@ fn a_leader_removes_a_member_once_confirmed(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(kicks[0][2].as_str(), Some("Member01"));
     let members = teams.read(|page| page.view.team.as_ref().map(|team| team.nb_members));
     assert_eq!(members, Some(24));
+}
+
+#[gpui_kit::test]
+fn a_team_of_thousands_draws_one_page_of_members(cx: &mut gpui_kit::TestAppContext) {
+    let mut teams = open(cx, true, false);
+    teams.script.answer::<calls::TeamMembers>(
+        (0..5_000)
+            .map(|n| TeamMember {
+                name: format!("member{n:04}"),
+                title: None,
+                joined_at: Some(0),
+            })
+            .collect::<Vec<_>>(),
+    );
+    teams.open_team(CLUB);
+    let drawn = |teams: &mut Teams| {
+        teams.drawn(|window, _| {
+            (0..100usize)
+                .filter(|row| window.try_find(("teams-member", *row)).is_some())
+                .count()
+        })
+    };
+    assert_eq!(drawn(&mut teams), super::team::MEMBERS_PAGE);
+    teams.on_page(|page, _, cx| {
+        page.view.members_page = 249;
+        cx.notify();
+    });
+    assert_eq!(drawn(&mut teams), super::team::MEMBERS_PAGE);
+    assert_eq!(
+        teams.label(("teams-member-name", 0usize)).as_deref(),
+        Some("@member4980")
+    );
 }

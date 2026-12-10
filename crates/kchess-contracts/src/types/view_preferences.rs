@@ -17,7 +17,8 @@ macro_rules! view_preferences {
         }
 
         #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
-        #[serde(tag = "key", content = "value")]
+        #[serde(tag = "key", content = "value", remote = "Self")]
+        #[schemars(rename = "ViewPreference")]
         pub enum ViewPreference {
             $(
                 $(#[doc = $doc])*
@@ -85,6 +86,7 @@ macro_rules! view_preferences {
 
 view_preferences! {
     sidebar_open SidebarOpen: bool = "kchess:sidebar-open";
+    sidebar_more SidebarMore: bool = "kchess:sidebar-more";
     background_told BackgroundTold: bool = "kchess:background-told";
     palette_recent PaletteRecent: Vec<String> = "kchess:palette-recent";
     interface_zoom InterfaceZoom: u16 = "kchess:interface-zoom";
@@ -562,32 +564,32 @@ fn lenient_side<'de, D: serde::Deserializer<'de>>(
 }
 
 impl ExplorerPreferences {
-    pub fn options(&self) -> LookupOptions {
+    pub fn options(&self) -> LookupOptionsFields {
         let since = (!self.since.is_empty()).then(|| self.since.clone());
         let kind = self.kind;
         let options = match kind {
-            PositionLookupKind::Opening => LookupOptions {
+            PositionLookupKind::Opening => LookupOptionsFields {
                 speeds: Some(self.speeds.clone()),
                 ratings: Some(self.ratings.iter().map(|rating| *rating as u32).collect()),
-                ..LookupOptions::default()
+                ..LookupOptionsFields::default()
             },
-            PositionLookupKind::Player => LookupOptions {
+            PositionLookupKind::Player => LookupOptionsFields {
                 player: Some(self.player.trim().to_string()),
                 color: Some(self.color),
                 speeds: Some(self.speeds.clone()),
-                ..LookupOptions::default()
+                ..LookupOptionsFields::default()
             },
             PositionLookupKind::Database => {
                 let player = self.db_player.trim();
-                LookupOptions {
+                LookupOptionsFields {
                     database: (!self.database.is_empty()).then(|| self.database.clone()),
                     player: (!player.is_empty()).then(|| player.to_string()),
                     color: self.db_color.filter(|_| !player.is_empty()),
                     min_elo: (self.min_elo > 0).then_some(self.min_elo),
-                    ..LookupOptions::default()
+                    ..LookupOptionsFields::default()
                 }
             }
-            _ => LookupOptions::default(),
+            _ => LookupOptionsFields::default(),
         };
         let since = match kind {
             PositionLookupKind::Masters | PositionLookupKind::Database => {
@@ -596,7 +598,7 @@ impl ExplorerPreferences {
             PositionLookupKind::Tablebase => None,
             _ => since,
         };
-        LookupOptions { since, ..options }
+        LookupOptionsFields { since, ..options }
     }
 }
 

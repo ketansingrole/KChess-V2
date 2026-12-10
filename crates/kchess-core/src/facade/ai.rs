@@ -11,7 +11,7 @@ use kchess_contracts::check::{AiModelName, Moves};
 use kchess_contracts::core_api::{AiApi, Assist, EngineApi};
 use kchess_contracts::types::{
     AiConnection, AiEffort, AiExplanation, AiKind, AiModelList, AiRequest, BestMoveOptions,
-    EngineLevel,
+    BestMoveOptionsFields, EngineLevel,
 };
 
 use crate::ai::{
@@ -27,6 +27,9 @@ use kchess_contracts::error::{CoreError, Result};
 use kchess_delta::hex;
 use kchess_domain::coach::{self, Brief};
 use kchess_domain::tactics::Mates;
+
+const CALLBACK_CLOSED: &str = "Could not start the ChatGPT sign-in: KChess could not listen for its \
+                               answer on this computer. Restart KChess, then try again.";
 
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(300);
 const UNREADABLE: &str = "The ChatGPT connection saved in this profile could not be read.";
@@ -210,7 +213,7 @@ impl Core {
             Ok(listener) => listener,
             Err(_) if connection.client_id.is_some() => TcpListener::bind("127.0.0.1:0")
                 .await
-                .map_err(|_| CoreError::new("Could not open the sign-in callback."))?,
+                .map_err(|cause| CoreError::caused_by(CALLBACK_CLOSED, cause))?,
             Err(_) => {
                 return Err(CoreError::new(format!(
                     "Port {FIRST_PORT} is busy. Close what uses it and retry."
@@ -219,7 +222,7 @@ impl Core {
         };
         let port = listener
             .local_addr()
-            .map_err(|_| CoreError::new("Could not open the sign-in callback."))?
+            .map_err(|cause| CoreError::caused_by(CALLBACK_CLOSED, cause))?
             .port();
         let redirect = format!("http://127.0.0.1:{port}{CALLBACK_PATH}");
         let url = self.ai.authorize_url(&Attempt {
@@ -398,10 +401,12 @@ impl Core {
             return Vec::new();
         };
         kchess_domain::rules::san_and_play(&mut after, chosen);
-        let options = BestMoveOptions {
+        let Ok(options) = BestMoveOptions::new(BestMoveOptionsFields {
             fen: Some(kchess_domain::rules::make_fen(&after)),
             movetime: Some(REFUTATION_TIME),
-            ..BestMoveOptions::default()
+            ..BestMoveOptionsFields::default()
+        }) else {
+            return Vec::new();
         };
         let reply = async {
             self.assistance_allowed(Assist::Engine)?;
@@ -530,7 +535,7 @@ impl AiApi for Core {
     ) -> Result<AiConnection> {
         let _renewing = self.ai.refreshing.lock().await;
         let mut connection = self.ai_connection().await?;
-        let model = model.map(|AiModelName(model)| model);
+        let model = model.map(AiModelName::into_string);
         let effort = Some(effort);
         connection.effort_refused &= connection.model == model && connection.effort == effort;
         connection.model = model;

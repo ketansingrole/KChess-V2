@@ -74,11 +74,11 @@ impl HistoryPage {
             return;
         };
         self.bookmarks.account = Some(account.clone());
-        let games = cx
-            .global::<crate::core::AppCore>()
-            .lookup(calls::BookmarkedGames {
-                account: Username(account),
-            });
+        let games = cx.global::<crate::core::AppCore>().lookup(calls::build(|| {
+            Ok(calls::BookmarkedGames {
+                account: Username::new(account)?,
+            })
+        }));
         self.bookmarks.loading.load_reply(
             cx,
             "history",
@@ -95,11 +95,11 @@ impl HistoryPage {
             return;
         };
         self.imported.account = Some(account.clone());
-        let games = cx
-            .global::<crate::core::AppCore>()
-            .lookup(calls::ImportedGames {
-                account: Username(account),
-            });
+        let games = cx.global::<crate::core::AppCore>().lookup(calls::build(|| {
+            Ok(calls::ImportedGames {
+                account: Username::new(account)?,
+            })
+        }));
         self.imported.loading.load_reply(
             cx,
             "history",
@@ -139,11 +139,13 @@ impl HistoryPage {
         cx.notify();
         let set = cx
             .global::<crate::core::AppCore>()
-            .request(calls::SetBookmark {
-                account: Username(account.clone()),
-                id: LichessId(game.id.clone()),
-                on,
-            });
+            .request(calls::build(|| {
+                Ok(calls::SetBookmark {
+                    account: Username::new(account.clone())?,
+                    id: LichessId::new(game.id.clone())?,
+                    on,
+                })
+            }));
         cx.spawn_in(window, async move |this, cx| {
             let answer = set.await;
             this.update_in(cx, |this, window, cx| {

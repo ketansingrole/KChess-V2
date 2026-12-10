@@ -9,7 +9,8 @@ use gpui_kit::{App, Context, Entity, Global, SharedString, Window};
 use kchess_contracts::calls;
 use kchess_contracts::check::NotificationId;
 use kchess_contracts::types::{
-    NotificationEntry, NotificationInput, NotificationKind, NotificationLink,
+    NotificationEntry, NotificationInput, NotificationInputFields, NotificationKind,
+    NotificationLink,
 };
 use kchess_ui::notice::{Notice, PushNotice as _};
 
@@ -63,8 +64,8 @@ pub fn announce(announcement: Announcement, cx: &mut App) -> Outcome {
 }
 
 /// What to keep of `announcement`; `read` when the player saw it arrive.
-pub fn input(announcement: Announcement, read: bool) -> NotificationInput {
-    NotificationInput {
+pub fn input(announcement: Announcement, read: bool) -> NotificationInputFields {
+    NotificationInputFields {
         title: announcement.title,
         body: announcement.body,
         link: announcement.link,
@@ -88,9 +89,13 @@ impl Live<calls::Notifications> {
         self.entries().iter().filter(|entry| !entry.read).count()
     }
 
-    pub(crate) fn record(&mut self, input: NotificationInput, cx: &mut Context<Self>) {
-        self.send(calls::RecordNotification { entry: input }, |_| {}, cx)
-            .detach();
+    pub(crate) fn record(&mut self, input: NotificationInputFields, cx: &mut Context<Self>) {
+        let call = calls::build(|| {
+            Ok(calls::RecordNotification {
+                entry: NotificationInput::new(input)?,
+            })
+        });
+        self.send(call, |_| {}, cx).detach();
     }
 
     /// Mark `id` read, or every notification: shown at once, then as the core keeps it.
@@ -100,9 +105,11 @@ impl Live<calls::Notifications> {
         if !self.entries().iter().any(unread) {
             return;
         }
-        let call = calls::MarkNotificationsRead {
-            id: id.clone().map(NotificationId),
-        };
+        let call = id
+            .clone()
+            .map(NotificationId::new)
+            .transpose()
+            .map(|id| calls::MarkNotificationsRead { id });
         self.send(
             call,
             |entries| {
@@ -121,9 +128,11 @@ impl Live<calls::Notifications> {
         if !self.entries().iter().any(removed) {
             return;
         }
-        let call = calls::ClearNotifications {
-            id: id.clone().map(NotificationId),
-        };
+        let call = id
+            .clone()
+            .map(NotificationId::new)
+            .transpose()
+            .map(|id| calls::ClearNotifications { id });
         self.send(call, |entries| entries.retain(|entry| !removed(entry)), cx)
             .detach();
     }
@@ -168,7 +177,7 @@ pub fn unread(cx: &App) -> usize {
 }
 
 /// Keep a notification the app showed.
-pub fn record(input: NotificationInput, cx: &mut App) {
+pub fn record(input: NotificationInputFields, cx: &mut App) {
     handle(cx).update(cx, |centre, cx| centre.record(input, cx));
 }
 
@@ -187,12 +196,12 @@ pub fn error(
     record(error_input(title, &message), cx);
 }
 
-pub fn error_input(title: Option<&str>, message: &str) -> NotificationInput {
+pub fn error_input(title: Option<&str>, message: &str) -> NotificationInputFields {
     let (title, body) = match title {
         Some(title) => (title.to_string(), message.to_string()),
         None => (message.to_string(), String::new()),
     };
-    NotificationInput {
+    NotificationInputFields {
         title,
         body,
         link: NotificationLink::None,

@@ -1,5 +1,5 @@
-//! An argument's check is its type: a core method receives each argument decoded and checked by
-//! the type's [`Validate`], whose refusal is the message the caller sees.
+//! An argument's check is its type: a core method receives each argument as the type's
+//! `Deserialize` reads it, which checks it, and whose refusal is the message the caller sees.
 //!
 //! Arguments arrive as the JSON a frontend sent, where a `null` at the top is an argument not
 //! given, read as [`decoder`] describes. A value of the wrong type takes the message its type names for that place
@@ -8,9 +8,11 @@
 //! The rules corpus (`kchess-domain/tests/rules_corpus.rs`) pins these messages: each type answers
 //! the cases recorded for the validator it replaced.
 
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
+use serde::de::{self, DeserializeOwned};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
+
+use crate::error::CoreError;
 
 use kchess_domain::misc::patterns;
 use kchess_domain::variant::Variant;
@@ -46,44 +48,170 @@ pub use puzzles::*;
 pub use reviews::*;
 pub use studies::*;
 pub use teams::*;
+pub use themes::ThemeFile;
 pub use tournaments::*;
 
 /// Why an argument was refused, as the caller is told.
 pub(crate) type Refusal = String;
 
-/// A core method's argument type: decoded from the value as sent (`null` when absent), then
-/// checked and normalized.
-pub trait Validate: Sized {
-    fn validate(value: Value) -> Result<Self, Refusal>;
+/// `value` read as `T`, which checks it.
+pub fn check<T: DeserializeOwned>(value: Value) -> Result<T, Refusal> {
+    decode(value, plain)
 }
 
-/// `value` decoded and checked as `T`.
-pub fn check<T: Validate>(value: Value) -> Result<T, Refusal> {
-    T::validate(value)
+pub(crate) fn parse<'de, T, D>(sent: D) -> Result<T, D::Error>
+where
+    T: TryFrom<Value, Error = Refusal>,
+    D: Deserializer<'de>,
+{
+    let value = kchess_domain::decode::as_sent(sent)?;
+    T::try_from(value).map_err(de::Error::custom)
 }
 
-/// An optional argument: absent (`null`) is `None`, anything else is checked.
-impl<T: Validate> Validate for Option<T> {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        match value {
-            Value::Null => Ok(None),
-            value => T::validate(value).map(Some),
-        }
-    }
-}
-
-/// Types read as serde reads them, with no message of their own and nothing more to check.
-macro_rules! decoded {
+macro_rules! parsed {
     ($($ty:ty),* $(,)?) => {$(
-        impl Validate for $ty {
-            fn validate(value: Value) -> Result<Self, Refusal> {
-                decode(value, plain)
+        impl<'de> serde::Deserialize<'de> for $ty {
+            fn deserialize<D: serde::Deserializer<'de>>(sent: D) -> Result<Self, D::Error> {
+                $crate::check::parse(sent)
             }
         }
     )*};
 }
 
-decoded!(bool, String, u32, u64, Value);
+macro_rules! shaped {
+    ($($ty:ty),* $(,)?) => {$(
+        impl serde::Serialize for $ty {
+            fn serialize<S: serde::Serializer>(&self, written: S) -> Result<S::Ok, S::Error> {
+                <$ty>::serialize(self, written)
+            }
+        }
+
+        $crate::check::parsed!($ty);
+    )*};
+}
+
+macro_rules! text {
+    ($($name:ident),* $(,)?) => {$(
+        impl $name {
+            pub fn new(text: impl Into<String>) -> Result<$name, $crate::error::CoreError> {
+                $name::try_from(serde_json::Value::String(text.into()))
+                    .map_err($crate::error::CoreError::new)
+            }
+
+            pub fn as_str(&self) -> &str {
+                &self.0
+            }
+
+            pub fn into_string(self) -> String {
+                self.0
+            }
+        }
+
+        impl std::ops::Deref for $name {
+            type Target = str;
+
+            fn deref(&self) -> &str {
+                &self.0
+            }
+        }
+
+        impl AsRef<str> for $name {
+            fn as_ref(&self) -> &str {
+                &self.0
+            }
+        }
+
+        impl std::fmt::Display for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str(&self.0)
+            }
+        }
+
+        impl From<$name> for String {
+            fn from(text: $name) -> String {
+                text.0
+            }
+        }
+    )*};
+}
+
+macro_rules! list {
+    ($($name:ident),* $(,)?) => {$(
+        impl $name {
+            pub fn new<T: Into<String>>(
+                items: impl IntoIterator<Item = T>,
+            ) -> Result<$name, $crate::error::CoreError> {
+                let items = items
+                    .into_iter()
+                    .map(|item| serde_json::Value::String(item.into()))
+                    .collect();
+                $name::try_from(serde_json::Value::Array(items))
+                    .map_err($crate::error::CoreError::new)
+            }
+
+            pub fn as_slice(&self) -> &[String] {
+                &self.0
+            }
+
+            pub fn into_vec(self) -> Vec<String> {
+                self.0
+            }
+        }
+
+        impl std::ops::Deref for $name {
+            type Target = [String];
+
+            fn deref(&self) -> &[String] {
+                &self.0
+            }
+        }
+    )*};
+}
+
+macro_rules! number {
+    ($($name:ident: $ty:ty),* $(,)?) => {$(
+        impl $name {
+            pub fn new(number: $ty) -> Result<$name, $crate::error::CoreError> {
+                $name::try_from(serde_json::json!(number)).map_err($crate::error::CoreError::new)
+            }
+
+            pub fn get(&self) -> $ty {
+                self.0
+            }
+        }
+    )*};
+}
+
+macro_rules! value {
+    ($($name:ident: $ty:ty),* $(,)?) => {$(
+        impl $name {
+            pub fn new(value: $ty) -> Result<$name, $crate::error::CoreError> {
+                let sent = serde_json::to_value(&value).map_err(|cause| {
+                    $crate::error::CoreError::wrap("Could not check the argument.", cause)
+                })?;
+                $name::try_from(sent).map_err($crate::error::CoreError::new)
+            }
+
+            pub fn get(&self) -> &$ty {
+                &self.0
+            }
+
+            pub fn into_inner(self) -> $ty {
+                self.0
+            }
+        }
+
+        impl std::ops::Deref for $name {
+            type Target = $ty;
+
+            fn deref(&self) -> &$ty {
+                &self.0
+            }
+        }
+    )*};
+}
+
+pub(crate) use {list, number, parsed, shaped, text, value};
 
 /* ── Decoding and the shared checks ── */
 
@@ -96,10 +224,14 @@ pub fn decode<T: DeserializeOwned>(
     value: Value,
     messages: fn(&[&str]) -> Msg,
 ) -> Result<T, Refusal> {
-    decoder::decode(value).map_err(|error| match messages(&error.keys()) {
+    decoder::decode(value).map_err(|error| refusal(&error, messages))
+}
+
+fn refusal(error: &decoder::Error, messages: fn(&[&str]) -> Msg) -> Refusal {
+    match messages(&error.keys()) {
         Some(message) => message.to_owned(),
         None => error.to_string(),
-    })
+    }
 }
 
 /// No custom messages.
@@ -195,16 +327,34 @@ pub(crate) fn picked<T: DeserializeOwned>(
 }
 
 /// A whole number from `MIN` to `MAX`: any other is refused with the range.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 #[schemars(inline)]
-pub struct Bounded<const MIN: u64, const MAX: u64>(pub u64);
+pub struct Bounded<const MIN: u64, const MAX: u64>(u64);
 
-impl<const MIN: u64, const MAX: u64> Validate for Bounded<MIN, MAX> {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl<const MIN: u64, const MAX: u64> TryFrom<Value> for Bounded<MIN, MAX> {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let n: u64 = decode(value, plain)?;
         within(n, MIN, MAX, None, "")?;
         Ok(Bounded(n))
+    }
+}
+
+impl<const MIN: u64, const MAX: u64> Bounded<MIN, MAX> {
+    pub fn new(number: u64) -> Result<Self, CoreError> {
+        Self::try_from(Value::from(number)).map_err(CoreError::new)
+    }
+
+    pub fn get(&self) -> u64 {
+        self.0
+    }
+}
+
+impl<'de, const MIN: u64, const MAX: u64> Deserialize<'de> for Bounded<MIN, MAX> {
+    fn deserialize<D: Deserializer<'de>>(sent: D) -> Result<Self, D::Error> {
+        parse(sent)
     }
 }
 
@@ -258,28 +408,28 @@ pub(crate) fn analysis_position(text: &str, variant: Option<Variant>) -> Result<
 
 /// A FEN as sent, read as text ("Invalid position." otherwise); what it must be is the method's
 /// to check, as it may depend on another argument (a variant's position).
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct Fen(pub String);
+pub struct Fen(String);
 
-impl Validate for Fen {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for Fen {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         decode(value, |_| Some("Invalid position.")).map(Fen)
     }
 }
 
 /// A standard chess position the engine can analyse.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct Position(pub String);
+pub struct Position(String);
 
-impl Validate for Position {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        let Fen(text) = Fen::validate(value)?;
+impl TryFrom<Value> for Position {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
+        let Fen(text) = Fen::try_from(value)?;
         analysis_position(&text, None)?;
         Ok(Position(text))
     }
@@ -290,14 +440,14 @@ impl Validate for Position {
 const USERNAME: &str = "Enter a valid Lichess username.";
 
 /// A Lichess username, trimmed.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct Username(pub String);
+pub struct Username(String);
 
-impl Validate for Username {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for Username {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some(USERNAME))?;
         username(&text).map(Username)
     }
@@ -311,33 +461,33 @@ pub(crate) fn username(text: &str) -> Result<String, Refusal> {
 }
 
 /// A connected account, or empty for none; a name is trimmed.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct OptionalAccount(pub String);
+pub struct OptionalAccount(String);
 
-impl Validate for OptionalAccount {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for OptionalAccount {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some("Invalid account."))?;
         if text.is_empty() {
             return Ok(OptionalAccount(text));
         }
-        Username::validate(Value::String(text)).map(|Username(name)| OptionalAccount(name))
+        Username::try_from(Value::String(text)).map(|Username(name)| OptionalAccount(name))
     }
 }
 
 /* ── Ids ── */
 
 /// The id of a Lichess study, chapter, broadcast or round.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct LichessId(pub String);
+pub struct LichessId(String);
 
-impl Validate for LichessId {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for LichessId {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: &str = "Invalid id.";
         let text: String = decode(value, |_| Some(INVALID))?;
         matches(&text, patterns::lichess_id, Some(INVALID), "", "")?;
@@ -354,14 +504,14 @@ pub fn is_lichess_picture(url: &str) -> bool {
         .is_some_and(|host| LICHESS_PICTURE_HOSTS.contains(&host))
 }
 
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct LichessPictureUrl(pub String);
+pub struct LichessPictureUrl(String);
 
-impl Validate for LichessPictureUrl {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for LichessPictureUrl {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: &str = "Not a picture on Lichess.";
         let text: String = decode(value, |_| Some(INVALID))?;
         max_chars(&text, 2000, Some(INVALID), "")?;
@@ -380,14 +530,14 @@ pub(crate) fn uci(text: &str) -> Result<(), Refusal> {
 }
 
 /// A move in UCI notation (`e2e4`, `e7e8q`).
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct Uci(pub String);
+pub struct Uci(String);
 
-impl Validate for Uci {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for Uci {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some("Invalid move."))?;
         uci(&text)?;
         Ok(Uci(text))
@@ -397,14 +547,14 @@ impl Validate for Uci {
 const GAME_ID: &str = "Invalid game id.";
 
 /// A game's id: a Lichess game, or a Chess.com one as KChess keeps it (`cc-l…`, `cc-d…`).
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct GameId(pub String);
+pub struct GameId(String);
 
-impl Validate for GameId {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for GameId {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some(GAME_ID))?;
         matches(&text, patterns::game_id, Some(GAME_ID), "", "")?;
         Ok(GameId(text))
@@ -412,14 +562,14 @@ impl Validate for GameId {
 }
 
 /// A game or study as PGN text: 1 to 500,000 characters, not all blank. As sent.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct PgnText(pub String);
+pub struct PgnText(String);
 
-impl Validate for PgnText {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for PgnText {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, plain)?;
         min_chars(&text, 1, None, "")?;
         max_chars(&text, 500_000, None, "")?;
@@ -428,14 +578,14 @@ impl Validate for PgnText {
     }
 }
 
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct ReviewKey(pub String);
+pub struct ReviewKey(String);
 
-impl Validate for ReviewKey {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for ReviewKey {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: &str = "Invalid review.";
         let key: String = decode(value, |_| Some(INVALID))?;
         matches(&key, patterns::review_key, Some(INVALID), "", "")?;
@@ -446,14 +596,14 @@ impl Validate for ReviewKey {
 /* ── Library ids ── */
 
 /// The id of a library entry (a played game, a drill): 1 to 80 characters.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct LibraryId(pub String);
+pub struct LibraryId(String);
 
-impl Validate for LibraryId {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for LibraryId {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let id: String = decode(value, plain)?;
         min_chars(&id, 1, None, "")?;
         max_chars(&id, 80, None, "")?;
@@ -463,9 +613,37 @@ impl Validate for LibraryId {
 
 /// What `T` makes of `value` as sent: the value it keeps, as JSON, or its refusal.
 #[cfg(test)]
-fn checked<T: Validate + Serialize>(value: Value) -> Result<Value, Refusal> {
-    T::validate(value).map(|kept| serde_json::to_value(kept).expect("writes"))
+fn checked<T: DeserializeOwned + Serialize>(value: Value) -> Result<Value, Refusal> {
+    check::<T>(value).map(|kept| serde_json::to_value(kept).expect("writes"))
 }
+
+parsed!(
+    Fen,
+    Position,
+    Username,
+    OptionalAccount,
+    LichessId,
+    LichessPictureUrl,
+    Uci,
+    GameId,
+    PgnText,
+    ReviewKey,
+    LibraryId
+);
+
+text!(
+    Fen,
+    Position,
+    Username,
+    OptionalAccount,
+    LichessId,
+    LichessPictureUrl,
+    Uci,
+    GameId,
+    PgnText,
+    ReviewKey,
+    LibraryId
+);
 
 #[cfg(test)]
 mod tests {

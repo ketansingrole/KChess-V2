@@ -40,12 +40,16 @@ impl PlayersPage {
         self.events.played = None;
         self.events.organised = None;
         let core = cx.global::<AppCore>().clone();
-        let played = core.lookup(calls::PlayedTournaments {
-            username: Username(username.clone()),
-        });
-        let organised = core.lookup(calls::CreatedTournaments {
-            username: Username(username),
-        });
+        let played = core.lookup(calls::build(|| {
+            Ok(calls::PlayedTournaments {
+                username: Username::new(username.clone())?,
+            })
+        }));
+        let organised = core.lookup(calls::build(|| {
+            Ok(calls::CreatedTournaments {
+                username: Username::new(username)?,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let played = played.await;
             this.update(cx, |this, cx| {

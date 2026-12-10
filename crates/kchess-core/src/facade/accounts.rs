@@ -11,14 +11,14 @@ use kchess_contracts::error::Result;
 impl AccountsApi for Core {
     async fn add_account(&self, username: Username) -> Result<AppData> {
         self.database
-            .write_async(move |ctx| games::add_account(ctx.db, &username.0, false))
+            .write_async(move |ctx| games::add_account(ctx.db, username.as_str(), false))
             .await
     }
 
     // The account as its check normalizes it (trimmed): the raw text matched no stored
     // account, so `logout(" Alice ")` kept Alice signed in.
     async fn logout(&self, username: Username) -> Result<AppData> {
-        self.sign_out(Some(username.0)).await
+        self.sign_out(Some(username.into_string())).await
     }
 
     async fn logout_all(&self) -> Result<AppData> {
@@ -26,7 +26,7 @@ impl AccountsApi for Core {
     }
 
     async fn remove_account(&self, username: Username) -> Result<AppData> {
-        let name = username.0;
+        let name = username.into_string();
         let one = std::slice::from_ref(&name);
         if self.end_sessions(Some(&name)).await?.is_empty() {
             self.end_account_work(one, false).await?;
@@ -48,18 +48,18 @@ impl AccountsApi for Core {
     async fn account_preferences(&self, account: Username) -> Result<Reply<LichessPreferences>> {
         self.services
             .lichess()
-            .account_preferences(&account.0)
+            .account_preferences(account.as_str())
             .await
     }
 
     async fn account_kid(&self, account: Username) -> Result<Reply<bool>> {
-        self.services.lichess().account_kid(&account.0).await
+        self.services.lichess().account_kid(account.as_str()).await
     }
 
     async fn set_account_kid(&self, account: Username, on: bool) -> Result<Reply<bool>> {
         self.services
             .lichess()
-            .set_account_kid(&account.0, on)
+            .set_account_kid(account.as_str(), on)
             .await
     }
 }

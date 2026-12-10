@@ -113,10 +113,12 @@ impl GameFinder {
         self.opening = None;
         self.error = None;
         cx.notify();
-        let games = cx.global::<AppCore>().lookup(calls::RecentGames {
-            username: Username(name.clone()),
-            rated: None,
-        });
+        let games = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::RecentGames {
+                username: Username::new(name.clone())?,
+                rated: None,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let answer = games.await;
             this.update(cx, |this, cx| {
@@ -164,9 +166,11 @@ impl GameFinder {
         self.opening = Some(index);
         self.error = None;
         cx.notify();
-        let export = cx
-            .global::<AppCore>()
-            .lookup(calls::ExportGame { id: GameId(id) });
+        let export = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::ExportGame {
+                id: GameId::new(id)?,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let answer = export.await;
             this.update(cx, |this, cx| {

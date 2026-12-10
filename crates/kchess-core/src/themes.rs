@@ -1,7 +1,7 @@
 //! The user's own app themes: `*.json` files in the profile's `themes` folder, each checked as
 //! an `AppTheme`. Every KChess app on the profile reads the same files.
 
-use kchess_contracts::check::check;
+use kchess_contracts::check::{ThemeFile, check};
 use kchess_contracts::types::{AppTheme, CustomThemeReport};
 use std::path::{Path, PathBuf};
 
@@ -103,7 +103,9 @@ fn read_theme(path: &Path) -> Result<AppTheme> {
     let text = std::fs::read_to_string(path).map_err(|_| CoreError::new("unreadable"))?;
     let value: Value =
         serde_json::from_str(&text).map_err(|_| CoreError::new("The file is not valid JSON."))?;
-    check::<AppTheme>(value).map_err(CoreError::new)
+    check::<ThemeFile>(value)
+        .map(ThemeFile::into_theme)
+        .map_err(CoreError::new)
 }
 
 #[cfg(test)]
@@ -136,6 +138,6 @@ mod tests {
         // The template is written once and never loaded.
         assert!(folder.join("_template.json").exists());
         let template: Value = serde_json::from_str(TEMPLATE).unwrap();
-        assert!(check::<AppTheme>(template).is_ok());
+        assert!(check::<ThemeFile>(template).is_ok());
     }
 }
