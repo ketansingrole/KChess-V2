@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::time::Instant;
 
@@ -235,12 +235,6 @@ pub fn set(
 pub struct AlertWatch {
     wake: Arc<Notify>,
     started: AtomicBool,
-    /// Tests only: the next pass looks at every tournament now, whenever it was due.
-    now: Arc<AtomicBool>,
-    /// Tests only: the passes asked for (`look_now`), and the last one begun after an ask and
-    /// finished, so a test waits for a pass that saw what it set up.
-    asked: Arc<AtomicU64>,
-    served: Arc<AtomicU64>,
 }
 
 /// What the watch reads and tells.
@@ -262,60 +256,21 @@ impl AlertWatch {
         if self.started.swap(true, Ordering::SeqCst) {
             return;
         }
-        let signals = Signals {
-            wake: Arc::clone(&self.wake),
-            now: Arc::clone(&self.now),
-            asked: Arc::clone(&self.asked),
-            served: Arc::clone(&self.served),
-        };
-        tracker.spawn(async move { run(watching, signals).await });
-    }
-
-    /// Tests only: look at every alerted tournament now. Answers the pass's number, which
-    /// `served` reaches once a pass begun after this ask has finished.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn look_now(&self) -> u64 {
-        let ticket = self.asked.fetch_add(1, Ordering::SeqCst) + 1;
-        self.now.store(true, Ordering::SeqCst);
-        self.wake.notify_one();
-        ticket
-    }
-
-    /// Tests only: the last pass asked for that has finished.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn served(&self) -> u64 {
-        self.served.load(Ordering::SeqCst)
+        let wake = Arc::clone(&self.wake);
+        tracker.spawn(async move { run(watching, wake).await });
     }
 }
 
-/// How the watch is woken, and how it tells the tests what it has done.
-struct Signals {
-    wake: Arc<Notify>,
-    now: Arc<AtomicBool>,
-    asked: Arc<AtomicU64>,
-    served: Arc<AtomicU64>,
-}
-
-async fn run(watching: Watching, signals: Signals) {
+async fn run(watching: Watching, wake: Arc<Notify>) {
     let Watching {
         database,
         lichess,
         host,
         lifetime,
     } = watching;
-    let Signals {
-        wake,
-        now,
-        asked,
-        served,
-    } = signals;
     let mut due: HashMap<String, Instant> = HashMap::new();
     let mut failures: HashMap<String, u32> = HashMap::new();
     loop {
-        let serving = asked.load(Ordering::SeqCst);
-        if now.swap(false, Ordering::SeqCst) {
-            due.clear();
-        }
         let tours = alerted_tours(&database, &*host).await;
         due.retain(|tour, _| tours.contains(tour));
         failures.retain(|tour, _| tours.contains(tour));
@@ -329,7 +284,6 @@ async fn run(watching: Watching, signals: Signals) {
             let next = look_at_tour(&database, &lichess, &*host, tour, &mut failures).await;
             due.insert(tour.clone(), Instant::now() + next);
         }
-        served.store(serving, Ordering::SeqCst);
         let wait = due
             .values()
             .min()
