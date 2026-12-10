@@ -17,6 +17,7 @@
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
 
 use kchess_ui::{dates, theme};
@@ -762,7 +763,7 @@ impl LocalPage {
         crate::widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
                 .title("New game over the board")
-                .w(px(512.))
+                .w(DialogSize::Medium)
                 .child(form.clone())
         });
     }

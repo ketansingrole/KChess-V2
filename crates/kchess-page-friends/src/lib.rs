@@ -10,6 +10,7 @@
 )]
 
 use kchess_hack as _;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 
@@ -506,7 +507,7 @@ impl FriendsPage {
         widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
                 .title("Import followed players from Lichess")
-                .w(px(560.))
+                .w(DialogSize::Medium)
                 .child(dialog.clone())
         });
     }

@@ -4,6 +4,7 @@
 use crate::theme::font;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 
 use crate::theme::Palette;
@@ -143,7 +144,7 @@ pub(crate) fn open(window: &mut Window, cx: &mut App) {
         let room = (window.viewport_size().height - px(180.)).max(px(160.));
         dialog
             .title("Keyboard shortcuts")
-            .w(px(420.))
+            .w(DialogSize::Small)
             .child(list(&palette, room, cx))
     });
 }

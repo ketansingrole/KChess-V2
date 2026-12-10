@@ -10,6 +10,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, TeamIds, TournamentId, Username};
 use kchess_contracts::types::{Reply, TournamentDetail, TournamentStatus, TournamentSystem};
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 
@@ -239,7 +240,10 @@ impl TournamentsPage {
         let id = detail.summary.id.clone();
         let view = cx.new(|cx| TeamBattleForm::new(account, id, &battle, page, window, cx));
         widgets::open_dialog(window, cx, move |dialog, _, _| {
-            dialog.title("Teams").w(px(460.)).child(view.clone())
+            dialog
+                .title("Teams")
+                .w(DialogSize::Small)
+                .child(view.clone())
         });
     }
 
@@ -252,7 +256,10 @@ impl TournamentsPage {
         let id = detail.summary.id.clone();
         let view = cx.new(|cx| NextRound::new(account, id, page, window, cx));
         widgets::open_dialog(window, cx, move |dialog, _, _| {
-            dialog.title("Next round").w(px(420.)).child(view.clone())
+            dialog
+                .title("Next round")
+                .w(DialogSize::Small)
+                .child(view.clone())
         });
     }
 

@@ -16,6 +16,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui_app::log::ResultExt as _;
 
@@ -983,7 +984,7 @@ pub fn open_race(id: String, window: &mut Window, cx: &mut App) {
         crate::widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
                 .title("Puzzle race")
-                .w(px(420.))
+                .w(DialogSize::Small)
                 .child(results.clone())
         });
     });

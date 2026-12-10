@@ -20,6 +20,7 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 
 mod cards;
@@ -945,7 +946,7 @@ impl PlayersPage {
         kchess_ui_board::widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
                 .title(format!("Message {username}"))
-                .w(px(480.))
+                .w(DialogSize::Small)
                 .child(dialog.clone())
         });
         window.defer(cx, move |window, cx| {

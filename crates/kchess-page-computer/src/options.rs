@@ -11,6 +11,7 @@ use gpui_kit::component::{IndexPath, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::EngineLevel;
+use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use shakmaty::Color;
 
@@ -624,7 +625,7 @@ pub(crate) fn open(options: Entity<GameOptions>, window: &mut Window, cx: &mut A
     crate::widgets::open_dialog(window, cx, move |dialog, _, _| {
         dialog
             .title("New game against Stockfish")
-            .w(px(512.))
+            .w(DialogSize::Medium)
             .child(options.clone())
     });
 }
