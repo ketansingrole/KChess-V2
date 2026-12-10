@@ -19,7 +19,7 @@ impl ChesscomApi for Core {
         &self,
         username: ChesscomUsername,
     ) -> Result<Vec<ChesscomAccount>> {
-        self.chesscom.add(&username.0).await
+        self.chesscom.add(username.as_str()).await
     }
 
     async fn remove_chesscom_account(
@@ -29,8 +29,8 @@ impl ChesscomApi for Core {
         // A review running or queued for the player's games would write them back after the
         // removal deleted them.
         self.reviews
-            .discard_account_reviews(&[kchess_domain::chesscom::account_of(&username.0)]);
-        self.chesscom.remove(&username.0).await
+            .discard_account_reviews(&[kchess_domain::chesscom::account_of(username.as_str())]);
+        self.chesscom.remove(username.as_str()).await
     }
 
     async fn sync_chesscom_games(
@@ -38,11 +38,11 @@ impl ChesscomApi for Core {
         username: Option<ChesscomUsername>,
     ) -> Result<Vec<ChesscomAccount>> {
         self.chesscom
-            .sync(username.as_ref().map(|name| name.0.as_str()))
+            .sync(username.as_ref().map(|name| name.as_str()))
             .await
     }
 
     async fn chesscom_player(&self, username: ChesscomUsername) -> Result<ChesscomPlayer> {
-        self.chesscom.profile(&username.0).await
+        self.chesscom.profile(username.as_str()).await
     }
 }

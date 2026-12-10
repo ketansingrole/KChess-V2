@@ -47,11 +47,13 @@ impl MessageDialog {
         // tournament does): an earlier banner stayed over a later, different failure.
         let turn = self.sending.start();
         cx.notify();
-        let send = cx.global::<AppCore>().request(calls::SendMessage {
-            account: Username(self.account.clone()),
-            username: Username(self.username.clone()),
-            text: MessageText(text),
-        });
+        let send = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::SendMessage {
+                account: Username::new(self.account.clone())?,
+                username: Username::new(self.username.clone())?,
+                text: MessageText::new(text)?,
+            })
+        }));
         cx.spawn_in(window, async move |this, cx| {
             let answer = send.await;
             this.update_in(cx, |this, window, cx| {

@@ -12,7 +12,8 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{GameAccount, GameId, GameIds};
 use kchess_contracts::types::{
-    GamePageQuery, GameResultFilter, Keyed, LichessGame, ReviewSide, ReviewSummary,
+    GamePageQuery, GamePageQueryFields, GameResultFilter, Keyed, LichessGame, ReviewSide,
+    ReviewSummary,
 };
 use kchess_domain::variant::Setup;
 use kchess_ui::space;
@@ -217,7 +218,7 @@ impl HistoryPage {
         let tab = &mut self.lichess;
         let turn = tab.loading.start();
         // Filters left at "all" are left out.
-        let query = GamePageQuery {
+        let query = GamePageQueryFields {
             account: (tab.account != "all").then(|| tab.account.clone()),
             result: GameResultFilter::ALL
                 .iter()
@@ -229,7 +230,11 @@ impl HistoryPage {
             limit: tab.page_size as u64,
         };
         let core = cx.global::<AppCore>().clone();
-        let page = core.lookup(calls::GamePage { query });
+        let page = core.lookup(calls::build(|| {
+            Ok(calls::GamePage {
+                query: GamePageQuery::new(query)?,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let page = page.await;
             let ids: Vec<String> = page
@@ -239,9 +244,13 @@ impl HistoryPage {
             let summaries = if ids.is_empty() {
                 None
             } else {
-                core.lookup(calls::ReviewSummaries { ids: GameIds(ids) })
-                    .await
-                    .warn_on_err()
+                core.lookup(calls::build(|| {
+                    Ok(calls::ReviewSummaries {
+                        ids: GameIds::new(ids)?,
+                    })
+                }))
+                .await
+                .warn_on_err()
             };
             this.update(cx, |this, cx| {
                 let tab = &mut this.lichess;
@@ -333,10 +342,12 @@ impl HistoryPage {
         let read = if game.pgn.is_some() {
             None
         } else {
-            Some(cx.global::<AppCore>().lookup(calls::GamePgn {
-                account: GameAccount(game.account.clone()),
-                id: GameId(game.id.clone()),
-            }))
+            Some(cx.global::<AppCore>().lookup(calls::build(|| {
+                Ok(calls::GamePgn {
+                    account: GameAccount::new(game.account.clone())?,
+                    id: GameId::new(game.id.clone())?,
+                })
+            })))
         };
         let task = cx.spawn_in(window, async move |this, cx| {
             let pgn = match read {

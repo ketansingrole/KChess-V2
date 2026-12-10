@@ -71,7 +71,9 @@ fn a_study_line_and_a_new_study_open(cx: &mut gpui_kit::TestAppContext) {
         script.on::<calls::StudyCommand>(move |call| {
             let mut made = study.clone();
             made.id = "new".into();
-            if let kchess_contracts::types::StudyCommand::Save { name, .. } = call.command {
+            if let kchess_contracts::types::StudyCommandFields::Save { name, .. } =
+                call.command.into_inner()
+            {
                 made.name = name;
             }
             Ok(StudyCommandResult {

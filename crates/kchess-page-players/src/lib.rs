@@ -492,9 +492,11 @@ impl PlayersPage {
         self.names.clear();
         self.history.update(cx, |history, cx| history.clear(cx));
         cx.notify();
-        let profile = cx.global::<AppCore>().lookup(calls::Profile {
-            username: Username(name.clone()),
-        });
+        let profile = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::Profile {
+                username: Username::new(name.clone())?,
+            })
+        }));
         let task = cx.spawn_in(window, async move |this, cx| {
             let found = profile.await;
             this.update_in(cx, |this, window, cx| {
@@ -542,9 +544,11 @@ impl PlayersPage {
 
     fn load_days(&mut self, username: &str, cx: &mut Context<Self>) {
         let epoch = self.profile_loading.current();
-        let days = cx.global::<AppCore>().lookup(calls::Activity {
-            username: Username(username.to_string()),
-        });
+        let days = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::Activity {
+                username: Username::new(username.to_string())?,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let answer = days.await;
             this.update(cx, |this, cx| {
@@ -623,9 +627,11 @@ impl PlayersPage {
         let epoch = self.profile_loading.current();
         let core = cx.global::<AppCore>().clone();
         self.load_account_extras(username, cx);
-        let presence = core.lookup(calls::Presence {
-            usernames: PresenceUsers(vec![username.to_string()]),
-        });
+        let presence = core.lookup(calls::build(|| {
+            Ok(calls::Presence {
+                usernames: PresenceUsers::new(vec![username.to_string()])?,
+            })
+        }));
         let key = username.to_lowercase();
         let task = cx.spawn(async move |this, cx| {
             let answer = presence.await;
@@ -681,10 +687,12 @@ impl PlayersPage {
             self.load_notes(me.clone(), username, cx);
         }
         let core = cx.global::<AppCore>().clone();
-        let relation = core.lookup(calls::Relation {
-            account: Username(me.clone()),
-            username: Username(username.to_string()),
-        });
+        let relation = core.lookup(calls::build(|| {
+            Ok(calls::Relation {
+                account: Username::new(me.clone())?,
+                username: Username::new(username.to_string())?,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let answer = relation.await.warn_on_err();
             this.update(cx, |this, cx| {
@@ -698,10 +706,12 @@ impl PlayersPage {
             .ok();
         });
         self.account_epoch.hold(task);
-        let crosstable = core.lookup(calls::Crosstable {
-            a: Username(me),
-            b: Username(username.to_string()),
-        });
+        let crosstable = core.lookup(calls::build(|| {
+            Ok(calls::Crosstable {
+                a: Username::new(me)?,
+                b: Username::new(username.to_string())?,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let answer = crosstable.await;
             this.update(cx, |this, cx| {
@@ -727,10 +737,12 @@ impl PlayersPage {
             return;
         };
         self.stats = None;
-        let stats = cx.global::<AppCore>().lookup(calls::PlayerPerf {
-            username: Username(username),
-            perf: perf_type(&self.perf),
-        });
+        let stats = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::PlayerPerf {
+                username: Username::new(username)?,
+                perf: perf_type(&self.perf),
+            })
+        }));
         self.stats_loading.load(
             cx,
             "players",
@@ -749,10 +761,12 @@ impl PlayersPage {
         self.games = None;
         self.games_error = false;
         let core = cx.global::<AppCore>().clone();
-        let games = core.lookup(calls::RecentGames {
-            username: Username(username.clone()),
-            rated: None,
-        });
+        let games = core.lookup(calls::build(|| {
+            Ok(calls::RecentGames {
+                username: Username::new(username.clone())?,
+                rated: None,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let answer = games.await;
             this.update(cx, |this, cx| {
@@ -771,18 +785,22 @@ impl PlayersPage {
             .ok();
         });
         self.profile_loading.hold(task);
-        let official = core.lookup(calls::RatingHistory {
-            username: Username(username.clone()),
-        });
+        let official = core.lookup(calls::build(|| {
+            Ok(calls::RatingHistory {
+                username: Username::new(username.clone())?,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let official = official.await.warn_on_err().unwrap_or_default();
             let rebuilt = if has_points(&official) {
                 None
             } else {
-                let rated = core.lookup(calls::RecentGames {
-                    username: Username(username),
-                    rated: Some(true),
-                });
+                let rated = core.lookup(calls::build(|| {
+                    Ok(calls::RecentGames {
+                        username: Username::new(username)?,
+                        rated: Some(true),
+                    })
+                }));
                 let rated = rated.await.warn_on_err().unwrap_or_default();
                 Some(kchess_domain::records::ratings::rating_series(
                     rated.iter().filter_map(LichessGame::rated_game),

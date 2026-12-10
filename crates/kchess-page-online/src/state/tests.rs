@@ -92,7 +92,7 @@ mod scripted {
             .answer::<calls::AcceptChallenge>(())
             .answer::<calls::DeclineChallenge>(())
             .answer::<calls::CancelChallenge>(())
-            .on::<calls::Presence>(|call| Ok(presence(&call.usernames.0)));
+            .on::<calls::Presence>(|call| Ok(presence(call.usernames.as_slice())));
         more(&script);
         app.with_window(|_, cx| {
             kchess_ui_app::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx))

@@ -24,9 +24,11 @@ impl Accounts {
         self.busy = true;
         cx.notify();
         let sent = self.reads.edits();
-        let added = cx.global::<AppCore>().request(calls::AddAccount {
-            username: Username(name),
-        });
+        let added = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::AddAccount {
+                username: Username::new(name)?,
+            })
+        }));
         cx.spawn_in(window, async move |this, cx| {
             let result = added.await;
             this.update_in(cx, |this, window, cx| {
@@ -87,11 +89,13 @@ impl Accounts {
         let Some(account) = self.active(cx) else {
             return;
         };
-        let call = cx.global::<AppCore>().request(calls::SetRelation {
-            account: Username(account.clone()),
-            username: Username(username),
-            action,
-        });
+        let call = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::SetRelation {
+                account: Username::new(account.clone())?,
+                username: Username::new(username)?,
+                action,
+            })
+        }));
         let action = action.as_str();
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
@@ -134,9 +138,11 @@ impl Accounts {
     /// Free a followed player's games and profile, still following them.
     pub fn clear_data(&mut self, username: String, window: &mut Window, cx: &mut Context<Self>) {
         let sent = self.reads.edits();
-        let cleared = cx.global::<AppCore>().request(calls::ClearAccountData {
-            username: Username(username.clone()),
-        });
+        let cleared = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::ClearAccountData {
+                username: Username::new(username.clone())?,
+            })
+        }));
         cx.spawn_in(window, async move |this, cx| {
             let result = cleared.await;
             this.update_in(cx, |this, window, cx| {
@@ -165,9 +171,11 @@ impl Accounts {
         self.busy = true;
         cx.notify();
         let sent = self.reads.edits();
-        let added = cx.global::<AppCore>().request(calls::AddFriends {
-            usernames: FriendList(names),
-        });
+        let added = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::AddFriends {
+                usernames: FriendList::new(names)?,
+            })
+        }));
         cx.spawn_in(window, async move |this, cx| {
             let result = added.await;
             this.update_in(cx, |this, window, cx| {
@@ -203,10 +211,12 @@ impl Accounts {
         cx: &mut Context<Self>,
     ) {
         let sent = self.reads.edits();
-        let call = cx.global::<AppCore>().request(calls::SetGameAlerts {
-            username: Username(username),
-            on,
-        });
+        let call = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::SetGameAlerts {
+                username: Username::new(username)?,
+                on,
+            })
+        }));
         cx.spawn_in(window, async move |this, cx| {
             let result = call.await;
             this.update_in(cx, |this, window, cx| {
