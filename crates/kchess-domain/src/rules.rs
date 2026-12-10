@@ -796,10 +796,10 @@ impl SanPattern {
                 } else {
                     None
                 };
-                if matches!(b.get(j), Some(b'-' | b'x')) {
-                    if let Some(p) = Self::tail(b, j + 1, role, file, rank) {
-                        return Some(p);
-                    }
+                if matches!(b.get(j), Some(b'-' | b'x'))
+                    && let Some(p) = Self::tail(b, j + 1, role, file, rank)
+                {
+                    return Some(p);
                 }
                 if let Some(p) = Self::tail(b, j, role, file, rank) {
                     return Some(p);
@@ -1311,7 +1311,9 @@ mod fen_tests {
         )
         .unwrap();
         assert_eq!(
-            parse_san(&king_beside_rook, "Kg1").map(|m| make_uci(&m)).as_deref(),
+            parse_san(&king_beside_rook, "Kg1")
+                .map(|m| make_uci(&m))
+                .as_deref(),
             Some("f1g1")
         );
     }
