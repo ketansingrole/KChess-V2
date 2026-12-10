@@ -163,7 +163,7 @@ crates/kchess-core-base/src/meter.rs 5
 crates/kchess-core-base/src/net.rs 61
 crates/kchess-core-base/src/panics.rs 6
 crates/kchess-core-base/src/power.rs 9
-crates/kchess-core-base/src/process.rs 10
+crates/kchess-core-base/src/process.rs 3
 crates/kchess-core-base/src/profile_lock.rs 18
 crates/kchess-core-base/src/record.rs 11
 crates/kchess-core-base/src/secrets.rs 39

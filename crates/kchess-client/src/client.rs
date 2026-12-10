@@ -506,7 +506,7 @@ fn launch(profile: &Path, start: &Start) -> Result<oneshot::Receiver<Launched>, 
         const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
         command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
     }
-    let mut child = command.spawn().map_err(|error| {
+    let mut child = kchess_host::executables::spawn_child(|| command.spawn()).map_err(|error| {
         ConnectError::Failed(format!("The KChess core could not start: {error}"))
     })?;
     let (reported, started) = oneshot::channel();

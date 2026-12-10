@@ -93,3 +93,4 @@ the old one's status `Superseded by NNNN`.
 | [0083](0083-launch-window-before-the-core.md) | The window opens before the core, files are written off the main thread, and long lists draw only what shows |
 | [0084](0084-system-locale-formats-through-icu4x.md) | Dates, times, numbers and plural forms follow the system's region, through ICU4X |
 | [0085](0085-colour-roles-elevation-and-text-roles.md) | Colours are roles, shadows are two elevation levels, and a heading takes its weight from its role, held by lints |
+| [0086](0086-executables-written-and-started-under-one-lock.md) | An executable is written and a child process started under one lock |
