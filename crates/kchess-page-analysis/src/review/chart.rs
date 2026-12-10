@@ -69,7 +69,7 @@ fn paint_eval_chart(
     let count = points.len();
     // GPUI clips the canvas to a rectangle, so the chart rounds its own corners.
     let corner = radii::BOX;
-    window.paint_quad(fill(bounds, rgb(chess::EVAL_BLACK)).corner_radii(corner));
+    window.paint_quad(fill(bounds, chess::eval_black()).corner_radii(corner));
     if count < 2 {
         return;
     }
@@ -87,7 +87,7 @@ fn paint_eval_chart(
             point(bounds.origin.x, middle),
             size(bounds.size.width, px(1.)),
         ),
-        rgba(chess::EVAL_MIDDLE),
+        chess::eval_middle(),
     ));
     if let Some(current) = current {
         // Within a corner's reach of a side, the line stops at the rounded edge.
@@ -119,10 +119,10 @@ fn paint_eval_chart(
 
 fn paint_judgment(window: &mut Window, center: Point<Pixels>, judgment: Judgment, dark: bool) {
     let color = judgment_color(judgment.as_str(), dark);
-    let ring = rgb(chess::EVAL_BLACK);
+    let ring = chess::eval_black();
     match judgment {
         Judgment::Blunder => {
-            for (reach, color) in [(px(5.6), Hsla::from(ring)), (px(4.3), color)] {
+            for (reach, color) in [(px(5.6), ring), (px(4.3), color)] {
                 let mut shape = PathBuilder::fill();
                 shape.move_to(point(center.x, center.y - reach));
                 shape.line_to(point(center.x + reach, center.y + reach * 0.8));
@@ -214,7 +214,7 @@ fn paint_white_area(
         }
         area.close();
         if let Ok(path) = area.build() {
-            window.paint_path(path, rgb(chess::EVAL_WHITE));
+            window.paint_path(path, chess::eval_white());
         }
     }
 }

@@ -4,7 +4,6 @@
 //! length, untimed practice none.
 
 use kchess_ui::space;
-use kchess_ui::theme::font;
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -26,6 +25,7 @@ use crate::theme::Palette;
 use crate::widgets::{self, Tone};
 use kchess_games::random_unit;
 use kchess_ui::icon;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_nav::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout, tab_bar_height};
 
 const DEFAULT_SECONDS: u32 = 120;
@@ -378,8 +378,7 @@ impl Visualise {
             .flex_wrap()
             .gap_x(space::S_NUDGE)
             .gap_y(space::XXS)
-            .text_size(font::HEADING)
-            .font_weight(FontWeight::MEDIUM)
+            .text_heading()
             .children(
                 round
                     .numbered()
@@ -533,8 +532,7 @@ impl Visualise {
                     .id("visualise-question")
                     .test_support()
                     .aria_label(prompt.clone())
-                    .text_size(font::TITLE)
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_title()
                     .text_color(palette.highlighted)
                     .child(prompt),
             )

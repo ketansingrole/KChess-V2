@@ -497,7 +497,9 @@ fn game_dot(mark: GameMark, cx: &App) -> Div {
         .items_center()
         .justify_center()
         .rounded_full()
-        .when(mark == GameMark::Turn, |halo| halo.bg(color.opacity(0.25)))
+        .when(mark == GameMark::Turn, |halo| {
+            halo.bg(kchess_ui::theme::tint(color, kchess_ui::theme::Tint::Soft))
+        })
         .child(div().size(px(8.)).rounded_full().bg(color))
 }
 

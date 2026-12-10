@@ -10,7 +10,7 @@ use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
-use crate::theme::{Palette, radii, tint};
+use crate::theme::{Palette, Tint, radii, tint};
 use kchess_ui_data::player_search::player_link;
 
 /// One player's line in the standings.
@@ -56,7 +56,7 @@ pub fn standings_rows_linked<'a>(
             .py(space::S_NUDGE)
             .rounded(radii::BOX)
             .text_size(font::BODY)
-            .when(row.mine, |line| line.bg(tint(palette.primary, 14.)))
+            .when(row.mine, |line| line.bg(tint(palette.primary, Tint::Light)))
             .child(
                 div()
                     .w(px(32.))

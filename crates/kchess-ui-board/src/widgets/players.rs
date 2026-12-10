@@ -4,6 +4,7 @@ use super::*;
 use kchess_ui::space;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 
 const CAPTURED_OVERLAP: Pixels = px(5.);
@@ -71,8 +72,8 @@ pub fn avatar(glyph: Icon, side: Side, active: bool, palette: &Palette) -> impl 
                         .border_2()
                         .border_color(palette.bg)
                         .bg(match side {
-                            Side::White => rgb(chess::SIDE_WHITE),
-                            Side::Black => rgb(chess::SIDE_BLACK),
+                            Side::White => chess::side_white(),
+                            Side::Black => chess::side_black(),
                         }),
                 ),
         )
@@ -100,8 +101,7 @@ pub fn clock(
         // Centred in its 72px: a short time ("5:00") right-aligned left a gap on its left. Its
         // tabular digits keep it still as it counts down.
         .text_center()
-        .text_size(font::TITLE)
-        .font_weight(FontWeight::MEDIUM)
+        .text_title()
         .font_features(tabular())
         .bg(match (active, low) {
             (true, true) => palette.error,
@@ -179,10 +179,10 @@ pub fn side_dot(color: shakmaty::Color) -> Div {
         .flex_none()
         .rounded_full()
         .border_1()
-        .border_color(rgb(chess::SIDE_OUTLINE))
-        .bg(rgb(if color == shakmaty::Color::White {
-            chess::SIDE_WHITE
+        .border_color(chess::side_outline())
+        .bg(if color == shakmaty::Color::White {
+            chess::side_white()
         } else {
-            chess::SIDE_BLACK
-        }))
+            chess::side_black()
+        })
 }

@@ -105,11 +105,31 @@ pub fn icon_badge(
 
 fn badge_box(look: Look, palette: &Palette) -> Div {
     let (bg, fg, ring) = match look {
-        Look::Success => (tint(palette.success, 10.), palette.success, None),
-        Look::Error => (tint(palette.error, 10.), palette.error, None),
-        Look::Warning => (tint(palette.warning, 10.), palette.warning, None),
-        Look::Primary => (tint(palette.primary, 10.), palette.primary, None),
-        Look::Info => (tint(palette.info, 10.), palette.info, None),
+        Look::Success => (
+            tint(palette.success, crate::theme::Tint::Faint),
+            palette.success,
+            None,
+        ),
+        Look::Error => (
+            tint(palette.error, crate::theme::Tint::Faint),
+            palette.error,
+            None,
+        ),
+        Look::Warning => (
+            tint(palette.warning, crate::theme::Tint::Faint),
+            palette.warning,
+            None,
+        ),
+        Look::Primary => (
+            tint(palette.primary, crate::theme::Tint::Faint),
+            palette.primary,
+            None,
+        ),
+        Look::Info => (
+            tint(palette.info, crate::theme::Tint::Faint),
+            palette.info,
+            None,
+        ),
         Look::NeutralSoft => (palette.elevated, palette.toned, None),
         Look::NeutralSubtle => (
             palette.elevated,

@@ -1,4 +1,4 @@
-# 0094. Clippy runs twice: every target with the benchmarks, then the app as it ships
+# 0095. Clippy runs twice: every target with the benchmarks, then the app as it ships
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

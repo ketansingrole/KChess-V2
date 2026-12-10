@@ -13,11 +13,12 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui_app::runs::Records;
 
-use crate::theme::{Palette, radii, tint};
+use crate::theme::{Palette, Tint, radii, tint};
 use crate::voice::VoiceOutcome;
 use crate::widgets::Pressable as _;
 use crate::widgets::{self, KeyboardFocus as _, Pill};
 use kchess_ui::icon;
+use kchess_ui::theme::font::TextRole as _;
 
 /// Run lengths in seconds; 0 is untimed practice.
 pub(crate) const LENGTHS: [(u32, &str); 5] = [
@@ -314,8 +315,7 @@ pub(crate) fn hud(
                         .id("run-score")
                         .test_support()
                         .aria_label(format!("{score}"))
-                        .text_size(font::DISPLAY)
-                        .font_weight(FontWeight::MEDIUM)
+                        .text_display()
                         .line_height(relative(1.))
                         .child(format!("{score}")),
                 )
@@ -374,7 +374,7 @@ pub(crate) fn training_list(
                         } else {
                             gpui_kit::transparent_black()
                         })
-                        .when(current, |row| row.bg(tint(palette.primary, 10.)))
+                        .when(current, |row| row.bg(tint(palette.primary, Tint::Faint)))
                         .when(!current, |row| row.pressable(palette))
                         .on_click(move |_, window, cx| select(id.clone(), window, cx))
                         .child(
@@ -429,7 +429,7 @@ pub(crate) fn sparkline(scores: Vec<f64>, palette: &Palette) -> impl IntoElement
             area.line_to(point(bounds.right(), bounds.bottom()));
             area.close();
             if let Ok(path) = area.build() {
-                window.paint_path(path, tint(color, 18.));
+                window.paint_path(path, tint(color, Tint::Light));
             }
             let mut line = PathBuilder::stroke(px(2.));
             line.move_to(at(0, scores[0]));

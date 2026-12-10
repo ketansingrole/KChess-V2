@@ -1,4 +1,4 @@
-# 0092. The app's and its UI crates' tests run in CI's Linux `gpui` job, not in `check`
+# 0093. The app's and its UI crates' tests run in CI's Linux `gpui` job, not in `check`
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

@@ -20,6 +20,7 @@ use crate::core::AppCore;
 use crate::loading::Epoch;
 use crate::theme::{Palette, radii};
 use crate::widgets::{KeyboardFocus as _, Pressable as _};
+use kchess_ui::theme::elevation::{Elevate as _, Elevation};
 
 /// How a name opens its player: the Players page's `open_player`, which the app sets as it starts
 /// (`cx.set_global(OpenPlayer(..))`); until then a name opens nothing.
@@ -655,13 +656,7 @@ fn name_list<V: 'static>(
             } else {
                 palette.bg
             })
-            .shadow(vec![BoxShadow {
-                color: hsla(0., 0., 0., 0.3),
-                offset: point(px(0.), px(12.)),
-                blur_radius: px(32.),
-                spread_radius: px(0.),
-                inset: false,
-            }])
+            .elevate(Elevation::Raised, palette)
             .children(sections),
     )
     .with_priority(1)
@@ -704,7 +699,10 @@ fn name_row<V: 'static>(
         .text_size(font::BODY)
         .cursor_pointer()
         .when(selected, |row| {
-            row.bg(crate::theme::tint(palette.primary, 12.))
+            row.bg(crate::theme::tint(
+                palette.primary,
+                kchess_ui::theme::Tint::Faint,
+            ))
         })
         .on_mouse_move(cx.listener(move |owner: &mut V, _, _, cx| {
             let list = matches(owner);

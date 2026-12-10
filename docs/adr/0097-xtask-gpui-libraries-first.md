@@ -1,4 +1,4 @@
-# 0096. On Linux, `check` refuses at once when GPUI's system libraries are missing
+# 0097. On Linux, `check` refuses at once when GPUI's system libraries are missing
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

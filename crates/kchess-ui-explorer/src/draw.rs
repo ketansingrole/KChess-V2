@@ -57,11 +57,7 @@ fn shares(counts: [u64; 3]) -> [u64; 3] {
 pub fn result_bar(entry: &LookupMove, min_label: u64, palette: &Palette) -> impl IntoElement {
     let counts = results(entry);
     let percents = shares(counts);
-    let looks = [
-        (rgb(chess::WHITE_WINS), rgb(chess::WHITE_WINS_TEXT)),
-        (rgb(chess::DRAWS), rgb(chess::DRAWS_TEXT)),
-        (rgb(chess::BLACK_WINS), rgb(chess::BLACK_WINS_TEXT)),
-    ];
+    let looks = [chess::white_wins(), chess::draws(), chess::black_wins()];
     let first = counts.iter().position(|&part| part > 0);
     let last = counts.iter().rposition(|&part| part > 0);
     let title = SharedString::from(format!(
@@ -83,20 +79,24 @@ pub fn result_bar(entry: &LookupMove, min_label: u64, palette: &Palette) -> impl
         .text_size(font::CAPTION)
         .line_height(px(14.))
         .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
-        .children(percents.into_iter().zip(looks).enumerate().map(
-            move |(index, (pct, (bg, fg)))| {
-                let ends = (Some(index) == first, Some(index) == last);
-                widgets::bar_segment(div(), ends, radii::SMALL - px(1.))
-                    .h_full()
-                    .w(relative(pct as f32 / 100.))
-                    .overflow_hidden()
-                    .bg(bg)
-                    .text_color(fg)
-                    .flex()
-                    .justify_center()
-                    .when(pct > min_label, |part| part.child(format!("{pct}%")))
-            },
-        ))
+        .children(
+            percents
+                .into_iter()
+                .zip(looks)
+                .enumerate()
+                .map(move |(index, (pct, look))| {
+                    let ends = (Some(index) == first, Some(index) == last);
+                    widgets::bar_segment(div(), ends, radii::SMALL - px(1.))
+                        .h_full()
+                        .w(relative(pct as f32 / 100.))
+                        .overflow_hidden()
+                        .bg(look.fill)
+                        .text_color(look.text)
+                        .flex()
+                        .justify_center()
+                        .when(pct > min_label, |part| part.child(format!("{pct}%")))
+                }),
+        )
 }
 
 impl PositionExplorer {

@@ -337,7 +337,10 @@ pub(super) fn comment_note(text: String, palette: &Palette) -> Div {
         .px(space::M)
         .py(space::S_NUDGE)
         .border_l_2()
-        .border_color(crate::theme::tint(palette.primary, 50.))
+        .border_color(crate::theme::tint(
+            palette.primary,
+            kchess_ui::theme::Tint::Heavy,
+        ))
         .rounded_r(radii::BOX)
         .bg(palette.elevated)
         .text_size(font::BODY)

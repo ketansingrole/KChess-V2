@@ -1,4 +1,4 @@
-# 0089. A square is read as the silhouette of what differs from its own colour, compared with the bundled pieces drawn the same way
+# 0090. A square is read as the silhouette of what differs from its own colour, compared with the bundled pieces drawn the same way
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

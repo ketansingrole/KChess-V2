@@ -14,7 +14,7 @@ use kchess_contracts::types::RunKind;
 
 use super::coordinates::random_square;
 use super::run::{self, Drill, DrillRun, Stage, Tally};
-use crate::theme::{Palette, radii, tint};
+use crate::theme::{Palette, Tint, radii, tint};
 use crate::voice::control::{BarSpec, Control, DrillLog};
 use crate::voice::{Attempt, VoiceEvent, VoiceSource};
 use crate::widgets;
@@ -27,6 +27,7 @@ const FLASH: Duration = Duration::from_millis(300);
 const COLOR_GRAMMAR: [&str; 3] = ["light", "dark", "[unk]"];
 
 use kchess_domain::training::board_vision::square_color;
+use kchess_ui::theme::font::TextRole as _;
 
 pub struct SquareColors {
     run: DrillRun,
@@ -247,10 +248,10 @@ impl Render for SquareColors {
                     .my(space::L)
                     .rounded(radii::BOX)
                     .when(self.flash == Some(true), |stage| {
-                        stage.bg(tint(palette.win, 22.))
+                        stage.bg(tint(palette.win, Tint::Soft))
                     })
                     .when(self.flash == Some(false), |stage| {
-                        stage.bg(tint(palette.loss, 22.))
+                        stage.bg(tint(palette.loss, Tint::Soft))
                     })
                     .children(stage),
             )
@@ -291,8 +292,7 @@ impl SquareColors {
         match self.run.stage {
             Stage::Running => vec![
                 div()
-                    .text_size(font::HEADING)
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_heading()
                     .text_color(if self.run.clock.low() {
                         palette.loss
                     } else {
@@ -304,8 +304,7 @@ impl SquareColors {
                     .id("square-prompt")
                     .test_support()
                     .aria_label(self.square.clone())
-                    .text_size(font::GIANT)
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_giant()
                     .line_height(relative(1.))
                     .child(self.square.clone())
                     .into_any_element(),
@@ -317,8 +316,7 @@ impl SquareColors {
             ],
             Stage::Over => vec![
                 div()
-                    .text_size(font::HERO)
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_hero()
                     .child(format!("{} correct", self.tally.score))
                     .into_any_element(),
                 muted(format!("{}% accuracy", self.tally.accuracy())).into_any_element(),
@@ -336,11 +334,7 @@ impl SquareColors {
                 },
             ],
             Stage::Idle => vec![
-                div()
-                    .text_size(font::HERO)
-                    .font_weight(FontWeight::MEDIUM)
-                    .child("Ready?")
-                    .into_any_element(),
+                div().text_hero().child("Ready?").into_any_element(),
                 muted(format!(
                     "Best: {}",
                     best.map_or_else(|| "—".to_string(), |best| best.to_string())
@@ -372,10 +366,7 @@ fn answer(
     cx: &Context<SquareColors>,
 ) -> impl IntoElement + use<> {
     let (bg, fg) = if light {
-        (
-            rgb(chess::LIGHT_SQUARE).into(),
-            rgb(chess::LIGHT_SQUARE_TEXT).into(),
-        )
+        (chess::light_square(), chess::light_square_text())
     } else {
         (palette.highlighted, palette.bg)
     };
@@ -395,8 +386,7 @@ fn answer(
         .border_color(if light { palette.border_accented } else { bg })
         .bg(bg)
         .text_color(fg)
-        .text_size(font::TITLE)
-        .font_weight(FontWeight::MEDIUM)
+        .text_title()
         .cursor_pointer()
         .pressable_fade(0.9)
         .on_click(cx.listener(move |this, _, _, cx| this.answer(color, cx)))
