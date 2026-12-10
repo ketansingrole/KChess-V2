@@ -209,7 +209,7 @@ pub static TOGGLES: [Toggle; 37] = [
     Toggle {
         id: "cloud-eval",
         title: "Lichess cloud evaluation",
-        hint: Some("Sends analyzed positions to Lichess. Paused during your online games."),
+        hint: Some("Sends analysed positions to Lichess. Paused during your online games."),
         section: Section::Analysis,
         on: |s| s.core.cloud_eval,
         set: |s, on| s.core.cloud_eval = on,
@@ -374,7 +374,7 @@ pub static TOGGLES: [Toggle; 37] = [
     Toggle {
         id: "voice-history",
         title: "Keep voice history",
-        hint: Some("Saves recognized text on this device; no audio"),
+        hint: Some("Saves recognised text on this device; no audio"),
         section: Section::Voice,
         on: |s| s.core.voice_history,
         set: |s, on| s.core.voice_history = on,

@@ -3,9 +3,9 @@
 //! what it was. A newer change's notice replaces the one before. Settings' own changes name
 //! themselves in the app (`apps/gpui/src/setting_notice.rs`).
 
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::{App, SharedString, Window};
+use kchess_ui::notice::Notice;
+use kchess_ui::notice::PushNotice as _;
 
 /// The notices' id: one shows at a time.
 struct SettingNotice;
@@ -21,12 +21,12 @@ pub fn offer(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let note = Notification::new().title(title).id::<SettingNotice>();
+    let note = Notice::new().title(title).id::<SettingNotice>();
     let note = kchess_ui::widgets::action_notification(note, UNDO, "Undo", undo)
         // Unlike a deletion's, a setting's Undo goes as other notices do: the setting itself
         // stays where it can be changed back.
         .autohide(true);
-    window.push_notification(note, cx);
+    window.push_notice(note, cx);
 }
 
 /// "Premoves on", "Premoves off".

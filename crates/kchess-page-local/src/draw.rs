@@ -479,18 +479,7 @@ impl LocalPage {
     pub(super) fn render_clock_face(&mut self, color: Color, cx: &mut Context<Self>) -> AnyElement {
         let palette = *cx.global::<Palette>();
         let text = clock_face(self.game.remaining(color, self.now()));
-        let label = format!(
-            "{} clock, {text}",
-            if color == Color::White {
-                "White"
-            } else {
-                "Black"
-            }
-        );
-        widgets::clock(text.into(), self.faces_active[face(color)], &palette)
-            .id(("local-clock", face(color)))
-            .test_support()
-            .aria_label(label)
+        widgets::clock(color, text.into(), self.faces_active[face(color)], &palette)
             .into_any_element()
     }
 }

@@ -3,7 +3,6 @@
 //! wrote, so a search for the player finds all their games.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -11,6 +10,8 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, PlayerName, PlayerNames};
 use kchess_contracts::types::{DatabaseInfo, GameDbName, GameDbNameGroup};
 use kchess_ui::icon;
+use kchess_ui::notice::Notice;
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 
 use crate::core::AppCore;
@@ -28,11 +29,12 @@ pub(crate) fn remove_duplicates(info: DatabaseInfo, window: &mut Window, cx: &mu
         .spawn(cx, async move |cx| {
             let count = count.await;
             cx.update(|window, cx| match count {
-                Ok(0) => window.push_notification(Notification::info("No duplicate games"), cx),
+                Ok(0) => window.push_notice(Notice::info("No duplicate games"), cx),
                 Ok(count) => ask_remove(info, count, window, cx),
-                Err(cause) => window.push_notification(
-                    Notification::error(loading::failure("database", &cause))
-                        .title("Could not look for duplicates"),
+                Err(cause) => kchess_ui_app::notifications::error(
+                    Some("Could not look for duplicates"),
+                    loading::failure("database", &cause),
+                    window,
                     cx,
                 ),
             })
@@ -256,9 +258,14 @@ impl Render for NamesDialog {
                 .child(error.clone())
                 .into_any_element()
         } else if self.groups.is_empty() {
-            widgets::empty_state(icon("users"), "No names to merge", None, &palette)
-                .py(space::XL)
-                .into_any_element()
+            widgets::empty_state(
+                icon("users"),
+                "No names to merge",
+                "Every player in this database is spelt one way.",
+                &palette,
+            )
+            .py(space::XL)
+            .into_any_element()
         } else {
             let rows: Vec<AnyElement> = self
                 .groups

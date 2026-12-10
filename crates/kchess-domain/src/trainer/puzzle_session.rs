@@ -14,7 +14,7 @@ use crate::js;
 use crate::misc::constants::ErrorKind;
 use crate::training::puzzle::{Puzzle, PuzzleColor, PuzzleDifficulty, PuzzleTrainMode};
 
-const OFFLINE_TEXT: &str = "You’re offline. Choose Downloaded to use puzzles on this device, or reconnect for online puzzles.";
+const OFFLINE_TEXT: &str = "You're offline. Choose Downloaded to use puzzles on this device, or reconnect for online puzzles.";
 const REJECTED_TEXT: &str = "Lichess did not accept the result: reconnect your account.";
 
 /// What the player chose to train: the account, theme, difficulty, colour and mode.

@@ -89,13 +89,13 @@ impl EditorPage {
                 "Board flipped".into()
             }
             Some(EditorAction::Analyze) => match self.problem() {
-                Some(problem) => format!("Can’t analyse yet: {problem}"),
+                Some(problem) => format!("Can't analyse yet: {problem}"),
                 None => {
                     self.analyse(window, cx);
                     String::new()
                 }
             },
-            _ if heard.unclear => "Didn’t catch that. Try “white knight F three”.".into(),
+            _ if heard.unclear => "Didn't catch that. Try “white knight F three”.".into(),
             _ => format!(
                 "Heard “{}”. Try “white knight F three”, “remove E four” or “clear board”.",
                 heard.text

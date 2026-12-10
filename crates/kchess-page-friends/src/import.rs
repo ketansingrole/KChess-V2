@@ -133,14 +133,11 @@ impl ImportDialog {
                     } else {
                         "Nobody new to add"
                     },
-                    Some(
-                        if users.is_empty() {
-                            "Follow players on lichess.org and they will show up here"
-                        } else {
-                            "Everyone they follow is already in Following"
-                        }
-                        .into(),
-                    ),
+                    if users.is_empty() {
+                        "Follow players on lichess.org and they will show up here"
+                    } else {
+                        "Everyone they follow is already in Following"
+                    },
                     palette,
                 )
                 .into_any_element()
@@ -295,7 +292,7 @@ impl Render for ImportDialog {
                     .text_size(font::BODY)
                     .child(icon("triangle-alert").size(icon_size::SMALL))
                     .child(format!(
-                        "@{}: couldn't read who it follows. {}",
+                        "@{}: could not read who it follows. {}",
                         problem.account, problem.message
                     ))
             }))
@@ -303,7 +300,7 @@ impl Render for ImportDialog {
                 div()
                     .text_size(font::BODY)
                     .text_color(palette.error)
-                    .child(format!("Couldn't reach Lichess: {error}"))
+                    .child(format!("Could not reach Lichess: {error}"))
             }))
             .child(body)
             .child(

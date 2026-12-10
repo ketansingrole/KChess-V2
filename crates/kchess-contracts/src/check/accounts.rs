@@ -191,7 +191,7 @@ fn settings_messages(keys: &[&str]) -> Msg {
     Some(match keys {
         ["appearance"] => "Invalid appearance.",
         ["boardTheme"] => "Invalid board theme.",
-        ["lightTheme" | "darkTheme"] => "Invalid color theme.",
+        ["lightTheme" | "darkTheme"] => "Invalid colour theme.",
         ["pieceSet"] => "Invalid piece set.",
         ["pieceAnimation"] => "Invalid piece animation.",
         ["coordinates"] => "Invalid coordinates mode.",
@@ -406,8 +406,8 @@ impl Validate for Settings {
         let s: SentSettings = decode(value, settings_messages)?;
         one_of(&s.appearance, APPEARANCES, Some("Invalid appearance."), "")?;
         theme_setting(&s.board_theme, "Invalid board theme.")?;
-        theme_setting(&s.light_theme, "Invalid color theme.")?;
-        theme_setting(&s.dark_theme, "Invalid color theme.")?;
+        theme_setting(&s.light_theme, "Invalid colour theme.")?;
+        theme_setting(&s.dark_theme, "Invalid colour theme.")?;
         theme_setting(&s.piece_set, "Invalid piece set.")?;
         let animation = Some("Invalid piece animation.");
         one_of(&s.piece_animation, PIECE_ANIMATIONS, animation, "")?;

@@ -17,6 +17,7 @@
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 
@@ -34,7 +35,6 @@ use std::time::Duration;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{
     Disableable as _, IndexPath, Sizable as _, WindowExt as _, h_flex, v_flex,
@@ -44,6 +44,7 @@ use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::{ChapterInput, Study, StudyCommand, StudyCommandResult};
 use kchess_domain::records::studies::StudySummary;
+use kchess_ui::notice::Notice;
 use shakmaty::Color;
 
 use crate::board::{BoardState, ChessBoard};
@@ -364,7 +365,7 @@ impl StudiesPage {
                         });
                         then(result, window, cx);
                     }
-                    Err(cause) => window.push_notification(Notification::error(cause), cx),
+                    Err(cause) => kchess_ui_app::notifications::error(None, cause, window, cx),
                 })
                 .ok();
             })
@@ -397,9 +398,9 @@ impl StudiesPage {
                     return;
                 };
                 let name = removed.name.clone();
-                window.push_notification(
+                window.push_notice(
                     widgets::action_notification(
-                        Notification::new().title(format!("Deleted “{name}”")),
+                        Notice::new().title(format!("Deleted “{name}”")),
                         "undo-delete",
                         "Undo",
                         move |window, cx| {
@@ -421,7 +422,7 @@ impl StudiesPage {
 
     fn copy_pgn(study: &Study, window: &mut Window, cx: &mut App) {
         cx.write_to_clipboard(ClipboardItem::new_string(document_pgn(study)));
-        window.push_notification("PGN copied", cx);
+        window.push_notice("PGN copied", cx);
     }
 
     /// Save a study's PGN, every chapter, as a file where the player picks.
@@ -440,15 +441,21 @@ impl StudiesPage {
         let saved = crate::export::save_text(&format!("{name}.pgn"), document_pgn(study), cx);
         window
             .spawn(cx, async move |cx| {
-                let note = match saved.await {
-                    Some(Ok(path)) => crate::export::saved_notice("PGN saved", path),
-                    Some(Err(cause)) => {
-                        Notification::error(format!("Couldn't save the PGN: {cause}"))
-                    }
-                    None => return,
+                let Some(saved) = saved.await else {
+                    return;
                 };
-                cx.update(|window, cx| window.push_notification(note, cx))
-                    .ok();
+                cx.update(|window, cx| match saved {
+                    Ok(path) => {
+                        window.push_notice(crate::export::saved_notice("PGN saved", path), cx)
+                    }
+                    Err(cause) => kchess_ui_app::notifications::error(
+                        Some("Could not save the PGN"),
+                        cause,
+                        window,
+                        cx,
+                    ),
+                })
+                .ok();
             })
             .detach();
     }
@@ -456,10 +463,7 @@ impl StudiesPage {
     /// Upload a study to Lichess: its changes to the cloud copy it came from, or as a new study.
     fn upload(&mut self, id: String, copy: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(account) = crate::accounts::handle(cx).read(cx).active(cx) else {
-            window.push_notification(
-                Notification::warning("Connect Lichess to upload a study"),
-                cx,
-            );
+            window.push_notice(Notice::warning("Connect Lichess to upload a study"), cx);
             return;
         };
         if self.uploading.is_some() {
@@ -475,8 +479,8 @@ impl StudiesPage {
             .filter(|cloud| !copy && !cloud.account.eq_ignore_ascii_case(&account))
         {
             let cloud_account = &cloud.account;
-            window.push_notification(
-                Notification::warning(format!(
+            window.push_notice(
+                Notice::warning(format!(
                     "Switch to @{cloud_account} to upload changes to this study"
                 )),
                 cx,
@@ -534,14 +538,14 @@ impl StudiesPage {
             this.update_in(cx, |this, window, cx| {
                 this.uploading = None;
                 match outcome {
-                    Ok(()) => window.push_notification(Notification::success("Study uploaded"), cx),
+                    Ok(()) => window.push_notice(Notice::success("Study uploaded"), cx),
                     Err(cause) => {
                         crate::log::write(
                             Level::Warn,
                             "studies",
                             &format!("Study upload failed: {cause}"),
                         );
-                        window.push_notification(Notification::error(cause), cx)
+                        kchess_ui_app::notifications::error(None, cause, window, cx)
                     }
                 }
                 cx.notify();
@@ -837,7 +841,7 @@ fn no_studies(palette: &Palette) -> impl IntoElement + use<> {
         widgets::empty_state(
             icon("library-big"),
             "No studies yet",
-            Some("Chapters of positions, lines and notes".into()),
+            "A study keeps games and lines in chapters, with your notes and arrows.",
             palette,
         )
         .child(

@@ -50,7 +50,7 @@ pub(super) fn settings_commands(cx: &App) -> Vec<Command> {
                     crate::settings::change(cx, move |s| s.frontend.appearance = appearance)
                 },
             )
-            .keywords("theme mode color scheme")
+            .keywords("theme mode colour color scheme")
             .hint((front.appearance == appearance).then_some("Current"))
         })
         .collect();

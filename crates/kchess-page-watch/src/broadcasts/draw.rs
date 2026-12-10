@@ -404,10 +404,13 @@ fn player_line(
                 running,
                 palette,
             ))
-            .child(label(player))
+            .child(widgets::spoken_as(
+                ("player-name", usize::from(color == Color::Black)),
+                label(player),
+            ))
             .children(widgets::material(fen, color == Color::White, set, palette)),
         None,
-        clock.map(|text| widgets::clock(text.into(), running, palette).into_any_element()),
+        clock.map(|text| widgets::clock(color, text.into(), running, palette).into_any_element()),
     )
 }
 

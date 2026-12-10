@@ -48,7 +48,8 @@ pub const LOOKUP_TIMEOUT: Duration = Duration::from_secs(15);
 const PLAYER_TIMEOUT: Duration = Duration::from_secs(60);
 /// A lookup ended by the core closing.
 const CANCELLED: &str = "Position lookup was cancelled.";
-const CONNECT_EXPLORER: &str = "Connect a Lichess account in Settings to use the opening explorer.";
+const CONNECT_EXPLORER: &str =
+    "Connect a Lichess account in Settings › Accounts to use the opening explorer.";
 
 /* ── Cloud evaluation ── */
 

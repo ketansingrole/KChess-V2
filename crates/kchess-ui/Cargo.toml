@@ -21,13 +21,13 @@ kchess-hack = { version = "0.1", path = "../kchess-hack" }
 [target.'cfg(target_os = "linux")'.dependencies]
 dirs = "7"
 
-# The system's reduced-motion setting (NSWorkspace).
+# The system's reduced-motion and increased-contrast settings (NSWorkspace).
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWorkspace"] }
 
-# The system's reduced-motion setting (`SystemParametersInfoW`).
+# The system's reduced-motion and high-contrast settings (`SystemParametersInfoW`).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 # Headless windows and app contexts for the tests (`#[gpui_kit::test]`).

@@ -3,7 +3,6 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::select::{Select, SelectState};
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -11,6 +10,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, TeamIds, TournamentId, Username};
 use kchess_contracts::types::{Reply, TournamentDetail, TournamentStatus, TournamentSystem};
+use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 
 use super::{Action, TournamentsPage};
@@ -102,6 +102,12 @@ impl TournamentsPage {
                         .when(action == Action::End, |button| button.danger())
                         .icon(icon(glyph))
                         .label(label)
+                        .when(action == Action::SaveTrf, |button| {
+                            button.tooltip(
+                                "A Tournament Report File: the results as FIDE rating officers \
+                                 read them",
+                            )
+                        })
                         .loading(busy)
                         .disabled(busy)
                         .on_click(
@@ -172,12 +178,14 @@ impl TournamentsPage {
             this.update_in(cx, |this, window, cx| {
                 this.saving_trf = false;
                 match saved {
-                    Some(Ok(path)) => window.push_notification(
+                    Some(Ok(path)) => window.push_notice(
                         kchess_ui_board::export::saved_notice("Saved the TRF", path),
                         cx,
                     ),
-                    Some(Err(cause)) => window.push_notification(
-                        Notification::error(cause).title("Could not save the TRF"),
+                    Some(Err(cause)) => kchess_ui_app::notifications::error(
+                        Some("Could not save the TRF"),
+                        cause,
+                        window,
                         cx,
                     ),
                     None => {}
@@ -255,12 +263,13 @@ impl TournamentsPage {
         };
         let page = cx.entity().downgrade();
         let summary = detail.summary.clone();
-        widgets::confirm_danger(
+        widgets::confirm(
             window,
             cx,
+            gpui_kit::component::button::ButtonVariant::Danger,
             format!("Cancel {}?", summary.name),
-            "It ends for every player now, and cannot be started again",
-            "Cancel event",
+            "It ends for every player now, and cannot be started again.",
+            ("Cancel event", "Keep event"),
             move |window, cx| {
                 let call = calls::TerminateTournament {
                     system: summary.system,

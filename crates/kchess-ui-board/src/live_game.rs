@@ -27,7 +27,7 @@ impl Pause {
     pub fn text(self) -> &'static str {
         match self {
             Pause::Checking => "Checking Lichess for a game in progress…",
-            Pause::Unverified => "Couldn't check Lichess for a game in progress",
+            Pause::Unverified => "Could not check Lichess for a game in progress",
             Pause::LiveGame => "Paused during your Lichess game",
             Pause::Arena => "Paused while you're in a Lichess arena",
         }

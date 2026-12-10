@@ -114,18 +114,13 @@ impl Repertoire {
 
     fn empty(
         title: &'static str,
-        description: Option<&'static str>,
+        description: &'static str,
         extra: Option<AnyElement>,
         palette: &Palette,
     ) -> Div {
-        widgets::empty_state(
-            icon("book-marked"),
-            title,
-            description.map(SharedString::from),
-            palette,
-        )
-        .py(space::XXXL)
-        .child(Self::empty_actions(extra))
+        widgets::empty_state(icon("book-marked"), title, description, palette)
+            .py(space::XXXL)
+            .child(Self::empty_actions(extra))
     }
 
     /// What the opening's drill says about its lines, once they are ready.
@@ -184,7 +179,7 @@ impl Repertoire {
             .pt(space::XL)
             .child(widgets::card(palette).child(Self::empty(
                 "Nothing to drill yet",
-                Some("Drill an opening, or lines you saved as a study"),
+                "Drill an opening, or lines you saved as a study",
                 from_games,
                 palette,
             )))
@@ -226,7 +221,7 @@ impl Repertoire {
         } else if !(drills_opening && self.preparing) {
             board_column.child(widgets::card(palette).child(Self::empty(
                 "Choose a repertoire",
-                None,
+                "Its lines come back for review as they fall due.",
                 None,
                 palette,
             )))

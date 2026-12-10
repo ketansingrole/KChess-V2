@@ -1,12 +1,12 @@
 //! The players followed: following, importing, clearing their data, game alerts, and
 //! relations on Lichess.
 
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, Context, Window};
 use kchess_contracts::Level;
 use kchess_contracts::calls;
 use kchess_contracts::check::{FriendList, Username};
 use kchess_contracts::types::{RelationAction, Reply};
+use kchess_ui::notice::PushNotice as _;
 
 use super::{Accounts, handle, say};
 use crate::core::AppCore;
@@ -99,9 +99,9 @@ impl Accounts {
                 let took = match answer {
                     Ok(Reply::Done(took)) => took,
                     Ok(Reply::NeedsReconnect) => {
-                        let note = gpui_kit::component::notification::Notification::warning(
-                            format!("Connect @{account} again to {action} players on Lichess"),
-                        )
+                        let note = kchess_ui::notice::Notice::warning(format!(
+                            "Connect @{account} again to {action} players on Lichess"
+                        ))
                         .title("Lichess needs a new permission");
                         let reconnect = kchess_ui::widgets::action_notification(
                             note,
@@ -111,7 +111,7 @@ impl Accounts {
                                 handle(cx).update(cx, |accounts, cx| accounts.connect(window, cx))
                             },
                         );
-                        window.push_notification(reconnect, cx);
+                        window.push_notice(reconnect, cx);
                         false
                     }
                     Err(cause) => {

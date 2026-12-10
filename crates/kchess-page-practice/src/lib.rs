@@ -609,7 +609,9 @@ impl PageAction for Action {
                 ("lesson-takeback", "Take back", "undo-2", "undo")
             }
             Action::Lesson(LessonAction::Flip) => return ActionInfo::flip("practice:lesson-flip"),
-            Action::Lesson(LessonAction::Retry) => ("retry", "Retry", "rotate-ccw", "again"),
+            Action::Lesson(LessonAction::Retry) => {
+                ("retry", "Try again", "rotate-cw", "again retry")
+            }
             Action::Lesson(LessonAction::Previous) => {
                 ("previous", "Previous step", "chevron-left", "back")
             }
@@ -675,6 +677,10 @@ impl PageView for PracticePage {
 
     fn create(window: &mut Window, cx: &mut Context<Self>) -> Self {
         PracticePage::new(window, cx)
+    }
+
+    fn location(&self, cx: &App) -> Option<SharedString> {
+        Tab::location(cx)
     }
 
     fn follow(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {

@@ -136,14 +136,19 @@ pub trait Pressable: StatefulInteractiveElement + Sized {
 
 impl<E: StatefulInteractiveElement> Pressable for E {}
 
-/// Text a screen reader speaks whenever it changes, without moving the
-/// reader's place (a move just played, a game's result). GPUI's elements cannot mark themselves
 /// live, so this one writes AccessKit's `live` itself; each platform adapter announces a live
 /// node when its text changes (macOS reads the value, Windows and Linux the name). Unseen: a
 /// 1px box in its parent's corner, since a node with no area may be left out.
 pub struct LiveRegion {
     id: ElementId,
     text: SharedString,
+    kind: Unseen,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Unseen {
+    Live,
+    Heading(usize),
 }
 
 /// A polite live region saying `text`; `id` keeps it the same node from frame to frame, so only
@@ -152,6 +157,19 @@ pub fn live_region(id: impl Into<ElementId>, text: impl Into<SharedString>) -> L
     LiveRegion {
         id: id.into(),
         text: text.into(),
+        kind: Unseen::Live,
+    }
+}
+
+pub fn unseen_heading(
+    id: impl Into<ElementId>,
+    text: impl Into<SharedString>,
+    level: usize,
+) -> LiveRegion {
+    LiveRegion {
+        id: id.into(),
+        text: text.into(),
+        kind: Unseen::Heading(level),
     }
 }
 
@@ -211,13 +229,21 @@ impl Element for LiveRegion {
     }
 
     fn a11y_role(&self) -> Option<Role> {
-        Some(Role::Status)
+        Some(match self.kind {
+            Unseen::Live => Role::Status,
+            Unseen::Heading(_) => Role::Heading,
+        })
     }
 
     fn write_a11y_info(&self, node: &mut accesskit::Node) {
         node.set_label(self.text.to_string());
-        node.set_value(self.text.to_string());
-        node.set_live(accesskit::Live::Polite);
+        match self.kind {
+            Unseen::Live => {
+                node.set_value(self.text.to_string());
+                node.set_live(accesskit::Live::Polite);
+            }
+            Unseen::Heading(level) => node.set_level(level),
+        }
     }
 }
 

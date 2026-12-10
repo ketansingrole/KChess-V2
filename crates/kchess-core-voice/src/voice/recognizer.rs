@@ -33,8 +33,8 @@ const STARTUP_DEADLINE: Duration = Duration::from_secs(60);
 /// A 100 ms chunk is recognized in milliseconds; anything this slow has hung.
 const REQUEST_DEADLINE: Duration = Duration::from_secs(10);
 
-const UNAVAILABLE: &str = "Voice input isn’t available in this build.";
-const NOT_INSTALLED: &str = "The offline voice model isn’t installed. Download it and try again.";
+const UNAVAILABLE: &str = "Voice input isn't available in this build.";
+const NOT_INSTALLED: &str = "The offline voice model isn't installed. Download it and try again.";
 const STOPPED: &str = "Speech recognition stopped. Try again.";
 
 struct Helper {
@@ -152,7 +152,7 @@ impl VoiceRecognizer {
                     &format!("Voice helper refused to start: {message}"),
                 );
                 Err(CoreError::new(
-                    "The offline voice model couldn’t load. Try again.",
+                    "The offline voice model could not load. Try again.",
                 ))
             }
             Ok(Ok(_)) => Err(CoreError::new(STOPPED)),
@@ -178,7 +178,7 @@ impl VoiceRecognizer {
         // instead, the helper ends, and the next `start` launches a new one.
         let mut helper = slot
             .take()
-            .ok_or_else(|| CoreError::new("Voice input isn’t listening."))?;
+            .ok_or_else(|| CoreError::new("Voice input isn't listening."))?;
         match tokio::time::timeout(deadline, helper.request(tag, payload)).await {
             Ok(Ok(Answer::Error(message))) => {
                 *slot = Some(helper);

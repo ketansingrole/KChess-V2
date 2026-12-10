@@ -296,7 +296,7 @@ impl Render for DatabasePage {
                 .child(widgets::empty_state(
                     icon("database"),
                     "No game databases",
-                    Some("Drop a PGN file here".into()),
+                    "Drop a PGN file here",
                     &palette,
                 ))
                 .into_any_element()
