@@ -1,0 +1,41 @@
+# Deutsch (de). Maschinell entworfen, wartet auf die Durchsicht durch Muttersprachler.
+# German, machine-drafted: a draft awaiting native review.
+
+editor-move-pieces = Figuren bewegen
+editor-remove-pieces = Figuren entfernen
+editor-say-white-knight-f-three-remove = Sag „weißer Springer F drei“, „entferne E vier“ oder „Brett leeren“
+editor-side-to-move = Am Zug
+editor-needs-the-king-on-its-back = Braucht den König auf seiner Grundreihe und einen Turm auf dieser Seite
+editor-castling = Rochade
+editor-copy-fen = FEN kopieren
+editor-analyse-this-position = Diese Stellung analysieren
+editor-play-stockfish = Gegen Stockfish spielen
+editor-play-a-friend-here = Hier gegen einen Freund spielen
+editor-set-the-board = Brett aufstellen
+editor-search-positions = Stellungen suchen
+editor-not-a-legal-position-yet = Noch keine legale Stellung
+editor-check-the-marked-squares = Prüfe die markierten Felder
+editor-picture-was-from-blacks-side = Das Bild war aus Sicht von Schwarz
+editor-picture-was-from-whites-side = Das Bild war aus Sicht von Weiß
+editor-variant = Variante
+editor-choose-a-variant = Variante wählen
+editor-en-passant = En passant
+editor-white-o-o = Weiß O-O
+editor-white-o-o-o = Weiß O-O-O
+editor-black-o-o = Schwarz O-O
+editor-black-o-o-o = Schwarz O-O-O
+editor-starting-position = Ausgangsstellung
+editor-empty-board = Leeres Brett
+editor-not-a-legal-position = Keine legale Stellung für { $label }
+editor-that-is-not-a-valid-fen = Das ist keine gültige FEN
+editor-none = Keine
+editor-fen-copied = FEN kopiert
+editor-clear-board = Brett leeren
+editor-on = { $color } { $role } auf { $to_uppercase }
+editor-cleared = { $to_uppercase } geleert
+editor-board-cleared = Brett geleert
+editor-to-move = { $color } am Zug
+editor-board-flipped = Brett gedreht
+editor-cant-analyse-yet = Noch keine Analyse möglich: { $problem }
+editor-didnt-catch-that-try-white-knight = Nicht verstanden. Versuche „weißer Springer F drei“.
+editor-heard-try-white-knight-f-three = „{ $text }“ gehört. Versuche „weißer Springer F drei“, „entferne E vier“ oder „Brett leeren“.

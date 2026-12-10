@@ -1,0 +1,42 @@
+# Deutsch (de). Maschinell entworfen, wartet auf die Durchsicht durch Muttersprachler.
+# German, machine-drafted: a draft awaiting native review.
+
+explorer-white-draw-black = Weiß { $counts } · Remis { $counts2 } · Schwarz { $counts3 }
+explorer-any-rating = Jede Wertung
+explorer-none-selected-all-ratings = (keine gewählt: alle Wertungen)
+explorer-since = Seit
+explorer-player = Spieler
+explorer-as-white = als Weiß
+explorer-as-black = als Schwarz
+explorer-player-name = Spielername
+explorer-either-side = beide Seiten
+explorer-play = { $san } spielen
+explorer-for-the-current-player = { $category } für den aktuellen Spieler
+explorer-top-games = Top-Partien
+explorer-open-game = Partie öffnen
+explorer-guess-the-moves = Züge erraten
+explorer-from-a-game-database-on-this = Aus einer Partiedatenbank auf diesem Computer. Die Statistik beschreibt Partien, nicht die Zugqualität.
+explorer-sends-this-position-to-lichess-results = Sendet diese Stellung an Lichess; einmal gesehene Ergebnisse bleiben offline verfügbar. Die Statistik beschreibt Partien, nicht die Zugqualität.
+explorer-explorer-filters = Explorer-Filter
+explorer-games = · { $f64 } Partien
+explorer-plies-to-a-pawn-move-or = Halbzüge bis zu einem Bauernzug oder Schlagen; nicht die Entfernung bis zum Matt. Verfluchte Siege und gesegnete Niederlagen berücksichtigen die 50-Züge-Regel.
+explorer-dtz = DTZ { $dtz }
+explorer-saved-lookup = Gespeicherte Abfrage
+explorer-no-moves-found-for-this-position = Keine Züge für diese Stellung gefunden
+explorer-look-up-this-position = Diese Stellung nachschlagen
+explorer-follow-moves = Zügen folgen
+explorer-no-lichess-account-connected = Kein Lichess-Konto verbunden
+explorer-indexing-the-players-games-this-can = Partien des Spielers werden indiziert – das kann beim ersten Mal eine Weile dauern…
+explorer-loading-position-lookup = Stellungsabfrage wird geladen…
+explorer-enter-a-lichess-username-to-see = Gib einen Lichess-Benutzernamen ein, um die hier gespielten Züge zu sehen
+explorer-masters = Meister
+explorer-tablebase = Endspieldatenbank
+explorer-lichess-username = Lichess-Benutzername
+explorer-yyyy-mm = JJJJ-MM
+explorer-lookup-failed = Abfrage fehlgeschlagen.
+explorer-that-game-is-not-listed = Diese Partie ist nicht aufgeführt.
+explorer-could-not-open-the-game = Die Partie konnte nicht geöffnet werden
+explorer-tablebase-for-the-side-to-move = Endspieldatenbank · { $category } für die Seite am Zug
+explorer-master-games-over-the-board = Meisterpartien (am Brett)
+explorer-games-of-as = Partien von { $player } als { $color }
+explorer-lichess-games = Lichess-Partien

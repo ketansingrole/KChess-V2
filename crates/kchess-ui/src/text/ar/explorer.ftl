@@ -1,0 +1,42 @@
+# العربية (ar). مسودة مترجمة آلياً بانتظار مراجعة متحدث أصلي.
+# Arabic, machine-drafted: a draft awaiting native review.
+
+explorer-white-draw-black = الأبيض { $counts } · تعادل { $counts2 } · الأسود { $counts3 }
+explorer-any-rating = أي تصنيف
+explorer-none-selected-all-ratings = (لم يُحدَّد شيء: كل التصنيفات)
+explorer-since = منذ
+explorer-player = اللاعب
+explorer-as-white = بالأبيض
+explorer-as-black = بالأسود
+explorer-player-name = اسم اللاعب
+explorer-either-side = أي جانب
+explorer-play = لعب { $san }
+explorer-for-the-current-player = { $category } للاعب الحالي
+explorer-top-games = أفضل المباريات
+explorer-open-game = فتح المباراة
+explorer-guess-the-moves = خمّن النقلات
+explorer-from-a-game-database-on-this = من قاعدة بيانات مباريات على هذا الحاسوب. تصف الإحصاءات المباريات، لا جودة النقلات.
+explorer-sends-this-position-to-lichess-results = يرسل هذا الوضع إلى Lichess؛ وتبقى النتائج التي ظهرت مرة متاحة دون اتصال. تصف الإحصاءات المباريات، لا جودة النقلات.
+explorer-explorer-filters = مرشحات المستكشف
+explorer-games = · { $f64 } مباراة
+explorer-plies-to-a-pawn-move-or = أنصاف نقلات حتى نقلة بيدق أو أسر؛ لا المسافة إلى الكش مات. تراعي الانتصارات الملعونة والهزائم المباركة قاعدة الخمسين نقلة.
+explorer-dtz = DTZ { $dtz }
+explorer-saved-lookup = بحث محفوظ
+explorer-no-moves-found-for-this-position = لم يُعثر على نقلات لهذا الوضع
+explorer-look-up-this-position = البحث عن هذا الوضع
+explorer-follow-moves = تتبّع النقلات
+explorer-no-lichess-account-connected = لا يوجد حساب Lichess متصل
+explorer-indexing-the-players-games-this-can = تجري فهرسة مباريات اللاعب — قد يستغرق ذلك وقتاً في المرة الأولى…
+explorer-loading-position-lookup = يجري تحميل البحث عن الوضع…
+explorer-enter-a-lichess-username-to-see = أدخل اسم مستخدم في Lichess لترى النقلات التي لعبها هنا
+explorer-masters = الأساتذة
+explorer-tablebase = قاعدة النهايات
+explorer-lichess-username = اسم مستخدم Lichess
+explorer-yyyy-mm = YYYY-MM
+explorer-lookup-failed = فشل البحث.
+explorer-that-game-is-not-listed = هذه المباراة غير مدرجة.
+explorer-could-not-open-the-game = تعذّر فتح المباراة
+explorer-tablebase-for-the-side-to-move = قاعدة النهايات · { $category } للطرف صاحب الدور
+explorer-master-games-over-the-board = مباريات الأساتذة (على الرقعة)
+explorer-games-of-as = مباريات { $player } بـ{ $color }
+explorer-lichess-games = مباريات Lichess

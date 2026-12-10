@@ -26,6 +26,7 @@ pub mod background;
 pub mod board_size;
 pub mod core;
 pub mod crashes;
+pub mod interface_language;
 #[cfg(any(test, feature = "test-support"))]
 mod jitter;
 pub mod lichess_engines;

@@ -337,7 +337,12 @@ fn describe(state: &BoardState) -> String {
         let piece = (!state.blindfold)
             .then(|| board_of(&state.fen).piece_at(to))
             .flatten()
-            .map(|piece| format!("{} ", kchess_domain::material::name(piece.role)))
+            .map(|piece| {
+                format!(
+                    "{} ",
+                    text::piece_named(kchess_domain::material::name(piece.role)).as_str()
+                )
+            })
             .unwrap_or_default();
         let check = match (state.check, &state.badge) {
             (Some(king), Some(badge)) if badge.square == king && badge.glyph == "#" => {

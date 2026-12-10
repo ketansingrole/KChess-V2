@@ -368,7 +368,8 @@ impl HistoryPage {
         // Why it ended, and the opening it reached, as a Lichess game's line has; in a
         // narrow list, which leaves the game's column out, its variant first.
         let details = [
-            (narrow && variant != Variant::Standard).then(|| variant.label().to_string()),
+            (narrow && variant != Variant::Standard)
+                .then(|| text::variant_named(variant).as_str().to_string()),
             Some(details(game)),
             self.opening(game).filter(|_| opening_names_shown(cx)),
         ]
@@ -379,7 +380,7 @@ impl HistoryPage {
         .join(" · ");
         let mut kind = time_label(game.time_control.as_str());
         if variant != Variant::Standard {
-            kind.push_str(&format!(" · {}", variant.label()));
+            kind.push_str(&format!(" · {}", text::variant_named(variant).as_str()));
         }
         // What the search found in the row, lit: the opponent, or the opening.
         let lit = |text: String| {

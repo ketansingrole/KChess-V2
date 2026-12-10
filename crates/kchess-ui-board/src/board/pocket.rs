@@ -62,7 +62,11 @@ pub fn pocket(board: &Entity<ChessBoard>, color: Color, cx: &App) -> Option<AnyE
         let image = SharedString::from(looks::piece_path(&set, Piece { color, role }));
         let can_drop = drops.contains(&role);
         let selected = picked == Some(role);
-        let label = text::board::in_hand(side, kchess_domain::material::name(role), count);
+        let label = text::board::in_hand(
+            side,
+            text::piece_named(kchess_domain::material::name(role)).as_str(),
+            count,
+        );
         let entity = board.downgrade();
         let ghost = image.clone();
         div()

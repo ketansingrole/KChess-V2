@@ -45,7 +45,7 @@ pub fn chess960_number(fen: &str) -> Option<i64> {
 
 /// "Crazyhouse start": what an empty FEN field starts from.
 pub fn start_label(variant: Variant) -> String {
-    text::board::start(variant.label())
+    text::board::start(text::variant_named(variant).as_str())
 }
 
 /// `variants`' list, on the one at `row`.
@@ -58,7 +58,7 @@ pub fn variant_select<T: 'static>(
     cx.new(|cx| {
         SelectState::new(
             variants
-                .map(|variant| SharedString::from(variant.label()))
+                .map(|variant| SharedString::from(text::variant_named(variant).as_str()))
                 .collect(),
             Some(IndexPath::new(row)),
             window,

@@ -92,7 +92,7 @@ impl Formats {
             .ok()?,
             numbers: DecimalFormatter::try_new((&locale).into(), Default::default()).ok()?,
             plurals: PluralRules::try_new_cardinal((&locale).into()).ok()?,
-            text_plurals: PluralRules::try_new_cardinal((&TEXT_LANGUAGE).into()).ok()?,
+            text_plurals: PluralRules::try_new_cardinal((&text_language()).into()).ok()?,
             locale,
         })
     }
@@ -174,13 +174,26 @@ pub fn refresh() {
     }
 }
 
+pub fn text_language() -> Locale {
+    match crate::text::language() {
+        crate::text::Language::German => locale!("de"),
+        crate::text::Language::Arabic => locale!("ar-u-nu-latn"),
+        crate::text::Language::English
+        | crate::text::Language::Pseudo
+        | crate::text::Language::PseudoRightToLeft => TEXT_LANGUAGE,
+    }
+}
+
 pub fn in_text_language(region: Locale) -> Locale {
-    if region.id.language == TEXT_LANGUAGE.id.language || region.id.region.is_none() {
+    let language = text_language();
+    if region.id.language == language.id.language || region.id.region.is_none() {
         return region;
     }
-    let mut written = TEXT_LANGUAGE;
+    let mut written = language;
     written.id.region = region.id.region;
-    written.extensions.unicode = region.extensions.unicode;
+    if !region.extensions.unicode.is_empty() {
+        written.extensions.unicode = region.extensions.unicode;
+    }
     written
 }
 

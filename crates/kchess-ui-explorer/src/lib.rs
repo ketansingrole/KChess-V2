@@ -802,7 +802,7 @@ impl PositionExplorer {
             }
             PositionLookupKind::Masters => text::explorer::MASTER_GAMES_OVER_THE_BOARD.into(),
             PositionLookupKind::Player => {
-                text::explorer::games_of_as(&prefs.player, kchess_domain::color::name(prefs.color))
+                text::explorer::games_of_as(&prefs.player, text::side_named(prefs.color).as_str())
             }
             PositionLookupKind::Opening => text::explorer::LICHESS_GAMES.into(),
             PositionLookupKind::Database => {

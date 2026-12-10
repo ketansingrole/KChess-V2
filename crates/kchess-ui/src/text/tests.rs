@@ -198,3 +198,95 @@ fn a_message_missing_from_the_catalog_shows_its_id() {
     use_language_on_this_thread(Some(Language::English));
     assert_eq!(format("no-such-message", None), "no-such-message");
 }
+
+fn messages_in(source: &'static str) -> Vec<(&'static str, BTreeSet<&'static str>)> {
+    let Ok(parsed) = fluent_syntax::parser::parse(source) else {
+        return Vec::new();
+    };
+    parsed
+        .body
+        .into_iter()
+        .filter_map(|entry| match entry {
+            ast::Entry::Message(message) => {
+                let mut found = BTreeSet::new();
+                if let Some(value) = &message.value {
+                    variables_of(value, &mut found);
+                }
+                Some((message.id.name, found))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn every_message_has_a_german_and_an_arabic_draft_with_the_same_variables() {
+    let mut wrong = Vec::new();
+    for language in [Language::German, Language::Arabic] {
+        for area in AREAS {
+            let english = messages_in(area.catalog);
+            let source = area.translation(language).unwrap_or_default();
+            let junk = fluent_syntax::parser::parse(source).map_or(1, |parsed| {
+                parsed
+                    .body
+                    .iter()
+                    .filter(|entry| matches!(entry, ast::Entry::Junk { .. }))
+                    .count()
+            });
+            if junk > 0 {
+                wrong.push(format!("{}: {junk} unreadable entries", language.tag()));
+            }
+            let translated: std::collections::HashMap<_, _> =
+                messages_in(source).into_iter().collect();
+            for (id, variables) in english {
+                match translated.get(id) {
+                    None => wrong.push(format!("{}: {id} is missing", language.tag())),
+                    Some(found) if *found != variables => wrong.push(format!(
+                        "{}: {id} has {found:?}, English has {variables:?}",
+                        language.tag()
+                    )),
+                    Some(_) => {}
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} problems:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+#[test]
+fn every_draft_says_it_awaits_native_review() {
+    for language in [Language::German, Language::Arabic] {
+        for area in AREAS {
+            let source = area.translation(language).unwrap_or_default();
+            assert!(
+                source.contains("awaiting native review"),
+                "a {} file does not say it is a draft",
+                language.tag()
+            );
+        }
+    }
+}
+
+#[test]
+fn a_message_missing_from_a_translation_falls_back_to_english() {
+    use_language_on_this_thread(Some(Language::German));
+    assert_eq!(format("kchess-test-missing", None), "kchess-test-missing");
+    assert_eq!(PAGE_HOME.text().as_ref(), "Start");
+    use_language_on_this_thread(Some(Language::Arabic));
+    assert_eq!(PAGE_HOME.text().as_ref(), "الرئيسية");
+    assert!(Language::Arabic.is_right_to_left());
+    use_language_on_this_thread(None);
+}
+
+#[test]
+fn a_language_is_read_from_a_locale_tag() {
+    assert_eq!(Language::of_tag("de-AT"), Some(Language::German));
+    assert_eq!(Language::of_tag("ar_EG.UTF-8"), Some(Language::Arabic));
+    assert_eq!(Language::of_tag("en-US"), Some(Language::English));
+    assert_eq!(Language::of_tag("fr-FR"), None);
+}

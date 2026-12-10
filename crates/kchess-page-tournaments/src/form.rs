@@ -35,7 +35,7 @@ pub(super) fn select<T: 'static>(
 pub(super) fn variants() -> Vec<Choice> {
     kchess_domain::variant::Variant::ALL
         .iter()
-        .map(|variant| Choice::new(variant.as_str(), variant.label()))
+        .map(|variant| Choice::new(variant.as_str(), text::variant_named(*variant).as_str()))
         .collect()
 }
 

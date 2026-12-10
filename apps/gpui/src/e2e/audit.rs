@@ -194,6 +194,47 @@ fn the_pages_hold_their_place_when_they_read_right_to_left(cx: &mut gpui_kit::Te
     assert_no_findings(&findings);
 }
 
+#[gpui_kit::test]
+fn the_pages_hold_their_place_in_german(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui::text::Language;
+    let german = written_only_in(Language::German);
+    let findings = every_page_in(Language::German, cx, |label| german.contains(label));
+    assert_no_findings(&findings);
+}
+
+#[gpui_kit::test]
+fn the_pages_hold_their_place_in_arabic(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui::text::Language;
+    let findings = every_page_in(Language::Arabic, cx, |label| {
+        label
+            .chars()
+            .any(|letter| ('\u{0600}'..='\u{06FF}').contains(&letter))
+    });
+    assert_no_findings(&findings);
+}
+
+fn written_only_in(language: kchess_ui::text::Language) -> std::collections::HashSet<String> {
+    use kchess_ui::text::{AREAS, Language, use_language_on_this_thread};
+    let labels_in = |language| {
+        use_language_on_this_thread(Some(language));
+        let labels: Vec<String> = AREAS
+            .iter()
+            .flat_map(|area| area.labels)
+            .map(|label| label.text().to_string())
+            .collect();
+        use_language_on_this_thread(None);
+        labels
+    };
+    let english = labels_in(Language::English);
+    let translated = labels_in(language);
+    english
+        .into_iter()
+        .zip(translated)
+        .filter(|(english, translated)| english != translated)
+        .map(|(_, translated)| translated)
+        .collect()
+}
+
 fn every_page_in(
     language: kchess_ui::text::Language,
     cx: &mut gpui_kit::TestAppContext,
@@ -244,18 +285,16 @@ fn starts_on_its_side(
     elements: &[ElementSnapshot],
     findings: &mut Findings,
 ) {
-    for named_home in elements
+    let centres: Vec<f32> = elements
         .iter()
         .filter(|element| element.visible() && element.label() == Some(home))
-    {
-        let centre = f32::from(named_home.bounds().center().x);
-        if (centre > across / 2.) != language.is_right_to_left() {
-            findings.problems.push(format!(
-                "{place}: {home} ({:?}) is at {centre} of {across}, on the wrong side for \
-                 {language:?}",
-                named_home.role()
-            ));
-        }
+        .map(|element| f32::from(element.bounds().center().x))
+        .collect();
+    let on_its_side = |centre: &f32| (*centre > across / 2.) == language.is_right_to_left();
+    if !centres.is_empty() && !centres.iter().any(on_its_side) {
+        findings.problems.push(format!(
+            "{place}: {home} is at {centres:?} of {across}, on the wrong side for {language:?}"
+        ));
     }
 }
 

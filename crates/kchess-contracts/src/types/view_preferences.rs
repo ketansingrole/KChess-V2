@@ -115,6 +115,7 @@ view_preferences! {
     palette_recent PaletteRecent: Vec<String> = "kchess:palette-recent";
     /// The interface size chosen, a percent; Auto when unset (an earlier release kept `"auto"`).
     interface_zoom InterfaceZoom: u16 = "kchess:interface-zoom";
+    interface_language InterfaceLanguage: String = "kchess:interface-language";
     /// The release whose notes were last shown.
     whats_new_seen WhatsNewSeen: String = "kchess:whats-new-seen";
     window_state WindowState: WindowState = "kchess:window-state";

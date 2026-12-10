@@ -69,7 +69,9 @@ pub(super) fn square_name(
                 } else {
                     text::board::BLACK.as_str()
                 });
-                name.push_str(kchess_domain::material::name(piece.role));
+                name.push_str(
+                    text::piece_named(kchess_domain::material::name(piece.role)).as_str(),
+                );
             }
             None => name.push_str("empty"),
         }

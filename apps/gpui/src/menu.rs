@@ -418,6 +418,10 @@ pub(crate) fn follow(state: MenuState, cx: &mut App) {
     }
 }
 
+pub(crate) fn relabel(cx: &mut App) {
+    set_menus(&menu_state(cx), cx);
+}
+
 fn set_menus(state: &MenuState, cx: &mut App) {
     cx.set_global(MenusShown(*state));
     cx.set_menus(menus(state));

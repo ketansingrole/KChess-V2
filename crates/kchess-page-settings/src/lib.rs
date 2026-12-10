@@ -187,6 +187,7 @@ fn other_rows(section: Section) -> &'static [text::Message] {
         Section::Appearance => &[
             text::settings::THEME,
             text::settings::INTERFACE_SIZE,
+            text::settings::LANGUAGE,
             text::settings::BOARD_COORDINATES,
             text::settings::PIECE_ANIMATION,
             text::settings::PIECE_NOTATION,

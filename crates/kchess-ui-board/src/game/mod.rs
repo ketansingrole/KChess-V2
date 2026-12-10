@@ -148,7 +148,7 @@ fn chess960_castling(fen: &str) -> bool {
 /// A variant's name ("King of the Hill") from its Lichess key ("kingOfTheHill"); the key itself
 /// for one KChess does not know.
 pub fn variant_label(key: &str) -> &str {
-    Variant::from_key(key).map_or(key, |variant| variant.label())
+    Variant::from_key(key).map_or(key, |variant| text::variant_named(variant).as_str())
 }
 
 /// What a game page names its start by: the variant ("Crazyhouse"), or "From position" for
@@ -157,7 +157,7 @@ pub fn setup_label(setup: &Setup) -> Option<&'static str> {
     if setup.variant == Variant::Standard {
         (setup.fen != STANDARD_FEN).then_some(text::board::FROM_POSITION.as_str())
     } else {
-        Some(setup.variant.label())
+        Some(text::variant_named(setup.variant).as_str())
     }
 }
 

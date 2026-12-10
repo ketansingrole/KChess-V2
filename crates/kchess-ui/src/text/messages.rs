@@ -108,6 +108,33 @@ labels! {
     SPEED_CLASSICAL = "speed-classical";
     SPEED_CORRESPONDENCE = "speed-correspondence";
     SPEED_PUZZLES = "speed-puzzles";
+    SPEED_ULTRABULLET = "speed-ultrabullet";
+    VARIANT_STANDARD = "variant-standard";
+    VARIANT_CHESS960 = "variant-chess960";
+    VARIANT_KING_OF_THE_HILL = "variant-king-of-the-hill";
+    VARIANT_THREE_CHECK = "variant-three-check";
+    VARIANT_ANTICHESS = "variant-antichess";
+    VARIANT_ATOMIC = "variant-atomic";
+    VARIANT_HORDE = "variant-horde";
+    VARIANT_RACING_KINGS = "variant-racing-kings";
+    VARIANT_CRAZYHOUSE = "variant-crazyhouse";
+    VARIANT_STANDARD_HINT = "variant-standard-hint";
+    VARIANT_CHESS960_HINT = "variant-chess960-hint";
+    VARIANT_KING_OF_THE_HILL_HINT = "variant-king-of-the-hill-hint";
+    VARIANT_THREE_CHECK_HINT = "variant-three-check-hint";
+    VARIANT_ANTICHESS_HINT = "variant-antichess-hint";
+    VARIANT_ATOMIC_HINT = "variant-atomic-hint";
+    VARIANT_HORDE_HINT = "variant-horde-hint";
+    VARIANT_RACING_KINGS_HINT = "variant-racing-kings-hint";
+    VARIANT_CRAZYHOUSE_HINT = "variant-crazyhouse-hint";
+    PIECE_PAWN = "piece-pawn";
+    PIECE_KNIGHT = "piece-knight";
+    PIECE_BISHOP = "piece-bishop";
+    PIECE_ROOK = "piece-rook";
+    PIECE_QUEEN = "piece-queen";
+    PIECE_KING = "piece-king";
+    SIDE_WHITE_LOWER = "side-white-lower";
+    SIDE_BLACK_LOWER = "side-black-lower";
 }
 
 messages! {

@@ -166,3 +166,4 @@ the old one's status `Superseded by NNNN`.
 | [0200](0200-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |
 | [0201](0201-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0202](0202-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
+| [0203](0203-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

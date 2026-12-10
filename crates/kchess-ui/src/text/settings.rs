@@ -43,6 +43,7 @@ labels! {
     RELOAD_THEMES = "settings-reload-themes";
     THEME = "settings-theme";
     INTERFACE_SIZE = "settings-interface-size";
+    LANGUAGE = "settings-language";
     PIECE_SET = "settings-piece-set";
     BOARD_THEME = "settings-board-theme";
     YOUR_SYSTEM_ASKS_FOR_MORE_CONTRAST = "settings-your-system-asks-for-more-contrast";

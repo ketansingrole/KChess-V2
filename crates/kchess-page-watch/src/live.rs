@@ -101,7 +101,8 @@ pub(crate) fn info_line(
             })
     } else {
         // A game's variant comes as Lichess's key ("kingOfTheHill"): shown by its name.
-        (frame.variant != Variant::Standard).then(|| frame.variant.label().to_string())
+        (frame.variant != Variant::Standard)
+            .then(|| text::variant_key_named(frame.variant.as_str()).to_string())
     };
     let mut parts = Vec::new();
     if let Some(clock) = frame.clock {
@@ -125,7 +126,7 @@ pub(crate) fn info_line(
         .as_ref()
         .filter(|speed| !speed.as_str().is_empty())
     {
-        parts.push(speed.label().to_string());
+        parts.push(text::speed_text(speed.label()).to_string());
     }
     parts.extend(variant);
     parts.join(" · ")

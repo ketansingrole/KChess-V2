@@ -182,7 +182,8 @@ impl OnlinePage {
         let ply = online.ply();
         let sans = view::sans(setup, &moves);
         let reviewing = playing && !can_play(online);
-        let variant_name = (!setup.variant.is_standard()).then(|| setup.variant.label());
+        let variant_name =
+            (!setup.variant.is_standard()).then(|| text::variant_named(setup.variant).as_str());
         let rated = model.online_game_rated;
         let status = model.online_status.clone();
         // While the game is on, one plain line says whose move it is or that an earlier one is

@@ -58,6 +58,7 @@ settings-copy-template-json-there-edit-its = Copy _template.json there, edit its
 settings-reload-themes = Reload themes
 settings-theme = Theme
 settings-interface-size = Interface size
+settings-language = Language
 settings-piece-set = Piece set
 settings-board-theme = Board theme
 settings-your-system-asks-for-more-contrast = Your system asks for more contrast, so KChess uses High contrast

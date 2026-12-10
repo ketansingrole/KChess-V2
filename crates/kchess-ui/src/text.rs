@@ -33,11 +33,15 @@ macro_rules! areas {
                 labels: LABELS,
                 messages: MESSAGES,
                 catalog: include_str!("text/en-GB.ftl"),
+                german: include_str!("text/de.ftl"),
+                arabic: include_str!("text/ar.ftl"),
             },
             $(Area {
                 labels: $area::LABELS,
                 messages: $area::MESSAGES,
                 catalog: include_str!(concat!("text/en-GB/", stringify!($area), ".ftl")),
+                german: include_str!(concat!("text/de/", stringify!($area), ".ftl")),
+                arabic: include_str!(concat!("text/ar/", stringify!($area), ".ftl")),
             }),*
         ];
     };
@@ -80,12 +84,92 @@ areas! {
 
 fn known_speed(name: &str) -> Option<Message> {
     match name.to_ascii_lowercase().as_str() {
+        "ultrabullet" => Some(SPEED_ULTRABULLET),
         "bullet" => Some(SPEED_BULLET),
         "blitz" => Some(SPEED_BLITZ),
         "rapid" => Some(SPEED_RAPID),
         "classical" => Some(SPEED_CLASSICAL),
         "correspondence" => Some(SPEED_CORRESPONDENCE),
-        _ => None,
+        _ => kchess_domain::variant::Variant::ALL
+            .iter()
+            .find(|variant| variant.label().eq_ignore_ascii_case(name))
+            .map(|variant| variant_named(*variant)),
+    }
+}
+
+pub fn speed_of(speed: kchess_domain::perf::Speed) -> Message {
+    use kchess_domain::perf::Speed;
+    match speed {
+        Speed::UltraBullet => SPEED_ULTRABULLET,
+        Speed::Bullet => SPEED_BULLET,
+        Speed::Blitz => SPEED_BLITZ,
+        Speed::Rapid => SPEED_RAPID,
+        Speed::Classical => SPEED_CLASSICAL,
+        Speed::Correspondence => SPEED_CORRESPONDENCE,
+    }
+}
+
+pub fn perf_named(perf: kchess_domain::perf::Perf) -> Message {
+    use kchess_domain::perf::Perf;
+    match perf {
+        Perf::Speed(speed) => speed_of(speed),
+        Perf::Variant(variant) => variant_named(variant),
+    }
+}
+
+pub fn variant_named(variant: kchess_domain::variant::Variant) -> Message {
+    use kchess_domain::variant::Variant;
+    match variant {
+        Variant::Standard => VARIANT_STANDARD,
+        Variant::Chess960 => VARIANT_CHESS960,
+        Variant::KingOfTheHill => VARIANT_KING_OF_THE_HILL,
+        Variant::ThreeCheck => VARIANT_THREE_CHECK,
+        Variant::Antichess => VARIANT_ANTICHESS,
+        Variant::Atomic => VARIANT_ATOMIC,
+        Variant::Horde => VARIANT_HORDE,
+        Variant::RacingKings => VARIANT_RACING_KINGS,
+        Variant::Crazyhouse => VARIANT_CRAZYHOUSE,
+    }
+}
+
+pub fn variant_hint(variant: kchess_domain::variant::Variant) -> Message {
+    use kchess_domain::variant::Variant;
+    match variant {
+        Variant::Standard => VARIANT_STANDARD_HINT,
+        Variant::Chess960 => VARIANT_CHESS960_HINT,
+        Variant::KingOfTheHill => VARIANT_KING_OF_THE_HILL_HINT,
+        Variant::ThreeCheck => VARIANT_THREE_CHECK_HINT,
+        Variant::Antichess => VARIANT_ANTICHESS_HINT,
+        Variant::Atomic => VARIANT_ATOMIC_HINT,
+        Variant::Horde => VARIANT_HORDE_HINT,
+        Variant::RacingKings => VARIANT_RACING_KINGS_HINT,
+        Variant::Crazyhouse => VARIANT_CRAZYHOUSE_HINT,
+    }
+}
+
+pub fn variant_key_named(key: &str) -> SharedString {
+    kchess_domain::variant::Variant::from_key(key).map_or_else(
+        || SharedString::from(key.to_string()),
+        |variant| variant_named(variant).text(),
+    )
+}
+
+pub fn side_named(color: kchess_domain::color::Color) -> Message {
+    match color {
+        kchess_domain::color::Color::White => SIDE_WHITE_LOWER,
+        kchess_domain::color::Color::Black => SIDE_BLACK_LOWER,
+    }
+}
+
+pub fn piece_named(name: &'static str) -> Message {
+    match name {
+        "pawn" => PIECE_PAWN,
+        "knight" => PIECE_KNIGHT,
+        "bishop" => PIECE_BISHOP,
+        "rook" => PIECE_ROOK,
+        "queen" => PIECE_QUEEN,
+        "king" => PIECE_KING,
+        _ => Message::verbatim(name),
     }
 }
 
@@ -101,6 +185,18 @@ pub struct Area {
     pub labels: &'static [Message],
     pub messages: &'static [(&'static str, &'static [&'static str])],
     pub catalog: &'static str,
+    pub german: &'static str,
+    pub arabic: &'static str,
+}
+
+impl Area {
+    pub fn translation(&self, language: Language) -> Option<&'static str> {
+        match language {
+            Language::German => Some(self.german),
+            Language::Arabic => Some(self.arabic),
+            Language::English | Language::Pseudo | Language::PseudoRightToLeft => None,
+        }
+    }
 }
 pub const CATALOG_LANGUAGE: &str = "en-GB";
 pub const PSEUDO_LOCALE_VARIABLE: &str = "KCHESS_PSEUDO_LOCALE";
@@ -112,6 +208,8 @@ pub enum Language {
     English,
     Pseudo,
     PseudoRightToLeft,
+    German,
+    Arabic,
 }
 
 impl Language {
@@ -120,6 +218,8 @@ impl Language {
             Language::English => 0,
             Language::Pseudo => 1,
             Language::PseudoRightToLeft => 2,
+            Language::German => 3,
+            Language::Arabic => 4,
         }
     }
 
@@ -127,12 +227,42 @@ impl Language {
         match code {
             1 => Language::Pseudo,
             2 => Language::PseudoRightToLeft,
+            3 => Language::German,
+            4 => Language::Arabic,
             _ => Language::English,
         }
     }
 
     pub const fn is_right_to_left(self) -> bool {
-        matches!(self, Language::PseudoRightToLeft)
+        matches!(self, Language::PseudoRightToLeft | Language::Arabic)
+    }
+
+    pub const CHOOSABLE: [Language; 3] = [Language::English, Language::German, Language::Arabic];
+
+    pub const fn tag(self) -> &'static str {
+        match self {
+            Language::English | Language::Pseudo | Language::PseudoRightToLeft => CATALOG_LANGUAGE,
+            Language::German => "de",
+            Language::Arabic => "ar",
+        }
+    }
+
+    pub const fn own_name(self) -> Message {
+        Message::verbatim(match self {
+            Language::English | Language::Pseudo | Language::PseudoRightToLeft => "English (UK)",
+            Language::German => "Deutsch",
+            Language::Arabic => "العربية",
+        })
+    }
+
+    pub fn of_tag(tag: &str) -> Option<Language> {
+        let language = tag.split(['-', '_', '.']).next()?.to_ascii_lowercase();
+        match language.as_str() {
+            "en" => Some(Language::English),
+            "de" => Some(Language::German),
+            "ar" => Some(Language::Arabic),
+            _ => None,
+        }
     }
 
     pub const fn is_pseudo(self) -> bool {
@@ -172,31 +302,52 @@ pub fn language() -> Language {
 }
 
 pub fn follow_environment() {
-    let chosen = kchess_host::dev_override(PSEUDO_LOCALE_VARIABLE);
-    match chosen
-        .as_ref()
-        .map(|value| value.to_string_lossy())
-        .as_deref()
-    {
-        None | Some("0" | "false") => {}
-        Some("rtl") => use_language(Language::PseudoRightToLeft),
-        Some(_) => use_language(Language::Pseudo),
+    follow(None);
+}
+
+pub fn follow(chosen: Option<Language>) -> bool {
+    let before = language();
+    use_language(
+        pseudo_from_environment()
+            .or(chosen)
+            .or_else(system_language)
+            .unwrap_or(Language::English),
+    );
+    crate::locale::refresh();
+    language() != before
+}
+
+pub fn system_language() -> Option<Language> {
+    Language::of_tag(crate::locale::system()?.id.language.as_str())
+}
+
+fn pseudo_from_environment() -> Option<Language> {
+    let chosen = kchess_host::dev_override(PSEUDO_LOCALE_VARIABLE)?;
+    match chosen.to_string_lossy().as_ref() {
+        "0" | "false" => None,
+        "rtl" => Some(Language::PseudoRightToLeft),
+        _ => Some(Language::Pseudo),
     }
 }
 
 pub fn bundle(language: Language) -> Option<FluentBundle<FluentResource>> {
-    let language_id: LanguageIdentifier = CATALOG_LANGUAGE.parse().ok()?;
+    let language_id: LanguageIdentifier = language.tag().parse().ok()?;
     let mut bundle = FluentBundle::new(vec![language_id]);
     bundle.set_use_isolating(language.is_right_to_left());
     bundle.set_formatter(Some(number));
     match language {
-        Language::English => {}
         Language::Pseudo => bundle.set_transform(Some(pseudo_text)),
         Language::PseudoRightToLeft => bundle.set_transform(Some(pseudo_right_to_left_text)),
+        Language::English | Language::German | Language::Arabic => {}
     }
     for area in AREAS {
         let resource = FluentResource::try_new(area.catalog.to_string()).ok()?;
         bundle.add_resource(resource).ok()?;
+    }
+    for translation in AREAS.iter().filter_map(|area| area.translation(language)) {
+        let resource = FluentResource::try_new(translation.to_string())
+            .unwrap_or_else(|(readable, _)| readable);
+        bundle.add_resource_overriding(resource);
     }
     Some(bundle)
 }
@@ -233,7 +384,7 @@ pub fn format(id: &str, args: Option<&FluentArgs>) -> String {
     });
     let written = written.unwrap_or_else(|| id.to_string());
     match language {
-        Language::English => written,
+        Language::English | Language::German | Language::Arabic => written,
         Language::Pseudo => format!("[{written}]"),
         Language::PseudoRightToLeft => {
             format!("{RIGHT_TO_LEFT_MARK}[{written}]{RIGHT_TO_LEFT_MARK}")

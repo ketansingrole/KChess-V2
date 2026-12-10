@@ -68,7 +68,8 @@ mod lichess;
 
 /// A game's variant by name, when it is not standard chess.
 fn variant_of(game: &PlayedGame) -> Option<String> {
-    (game.setup.variant != Variant::Standard).then(|| game.setup.variant.label().to_string())
+    (game.setup.variant != Variant::Standard)
+        .then(|| text::variant_named(game.setup.variant).as_str().to_string())
 }
 
 /// Recent games on Home.
@@ -161,7 +162,7 @@ fn continue_line(session: &ComputerSession) -> Option<Unfinished> {
     // A variant is named first, as the game page names it.
     let variant = Some(game.setup().variant)
         .filter(|variant| *variant != kchess_domain::variant::Variant::Standard)
-        .map(|variant| variant.label().to_string());
+        .map(|variant| text::variant_named(variant).as_str().to_string());
     Some(Unfinished {
         opponent: (text::stockfish_level(name), strength),
         state: variant

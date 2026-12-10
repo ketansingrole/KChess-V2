@@ -252,7 +252,7 @@ impl Render for NewGame {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let variant = self.chosen_variant(cx);
-        let hint = Some(variant.hint().to_string());
+        let hint = Some(text::variant_hint(variant).as_str().to_string());
         let setup = self.setup(cx);
         let no_clock = self
             .clock

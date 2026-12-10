@@ -295,7 +295,7 @@ impl PlayersPage {
             LeaderboardCategory::Top.as_str(),
             text::players::ALL_CATEGORIES,
         ))
-        .chain(board_perfs().map(|perf| Choice::new(perf.key(), perf.label())))
+        .chain(board_perfs().map(|perf| Choice::new(perf.key(), text::speed_text(perf.label()))))
         .collect();
         let chosen = SharedString::from(board_perf.as_str());
         let board_select = cx.new(|cx| {

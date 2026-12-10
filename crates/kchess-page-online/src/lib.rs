@@ -214,7 +214,9 @@ impl OnlinePage {
             SelectState::new(
                 Variant::ALL
                     .iter()
-                    .map(|variant| Choice::new(variant.as_str(), variant.label()))
+                    .map(|variant| {
+                        Choice::new(variant.as_str(), text::variant_named(*variant).as_str())
+                    })
                     .collect(),
                 None,
                 window,
@@ -577,7 +579,7 @@ impl OnlinePage {
         }
         card = card.child(form_field(
             text::online::VARIANT.as_str(),
-            Some(form.variant.hint().to_string()),
+            Some(text::variant_hint(form.variant).as_str().to_string()),
             Select::new(&self.variant_select)
                 .accessibility_label(text::online::VARIANT)
                 .into_any_element(),
@@ -690,7 +692,7 @@ impl OnlinePage {
             .filter(|status| !status.is_empty())
             .unwrap_or(text::online::LOOKING_FOR_AN_OPPONENT.as_str())
             .to_string();
-        let label = Some(online.form.variant.label());
+        let label = Some(text::variant_named(online.form.variant).as_str());
         h_flex().flex_1().items_center().justify_center().child(
             widgets::card(palette)
                 .w(px(420.))
@@ -1192,7 +1194,7 @@ fn form_footer(
     let form = &online.form;
     let estimated = total_seconds(form.minutes, form.increment) / 60.;
     let downloaded = crate::accounts::handle(cx).read(cx).downloaded(active);
-    let summary_line = summary(form, Some(form.variant.label()));
+    let summary_line = summary(form, Some(text::variant_named(form.variant).as_str()));
     h_flex()
         .justify_between()
         .gap(space::M)

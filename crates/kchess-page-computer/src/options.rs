@@ -563,7 +563,7 @@ impl Render for GameOptions {
             self.start == Start::Standard && matches!(self.opponent(cx), Opponent::People(_));
         let hint = self
             .variant_text(cx)
-            .map(|variant| variant.hint().to_string());
+            .map(|variant| text::variant_hint(variant).as_str().to_string());
         v_flex()
             .gap(space::L)
             .child(self.render_start(self.start, &palette, cx))

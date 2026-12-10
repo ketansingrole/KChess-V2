@@ -121,6 +121,7 @@ fn main() {
         kchess_ui::contrast::init(cx);
         kchess_ui::locale::follow_system();
         kchess_ui::text::follow_environment();
+        kchess_ui::direction::follow_language(cx);
         launch::begin(data_dir.clone(), cx);
     });
 }
@@ -144,6 +145,7 @@ fn start_models(profile: startup::Profile, cx: &mut App) {
     let library = &library;
     settings::init(settings, themes, cx);
     prefs::start(view_preferences, cx);
+    kchess_ui_app::interface_language::follow(cx, menu::relabel);
     kchess_ui_app::notifications::init(cx);
     let profile_dir = profile::data_dir().unwrap_or_default();
     interface_zoom::init(&profile_dir, cx);

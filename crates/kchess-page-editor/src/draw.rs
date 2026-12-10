@@ -43,7 +43,7 @@ impl EditorPage {
             } else {
                 text::SIDE_BLACK
             },
-            kchess_domain::material::name(role)
+            text::piece_named(kchess_domain::material::name(role)).as_str()
         );
         div()
             .id(SharedString::from(format!("spare-{color:?}-{role:?}")))

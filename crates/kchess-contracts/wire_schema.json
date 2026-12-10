@@ -18920,6 +18920,25 @@
           "properties": {
             "key": {
               "type": "string",
+              "const": "kchess:interface-language"
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "key",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
               "const": "kchess:whats-new-seen"
             },
             "value": {
@@ -20486,6 +20505,12 @@
           "format": "uint16",
           "minimum": 0,
           "maximum": 65535
+        },
+        "kchess:interface-language": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "kchess:whats-new-seen": {
           "type": [
@@ -23625,6 +23650,12 @@
             "format": "uint16",
             "minimum": 0,
             "maximum": 65535
+          },
+          "kchess:interface-language": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "kchess:whats-new-seen": {
             "type": [

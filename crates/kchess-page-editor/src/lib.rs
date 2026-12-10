@@ -184,7 +184,7 @@ impl EditorPage {
             SelectState::new(
                 Variant::ALL
                     .iter()
-                    .map(|variant| SharedString::from(variant.label()))
+                    .map(|variant| SharedString::from(text::variant_named(*variant).as_str()))
                     .collect(),
                 Some(IndexPath::new(0)),
                 window,
@@ -340,7 +340,7 @@ impl EditorPage {
         }
         kchess_domain::rules::setup_start(self.variant, &fen)
             .is_none()
-            .then(|| text::editor::not_a_legal_position(self.variant.label()))
+            .then(|| text::editor::not_a_legal_position(text::variant_named(self.variant).as_str()))
     }
 
     fn put_piece(&mut self, square: &str, piece: Option<(&str, &str)>, cx: &mut Context<Self>) {

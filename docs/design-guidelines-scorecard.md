@@ -44,7 +44,7 @@ reviews hold are cited from the published texts as their reviewers know them.
 | Writing | 7 | 9 | 9.5 |
 | Perceived performance | 8 | 9 | 9.5 |
 | Privacy and trust | 7.5 | 9 | 9.5 |
-| Localization | 2 | 8 | 9.5 |
+| Localization | 2 | 9 | 9.5 |
 
 ## What holds it up
 
@@ -240,7 +240,7 @@ profile (ADR 0082). What remains:
 - Delete all data erases the profile when KChess quits: erase it before quitting, so a crash in
   between cannot leave it.
 
-### Localization (8)
+### Localization (9)
 
 Dates, times, numbers and plural forms follow the system's region, through ICU4X's CLDR
 formatters (ADR 0084): the region is read on macOS (with its 24-hour switch), Windows (with its
@@ -271,20 +271,30 @@ panel) mirror; the board, the charts and Tournaments' timeline do not, by design
 isolation marks are on in right-to-left languages. A right-to-left pseudo-locale
 (`KCHESS_PSEUDO_LOCALE=rtl`) runs the layout audit over every page at every size and checks that
 the sidebar and the page title sit on the right; a lint (`physical_edge`) refuses a new physical
-edge or a left-to-right-only row. What remains:
+edge or a left-to-right-only row.
+
+German and Arabic ship (ADR 0203): every one of the 3,503 en-GB messages has a German and an Arabic
+entry, drafted by machine and marked in every file as awaiting review by native speakers. A test
+fails when an entry is missing, names other variables or cannot be read; a message missing at run
+time reads in English. The language follows the system's, and Settings › Appearance › Language
+overrides it (System, English (UK), Deutsch, العربية), redrawing every window and relabelling the
+menus at once; dates and numbers take the chosen language in the system's region. Variant, speed,
+piece and side names come from the catalog, not from `kchess-domain`'s English labels. The layout
+audit runs every page at every size in German and in Arabic as well as under both pseudo-locales.
+What remains:
 
 - Messages composed in the core stay English: about 1,100 literals in `kchess-core*` and
   `kchess-contracts` (errors, notices, Lichess's reasons) reach the app as text. Each needs a typed
   reason the app words for itself. Estimated 8–12 engineer-days.
 - Data stays as it is, by design: PGN tags, Lichess's own names, opening, lesson and endgame text,
-  and Quick Pick's search keywords. The colour, speed and variant names `kchess-domain` gives are
-  still English words a page shows.
-- English is the only language, and the formats are English's in the system's region (`en-DE`
-  for `de-DE`), so month and weekday names stay English until real locales arrive.
+  and Quick Pick's search keywords. Voice input and its commands stay English.
+- The German and Arabic catalogs are unreviewed machine drafts: the score assumes a native
+  reviewer signs them off. Until then they may read stiffly or wrongly in places.
+- A page that built its text when it opened shows the earlier language after a switch until it is
+  opened again.
 - The right-to-left lint reads syntax: an edge written into a `StyleRefinement`, or a
   `div().flex()` row, passes it, and only the audit sees them. How macOS's traffic lights and
   Windows' caption buttons sit beside a right-to-left layout is not verified.
-- The stage left: German and Arabic, drafted by machine and then reviewed (stage 5).
 
 ## Progress
 
@@ -294,5 +304,5 @@ edge or a left-to-right-only row. What remains:
 | #975 | Accessibility, Motion, Platform, Input, Navigation, Feedback, Errors, Onboarding, Writing |
 | This pull request | Layout, Perceived performance, Privacy, Localization (the system's formats) |
 | Visual design (`wt/visual2`) | Visual design (colour roles, tint and fade steps, two elevation levels, heading roles and outlined icons, each held by a lint) |
-| Localization (`wt/l10n2`) | Localization (a Fluent catalog every page reads, a lint over all of them and a pseudo-locale audit of every page) |
+| Localization (`wt/l10n2`) | Localization (a Fluent catalog every page reads, a lint over all of them and a pseudo-locale audit of every page; right to left; German and Arabic drafts with a Language setting) |
 | Input, onboarding, consistency (`wt/polish`) | Consistency (one component per role, one name per action, the tokens in the gallery, each held by a lint), Input (keys in tooltips and menus, sidebar rows' menus by mouse and Shift+F10, notifications' More actions, 28 px icon targets with a lint), Onboarding (help for every page, opened in place; Report a Problem in KChess) |

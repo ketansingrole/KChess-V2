@@ -302,7 +302,9 @@ impl BulkPairings {
         let variant = select(
             kchess_domain::variant::Variant::ALL
                 .iter()
-                .map(|variant| Choice::new(variant.as_str(), variant.label()))
+                .map(|variant| {
+                    Choice::new(variant.as_str(), text::variant_named(*variant).as_str())
+                })
                 .collect(),
             "standard".into(),
             cx,
@@ -604,7 +606,7 @@ impl BulkPairings {
     ) -> Div {
         let players = Self::players(cx);
         let paired = bulk.paired_at.is_some();
-        let variant = bulk.variant.label();
+        let variant = text::variant_key_named(bulk.variant.as_str());
         let summary = format!(
             "{} · {} · {} · {}",
             text::games_count(text::Count::from(bulk.games.len())),

@@ -128,7 +128,12 @@ impl PlayersPage {
             .map_or(ChesscomSpeed::Blitz, |rating| rating.speed);
         let items: Vec<Choice> = speeds
             .iter()
-            .map(|rating| Choice::new(rating.speed.as_str(), rating.speed.label()))
+            .map(|rating| {
+                Choice::new(
+                    rating.speed.as_str(),
+                    text::speed_text(rating.speed.label()),
+                )
+            })
             .collect();
         let chosen = SharedString::new_static(self.chesscom_speed.as_str());
         self.perf_select.update(cx, |select, cx| {
