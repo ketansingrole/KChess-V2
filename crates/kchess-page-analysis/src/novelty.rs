@@ -78,16 +78,26 @@ impl AnalysisPage {
         }
         let name = |header: String| {
             let header = header.trim().to_string();
-            (!header.is_empty() && header != "?").then_some(PlayerName(header))
+            (!header.is_empty() && header != "?")
+                .then(|| PlayerName::new(header))
+                .transpose()
         };
-        let call = calls::GameDbNovelty {
-            fen: Fen(self.root.fen.clone()),
-            moves: Moves(moves),
-            white: name(self.header("White")),
-            black: name(self.header("Black")),
-            database: from.as_ref().map(|from| DatabaseId(from.database.clone())),
-            game: from.as_ref().map(|from| GameDbGameId(from.game)),
-        };
+        let call = calls::build(|| {
+            Ok(calls::GameDbNovelty {
+                fen: Fen::new(self.root.fen.clone())?,
+                moves: Moves::new(moves)?,
+                white: name(self.header("White"))?,
+                black: name(self.header("Black"))?,
+                database: from
+                    .as_ref()
+                    .map(|from| DatabaseId::new(from.database.clone()))
+                    .transpose()?,
+                game: from
+                    .as_ref()
+                    .map(|from| GameDbGameId::new(from.game))
+                    .transpose()?,
+            })
+        });
         let core = cx.global::<AppCore>().clone();
         self.novelty.task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(NOVELTY_DELAY).await;

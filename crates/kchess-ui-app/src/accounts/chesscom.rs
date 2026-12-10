@@ -21,9 +21,11 @@ impl Accounts {
         self.syncs += 1;
         cx.notify();
         let core = cx.global::<AppCore>().clone();
-        let added = core.request(calls::AddChesscomAccount {
-            username: ChesscomUsername(name.trim().to_string()),
-        });
+        let added = core.request(calls::build(|| {
+            Ok(calls::AddChesscomAccount {
+                username: ChesscomUsername::new(name.trim().to_string())?,
+            })
+        }));
         cx.spawn_in(window, async move |this, cx| {
             let result = added.await;
             let players = core.request(calls::ChesscomAccounts {}).await;
@@ -62,9 +64,11 @@ impl Accounts {
         self.syncs += 1;
         cx.notify();
         let core = cx.global::<AppCore>().clone();
-        let synced = core.request(calls::SyncChesscomGames {
-            username: username.map(ChesscomUsername),
-        });
+        let synced = core.request(calls::build(|| {
+            Ok(calls::SyncChesscomGames {
+                username: username.map(ChesscomUsername::new).transpose()?,
+            })
+        }));
         cx.spawn_in(window, async move |this, cx| {
             let result = synced.await;
             let Ok(usage_read) = this.update(cx, |this, _| this.usage_reads.start()) else {
@@ -96,11 +100,11 @@ impl Accounts {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let removed = cx
-            .global::<AppCore>()
-            .request(calls::RemoveChesscomAccount {
-                username: ChesscomUsername(username.clone()),
-            });
+        let removed = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::RemoveChesscomAccount {
+                username: ChesscomUsername::new(username.clone())?,
+            })
+        }));
         cx.spawn_in(window, async move |this, cx| {
             let result = removed.await;
             this.update_in(cx, |this, window, cx| {

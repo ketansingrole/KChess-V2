@@ -3,7 +3,9 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::check::ReviewKey;
-use kchess_contracts::types::{Judgment, ReviewRequest, ReviewSide, ReviewStatus, StoredReview};
+use kchess_contracts::types::{
+    Judgment, ReviewRequest, ReviewRequestFields, ReviewSide, ReviewStatus, StoredReview,
+};
 use kchess_domain::pgn::parse_pgn;
 use kchess_domain::records::review::review_key;
 use kchess_domain::replay::replay_positions_in;
@@ -169,7 +171,7 @@ pub async fn run(
     let line = main_line(pgn)?;
     core.request(calls::ResumeOnline {}).await?;
     // A queued request answers null; the finished review arrives as an update.
-    let request = ReviewRequest {
+    let request = ReviewRequestFields {
         fen: line.fen.clone(),
         moves: line.moves.clone(),
         variant: line.variant,
@@ -177,7 +179,12 @@ pub async fn run(
         account: None,
     };
     let key = line.key().ok_or("That game has no moves to review.")?;
-    let mut stored = core.request(calls::ReviewRequest { request }).await?;
+    let asked = core.request(calls::build(|| {
+        Ok(calls::ReviewRequest {
+            request: ReviewRequest::new(request)?,
+        })
+    }));
+    let mut stored = asked.await?;
     let ours = |review: &StoredReview| review.key == key;
     let mut wait = Wait::new(events);
     let done = |stored: &Option<StoredReview>| {
@@ -190,9 +197,11 @@ pub async fn run(
             Next::Interrupted | Next::InputEnded => {
                 crate::told_if_failed(
                     "Cancelling the review",
-                    core.request(calls::ReviewCancel {
-                        key: ReviewKey(key.clone()),
-                    })
+                    core.request(calls::build(|| {
+                        Ok(calls::ReviewCancel {
+                            key: ReviewKey::new(key.clone())?,
+                        })
+                    }))
                     .await,
                 );
                 return Err("Review cancelled.".into());

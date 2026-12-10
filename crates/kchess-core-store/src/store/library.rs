@@ -1,7 +1,7 @@
 use kchess_contracts::types::{
-    BroadcastAlert, ClearedMisses, Drill, InsightsQuery, JoinedTournament, Judgment, Keyed,
+    BroadcastAlert, ClearedMisses, Drill, InsightsQueryFields, JoinedTournament, Judgment, Keyed,
     MissedTactic, MistakeGame, MistakesAdded, Named, PlayedGame, RepertoireMisses,
-    RepertoireSchedule, SessionDocument, SessionKind, StoredReview, StudyCommand,
+    RepertoireSchedule, SessionDocument, SessionKind, StoredReview, StudyCommandFields,
     StudyCommandResult, TournamentSystem,
 };
 use kchess_domain::color::Color;
@@ -39,14 +39,14 @@ pub fn session(
 
 pub fn run_study_command(
     db: &Connection,
-    mut command: StudyCommand,
+    mut command: StudyCommandFields,
     now: f64,
     incremental: bool,
     based_on: Option<&str>,
 ) -> Result<StudyCommandResult> {
     if let Some(based_on) = based_on {
         let stored = check_based_on(db, &command, based_on)?;
-        if let (Some(stored), StudyCommand::Save { name, .. }) = (stored, &mut command) {
+        if let (Some(stored), StudyCommandFields::Save { name, .. }) = (stored, &mut command) {
             *name = stored;
         }
     }
@@ -205,7 +205,7 @@ pub(crate) const TACTIC_DRILLS: usize = 30;
 pub fn practise_tactic(
     host: &dyn Host,
     db: &Connection,
-    query: &InsightsQuery,
+    query: &InsightsQueryFields,
     tactic: MissedTactic,
     now: f64,
 ) -> Result<MistakesAdded> {
@@ -670,8 +670,10 @@ mod tests {
         serde_json::to_value(value).expect("json")
     }
 
-    fn typed(command: &Value) -> StudyCommand {
-        serde_json::from_value(command.clone()).expect("study command")
+    fn typed(command: &Value) -> StudyCommandFields {
+        serde_json::from_value::<kchess_contracts::types::StudyCommand>(command.clone())
+            .expect("study command")
+            .into_inner()
     }
 
     fn study_command(

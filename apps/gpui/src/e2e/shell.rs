@@ -140,7 +140,7 @@ fn a_notifications_more_button_is_reached_by_tab_and_offers_its_actions(
     let mut app = Harness::start(cx);
     app.with_window(|_, cx| {
         kchess_ui_app::notifications::record(
-            kchess_contracts::types::NotificationInput {
+            kchess_contracts::types::NotificationInputFields {
                 title: "Could not export the game".into(),
                 body: "The disk is full.".into(),
                 link: kchess_contracts::types::NotificationLink::None,

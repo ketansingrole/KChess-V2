@@ -38,25 +38,29 @@ impl SpectateApi for Core {
 
     async fn watch_broadcast(&self, round_id: LichessId) -> Result<u64> {
         self.refuse_watch_while_playing()?;
-        Ok(self.services.spectator().mine().watch_round(&round_id.0))
+        Ok(self
+            .services
+            .spectator()
+            .mine()
+            .watch_round(round_id.as_str()))
     }
 
     async fn stop_watching(&self, session: Option<WatchSession>) -> Result<()> {
-        let session = session.map(|session| session.0);
+        let session = session.map(|session| session.get());
         self.services.spectator().stop_mine(session);
         Ok(())
     }
 
     async fn current_game(&self, username: Username) -> Result<PlayerGame> {
-        watch::current_game(self.services.lichess(), &username.0).await
+        watch::current_game(self.services.lichess(), username.as_str()).await
     }
 
     async fn game_chat(&self, id: GameId) -> Result<Vec<ChatLine>> {
-        watch::game_chat(self.services.lichess(), &id.0).await
+        watch::game_chat(self.services.lichess(), id.as_str()).await
     }
 
     async fn tv_channel_games(&self, channel: TvChannelKey) -> Result<Vec<LiveGame>> {
-        watch::tv_channel_games(self.services.lichess(), &channel.0).await
+        watch::tv_channel_games(self.services.lichess(), channel.as_str()).await
     }
 
     async fn live_streamers(&self) -> Result<Vec<LiveStreamer>> {
@@ -68,7 +72,7 @@ impl SpectateApi for Core {
     }
 
     async fn lichess_picture(&self, url: LichessPictureUrl) -> Result<LichessPicture> {
-        self.services.pictures().fetch(&url.0).await
+        self.services.pictures().fetch(url.as_str()).await
     }
 
     async fn watch_players_games(&self, usernames: StreamUsers) -> Result<u64> {
@@ -77,12 +81,15 @@ impl SpectateApi for Core {
             .services
             .spectator()
             .games()
-            .follow_players(usernames.0))
+            .follow_players(usernames.into_vec()))
     }
 
     async fn watch_games(&self, ids: GameIds) -> Result<u64> {
         self.refuse_watch_while_playing()?;
-        self.services.spectator().games().follow_boards(ids.0)
+        self.services
+            .spectator()
+            .games()
+            .follow_boards(ids.into_vec())
     }
 
     async fn add_watched_games(&self, session: WatchSession, ids: GameIds) -> Result<()> {
@@ -90,26 +97,26 @@ impl SpectateApi for Core {
         self.services
             .spectator()
             .games()
-            .add_boards(session.0, ids.0)
+            .add_boards(session.get(), ids.into_vec())
             .await
     }
 
     async fn stop_games(&self, session: WatchSession) -> Result<()> {
-        self.services.spectator().games().stop(session.0);
+        self.services.spectator().games().stop(session.get());
         Ok(())
     }
 
     async fn broadcasts(&self, query: Option<BroadcastQuery>) -> Result<Vec<BroadcastSummary>> {
-        let query = query.as_ref().map(|query| query.0.as_str());
+        let query = query.as_ref().map(|query| query.as_str());
         watch::broadcasts(self.services.lichess(), query).await
     }
 
     async fn broadcast_tour(&self, id: LichessId) -> Result<BroadcastTourDetail> {
-        watch::broadcast_tour(self.services.lichess(), &id.0).await
+        watch::broadcast_tour(self.services.lichess(), id.as_str()).await
     }
 
     async fn broadcast_round(&self, id: LichessId) -> Result<BroadcastRoundPlace> {
-        watch::broadcast_round(self.services.lichess(), &id.0).await
+        watch::broadcast_round(self.services.lichess(), id.as_str()).await
     }
 
     async fn broadcast_alerts(&self) -> Result<Vec<BroadcastAlert>> {
@@ -124,7 +131,10 @@ impl SpectateApi for Core {
         on: bool,
         round_id: Option<LichessId>,
     ) -> Result<Vec<BroadcastAlert>> {
-        let (tour, round) = (tour_id.0, round_id.map(|round| round.0));
+        let (tour, round) = (
+            tour_id.into_string(),
+            round_id.map(|round| round.into_string()),
+        );
         // Turning one on, or one round of a whole tournament's off, needs its rounds as they are.
         let detail = if on || round.is_some() {
             Some(watch::broadcast_tour(self.services.lichess(), &tour).await?)
@@ -152,16 +162,16 @@ impl SpectateApi for Core {
         username: Username,
         page: Option<BroadcastPageNumber>,
     ) -> Result<BroadcastPage> {
-        let page = page.map_or(1, |page| page.0);
-        watch::user_broadcasts(self.services.lichess(), &username.0, page).await
+        let page = page.map_or(1, |page| page.get());
+        watch::user_broadcasts(self.services.lichess(), username.as_str(), page).await
     }
 
     async fn my_broadcast_rounds(&self, account: Username) -> Result<Reply<Vec<MyBroadcastRound>>> {
-        watch::my_broadcast_rounds(self.services.lichess(), &account.0).await
+        watch::my_broadcast_rounds(self.services.lichess(), account.as_str()).await
     }
 
     async fn broadcast_players(&self, tour_id: LichessId) -> Result<Vec<BroadcastPlayer>> {
-        watch::broadcast_players(self.services.lichess(), &tour_id.0).await
+        watch::broadcast_players(self.services.lichess(), tour_id.as_str()).await
     }
 
     async fn broadcast_player_games(
@@ -169,11 +179,12 @@ impl SpectateApi for Core {
         tour_id: LichessId,
         player: BroadcastPlayerId,
     ) -> Result<BroadcastPlayerDetail> {
-        watch::broadcast_player_games(self.services.lichess(), &tour_id.0, &player.0).await
+        watch::broadcast_player_games(self.services.lichess(), tour_id.as_str(), player.as_str())
+            .await
     }
 
     async fn broadcast_teams(&self, tour_id: LichessId) -> Result<Vec<BroadcastTeam>> {
-        watch::broadcast_teams(self.services.lichess(), &tour_id.0).await
+        watch::broadcast_teams(self.services.lichess(), tour_id.as_str()).await
     }
 
     async fn watch_broadcast_tour(
@@ -182,12 +193,12 @@ impl SpectateApi for Core {
         group_id: Option<LichessId>,
     ) -> Result<u64> {
         self.refuse_watch_while_playing()?;
-        let group = group_id.as_ref().map(|group| group.0.as_str());
+        let group = group_id.as_ref().map(|group| group.as_str());
         Ok(self
             .services
             .spectator()
             .mine()
-            .watch_tour(&tour_id.0, group))
+            .watch_tour(tour_id.as_str(), group))
     }
 
     async fn create_broadcast(
@@ -195,7 +206,7 @@ impl SpectateApi for Core {
         account: Username,
         form: BroadcastForm,
     ) -> Result<Reply<BroadcastTourDetail>> {
-        watch::create_broadcast(self.services.lichess(), &account.0, &form).await
+        watch::create_broadcast(self.services.lichess(), account.as_str(), &form).await
     }
 
     async fn update_broadcast(
@@ -204,7 +215,13 @@ impl SpectateApi for Core {
         tour_id: LichessId,
         form: BroadcastForm,
     ) -> Result<Reply<bool>> {
-        watch::update_broadcast(self.services.lichess(), &account.0, &tour_id.0, &form).await
+        watch::update_broadcast(
+            self.services.lichess(),
+            account.as_str(),
+            tour_id.as_str(),
+            &form,
+        )
+        .await
     }
 
     async fn create_broadcast_round(
@@ -213,7 +230,13 @@ impl SpectateApi for Core {
         tour_id: LichessId,
         round: BroadcastRoundForm,
     ) -> Result<Reply<BroadcastRoundRef>> {
-        watch::create_broadcast_round(self.services.lichess(), &account.0, &tour_id.0, &round).await
+        watch::create_broadcast_round(
+            self.services.lichess(),
+            account.as_str(),
+            tour_id.as_str(),
+            &round,
+        )
+        .await
     }
 
     async fn update_broadcast_round(
@@ -222,8 +245,13 @@ impl SpectateApi for Core {
         round_id: LichessId,
         round: BroadcastRoundForm,
     ) -> Result<Reply<BroadcastRoundRef>> {
-        watch::update_broadcast_round(self.services.lichess(), &account.0, &round_id.0, &round)
-            .await
+        watch::update_broadcast_round(
+            self.services.lichess(),
+            account.as_str(),
+            round_id.as_str(),
+            &round,
+        )
+        .await
     }
 
     async fn reset_broadcast_round(
@@ -231,7 +259,8 @@ impl SpectateApi for Core {
         account: Username,
         round_id: LichessId,
     ) -> Result<Reply<bool>> {
-        watch::reset_broadcast_round(self.services.lichess(), &account.0, &round_id.0).await
+        watch::reset_broadcast_round(self.services.lichess(), account.as_str(), round_id.as_str())
+            .await
     }
 
     async fn push_broadcast_round(
@@ -240,6 +269,12 @@ impl SpectateApi for Core {
         round_id: LichessId,
         pgn: PgnText,
     ) -> Result<Reply<BroadcastPushed>> {
-        watch::push_broadcast_round(self.services.lichess(), &account.0, &round_id.0, &pgn.0).await
+        watch::push_broadcast_round(
+            self.services.lichess(),
+            account.as_str(),
+            round_id.as_str(),
+            pgn.as_str(),
+        )
+        .await
     }
 }

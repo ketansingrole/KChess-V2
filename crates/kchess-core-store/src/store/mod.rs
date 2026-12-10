@@ -733,7 +733,7 @@ mod tests {
         let (_dir, database) = database();
         database
             .write(|ctx| {
-                let command = kchess_contracts::types::StudyCommand::Save {
+                let command = kchess_contracts::types::StudyCommandFields::Save {
                     name: "Study".into(),
                     pgn: "1. e4 *".into(),
                     id: None,

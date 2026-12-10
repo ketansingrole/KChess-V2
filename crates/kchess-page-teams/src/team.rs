@@ -94,11 +94,13 @@ fn shown_description(text: &str) -> String {
 impl TeamsPage {
     pub(super) fn load_team(&mut self, id: &str, cx: &mut Context<Self>) {
         let core = cx.global::<AppCore>().clone();
-        let account = OptionalAccount(Self::account(cx).unwrap_or_default());
-        let team = core.lookup(calls::Team {
-            id: TeamId(id.to_string()),
-            account: account.clone(),
-        });
+        let account = OptionalAccount::new(Self::account(cx).unwrap_or_default());
+        let team = core.lookup(calls::build(|| {
+            Ok(calls::Team {
+                id: TeamId::new(id.to_string())?,
+                account: account.clone()?,
+            })
+        }));
         self.view.loading.load(
             cx,
             "teams",
@@ -111,9 +113,11 @@ impl TeamsPage {
                 }
             },
         );
-        let events = core.lookup(calls::TeamTournaments {
-            id: TeamId(id.to_string()),
-        });
+        let events = core.lookup(calls::build(|| {
+            Ok(calls::TeamTournaments {
+                id: TeamId::new(id.to_string())?,
+            })
+        }));
         self.view.events_loading.load(
             cx,
             "teams",
@@ -128,10 +132,12 @@ impl TeamsPage {
         let Some(id) = self.view.id.clone() else {
             return;
         };
-        let members = cx.global::<AppCore>().lookup(calls::TeamMembers {
-            id: TeamId(id),
-            account: OptionalAccount(Self::account(cx).unwrap_or_default()),
-        });
+        let members = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::TeamMembers {
+                id: TeamId::new(id)?,
+                account: OptionalAccount::new(Self::account(cx).unwrap_or_default())?,
+            })
+        }));
         self.view.members_loading.load(
             cx,
             "teams",
@@ -162,10 +168,12 @@ impl TeamsPage {
             self.view.requests = None;
             return;
         }
-        let requests = cx.global::<AppCore>().lookup(calls::TeamRequests {
-            account: Username(account),
-            id: TeamId(team.id),
-        });
+        let requests = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::TeamRequests {
+                account: Username::new(account)?,
+                id: TeamId::new(team.id)?,
+            })
+        }));
         self.view.requests_loading.load_reply(
             cx,
             "teams",
@@ -184,11 +192,13 @@ impl TeamsPage {
             return;
         };
         self.view.updates_page = page;
-        let updates = cx.global::<AppCore>().lookup(calls::TeamUpdates {
-            account: Username(account),
-            team: Some(TeamId(id)),
-            page: Some(Bounded(page as u64 + 1)),
-        });
+        let updates = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::TeamUpdates {
+                account: Username::new(account)?,
+                team: Some(TeamId::new(id)?),
+                page: Some(Bounded::new(page as u64 + 1)?),
+            })
+        }));
         self.view.updates_loading.load_reply(
             cx,
             "teams",
@@ -250,12 +260,14 @@ impl TeamsPage {
             self.open_join(team, account, None, window, cx);
             return;
         }
-        let join = cx.global::<AppCore>().request(calls::JoinTeam {
-            account: Username(account.clone()),
-            id: TeamId(team.id.clone()),
-            message: None,
-            password: None,
-        });
+        let join = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::JoinTeam {
+                account: Username::new(account.clone())?,
+                id: TeamId::new(team.id.clone())?,
+                message: None,
+                password: None,
+            })
+        }));
         let id = team.id.clone();
         cx.spawn_in(window, async move |this, cx| {
             let answer = join.await;
@@ -342,10 +354,12 @@ impl TeamsPage {
         let (Some(id), Some(account)) = (self.view.id.clone(), Self::account(cx)) else {
             return;
         };
-        let leave = cx.global::<AppCore>().request(calls::LeaveTeam {
-            account: Username(account),
-            id: TeamId(id.clone()),
-        });
+        let leave = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::LeaveTeam {
+                account: Username::new(account)?,
+                id: TeamId::new(id.clone())?,
+            })
+        }));
         self.write(
             "leave".into(),
             leave,
@@ -371,12 +385,14 @@ impl TeamsPage {
         let (Some(id), Some(account)) = (self.view.id.clone(), Self::account(cx)) else {
             return;
         };
-        let answer = cx.global::<AppCore>().request(calls::AnswerTeamRequest {
-            account: Username(account),
-            id: TeamId(id),
-            username: Username(name.clone()),
-            accept,
-        });
+        let answer = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::AnswerTeamRequest {
+                account: Username::new(account)?,
+                id: TeamId::new(id)?,
+                username: Username::new(name.clone())?,
+                accept,
+            })
+        }));
         let key = format!("request:{}", name.to_lowercase());
         self.write(key, answer, window, cx, move |this, _, _, cx| {
             if let Some(requests) = &mut this.view.requests {
@@ -410,11 +426,13 @@ impl TeamsPage {
         let (Some(id), Some(account)) = (self.view.id.clone(), Self::account(cx)) else {
             return;
         };
-        let kick = cx.global::<AppCore>().request(calls::KickTeamMember {
-            account: Username(account),
-            id: TeamId(id),
-            username: Username(name.clone()),
-        });
+        let kick = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::KickTeamMember {
+                account: Username::new(account)?,
+                id: TeamId::new(id)?,
+                username: Username::new(name.clone())?,
+            })
+        }));
         let key = format!("kick:{}", name.to_lowercase());
         self.write(key, kick, window, cx, move |this, _, _, _| {
             if let Some(members) = &mut this.view.members {
