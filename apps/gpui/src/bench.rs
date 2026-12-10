@@ -54,6 +54,7 @@ enum Scenario {
     /// Every page of the sidebar and Settings, signed in, a new one every second: what opening
     /// each costs (`page_open_ms`).
     PagesTour,
+    LocalMove,
 }
 
 impl Scenario {
@@ -69,6 +70,7 @@ impl Scenario {
             "lichess-game" => Scenario::LichessGame,
             "lichess-tv" => Scenario::LichessTv,
             "pages-tour" => Scenario::PagesTour,
+            "local-move" => Scenario::LocalMove,
             _ => return None,
         })
     }
@@ -144,6 +146,9 @@ pub(crate) fn start(window: AnyWindowHandle, cx: &mut App) {
                 if scenario == Scenario::PagesTour {
                     totals.opening = Some((tour()[(ply - 1) % tour().len()].1, stepped));
                 }
+                if scenario.is_input() {
+                    totals.input = Some(stepped);
+                }
             }
             totals.add(collector.collect_unseen().entries);
             totals.checks += 1;
@@ -159,15 +164,7 @@ pub(crate) fn start(window: AnyWindowHandle, cx: &mut App) {
             .zip(cpu_before)
             .map(|(after, before)| after - before);
         let mut report = totals.report(&name, started.elapsed());
-        // What the window showed at the end, so a run that never reached its page is seen.
-        cx.update(|cx| {
-            report["page"] = json!(shell::current_page(cx).map(|page| format!("{page:?}")));
-            report["account"] = json!(crate::accounts::handle(cx).read(cx).active(cx));
-            report["online_moves"] = json!(crate::online::handle(cx).read(cx).moves().len());
-            if !first_opens.is_empty() {
-                report["first_open_ms"] = json!(first_opens);
-            }
-        });
+        cx.update(|cx| ended(&mut report, first_opens, cx));
         let written = serde_json::to_string_pretty(&report)
             .map_err(|cause| cause.to_string())
             .and_then(|text| std::fs::write(&out, text).map_err(|cause| cause.to_string()));
@@ -179,9 +176,32 @@ pub(crate) fn start(window: AnyWindowHandle, cx: &mut App) {
     .detach();
 }
 
+impl Scenario {
+    fn is_input(self) -> bool {
+        matches!(
+            self,
+            Scenario::LocalMove | Scenario::BoardAnimation | Scenario::AnalysisStepping
+        )
+    }
+}
+
+fn ended(report: &mut Value, first_opens: BTreeMap<&'static str, f64>, cx: &App) {
+    report["page"] = json!(shell::current_page(cx).map(|page| format!("{page:?}")));
+    report["account"] = json!(crate::accounts::handle(cx).read(cx).active(cx));
+    report["online_moves"] = json!(crate::online::handle(cx).read(cx).moves().len());
+    if !first_opens.is_empty() {
+        report["first_open_ms"] = json!(first_opens);
+    }
+    let launch = crate::launch::times(cx);
+    let ms = |time: Option<Duration>| time.map(|time| time.as_secs_f64() * 1000.);
+    report["launch_window_ms"] = json!(ms(launch.window));
+    report["launch_ready_ms"] = json!(ms(launch.ready));
+}
+
 fn step_every(scenario: Scenario) -> Duration {
     match scenario {
         Scenario::BoardAnimation | Scenario::AnalysisStepping => Duration::from_millis(400),
+        Scenario::LocalMove => Duration::from_millis(500),
         Scenario::OpeningsShell => Duration::from_millis(100),
         Scenario::PagesTour => Duration::from_secs(1),
         _ => Duration::from_secs(3600),
@@ -191,6 +211,19 @@ fn step_every(scenario: Scenario) -> Duration {
 fn set_up(scenario: Scenario, window: &mut Window, cx: &mut App) {
     match scenario {
         Scenario::HomeIdle => {}
+        Scenario::LocalMove => {
+            shell::open(Page::Local, window, cx);
+            if let Some(local) = shell::view::<LocalPage>(cx) {
+                local.update(cx, |local, cx| {
+                    SessionSaver::when_read(
+                        local,
+                        |local, window, cx| local.replace_game(standard_start(), None, window, cx),
+                        window,
+                        cx,
+                    );
+                });
+            }
+        }
         Scenario::LocalClock => {
             shell::open(Page::Local, window, cx);
             if let Some(local) = shell::view::<LocalPage>(cx) {
@@ -206,11 +239,7 @@ fn set_up(scenario: Scenario, window: &mut Window, cx: &mut App) {
                                     increment: 3.,
                                 },
                             ));
-                            let setup = kchess_domain::variant::Setup {
-                                variant: kchess_domain::variant::Variant::Standard,
-                                fen: START_FEN.to_string(),
-                            };
-                            local.replace_game(setup, clock, window, cx);
+                            local.replace_game(standard_start(), clock, window, cx);
                             local.play("e2e4", cx);
                         },
                         window,
@@ -353,8 +382,28 @@ fn tour() -> Vec<(Page, &'static str)> {
     pages
 }
 
+fn standard_start() -> kchess_domain::variant::Setup {
+    kchess_domain::variant::Setup {
+        variant: kchess_domain::variant::Variant::Standard,
+        fen: START_FEN.to_string(),
+    }
+}
+
 fn step(scenario: Scenario, ply: &mut usize, window: &mut Window, cx: &mut App) {
     match scenario {
+        Scenario::LocalMove => {
+            if let Some(local) = shell::view::<LocalPage>(cx) {
+                local.update(cx, |local, cx| {
+                    if *ply == LINE.len() {
+                        *ply = 0;
+                        local.replace_game(standard_start(), None, window, cx);
+                    } else {
+                        local.play(LINE[*ply], cx);
+                        *ply += 1;
+                    }
+                });
+            }
+        }
         Scenario::BoardAnimation | Scenario::AnalysisStepping => {
             if let Some(analysis) = shell::view::<AnalysisPage>(cx) {
                 analysis.update(cx, |analysis, cx| {
@@ -409,6 +458,8 @@ struct Totals {
     /// Each page's openings: from the open, making the page if it is new, to the end of the
     /// frame that drew it.
     opens: BTreeMap<&'static str, Vec<Duration>>,
+    input: Option<std::time::Instant>,
+    inputs: Vec<Duration>,
 }
 
 impl Totals {
@@ -426,6 +477,10 @@ impl Totals {
                 ForegroundEvent::Draw(frame) => {
                     self.draws.push(frame.draw_duration());
                     self.latencies.extend(frame.dirty_to_draw_duration());
+                    if let Some(input) = self.input.take() {
+                        self.inputs
+                            .push(frame.draw_end.saturating_duration_since(input));
+                    }
                     if let Some((page, opened)) = self.opening.take() {
                         let open = frame.draw_end.saturating_duration_since(opened);
                         self.opens.entry(page).or_default().push(open);
@@ -487,6 +542,11 @@ impl Totals {
                 )
             })
             .collect();
+        self.inputs.sort();
+        let input = |p: f64| -> Option<f64> {
+            (!self.inputs.is_empty())
+                .then(|| ms(self.inputs[((self.inputs.len() - 1) as f64 * p).round() as usize]))
+        };
         let mut opens: Vec<Duration> = self.opens.values().flatten().copied().collect();
         opens.sort();
         let open = |p: f64| -> Option<f64> {
@@ -513,6 +573,8 @@ impl Totals {
             "draw_ms_per_s": ms(draw_total) / seconds,
             "latency_ms_p50": latency(0.5),
             "latency_ms_p95": latency(0.95),
+            "input_to_frame_ms_p50": input(0.5),
+            "input_to_frame_ms_p95": input(0.95),
             "request_layout_ms_per_s": ms(self.request_layout) / seconds,
             "prepaint_ms_per_s": ms(self.prepaint) / seconds,
             "paint_ms_per_s": ms(self.paint) / seconds,

@@ -114,7 +114,7 @@ fn hours(seconds: f64) -> String {
 
 fn local_date(millis: f64) -> String {
     kchess_ui::dates::local(millis)
-        .map(|date| date.strftime("%-d %b %Y").to_string())
+        .map(|date| kchess_ui::locale::format(kchess_ui::locale::Form::Date, date.datetime()))
         .unwrap_or_else(|| "?".into())
 }
 
@@ -990,7 +990,7 @@ impl Render for PlayersPage {
             .map(|friend| friend.username)
             .collect();
         let search = self.search(&followed, cx, &palette);
-        let narrow = window.viewport_size().width < px(1060.);
+        let narrow = !kchess_ui_nav::size_class::SizeClass::of_page(window).is_expanded_or_larger();
         let fide = self
             .fide
             .as_ref()

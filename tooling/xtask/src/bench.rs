@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 
 use crate::util::{Result, say};
 
-const SCENARIOS: [&str; 10] = [
+const SCENARIOS: [&str; 11] = [
     "home-idle",
     "local-clock",
     "board-animation",
@@ -30,10 +30,11 @@ const SCENARIOS: [&str; 10] = [
     "lichess-game",
     "lichess-tv",
     "pages-tour",
+    "local-move",
 ];
 
 /// The figures compared, as the app reports them.
-const METRICS: [&str; 12] = [
+const METRICS: [&str; 16] = [
     "draws_per_s",
     "latency_ms_p50",
     "latency_ms_p95",
@@ -46,6 +47,16 @@ const METRICS: [&str; 12] = [
     "journal_entries_lost",
     "page_open_ms_p50",
     "page_open_ms_p95",
+    "input_to_frame_ms_p50",
+    "input_to_frame_ms_p95",
+    "launch_window_ms",
+    "launch_ready_ms",
+];
+
+const BUDGETS: [(&str, f64); 3] = [
+    ("launch_window_ms", 500.),
+    ("launch_ready_ms", 2000.),
+    ("input_to_frame_ms_p95", 50.),
 ];
 
 struct Options {
@@ -55,6 +66,7 @@ struct Options {
     scenarios: Vec<String>,
     out: Option<PathBuf>,
     fail_above: Option<f64>,
+    budgets: bool,
 }
 
 /// The figures the gate compares, each with the least rise that counts: a frame of 0.3 ms
@@ -70,6 +82,7 @@ fn options(args: &[String]) -> Result<Options> {
         scenarios: SCENARIOS.iter().map(|name| name.to_string()).collect(),
         out: None,
         fail_above: None,
+        budgets: false,
     };
     let mut args = args.iter();
     while let Some(arg) = args.next() {
@@ -94,6 +107,7 @@ fn options(args: &[String]) -> Result<Options> {
                 options.scenarios = value()?.split(',').map(str::to_string).collect();
             }
             "--out" => options.out = Some(PathBuf::from(value()?)),
+            "--budgets" => options.budgets = true,
             "--fail-above" => {
                 let ratio: f64 = value()?.parse().map_err(|_| "--fail-above is a ratio.")?;
                 if ratio <= 1. {
@@ -111,7 +125,7 @@ fn options(args: &[String]) -> Result<Options> {
 }
 
 /// `cargo xtask bench --build <label>=<binary> [--build …] [--runs 5] [--seconds 30]
-/// [--scenarios a,b] [--out results.json] [--fail-above <ratio>]`
+/// [--scenarios a,b] [--out results.json] [--fail-above <ratio>] [--budgets]`
 pub fn run(args: &[String]) -> Result {
     let options = options(args)?;
     let engine = crate::app::engine()?;
@@ -144,7 +158,47 @@ pub fn run(args: &[String]) -> Result {
         std::fs::write(out, text).map_err(|e| format!("Could not write {}: {e}", out.display()))?;
     }
     print!("{}", summary(&options, &results));
-    gate(&options, &results)
+    gate(&options, &results)?;
+    within_budgets(&options, &results)
+}
+
+fn within_budgets(options: &Options, results: &[Value]) -> Result {
+    if !options.budgets {
+        return Ok(());
+    }
+    let over = over_budget(options, results);
+    if over.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "{} is over its budgets:\n  {}",
+        options.builds[0].0,
+        over.join("\n  ")
+    ))
+}
+
+fn over_budget(options: &Options, results: &[Value]) -> Vec<String> {
+    let label = &options.builds[0].0;
+    let mut over = Vec::new();
+    for scenario in &options.scenarios {
+        for (metric, budget) in BUDGETS {
+            let figure = median(
+                results
+                    .iter()
+                    .filter(|r| {
+                        r["build"] == label.as_str() && r["report"]["scenario"] == scenario.as_str()
+                    })
+                    .filter_map(|r| r["report"][metric].as_f64())
+                    .collect(),
+            );
+            if let Some(figure) = figure.filter(|figure| *figure > budget) {
+                over.push(format!(
+                    "{scenario} {metric}: {figure:.1} ms, over its {budget:.0} ms"
+                ));
+            }
+        }
+    }
+    over
 }
 
 /// With `--fail-above`, an error naming each regression (`regressions`).
@@ -523,4 +577,50 @@ fn row(options: &Options, medians: &[Option<f64>]) -> String {
     }
     text.push('\n');
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn two_builds() -> Options {
+        Options {
+            builds: vec![("main".into(), "a".into()), ("base".into(), "b".into())],
+            runs: 1,
+            seconds: 1,
+            scenarios: vec!["analysis-stepping".into()],
+            out: None,
+            fail_above: Some(2.),
+            budgets: false,
+        }
+    }
+
+    #[test]
+    fn a_launch_or_a_move_over_its_budget_fails() {
+        let options = Options {
+            scenarios: vec!["local-move".into()],
+            budgets: true,
+            ..two_builds()
+        };
+        let run = |window: f64, ready: f64, input: f64| {
+            json!({
+                "build": "main",
+                "report": {"scenario": "local-move", "launch_window_ms": window,
+                    "launch_ready_ms": ready, "input_to_frame_ms_p95": input}
+            })
+        };
+        assert!(within_budgets(&options, &[run(120., 900., 18.)]).is_ok());
+        assert_eq!(
+            over_budget(&options, &[run(800., 900., 70.)]),
+            [
+                "local-move launch_window_ms: 800.0 ms, over its 500 ms",
+                "local-move input_to_frame_ms_p95: 70.0 ms, over its 50 ms",
+            ]
+        );
+        let unasked = Options {
+            budgets: false,
+            ..options
+        };
+        assert!(within_budgets(&unasked, &[run(800., 9000., 70.)]).is_ok());
+    }
 }

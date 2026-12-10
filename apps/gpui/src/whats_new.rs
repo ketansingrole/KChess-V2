@@ -285,11 +285,10 @@ fn room(window: &Window, chrome: Pixels) -> (Pixels, Pixels) {
     (width, (viewport.height - chrome).max(px(160.)))
 }
 
-/// `Nov 4, 2026` from `2026-11-04`.
 fn date_label(date: &str) -> Option<String> {
-    jiff::civil::Date::strptime("%Y-%m-%d", date)
+    date.parse::<jiff::civil::Date>()
         .ok()
-        .map(|date| date.strftime("%b %-d, %Y").to_string())
+        .map(|date| crate::dates::date_format(date, kchess_ui::locale::Form::Date))
 }
 
 /// A group's icon and its colour.

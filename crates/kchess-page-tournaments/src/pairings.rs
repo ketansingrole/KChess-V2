@@ -73,7 +73,7 @@ fn clock_label(bulk: &BulkPairing) -> String {
 }
 
 fn time_label(millis: i64) -> String {
-    kchess_ui::dates::local_format(millis as f64, "%Y-%m-%d %H:%M")
+    kchess_ui::dates::local_format(millis as f64, kchess_ui::locale::Form::DateTime)
 }
 
 /// Two players of a game to schedule.
@@ -236,7 +236,7 @@ impl BulkPairings {
     fn save_games(&mut self, bulk: &BulkPairing, window: &mut Window, cx: &mut Context<Self>) {
         let name = format!(
             "Bulk pairing {}",
-            kchess_ui::dates::local_format(bulk.pair_at as f64, "%Y-%m-%d %H:%M")
+            kchess_ui::dates::start_field(bulk.pair_at as f64)
         );
         let request = cx.global::<AppCore>().request(calls::BulkPairingGames {
             account: Username(self.account.clone()),

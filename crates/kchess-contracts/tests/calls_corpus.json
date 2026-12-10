@@ -7,13 +7,6 @@
     "answer": null
   },
   {
-    "method": "accountEmail",
-    "args": [
-      "Alice"
-    ],
-    "answer": ""
-  },
-  {
     "method": "accountKid",
     "args": [
       "Alice"
@@ -859,6 +852,11 @@
       "Chal1234",
       "generic"
     ],
+    "answer": null
+  },
+  {
+    "method": "deleteAllData",
+    "args": [],
     "answer": null
   },
   {

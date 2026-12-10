@@ -1,7 +1,7 @@
 //! Settings → Storage's accounts and housekeeping: what KChess downloaded from Lichess for each
 //! account and keeps on this computer, clearing the local scores, and the diagnostics export.
 
-use gpui_kit::component::button::{Button, ButtonVariant};
+use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -16,6 +16,8 @@ use crate::core::AppCore;
 use crate::theme::Palette;
 use crate::widgets::{self, Look, format_bytes, format_count};
 use kchess_ui::icon;
+
+const DELETE_ALL_DATA: &str = "This signs your accounts out on Lichess and ChatGPT, removes KChess's key from your system's keychain, and deletes your games, databases, studies, puzzle scores, settings and voice history from this computer as KChess quits. It cannot be undone.";
 
 /// One account's line: what it keeps here and what it downloaded.
 #[derive(Clone, Debug, PartialEq)]
@@ -225,6 +227,45 @@ impl SettingsPage {
         );
     }
 
+    fn ask_delete_all_data(window: &mut Window, cx: &mut App) {
+        crate::widgets::confirm_danger(
+            window,
+            cx,
+            "Delete all of KChess's data?",
+            DELETE_ALL_DATA,
+            "Delete all data",
+            Self::delete_all_data,
+        );
+    }
+
+    fn delete_all_data(window: &mut Window, cx: &mut App) {
+        let deleting = cx.global::<AppCore>().request(calls::DeleteAllData {});
+        window
+            .spawn(cx, async move |cx| {
+                let deleted = deleting.await;
+                cx.update(|window, cx| match deleted {
+                    Ok(()) => {
+                        window.push_notice(
+                            kchess_ui::notice::Notice::warning(
+                                "KChess quits now to finish deleting your data",
+                            )
+                            .title("Data deleted"),
+                            cx,
+                        );
+                        crate::host::quit(cx);
+                    }
+                    Err(cause) => kchess_ui_app::notifications::error(
+                        Some("Could not delete all data"),
+                        crate::loading::failure("privacy", &cause),
+                        window,
+                        cx,
+                    ),
+                })
+                .ok();
+            })
+            .detach();
+    }
+
     fn clear_runs(&mut self, cx: &mut Context<Self>) {
         self.runs_note = None;
         let clearing = cx
@@ -256,24 +297,31 @@ impl SettingsPage {
     fn export_diagnostics(&mut self, cx: &mut Context<Self>) {
         self.exports.exporting = true;
         self.exports.diagnostics_note = None;
-        let report = Diagnostics {
-            generated_at: crate::dates::rfc3339_millis(jiff::Timestamp::now()),
-            session_id: crate::log::session_id(),
-            version: crate::host::version(cx),
-            client: "gpui",
-            platform: std::env::consts::OS,
-            arch: std::env::consts::ARCH,
-            versions: DiagnosticsVersions { app: "gpui" },
-            logs: crate::log::read(),
-        };
-        let name = format!(
-            "kchess-diagnostics-{}.json",
-            crate::dates::today("%Y-%m-%d")
-        );
-        let text = serde_json::to_string_pretty(&report).unwrap_or_default();
-        let saving = crate::export::save_text(&name, text, cx);
+        let version = crate::host::version(cx);
+        let composing = cx.background_spawn(async move {
+            let report = Diagnostics {
+                generated_at: crate::dates::rfc3339_millis(jiff::Timestamp::now()),
+                session_id: crate::log::session_id(),
+                version,
+                client: "gpui",
+                platform: std::env::consts::OS,
+                arch: std::env::consts::ARCH,
+                versions: DiagnosticsVersions { app: "gpui" },
+                logs: crate::log::read(),
+            };
+            serde_json::to_string_pretty(&report).unwrap_or_default()
+        });
+        let name = format!("kchess-diagnostics-{}.json", crate::dates::today_iso());
+        let chosen = crate::export::choose_new_path(&name, cx);
+        let executor = cx.background_executor().clone();
         cx.spawn(async move |this, cx| {
-            let saved = saving.await;
+            let saved = match chosen.await {
+                Some(Ok(path)) => {
+                    let text = composing.await;
+                    Some(crate::export::write_file(&executor, path, text.into_bytes()).await)
+                }
+                other => other,
+            };
             this.update(cx, |this, cx| {
                 this.exports.exporting = false;
                 this.exports.diagnostics_note = match saved {
@@ -297,7 +345,7 @@ impl SettingsPage {
     }
 
     fn back_up_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let name = format!("kchess-settings-{}.json", crate::dates::today("%Y-%m-%d"));
+        let name = format!("kchess-settings-{}.json", crate::dates::today_iso());
         let chosen = crate::export::choose_new_path(&name, cx);
         let flushed = kchess_ui_app::settings::flush(cx);
         self.exports.backup_task = Some(cx.spawn_in(window, async move |this, cx| {
@@ -397,8 +445,10 @@ impl SettingsPage {
         let requests = total(&usage, |used| used.requests);
         let since = usage
             .since
-            .and_then(crate::dates::local)
-            .map(|date| format!(" since {}", date.strftime("%-m/%-d/%Y")))
+            .map(|at| {
+                let day = crate::dates::local_format(at, kchess_ui::locale::Form::NumericDate);
+                format!(" since {day}")
+            })
             .unwrap_or_default();
         let downloads = format!(
             "{} downloaded from Lichess · {}{since}",
@@ -490,6 +540,22 @@ impl SettingsPage {
                                 }),
                             ),
                     ),
+                None,
+                palette,
+            )
+            .row(
+                "Delete all data",
+                Some(
+                    "Signs out of Lichess and ChatGPT, removes KChess's key from the keychain and deletes everything here".into(),
+                ),
+                h_flex().child(
+                    Button::new("data-delete-all")
+                        .outline()
+                        .danger()
+                        .icon(icon("trash-2"))
+                        .label("Delete all data")
+                        .on_click(|_, window, cx| Self::ask_delete_all_data(window, cx)),
+                ),
                 None,
                 palette,
             )

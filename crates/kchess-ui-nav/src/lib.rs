@@ -27,6 +27,7 @@ pub mod part;
 pub mod play_layout;
 pub mod sections;
 pub mod shell;
+pub mod size_class;
 pub mod swipe;
 
 // The app's names for the crates these modules use.

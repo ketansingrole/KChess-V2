@@ -74,6 +74,7 @@ fn games() -> Vec<GameDbRow> {
 struct Core {
     databases: Arc<Mutex<Vec<DatabaseInfo>>>,
     total: Arc<Mutex<u64>>,
+    many: Arc<Mutex<Option<u64>>>,
     searches: Arc<Mutex<Vec<GameDbQuery>>>,
 }
 
@@ -136,6 +137,11 @@ fn open(cx: &mut gpui_kit::TestAppContext, databases: Vec<DatabaseInfo>) -> Data
             let total = *searched.total.lock().expect("the total");
             let mut games = games();
             games.truncate(usize::try_from(total).unwrap_or(3));
+            if let Some(many) = *searched.many.lock().expect("the rows") {
+                games = (0..many)
+                    .map(|n| game(100 + n, &format!("White {n}"), "Black", GameResult::Draw))
+                    .collect();
+            }
             Ok(GameDbPage {
                 games,
                 total,
@@ -192,6 +198,36 @@ impl Database {
     }
 }
 
+#[gpui_kit::test]
+fn a_page_of_200_games_draws_only_the_rows_in_view(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open(
+        cx,
+        vec![database(TATA, "Tata Steel", DatabaseSource::Imported, 200)],
+    );
+    page.core.set_total(200);
+    *page.core.many.lock().expect("the rows") = Some(200);
+    page.on_page(|page, _, cx| page.reload(cx));
+    page.settle();
+    assert_eq!(page.read(|page| page.games.len()), 200);
+    let drawn = |page: &mut Database| {
+        (0..200usize)
+            .filter(|row| page.shows(("database-game", *row)))
+            .count()
+    };
+    let first = drawn(&mut page);
+    assert!(first > 0, "the rows in view are drawn");
+    assert!(first < 100, "{first} of 200 rows were drawn");
+    assert!(!page.shows(("database-game", 199usize)));
+    page.on_page(|page, _, _| {
+        page.rows.scroll_to(gpui_kit::ListOffset {
+            item_ix: 195,
+            offset_in_item: gpui_kit::px(0.),
+        })
+    });
+    page.settle();
+    assert!(page.shows(("database-game", 199usize)));
+    assert!(!page.shows(("database-game", 0usize)));
+}
 /// Delete database asks first, then deletes the database shown; the page shows the one left.
 #[gpui_kit::test]
 fn a_database_is_deleted_after_asking(cx: &mut gpui_kit::TestAppContext) {

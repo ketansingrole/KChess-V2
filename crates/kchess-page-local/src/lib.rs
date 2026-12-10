@@ -841,7 +841,7 @@ impl LocalPage {
     }
 
     fn copy_pgn(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let date = crate::dates::today("%Y.%m.%d");
+        let date = crate::dates::today_pgn();
         let headers = [
             ("Event", local::EVENT),
             ("Date", date.as_str()),

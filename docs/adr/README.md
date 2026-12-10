@@ -88,4 +88,8 @@ the old one's status `Superseded by NNNN`.
 | [0075](0075-kchess-ui-spacing-scale.md) | Space takes a step of one spacing scale |
 | [0080](0080-platform-menus-dialogs-and-keys.md) | One set of menus, dialogs and key names, each in the platform's own form |
 | [0076](0076-a11y-spoken-text-contrast-floors.md) | Page text is spoken, notices go through one live region, and every theme meets contrast floors |
-| [0081](0081-page-names-fixed-registry-per-app.md) | Page names are fixed in the shell; what pages do is registered on each App |
+| [0081](0081-window-minimum-follows-interface-size.md) | The smallest window follows the interface size, and one size class lays out every page |
+| [0082](0082-privacy-permissions-policy-and-deleting-data.md) | Lichess permissions are asked when a feature needs them, the privacy policy is made from the core's sources, and Delete all data removes the profile and its keychain key |
+| [0083](0083-launch-window-before-the-core.md) | The window opens before the core, files are written off the main thread, and long lists draw only what shows |
+| [0084](0084-system-locale-formats-through-icu4x.md) | Dates, times, numbers and plural forms follow the system's region, through ICU4X |
+| [0085](0085-page-names-fixed-registry-per-app.md) | Page names are fixed in the shell; what pages do is registered on each App |

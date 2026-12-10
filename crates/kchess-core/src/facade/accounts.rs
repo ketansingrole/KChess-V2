@@ -52,10 +52,6 @@ impl AccountsApi for Core {
             .await
     }
 
-    async fn account_email(&self, account: Username) -> Result<Reply<String>> {
-        self.services.lichess().account_email(&account.0).await
-    }
-
     async fn account_kid(&self, account: Username) -> Result<Reply<bool>> {
         self.services.lichess().account_kid(&account.0).await
     }

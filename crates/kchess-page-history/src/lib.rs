@@ -63,8 +63,6 @@ use kchess_ui_board::game_rows::{
 use list::*;
 
 const PAGE_SIZE: usize = 20;
-/// Below this page width the list keeps only the result and the players.
-const NARROW: Pixels = px(620.);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Source {
@@ -314,7 +312,7 @@ fn pgn(game: &PlayedGame) -> Option<String> {
 
 /// PGN's `Date`: the UTC day the game started, "2026.10.22".
 fn date_header(millis: f64) -> String {
-    crate::dates::utc_format(millis, "%Y.%m.%d").unwrap_or_else(|| "????.??.??".into())
+    crate::dates::utc_pgn_date(millis).unwrap_or_else(|| "????.??.??".into())
 }
 
 /// The game the last swipe back closed, to open again going forward while nothing changed since.
@@ -810,16 +808,15 @@ impl HistoryPage {
     /// Save the games listed (filter and search applied) as one PGN file where the player picks.
     /// Clock sessions have no moves to save and are left out.
     fn export_shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let pgns: Vec<String> = self
+        let games: Vec<PlayedGame> = self
             .listed(cx)
             .into_iter()
             .filter(|game| game.source != HistoryKind::Clock)
-            .filter_map(pgn)
+            .cloned()
             .collect();
-        if pgns.is_empty() {
+        if games.is_empty() {
             return;
         }
-        let count = pgns.len();
         let name = format!(
             "kchess-{}-games-{}.pgn",
             if self.source == Source::Computer {
@@ -827,15 +824,28 @@ impl HistoryPage {
             } else {
                 "board"
             },
-            crate::dates::today("%Y-%m-%d")
+            crate::dates::today_iso()
         );
-        let saved = crate::export::save_text(&name, pgns.join("\n\n"), cx);
-        let title = format!(
-            "Saved {}",
-            widgets::format_counted(count as f64, "game", "games")
-        );
+        let composing = cx.background_spawn(async move {
+            let pgns: Vec<String> = games.iter().filter_map(pgn).collect();
+            (pgns.len(), pgns.join("\n\n"))
+        });
+        let chosen = crate::export::choose_new_path(&name, cx);
+        let executor = cx.background_executor().clone();
         cx.spawn_in(window, async move |this, cx| {
-            let saved = saved.await;
+            let (saved, count) = match chosen.await {
+                Some(Ok(path)) => {
+                    let (count, text) = composing.await;
+                    let written =
+                        crate::export::write_file(&executor, path, text.into_bytes()).await;
+                    (Some(written), count)
+                }
+                other => (other, 0),
+            };
+            let title = format!(
+                "Saved {}",
+                widgets::format_counted(count as f64, "game", "games")
+            );
             this.update_in(cx, |this, window, cx| {
                 this.saved(title.into(), saved, window, cx)
             })
@@ -968,7 +978,7 @@ impl HistoryPage {
 
     fn narrow(&self) -> bool {
         let width = self.area.size().width;
-        width > px(0.) && width < NARROW
+        width > px(0.) && kchess_ui_nav::size_class::SizeClass::of(width).is_compact()
     }
 }
 

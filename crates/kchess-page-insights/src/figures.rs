@@ -1,15 +1,5 @@
 use super::*;
 
-const WEEKDAYS: [&str; 7] = [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-];
-
 pub(crate) fn record(record: &GameRecord) -> (f64, f64, f64) {
     (record.win as f64, record.draw as f64, record.loss as f64)
 }
@@ -23,7 +13,11 @@ pub(crate) fn by_time(hours: &[GameRecord]) -> Vec<(String, (f64, f64, f64))> {
                 let (win, draw, loss) = record(hour);
                 sum = (sum.0 + win, sum.1 + draw, sum.2 + loss);
             }
-            (format!("{start:02}:00–{:02}:00", start + 4), sum)
+            let hour = |hour: i8| kchess_ui::dates::hour_of_day(hour);
+            (
+                format!("{}–{}", hour(start as i8), hour(start as i8 + 4)),
+                sum,
+            )
         })
         .collect()
 }
@@ -134,7 +128,7 @@ pub(crate) fn result_parts(report: &InsightsReport) -> Vec<(&'static str, Rows)>
                 .by_weekday
                 .iter()
                 .enumerate()
-                .map(|(day, entry)| (WEEKDAYS[day % 7].to_string(), record(entry)))
+                .map(|(day, entry)| (kchess_ui::dates::weekday_from_sunday(day), record(entry)))
                 .collect(),
         ),
         ("By time of day", by_time(&report.by_hour)),

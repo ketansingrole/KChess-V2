@@ -696,7 +696,15 @@ impl HistoryPage {
             )
             .into_any_element()
         } else {
+            let compact = self.narrow();
+            let detail = if compact {
+                RowDetail::Brief
+            } else {
+                RowDetail::Full
+            };
             let head = h_flex()
+                .id("lichess-games-head")
+                .test_support()
                 .px(space::M)
                 .pb(space::S)
                 .gap(space::M)
@@ -720,7 +728,7 @@ impl HistoryPage {
                         ("lichess-game", index),
                         game,
                         self.side_of(game),
-                        RowDetail::Full,
+                        detail,
                         move |window, cx| {
                             page.update(cx, |this, cx| {
                                 this.open_lichess(chosen.clone(), window, cx)
@@ -731,7 +739,10 @@ impl HistoryPage {
                     )
                 })
                 .collect();
-            v_flex().child(head).children(rows).into_any_element()
+            v_flex()
+                .when(!compact, |list| list.child(head))
+                .children(rows)
+                .into_any_element()
         }
     }
 }

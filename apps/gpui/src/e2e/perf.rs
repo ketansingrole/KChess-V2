@@ -114,6 +114,7 @@ fn timed_start(cx: TestAppContext, profile: tempfile::TempDir) -> (Harness, [f64
     let core = started.elapsed();
     let started = Instant::now();
     cx.update(crate::startup::start);
+    super::started(&mut cx);
     let models = started.elapsed();
     let window = cx
         .update(|cx| cx.windows().first().copied())
@@ -366,4 +367,116 @@ fn keystroke(
         })
         .expect("the window is open");
     ms(started.elapsed())
+}
+
+const LINE: [&str; 12] = [
+    "e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6", "b5a4", "g8f6", "e1g1", "f8e7", "f1e1", "b7b5",
+];
+
+fn launched_window_ms(mut cx: TestAppContext) -> f64 {
+    let profile = tempfile::tempdir().expect("a temporary profile");
+    crate::profile::TEST_DATA_DIR.set(Some(profile.path().to_path_buf()));
+    cx.update(|cx| {
+        crate::startup::init(cx);
+    });
+    let began = Instant::now();
+    let never = cx.update(|cx| {
+        cx.background_spawn(futures::future::pending::<
+            Result<crate::core::Opened, String>,
+        >())
+    });
+    cx.update(|cx| crate::launch::begin_with(crate::launch::Look::default(), never, cx, |_| {}));
+    cx.run_until_parked();
+    let window = cx
+        .update(|cx| cx.windows().first().copied())
+        .expect("the launch window");
+    cx.update_window(window, |_, window, cx| draw(window, cx))
+        .expect("the window draws");
+    let shown = ms(began.elapsed());
+    crate::profile::TEST_DATA_DIR.set(None);
+    shown
+}
+
+fn launched_ready_ms(cx: &mut TestAppContext) -> (Harness, f64) {
+    let profile = tempfile::tempdir().expect("a temporary profile");
+    crate::profile::TEST_DATA_DIR.set(Some(profile.path().to_path_buf()));
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        crate::startup::init(cx);
+        cx.set_reduce_motion(true);
+        cx.set_global(kchess_ui_data::room::PinnedFreeSpace(super::ROOMY));
+    });
+    let began = Instant::now();
+    let dir = profile.path().to_path_buf();
+    let opening =
+        cx.update(|cx| cx.background_spawn(async move { crate::core::open_profile(dir) }));
+    cx.update(|cx| {
+        crate::launch::begin_with(
+            crate::launch::Look::default(),
+            opening,
+            cx,
+            crate::startup::start,
+        )
+    });
+    super::started(cx);
+    let window = cx
+        .update(|cx| cx.windows().first().copied())
+        .expect("the window");
+    cx.update_window(window, |_, window, cx| draw(window, cx))
+        .expect("the window draws");
+    let ready = ms(began.elapsed());
+    let mut app = Harness {
+        cx: cx.clone(),
+        window,
+        profile: Some(profile),
+        owns_app: false,
+        quit: false,
+    };
+    app.online();
+    (app, ready)
+}
+
+#[inline(never)]
+fn moving(app: &mut Harness, uci: &str) -> f64 {
+    use crate::pages::local::LocalPage;
+    app.cx.run_until_parked();
+    let started = Instant::now();
+    app.cx
+        .update_window(app.window, |_, window, cx| {
+            if let Some(local) = crate::shell::view::<LocalPage>(cx) {
+                local.update(cx, |local, cx| local.play(uci, cx));
+            }
+            draw(window, cx);
+        })
+        .expect("the window is open");
+    ms(started.elapsed())
+}
+
+#[gpui_kit::test]
+#[ignore = "a benchmark: run with --ignored --nocapture"]
+fn launch_and_a_move_on_this_platform(cx: &mut TestAppContext) {
+    super::environment();
+    let window = launched_window_ms(cx.new_app());
+    let (mut app, ready) = launched_ready_ms(cx);
+    app.cx
+        .update_window(app.window, |_, window, cx| {
+            crate::shell::open(Page::Local, window, cx)
+        })
+        .expect("the window is open");
+    app.settle();
+    let moves: Vec<f64> = LINE.iter().map(|uci| moving(&mut app, uci)).collect();
+    app.wait_for_moves(&[
+        "e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7", "Re1", "b5",
+    ]);
+    let report = json!({
+        "platform": std::env::consts::OS,
+        "launch_window_ms": window,
+        "launch_ready_ms": ready,
+        "input_to_frame_ms_p50": median(moves.clone()),
+        "input_to_frame_ms_max": moves.iter().copied().fold(0., f64::max),
+    });
+    println!("{report}");
+    if let Some(out) = kchess_host::env::var("KCHESS_PERF_OUT") {
+        std::fs::write(&out, report.to_string()).expect("the report is written");
+    }
 }

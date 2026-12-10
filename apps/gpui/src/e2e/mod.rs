@@ -23,6 +23,7 @@ mod database;
 mod fake_chesscom;
 mod fide;
 mod history;
+mod launch;
 mod lichess_engines;
 mod lichess_play;
 mod live_game;
@@ -85,6 +86,22 @@ fn draw(window: &mut Window, cx: &mut App) {
     });
 }
 
+pub(crate) fn started(cx: &mut TestAppContext) {
+    let waited = Instant::now();
+    loop {
+        cx.run_until_parked();
+        let open =
+            cx.update(|cx| cx.has_global::<crate::startup::Started>() && !cx.windows().is_empty());
+        if open {
+            return;
+        }
+        assert!(
+            waited.elapsed() < TIMEOUT,
+            "the app started from the profile"
+        );
+        std::thread::sleep(POLL);
+    }
+}
 /// How often a wait looks again.
 const POLL: Duration = Duration::from_millis(5);
 
@@ -268,7 +285,7 @@ impl Harness {
             }
         }
         cx.update(crate::startup::start);
-        cx.run_until_parked();
+        self::started(&mut cx);
         let window = cx
             .update(|cx| cx.windows().first().copied())
             .expect("the main window opened");
@@ -757,6 +774,9 @@ impl Harness {
         if !self.shows(SETTINGS_SHOWN) {
             self.click("settings");
         }
+        if self.shows("settings-categories") {
+            self.click("settings-categories");
+        }
         use crate::pages::settings::{Section, SectionGroup};
         let section = Section::ALL
             .into_iter()
@@ -807,7 +827,7 @@ fn environment() {
     static SET: OnceLock<()> = OnceLock::new();
     SET.get_or_init(|| {
         let engine = engine();
-        fake_lichess::grant_every_scope(&kchess_core_lichess::lichess::oauth::OAUTH_SCOPES);
+        fake_lichess::grant_every_scope(&kchess_core_lichess::lichess::oauth::every_scope());
         let lichess =
             kchess_host::env::var("KCHESS_E2E_LICHESS").unwrap_or_else(fake_lichess::base);
         set("KCHESS_CORE_MODE", "embedded");

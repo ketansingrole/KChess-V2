@@ -201,7 +201,12 @@ fn other_rows(section: Section) -> &'static [&'static str] {
         Section::Engine => &["Status", "Game review", "Review my games automatically"],
         Section::Ai => &["ChatGPT"],
         Section::Online => &["Check correspondence games"],
-        Section::Storage => &["Local scores", "Settings backup", "Diagnostics"],
+        Section::Storage => &[
+            "Local scores",
+            "Settings backup",
+            "Diagnostics",
+            "Delete all data",
+        ],
         Section::Gestures | Section::Analysis | Section::Accounts | Section::Updates => &[],
     }
 }
@@ -258,8 +263,6 @@ fn poll_row(minutes: f64) -> Option<IndexPath> {
 const OPTION_MIN: Pixels = px(92.);
 const APP_THEME_MIN: Pixels = px(112.);
 const OPTION_GAP: Pixels = px(8.);
-/// Below this page width each row puts its control under its title.
-const NARROW: Pixels = px(640.);
 
 /// A rung of the engine ladder, as Settings lists it.
 struct Rung {
@@ -286,7 +289,7 @@ pub struct SettingsPage {
     poll: Entity<SelectState<Vec<SharedString>>>,
     /// Interface size: Auto (its percent here) and the steps; refilled when either changes.
     zoom: Entity<SelectState<Vec<SharedString>>>,
-    zoom_shown: Option<(crate::interface_zoom::Setting, u16)>,
+    zoom_shown: Option<(crate::interface_zoom::Setting, u16, u16)>,
     ai_model: Entity<SelectState<Vec<SharedString>>>,
     ai_effort: Entity<SelectState<Vec<SharedString>>>,
     /// The models and choices the pickers show.
@@ -771,21 +774,31 @@ impl SettingsPage {
 
     /// The Interface size select shows the setting, and what Auto means on this display.
     fn sync_zoom(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        use crate::interface_zoom::{PERCENTS, Setting, auto_for};
-        let shown = (crate::interface_zoom::setting(cx), auto_for(window, cx));
+        use crate::interface_zoom::{PERCENTS, Setting, auto_for, largest_for};
+        let shown = (
+            crate::interface_zoom::setting(cx),
+            auto_for(window, cx),
+            largest_for(window, cx),
+        );
         if self.zoom_shown == Some(shown) {
             return;
         }
         self.zoom_shown = Some(shown);
-        let (setting, auto) = shown;
-        let items: Vec<SharedString> = std::iter::once(format!("Auto ({auto}%)").into())
-            .chain(PERCENTS.iter().map(|percent| format!("{percent}%").into()))
-            .collect();
+        let (setting, auto, largest) = shown;
+        let items: Vec<SharedString> =
+            std::iter::once(format!("Auto ({}%)", auto.min(largest)).into())
+                .chain(
+                    PERCENTS
+                        .iter()
+                        .filter(|percent| **percent <= largest)
+                        .map(|percent| format!("{percent}%").into()),
+                )
+                .collect();
         let row = match setting {
             Setting::Auto => 0,
             Setting::Percent(percent) => PERCENTS
                 .iter()
-                .position(|step| *step == percent)
+                .position(|step| *step == percent.min(largest))
                 .map_or(0, |index| index + 1),
         };
         self.zoom.update(cx, |select, cx| {
@@ -808,7 +821,7 @@ impl SettingsPage {
 
     fn narrow(&self) -> bool {
         let width = self.area.size().width;
-        width > px(0.) && width < NARROW
+        width > px(0.) && kchess_ui_nav::size_class::SizeClass::of(width).is_compact()
     }
 
     /// Show one category scrolled to the row titled `title` (as `section_rows` names it), which

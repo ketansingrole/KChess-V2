@@ -366,6 +366,7 @@ impl Core {
         for cleanup in before_release {
             cleanup();
         }
+        crate::core::erase_if_asked(&self.claim, &*self.host, false);
         self.claim.release();
     }
 }
