@@ -163,6 +163,20 @@ the old one's status `Superseded by NNNN`.
 | [0153](0153-workflow-files-checked.md) | Every workflow and repository action is checked by xtask's tests before it reaches GitHub |
 | [0154](0154-xtask-program-cache.md) | CI's `changes` job and the release tag's jobs run xtask's program from a cache keyed by every source it is built from |
 | [0155](0155-executables-written-and-started-under-one-lock.md) | An executable is written and a child process started under one lock |
+| [0175](0175-core-calls-take-turns.md) | Core calls start one at a time in the order they came, after the import, and a panic is an answer |
+| [0176](0176-core-clients-share-state-under-locks.md) | State several clients change is changed under one lock, and a client is asked only what it can answer |
+| [0177](0177-e2e-app-started-fresh-and-at-rest.md) | The app's end-to-end tests start it over a fresh profile, against stand-ins, roomy and without motion |
+| [0178](0178-e2e-harness-waits-on-app-state.md) | The app's end-to-end tests wait on what the window shows, in real time, for up to 30 s |
+| [0179](0179-home-names-games-as-the-game-page-and-rows-do.md) | Home's board card names its game as the game page and the Recent games row do |
+| [0180](0180-home-reads-only-what-its-card-needs.md) | Home reads only the computer session, caches its newest games by revision, and keeps its card when a read fails |
+| [0181](0181-board-squares-on-whole-device-pixels.md) | A board's side is rounded down so each square is a whole number of device pixels |
+| [0182](0182-play-layout-panel-ends-level-with-board-column.md) | A panel beside a board ends level with the board's column |
+| [0183](0183-play-layout-sized-in-the-frame-it-draws.md) | A board page sizes its board and panel in the frame it draws, from the shell's page area |
+| [0184](0184-lichess-request-admission.md) | Lichess requests are admitted through shared lanes, separate 429 cooldowns and a deadline, and only reads are sent again |
+| [0185](0185-page-area-cached-view.md) | The page is drawn as a cached view, told of the shared models it reads |
+| [0186](0186-pages-made-ahead.md) | Local play and the analysis board are made a moment after the window shows |
+| [0187](0187-sidebar-rail-and-narrow-window.md) | The sidebar collapses to a rail on the icons' column, and a narrow window opens it only for the moment |
+| [0188](0188-window-title-bar.md) | The window's title bar answers each press once, and leaves room for each platform's own controls |
 | [0200](0200-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |
 | [0201](0201-lichess-cloud-eval-cache.md) | A cloud evaluation is cached for ten minutes, a missing one too, and keeps only its legal moves |
 | [0202](0202-lichess-position-lookups.md) | Position lookups are validated, saved under stable keys, shared while in flight and shown stale when a refresh fails |
@@ -180,3 +194,10 @@ the old one's status `Superseded by NNNN`.
 | [0214](0214-sqlite-migrations-user-version.md) | A SQLite file's migrations are counted by its user_version, each in its own transaction |
 | [0215](0215-study-change-time-is-lichess-last-modified.md) | A study's change time is Lichess's own `Last-Modified`, never this computer's clock |
 | [0216](0216-study-upload-checks-baseline-and-resumes.md) | A study upload takes turns per study, writes only over the baseline, and resumes where an earlier one stopped |
+| [0246](0246-online-core-engine-help-lock.md) | The core locks engine help while a Lichess game is on the board, played elsewhere or about to open, and reports each change at once |
+| [0247](0247-analysis-newest-request-wins.md) | An analysis ends with one final update, the newest request wins, and a late start or stop changes nothing |
+| [0248](0248-analysis-lichess-registered-engine.md) | Analysis by an engine registered on Lichess reads as this computer's engine's lines |
+| [0249](0249-computer-search-warm-engine.md) | Computer moves come from one warm engine, every search sets all its options, and a search takes its place in line when it is called |
+| [0250](0250-player-search-pointer-and-layout.md) | A player search's list is drawn deferred and picks on mouse down, and a name link stops its click |
+| [0251](0251-view-preferences-read-one-by-one.md) | Each view preference is declared once and read on its own, so one unreadable value never loses the others |
+| [0252](0252-library-documents-read-as-written.md) | Library documents are read as the earlier release wrote them, and written back in the form they were read |
