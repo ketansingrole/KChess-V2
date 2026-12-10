@@ -277,7 +277,7 @@ impl InsightsPage {
     fn breakdowns(
         &self,
         report: &InsightsReport,
-        query: &InsightsQuery,
+        query: &InsightsQueryFields,
         own: Option<&str>,
         width: Pixels,
         palette: &Palette,

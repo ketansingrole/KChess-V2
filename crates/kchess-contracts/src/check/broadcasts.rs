@@ -1,39 +1,32 @@
 //! The arguments of broadcasts: their players, downloads and the forms of their organisers, each
 //! held to Lichess's own limits so a refusal is said here rather than by Lichess.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use super::*;
 use crate::types::{
-    BroadcastForm, BroadcastInfo, BroadcastRoundForm, BroadcastScope, BroadcastSource,
-    BroadcastSourceKind, BroadcastVisibility,
+    BroadcastForm, BroadcastFormFields, BroadcastInfo, BroadcastRoundForm,
+    BroadcastRoundFormFields, BroadcastSource, BroadcastSourceKind,
 };
 
 /// A page of a creator's broadcasts.
 pub type BroadcastPageNumber = Bounded<1, 1000>;
 
 /// A player of a broadcast tournament, as Lichess finds them: their FIDE id, or else their name.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct BroadcastPlayerId(pub String);
+pub struct BroadcastPlayerId(String);
 
-impl Validate for BroadcastPlayerId {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for BroadcastPlayerId {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: &str = "Invalid player.";
         let text: String = decode(value, |_| Some(INVALID))?;
         let text = js::trim(&text);
         min_chars(text, 1, Some(INVALID), "")?;
         max_chars(text, 200, Some(INVALID), "")?;
         Ok(BroadcastPlayerId(text.to_owned()))
-    }
-}
-
-impl Validate for BroadcastScope {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        let scopes: Vec<&str> = BroadcastScope::ALL.iter().map(|s| s.as_str()).collect();
-        picked(value, &scopes, Some("Invalid broadcast download."))
     }
 }
 
@@ -57,9 +50,11 @@ fn address(text: Option<String>, path: &str) -> Result<Option<String>, Refusal> 
     Ok(text)
 }
 
-impl Validate for BroadcastForm {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        let sent: BroadcastForm = decode(value, |keys| match keys {
+impl TryFrom<Value> for BroadcastForm {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
+        let sent: BroadcastFormFields = decode(value, |keys| match keys {
             ["visibility"] => Some("Invalid visibility."),
             _ => None,
         })?;
@@ -98,7 +93,7 @@ impl Validate for BroadcastForm {
             }
             None => None,
         };
-        Ok(BroadcastForm {
+        Ok(BroadcastForm(BroadcastFormFields {
             name: name.to_owned(),
             info,
             description,
@@ -106,7 +101,7 @@ impl Validate for BroadcastForm {
             show_rating_diffs: sent.show_rating_diffs,
             team_table: sent.team_table,
             visibility: sent.visibility,
-        })
+        }))
     }
 }
 
@@ -171,9 +166,11 @@ fn source(source: BroadcastSource) -> Result<BroadcastSource, Refusal> {
     })
 }
 
-impl Validate for BroadcastRoundForm {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        let sent: BroadcastRoundForm = decode(value, |keys| match keys {
+impl TryFrom<Value> for BroadcastRoundForm {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
+        let sent: BroadcastRoundFormFields = decode(value, |keys| match keys {
             ["source", "kind"] => Some("Invalid source."),
             ["startsAt"] => Some("Invalid start."),
             ["delay"] => Some("Invalid delay."),
@@ -196,21 +193,20 @@ impl Validate for BroadcastRoundForm {
         if let Some(delay) = sent.delay {
             within(delay, 0, 3600, Some("Invalid delay."), "delay")?;
         }
-        Ok(BroadcastRoundForm {
+        Ok(BroadcastRoundForm(BroadcastRoundFormFields {
             name: name.to_owned(),
             source: sent.source.map(source).transpose()?,
             starts_at: sent.starts_at,
             delay: sent.delay,
-        })
+        }))
     }
 }
 
-impl Validate for BroadcastVisibility {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        let all: Vec<&str> = BroadcastVisibility::ALL
-            .iter()
-            .map(|v| v.as_str())
-            .collect();
-        picked(value, &all, Some("Invalid visibility."))
-    }
-}
+parsed!(BroadcastPlayerId, BroadcastForm, BroadcastRoundForm);
+
+text!(BroadcastPlayerId);
+
+value!(
+    BroadcastForm: BroadcastFormFields,
+    BroadcastRoundForm: BroadcastRoundFormFields
+);

@@ -13,7 +13,7 @@ use super::explore::Reached;
 use super::{schema, search};
 use crate::store::sql::Sql as _;
 use kchess_contracts::error::{CoreError, Result};
-use kchess_contracts::types::GameDbQuery;
+use kchess_contracts::types::GameDbQueryFields;
 use kchess_domain::gamedb::patterns::{self, Material, Placement, Structure};
 use kchess_domain::gamedb::{self};
 use kchess_domain::perf::Speed;
@@ -23,7 +23,7 @@ const STOPPED: &str = "The search stopped.";
 const BATCH: usize = 256;
 
 /// Whether `query` needs its games replayed.
-pub(crate) fn deep(query: &GameDbQuery) -> bool {
+pub(crate) fn deep(query: &GameDbQueryFields) -> bool {
     query.speed.is_some()
         || query.material.is_some()
         || query.structure.is_some()
@@ -39,7 +39,7 @@ struct Wanted {
 }
 
 impl Wanted {
-    fn of(query: &GameDbQuery) -> Result<Wanted> {
+    fn of(query: &GameDbQueryFields) -> Result<Wanted> {
         let material = match query.material.as_deref() {
             Some(text) => Some(
                 Material::parse(text)
@@ -102,7 +102,7 @@ impl Wanted {
 }
 
 /// Every game the search's columns keep (all but its position and its deep filters), in id order.
-pub(crate) fn candidates(db: &Connection, query: &GameDbQuery) -> Result<Vec<Reached>> {
+pub(crate) fn candidates(db: &Connection, query: &GameDbQueryFields) -> Result<Vec<Reached>> {
     let (clauses, args) = search::filters(query, search::visible(db)?, search::worded(db)?);
     let mut select = db
         .prepare(&format!(
@@ -125,7 +125,7 @@ pub(crate) fn candidates(db: &Connection, query: &GameDbQuery) -> Result<Vec<Rea
 /// Those of `games` (in id order) the deep filters of `query` keep, in the same order.
 pub(crate) fn kept(
     db: &Connection,
-    query: &GameDbQuery,
+    query: &GameDbQueryFields,
     games: Vec<Reached>,
     stop: &AtomicBool,
 ) -> Result<Vec<Reached>> {

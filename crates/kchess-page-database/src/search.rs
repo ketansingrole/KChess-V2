@@ -8,7 +8,7 @@ use gpui_kit::component::input::InputState;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::{
-    GameDbQuery, GameDbResult, GameDbSide, GameDbSort, GameDbStructure, Speed,
+    GameDbQuery, GameDbQueryFields, GameDbResult, GameDbSide, GameDbSort, GameDbStructure, Speed,
 };
 use kchess_domain::gamedb::patterns::{Material, Placement};
 
@@ -116,9 +116,9 @@ struct TypedFilters {
 impl TypedFilters {
     /// `query` narrowed by what is typed, a player's games on `side`; a field that does not yet
     /// read as its filter (a year half typed) narrows nothing.
-    fn applied(&self, side: GameDbSide, query: GameDbQuery) -> GameDbQuery {
+    fn applied(&self, side: GameDbSide, query: GameDbQueryFields) -> GameDbQueryFields {
         let player = typed(&self.player);
-        GameDbQuery {
+        GameDbQueryFields {
             side: player.as_ref().map(|_| side),
             player,
             event: typed(&self.event),
@@ -246,9 +246,9 @@ impl DatabasePage {
     }
 
     /// The search the filters make of database `database`, for the page shown.
-    pub(super) fn query(&self, database: String, cx: &App) -> GameDbQuery {
+    pub(super) fn query(&self, database: String, cx: &App) -> GameDbQueryFields {
         let (offset, limit) = page_window(self.page, self.page_size);
-        let query = GameDbQuery {
+        let query = GameDbQueryFields {
             database,
             min_elo: self.min_elo,
             result: self.result,
@@ -258,7 +258,7 @@ impl DatabasePage {
             sort: Some(self.sort),
             offset,
             limit,
-            ..GameDbQuery::default()
+            ..GameDbQueryFields::default()
         };
         self.typed_filters(cx).applied(self.side, query)
     }
@@ -333,7 +333,11 @@ impl DatabasePage {
         self.asked = Some(query.clone());
         // Replaced by a newer search before its answer, it is dropped (`Loading::load`), which
         // stops it in the core rather than counting a million games for nobody.
-        let request = cx.global::<AppCore>().lookup(calls::GameDbGames { query });
+        let request = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::GameDbGames {
+                query: GameDbQuery::new(query)?,
+            })
+        }));
         self.loading.load(
             cx,
             "database",

@@ -49,7 +49,9 @@ impl VoiceApi for Core {
         // The window that starts listening last has the microphone.
         let mut owner = self.voice_owner.lock().await;
         *owner = Some(crate::connection::current_or_app());
-        self.voice.start(&grammar.0, sample_rate.0).await
+        self.voice
+            .start(grammar.as_slice(), sample_rate.get())
+            .await
     }
 
     async fn voice_accept(&self, audio: VoiceAudio) -> Result<Heard> {
@@ -57,7 +59,7 @@ impl VoiceApi for Core {
         if !is_mine(*owner, crate::connection::current_or_app()) {
             return Err(CoreError::new(ELSEWHERE));
         }
-        self.voice.accept(&audio.0).await
+        self.voice.accept(audio.as_str()).await
     }
 
     async fn voice_finish(&self) -> Result<Heard> {

@@ -89,13 +89,13 @@ crates/kchess-client/src/protocol.rs 62
 crates/kchess-client/src/runtime.rs 11
 crates/kchess-client/src/transport.rs 25
 crates/kchess-contracts/src/api.rs 68
-crates/kchess-contracts/src/check.rs 53
+crates/kchess-contracts/src/check.rs 49
 crates/kchess-contracts/src/check/accounts.rs 23
 crates/kchess-contracts/src/check/ai.rs 3
 crates/kchess-contracts/src/check/broadcasts.rs 9
 crates/kchess-contracts/src/check/decoder.rs 31
-crates/kchess-contracts/src/check/engine.rs 16
-crates/kchess-contracts/src/check/gamedb.rs 33
+crates/kchess-contracts/src/check/engine.rs 15
+crates/kchess-contracts/src/check/gamedb.rs 30
 crates/kchess-contracts/src/check/library.rs 33
 crates/kchess-contracts/src/check/lookups.rs 6
 crates/kchess-contracts/src/check/notifications.rs 4

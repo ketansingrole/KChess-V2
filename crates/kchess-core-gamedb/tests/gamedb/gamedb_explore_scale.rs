@@ -6,7 +6,7 @@
 
 use std::time::{Duration, Instant};
 
-use kchess_contracts::types::{DatabaseSource, LookupOptions};
+use kchess_contracts::types::{DatabaseSource, LookupOptionsFields};
 use kchess_core_base::host::Config;
 use kchess_core_gamedb::gamedb::{GameDbService, schema};
 
@@ -33,7 +33,9 @@ async fn gamedb_explore_scale() {
         games
             .import(
                 file.clone(),
-                kchess_contracts::check::PgnFilePath(file.clone()).packing(),
+                kchess_contracts::check::PgnFilePath::new(file.clone())
+                    .unwrap()
+                    .packing(),
                 None,
                 Some("Scale".into()),
                 DatabaseSource::Imported,
@@ -95,9 +97,9 @@ async fn gamedb_explore_scale() {
             kchess_domain::rules::make_fen(&kchess_domain::rules::default_position(
                 shakmaty::variant::Variant::Chess,
             )),
-            LookupOptions {
+            LookupOptionsFields {
                 database: Some(info.id.clone()),
-                ..LookupOptions::default()
+                ..LookupOptionsFields::default()
             },
         )
         .await
@@ -116,7 +118,7 @@ async fn gamedb_explore_scale() {
         for _ in 0..3 {
             let begun = Instant::now();
             total = games
-                .games(kchess_contracts::types::GameDbQuery {
+                .games(kchess_contracts::types::GameDbQueryFields {
                     database: info.id.clone(),
                     player: player.map(str::to_string),
                     event: event.map(str::to_string),
@@ -139,13 +141,13 @@ async fn gamedb_explore_scale() {
             "e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Nxe4 d4 Nd6 Bxc6 dxc6 dxe5 Nf5 Qxd8+ Kxd8",
         ),
     ];
-    let filter = |player: Option<&str>, color, min_elo, since: Option<&str>| LookupOptions {
+    let filter = |player: Option<&str>, color, min_elo, since: Option<&str>| LookupOptionsFields {
         database: Some(info.id.clone()),
         player: player.map(str::to_string),
         color,
         min_elo,
         since: since.map(str::to_string),
-        ..LookupOptions::default()
+        ..LookupOptionsFields::default()
     };
     let filters = [
         ("no filter", filter(None, None, None, None)),
@@ -265,7 +267,7 @@ async fn gamedb_explore_scale() {
             ("carlsen", Some("carlsen"), None),
             ("both 2400+", None, Some(2400)),
         ] {
-            let query = |offset| kchess_contracts::types::GameDbQuery {
+            let query = |offset| kchess_contracts::types::GameDbQueryFields {
                 database: info.id.clone(),
                 position: Some(fen.clone()),
                 player: player.map(str::to_string),

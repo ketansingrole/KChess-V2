@@ -42,14 +42,16 @@ fn start(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let (games, search) = chosen.parts();
-    let request = cx.global::<AppCore>().request(calls::GameDbMergeGames {
-        database: DatabaseId(database),
-        games,
-        search,
-        study: study.map(LibraryId),
-        name: name.map(StudyName),
-    });
+    let request = cx.global::<AppCore>().request(calls::build(|| {
+        let (games, search) = chosen.parts()?;
+        Ok(calls::GameDbMergeGames {
+            database: DatabaseId::new(database)?,
+            games,
+            search,
+            study: study.map(LibraryId::new).transpose()?,
+            name: name.map(StudyName::new).transpose()?,
+        })
+    }));
     window
         .spawn(cx, async move |cx| {
             let answer = request.await;

@@ -11,7 +11,9 @@ use std::rc::Rc;
 use futures::StreamExt as _;
 use futures::channel::{mpsc, oneshot};
 use gpui_kit::{App, AppContext as _, Context, Entity, Global};
-use kchess_contracts::types::{Library, ProfileArea, Study, StudyCommand, StudyCommandResult};
+use kchess_contracts::types::{
+    Library, ProfileArea, Study, StudyCommand, StudyCommandFields, StudyCommandResult,
+};
 use kchess_contracts::{CoreError, ErrorKind, Level};
 
 use crate::core::{Answer, AppCore, Reads};
@@ -100,8 +102,8 @@ pub fn init(library: &Library, cx: &mut App) {
 }
 
 /// The chapter a content save writes to an existing study.
-fn saved_chapter(command: &StudyCommand) -> Option<(String, String)> {
-    let StudyCommand::Save {
+fn saved_chapter(command: &StudyCommandFields) -> Option<(String, String)> {
+    let StudyCommandFields::Save {
         id: Some(id),
         chapter_id: Some(chapter),
         ..
@@ -114,10 +116,10 @@ fn saved_chapter(command: &StudyCommand) -> Option<(String, String)> {
 
 /// After a content save: the chapter it wrote, whose moves are now the base, and those moves.
 fn written_chapter(
-    command: &StudyCommand,
+    command: &StudyCommandFields,
     result: &StudyCommandResult,
 ) -> Option<((String, String), String)> {
-    let StudyCommand::Save {
+    let StudyCommandFields::Save {
         id,
         chapter_id,
         pgn,
@@ -138,10 +140,10 @@ fn written_chapter(
 }
 
 /// The study, and the chapter when only one goes, a removal takes out of the library.
-fn removed_by(command: &StudyCommand) -> Option<(&str, Option<&str>)> {
+fn removed_by(command: &StudyCommandFields) -> Option<(&str, Option<&str>)> {
     match command {
-        StudyCommand::Remove { id } => Some((id, None)),
-        StudyCommand::RemoveChapter { id, chapter_id } => Some((id, Some(chapter_id))),
+        StudyCommandFields::Remove { id } => Some((id, None)),
+        StudyCommandFields::RemoveChapter { id, chapter_id } => Some((id, Some(chapter_id))),
         _ => None,
     }
 }
@@ -181,12 +183,19 @@ impl Saving {
         reply: Option<oneshot::Sender<Result<StudyCommandResult, CoreError>>>,
     ) {
         let based_on = saved_chapter(&command).and_then(|key| self.bases.get(&key).cloned());
-        let call = calls::StudyCommand {
-            command: command.clone(),
-            incremental: Some(true),
-            based_on: based_on.map(kchess_contracts::check::ChapterPgn),
+        let call = based_on
+            .map(kchess_contracts::check::ChapterPgn::new)
+            .transpose()
+            .map(|based_on| calls::StudyCommand {
+                command: command.clone(),
+                incremental: Some(true),
+                based_on,
+            });
+        let result = match call {
+            Ok(call) => (self.send)(call).await,
+            Err(refused) => Err(refused),
         };
-        let result = (self.send)(call).await.inspect_err(|cause| {
+        let result = result.inspect_err(|cause| {
             let op = command.op();
             crate::log::write(
                 Level::Warn,
@@ -360,7 +369,7 @@ impl StudyLibrary {
     /// the core refused it.
     pub fn command(
         &self,
-        command: StudyCommand,
+        command: StudyCommandFields,
     ) -> impl std::future::Future<Output = Result<StudyCommandResult, String>> + 'static + use<>
     {
         let answer = self.command_answer(command);
@@ -370,17 +379,23 @@ impl StudyLibrary {
     /// `command`, with the core's error as it came: a stale chapter save is `ErrorKind::Conflict`.
     pub fn command_answer(
         &self,
-        command: StudyCommand,
+        command: StudyCommandFields,
     ) -> impl std::future::Future<Output = Result<StudyCommandResult, CoreError>> + 'static + use<>
     {
         let (reply, answer) = oneshot::channel();
-        let sent = self.writes.send(Write::Command {
-            command,
-            reply: Some(reply),
-        });
+        let refused = match StudyCommand::new(command) {
+            Ok(command) => {
+                let sent = self.writes.send(Write::Command {
+                    command,
+                    reply: Some(reply),
+                });
+                (!sent).then(|| CoreError::new(CLOSED))
+            }
+            Err(refused) => Some(refused),
+        };
         async move {
-            if !sent {
-                return Err(CoreError::new(CLOSED));
+            if let Some(refused) = refused {
+                return Err(refused);
             }
             answer.await.unwrap_or_else(|_| Err(CoreError::new(CLOSED)))
         }
@@ -444,7 +459,7 @@ pub fn ask_name(
     confirm: &'static str,
     window: &mut gpui_kit::Window,
     cx: &mut App,
-    command: impl Fn(String) -> StudyCommand + 'static,
+    command: impl Fn(String) -> StudyCommandFields + 'static,
 ) {
     use gpui_kit::component::WindowExt as _;
     let library = cx.global::<StudyHandle>().0.clone();
@@ -485,7 +500,7 @@ mod tests {
     use futures::executor::LocalPool;
     use futures::task::LocalSpawnExt as _;
     use kchess_contracts::CoreError;
-    use kchess_contracts::types::{Study, StudyChapter, StudyCommand, StudyCommandResult};
+    use kchess_contracts::types::{Study, StudyChapter, StudyCommandFields, StudyCommandResult};
     use std::collections::HashMap;
     use std::rc::Rc;
     use std::sync::{Arc, Mutex};
@@ -504,7 +519,7 @@ mod tests {
                 let result = if *refuse.lock().unwrap() {
                     Err(CoreError::new("disk full"))
                 } else {
-                    if let StudyCommand::Save { pgn, .. } = &call.command {
+                    if let StudyCommandFields::Save { pgn, .. } = &*call.command {
                         saved.lock().unwrap().push(pgn.clone());
                     }
                     Ok(StudyCommandResult::default())
@@ -586,8 +601,8 @@ mod tests {
         }
     }
 
-    fn chapter_save(id: Option<&str>, chapter: Option<&str>, pgn: &str) -> StudyCommand {
-        StudyCommand::Save {
+    fn chapter_save(id: Option<&str>, chapter: Option<&str>, pgn: &str) -> StudyCommandFields {
+        StudyCommandFields::Save {
             name: "A".into(),
             pgn: pgn.into(),
             id: id.map(str::to_string),
@@ -613,7 +628,7 @@ mod tests {
         let Ok(Queued::Write(Write::Command { command, .. })) = queue.try_recv() else {
             panic!("the save comes first");
         };
-        assert_eq!(command, save);
+        assert_eq!(*command, save);
         let Ok(Queued::Write(Write::Track { key, pgn })) = queue.try_recv() else {
             panic!("then the new base");
         };

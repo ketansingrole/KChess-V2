@@ -8,8 +8,41 @@ macro_rules! union {
     ($(#[$meta:meta])* $name:ident {
         $($(#[$variant_meta:meta])* $variant:ident = $wire:literal),+ $(,)?
     }) => {
+        $crate::union!(@declare [::serde::Deserialize] $(#[$meta])* $name {
+            $($(#[$variant_meta])* $variant = $wire),+
+        });
+    };
+    ($(#[$meta:meta])* $name:ident refused $refused:literal {
+        $($(#[$variant_meta:meta])* $variant:ident = $wire:literal),+ $(,)?
+    }) => {
+        $crate::union!(@declare [] $(#[$meta])* $name {
+            $($(#[$variant_meta])* $variant = $wire),+
+        });
+
+        impl<'de> ::serde::Deserialize<'de> for $name {
+            fn deserialize<D: ::serde::Deserializer<'de>>(sent: D) -> Result<Self, D::Error> {
+                $crate::named::key_or(sent, $refused)
+            }
+        }
+    };
+    ($(#[$meta:meta])* $name:ident refused {
+        $($(#[$variant_meta:meta])* $variant:ident = $wire:literal),+ $(,)?
+    }) => {
+        $crate::union!(@declare [] $(#[$meta])* $name {
+            $($(#[$variant_meta])* $variant = $wire),+
+        });
+
+        impl<'de> ::serde::Deserialize<'de> for $name {
+            fn deserialize<D: ::serde::Deserializer<'de>>(sent: D) -> Result<Self, D::Error> {
+                $crate::named::listed_key(sent, &[$($wire),+])
+            }
+        }
+    };
+    (@declare [$($deserialize:path)?] $(#[$meta:meta])* $name:ident {
+        $($(#[$variant_meta:meta])* $variant:ident = $wire:literal),+
+    }) => {
         #[derive(
-            ::serde::Serialize, ::serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq,
+            ::serde::Serialize, $($deserialize,)? Debug, Clone, Copy, PartialEq, Eq,
             PartialOrd, Ord, Hash, schemars::JsonSchema)]
         // After the derive, so a `#[serde(…)]` among them is the derive's.
         $(#[$meta])*
@@ -57,6 +90,12 @@ macro_rules! wire_enum {
     }) => {
         $crate::union!($(#[$meta])* $name { $($(#[$variant_meta])* $variant = $wire),+ });
         /// The wire values of the union, in declaration order.
+        pub const $konst: &[&str] = &[$($wire),+];
+    };
+    ($(#[$meta:meta])* $name:ident, $konst:ident refused $($refused:literal)? {
+        $($(#[$variant_meta:meta])* $variant:ident = $wire:literal),+ $(,)?
+    }) => {
+        $crate::union!($(#[$meta])* $name refused $($refused)? { $($(#[$variant_meta])* $variant = $wire),+ });
         pub const $konst: &[&str] = &[$($wire),+];
     };
 }

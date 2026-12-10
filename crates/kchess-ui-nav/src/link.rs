@@ -5,7 +5,7 @@
 
 use gpui_kit::{App, Window};
 use kchess_contracts::types::{
-    GameDbStructure, InsightsQuery, LichessGame, MissedTactic, OpeningChoice, Puzzle,
+    GameDbStructure, InsightsQueryFields, LichessGame, MissedTactic, OpeningChoice, Puzzle,
     TournamentSystem,
 };
 use kchess_domain::variant::Setup;
@@ -40,7 +40,7 @@ pub enum Link {
     /// Practice → Your mistakes on the drills of one kind of tactic from an Insights filter's
     /// reviewed games.
     PractiseTactic {
-        query: InsightsQuery,
+        query: InsightsQueryFields,
         tactic: MissedTactic,
     },
     /// Practice → Endgames → Your endgames, on these positions (FEN) of them.

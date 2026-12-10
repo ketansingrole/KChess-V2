@@ -245,9 +245,10 @@ pub struct TournamentDetail {
     pub extras: TournamentExtras,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct NewArena {
+#[schemars(rename = "NewArena")]
+pub struct NewArenaFields {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     pub clock_time: f64,
@@ -265,9 +266,14 @@ pub struct NewArena {
     pub description: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct NewArena(pub(crate) NewArenaFields);
+
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct NewSwiss {
+#[schemars(rename = "NewSwiss")]
+pub struct NewSwissFields {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     pub clock_limit: u32,
@@ -284,6 +290,10 @@ pub struct NewSwiss {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct NewSwiss(pub(crate) NewSwissFields);
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct BulkGame {
@@ -355,9 +365,10 @@ impl BulkRule {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct NewBulkPairing {
+#[schemars(rename = "NewBulkPairing")]
+pub struct NewBulkPairingFields {
     pub pairs: Vec<BulkPair>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clock: Option<BulkClock>,
@@ -376,3 +387,7 @@ pub struct NewBulkPairing {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<BulkRule>,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct NewBulkPairing(pub(crate) NewBulkPairingFields);

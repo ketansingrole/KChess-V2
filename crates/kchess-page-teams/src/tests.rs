@@ -72,8 +72,8 @@ fn arena() -> TournamentSummary {
 fn script_lichess(script: &Script, leader: bool) {
     script
         .on::<calls::SearchTeams>(|call| {
-            let text = call.text.map(|text| text.0).unwrap_or_default();
-            let page = call.page.map_or(1, |page| page.0);
+            let text = call.text.map(|text| text.into_string()).unwrap_or_default();
+            let page = call.page.map_or(1, |page| page.get());
             Ok(if text == "quiet" || page == 2 {
                 list(vec![team(QUIET, "Quiet Bishops", 2)], page as u32, 2)
             } else {
@@ -83,7 +83,7 @@ fn script_lichess(script: &Script, leader: bool) {
         .answer::<calls::TeamsOf>(vec![club(leader)])
         .answer::<calls::TeamUpdates>(Reply::Done(messages()))
         .on::<calls::Team>(move |call| {
-            Ok(match call.id.0.as_str() {
+            Ok(match call.id.as_str() {
                 CLUB => club(leader),
                 QUIET => LichessTeam {
                     open: false,

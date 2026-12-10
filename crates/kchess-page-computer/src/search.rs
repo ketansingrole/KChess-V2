@@ -2,6 +2,7 @@
 //! search that answers it.
 
 use super::*;
+use kchess_contracts::types::{BestMoveOptions, LookupOptionsFields};
 
 impl ComputerPage {
     /// Carry out what a transition asks, in order.
@@ -90,27 +91,30 @@ impl ComputerPage {
     }
 
     /// The position the computer is to move in, as a FEN.
-    fn search_fen(&self, request: &SearchRequest) -> Fen {
-        Fen(self
-            .position_at(request.count)
-            .as_ref()
-            .map(kchess_domain::rules::make_fen)
-            .unwrap_or_default())
+    fn search_fen(&self, request: &SearchRequest) -> Result<Fen, kchess_contracts::CoreError> {
+        Fen::new(
+            self.position_at(request.count)
+                .as_ref()
+                .map(kchess_domain::rules::make_fen)
+                .unwrap_or_default(),
+        )
     }
 
     /// A move people of `band` played here on Lichess, drawn as often as they played it; the
     /// search plays once their games are too few. When the explorer cannot answer (refused,
     /// offline, no login), the search plays for the rest of the game.
     fn move_from_explorer(&mut self, request: SearchRequest, band: u32, cx: &mut Context<Self>) {
-        let lookup = cx.global::<AppCore>().lookup(calls::PositionLookup {
-            kind: PositionLookupKind::Opening,
-            fen: self.search_fen(&request),
-            options: Some(LookupOptions {
-                speeds: Some(vec![Speed::Blitz, Speed::Rapid, Speed::Classical]),
-                ratings: Some(vec![band]),
-                ..LookupOptions::default()
-            }),
-        });
+        let lookup = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::PositionLookup {
+                kind: PositionLookupKind::Opening,
+                fen: self.search_fen(&request)?,
+                options: Some(LookupOptions::new(LookupOptionsFields {
+                    speeds: Some(vec![Speed::Blitz, Speed::Rapid, Speed::Classical]),
+                    ratings: Some(vec![band]),
+                    ..LookupOptionsFields::default()
+                })?),
+            })
+        }));
         cx.notify();
         self.search = Some(cx.spawn(async move |this, cx| {
             let found = lookup.await.warn_on_err();
@@ -134,11 +138,13 @@ impl ComputerPage {
 
     /// The move people of `band` would play here, from the engine's lines.
     fn human_search(&mut self, request: SearchRequest, band: u32, cx: &mut Context<Self>) {
-        let search = cx.global::<AppCore>().request(calls::HumanMove {
-            moves: Moves(request.moves.clone()),
-            rating: Bounded(u64::from(band)),
-            options: Some((&request.options).into()),
-        });
+        let search = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::HumanMove {
+                moves: Moves::new(request.moves.clone())?,
+                rating: Bounded::new(u64::from(band))?,
+                options: Some(BestMoveOptions::new((&request.options).into())?),
+            })
+        }));
         cx.notify();
         self.search = Some(cx.spawn(async move |this, cx| {
             let reply = search.await;
@@ -155,16 +161,18 @@ impl ComputerPage {
         sparring: Sparring,
         cx: &mut Context<Self>,
     ) {
-        let lookup = cx.global::<AppCore>().lookup(calls::PositionLookup {
-            kind: PositionLookupKind::Database,
-            fen: self.search_fen(&request),
-            options: Some(LookupOptions {
-                database: Some(sparring.database),
-                player: Some(sparring.player),
-                color: Some(!self.user_color()),
-                ..LookupOptions::default()
-            }),
-        });
+        let lookup = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::PositionLookup {
+                kind: PositionLookupKind::Database,
+                fen: self.search_fen(&request)?,
+                options: Some(LookupOptions::new(LookupOptionsFields {
+                    database: Some(sparring.database),
+                    player: Some(sparring.player),
+                    color: Some(!self.user_color()),
+                    ..LookupOptionsFields::default()
+                })?),
+            })
+        }));
         cx.notify();
         self.search = Some(cx.spawn(async move |this, cx| {
             let found = lookup.await.warn_on_err();
@@ -185,11 +193,13 @@ impl ComputerPage {
 
     /// The engine's search for the computer's move.
     fn engine_search(&mut self, request: SearchRequest, cx: &mut Context<Self>) {
-        let search = cx.global::<AppCore>().request(calls::BestMove {
-            moves: Moves(request.moves.clone()),
-            level: request.level,
-            options: Some((&request.options).into()),
-        });
+        let search = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::BestMove {
+                moves: Moves::new(request.moves.clone())?,
+                level: request.level,
+                options: Some(BestMoveOptions::new((&request.options).into())?),
+            })
+        }));
         cx.notify();
         self.search = Some(cx.spawn(async move |this, cx| {
             let reply = search.await;

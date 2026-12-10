@@ -19,7 +19,7 @@ use super::tree::TreeBuilder;
 use super::{explore, schema, search};
 use crate::store::sql::{Sql as _, transaction};
 use kchess_contracts::error::{CoreError, Result};
-use kchess_contracts::types::GameDbQuery;
+use kchess_contracts::types::GameDbQueryFields;
 use kchess_domain::gamedb;
 use kchess_domain::result::GameResult;
 
@@ -34,7 +34,7 @@ pub enum Selection {
     /// The games a search listed, by id.
     Games(Vec<u64>),
     /// Every game a search of the database finds, whatever its page.
-    Search(Box<GameDbQuery>),
+    Search(Box<GameDbQueryFields>),
     /// Every game that copies an earlier one (`duplicates`).
     Duplicates,
 }

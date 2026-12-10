@@ -57,12 +57,12 @@ impl SettingsApi for Core {
             BACKUP_KEY: settings,
         }))
         .map_err(|cause| CoreError::caused_by("Could not write the settings.", cause))?;
-        std::fs::write(&path.0, text)
+        std::fs::write(path.as_str(), text)
             .map_err(|cause| CoreError::caused_by("Could not save the settings there.", cause))
     }
 
     async fn settings_import(&self, path: SettingsFilePath) -> Result<Settings> {
-        let mut restored = read_backup(std::path::Path::new(&path.0))?;
+        let mut restored = read_backup(std::path::Path::new(path.as_str()))?;
         let _writing = self.settings_writes.lock().await;
         let current = self.get_settings().await?;
         restored.core.engine_path = current.core.engine_path;

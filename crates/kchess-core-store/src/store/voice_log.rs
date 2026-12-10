@@ -1,7 +1,9 @@
 //! What voice input heard and what came of it, kept to see which
 //! words it mishears. Oldest entries beyond `MAX_ENTRIES` are dropped.
 
-use kchess_contracts::types::{VoiceAttempt, VoiceAttemptInput, VoiceUpdate, VoiceWord};
+use kchess_contracts::types::{
+    VoiceAttempt, VoiceAttemptInput, VoiceAttemptInputFields, VoiceUpdate, VoiceWord,
+};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 
@@ -115,21 +117,29 @@ pub fn voice_history(host: &dyn Host, db: &Connection, limit: u32) -> Result<Vec
                 continue;
             }
         };
-        entries.push(VoiceAttempt {
-            id,
-            at,
-            input: VoiceAttemptInput {
-                source,
-                heard,
-                confidence,
-                words,
-                outcome,
-                parsed,
-                expected,
-                fen,
-                retry_of,
-            },
+        let input = VoiceAttemptInput::new(VoiceAttemptInputFields {
+            source,
+            heard,
+            confidence,
+            words,
+            outcome,
+            parsed,
+            expected,
+            fen,
+            retry_of,
         });
+        let input = match input {
+            Ok(input) => input,
+            Err(refusal) => {
+                host.log(
+                    Level::Debug,
+                    "voice",
+                    &format!("Voice log row {id} is not readable: {}", refusal.message),
+                );
+                continue;
+            }
+        };
+        entries.push(VoiceAttempt { id, at, input });
     }
     Ok(entries)
 }
@@ -236,7 +246,6 @@ mod tests {
                 "outcome": "played",
                 "parsed": "Nf3",
                 "fen": "8/8/8/8/8/8/8/8 w - - 0 1",
-                "expected": null,
             }),
         );
         let retry = save(

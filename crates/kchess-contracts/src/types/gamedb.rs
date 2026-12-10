@@ -14,9 +14,10 @@ union!(#[doc = "Where a player's games are downloaded from."] GameSite {
     Chesscom = "chesscom",
 });
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct PlayerGames {
+#[schemars(rename = "PlayerGames")]
+pub struct PlayerGamesFields {
     pub site: GameSite,
     pub username: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -27,13 +28,22 @@ pub struct PlayerGames {
     pub rated: bool,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct PlayerGames(pub(crate) PlayerGamesFields);
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct LichessGames {
+#[schemars(rename = "LichessGames")]
+pub struct LichessGamesFields {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub month: Option<String>,
     pub min_rating: u32,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct LichessGames(pub(crate) LichessGamesFields);
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -409,9 +419,10 @@ impl From<kchess_domain::gamedb::patterns::Structure> for GameDbStructure {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct GameDbQuery {
+#[schemars(rename = "GameDbQuery")]
+pub struct GameDbQueryFields {
     pub database: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub player: Option<String>,
@@ -450,6 +461,10 @@ pub struct GameDbQuery {
     pub offset: u32,
     pub limit: u32,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct GameDbQuery(pub(crate) GameDbQueryFields);
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]

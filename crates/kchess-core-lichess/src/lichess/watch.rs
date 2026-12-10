@@ -15,7 +15,7 @@ use std::time::Duration;
 pub use kchess_contracts::types::{
     BroadcastGame, BroadcastRoundPlace, BroadcastRoundRef, BroadcastSummary, BroadcastTourDetail,
     BroadcastUpdate, TvChannel, TvPastGame, WatchClock, WatchFrame, WatchPlayer, WatchState,
-    WatchTarget,
+    WatchTarget, WatchTargetFields,
 };
 
 use crate::host::Host;

@@ -251,7 +251,7 @@ core_api! {
 
     trait OnlineApi {
         StartOnline = "startOnline" fn start_online(
-            options: crate::types::OnlineOptions
+            options: OnlineGameOptions
         ) -> StartResult;
         ResumeOnline = "resumeOnline" fn resume_online() -> Option<Resumed>;
         AssistanceStatus = "assistanceStatus" fn assistance_status() -> crate::types::Assistance;
@@ -284,7 +284,7 @@ core_api! {
         ) -> ();
         CancelChallenge = "cancelChallenge" fn cancel_challenge(id: GameId) -> ();
         CreateGameLink = "createGameLink" fn create_game_link(
-            options: crate::types::OnlineOptions
+            options: OnlineGameOptions
         ) -> Reply<GameLinks>;
         CancelGameLink = "cancelGameLink" fn cancel_game_link(
             account: Username,

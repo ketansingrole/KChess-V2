@@ -181,7 +181,7 @@ pub(crate) fn structure_parts(
 
 pub(crate) fn tactic_parts(
     tactics: Option<&TacticsReport>,
-    query: Option<&InsightsQuery>,
+    query: Option<&InsightsQueryFields>,
     palette: &Palette,
 ) -> Vec<(&'static str, Vec<AnyElement>)> {
     let Some(tactics) = tactics.filter(|tactics| !tactics.kinds.is_empty()) else {

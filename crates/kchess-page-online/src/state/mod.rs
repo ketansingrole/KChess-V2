@@ -7,9 +7,9 @@ use std::time::{Duration, Instant};
 
 use futures::FutureExt as _;
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
-use kchess_contracts::check::{GameId, PresenceUsers, Uci, Username, Validate};
+use kchess_contracts::check::{GameId, OnlineGameOptions, PresenceUsers, Uci, Username};
 use kchess_contracts::types::{Assistance, Lane, OnlineConnection, OnlinePhase, Resumed};
-use kchess_contracts::types::{ChallengeColor, OnlineAction, OnlineOptions};
+use kchess_contracts::types::{ChallengeColor, OnlineAction};
 use kchess_contracts::types::{
     ChallengeInfo, ChallengeTimeControl, ChatRoom, DeclineReason, LobbyState, NotificationKind,
     OngoingGame, PresenceReport,
@@ -388,37 +388,47 @@ impl OnlineState {
         let done = |_| Reply::Done;
         let call = match call {
             Call::StartOnline(options) => {
-                reply(core.request(calls::StartOnline { options }), |started| {
-                    Reply::Started {
-                        challenge: started.url.is_some_and(|url| !url.is_empty()),
-                    }
+                let request = OnlineGameOptions::new(options)
+                    .map(|options| core.request(calls::StartOnline { options }));
+                reply(async move { request?.await }, |started| Reply::Started {
+                    challenge: started.url.is_some_and(|url| !url.is_empty()),
                 })
             }
             Call::CancelOnline => reply(core.request(calls::CancelOnline {}), done),
             Call::ResumeOnline => reply(core.request(calls::ResumeOnline {}), Reply::Resumed),
             Call::OpenGame { account, id } => reply(
-                core.request(calls::OpenGame {
-                    account: Username(account),
-                    id: GameId(id),
-                }),
+                core.request(calls::build(|| {
+                    Ok(calls::OpenGame {
+                        account: Username::new(account)?,
+                        id: GameId::new(id)?,
+                    })
+                })),
                 done,
             ),
             Call::PlayOnline { id, uci } => reply(
-                core.request(calls::PlayOnline {
-                    id: GameId(id),
-                    r#move: Uci(uci),
-                }),
+                core.request(calls::build(|| {
+                    Ok(calls::PlayOnline {
+                        id: GameId::new(id)?,
+                        r#move: Uci::new(uci)?,
+                    })
+                })),
                 done,
             ),
             Call::OnlineAction { id, action } => reply(
-                core.request(calls::OnlineAction {
-                    id: GameId(id),
-                    action,
-                }),
+                core.request(calls::build(|| {
+                    Ok(calls::OnlineAction {
+                        id: GameId::new(id)?,
+                        action,
+                    })
+                })),
                 done,
             ),
             Call::OnlineChat { id } => reply(
-                core.request(calls::OnlineChat { id: GameId(id) }),
+                core.request(calls::build(|| {
+                    Ok(calls::OnlineChat {
+                        id: GameId::new(id)?,
+                    })
+                })),
                 |lines| {
                     Reply::Chat(
                         lines
@@ -536,8 +546,8 @@ impl OnlineState {
         if let Some(rematch) = rematch {
             wanted.rematch(rematch);
         }
-        let options: OnlineOptions = match typed(&wanted) {
-            Ok(options) => options,
+        let options = match typed::<OnlineGameOptions>(&wanted) {
+            Ok(options) => options.into_options(),
             Err(refused) => {
                 notice(cx, kchess_ui_app::loading::failure("online-game", &refused));
                 return;
@@ -624,11 +634,13 @@ impl OnlineState {
         if id.is_empty() || text.trim().is_empty() {
             return Task::ready(false);
         }
-        let call = cx.global::<AppCore>().request(calls::SendChat {
-            id: GameId(id),
-            room,
-            text: kchess_contracts::check::ChatText(text.trim().to_string()),
-        });
+        let call = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::SendChat {
+                id: GameId::new(id)?,
+                room,
+                text: kchess_contracts::check::ChatText::new(text.trim().to_string())?,
+            })
+        }));
         cx.spawn(async move |_, cx| match call.await {
             Ok(_) => true,
             Err(cause) => {
@@ -709,15 +721,15 @@ impl OnlineState {
         }
         let opponent = self.model.opponent_id.clone();
         let ids = if opponent.is_empty() {
-            PresenceUsers(vec![me])
+            PresenceUsers::new([me])
         } else {
-            PresenceUsers(vec![me, opponent])
+            PresenceUsers::new([me, opponent])
         };
         let epoch = self.presence_epoch.current();
         self.presence_pending = true;
         let call = cx
             .global::<AppCore>()
-            .request(calls::Presence { usernames: ids });
+            .request(ids.map(|usernames| calls::Presence { usernames }));
         cx.spawn(async move |this, cx| {
             let answer = call.await;
             this.update(cx, |this, cx| {
@@ -949,9 +961,11 @@ fn resume_quietly(state: Entity<OnlineState>, quiet_first: bool, cx: &mut App) {
     let core = cx.global::<AppCore>().clone();
     let resume = async move {
         if quiet_first {
-            core.request(calls::StayConnected {
-                account: OptionalAccount(String::new()),
-            })
+            core.request(calls::build(|| {
+                Ok(calls::StayConnected {
+                    account: OptionalAccount::new(String::new())?,
+                })
+            }))
             .await
             .warn_on_err();
         }
@@ -993,10 +1007,10 @@ impl OnlineState {
     }
 }
 
-fn typed<T: Validate>(sent: &impl serde::Serialize) -> Result<T, CoreError> {
+fn typed<T: serde::de::DeserializeOwned>(sent: &impl serde::Serialize) -> Result<T, CoreError> {
     let sent = serde_json::to_value(sent)
         .map_err(|cause| CoreError::wrap("Could not check the game.", cause))?;
-    T::validate(sent).map_err(CoreError::new)
+    kchess_contracts::check::check(sent).map_err(CoreError::new)
 }
 
 #[derive(serde::Serialize)]

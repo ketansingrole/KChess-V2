@@ -16,7 +16,7 @@ use crate::tablebase::slips;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{
     AccuracyReport, BandRecord, Blunders, BlundersByTime, ByColor, ClockAt, EndgameGoal,
-    EndgameRecord, EndgameReport, EndingRecord, GameDbStructure, GameRecord, InsightsQuery,
+    EndgameRecord, EndgameReport, EndingRecord, GameDbStructure, GameRecord, InsightsQueryFields,
     InsightsReport, Judgment, MistakeRates, OpeningRecord, PhaseTime, SpeedRecord, StoredReview,
     Streaks, StructureRecord, StructureReport, TacticRecord, TacticsReport, TimeUseReport,
 };
@@ -95,7 +95,7 @@ impl<T> Slots<T> {
     }
 }
 
-fn clauses(query: &InsightsQuery, prefix: &str, now: f64) -> Result<(Vec<String>, Vec<Sql>)> {
+fn clauses(query: &InsightsQueryFields, prefix: &str, now: f64) -> Result<(Vec<String>, Vec<Sql>)> {
     let mut clauses = vec![format!("{prefix}account = ?")];
     let mut params = vec![Sql::Text(query.account.clone())];
     if let Some(speed) = query.speed {
@@ -128,7 +128,7 @@ fn clauses(query: &InsightsQuery, prefix: &str, now: f64) -> Result<(Vec<String>
 
 pub fn report_key(
     db: &Connection,
-    query: &InsightsQuery,
+    query: &InsightsQueryFields,
     tables: Option<&Arc<Tablebase<Chess>>>,
 ) -> Result<String> {
     let offset: (i64, i64, i64) = db
@@ -147,7 +147,7 @@ pub fn report_key(
     Ok(format!("{filter} {:?} {offset:?}", tables.map(Arc::as_ptr)))
 }
 
-pub fn unchanged_until(db: &Connection, query: &InsightsQuery, now: f64) -> Result<f64> {
+pub fn unchanged_until(db: &Connection, query: &InsightsQueryFields, now: f64) -> Result<f64> {
     let Some(days) = query.days.filter(|days| *days > 0) else {
         return Ok(f64::INFINITY);
     };
@@ -165,7 +165,7 @@ pub fn unchanged_until(db: &Connection, query: &InsightsQuery, now: f64) -> Resu
     Ok(oldest.map_or(f64::INFINITY, |oldest| oldest + days as f64 * DAY_MS))
 }
 
-fn played_variants(db: &Connection, query: &InsightsQuery) -> Result<Vec<Variant>> {
+fn played_variants(db: &Connection, query: &InsightsQueryFields) -> Result<Vec<Variant>> {
     let mut statement = db
         .prepare(
             "SELECT DISTINCT perf FROM games
@@ -188,7 +188,7 @@ fn played_variants(db: &Connection, query: &InsightsQuery) -> Result<Vec<Variant
 pub fn insights(
     host: &dyn Host,
     db: &Connection,
-    query: &InsightsQuery,
+    query: &InsightsQueryFields,
     now: f64,
 ) -> Result<InsightsReport> {
     let (clauses, params) = clauses(query, "", now)?;
@@ -438,7 +438,7 @@ impl Tally {
 #[doc(hidden)]
 pub fn replayed_games(
     db: &Connection,
-    query: &InsightsQuery,
+    query: &InsightsQueryFields,
     now: f64,
     tables: Option<&Tablebase<Chess>>,
 ) -> Result<(Option<EndgameReport>, Option<StructureReport>)> {
@@ -454,7 +454,7 @@ pub struct ReplayRow {
 
 pub fn replay_rows(
     db: &Connection,
-    query: &InsightsQuery,
+    query: &InsightsQueryFields,
     now: f64,
 ) -> Result<Option<Vec<ReplayRow>>> {
     if query
@@ -641,7 +641,7 @@ pub struct Row {
 fn accuracy_report(
     host: &dyn Host,
     db: &Connection,
-    query: &InsightsQuery,
+    query: &InsightsQueryFields,
     now: f64,
 ) -> Result<Option<AccuracyReport>> {
     let (clauses, params) = clauses(query, "g.", now)?;
@@ -898,7 +898,7 @@ impl Clocks {
 fn time_use_report(
     host: &dyn Host,
     db: &Connection,
-    query: &InsightsQuery,
+    query: &InsightsQueryFields,
     now: f64,
 ) -> Result<Option<TimeUseReport>> {
     let (clauses, params) = clauses(query, "g.", now)?;
@@ -993,7 +993,7 @@ impl Tactics {
 fn tactics_report(
     host: &dyn Host,
     db: &Connection,
-    query: &InsightsQuery,
+    query: &InsightsQueryFields,
     now: f64,
 ) -> Result<Option<TacticsReport>> {
     let mut tactics = Tactics::default();
@@ -1026,7 +1026,7 @@ fn tactics_report(
 
 pub(crate) fn reviewed_games(
     db: &Connection,
-    query: &InsightsQuery,
+    query: &InsightsQueryFields,
     now: f64,
 ) -> Result<Vec<(String, String, String)>> {
     let (clauses, params) = clauses(query, "g.", now)?;

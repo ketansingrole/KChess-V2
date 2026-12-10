@@ -1,22 +1,24 @@
 //! The arguments of the review methods: a game to review, a review's key and games' ids.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use kchess_domain::misc::patterns;
 use kchess_domain::{js, replay};
 
 use super::*;
-use crate::types::ReviewRequest;
+use crate::types::{ReviewRequest, ReviewRequestFields};
 
 const HISTORY: &str = "Invalid game position or move history.";
 
 /// Up to one history page of Lichess game ids.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct GameIds(pub Vec<String>);
+pub struct GameIds(Vec<String>);
 
-impl Validate for GameIds {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for GameIds {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let ids: Vec<String> = decode(value, |keys| match keys {
             [] => Some("Invalid game list."),
             _ => Some("Invalid game id."),
@@ -31,7 +33,7 @@ impl Validate for GameIds {
 
 /// The request's moves replay from its position, by its variant's rules for a variant game; a
 /// variant with standard rules is dropped and the account is trimmed.
-pub(crate) fn review_request(mut request: ReviewRequest) -> Result<ReviewRequest, Refusal> {
+pub(crate) fn review_request(mut request: ReviewRequestFields) -> Result<ReviewRequest, Refusal> {
     let variant = other_variant(request.variant);
     match variant {
         Some(_) => max_chars(&request.fen, 120, Some("Invalid position."), "fen")?,
@@ -66,12 +68,14 @@ pub(crate) fn review_request(mut request: ReviewRequest) -> Result<ReviewRequest
         }
     };
     ensure(replayed, Some(HISTORY), "", String::new)?;
-    Ok(request)
+    Ok(ReviewRequest(request))
 }
 
-impl Validate for ReviewRequest {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        let request: ReviewRequest = decode(value, |keys| match keys {
+impl TryFrom<Value> for ReviewRequest {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
+        let request = decode(value, |keys| match keys {
             ["fen"] => Some("Invalid position."),
             ["moves", rest @ ..] => move_list_messages(rest),
             ["gameId"] => Some("Invalid game id."),
@@ -86,20 +90,28 @@ impl Validate for ReviewRequest {
 /// `reviewGet`'s position and moves: without a variant the position alone is checked first, as
 /// analysis would take it; then they must make a review.
 pub(crate) fn review_get(
-    (Fen(fen), Moves(moves), variant): &(Fen, Moves, Option<Variant>),
+    (Fen(fen), moves, variant): &(Fen, Moves, Option<Variant>),
 ) -> Result<(), Refusal> {
     if variant.is_none() {
         analysis_position(fen, None)?;
     }
-    review_request(ReviewRequest {
+    review_request(ReviewRequestFields {
         fen: fen.clone(),
-        moves: moves.clone(),
+        moves: moves.to_vec(),
         variant: *variant,
         game_id: None,
         account: None,
     })
     .map(drop)
 }
+
+parsed!(GameIds);
+
+parsed!(ReviewRequest);
+
+list!(GameIds);
+
+value!(ReviewRequest: ReviewRequestFields);
 
 #[cfg(test)]
 mod tests {
@@ -108,11 +120,11 @@ mod tests {
     #[test]
     fn a_review_of_moves_that_do_not_replay_is_refused() {
         let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-        let asked = (Fen(start.into()), Moves(vec!["e2e5".into()]), None);
+        let asked = (Fen(start.into()), Moves::new(["e2e5"]).unwrap(), None);
         assert_eq!(review_get(&asked), Err(HISTORY.into()));
         let asked = (
             Fen(start.into()),
-            Moves(vec!["e2e4".into()]),
+            Moves::new(["e2e4"]).unwrap(),
             Some(Variant::Chess960),
         );
         assert_eq!(review_get(&asked), Ok(()));

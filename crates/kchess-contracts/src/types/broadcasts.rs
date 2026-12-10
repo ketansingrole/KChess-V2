@@ -3,9 +3,9 @@
 
 use super::*;
 
-union!(#[doc = "What a broadcast download takes: one round, or every round of the tournament."] BroadcastScope { Round = "round", Tour = "tour" });
+union!(#[doc = "What a broadcast download takes: one round, or every round of the tournament."] BroadcastScope refused "Invalid broadcast download." { Round = "round", Tour = "tour" });
 
-union!(#[doc = "Who can see a broadcast."] BroadcastVisibility { Public = "public", Unlisted = "unlisted", Private = "private" });
+union!(#[doc = "Who can see a broadcast."] BroadcastVisibility refused "Invalid visibility." { Public = "public", Unlisted = "unlisted", Private = "private" });
 
 union!(#[doc = "Where a broadcast round's games come from: pushed to it, or read by Lichess from one PGN address, several, Lichess games or Lichess players."] BroadcastSourceKind { Push = "push", Url = "url", Urls = "urls", Ids = "ids", Users = "users" });
 
@@ -146,7 +146,8 @@ pub struct BroadcastGroup {
 /// edit leaves out.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct BroadcastForm {
+#[schemars(rename = "BroadcastForm")]
+pub struct BroadcastFormFields {
     pub name: String,
     #[serde(default)]
     pub info: BroadcastInfo,
@@ -162,6 +163,10 @@ pub struct BroadcastForm {
     pub visibility: BroadcastVisibility,
 }
 
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct BroadcastForm(pub(crate) BroadcastFormFields);
+
 /// Where a round's games come from, and the address, game ids or players it reads.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -175,7 +180,8 @@ pub struct BroadcastSource {
 /// A broadcast round to add, or what to change of one: an edit changes only what it names.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct BroadcastRoundForm {
+#[schemars(rename = "BroadcastRoundForm")]
+pub struct BroadcastRoundFormFields {
     pub name: String,
     /// None: pushed games for a new round, the source unchanged for an edit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -187,6 +193,10 @@ pub struct BroadcastRoundForm {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delay: Option<u32>,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct BroadcastRoundForm(pub(crate) BroadcastRoundFormFields);
 
 /// What Lichess made of pushed PGN: how many games it took, and why it refused any.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]

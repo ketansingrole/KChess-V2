@@ -27,7 +27,7 @@ use kchess_ui_board::{board, export, game, widgets};
 
 use kchess_contracts::calls;
 use kchess_contracts::check::{ChapterName, LichessId, PgnText, StudyId, Username};
-use kchess_contracts::types::{StudiesSort, StudiesTab, StudySyncRequest};
+use kchess_contracts::types::{StudiesSort, StudiesTab, StudySyncRequest, StudySyncRequestFields};
 use kchess_ui_nav::page::PageView;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -42,7 +42,7 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
-use kchess_contracts::types::{ChapterInput, Study, StudyCommand, StudyCommandResult};
+use kchess_contracts::types::{ChapterInput, Study, StudyCommandFields, StudyCommandResult};
 use kchess_domain::records::studies::StudySummary;
 use kchess_ui::notice::Notice;
 use shakmaty::Color;
@@ -348,7 +348,7 @@ impl StudiesPage {
 
     /// Send a command and show its answer; a failure is a notification.
     fn run(
-        command: StudyCommand,
+        command: StudyCommandFields,
         window: &mut Window,
         cx: &mut App,
         then: impl FnOnce(StudyCommandResult, &mut Window, &mut App) + 'static,
@@ -381,7 +381,7 @@ impl StudiesPage {
             "Rename",
             window,
             cx,
-            move |name| StudyCommand::Rename {
+            move |name| StudyCommandFields::Rename {
                 id: id.clone(),
                 name,
             },
@@ -391,7 +391,7 @@ impl StudiesPage {
     /// Delete a study (or its offline copy); Undo brings it back.
     fn remove(id: String, window: &mut Window, cx: &mut App) {
         Self::run(
-            StudyCommand::Remove { id },
+            StudyCommandFields::Remove { id },
             window,
             cx,
             |result, window, cx| {
@@ -406,7 +406,7 @@ impl StudiesPage {
                         "Undo",
                         move |window, cx| {
                             Self::run(
-                                StudyCommand::Restore {
+                                StudyCommandFields::Restore {
                                     study: removed.clone(),
                                 },
                                 window,
@@ -516,7 +516,7 @@ impl StudiesPage {
                     .join("\n\n");
                 let marked = this
                     .update(cx, |_, cx| {
-                        library.read(cx).command(StudyCommand::MarkCloud {
+                        library.read(cx).command(StudyCommandFields::MarkCloud {
                             id: id.clone(),
                             account: account.clone(),
                             remote_id: remote.clone(),
@@ -622,7 +622,7 @@ impl StudiesPage {
                     .item(PopupMenuItem::new("Duplicate").icon(icon("copy")).on_click(
                         move |_, window, cx| {
                             Self::run(
-                                StudyCommand::Duplicate {
+                                StudyCommandFields::Duplicate {
                                     id: duplicate.clone(),
                                 },
                                 window,
@@ -886,26 +886,30 @@ async fn push_to_lichess(
     let (remote, synced) = if let Some(cloud) = linked {
         let remote = cloud.id.clone();
         let synced = core
-            .request(calls::SyncLichessStudy {
-                request: StudySyncRequest {
-                    account: account.to_string(),
-                    study_id: remote.clone(),
-                    baseline: cloud.downloaded_pgn.clone(),
-                    pgn,
-                },
-            })
+            .request(calls::build(|| {
+                Ok(calls::SyncLichessStudy {
+                    request: StudySyncRequest::new(StudySyncRequestFields {
+                        account: account.to_string(),
+                        study_id: remote.clone(),
+                        baseline: cloud.downloaded_pgn.clone(),
+                        pgn,
+                    })?,
+                })
+            }))
             .await
             .map_err(|cause| cause.message)?;
         (remote, Some(synced.done().ok_or_else(reconnect)?))
     } else {
         let name: String = study.name.chars().take(100).collect();
         let exported = core
-            .request(calls::ExportToLichessStudy {
-                account: Username(account.to_string()),
-                study_id: StudyId::default(),
-                name: ChapterName(name),
-                pgn: PgnText(pgn),
-            })
+            .request(calls::build(|| {
+                Ok(calls::ExportToLichessStudy {
+                    account: Username::new(account.to_string())?,
+                    study_id: StudyId::default(),
+                    name: ChapterName::new(name)?,
+                    pgn: PgnText::new(pgn)?,
+                })
+            }))
             .await
             .map_err(|cause| cause.message)?;
         (exported.done().ok_or_else(reconnect)?.id, None)
@@ -913,10 +917,12 @@ async fn push_to_lichess(
     let chapters = match synced {
         Some(chapters) => chapters,
         None => {
-            core.request(calls::LichessStudyChapters {
-                account: Username(account.to_string()),
-                id: LichessId(remote.clone()),
-            })
+            core.request(calls::build(|| {
+                Ok(calls::LichessStudyChapters {
+                    account: Username::new(account.to_string())?,
+                    id: LichessId::new(remote.clone())?,
+                })
+            }))
             .await
             .map_err(|cause| cause.message)?
             .done()

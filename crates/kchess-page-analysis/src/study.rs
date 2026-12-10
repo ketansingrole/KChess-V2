@@ -3,7 +3,7 @@
 use super::*;
 use crate::game::tree::TreePgn as _;
 use kchess_contracts::CoreError;
-use kchess_contracts::types::{StudyCommand, StudyCommandResult};
+use kchess_contracts::types::{StudyCommandFields, StudyCommandResult};
 
 impl AnalysisPage {
     /// Write the board to its study when it changed there; the answer, for a
@@ -22,7 +22,7 @@ impl AnalysisPage {
         // Counted as saved while the core writes it; a failure makes it unsaved again.
         let previous = std::mem::replace(&mut self.study_pgn, text.clone());
         let (study, chapter) = (self.study.clone(), self.chapter.clone());
-        let command = library.read(cx).command_answer(StudyCommand::Save {
+        let command = library.read(cx).command_answer(StudyCommandFields::Save {
             name,
             pgn: text.clone(),
             id: Some(self.study.clone()),
@@ -133,7 +133,7 @@ impl AnalysisPage {
         let navigation = self.navigation;
         let text = self.root.pgn_text();
         let library = cx.global::<StudyHandle>().0.clone();
-        let answer = library.read(cx).command(StudyCommand::Save {
+        let answer = library.read(cx).command(StudyCommandFields::Save {
             name,
             pgn: text.clone(),
             id: None,

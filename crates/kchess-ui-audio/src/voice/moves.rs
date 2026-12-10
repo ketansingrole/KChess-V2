@@ -11,7 +11,7 @@ use kchess_domain::variant::Setup;
 
 use super::control::Control;
 use super::{Entry, Heard, VoiceEvent};
-use kchess_contracts::types::{VoiceOutcome, VoiceSource, VoiceUpdate};
+use kchess_contracts::types::{VoiceOutcome, VoiceSource, VoiceUpdateFields};
 use kchess_domain::voice::{PuzzleCommand, SpokenMove};
 use kchess_ui::icon;
 
@@ -228,7 +228,7 @@ impl VoiceMoves {
         ) {
             self.last_miss = Some(attempt.clone());
         }
-        let update = VoiceUpdate {
+        let update = VoiceUpdateFields {
             outcome: Some(outcome),
             expected: expected.map(str::to_string),
         };
@@ -245,7 +245,7 @@ impl VoiceMoves {
             return;
         };
         for entry in entries {
-            let update = VoiceUpdate {
+            let update = VoiceUpdateFields {
                 outcome: None,
                 expected: Some(san.to_string()),
             };
