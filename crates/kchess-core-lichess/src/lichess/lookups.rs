@@ -6,10 +6,8 @@
 //! is trusted: a move that is not legal from its position fails the lookup.
 
 use kchess_domain::variant::Variant;
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
-use tokio::time::Instant;
 
 use kchess_contracts::check::EXPLORER_RATINGS;
 use kchess_contracts::types::{
@@ -20,7 +18,6 @@ use kchess_contracts::types::{
 use futures_util::future::BoxFuture;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 use super::client::{Auth, Lane, LichessClient, Request};
@@ -55,61 +52,31 @@ const CONNECT_EXPLORER: &str =
 
 /// The cloud evaluation cache: ten minutes per entry, the 500 most recently used kept. A position
 /// Lichess has no evaluation for is remembered as `None`, so it is not asked again soon.
-#[derive(Default)]
-pub struct CloudCache {
-    entries: Mutex<HashMap<String, CloudEntry>>,
-}
+pub struct CloudCache(TtlCache<Option<CloudEval>>);
 
-struct CloudEntry {
-    value: Option<CloudEval>,
-    stored: Instant,
-    used: Instant,
+impl Default for CloudCache {
+    fn default() -> CloudCache {
+        CloudCache(TtlCache::new(CLOUD_TTL, CLOUD_MAX))
+    }
 }
 
 impl CloudCache {
     fn get(&self, key: &str) -> Option<Option<CloudEval>> {
-        let mut entries = lock(&self.entries);
-        let fresh = entries
-            .get(key)
-            .is_some_and(|entry| entry.stored.elapsed() < CLOUD_TTL);
-        if !fresh {
-            entries.remove(key);
-            return None;
-        }
-        let entry = entries.get_mut(key)?;
-        entry.used = Instant::now();
-        Some(entry.value.clone())
+        self.0.get(key)
     }
 
     fn set(&self, key: String, value: Option<CloudEval>) {
-        let mut entries = lock(&self.entries);
-        if entries.len() >= CLOUD_MAX
-            && !entries.contains_key(&key)
-            && let Some(oldest) = entries
-                .iter()
-                .min_by_key(|(_, entry)| entry.used)
-                .map(|(key, _)| key.clone())
-        {
-            entries.remove(&oldest);
-        }
-        let now = Instant::now();
-        entries.insert(
-            key,
-            CloudEntry {
-                value,
-                stored: now,
-                used: now,
-            },
-        );
+        self.0.insert(key, value);
     }
 
     /// Forgets every cached evaluation (`lichess.reset`, when the core closes).
     pub(crate) fn clear(&self) {
-        lock(&self.entries).clear();
+        self.0.clear();
     }
 }
 
-use crate::tasks::lock;
+use crate::tasks::{Busy, SingleFlight};
+use kchess_core_base::cache::TtlCache;
 
 /// Lichess's cloud evaluation, for positions someone analysed deeply on
 /// Lichess before. Lines are kept only as far as they are legal from the position; unknown
@@ -270,8 +237,6 @@ impl Default for Endpoints {
     }
 }
 
-type Pending = watch::Receiver<Option<Result<PositionLookup, CoreError>>>;
-
 /// The position explorer: deduplicated and bounded lookups with validated legal moves, stale
 /// recovery when a refresh fails, and the master game PGNs.
 pub struct PositionLookups {
@@ -283,25 +248,13 @@ pub struct PositionLookups {
     tablebase: LichessClient,
     cache: Arc<dyn LookupCache>,
     now: Clock,
-    pending: Mutex<HashMap<String, Pending>>,
+    pending: SingleFlight<CoreResult<PositionLookup>>,
     /// The login the explorer is asked with; None sends no login (tests).
     login: Option<Arc<dyn ExplorerLogin>>,
     /// The core's: closing stops login, HTTP, cache waits and deduplicated callers.
     lifetime: CancellationToken,
     /// How long a lookup's answer may take (the player database's stream excepted).
     timeout: Duration,
-}
-
-/// Removing a pending lookup must also happen when its caller is cancelled or dropped.
-struct PendingLookup<'a> {
-    pending: &'a Mutex<HashMap<String, Pending>>,
-    key: String,
-}
-
-impl Drop for PendingLookup<'_> {
-    fn drop(&mut self) {
-        lock(self.pending).remove(&self.key);
-    }
 }
 
 /// The login the opening explorer and master games are asked with: the account the explorer is set
@@ -340,7 +293,7 @@ impl PositionLookups {
             wikibooks: endpoints.wikibooks,
             cache,
             now,
-            pending: Mutex::new(HashMap::new()),
+            pending: SingleFlight::default(),
             login: None,
             lifetime,
             timeout,
@@ -444,41 +397,16 @@ impl PositionLookups {
                 message: None,
             });
         }
-        // A lookup of the same position under way is waited for. Its caller may go before it
-        // ends (another window's Explorer moved on, cancelling it): the next waiter takes the
-        // lookup over, where it once failed as cancelled though it still wanted the answer.
-        let send = loop {
-            let admitted = {
-                let mut pending = lock(&self.pending);
-                if let Some(known) = pending.get(&key).cloned() {
-                    Err(known)
-                } else {
-                    if pending.len() >= PENDING_MAX {
-                        return Err(CoreError::new(
-                            "Too many position lookups are pending. Try again shortly.",
-                        ));
-                    }
-                    let (send, receive) = watch::channel(None);
-                    pending.insert(key.clone(), receive);
-                    Ok(send)
-                }
-            };
-            match admitted {
-                Ok(send) => break send,
-                Err(known) => {
-                    if let Some(result) = wait_for(known).await {
-                        return result;
-                    }
-                }
-            }
-        };
-        let _pending = PendingLookup {
-            pending: &self.pending,
-            key: key.clone(),
-        };
-        let result = self.load(kind, fen, &options, &key, saved.as_ref()).await;
-        let _ = send.send(Some(result.clone()));
-        result
+        self.pending
+            .run_within(
+                &key,
+                PENDING_MAX,
+                self.load(kind, fen, &options, &key, saved.as_ref()),
+            )
+            .await
+            .map_err(|Busy| {
+                CoreError::new("Too many position lookups are pending. Try again shortly.")
+            })?
     }
 
     async fn load(
@@ -1091,14 +1019,3 @@ fn decode_cached(raw: Option<&Value>) -> Option<Cached> {
     fits.then_some(cached)
 }
 
-/// Waits for a lookup another caller started. A lookup abandoned before it answers reports so.
-/// The answer of the lookup `receiver` waits for; `None` when it ended without one (its caller
-/// went away).
-async fn wait_for(mut receiver: Pending) -> Option<CoreResult<PositionLookup>> {
-    loop {
-        if let Some(result) = receiver.borrow().clone() {
-            return Some(result);
-        }
-        receiver.changed().await.ok()?;
-    }
-}
