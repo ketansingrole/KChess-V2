@@ -121,7 +121,6 @@ crates/kchess-contracts/src/types/accounts.rs 53
 crates/kchess-contracts/src/types/ai.rs 13
 crates/kchess-contracts/src/types/broadcasts.rs 30
 crates/kchess-contracts/src/types/engine.rs 38
-crates/kchess-contracts/src/types/gamedb.rs 141
 crates/kchess-contracts/src/types/games.rs 17
 crates/kchess-contracts/src/types/insights.rs 56
 crates/kchess-contracts/src/types/library.rs 12
@@ -434,7 +433,6 @@ crates/kchess-core/tests/core/wire_accounts.rs 13
 crates/kchess-core/tests/core/wire_library.rs 22
 crates/kchess-core/tests/core/wire_play.rs 6
 crates/kchess-core/tests/store_speed.rs 10
-crates/kchess-core/tests/support/lichess_sim.rs 292
 crates/kchess-core/tests/support/lichess_sim_chat.rs 22
 crates/kchess-core/tests/support/lichess_sim_teams.rs 39
 crates/kchess-core/tests/support/lichess_sim_tv.rs 13
@@ -770,7 +768,6 @@ crates/kchess-recognise/src/page.rs 22
 crates/kchess-recognise/src/picture.rs 31
 crates/kchess-recognise/src/position.rs 42
 crates/kchess-recognise/src/sprites.rs 90
-crates/kchess-recognise/src/squares.rs 147
 crates/kchess-recognise/src/tests.rs 13
 crates/kchess-recognise/src/texture.rs 18
 crates/kchess-service/src/bin/kchess-service.rs 9
@@ -960,7 +957,6 @@ tooling/xtask/src/boundaries/test_only.rs 9
 tooling/xtask/src/boundaries/tests_last.rs 9
 tooling/xtask/src/boundaries/typed_calls.rs 7
 tooling/xtask/src/calls_corpus.rs 6
-tooling/xtask/src/check.rs 206
 tooling/xtask/src/ci_times.rs 56
 tooling/xtask/src/deb.rs 22
 tooling/xtask/src/deltas.rs 51
