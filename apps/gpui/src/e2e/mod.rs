@@ -46,7 +46,6 @@ mod stability;
 mod studies;
 mod teams;
 mod tournaments;
-mod watch;
 mod watch_tv;
 mod whats_new;
 
