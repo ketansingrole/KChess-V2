@@ -573,8 +573,10 @@ impl PuzzleRush {
                         .child(cell("ACCURACY".into(), 80.)),
                 )
                 .children(recent.iter().map(|run| {
-                    let when =
-                        crate::dates::local_format(run.played_at as f64, "%b %-d, %Y %-I:%M %p");
+                    let when = crate::dates::local_format(
+                        run.played_at as f64,
+                        kchess_ui::locale::Form::DateTime,
+                    );
                     let variant = run.variant.as_str();
                     // Saved by KChess under its config's variant; any other word is shown as is.
                     let standard = RushVariant::from_key(variant) == Some(RushVariant::Standard);
@@ -852,7 +854,7 @@ impl PuzzleRush {
                 card.child(crate::puzzle_db::card(false, cx, palette))
             })
             .children(recent_table);
-        let stacked = window.viewport_size().width < px(900.);
+        let stacked = kchess_ui_nav::size_class::SizeClass::of_page(window).is_compact();
         div()
             .id("puzzle-rush")
             .test_support()

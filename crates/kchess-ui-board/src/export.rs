@@ -39,16 +39,36 @@ pub(crate) fn save_bytes(
     cx: &mut App,
 ) -> impl Future<Output = Option<Result<PathBuf, String>>> + 'static + use<> {
     let chosen = choose_new_path(name, cx);
+    let executor = cx.background_executor().clone();
     async move {
         match chosen.await? {
-            Ok(path) => Some(
-                std::fs::write(&path, data)
-                    .map(|()| path)
-                    .map_err(|cause| cause.to_string()),
-            ),
+            Ok(path) => Some(write_file(&executor, path, data).await),
             Err(cause) => Some(Err(cause)),
         }
     }
+}
+
+pub fn write_file(
+    executor: &BackgroundExecutor,
+    path: PathBuf,
+    data: Vec<u8>,
+) -> Task<Result<PathBuf, String>> {
+    write_with(executor, path, data, |path, data| {
+        std::fs::write(path, data)
+    })
+}
+
+fn write_with(
+    executor: &BackgroundExecutor,
+    path: PathBuf,
+    data: Vec<u8>,
+    write: impl FnOnce(&std::path::Path, Vec<u8>) -> std::io::Result<()> + Send + 'static,
+) -> Task<Result<PathBuf, String>> {
+    executor.spawn(async move {
+        write(&path, data)
+            .map(|()| path)
+            .map_err(|cause| cause.to_string())
+    })
 }
 
 pub fn saved_notice(title: impl Into<SharedString>, path: PathBuf) -> Notice {
@@ -100,7 +120,7 @@ fn with_extension(path: PathBuf, extension: Option<&std::ffi::OsStr>) -> PathBuf
 
 /// A file name from the players and today's date (`ExportGame`'s): safe characters only.
 pub fn game_file_name(white: &str, black: &str) -> String {
-    let today = crate::dates::today("%Y-%m-%d");
+    let today = crate::dates::today_iso();
     file_name(&format!("{white} vs {black} {today}"))
 }
 
@@ -137,7 +157,7 @@ fn game_pgn(game: &PlayedGame) -> Option<String> {
         return Some(pgn.clone());
     }
     let result = kchess_domain::result::GameResult::from(game.result).as_str();
-    let date = crate::dates::today("%Y.%m.%d");
+    let date = crate::dates::today_pgn();
     kchess_domain::pgn::setup_pgn(
         game.setup.variant,
         &game.setup.fen,
@@ -662,5 +682,42 @@ mod tests {
         let path = folder.path().join("game.pgn");
         std::os::unix::fs::symlink("/dev/zero", &path).unwrap();
         assert_eq!(read_game_file(&path), None);
+    }
+
+    #[gpui_kit::test]
+    fn an_export_is_written_off_the_main_thread(cx: &mut gpui_kit::TestAppContext) {
+        let folder = tempfile::tempdir().unwrap();
+        let executor = cx.executor();
+        let watched = executor.clone();
+        let on_main = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let seen = on_main.clone();
+        let written = super::write_with(
+            &executor,
+            folder.path().join("game.pgn"),
+            b"1. e4 *".to_vec(),
+            move |path, data| {
+                *seen.lock().unwrap() = Some(watched.is_main_thread());
+                std::fs::write(path, data)
+            },
+        );
+        cx.run_until_parked();
+        assert_eq!(*on_main.lock().unwrap(), Some(false));
+        let path = cx.foreground_executor().block_test(written).unwrap();
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "1. e4 *");
+    }
+
+    #[gpui_kit::test]
+    fn a_saved_export_reaches_its_file(cx: &mut gpui_kit::TestAppContext) {
+        let folder = tempfile::tempdir().unwrap();
+        let chosen = folder.path().join("game.pgn");
+        let saving = cx.update(|cx| super::save_text("game.pgn", "1. d4 *".into(), cx));
+        let saved = cx.foreground_executor().spawn(saving);
+        cx.run_until_parked();
+        let place = chosen.clone();
+        cx.simulate_new_path_selection(move |_| Some(place));
+        cx.run_until_parked();
+        let saved = cx.foreground_executor().block_test(saved);
+        assert_eq!(saved, Some(Ok(chosen.clone())));
+        assert_eq!(std::fs::read_to_string(chosen).unwrap(), "1. d4 *");
     }
 }

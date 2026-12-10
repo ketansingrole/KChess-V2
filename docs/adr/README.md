@@ -88,16 +88,20 @@ the old one's status `Superseded by NNNN`.
 | [0075](0075-kchess-ui-spacing-scale.md) | Space takes a step of one spacing scale |
 | [0080](0080-platform-menus-dialogs-and-keys.md) | One set of menus, dialogs and key names, each in the platform's own form |
 | [0076](0076-a11y-spoken-text-contrast-floors.md) | Page text is spoken, notices go through one live region, and every theme meets contrast floors |
-| [0081](0081-kchess-contracts-gamedb-wire-meanings.md) | The game database's wire types carry fixed units, orders and meanings of absence |
-| [0082](0082-lichess-sim-own-generators.md) | The Lichess simulation draws each request's and each actor's luck from a generator of its own |
-| [0083](0083-lichess-sim-arena-wall-clock.md) | The simulated arena's start is sent on the wall clock so it ends a minute after its pairing stops |
-| [0084](0084-lichess-sim-follows-lila.md) | The Lichess simulation reproduces lila's own rules where KChess depends on them |
-| [0085](0085-kchess-recognise-square-silhouettes.md) | A square is read as the silhouette of what differs from its own colour, compared with the bundled pieces drawn the same way |
-| [0086](0086-xtask-check-fast-selection.md) | `check-fast` tests every package a changed file can reach |
-| [0087](0087-xtask-tests-under-nextest.md) | Tests run under cargo-nextest, but the app's under `cargo test`, and no doctests run |
-| [0088](0088-xtask-app-tests-in-gpui-job.md) | The app's and its UI crates' tests run in CI's Linux `gpui` job, not in `check` |
-| [0089](0089-xtask-coverage-floors.md) | Tests run under coverage floors measured on Linux, which only ratchet up |
-| [0090](0090-xtask-clippy-runs.md) | Clippy runs twice: every target with the benchmarks, then the app as it ships |
-| [0091](0091-xtask-fuzz-targets-checked.md) | `check` compiles the fuzz targets on stable Cargo |
-| [0092](0092-xtask-gpui-libraries-first.md) | On Linux, `check` refuses at once when GPUI's system libraries are missing |
-| [0093](0093-xtask-ci-changes-scope.md) | CI runs its code jobs only for more than documents, and its packaging jobs only for what packaging reads |
+| [0081](0081-window-minimum-follows-interface-size.md) | The smallest window follows the interface size, and one size class lays out every page |
+| [0082](0082-privacy-permissions-policy-and-deleting-data.md) | Lichess permissions are asked when a feature needs them, the privacy policy is made from the core's sources, and Delete all data removes the profile and its keychain key |
+| [0083](0083-launch-window-before-the-core.md) | The window opens before the core, files are written off the main thread, and long lists draw only what shows |
+| [0084](0084-system-locale-formats-through-icu4x.md) | Dates, times, numbers and plural forms follow the system's region, through ICU4X |
+| [0085](0085-kchess-contracts-gamedb-wire-meanings.md) | The game database's wire types carry fixed units, orders and meanings of absence |
+| [0086](0086-lichess-sim-own-generators.md) | The Lichess simulation draws each request's and each actor's luck from a generator of its own |
+| [0087](0087-lichess-sim-arena-wall-clock.md) | The simulated arena's start is sent on the wall clock so it ends a minute after its pairing stops |
+| [0088](0088-lichess-sim-follows-lila.md) | The Lichess simulation reproduces lila's own rules where KChess depends on them |
+| [0089](0089-kchess-recognise-square-silhouettes.md) | A square is read as the silhouette of what differs from its own colour, compared with the bundled pieces drawn the same way |
+| [0090](0090-xtask-check-fast-selection.md) | `check-fast` tests every package a changed file can reach |
+| [0091](0091-xtask-tests-under-nextest.md) | Tests run under cargo-nextest, but the app's under `cargo test`, and no doctests run |
+| [0092](0092-xtask-app-tests-in-gpui-job.md) | The app's and its UI crates' tests run in CI's Linux `gpui` job, not in `check` |
+| [0093](0093-xtask-coverage-floors.md) | Tests run under coverage floors measured on Linux, which only ratchet up |
+| [0094](0094-xtask-clippy-runs.md) | Clippy runs twice: every target with the benchmarks, then the app as it ships |
+| [0095](0095-xtask-fuzz-targets-checked.md) | `check` compiles the fuzz targets on stable Cargo |
+| [0096](0096-xtask-gpui-libraries-first.md) | On Linux, `check` refuses at once when GPUI's system libraries are missing |
+| [0097](0097-xtask-ci-changes-scope.md) | CI runs its code jobs only for more than documents, and its packaging jobs only for what packaging reads |

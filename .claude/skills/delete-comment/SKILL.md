@@ -5,7 +5,7 @@ description: Remove code comments from part of KChess, one at a time, by what ea
 
 # /delete-comment
 
-KChess bans comments in Rust: `tooling/xtask/src/boundaries/comments.rs` fails when a file holds
+KChess bans comments in Rust: `tooling/xtask/src/boundaries/no_comments.rs` fails when a file holds
 more comment lines than `tooling/xtask/comment-baseline.txt` allows, and when it holds fewer (so
 every deletion is locked in). The only comments it allows are `// SAFETY:` runs and the
 `/// # Safety` section of an unsafe function, which clippy requires, and the

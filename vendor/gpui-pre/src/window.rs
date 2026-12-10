@@ -3593,6 +3593,22 @@ impl Window {
         self.platform_window.resize(size);
     }
 
+    /// KChess patch: the smallest content size the person can drag the window to, in window
+    /// points, after it opened (`WindowOptions::window_min_size` sets it as it opens). A window
+    /// smaller already is not resized. Backends without it (Linux) keep the size it opened with.
+    pub fn set_min_size(&self, size: Option<Size<Pixels>>) {
+        self.platform_window.set_min_size(size);
+    }
+
+    /// KChess patch: the smallest content size the test platform's window was given by
+    /// [`Window::set_min_size`].
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn min_size(&mut self) -> Option<Size<Pixels>> {
+        self.platform_window
+            .as_test()
+            .and_then(|window| window.min_size())
+    }
+
     /// Returns whether or not the window is currently fullscreen
     pub fn is_fullscreen(&self) -> bool {
         self.platform_window.is_fullscreen()

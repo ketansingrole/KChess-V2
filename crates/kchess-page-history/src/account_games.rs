@@ -203,6 +203,12 @@ impl HistoryPage {
     }
 
     pub(super) fn render_bookmarks(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
+        use kchess_ui_board::game_rows::RowDetail;
+        let detail = if self.narrow() {
+            RowDetail::Brief
+        } else {
+            RowDetail::NoReview
+        };
         let rows = self.bookmarks.games.as_ref().map(|games| {
             games
                 .iter()
@@ -217,7 +223,7 @@ impl HistoryPage {
                                 ("history-bookmark", index),
                                 game,
                                 None,
-                                kchess_ui_board::game_rows::RowDetail::NoReview,
+                                detail,
                                 move |window, cx| {
                                     kchess_ui_board::analysis::open_lichess_game(
                                         chosen.clone(),

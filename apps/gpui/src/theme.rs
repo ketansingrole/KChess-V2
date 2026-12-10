@@ -19,4 +19,5 @@ pub(crate) fn apply(window: &mut Window, cx: &mut App) {
         }
     };
     kchess_ui::theme::apply(window, cx, &choice);
+    crate::launch::remember(None, cx);
 }

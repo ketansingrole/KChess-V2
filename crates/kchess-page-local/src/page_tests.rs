@@ -284,7 +284,7 @@ fn the_game_is_copied_and_analysed(cx: &mut gpui_kit::TestAppContext) {
         .read_from_clipboard()
         .and_then(|item| item.text())
         .expect("a copied PGN");
-    let today = crate::dates::today("%Y.%m.%d");
+    let today = crate::dates::today_pgn();
     assert!(pgn.contains(&format!("[Date \"{today}\"]")), "{pgn}");
     assert!(pgn.contains("[Result \"1/2-1/2\"]"), "{pgn}");
     assert!(pgn.contains("1. e4 e5"), "{pgn}");

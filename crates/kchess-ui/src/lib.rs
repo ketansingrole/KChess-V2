@@ -26,6 +26,7 @@ pub mod contrast;
 pub mod dates;
 pub mod gallery;
 pub mod keys;
+pub mod locale;
 pub mod motion;
 pub mod name_dialog;
 pub mod notice;

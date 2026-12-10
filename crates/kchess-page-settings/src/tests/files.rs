@@ -41,7 +41,7 @@ fn diagnostics_are_saved_where_chosen(cx: &mut gpui_kit::TestAppContext) {
     let folder = Folder::new("diagnostics");
     let file = folder.0.join("diagnostics.json");
     let mut settings = open(cx);
-    settings.show(Section::Storage);
+    settings.reveal(Section::Storage, "Diagnostics");
     settings.click("data-diagnostics");
     assert!(settings.app.cx().did_prompt_for_new_path());
     settings.app.cx().simulate_new_path_selection(|_| None);

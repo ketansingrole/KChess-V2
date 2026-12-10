@@ -126,10 +126,14 @@ fn open(
     Ok((CoreBridge::new(runtime, handle), events))
 }
 
-/// Opens the core for `data_dir` and delivers its events to `CoreEvents` on the UI thread.
-pub(crate) fn start(data_dir: PathBuf, cx: &mut App) -> Result<(), String> {
+pub(crate) struct Opened {
+    bridge: CoreBridge,
+    receiver: tokio::sync::mpsc::UnboundedReceiver<ClientEvent>,
+    test: Option<Arc<TestSwitches>>,
+}
+
+pub(crate) fn open_profile(data_dir: PathBuf) -> Result<Opened, String> {
     let layout = Layout::current();
-    // Tokens are sealed by the core, so this app is never asked to seal or open one.
     let config = layout.config(&data_dir, true);
     let test = config.test.clone().map(Arc::new);
     let mode = mode(
@@ -137,11 +141,29 @@ pub(crate) fn start(data_dir: PathBuf, cx: &mut App) -> Result<(), String> {
         layout.service_binary().is_some(),
         EMBEDS,
     )?;
-    // A core in this process logs every panic in it already; the service logs only its own.
     if matches!(mode, Mode::Service { .. }) {
         kchess_ui_app::crashes::report_panics();
     }
     let (bridge, receiver) = open(config, mode)?;
+    Ok(Opened {
+        bridge,
+        receiver,
+        test,
+    })
+}
+
+#[cfg(test)]
+pub(crate) fn start(data_dir: PathBuf, cx: &mut App) -> Result<(), String> {
+    install(open_profile(data_dir)?, cx);
+    Ok(())
+}
+
+pub(crate) fn install(opened: Opened, cx: &mut App) {
+    let Opened {
+        bridge,
+        receiver,
+        test,
+    } = opened;
     let mut receiver = bridge.deliver(receiver);
     if let Some(test) = test {
         if let Some(audio) = test.voice_audio.clone() {
@@ -171,7 +193,6 @@ pub(crate) fn start(data_dir: PathBuf, cx: &mut App) -> Result<(), String> {
         }
     })
     .detach();
-    Ok(())
 }
 
 /// The answer to a host request, given on the UI thread.
