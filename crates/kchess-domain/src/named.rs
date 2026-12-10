@@ -154,12 +154,12 @@ pub mod empty_as_none {
 
 pub fn key_or<'de, T: WireKey, D: serde::Deserializer<'de>>(
     sent: D,
-    refused: &'static str,
+    refused: crate::said::Said,
 ) -> Result<T, D::Error> {
     <String as serde::Deserialize>::deserialize(sent)
         .ok()
         .and_then(|key| T::from_key(&key))
-        .ok_or_else(|| serde::de::Error::custom(refused))
+        .ok_or_else(|| crate::said::refused(refused))
 }
 
 pub fn listed_key<'de, T: WireKey, D: serde::Deserializer<'de>>(
@@ -168,10 +168,8 @@ pub fn listed_key<'de, T: WireKey, D: serde::Deserializer<'de>>(
 ) -> Result<T, D::Error> {
     let key = <String as serde::Deserialize>::deserialize(sent)?;
     T::from_key(&key).ok_or_else(|| {
-        serde::de::Error::custom(format!(
-            "invalid value, expected one of {}",
-            keys.join(", ")
-        ))
+        let expected = format!("one of {}", keys.join(", "));
+        crate::said::refused(crate::said::check_invalid_value(expected))
     })
 }
 

@@ -155,7 +155,7 @@ impl SettingsPage {
             let (share, line) = status
                 .and_then(|status| status.progress.as_ref())
                 .map(kchess_ui_data::downloads::speech_line)
-                .unwrap_or((None, "Checking the speech model…".to_string()));
+                .unwrap_or((None, text::settings::CHECKING_THE_SPEECH_MODEL.to_string()));
             return row(line).progress(share);
         }
         match status {

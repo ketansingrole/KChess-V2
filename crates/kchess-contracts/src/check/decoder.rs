@@ -10,7 +10,6 @@
 //!   a number a frontend wrote from a float; beyond 2^53 it is a float, which they refuse.
 //! - A list read as a struct or a map is an object of its indices, never a struct by position.
 
-use std::cell::RefCell;
 use std::fmt;
 
 use crate::said::Said;
@@ -98,21 +97,10 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-thread_local! {
-    static REFUSED: RefCell<Option<Said>> = const { RefCell::new(None) };
-}
-
-pub(crate) fn refused<E: de::Error>(refusal: Said) -> E {
-    REFUSED.with(|refused| *refused.borrow_mut() = Some(refusal.clone()));
-    E::custom(refusal)
-}
-
 impl de::Error for Error {
     fn custom<T: fmt::Display>(msg: T) -> Self {
         let message = msg.to_string();
-        let refusal = REFUSED
-            .with(|refused| refused.borrow_mut().take())
-            .filter(|refusal| refusal.english() == message);
+        let refusal = crate::said::take_refused(&message);
         Error {
             path: Vec::new(),
             message,

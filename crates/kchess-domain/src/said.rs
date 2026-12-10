@@ -9,6 +9,21 @@ use serde::{Deserialize, Serialize};
 
 mod words;
 
+thread_local! {
+    static REFUSED: std::cell::RefCell<Option<Said>> = const { std::cell::RefCell::new(None) };
+}
+
+pub fn refused<E: serde::de::Error>(refusal: Said) -> E {
+    REFUSED.with(|refused| *refused.borrow_mut() = Some(refusal.clone()));
+    E::custom(refusal)
+}
+
+pub fn take_refused(message: &str) -> Option<Said> {
+    REFUSED
+        .with(|refused| refused.borrow_mut().take())
+        .filter(|refusal| refusal.english() == message)
+}
+
 pub use words::*;
 
 pub const ENGLISH: &str = include_str!("said/en-GB.ftl");

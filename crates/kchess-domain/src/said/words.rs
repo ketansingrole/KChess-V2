@@ -314,10 +314,8 @@ said! {
     const COULD_NOT_OPEN_THE_GAME_DATABASE = "core-could-not-open-the-game-database";
     const COULD_NOT_OPEN_THE_PROFILE_FOLDER = "core-could-not-open-the-profile-folder";
     const COULD_NOT_OPEN_THE_PUZZLE_DATABASE = "core-could-not-open-the-puzzle-database";
-    const COULD_NOT_OPEN_THE_SIGN_IN_CALLBACK = "core-could-not-open-the-sign-in-callback";
     const COULD_NOT_OPEN_THE_THEMES_FOLDER = "core-could-not-open-the-themes-folder";
     const COULD_NOT_PUBLISH_THE_VOICE_MODEL = "core-could-not-publish-the-voice-model";
-    const COULD_NOT_REACH_LICHESS = "core-could-not-reach-lichess";
     const COULD_NOT_REACH_LICHESS_CHECK_YOUR_CONNECTION = "core-could-not-reach-lichess-check-your-connection";
     const COULD_NOT_READ_A_LICHESS_GAME = "core-could-not-read-a-lichess-game";
     const COULD_NOT_READ_OR_SAVE_THE_CREDENTIAL = "core-could-not-read-or-save-the-credential";
@@ -368,7 +366,6 @@ said! {
     const COULD_NOT_START_THE_ENGINE = "core-could-not-start-the-engine";
     const COULD_NOT_START_THE_IMPORT = "core-could-not-start-the-import";
     const COULD_NOT_START_THE_LICHESS_SIGN_IN = "core-could-not-start-the-lichess-sign-in";
-    const COULD_NOT_START_THE_STOCKFISH_DOWNLOAD = "core-could-not-start-the-stockfish-download";
     const COULD_NOT_START_THE_STOCKFISH_DOWNLOAD_NO_CONNECTION = "core-could-not-start-the-stockfish-download-no-connection";
     const COULD_NOT_UNPACK_THE_VOICE_MODEL = "core-could-not-unpack-the-voice-model";
     const COULD_NOT_WRITE_THE_GAMES = "core-could-not-write-the-games";
@@ -419,7 +416,6 @@ said! {
     const GAME_ABORTED = "core-game-aborted";
     const GAME_DATABASE_CLOSED = "core-game-database-closed";
     const GAME_DATABASE_STOPPED_RETRY_THE_OPERATION = "core-game-database-stopped-retry-the-operation";
-    const GAME_HISTORY_IS_FULL_EXPORT_SAVED_GAMES = "core-game-history-is-full-export-saved-games";
     const GAME_IN_PROGRESS = "core-game-in-progress";
     const GAME_OVER = "core-game-over";
     const GAME_STARTED = "core-game-started";
@@ -485,8 +481,6 @@ said! {
     const LICHESS_DID_NOT_SEND_THE_BROADCAST = "core-lichess-did-not-send-the-broadcast";
     const LICHESS_DID_NOT_SEND_THE_MOVES = "core-lichess-did-not-send-the-moves";
     const LICHESS_DID_NOT_SEND_THIS_PICTURE = "core-lichess-did-not-send-this-picture";
-    const LICHESS_DIDNT_ANSWER_IN_TIME = "core-lichess-didnt-answer-in-time";
-    const LICHESS_DIDNT_SEND_THIS_PICTURE = "core-lichess-didnt-send-this-picture";
     const LICHESS_HAS_NO_CORRESPONDENCE_LEADERBOARD = "core-lichess-has-no-correspondence-leaderboard";
     const LICHESS_HAS_NO_SUCH_GAME = "core-lichess-has-no-such-game";
     const LICHESS_HAS_NO_SUCH_THING = "core-lichess-has-no-such-thing";

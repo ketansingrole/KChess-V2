@@ -11,7 +11,7 @@ crate::wire_enum!(
 );
 crate::wire_enum!(
     /// Built-in engine strength, from beginner to max.
-    EngineLevel, ENGINE_LEVELS refused "Invalid engine level." {
+    EngineLevel, ENGINE_LEVELS refused crate::said::CHECK_INVALID_ENGINE_LEVEL {
         Beginner = "beginner",
         Novice = "novice",
         Casual = "casual",
@@ -110,7 +110,7 @@ crate::union!(
 );
 crate::union!(
     /// Tournament pairing system.
-    TournamentSystem refused "Invalid tournament." {
+    TournamentSystem refused crate::said::CHECK_INVALID_TOURNAMENT {
         Arena = "arena",
         Swiss = "swiss",
     }

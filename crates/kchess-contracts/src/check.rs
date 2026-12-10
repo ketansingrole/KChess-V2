@@ -65,7 +65,7 @@ where
     D: Deserializer<'de>,
 {
     let value = kchess_domain::decode::as_sent(sent)?;
-    T::try_from(value).map_err(decoder::refused)
+    T::try_from(value).map_err(crate::said::refused)
 }
 
 macro_rules! parsed {

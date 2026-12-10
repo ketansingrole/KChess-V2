@@ -214,7 +214,10 @@ fn boilerplate(files: &[(String, String)]) -> Vec<String> {
 
 fn catalog_as_literals() -> Vec<(String, String)> {
     let text = root().join("crates/kchess-ui/src/text");
-    let mut paths = vec![text.join("en-GB.ftl")];
+    let mut paths = vec![
+        root().join("crates/kchess-domain/src/said/en-GB.ftl"),
+        text.join("en-GB.ftl"),
+    ];
     let mut areas: Vec<_> = std::fs::read_dir(text.join("en-GB"))
         .expect("the catalog's areas")
         .filter_map(|entry| entry.ok().map(|entry| entry.path()))
@@ -230,7 +233,7 @@ fn catalog_as_literals() -> Vec<(String, String)> {
                 .lines()
                 .map(|line| {
                     let value = line.split_once(" = ").map_or(line, |(_, value)| value);
-                    format!("\"{}\"", value.replace('"', ""))
+                    format!("\"{}\",", value.replace('\\', "\\\\").replace('"', ""))
                 })
                 .collect();
             let shown = path
@@ -238,7 +241,10 @@ fn catalog_as_literals() -> Vec<(String, String)> {
                 .unwrap_or(&path)
                 .display()
                 .to_string();
-            (shown, quoted.join("\n"))
+            (
+                shown,
+                format!("const _: &[&str] = &[{}];", quoted.join("\n")),
+            )
         })
         .collect()
 }
@@ -348,6 +354,7 @@ struct Literals {
     found: Vec<Literal>,
     consts: Vec<(String, usize, String)>,
     core_error_consts: Vec<String>,
+    core_error_said: Vec<(usize, String)>,
 }
 
 impl Literals {
@@ -477,6 +484,22 @@ impl<'ast> syn::visit::Visit<'ast> for Literals {
                     if let Some(name) = path.path.get_ident() {
                         self.core_error_consts.push(name.to_string());
                     }
+                    let segments: Vec<String> = path
+                        .path
+                        .segments
+                        .iter()
+                        .map(|segment| segment.ident.to_string())
+                        .collect();
+                    if let [.., module, name] = segments.as_slice()
+                        && module == "said"
+                    {
+                        let line = path
+                            .path
+                            .segments
+                            .last()
+                            .map_or(0, |segment| segment.ident.span().start().line);
+                        self.core_error_said.push((line, name.clone()));
+                    }
                 }
                 _ => {}
             }
@@ -485,10 +508,44 @@ impl<'ast> syn::visit::Visit<'ast> for Literals {
     }
 }
 
+fn said_english() -> &'static std::collections::HashMap<String, String> {
+    static ENGLISH: std::sync::OnceLock<std::collections::HashMap<String, String>> =
+        std::sync::OnceLock::new();
+    ENGLISH.get_or_init(read_said_english)
+}
+
+fn read_said_english() -> std::collections::HashMap<String, String> {
+    let said = root().join("crates/kchess-domain/src/said");
+    let words = std::fs::read_to_string(said.join("words.rs")).expect("the core's message names");
+    let catalog = std::fs::read_to_string(said.join("en-GB.ftl")).expect("the core's catalog");
+    let english: std::collections::HashMap<&str, &str> = catalog
+        .lines()
+        .filter_map(|line| line.split_once(" = "))
+        .collect();
+    words
+        .lines()
+        .filter_map(|line| {
+            let (name, id) = line.trim().strip_prefix("const ")?.split_once(" = \"")?;
+            let text = english.get(id.trim_end_matches("\";"))?;
+            Some((name.to_string(), text.to_string()))
+        })
+        .collect()
+}
+
 fn string_literals(text: &str) -> std::result::Result<Vec<Literal>, String> {
     let file = syn::parse_file(text).map_err(|cause| cause.to_string())?;
     let mut literals = Literals::default();
     syn::visit::Visit::visit_file(&mut literals, &file);
+    let english = said_english();
+    for (line, name) in std::mem::take(&mut literals.core_error_said) {
+        if let Some(text) = english.get(&name) {
+            literals.found.push(Literal {
+                line,
+                text: text.clone(),
+                core_error: true,
+            });
+        }
+    }
     for (name, line, text) in std::mem::take(&mut literals.consts) {
         if literals.core_error_consts.contains(&name)
             && let Some(literal) = literals
@@ -660,6 +717,7 @@ fn inconsistent_wording_is_found_in_text_but_not_in_tests() {
         "let a = format!(\"Reconnect in \\\n Settings \u{2192} Accounts.\");",
         "let a = CoreError::new(\"Could not reach Lichess.\");",
         "let a = CoreError::new(format!(\"Could not read {name}.\"));",
+        "let a = CoreError::new(kchess_contracts::said::COULD_NOT_SAVE_THE_GAME);",
     ];
     for line in lines {
         assert_eq!(
@@ -679,6 +737,7 @@ fn inconsistent_wording_is_found_in_text_but_not_in_tests() {
         "button.label(\"More filters\")",
         "let a = CoreError::new(\"Could not reach Lichess. Check your connection.\");",
         "let a = CoreError::caused_by(\"Could not save the game.\", cause);",
+        "let a = CoreError::caused_by(kchess_contracts::said::COULD_NOT_SAVE_THE_GAME, cause);",
         "let a = CoreError::new(\"Could not read {name}: it is empty.\");",
     ];
     for line in fine {
