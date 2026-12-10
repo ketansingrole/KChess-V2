@@ -9,14 +9,14 @@
 use kchess_hack as _;
 
 pub mod build;
+pub mod loopback;
 pub mod memory;
 pub mod random;
 pub mod rules_corpus;
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::Write;
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -48,25 +48,6 @@ impl Request {
             headers,
             body: String::new(),
         })
-    }
-
-    pub(crate) fn read(reader: &mut impl BufRead) -> Option<Request> {
-        let mut head = String::new();
-        loop {
-            let mut line = String::new();
-            if reader.read_line(&mut line).ok()? == 0 {
-                return None;
-            }
-            if line.trim_end().is_empty() {
-                break;
-            }
-            head.push_str(&line);
-        }
-        let mut request = Request::from_head(&head)?;
-        let mut body = vec![0; request.content_length()];
-        reader.read_exact(&mut body).ok()?;
-        request.body = String::from_utf8_lossy(&body).into_owned();
-        Some(request)
     }
 
     pub fn path(&self) -> &str {
@@ -212,7 +193,7 @@ pub(crate) type Handler = dyn Fn(Request, &mut TcpStream) -> std::io::Result<()>
 
 pub struct Server {
     base: String,
-    stop: Arc<AtomicBool>,
+    stop: Option<tokio::sync::oneshot::Sender<()>>,
     accept: Option<JoinHandle<()>>,
 }
 
@@ -221,27 +202,36 @@ impl Server {
         handler: impl Fn(Request, &mut TcpStream) -> std::io::Result<()> + Send + Sync + 'static,
     ) -> std::io::Result<Server> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
+        listener.set_nonblocking(true)?;
         let base = format!("http://{}", listener.local_addr()?);
-        let stop = Arc::new(AtomicBool::new(false));
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_io()
+            .build()?;
         let handler: Arc<Handler> = Arc::new(handler);
-        let accept = {
-            let stop = Arc::clone(&stop);
-            std::thread::spawn(move || {
-                for socket in listener.incoming() {
-                    if stop.load(Ordering::SeqCst) {
-                        return;
-                    }
-                    let Ok(socket) = socket else { continue };
-                    let handler = Arc::clone(&handler);
-                    std::thread::spawn(move || {
-                        let _ = serve(socket, &*handler);
-                    });
+        let answer: loopback::Answer = Arc::new(move |request, socket| {
+            let handler = Arc::clone(&handler);
+            if let Ok(socket) = socket.into_std() {
+                std::thread::spawn(move || {
+                    let _ = serve(request, socket, &*handler);
+                });
+            }
+            Box::pin(async {})
+        });
+        let (stop, stopped) = tokio::sync::oneshot::channel();
+        let accept = std::thread::spawn(move || {
+            runtime.block_on(async move {
+                let Ok(listener) = tokio::net::TcpListener::from_std(listener) else {
+                    return;
+                };
+                tokio::select! {
+                    _ = stopped => {}
+                    () = loopback::accept(listener, answer) => {}
                 }
-            })
-        };
+            });
+        });
         Ok(Server {
             base,
-            stop,
+            stop: Some(stop),
             accept: Some(accept),
         })
     }
@@ -251,11 +241,8 @@ impl Server {
     }
 }
 
-fn serve(socket: TcpStream, handler: &Handler) -> std::io::Result<()> {
-    let mut reader = BufReader::new(socket.try_clone()?);
-    let Some(request) = Request::read(&mut reader) else {
-        return Ok(());
-    };
+fn serve(request: Request, socket: TcpStream, handler: &Handler) -> std::io::Result<()> {
+    socket.set_nonblocking(false)?;
     let mut out = socket;
     let answer = handler(request, &mut out);
     let _ = out.shutdown(Shutdown::Write);
@@ -264,8 +251,9 @@ fn serve(socket: TcpStream, handler: &Handler) -> std::io::Result<()> {
 
 impl Drop for Server {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::SeqCst);
-        let _ = TcpStream::connect(self.base.trim_start_matches("http://"));
+        if let Some(stop) = self.stop.take() {
+            let _ = stop.send(());
+        }
         if let Some(accept) = self.accept.take() {
             let _ = accept.join();
         }
