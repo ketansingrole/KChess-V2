@@ -240,9 +240,7 @@ impl Core {
 
     fn app_data(&self) -> AppData {
         AppData {
-            settings: kchess_contracts::defaults::default_settings()
-                .expect("the default settings")
-                .core,
+            settings: kchess_contracts::defaults::default_settings().core,
             accounts: lock(&self.accounts)
                 .iter()
                 .map(|username| Account {

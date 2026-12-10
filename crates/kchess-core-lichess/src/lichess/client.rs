@@ -613,7 +613,8 @@ impl<'c> Request<'c> {
             .client
             .policy
             .metered(response.bytes_stream(), &self.auth.usage);
-        let outcome = read_chunks(Box::pin(body), &self.cancel, on_chunk).await;
+        let idle = hold.is_some().then_some(self.client.stream_idle);
+        let outcome = read_chunks(Box::pin(body), &self.cancel, idle, on_chunk).await;
         drop(hold);
         outcome
     }
@@ -777,7 +778,7 @@ async fn read_stream_body<B: AsRef<[u8]>>(
     }
     let mut text = String::new();
     let mut units = 0usize;
-    read_chunks(Box::pin(body), cancel, |chunk: &str| {
+    read_chunks(Box::pin(body), cancel, None, |chunk: &str| {
         if text.len() + chunk.len() > max {
             return Err(CoreError::new(too_large));
         }
@@ -792,4 +793,89 @@ async fn read_stream_body<B: AsRef<[u8]>>(
     })
     .await?;
     Ok(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use futures_util::StreamExt;
+
+    use super::*;
+    use crate::test_host::TestHost;
+    use crate::usage::Unmetered;
+
+    struct Exports {
+        served: Mutex<u32>,
+    }
+
+    impl kchess_core_base::net::Transport for Exports {
+        fn execute(&self, request: reqwest::Request) -> kchess_core_base::net::Answer {
+            let first = {
+                let mut served = self.served.lock().unwrap();
+                *served += 1;
+                *served == 1
+            };
+            let game = futures_util::stream::iter([Ok("[Event \"A\"]\n".into())]);
+            let answered = if first {
+                kchess_core_base::net::answer(
+                    request.url().clone(),
+                    200,
+                    &[],
+                    game.chain(futures_util::stream::pending()),
+                )
+            } else {
+                kchess_core_base::net::answer(request.url().clone(), 200, &[], game)
+            };
+            Box::pin(async move { answered })
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_export_whose_body_stalls_ends_and_passes_the_export_lane_on() {
+        let transport = Arc::new(Exports {
+            served: Mutex::new(0),
+        });
+        let http = crate::net::Http::build(
+            http_client_builder(),
+            None,
+            None,
+            Some(Arc::clone(&transport) as Arc<dyn kchess_core_base::net::Transport>),
+        )
+        .unwrap();
+        let policy = Policy::with_timeout(
+            TestHost::quiet(),
+            Arc::new(Unmetered),
+            http,
+            CancellationToken::new(),
+            Duration::from_secs(5),
+        );
+        let client = LichessClient::with_base("http://lichess.test", policy);
+        let auth = client.anonymous(UsageKind::Games);
+        let export = |path: &'static str| {
+            let (client, auth) = (client.clone(), auth.clone());
+            async move {
+                client
+                    .get(path, &auth)
+                    .lane(Lane::Export)
+                    .chunks(|_| Ok(()))
+                    .await
+            }
+        };
+        let began = tokio::time::Instant::now();
+        let stalled = tokio::spawn(export("/api/games/user/alice"));
+        while *transport.served.lock().unwrap() == 0 {
+            tokio::task::yield_now().await;
+        }
+        tokio::time::timeout(
+            super::super::stream::IDLE * 2,
+            export("/api/games/user/bob"),
+        )
+        .await
+        .expect("the stalled export passes the lane on")
+        .unwrap();
+        assert_eq!(began.elapsed(), super::super::stream::IDLE);
+        let stalled = stalled.await.unwrap().unwrap_err();
+        assert_eq!(stalled.kind, Some(ErrorKind::TimedOut));
+    }
 }

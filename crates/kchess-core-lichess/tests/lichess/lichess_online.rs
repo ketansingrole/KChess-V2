@@ -385,6 +385,124 @@ async fn a_check_asked_for_again_replaces_the_cores_own() {
     online.close();
 }
 
+struct Served {
+    asked: Mutex<Vec<(String, String, Duration)>>,
+    began: tokio::time::Instant,
+}
+
+impl Served {
+    fn asked(&self, path: &str) -> Vec<(String, Duration)> {
+        self.asked
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(seen, _, _)| seen == path)
+            .map(|(_, token, at)| (token.clone(), *at))
+            .collect()
+    }
+}
+
+impl kchess_core_base::net::Transport for Served {
+    fn execute(&self, request: reqwest::Request) -> kchess_core_base::net::Answer {
+        let url = request.url().clone();
+        let token = request
+            .headers()
+            .get("Authorization")
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .to_string();
+        self.asked
+            .lock()
+            .unwrap()
+            .push((url.path().to_string(), token, self.began.elapsed()));
+        let json = [("content-type", "application/json")];
+        let answered = match url.path() {
+            "/api/account/playing" => kchess_core_base::net::answer(
+                url,
+                200,
+                &json,
+                futures_util::stream::iter([Ok(json!({ "nowPlaying": [] }).to_string().into())]),
+            ),
+            "/api/challenge" => kchess_core_base::net::answer(
+                url,
+                200,
+                &json,
+                futures_util::stream::iter([Ok(json!({ "in": [], "out": [] }).to_string().into())]),
+            ),
+            _ => kchess_core_base::net::answer(url, 200, &[], futures_util::stream::pending()),
+        };
+        Box::pin(async move { answered })
+    }
+}
+
+fn served_session(served: &Arc<Served>, host: &Arc<Recording>) -> OnlineSession {
+    let (_, store, tokens) = rig(&[("Alice", true), ("Bob", true)]);
+    let http = kchess_core_base::net::Http::build(
+        kchess_core_lichess::lichess::client::http_client_builder(),
+        None,
+        None,
+        Some(Arc::clone(served) as Arc<dyn kchess_core_base::net::Transport>),
+    )
+    .unwrap();
+    let policy = Policy::with_timeout(
+        Arc::clone(host) as Arc<dyn Host>,
+        Arc::clone(host) as Arc<dyn kchess_core_store::usage::Meter>,
+        http,
+        CancellationToken::new(),
+        Duration::from_secs(5),
+    );
+    let lichess = Arc::new(Lichess::new(
+        LichessClient::with_base("http://lichess.test", policy),
+        capabilities_for(host),
+        store as Arc<dyn kchess_core_lichess::lichess::accounts::LichessStore>,
+        tokens as Arc<dyn TokenSource>,
+        Arc::clone(host) as Arc<dyn Host>,
+    ));
+    OnlineSession::with_backoff(lichess, Backoff::default())
+}
+
+#[tokio::test(start_paused = true)]
+async fn each_account_stream_opens_at_once_and_the_lobby_takes_over_the_open_one() {
+    let served = Arc::new(Served {
+        asked: Mutex::default(),
+        began: tokio::time::Instant::now(),
+    });
+    let host = Arc::new(Recording::default());
+    let online = served_session(&served, &host);
+    assert_eq!(online.resume().await.unwrap().map(|found| found.id), None);
+    until("both accounts' streams open", || {
+        served.asked("/api/stream/event").len() == 2
+    })
+    .await;
+    online.stay_connected("Alice");
+    until("the lobby lists Alice's challenges", || {
+        !served.asked("/api/challenge").is_empty()
+    })
+    .await;
+    let lobby: Vec<Value> = host
+        .events
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(name, _)| name == "online:lobby")
+        .map(|(_, payload)| payload.clone())
+        .collect();
+    assert_eq!(
+        lobby.last().map(|state| state["phase"].clone()),
+        Some(json!("connected"))
+    );
+    let mut streams = served.asked("/api/stream/event");
+    streams.sort();
+    assert_eq!(
+        streams,
+        [
+            ("Bearer Alice-token".to_string(), Duration::ZERO),
+            ("Bearer Bob-token".to_string(), Duration::ZERO),
+        ]
+    );
+    online.close();
+}
+
 type Senders = Arc<Mutex<Vec<tokio::sync::mpsc::UnboundedSender<String>>>>;
 
 /// Serves each account's event stream, kept open by a sender kept per account (`Bob` or the
