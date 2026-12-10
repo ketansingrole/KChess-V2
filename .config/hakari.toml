@@ -28,7 +28,7 @@ third-party = [
     { name = "bytemuck" },
     { name = "euclid" },
     { name = "gpui-base" },
-    { name = "gpui-component" },
+    { name = "gpui-component", path = "vendor/gpui-component" },
     { name = "gpui-kit" },
     { name = "gpui-pre", path = "vendor/gpui-pre" },
     { name = "gpui-pre-apple", path = "vendor/gpui-pre-apple" },

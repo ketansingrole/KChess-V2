@@ -10,15 +10,20 @@ use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::InputState;
+
 use crate::icon;
-use crate::theme::Palette;
+use crate::theme::elevation::{Elevate as _, Elevation};
+use crate::theme::font::{self, TextRole as _};
+use crate::theme::{Palette, icon_size, radii};
 use crate::widgets::{self, Look, Pill, StatusBanner, Tone};
 
 /// One widget in one state, under the group it is listed in.
 pub struct Sample {
     pub group: &'static str,
     pub name: &'static str,
-    pub draw: fn(&Palette) -> AnyElement,
+    pub draw: fn(&Palette, &mut Window, &mut App) -> AnyElement,
 }
 
 /// The gallery's window: every sample, by group, in the current theme.
@@ -34,7 +39,7 @@ impl Gallery {
 }
 
 impl Render for Gallery {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let mut column = v_flex()
             .id("gallery")
@@ -67,7 +72,7 @@ impl Render for Gallery {
                         div()
                             .id(("drawn", index))
                             .test_support()
-                            .child((sample.draw)(&palette)),
+                            .child((sample.draw)(&palette, window, cx)),
                     ),
             );
         }
@@ -106,9 +111,13 @@ fn pills() -> Vec<Pill> {
 /// This crate's widgets, each in the states the pages draw it in.
 pub fn samples() -> Vec<Sample> {
     [
+        type_samples(),
+        token_surface_samples(),
         text_samples(),
         badge_and_button_samples(),
         pill_samples(),
+        input_samples(),
+        dialog_samples(),
         status_samples(),
         surface_samples(),
     ]
@@ -123,7 +132,7 @@ fn text_samples() -> Vec<Sample> {
         Sample {
             group: "Text",
             name: "Heading and hint",
-            draw: |palette| {
+            draw: |palette, _, _| {
                 v_flex()
                     .gap(space::XS)
                     .child(widgets::heading("Recent games", palette))
@@ -137,14 +146,14 @@ fn text_samples() -> Vec<Sample> {
         Sample {
             group: "Text",
             name: "Section title with a count",
-            draw: |palette| {
+            draw: |palette, _, _| {
                 widgets::section_title("Studies", Some("12".into()), palette).into_any_element()
             },
         },
         Sample {
             group: "Text",
             name: "Dotted details",
-            draw: |_| widgets::dotted(["3+2", "Rated", "Blitz"]).into_any_element(),
+            draw: |_, _, _| widgets::dotted(["3+2", "Rated", "Blitz"]).into_any_element(),
         },
     ]
 }
@@ -155,7 +164,7 @@ fn badge_and_button_samples() -> Vec<Sample> {
         Sample {
             group: "Badges",
             name: "Every look",
-            draw: |palette| {
+            draw: |palette, _, _| {
                 let looks = [
                     ("Won", Look::Success),
                     ("Lost", Look::Error),
@@ -179,19 +188,32 @@ fn badge_and_button_samples() -> Vec<Sample> {
         Sample {
             group: "Badges",
             name: "With an icon",
-            draw: |palette| {
+            draw: |palette, _, _| {
                 widgets::icon_badge(icon("trophy"), "Arena", Look::Primary, palette)
                     .into_any_element()
             },
         },
         Sample {
             group: "Buttons",
-            name: "Try again and a text button",
-            draw: |_| {
+            name: "Try again: in a failed load's place, beside other actions, in a line",
+            draw: |_, _, _| {
                 h_flex()
                     .gap(space::S)
                     .child(widgets::try_again("gallery-try-again"))
-                    .child(widgets::text_button("gallery-text-button").label("Show all"))
+                    .child(widgets::try_again_beside("gallery-try-again-beside"))
+                    .child(widgets::try_again_inline("gallery-try-again-inline"))
+                    .into_any_element()
+            },
+        },
+        Sample {
+            group: "Buttons",
+            name: "Text buttons: Show all, Show more, Show less",
+            draw: |_, _, _| {
+                h_flex()
+                    .gap(space::S)
+                    .child(widgets::text_button("gallery-show-all").label("Show all"))
+                    .child(widgets::text_button("gallery-show-more").label("Show more"))
+                    .child(widgets::text_button("gallery-show-less").label("Show less"))
                     .into_any_element()
             },
         },
@@ -204,14 +226,14 @@ fn pill_samples() -> Vec<Sample> {
         Sample {
             group: "Pills",
             name: "Tabs",
-            draw: |palette| {
+            draw: |palette, _, _| {
                 widgets::pill_tabs("gallery-tabs", tabs(), 0, nothing, palette).into_any_element()
             },
         },
         Sample {
             group: "Pills",
             name: "A setting's choices",
-            draw: |palette| {
+            draw: |palette, _, _| {
                 widgets::setting_pills("gallery-setting", tabs(), 1, nothing, palette)
                     .into_any_element()
             },
@@ -219,7 +241,7 @@ fn pill_samples() -> Vec<Sample> {
         Sample {
             group: "Pills",
             name: "Compact, with a count and a disabled choice",
-            draw: |palette| {
+            draw: |palette, _, _| {
                 widgets::pills("gallery-pills", pills(), 1, nothing, true, palette)
                     .into_any_element()
             },
@@ -227,7 +249,7 @@ fn pill_samples() -> Vec<Sample> {
         Sample {
             group: "Pills",
             name: "In a header",
-            draw: |palette| {
+            draw: |palette, _, _| {
                 widgets::header_pills("gallery-header", pills(), 0, nothing, palette)
                     .into_any_element()
             },
@@ -235,7 +257,7 @@ fn pill_samples() -> Vec<Sample> {
         Sample {
             group: "Pills",
             name: "Wrapping",
-            draw: |palette| {
+            draw: |palette, _, _| {
                 widgets::wrapping_pills("gallery-wrapping", pills(), 2, nothing, palette)
                     .into_any_element()
             },
@@ -249,7 +271,7 @@ fn status_samples() -> Vec<Sample> {
         Sample {
             group: "Status",
             name: "Banners in every tone",
-            draw: |_| {
+            draw: |_, _, _| {
                 let banner = |tone, glyph, title: &'static str| {
                     StatusBanner::new(tone, icon(glyph), SharedString::new_static(title))
                 };
@@ -271,7 +293,7 @@ fn status_samples() -> Vec<Sample> {
         Sample {
             group: "Status",
             name: "Loading and a failure to retry",
-            draw: |palette| {
+            draw: |palette, _, _| {
                 v_flex()
                     .gap(space::S)
                     .child(widgets::loading("Loading games…", palette))
@@ -286,8 +308,26 @@ fn status_samples() -> Vec<Sample> {
         },
         Sample {
             group: "Status",
+            name: "Spinners beside a caption, beside text and for a page",
+            draw: |_, _, _| {
+                h_flex()
+                    .gap(space::L)
+                    .items_center()
+                    .children(
+                        [
+                            widgets::SpinnerSize::BesideCaption,
+                            widgets::SpinnerSize::BesideText,
+                            widgets::SpinnerSize::Page,
+                        ]
+                        .map(widgets::spinner),
+                    )
+                    .into_any_element()
+            },
+        },
+        Sample {
+            group: "Status",
             name: "A card loading its rows",
-            draw: |palette| {
+            draw: |palette, _, _| {
                 widgets::card(palette)
                     .gap(space::S)
                     .child(widgets::heading("Recent games", palette))
@@ -303,7 +343,7 @@ fn status_samples() -> Vec<Sample> {
         Sample {
             group: "Status",
             name: "A page loading its cards",
-            draw: |palette| {
+            draw: |palette, _, _| {
                 widgets::loading_cards("gallery-loading-cards", "Loading insights…", 2, palette)
                     .into_any_element()
             },
@@ -317,7 +357,7 @@ fn surface_samples() -> Vec<Sample> {
         Sample {
             group: "Surfaces",
             name: "Card and side panel",
-            draw: |palette| {
+            draw: |palette, _, _| {
                 h_flex()
                     .gap(space::L)
                     .items_start()
@@ -338,7 +378,7 @@ fn surface_samples() -> Vec<Sample> {
         Sample {
             group: "Surfaces",
             name: "Empty state",
-            draw: |palette| {
+            draw: |palette, _, _| {
                 widgets::empty_state(
                     icon("book-open"),
                     "No studies yet",
@@ -351,9 +391,280 @@ fn surface_samples() -> Vec<Sample> {
         Sample {
             group: "Results",
             name: "A result row",
-            draw: |palette| {
+            draw: |palette, _, _| {
                 widgets::result_row("As White", None, (12., 3., 5.), palette).into_any_element()
             },
         },
     ]
+}
+
+fn type_samples() -> Vec<Sample> {
+    vec![
+        Sample {
+            group: "Tokens",
+            name: "Type scale (theme::font)",
+            draw: |palette, _, _| {
+                let steps = [
+                    ("Caption", font::CAPTION),
+                    ("Small", font::SMALL),
+                    ("Body", font::BODY),
+                    ("Large", font::LARGE),
+                    ("Title", font::TITLE),
+                    ("Heading", font::HEADING),
+                    ("Display", font::DISPLAY),
+                    ("Hero", font::HERO),
+                ];
+                v_flex()
+                    .gap(space::XS)
+                    .children(steps.into_iter().map(|(name, size)| {
+                        h_flex()
+                            .gap(space::M)
+                            .items_center()
+                            .child(div().w(px(120.)).child(widgets::caption(
+                                format!("{name} {}", f32::from(size)),
+                                palette,
+                            )))
+                            .child(div().text_size(size).child("Knight to f3"))
+                    }))
+                    .into_any_element()
+            },
+        },
+        Sample {
+            group: "Tokens",
+            name: "Text roles (theme::font::TextRole)",
+            draw: |_, _, _| {
+                v_flex()
+                    .gap(space::XS)
+                    .child(div().text_label().child("Label: a row's or a card's name"))
+                    .child(div().text_title().child("Title: a card's heading"))
+                    .child(div().text_heading().child("Heading: a page's heading"))
+                    .child(div().text_display().child("1500"))
+                    .into_any_element()
+            },
+        },
+        Sample {
+            group: "Tokens",
+            name: "Spacing (space)",
+            draw: |palette, _, _| {
+                v_flex()
+                    .gap(space::XS)
+                    .children(space::STEPS.into_iter().map(|step| {
+                        h_flex()
+                            .gap(space::M)
+                            .items_center()
+                            .child(
+                                div()
+                                    .w(px(40.))
+                                    .child(widgets::caption(f32::from(step).to_string(), palette)),
+                            )
+                            .child(div().w(step).h(space::S).bg(palette.primary))
+                    }))
+                    .into_any_element()
+            },
+        },
+    ]
+}
+
+fn token_surface_samples() -> Vec<Sample> {
+    vec![
+        Sample {
+            group: "Tokens",
+            name: "Corner radii and elevation",
+            draw: |palette, _, _| {
+                let tile = |name: &'static str| {
+                    v_flex()
+                        .size(px(96.))
+                        .items_center()
+                        .justify_center()
+                        .border_1()
+                        .border_color(palette.border)
+                        .bg(palette.elevated)
+                        .child(widgets::caption(name, palette))
+                };
+                h_flex()
+                    .gap(space::L)
+                    .child(tile("Small").rounded(radii::SMALL))
+                    .child(tile("Box").rounded(radii::BOX))
+                    .child(
+                        tile("Raised")
+                            .rounded(radii::BOX)
+                            .elevate(Elevation::Raised, palette),
+                    )
+                    .child(
+                        tile("Overlay")
+                            .rounded(radii::BOX)
+                            .elevate(Elevation::Overlay, palette),
+                    )
+                    .into_any_element()
+            },
+        },
+        Sample {
+            group: "Tokens",
+            name: "Icon sizes (theme::icon_size)",
+            draw: |_, _, _| {
+                h_flex()
+                    .gap(space::L)
+                    .items_end()
+                    .children(
+                        [
+                            icon_size::TINY,
+                            icon_size::SMALL,
+                            icon_size::MEDIUM,
+                            icon_size::NAV,
+                            icon_size::LARGE,
+                            icon_size::XL,
+                            icon_size::HUGE,
+                        ]
+                        .map(|size| icon("trophy").size(size)),
+                    )
+                    .into_any_element()
+            },
+        },
+        Sample {
+            group: "Tokens",
+            name: "Colour roles (Palette)",
+            draw: |palette, _, _| {
+                let roles = [
+                    ("bg", palette.bg),
+                    ("elevated", palette.elevated),
+                    ("accented", palette.accented),
+                    ("border", palette.border),
+                    ("border_accented", palette.border_accented),
+                    ("text", palette.text),
+                    ("highlighted", palette.highlighted),
+                    ("toned", palette.toned),
+                    ("text_muted", palette.text_muted),
+                    ("dimmed", palette.dimmed),
+                    ("inverted", palette.inverted),
+                    ("primary", palette.primary),
+                    ("success", palette.success),
+                    ("warning", palette.warning),
+                    ("error", palette.error),
+                    ("info", palette.info),
+                    ("win", palette.win),
+                    ("loss", palette.loss),
+                ];
+                h_flex()
+                    .flex_wrap()
+                    .gap(space::S)
+                    .children(roles.into_iter().map(|(name, color)| {
+                        v_flex()
+                            .w(px(104.))
+                            .gap(space::XS)
+                            .child(
+                                div()
+                                    .h(space::XXXL)
+                                    .rounded(radii::SMALL)
+                                    .border_1()
+                                    .border_color(palette.border)
+                                    .bg(color),
+                            )
+                            .child(widgets::caption(name, palette))
+                    }))
+                    .into_any_element()
+            },
+        },
+    ]
+}
+
+fn input_samples() -> Vec<Sample> {
+    vec![
+        Sample {
+            group: "Inputs",
+            name: "Search field",
+            draw: |_, window, cx| {
+                let state = window.use_keyed_state("gallery-search", cx, |window, cx| {
+                    InputState::new(window, cx).placeholder("Search games")
+                });
+                widgets::search_input(&state, "Search games").into_any_element()
+            },
+        },
+        Sample {
+            group: "Inputs",
+            name: "Secret field",
+            draw: |_, window, cx| {
+                let state = window.use_keyed_state("gallery-secret", cx, |window, cx| {
+                    InputState::new(window, cx).masked(true)
+                });
+                widgets::secret_input(&state, "Entry code", cx).into_any_element()
+            },
+        },
+    ]
+}
+
+fn dialog_samples() -> Vec<Sample> {
+    vec![Sample {
+        group: "Dialogs",
+        name: "A dialog's footer: what went wrong, then its buttons in the platform's order",
+        draw: |palette, _, _| {
+            widgets::card(palette)
+                .gap(space::L)
+                .elevate(Elevation::Overlay, palette)
+                .child(widgets::heading("Rename database", palette))
+                .child(widgets::hint(
+                    "A database's name is how Quick Pick finds it.",
+                    palette,
+                ))
+                .child(widgets::dialog_footer(
+                    Some(("gallery-dialog-error", "That name is taken.".into())),
+                    None,
+                    [
+                        Button::new("gallery-dialog-cancel")
+                            .label("Cancel")
+                            .into_any_element(),
+                        Button::new("gallery-dialog-save")
+                            .primary()
+                            .label("Rename")
+                            .into_any_element(),
+                    ],
+                    palette,
+                ))
+                .into_any_element()
+        },
+    }]
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::AppContext as _;
+    use gpui_kit::test::TestWindowExt as _;
+
+    use super::{Gallery, samples};
+    use crate::theme::{ThemeChoice, apply};
+    use kchess_contracts::types::Appearance;
+
+    #[gpui_kit::test]
+    fn every_sample_draws_in_a_light_and_a_dark_theme(cx: &mut gpui_kit::TestAppContext) {
+        cx.update(gpui_kit::init);
+        cx.update(|cx| {
+            cx.set_global(crate::theme::Palette::of(
+                &crate::theme::colors(crate::theme::DEFAULT_THEME, &[], false),
+                false,
+            ))
+        });
+        let count = samples().len();
+        let window = cx.add_window(|window, cx| {
+            gpui_kit::component::Root::new(cx.new(|_| Gallery::new(samples())), window, cx)
+        });
+        for appearance in [Appearance::Light, Appearance::Dark] {
+            let choice = ThemeChoice {
+                appearance,
+                light: "kchess".into(),
+                dark: "kchess".into(),
+                custom: Vec::new(),
+            };
+            cx.update_window(window.into(), |_, window, cx| {
+                apply(window, cx, &choice);
+                window.render_frame(cx);
+                for index in 0..count {
+                    let drawn = window.find(("drawn", index));
+                    assert!(
+                        drawn.bounds().size.height > gpui_kit::px(0.),
+                        "{appearance:?}: sample {index} draws nothing"
+                    );
+                }
+            })
+            .unwrap();
+        }
+    }
 }

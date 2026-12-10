@@ -15,6 +15,7 @@ pub fn secret_input(state: &Entity<InputState>, label: &'static str, cx: &App) -
     Input::new(state).aria_label(label).suffix(
         Button::new("reveal")
             .ghost()
+            // gpui-lints: allow(small_icon_button) it sits inside a field 32 px tall
             .small()
             .icon(icon(if masked { "eye" } else { "eye-off" }))
             .accessibility_label(format!(

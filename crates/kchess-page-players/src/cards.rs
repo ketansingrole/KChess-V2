@@ -123,7 +123,9 @@ impl PlayersPage {
         // Lichess answers the search: offline there is none. A name on its way spins at the end.
         let field = widgets::search_input(&self.input, field_name)
             .disabled(!online)
-            .when(busy, |field| field.suffix(widgets::spinner(px(14.))))
+            .when(busy, |field| {
+                field.suffix(widgets::spinner(widgets::SpinnerSize::BesideText))
+            })
             .into_any_element();
         let search = player_search::name_search(
             player_search::NameSearch {
@@ -259,6 +261,7 @@ impl PlayersPage {
                 let page = cx.entity().downgrade();
                 Button::new("players-more")
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .ghost()
                     .icon(icon("ellipsis"))
                     .tooltip("More actions")

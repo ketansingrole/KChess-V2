@@ -288,8 +288,13 @@ impl EditorPage {
                         Button::new("copy-fen")
                             .outline()
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("copy"))
-                            .tooltip("Copy FEN")
+                            .tooltip_with_action(
+                                "Copy FEN",
+                                &gpui_kit::component::input::Copy,
+                                None,
+                            )
                             .accessibility_label("Copy FEN")
                             .on_click(cx.listener(|this, _, window, cx| this.copy_fen(window, cx))),
                     ),

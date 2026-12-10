@@ -251,6 +251,17 @@ const AMERICAN_SPELLINGS: [(&str, &str); 14] = [
     ("organized", "organised"),
 ];
 
+const ONE_NAME_PER_ACTION: [(&str, &str); 8] = [
+    ("View all", "Show all"),
+    ("See all", "Show all"),
+    ("See more", "Show more"),
+    ("Load more", "Show more"),
+    ("Show fewer", "Show less"),
+    ("More", "Show more, or More actions on a menu"),
+    ("Less", "Show less"),
+    ("Retry", "Try again"),
+];
+
 fn settings_section_labels(sections_rs: &str) -> Vec<String> {
     sections_rs
         .lines()
@@ -328,6 +339,14 @@ fn inconsistent_wording(files: &[(String, String)], sections: &[String]) -> Vec<
                         ));
                     }
                 }
+                if let Some((_, instead)) = ONE_NAME_PER_ACTION
+                    .iter()
+                    .find(|(other, _)| *other == literal)
+                {
+                    found.push(format!(
+                        "{at}: \"{literal}\": KChess names this action \"{instead}\" everywhere"
+                    ));
+                }
                 if literal.contains("Avg.") {
                     found.push(format!("{at}: \"Avg.\": spell out \"Average\""));
                 }
@@ -390,6 +409,8 @@ fn inconsistent_wording_is_found_in_text_but_not_in_tests() {
         "let a = \"Reconnect in Settings \u{203a} My accounts.\";",
         "let a = \"Avg. accuracy\";",
         "let a = \"Edit its colors here.\";",
+        "button.label(\"View all\")",
+        "button.label(\"Retry\")",
     ];
     for line in lines {
         assert_eq!(
@@ -405,6 +426,8 @@ fn inconsistent_wording_is_found_in_text_but_not_in_tests() {
         "let a = \"SELECT color FROM games\";",
         "let a = \"Edit its colours here.\";",
         "let a = format!(\"Find the move for {color}\");",
+        "button.label(\"Show all\")",
+        "button.label(\"More filters\")",
     ];
     for line in fine {
         assert_eq!(

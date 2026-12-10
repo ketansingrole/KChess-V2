@@ -428,10 +428,7 @@ impl Render for ComputerPage {
             .when(self.stalled, |panel| {
                 panel.child(
                     h_flex().child(
-                        Button::new("try-again")
-                            .small()
-                            .icon(icon("rotate-cw"))
-                            .label("Try again")
+                        widgets::try_again_beside("try-again")
                             .on_click(cx.listener(|this, _, _, cx| this.try_again(cx))),
                     ),
                 )
@@ -463,7 +460,6 @@ impl Render for ComputerPage {
                 moves.len(),
                 select,
                 widgets::TurnButton::Named(format!("Switch sides (play {other})").into(), flip),
-                cx,
             ))
             .child(self.render_game_actions(narrow, &palette, cx));
 

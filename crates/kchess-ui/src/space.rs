@@ -13,6 +13,8 @@ pub const XXL: Pixels = px(24.);
 pub const XXXL: Pixels = px(32.);
 pub const XXXXL: Pixels = px(40.);
 
+pub const CARD_GAP: Pixels = M;
+
 pub const STEPS: [Pixels; 12] = [
     HAIRLINE, XXS, XS, S_NUDGE, S, M_NUDGE, M, L, XL, XXL, XXXL, XXXXL,
 ];

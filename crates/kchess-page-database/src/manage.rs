@@ -10,6 +10,7 @@ use kchess_ui::icon;
 use kchess_ui::name_dialog::NameDialog;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_board::widgets;
 use kchess_ui_data::game_db::{GameDbHandle, total_bytes};
 
@@ -206,6 +207,7 @@ fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl 
         Button::new(("manage-rename", index))
             .ghost()
             .small()
+            .size(kchess_ui::widgets::ICON_TARGET)
             .icon(icon("pencil"))
             .accessibility_label(format!("Rename {}", info.name))
             .tooltip("Rename")
@@ -216,6 +218,7 @@ fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl 
         Button::new(("manage-delete", index))
             .ghost()
             .small()
+            .size(kchess_ui::widgets::ICON_TARGET)
             .icon(icon("trash-2"))
             .accessibility_label(format!("Delete {}", info.name))
             .tooltip("Delete")
@@ -233,13 +236,7 @@ fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl 
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .child(
-                    div()
-                        .truncate()
-                        .text_size(font::LARGE)
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(info.name.clone()),
-                )
+                .child(div().truncate().text_label().child(info.name.clone()))
                 .child(
                     div()
                         .truncate()

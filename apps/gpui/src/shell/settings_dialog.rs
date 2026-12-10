@@ -149,6 +149,7 @@ impl Workspace {
                 Button::new("settings-close")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("x"))
                     .accessibility_label("Close settings")
                     .tooltip("Close (Esc)")

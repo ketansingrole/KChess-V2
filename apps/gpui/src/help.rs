@@ -6,7 +6,7 @@ use kchess_ui::space;
 use kchess_ui::theme::font;
 
 use crate::assets::icon;
-use crate::pages::settings::Section;
+use crate::pages::Page;
 use crate::theme::Palette;
 use crate::theme::font::TextRole as _;
 
@@ -22,6 +22,7 @@ mod actions {
 
 pub(crate) struct Article {
     pub(crate) key: &'static str,
+    pub(crate) pages: &'static [Page],
     pub(crate) icon: &'static str,
     pub(crate) keywords: &'static str,
     pub(crate) text: &'static str,
@@ -50,84 +51,147 @@ impl Article {
 pub(crate) const ARTICLES: &[Article] = &[
     Article {
         key: "getting-started",
+        pages: &[Page::Dashboard],
         icon: "house",
         keywords: "start new first account offline what works",
         text: include_str!("../help/getting-started.md"),
     },
     Article {
         key: "play-the-computer",
+        pages: &[Page::Computer],
         icon: "cpu",
         keywords: "stockfish engine bot level strength",
         text: include_str!("../help/play-the-computer.md"),
     },
     Article {
         key: "play-on-lichess",
+        pages: &[Page::Online],
         icon: "globe",
         keywords: "online opponent rated casual correspondence challenge",
         text: include_str!("../help/play-on-lichess.md"),
     },
     Article {
         key: "analyse-a-game",
+        pages: &[Page::Analysis],
         icon: "microscope",
         keywords: "analysis review engine accuracy blunder centipawn acpl explorer",
         text: include_str!("../help/analyse-a-game.md"),
     },
     Article {
         key: "your-games",
+        pages: &[Page::History],
         icon: "history",
         keywords: "history past games sync review",
         text: include_str!("../help/your-games.md"),
     },
     Article {
         key: "puzzles",
+        pages: &[Page::Puzzles],
         icon: "puzzle",
         keywords: "storm streak rush survival tactics offline download",
         text: include_str!("../help/puzzles.md"),
     },
     Article {
         key: "practice",
+        pages: &[Page::Practice],
         icon: "graduation-cap",
         keywords: "drills coordinates endgames openings repertoire mistakes",
         text: include_str!("../help/practice.md"),
     },
     Article {
         key: "databases",
+        pages: &[Page::Database],
         icon: "database",
         keywords: "pgn import download chess.com search",
         text: include_str!("../help/databases.md"),
     },
     Article {
         key: "studies",
+        pages: &[Page::Studies],
         icon: "book-open",
         keywords: "chapters notes arrows repertoire",
         text: include_str!("../help/studies.md"),
     },
     Article {
         key: "tournaments",
+        pages: &[Page::Tournaments],
         icon: "trophy",
         keywords: "arena swiss berserk trf team",
         text: include_str!("../help/tournaments.md"),
     },
     Article {
+        key: "over-the-board",
+        pages: &[Page::Local],
+        icon: "users",
+        keywords: "two players local friend clock real board",
+        text: include_str!("../help/over-the-board.md"),
+    },
+    Article {
+        key: "openings-and-books",
+        pages: &[Page::Openings, Page::Books],
+        icon: "book-marked",
+        keywords: "opening explorer eco train line book pdf diagram",
+        text: include_str!("../help/openings-and-books.md"),
+    },
+    Article {
+        key: "board-editor",
+        pages: &[Page::Editor],
+        icon: "pencil",
+        keywords: "editor set up position fen castling",
+        text: include_str!("../help/board-editor.md"),
+    },
+    Article {
+        key: "watch",
+        pages: &[Page::Watch],
+        icon: "tv",
+        keywords: "tv broadcast streamers live spectate",
+        text: include_str!("../help/watch.md"),
+    },
+    Article {
+        key: "insights",
+        pages: &[Page::Insights],
+        icon: "chart-pie",
+        keywords: "statistics stats openings endgames time accuracy acpl",
+        text: include_str!("../help/insights.md"),
+    },
+    Article {
+        key: "following-players-and-teams",
+        pages: &[Page::Friends, Page::Players, Page::Teams],
+        icon: "user-plus",
+        keywords: "friends follow player lookup fide chess.com team",
+        text: include_str!("../help/following-players-and-teams.md"),
+    },
+    Article {
         key: "voice-input",
+        pages: &[],
         icon: "mic",
         keywords: "speech speak microphone push to talk",
         text: include_str!("../help/voice-input.md"),
     },
     Article {
+        key: "settings",
+        pages: &[Page::Settings],
+        icon: "settings-2",
+        keywords: "preferences options appearance theme engine storage",
+        text: include_str!("../help/settings.md"),
+    },
+    Article {
         key: "keyboard",
+        pages: &[],
         icon: "keyboard",
         keywords: "shortcuts keys hotkeys",
         text: include_str!("../help/keyboard.md"),
     },
     Article {
         key: "accounts-and-privacy",
+        pages: &[],
         icon: "shield",
         keywords: "lichess chess.com sign in login data privacy keychain",
         text: include_str!("../help/accounts-and-privacy.md"),
     },
     Article {
         key: "privacy",
+        pages: &[],
         icon: "eye-off",
         keywords: "privacy data sent hosts addresses delete keychain permissions openai chatgpt",
         text: concat!(
@@ -137,6 +201,7 @@ pub(crate) const ARTICLES: &[Article] = &[
     },
     Article {
         key: "report-a-problem",
+        pages: &[],
         icon: "file-text",
         keywords: "bug issue crash log diagnostics support",
         text: include_str!("../help/report-a-problem.md"),
@@ -144,15 +209,27 @@ pub(crate) const ARTICLES: &[Article] = &[
 ];
 
 pub(crate) fn init(cx: &mut App) {
+    crate::report::init(cx);
     cx.on_action(|_: &ShowHelp, cx| {
         cx.defer(|cx| {
             if let Some(window) = cx.active_window() {
                 window
-                    .update(cx, |_, window, cx| open(None, window, cx))
+                    .update(cx, |_, window, cx| {
+                        let shown = crate::shell::current_page(cx)
+                            .and_then(article_for)
+                            .map(|article| article.key);
+                        open(shown, window, cx)
+                    })
                     .ok();
             }
         })
     });
+}
+
+pub(crate) fn article_for(page: Page) -> Option<&'static Article> {
+    ARTICLES
+        .iter()
+        .find(|article| article.pages.contains(&page))
 }
 
 pub(crate) fn open(key: Option<&str>, window: &mut Window, cx: &mut App) {
@@ -168,14 +245,14 @@ pub(crate) fn open(key: Option<&str>, window: &mut Window, cx: &mut App) {
             .w_full()
             .gap(space::S)
             .child(
-                Button::new("help-diagnostics")
+                Button::new("help-report")
                     .outline()
                     .small()
-                    .icon(icon("file-text"))
-                    .label("Export diagnostics…")
+                    .icon(icon("message-circle"))
+                    .label("Report a problem…")
                     .on_click(|_, window, cx| {
                         window.close_dialog(cx);
-                        crate::shell::open_settings_at(Section::Storage, "Diagnostics", window, cx);
+                        crate::report::open(window, cx);
                     }),
             )
             .child(div().flex_1())
@@ -286,7 +363,16 @@ mod tests {
                 article.key
             );
         }
-        assert!((12..=16).contains(&ARTICLES.len()));
+    }
+
+    #[test]
+    fn every_page_has_an_article() {
+        for page in crate::pages::Page::all() {
+            assert!(
+                super::article_for(page).is_some(),
+                "{page:?} has no article"
+            );
+        }
     }
 
     #[test]

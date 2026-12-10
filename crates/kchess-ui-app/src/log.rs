@@ -119,6 +119,27 @@ pub fn read() -> Vec<String> {
 
 use kchess_host::redact;
 
+pub fn diagnostics(version: &str, problem: Option<&str>) -> String {
+    let mut report = serde_json::json!({
+        "generatedAt": kchess_ui::dates::rfc3339_millis(jiff::Timestamp::now()),
+        "sessionId": session_id(),
+        "version": version,
+        "client": "gpui",
+        "platform": std::env::consts::OS,
+        "arch": std::env::consts::ARCH,
+        "versions": { "app": "gpui" },
+        "logs": read(),
+    });
+    if let Some(problem) = problem.map(str::trim).filter(|problem| !problem.is_empty()) {
+        report["problem"] = serde_json::Value::String(redact(problem));
+    }
+    serde_json::to_string_pretty(&report).unwrap_or_default()
+}
+
+pub fn diagnostics_file_name() -> String {
+    format!("kchess-diagnostics-{}.json", kchess_ui::dates::today_iso())
+}
+
 /// A failure nobody returns is logged, with the file and line that dropped it and the cause behind
 /// it, rather than lost to `let _ =` (Zed's `log_err`). The value comes back as an `Option` for the caller to go on with.
 pub trait ResultExt<T> {

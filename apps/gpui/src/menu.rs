@@ -468,6 +468,8 @@ pub(crate) fn menus(state: &MenuState) -> Vec<Menu> {
                 MenuItem::action("KChess Help", crate::help::ShowHelp),
                 MenuItem::action("Keyboard Shortcuts", ShowShortcuts),
                 MenuItem::action("What's New", ShowWhatsNew),
+                MenuItem::separator(),
+                MenuItem::action("Report a Problem…", crate::report::ReportProblem),
             ]),
     );
     mac.then(app_menu)

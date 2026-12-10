@@ -5,6 +5,7 @@
 use super::*;
 use crate::space;
 use crate::theme::font;
+use crate::theme::font::TextRole as _;
 use crate::theme::icon_size;
 
 #[derive(IntoElement)]
@@ -98,12 +99,7 @@ impl RenderOnce for DownloadRow {
                     .flex_1()
                     .min_w_0()
                     .gap(space::XXS)
-                    .child(
-                        div()
-                            .text_size(font::LARGE)
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(self.title),
-                    )
+                    .child(div().text_label().child(self.title))
                     .when_some(self.progress, |column, share| {
                         column
                             .child(progress_bar("download-progress", share, &palette).my(space::XS))

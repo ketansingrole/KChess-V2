@@ -123,7 +123,7 @@ impl OnlinePage {
         card.when(bots.list.len() > SHOWN, |card| {
             card.child(
                 widgets::text_button("online-bots-all")
-                    .label(if bots.all { "Show fewer" } else { "Show all" })
+                    .label(if bots.all { "Show less" } else { "Show all" })
                     .on_click(cx.listener(|page, _, _, cx| {
                         page.bots.all = !page.bots.all;
                         cx.notify();

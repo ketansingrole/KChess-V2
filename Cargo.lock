@@ -2655,8 +2655,6 @@ dependencies = [
 [[package]]
 name = "gpui-component"
 version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e2e4f712c3556b092e2865b46ad21f24f991161420ecdba3ca86ad065c3e9406"
 dependencies = [
  "anyhow",
  "core-text",
@@ -5503,7 +5501,6 @@ version = "2026.11.11"
 dependencies = [
  "futures",
  "gpui-kit",
- "jiff 1.0.3",
  "kchess-contracts",
  "kchess-delta",
  "kchess-domain",
@@ -5514,7 +5511,6 @@ dependencies = [
  "kchess-ui-board",
  "kchess-ui-data",
  "kchess-ui-nav",
- "serde",
  "serde_json",
  "shakmaty",
 ]
