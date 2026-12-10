@@ -1,4 +1,4 @@
-# 0113. Download latest replaces a cloud study only when its moves, names and chapter order are unchanged since
+# 0114. Download latest replaces a cloud study only when its moves, names and chapter order are unchanged since
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

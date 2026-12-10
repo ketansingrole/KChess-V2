@@ -16,6 +16,7 @@ use kchess_contracts::types::{BroadcastSection, BroadcastSummary};
 use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 use kchess_ui_nav::play_layout::side_padding;
 
@@ -67,12 +68,7 @@ impl WatchPage {
             .justify_between()
             .flex_wrap()
             .gap(space::M)
-            .child(
-                div()
-                    .text_size(font::HEADING)
-                    .font_weight(FontWeight::MEDIUM)
-                    .child("Tournament broadcasts"),
-            )
+            .child(div().text_heading().child("Tournament broadcasts"))
             .child(
                 h_flex()
                     .gap(space::S)
@@ -233,7 +229,9 @@ impl WatchPage {
             .border_1()
             .border_color(palette.border)
             .bg(palette.elevated)
-            .when(disabled, |card| card.opacity(0.6))
+            .when(disabled, |card| {
+                card.opacity(kchess_ui::theme::fade::DISABLED)
+            })
             .when(!disabled, |card| {
                 card.cursor_pointer().pressable_card(palette).on_click(
                     cx.listener(move |this, _, window, cx| {
@@ -390,7 +388,9 @@ impl WatchPage {
                     .border_1()
                     .border_color(palette.border)
                     .bg(palette.elevated)
-                    .when(disabled, |row| row.opacity(0.6))
+                    .when(disabled, |row| {
+                        row.opacity(kchess_ui::theme::fade::DISABLED)
+                    })
                     .when(!disabled, |row| {
                         row.cursor_pointer()
                             .pressable_card(palette)

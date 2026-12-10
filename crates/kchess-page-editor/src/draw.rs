@@ -11,7 +11,7 @@ use kchess_ui::space;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
-use kchess_ui::theme::{Palette, radii, tint};
+use kchess_ui::theme::{Palette, Tint, radii, tint};
 use kchess_ui::widgets::{self, KeyboardFocus as _, Pill, Pressable as _, Tone};
 use kchess_ui_audio::voice::control::BarSpec;
 use kchess_ui_board::board::{self, EditTool, PieceGhost, SparePiece, looks};
@@ -79,7 +79,7 @@ impl EditorPage {
                     .h(cell * 0.86)
                     .justify_center()
                     .rounded(radii::BOX)
-                    .bg(rgb(chess::LIGHT_SQUARE))
+                    .bg(chess::light_square())
                     .child(img(image).size(cell * 0.86)),
             )
             .into_any_element()
@@ -373,7 +373,7 @@ impl EditorPage {
 fn chosen<E: StatefulInteractiveElement + Styled>(cell: E, selected: bool, palette: &Palette) -> E {
     let cell = cell.border_2().border_color(transparent_black());
     if selected {
-        cell.bg(tint(palette.primary, 30.))
+        cell.bg(tint(palette.primary, Tint::Medium))
             .border_color(palette.primary)
     } else {
         cell.pressable(palette)

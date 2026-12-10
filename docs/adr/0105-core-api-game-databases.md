@@ -1,4 +1,4 @@
-# 0104. Game database writes leave every database as it was when they fail or are cancelled, and Your games is never written by hand
+# 0105. Game database writes leave every database as it was when they fail or are cancelled, and Your games is never written by hand
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

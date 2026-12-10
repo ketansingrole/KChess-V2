@@ -4,7 +4,7 @@
 //! the same as when it was drawn afresh.
 //!
 //! `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens -- --ignored` writes
-//! `<dir>/<width>x<height>/<page>.png`, and in `<dir>/tabs-light` and `<dir>/tabs-dark` every tab
+//! `<dir>/<width>x<height>/<page>.png`, and in `<dir>/tabs-light`, `-dark` and `-contrast` every tab
 //! of every page and every Settings section in a tall window, so a long page shows whole. It runs
 //! on every platform, with the renderer the app draws its windows with: Metal on macOS, wgpu on
 //! Vulkan on Linux, DirectX on Windows. None needs a GPU: Mesa's software Vulkan
@@ -47,15 +47,20 @@ fn every_page_at_every_size() {
 
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
-fn every_tab_in_both_appearances() {
+fn every_tab_in_every_appearance() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     super::environment();
-    for (folder, appearance) in [
-        ("tabs-light", Appearance::Light),
-        ("tabs-dark", Appearance::Dark),
+    for (folder, appearance, theme) in [
+        ("tabs-light", Appearance::Light, None),
+        ("tabs-dark", Appearance::Dark, None),
+        (
+            "tabs-contrast",
+            Appearance::Light,
+            Some(kchess_ui::contrast::HIGH_CONTRAST_THEME),
+        ),
     ] {
-        tabs(&Path::new(&out).join(folder), appearance);
+        tabs(&Path::new(&out).join(folder), appearance, theme);
     }
 }
 
@@ -1340,11 +1345,18 @@ fn start(profile: &Path, width: f32, height: f32) -> (HeadlessAppContext, AnyWin
     (cx, window)
 }
 
-fn tabs(out: &Path, appearance: Appearance) {
+fn tabs(out: &Path, appearance: Appearance, theme: Option<&'static str>) {
     std::fs::create_dir_all(out).expect("the screenshot folder");
     let profile = tempfile::tempdir().expect("a temporary profile");
     let (mut cx, window) = start(profile.path(), 1320., 1500.);
-    cx.update(|cx| crate::settings::change(cx, move |s| s.frontend.appearance = appearance));
+    cx.update(|cx| {
+        crate::settings::change(cx, move |s| {
+            s.frontend.appearance = appearance;
+            if let Some(theme) = theme {
+                s.frontend.light_theme = theme.into();
+            }
+        })
+    });
     settle(&mut cx, window);
     let shoot = |cx: &mut HeadlessAppContext, name: String| {
         settle(cx, window);

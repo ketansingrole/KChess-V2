@@ -1,4 +1,4 @@
-# 0105. Reads from Lichess and Chess.com answer as those sites order and bound them, and each write says whose login it needs
+# 0106. Reads from Lichess and Chess.com answer as those sites order and bound them, and each write says whose login it needs
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

@@ -1,4 +1,4 @@
-# 0099. A single Lichess game is exported anonymously through the ids export, and kept once finished
+# 0100. A single Lichess game is exported anonymously through the ids export, and kept once finished
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

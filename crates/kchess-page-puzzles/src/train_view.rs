@@ -582,17 +582,23 @@ fn attempt_button(
     cx: &Context<PuzzlesPage>,
 ) -> impl IntoElement + use<> {
     let (glyph, fg, bg) = match attempt.outcome {
-        PuzzleAttemptOutcome::Solved => {
-            (icon("check"), palette.success, tint(palette.success, 10.))
-        }
+        PuzzleAttemptOutcome::Solved => (
+            icon("check"),
+            palette.success,
+            tint(palette.success, kchess_ui::theme::Tint::Faint),
+        ),
         PuzzleAttemptOutcome::Hinted => (icon("lightbulb"), palette.success, palette.bg),
         PuzzleAttemptOutcome::Partial => (
             icon("chart-no-axes-column"),
             palette.info,
-            tint(palette.info, 10.),
+            tint(palette.info, kchess_ui::theme::Tint::Faint),
         ),
         PuzzleAttemptOutcome::Revealed => (icon("eye"), palette.toned, palette.elevated),
-        PuzzleAttemptOutcome::Missed => (icon("x"), palette.error, tint(palette.error, 10.)),
+        PuzzleAttemptOutcome::Missed => (
+            icon("x"),
+            palette.error,
+            tint(palette.error, kchess_ui::theme::Tint::Faint),
+        ),
     };
     let label = format!(
         "{}, {}/{} moves{}, rated {}",
@@ -622,13 +628,13 @@ fn attempt_button(
             ButtonCustomVariant::new(cx)
                 .color(bg)
                 .foreground(fg)
-                .hover(tint(fg, 22.))
-                .active(tint(fg, 30.)),
+                .hover(tint(fg, kchess_ui::theme::Tint::Soft))
+                .active(tint(fg, kchess_ui::theme::Tint::Medium)),
         )
         .size(px(24.))
         .p_0()
         .border_1()
-        .border_color(tint(fg, 40.))
+        .border_color(tint(fg, kchess_ui::theme::Tint::Strong))
         .tooltip(label.clone())
         .accessibility_label(label)
         .child(glyph.size(icon_size::SMALL))

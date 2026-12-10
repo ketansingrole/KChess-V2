@@ -1,4 +1,4 @@
-# 0108. Online play's writes never repeat, and watching answers a session that stops only itself
+# 0109. Online play's writes never repeat, and watching answers a session that stops only itself
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

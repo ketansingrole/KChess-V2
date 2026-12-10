@@ -1,4 +1,4 @@
-# 0107. A core method's meaning beyond its signature is recorded by area, under shared conventions
+# 0108. A core method's meaning beyond its signature is recorded by area, under shared conventions
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

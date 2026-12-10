@@ -1,4 +1,4 @@
-# 0114. A study command reads only its target and writes only what changed
+# 0115. A study command reads only its target and writes only what changed
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

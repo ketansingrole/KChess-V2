@@ -8,6 +8,7 @@ use kchess_ui::theme::font;
 use crate::assets::icon;
 use crate::pages::settings::Section;
 use crate::theme::Palette;
+use crate::theme::font::TextRole as _;
 
 pub(crate) use actions::*;
 
@@ -239,8 +240,7 @@ impl Render for HelpView {
                 div()
                     .id("help-title")
                     .role(Role::Heading)
-                    .text_size(font::HEADING)
-                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_heading()
                     .text_color(palette.highlighted)
                     .child(shown.title()),
             )

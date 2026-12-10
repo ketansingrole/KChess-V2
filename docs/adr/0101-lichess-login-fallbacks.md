@@ -1,4 +1,4 @@
-# 0100. A Lichess request uses a stored login when it helps, falls back to anonymous when refused, and never makes signing out wait
+# 0101. A Lichess request uses a stored login when it helps, falls back to anonymous when refused, and never makes signing out wait
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

@@ -1,4 +1,4 @@
-# 0111. A multi-game PGN is split where a blank line comes before a tag, outside comments and strings
+# 0112. A multi-game PGN is split where a blank line comes before a tag, outside comments and strings
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

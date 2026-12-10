@@ -1,4 +1,4 @@
-# 0109. Puzzle results are sent to Lichess as Lichess itself scores them
+# 0110. Puzzle results are sent to Lichess as Lichess itself scores them
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

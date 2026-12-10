@@ -332,9 +332,12 @@ impl RenderOnce for StatusBanner {
         let palette = *cx.global::<Palette>();
         let (background, icon_color) = match self.tone {
             Tone::Plain => (palette.accented, palette.text),
-            Tone::Win => (tint(palette.win, 18.), palette.win),
-            Tone::Loss => (tint(palette.loss, 16.), palette.loss),
-            Tone::Alert => (tint(palette.warning, 16.), palette.text),
+            Tone::Win => (tint(palette.win, crate::theme::Tint::Light), palette.win),
+            Tone::Loss => (tint(palette.loss, crate::theme::Tint::Light), palette.loss),
+            Tone::Alert => (
+                tint(palette.warning, crate::theme::Tint::Light),
+                palette.text,
+            ),
         };
         let plain = self.glyph.is_none();
         let enter = self

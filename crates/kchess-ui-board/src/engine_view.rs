@@ -15,10 +15,12 @@ use kchess_contracts::types::{EngineLine, GameResult};
 use shakmaty::Color;
 
 use crate::game::tree::{format_eval, pv_san, winning_chances};
-use crate::theme::{Palette, radii, tint};
+use crate::theme::{Palette, Tint, radii, tint};
 use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
 use kchess_domain::tree::PvMove;
+use kchess_ui::theme::elevation::{Elevate as _, Elevation};
+use kchess_ui::theme::font::TextRole as _;
 
 /// The evaluation bar's width.
 pub const EVAL_BAR: Pixels = px(14.);
@@ -95,7 +97,7 @@ pub fn eval_bar(
     let bar = canvas(
         |_, _, _| {},
         move |bounds, (), window, _| {
-            let dark = rgb(chess::EVAL_BLACK);
+            let dark = chess::eval_black();
             window.paint_quad(fill(bounds, dark).corner_radii(radii::SMALL));
             if !known {
                 // Light stripes over the dark bar.
@@ -120,7 +122,7 @@ pub fn eval_bar(
                     stripe.line_to(at(width, offset + 4. - width));
                     stripe.close();
                     if let Ok(path) = stripe.build() {
-                        window.paint_path(path, rgb(chess::EVAL_TICK));
+                        window.paint_path(path, chess::eval_tick());
                     }
                     offset += step;
                 }
@@ -150,12 +152,12 @@ pub fn eval_bar(
                     },
                 )
             };
-            window.paint_quad(fill(white_part, rgb(chess::EVAL_WHITE)).corner_radii(ends));
+            window.paint_quad(fill(white_part, chess::eval_white()).corner_radii(ends));
             let middle = Bounds::new(
                 point(bounds.origin.x, bounds.center().y - px(1.)),
                 size(bounds.size.width, px(2.)),
             );
-            window.paint_quad(fill(middle, rgba(chess::EVAL_MIDDLE)));
+            window.paint_quad(fill(middle, chess::eval_middle()));
         },
     )
     .size_full();
@@ -329,7 +331,7 @@ impl LinesView {
                     .font_features(crate::widgets::tabular())
                     .text_center()
                     .cursor_pointer()
-                    .pressable_fill(tint(palette.primary, 24.), palette)
+                    .pressable_fill(tint(palette.primary, Tint::Soft), palette)
                     .on_click({
                         let on_play = self.on_play.clone();
                         move |_, window, cx| on_play(&eval_pv, 0, window, cx)
@@ -360,7 +362,7 @@ impl LinesView {
     ) -> impl IntoElement + use<> {
         let palette = &self.palette;
         let (pv, on_play) = (pv.to_vec(), self.on_play.clone());
-        let fill = tint(palette.primary, 24.);
+        let fill = tint(palette.primary, Tint::Soft);
         let state = crate::board::BoardState::preview(
             &played.fen,
             self.variant,
@@ -500,7 +502,7 @@ impl RenderOnce for LinesView {
                                     .border_1()
                                     .border_color(palette.border)
                                     .rounded(radii::BOX)
-                                    .shadow_md()
+                                    .elevate(Elevation::Raised, palette)
                                     .child(board),
                             ),
                     )
@@ -587,8 +589,7 @@ pub fn engine_head(head: EngineHead, palette: &Palette) -> Div {
                 // Wide enough for "−12.45": a longer score grows into it, so the box holds still.
                 .min_w(px(72.))
                 .text_right()
-                .text_size(font::HEADING)
-                .font_weight(FontWeight::MEDIUM)
+                .text_heading()
                 .font_features(crate::widgets::tabular())
                 .text_color(if head.live {
                     palette.text

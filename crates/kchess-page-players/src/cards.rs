@@ -4,6 +4,7 @@
 use super::*;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 
 impl PlayersPage {
@@ -412,8 +413,7 @@ impl PlayersPage {
                                         .id("players-rating")
                                         .test_support()
                                         .aria_label(rating.clone())
-                                        .text_size(font::TITLE)
-                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_title()
                                         .text_color(palette.highlighted)
                                         .child(rating),
                                 )
@@ -738,8 +738,7 @@ pub(super) fn player_heading(
         .child(
             h_flex()
                 .gap(space::S)
-                .text_size(font::TITLE)
-                .font_weight(FontWeight::MEDIUM)
+                .text_title()
                 .children(
                     title.map(|title| widgets::badge(title.to_string(), Look::Primary, palette)),
                 )

@@ -1,4 +1,4 @@
-# 0117. Only a surface's newest profile read is shown, and a lookup a newer one replaces is cancelled in the core
+# 0118. Only a surface's newest profile read is shown, and a lookup a newer one replaces is cancelled in the core
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 
