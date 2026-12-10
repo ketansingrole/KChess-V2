@@ -25,7 +25,7 @@ use kchess_ui::theme::icon_size;
 
 // The app's services, the design system and the board, under the names this page's modules use.
 use kchess_ui::theme;
-use kchess_ui_app::{accounts, loading, log, network, prefs, settings, timer};
+use kchess_ui_app::{accounts, loading, log, prefs, settings, timer};
 use kchess_ui_board::{board, export, notation, sound, widgets};
 use kchess_ui_nav::{part, play_layout};
 

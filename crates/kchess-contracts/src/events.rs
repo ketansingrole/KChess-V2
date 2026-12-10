@@ -26,6 +26,7 @@ impl EventPayload for ServerEvent {}
 impl EventPayload for String {}
 impl EventPayload for OnlineConnection {}
 impl EventPayload for Assistance {}
+impl EventPayload for Option<Resumed> {}
 impl EventPayload for PuzzleDbProgress {}
 impl EventPayload for GameDbProgress {}
 impl EventPayload for TablebaseProgress {}
@@ -109,6 +110,7 @@ core_events! {
     OnlineError = "online:error" (String),
     /// The engine, review and explorer help the core lends, whenever it changes.
     Assistance = "online:assistance" (Assistance),
+    OnlineRechecked = "online:rechecked" (Option<Resumed>),
     PuzzleDbProgress = "puzzledb:progress" (PuzzleDbProgress),
     GameDbProgress = "gamedb:progress" (GameDbProgress),
     VoiceModelProgress = "voicemodel:progress" (crate::voice::Progress),

@@ -4,6 +4,8 @@ use kchess_contracts::CoreEvent;
 use kchess_contracts::types::OnlinePhase;
 use serde_json::Value;
 
+use std::sync::Arc;
+
 use crate::host::Level;
 use crate::lichess::client::Auth;
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
@@ -278,6 +280,78 @@ impl OnlineSession {
                 }
                 Err(cause)
             }
+        }
+    }
+
+    pub async fn resume_until_answered(&self) -> CoreResult<Option<Resumed>> {
+        let chain = self.stop_rechecking();
+        let outcome = self.resume().await;
+        if let Err(cause) = &outcome
+            && cause.is_transient()
+        {
+            self.recheck_later(chain);
+        }
+        outcome
+    }
+
+    pub(super) fn stop_rechecking(&self) -> u64 {
+        let mut st = self.st();
+        st.rechecks += 1;
+        if let Some(recheck) = st.recheck.take() {
+            recheck.abort();
+        }
+        st.rechecks
+    }
+
+    fn recheck_wanted(&self, chain: u64) -> bool {
+        let st = self.st();
+        st.rechecks == chain
+            && st.recovery_unverified
+            && st.live.is_none()
+            && st.controller.is_none()
+            && st.protected_game.is_empty()
+    }
+
+    fn recheck_later(&self, chain: u64) {
+        let connectivity = self.inner.host.connectivity();
+        if let Some(connectivity) = &connectivity {
+            connectivity.watch(Arc::clone(&self.inner.host));
+        }
+        let this = self.clone();
+        let task = crate::tasks::spawn(async move {
+            let back_online = || {
+                let returned = connectivity.as_ref().map(|network| network.back_online());
+                async move {
+                    match returned {
+                        Some(returned) => returned.await,
+                        None => std::future::pending().await,
+                    }
+                }
+            };
+            let answered = super::RECHECK
+                .run_after_a_failure_or_sooner(
+                    back_online,
+                    |cause: &CoreError| cause.is_transient(),
+                    || async {
+                        if this.recheck_wanted(chain) {
+                            this.resume().await
+                        } else {
+                            Err(CoreError::aborted("Recovery cancelled."))
+                        }
+                    },
+                )
+                .await;
+            if let Ok(found) = answered
+                && this.st().rechecks == chain
+            {
+                this.emit(CoreEvent::OnlineRechecked(found));
+            }
+        });
+        let mut st = self.st();
+        if st.rechecks == chain {
+            st.recheck = Some(task);
+        } else {
+            task.abort();
         }
     }
 

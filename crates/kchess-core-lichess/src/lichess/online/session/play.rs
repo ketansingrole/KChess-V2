@@ -771,6 +771,7 @@ impl OnlineSession {
         if let Some(timer) = self.st().ongoing_timer.take() {
             timer.abort();
         }
+        self.stop_rechecking();
     }
 }
 

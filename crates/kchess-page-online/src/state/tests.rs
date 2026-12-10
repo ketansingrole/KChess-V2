@@ -271,4 +271,35 @@ mod scripted {
         });
         assert_eq!((phase, takeback), (Phase::Playing, Offer::None));
     }
+
+    #[gpui_kit::test]
+    fn a_game_the_core_finds_on_its_own_after_a_failed_check_is_followed(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        let (mut app, script, online) = open_with(cx, |script| {
+            script.fail::<calls::ResumeOnline>("Lichess did not answer");
+        });
+        let asked = script.count::<calls::ResumeOnline>();
+        assert_eq!(asked, 1);
+        app.cx()
+            .executor()
+            .advance_clock(std::time::Duration::from_secs(10 * 60));
+        app.cx().run_until_parked();
+        assert_eq!(script.count::<calls::ResumeOnline>(), asked);
+        let resumed = Resumed {
+            id: GAME.into(),
+            account: ME.into(),
+        };
+        emit(&mut app, CoreEvent::OnlineRechecked(Some(resumed)));
+        let (game, account, phase) = read(&mut app, &online, |online| {
+            (
+                online.model.online_id.clone(),
+                online.model.online_account.clone(),
+                online.phase,
+            )
+        });
+        assert_eq!((game.as_str(), account.as_str()), (GAME, ME));
+        assert_eq!(phase, Phase::Disconnected);
+        assert_eq!(script.count::<calls::ResumeOnline>(), asked);
+    }
 }

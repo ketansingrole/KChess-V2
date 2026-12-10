@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use futures::FutureExt as _;
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
 use kchess_contracts::check::{GameId, PresenceUsers, Uci, Username, Validate};
-use kchess_contracts::types::{Assistance, Lane, OnlineConnection, OnlinePhase};
+use kchess_contracts::types::{Assistance, Lane, OnlineConnection, OnlinePhase, Resumed};
 use kchess_contracts::types::{ChallengeColor, OnlineAction, OnlineOptions};
 use kchess_contracts::types::{
     ChallengeInfo, ChallengeTimeControl, ChatRoom, DeclineReason, LobbyState, NotificationKind,
@@ -130,9 +130,6 @@ pub struct OnlineState {
     resumes: u64,
     pub assistance: Assistance,
     assistance_reports: u64,
-    recheck_after: Duration,
-    recheck_due: bool,
-    _recheck: Option<Task<()>>,
 }
 
 impl OnlineState {
@@ -290,7 +287,6 @@ impl OnlineState {
         for effect in &outcome.effects {
             self.run(effect, cause, cx);
         }
-        self.retry_if_due(cx);
         cx.notify();
         outcome
     }
@@ -795,9 +791,9 @@ impl OnlineState {
             CoreEvent::Assistance(assistance) => {
                 self.assistance_reports += 1;
                 self.assistance = *assistance;
-                self.retry_if_due(cx);
                 cx.notify();
             }
+            CoreEvent::OnlineRechecked(found) => self.checked(Ok(found.clone()), cx),
             CoreEvent::OnlineError(message) => notice(cx, message.clone()),
             CoreEvent::OnlineLobby(lobby) => {
                 self.lobby = Some(lobby.clone());
@@ -881,9 +877,6 @@ pub fn init(cx: &mut App) {
             resumes: 0,
             assistance: Assistance::Unverified,
             assistance_reports: 0,
-            recheck_after: RECHECK_FIRST,
-            recheck_due: false,
-            _recheck: None,
         };
         state.read_assistance(cx);
         state.transition(Model::checking, None, cx);
@@ -930,14 +923,6 @@ pub fn init(cx: &mut App) {
         }
     })
     .detach();
-    if let Some(network) = cx.try_global::<crate::network::NetworkHandle>() {
-        cx.observe(&network.0.clone(), |network, cx| {
-            if network.read(cx).online {
-                check_again(cx);
-            }
-        })
-        .detach();
-    }
     resume(state, cx);
 }
 
@@ -975,41 +960,37 @@ fn resume_quietly(state: Entity<OnlineState>, quiet_first: bool, cx: &mut App) {
     cx.spawn(async move |cx| {
         let resumed = resume.await;
         state.update(cx, |state, cx| {
-            if state.resumes != attempt {
-                return;
+            if state.resumes == attempt {
+                state.checked(resumed, cx);
             }
-            state.recheck_due = false;
-            if resumed.is_ok() {
-                state.recheck_after = RECHECK_FIRST;
-                state._recheck = None;
-            }
-            let reply = match resumed {
-                Ok(found) => {
-                    if let Some(game) = &found {
-                        set_active_account(&game.account, cx);
-                    }
-                    Reply::Resumed(found)
-                }
-                Err(cause) => {
-                    log(&format!("resuming online game failed: {cause:#}"));
-                    Reply::Failed
-                }
-            };
-            let failed = reply == Reply::Failed;
-            state.phase = Phase::Idle;
-            let checked = state.transition(|model, ctx| model.checked(reply, ctx), None, cx);
-            if failed {
-                state.schedule_recheck(cx);
-            }
-            state.make_call(checked, cx).detach();
-            state.load_challenges(cx);
-            state.stay_connected(cx);
-            state.refresh_ongoing(cx);
-            state.start_polling_ongoing(cx);
-            cx.notify();
         });
     })
     .detach();
+}
+
+impl OnlineState {
+    fn checked(&mut self, resumed: Result<Option<Resumed>, CoreError>, cx: &mut Context<Self>) {
+        let reply = match resumed {
+            Ok(found) => {
+                if let Some(game) = &found {
+                    set_active_account(&game.account, cx);
+                }
+                Reply::Resumed(found)
+            }
+            Err(cause) => {
+                log(&format!("resuming online game failed: {cause:#}"));
+                Reply::Failed
+            }
+        };
+        self.phase = Phase::Idle;
+        let checked = self.transition(|model, ctx| model.checked(reply, ctx), None, cx);
+        self.make_call(checked, cx).detach();
+        self.load_challenges(cx);
+        self.stay_connected(cx);
+        self.refresh_ongoing(cx);
+        self.start_polling_ongoing(cx);
+        cx.notify();
+    }
 }
 
 fn typed<T: Validate>(sent: &impl serde::Serialize) -> Result<T, CoreError> {
