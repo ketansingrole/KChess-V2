@@ -188,7 +188,7 @@ impl ImportStudy {
                 Err(cause) => {
                     crate::log::write(Level::Warn, "studies", &format!("Import failed: {cause}"));
                     this.saving = false;
-                    this.error = Some(cause.into());
+                    this.error = Some(cause);
                     cx.notify();
                 }
             })

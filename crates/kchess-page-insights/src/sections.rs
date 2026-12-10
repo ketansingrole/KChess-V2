@@ -202,7 +202,7 @@ pub(crate) fn tactic_parts(
                 moves => text::insights::times(moves),
             };
             let row = widgets::result_row(
-                label.to_string(),
+                label.clone(),
                 Some(times.clone()),
                 record(&kind.record),
                 palette,

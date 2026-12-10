@@ -727,7 +727,7 @@ impl PuzzleRush {
         } else if self.saved.is_some() {
             text::puzzles::SAVED_ON_THIS_COMPUTER.into()
         } else if let Some(error) = &self.error {
-            text::puzzles::not_saved(&text::said(error))
+            text::puzzles::not_saved(text::said(error))
         } else {
             text::puzzles::SAVING.into()
         };

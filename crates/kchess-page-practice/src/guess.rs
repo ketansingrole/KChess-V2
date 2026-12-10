@@ -1010,9 +1010,9 @@ impl GuessMoves {
                 .filter(|flaw| flaw.went_wrong())
                 .map(|flaw| match last.best.as_ref() {
                     Some(best) => {
-                        text::practice::by_todays_engines_best(&text::said(&flaw.label()), best)
+                        text::practice::by_todays_engines_best(text::said(&flaw.label()), best)
                     }
-                    None => text::practice::by_todays_engines(&text::said(&flaw.label())),
+                    None => text::practice::by_todays_engines(text::said(&flaw.label())),
                 });
         let played = format!(
             "{}{}",

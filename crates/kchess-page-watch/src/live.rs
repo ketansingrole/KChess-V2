@@ -76,7 +76,7 @@ pub(crate) fn result_line(frame: &WatchFrame) -> String {
             }
         }
         None if how.is_empty() => text::watch::FINISHED.into(),
-        None => how.to_string(),
+        None => how.clone(),
     }
 }
 
