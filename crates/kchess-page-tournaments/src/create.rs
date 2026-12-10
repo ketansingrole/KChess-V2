@@ -7,10 +7,11 @@ use gpui_kit::component::select::Select;
 use gpui_kit::component::{Disableable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_contracts::CoreError;
 use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{TournamentId, Username};
-use kchess_contracts::types::{NewArena, TournamentDetail, TournamentStatus};
+use kchess_contracts::types::{NewArena, NewArenaFields, TournamentDetail, TournamentStatus};
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::theme::font;
@@ -257,7 +258,7 @@ impl CreateArena {
         self.editing.as_ref().is_some_and(|editing| editing.started)
     }
 
-    fn arena(&self, cx: &App) -> NewArena {
+    fn arena(&self, cx: &App) -> Result<NewArena, CoreError> {
         let filled = form::filled;
         let later = self.later(cx);
         let kept_start = self
@@ -265,7 +266,7 @@ impl CreateArena {
             .as_ref()
             .filter(|editing| editing.started)
             .map(|editing| editing.starts_at);
-        NewArena {
+        NewArena::new(NewArenaFields {
             name: filled(self.name.read(cx).value().trim().to_string()),
             clock_time: Self::number(&self.clock, cx),
             clock_increment: Self::number(&self.increment, cx),
@@ -286,7 +287,7 @@ impl CreateArena {
             rated: self.rated,
             password: filled(self.password.read(cx).value().to_string()),
             description: filled(self.description.read(cx).value().trim().to_string()),
-        }
+        })
     }
 
     fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -295,20 +296,27 @@ impl CreateArena {
         }
         let turn = self.creating.start();
         cx.notify();
-        let account = Username(self.account.clone());
+        let account = Username::new(self.account.clone());
         let arena = self.arena(cx);
         let call = match &self.editing {
             Some(editing) => cx
                 .global::<AppCore>()
-                .request(calls::UpdateTournament {
-                    account,
-                    id: TournamentId(editing.id.clone()),
-                    arena,
-                })
+                .request(calls::build(|| {
+                    Ok(calls::UpdateTournament {
+                        account: account?,
+                        id: TournamentId::new(editing.id.clone())?,
+                        arena: arena?,
+                    })
+                }))
                 .boxed_local(),
             None => cx
                 .global::<AppCore>()
-                .request(calls::CreateTournament { account, arena })
+                .request(calls::build(|| {
+                    Ok(calls::CreateTournament {
+                        account: account?,
+                        arena: arena?,
+                    })
+                }))
                 .boxed_local(),
         };
         form::settle_saved(

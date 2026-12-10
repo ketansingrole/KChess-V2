@@ -22,7 +22,7 @@ use crate::store::insights::{Clocks, DAY_MS, Mistakes, ROW_LIMIT, Replays, Row, 
 use crate::store::reviews::analyse_stored;
 use crate::store::sql::Sql as _;
 use kchess_contracts::error::{CoreError, Result};
-use kchess_contracts::types::{InsightsQuery, InsightsReport};
+use kchess_contracts::types::{InsightsQueryFields, InsightsReport};
 use kchess_domain::calendar::days_from_civil;
 use kchess_domain::gamedb::{self, Stored};
 use kchess_domain::named::Named;
@@ -53,7 +53,7 @@ struct Kept {
 pub(crate) fn insights(
     host: &dyn Host,
     db: &Connection,
-    query: &InsightsQuery,
+    query: &InsightsQueryFields,
     rated_download: bool,
     now: f64,
     tables: Option<&Tablebase<Chess>>,
@@ -143,7 +143,7 @@ fn with_replays(
 /// The player's finished games that `query` keeps, the newest `ROW_LIMIT`, newest first.
 fn read(
     db: &Connection,
-    query: &InsightsQuery,
+    query: &InsightsQueryFields,
     rated_download: bool,
     now: f64,
     stop: &AtomicBool,
@@ -412,7 +412,10 @@ mod tests {
     use crate::gamedb::{GameDbService, schema, write_database};
     use crate::host::Config;
     use crate::test_host::TestHost;
-    use kchess_contracts::types::{GameRecord, GameSite, InsightsFilters, PlayerGames};
+    use kchess_contracts::types::{
+        GameRecord, GameSite, InsightsFilters, InsightsFiltersFields, PlayerGames,
+        PlayerGamesFields,
+    };
 
     /// A player's games as Lichess and Chess.com export them: Scout loses a rated blitz game
     /// Lichess analysed, letting a mate in one in short of time; wins a casual rapid game on
@@ -575,13 +578,14 @@ mod tests {
             String::new(),
             Vec::new(),
         );
-        let request = PlayerGames {
+        let request = PlayerGames::new(PlayerGamesFields {
             site: GameSite::Lichess,
             username: "Scout".to_string(),
             months: None,
             speeds: None,
             rated: true,
-        };
+        })
+        .unwrap();
         let installed = service
             .player_install(request, |mut sink| async move {
                 sink.pgn(SCOUT)?;
@@ -589,10 +593,11 @@ mod tests {
             })
             .await
             .unwrap();
-        let rated = InsightsFilters {
+        let rated = InsightsFilters::new(InsightsFiltersFields {
             rated: Some(true),
-            ..InsightsFilters::default()
-        };
+            ..InsightsFiltersFields::default()
+        })
+        .unwrap();
         let report = service
             .insights(installed.database.id, rated, tables.clone())
             .await

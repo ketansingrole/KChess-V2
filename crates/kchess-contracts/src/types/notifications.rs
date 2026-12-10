@@ -34,7 +34,8 @@ pub enum NotificationLink {
 /// A notification to keep, as the app showed it.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct NotificationInput {
+#[schemars(rename = "NotificationInput")]
+pub struct NotificationInputFields {
     pub title: String,
     #[serde(default)]
     pub body: String,
@@ -48,6 +49,10 @@ pub struct NotificationInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key: Option<String>,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct NotificationInput(pub(crate) NotificationInputFields);
 
 /// A notification kept on this profile.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
@@ -71,7 +76,7 @@ pub struct NotificationEntry {
 
 impl NotificationEntry {
     /// Whether `input` says what this entry says, so recording it again changes nothing.
-    pub fn says(&self, input: &NotificationInput) -> bool {
+    pub fn says(&self, input: &NotificationInputFields) -> bool {
         self.title == input.title && self.body == input.body && self.link == input.link
     }
 }

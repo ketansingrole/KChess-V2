@@ -156,9 +156,11 @@ pub async fn interactive(
 ) -> Result<(), String> {
     let puzzle = match id {
         Some(word) => {
-            core.request(calls::PuzzleById {
-                id: PuzzleId(named(word)),
-            })
+            core.request(calls::build(|| {
+                Ok(calls::PuzzleById {
+                    id: PuzzleId::new(named(word))?,
+                })
+            }))
             .await?
         }
         None => core.request(calls::PuzzleDaily {}).await?,

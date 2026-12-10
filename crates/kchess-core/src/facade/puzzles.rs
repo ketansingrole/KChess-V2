@@ -31,7 +31,7 @@ impl PuzzlesApi for Core {
     }
 
     async fn puzzle_by_id(&self, id: PuzzleId) -> Result<Puzzle> {
-        lichess::puzzle_by_id(self.services.lichess(), &id.0).await
+        lichess::puzzle_by_id(self.services.lichess(), id.as_str()).await
     }
 
     async fn puzzle_dashboard(
@@ -39,7 +39,7 @@ impl PuzzlesApi for Core {
         account: Username,
         days: Days,
     ) -> Result<Reply<PuzzleDashboard>> {
-        lichess::puzzle_dashboard(self.services.lichess(), &account.0, days.0).await
+        lichess::puzzle_dashboard(self.services.lichess(), account.as_str(), days.get()).await
     }
 
     async fn puzzle_activity(
@@ -47,7 +47,7 @@ impl PuzzlesApi for Core {
         account: Username,
         max: ActivityMax,
     ) -> Result<Reply<Vec<PuzzleActivityEntry>>> {
-        lichess::puzzle_activity(self.services.lichess(), &account.0, max.0).await
+        lichess::puzzle_activity(self.services.lichess(), account.as_str(), max.get()).await
     }
 
     async fn puzzle_replay(
@@ -56,15 +56,21 @@ impl PuzzlesApi for Core {
         days: Days,
         theme: PuzzleAngle,
     ) -> Result<Reply<PuzzleReplay>> {
-        lichess::puzzle_replay(self.services.lichess(), &account.0, days.0, &theme.0).await
+        lichess::puzzle_replay(
+            self.services.lichess(),
+            account.as_str(),
+            days.get(),
+            theme.as_str(),
+        )
+        .await
     }
 
     async fn puzzle_race(&self, id: RacerId) -> Result<PuzzleRace> {
-        lichess::puzzle_race(self.services.lichess(), &id.0).await
+        lichess::puzzle_race(self.services.lichess(), id.as_str()).await
     }
 
     async fn storm_dashboard(&self, username: Username, days: Days) -> Result<StormDashboard> {
-        lichess::storm_dashboard(self.services.lichess(), &username.0, days.0).await
+        lichess::storm_dashboard(self.services.lichess(), username.as_str(), days.get()).await
     }
 
     async fn puzzle_db_status(&self) -> Result<PuzzleDbStatus> {
@@ -136,13 +142,13 @@ impl PuzzlesApi for Core {
 
     async fn update_voice_attempt(&self, id: VoiceId, update: VoiceUpdate) -> Result<()> {
         self.database
-            .write_async(move |ctx| voice_log::update_voice_attempt(ctx.db, id.0, &update))
+            .write_async(move |ctx| voice_log::update_voice_attempt(ctx.db, id.get(), &update))
             .await
     }
 
     async fn voice_history(&self, limit: VoiceLimit) -> Result<Vec<VoiceAttempt>> {
         self.database
-            .read_async(move |ctx| voice_log::voice_history(ctx.host, ctx.db, limit.0))
+            .read_async(move |ctx| voice_log::voice_history(ctx.host, ctx.db, limit.get()))
             .await
     }
 

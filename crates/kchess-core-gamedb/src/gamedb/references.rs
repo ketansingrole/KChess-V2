@@ -228,7 +228,7 @@ impl GameDbService {
             return Err(CoreError::new("That database is gone."));
         };
         let names = match info.player {
-            Some(player) => vec![player.username],
+            Some(player) => vec![player.username.clone()],
             None if database == own::OWN_ID => names,
             None => return Err(CoreError::new("Choose Your games or a player's games.")),
         };

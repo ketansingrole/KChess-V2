@@ -152,6 +152,29 @@ pub mod empty_as_none {
     }
 }
 
+pub fn key_or<'de, T: WireKey, D: serde::Deserializer<'de>>(
+    sent: D,
+    refused: &'static str,
+) -> Result<T, D::Error> {
+    <String as serde::Deserialize>::deserialize(sent)
+        .ok()
+        .and_then(|key| T::from_key(&key))
+        .ok_or_else(|| serde::de::Error::custom(refused))
+}
+
+pub fn listed_key<'de, T: WireKey, D: serde::Deserializer<'de>>(
+    sent: D,
+    keys: &[&str],
+) -> Result<T, D::Error> {
+    let key = <String as serde::Deserialize>::deserialize(sent)?;
+    T::from_key(&key).ok_or_else(|| {
+        serde::de::Error::custom(format!(
+            "invalid value, expected one of {}",
+            keys.join(", ")
+        ))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

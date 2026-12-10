@@ -46,7 +46,7 @@ use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{
-    DatabasePreferences, GameDbQuery, GameDbResult, GameDbRow, GameDbSide, GameDbSort,
+    DatabasePreferences, GameDbQueryFields, GameDbResult, GameDbRow, GameDbSide, GameDbSort,
     GameDbStructure, Speed,
 };
 use kchess_ui_nav::link::Link;
@@ -162,7 +162,7 @@ pub struct DatabasePage {
     loading: Loading,
     /// The search last sent, until it failed: typing that leaves it as it was (a year half
     /// typed) does not send it again.
-    asked: Option<GameDbQuery>,
+    asked: Option<GameDbQueryFields>,
     /// Typing's wait for it to settle (`player_search::SEARCH_WAIT`), replaced at each key.
     typing: Option<Task<()>>,
     /// Its games were refused while help was held back: listed once it is lent.
