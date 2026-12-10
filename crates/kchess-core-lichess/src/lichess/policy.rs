@@ -228,7 +228,8 @@ fn millis(duration: Duration) -> i64 {
 use crate::tasks::lock;
 
 pub(crate) fn timed_out() -> CoreError {
-    CoreError::new("Lichess didn't answer in time.").with_kind(ErrorKind::TimedOut)
+    CoreError::new("Lichess did not answer in time. Try again in a moment.")
+        .with_kind(ErrorKind::TimedOut)
 }
 
 use crate::tasks::aborted;
@@ -533,9 +534,10 @@ impl Policy {
                 );
                 let wait = waits.next().filter(|_| never_answered);
                 let (Some(wait), Some(again)) = (wait, again) else {
-                    return Err(
-                        CoreError::new("Could not reach Lichess").with_kind(ErrorKind::Offline)
-                    );
+                    return Err(CoreError::new(
+                        "Could not reach Lichess. Check your connection, then try again.",
+                    )
+                    .with_kind(ErrorKind::Offline));
                 };
                 tokio::time::sleep(*wait).await;
                 request = again;

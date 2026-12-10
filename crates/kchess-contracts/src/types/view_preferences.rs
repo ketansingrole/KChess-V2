@@ -86,6 +86,7 @@ macro_rules! view_preferences {
 
 view_preferences! {
     sidebar_open SidebarOpen: bool = "kchess:sidebar-open";
+    sidebar_more SidebarMore: bool = "kchess:sidebar-more";
     background_told BackgroundTold: bool = "kchess:background-told";
     palette_recent PaletteRecent: Vec<String> = "kchess:palette-recent";
     interface_zoom InterfaceZoom: u16 = "kchess:interface-zoom";

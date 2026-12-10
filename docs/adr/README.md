@@ -180,6 +180,13 @@ the old one's status `Superseded by NNNN`.
 | [0187](0187-sidebar-rail-and-narrow-window.md) | The sidebar collapses to a rail on the icons' column, and a narrow window opens it only for the moment |
 | [0188](0188-window-title-bar.md) | The window's title bar answers each press once, and leaves room for each platform's own controls |
 | [0200](0200-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |
+| [0210](0210-linux-window-keeps-its-smallest-size.md) | Linux's window keeps the smallest size too, through a vendored Linux backend |
+| [0211](0211-delete-all-data-erases-before-quitting.md) | Delete all data erases the profile before KChess quits |
+| [0212](0212-f1-opens-help.md) | F1 and ⌘? open KChess Help |
+| [0213](0213-auto-interface-size-follows-system-text-size.md) | Auto interface size follows the system's text size on Windows and Linux |
+| [0214](0214-menu-access-keys.md) | Menus have access keys on Windows and Linux: Alt and a letter, and Alt alone on Windows |
+| [0215](0215-sidebar-more.md) | Five rarely used pages fold under More in the sidebar; every page stays in the Go menu and Quick Pick |
+| [0216](0216-performance-budgets-and-the-real-window.md) | Launch, move and page-switch budgets held on every CI runner; a real window at 200% keeps its smallest size under Xvfb |
 | [0217](0217-system-notifications-through-gpui.md) | System notifications go through GPUI as KChess, except from a bare macOS binary |
 | [0218](0218-when-kchess-alerts.md) | KChess alerts inside the window while in front, by the system while away, and never about the board in view |
 | [0219](0219-recognise-sprites-read-together.md) | Squares that show one drawing are read as one sprite, and the sprites together within what a position allows |

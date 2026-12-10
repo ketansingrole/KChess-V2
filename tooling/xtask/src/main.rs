@@ -99,8 +99,10 @@ const COMMANDS: &[Command] = &[
             ),
             (
                 "--build <label>=<binary> --budgets",
-                "Also fail when the first build launches or answers a move over its budget: \
-                 the window in 500 ms, ready in 2 s, a move drawn in 50 ms",
+                "Also fail when the first build launches, answers a move or opens a page over its \
+                 budget: the window in 500 ms, ready in 2 s, a move drawn in 50 ms, a page in \
+                 100 ms (docs/adr/0216-performance-budgets-and-the-real-window.md). Any run of `window-resize` fails \
+                 when the window's content falls under the smallest its interface size allows",
             ),
         ],
         run: bench::run,
