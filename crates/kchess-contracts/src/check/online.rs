@@ -11,8 +11,8 @@ use kchess_domain::variant::{VARIANTS, Variant};
 
 use super::*;
 use crate::types::{
-    BulkClock, BulkPair, BulkRule, CHALLENGE_COLORS, ChallengeColor, NewArena, NewBulkPairing,
-    OnlineOptions, WatchTarget,
+    BulkClock, BulkPair, BulkRule, CHALLENGE_COLORS, ChallengeColor, NewArena, NewArenaFields,
+    NewBulkPairing, NewBulkPairingFields, OnlineOptions, WatchTarget, WatchTargetFields,
 };
 
 /// Some text, every rejection of it `msg`.
@@ -269,12 +269,12 @@ pub fn watch_target(value: Value, channels: &[&str]) -> Result<WatchTarget, Refu
     if let Some(channel) = value.get("channel").and_then(Value::as_str)
         && channels.contains(&channel)
     {
-        return Ok(WatchTarget::Channel(channel.to_owned()));
+        return Ok(WatchTarget(WatchTargetFields::Channel(channel.to_owned())));
     }
     match value.get("gameId").and_then(Value::as_str) {
         Some(id) => {
             matches(id, patterns::game_id, Some("Invalid game id."), "", "")?;
-            Ok(WatchTarget::Game(id.to_owned()))
+            Ok(WatchTarget(WatchTargetFields::Game(id.to_owned())))
         }
         None => Err(invalid()),
     }
@@ -453,7 +453,7 @@ impl TryFrom<Value> for NewArena {
         if let Some(description) = &sent.description {
             max_chars(description, 2000, None, "description")?;
         }
-        Ok(NewArena {
+        Ok(NewArena(NewArenaFields {
             name,
             clock_time: sent.clock_time,
             clock_increment: sent.clock_increment,
@@ -465,7 +465,7 @@ impl TryFrom<Value> for NewArena {
             rated: sent.rated,
             password: sent.password,
             description: sent.description,
-        })
+        }))
     }
 }
 
@@ -567,7 +567,7 @@ impl TryFrom<Value> for NewBulkPairing {
         }
         let mut rules = sent.rules;
         rules.dedup();
-        Ok(NewBulkPairing {
+        Ok(NewBulkPairing(NewBulkPairingFields {
             pairs,
             clock: sent.clock,
             days: sent.days,
@@ -578,7 +578,7 @@ impl TryFrom<Value> for NewBulkPairing {
             start_clocks_at: sent.start_clocks_at,
             message: sent.message,
             rules,
-        })
+        }))
     }
 }
 
@@ -614,3 +614,9 @@ text!(
 );
 
 number!(SampleRate: f64);
+
+value!(
+    NewArena: NewArenaFields,
+    NewBulkPairing: NewBulkPairingFields,
+    WatchTarget: WatchTargetFields
+);

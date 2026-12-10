@@ -41,8 +41,8 @@ use crate::store::sql::Sql as _;
 use crate::tasks::lock;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{
-    ExplorerGame, GameDbPage, GameDbQuery, GameDbSide, GameDbSort, LookupMove, LookupOptions,
-    PositionLookupKind, SavedLookup,
+    ExplorerGame, GameDbPage, GameDbQueryFields, GameDbSide, GameDbSort, LookupMove,
+    LookupOptionsFields, PositionLookupKind, SavedLookup,
 };
 use kchess_domain::gamedb;
 use kchess_domain::result::GameResult;
@@ -66,7 +66,7 @@ const STOPPED: &str = "The lookup stopped.";
 
 /// The search a lookup's filters make, or None when it has none and the tree answers. The side
 /// is the player's, so it filters nothing without one.
-fn query(database: &str, options: &LookupOptions) -> Option<GameDbQuery> {
+fn query(database: &str, options: &LookupOptionsFields) -> Option<GameDbQueryFields> {
     let year = |value: &Option<String>| {
         value
             .as_deref()
@@ -83,14 +83,14 @@ fn query(database: &str, options: &LookupOptions) -> Option<GameDbQuery> {
         Color::White => GameDbSide::White,
         Color::Black => GameDbSide::Black,
     });
-    let query = GameDbQuery {
+    let query = GameDbQueryFields {
         database: database.to_string(),
         player,
         side,
         year_from: year(&options.since),
         year_to: year(&options.until),
         min_elo: options.min_elo.filter(|&elo| elo > 0),
-        ..GameDbQuery::default()
+        ..GameDbQueryFields::default()
     };
     let filtered = query.player.is_some()
         || query.year_from.is_some()
@@ -358,7 +358,7 @@ fn read_game(row: &rusqlite::Row<'_>, batch: &mut Batch) -> Result<()> {
 
 /// Whether the games `query` matches are better read in file order than by their index: no
 /// player or event narrows them, and a rating, if any, is one most games have.
-fn broad(db: &Connection, query: Option<&GameDbQuery>) -> Result<bool> {
+fn broad(db: &Connection, query: Option<&GameDbQueryFields>) -> Result<bool> {
     let Some(query) = query else {
         return Ok(true);
     };
@@ -401,11 +401,11 @@ impl Filters {
     /// The games `query` matches (every finished game without one), among `ids` if given.
     fn of(
         db: &Connection,
-        query: Option<&GameDbQuery>,
+        query: Option<&GameDbQueryFields>,
         ids: Option<&[i64]>,
         broad: bool,
     ) -> Result<Filters> {
-        let empty = GameDbQuery::default();
+        let empty = GameDbQueryFields::default();
         let query = query.unwrap_or(&empty);
         let mut args = vec![SqlValue::Integer(search::visible(db)?)];
         // An unfinished game counts in no result: the tree leaves it out, and so does this.
@@ -641,7 +641,7 @@ fn in_file_order<T: Tally>(
 /// `stop` ends it early.
 fn replayed<T: Tally>(
     db: &Connection,
-    query: Option<&GameDbQuery>,
+    query: Option<&GameDbQueryFields>,
     ids: Option<&[i64]>,
     target: &Target,
     stop: &AtomicBool,
@@ -698,7 +698,7 @@ fn passed(db: &Connection, pos: &VariantPosition) -> Result<Option<Option<Vec<i6
 /// rest replayed from the games the position index says passed through its structure.
 fn found(
     db: &Connection,
-    query: Option<&GameDbQuery>,
+    query: Option<&GameDbQueryFields>,
     pos: &VariantPosition,
     stop: &AtomicBool,
 ) -> Result<Vec<TreeMove>> {
@@ -734,7 +734,7 @@ pub(crate) fn moves_from(
 
 /// The games `query` matches, in id order: those that reached its position, if it has one, and
 /// that its deep filters keep (`scan`), if it has them.
-fn reached(db: &Connection, query: &GameDbQuery, stop: &AtomicBool) -> Result<Vec<Reached>> {
+fn reached(db: &Connection, query: &GameDbQueryFields, stop: &AtomicBool) -> Result<Vec<Reached>> {
     let games = if query.position.is_some() {
         reached_at(db, query, stop)?
     } else {
@@ -745,7 +745,11 @@ fn reached(db: &Connection, query: &GameDbQuery, stop: &AtomicBool) -> Result<Ve
 
 /// The games `query` matches that reached its position (`query.position`) at any depth, with a
 /// move played from it: those the explorer counts there, each once, in id order.
-fn reached_at(db: &Connection, query: &GameDbQuery, stop: &AtomicBool) -> Result<Vec<Reached>> {
+fn reached_at(
+    db: &Connection,
+    query: &GameDbQueryFields,
+    stop: &AtomicBool,
+) -> Result<Vec<Reached>> {
     let Some(pos) = query.position.as_deref().and_then(rules::standard_from_fen) else {
         return Err(CoreError::new("That position is not legal."));
     };
@@ -782,7 +786,11 @@ impl Listed {
 
 /// The id of every game `query` matches that reached its position or that its deep filters
 /// keep, in id order.
-pub(crate) fn ids_at(db: &Connection, query: &GameDbQuery, stop: &AtomicBool) -> Result<Vec<i64>> {
+pub(crate) fn ids_at(
+    db: &Connection,
+    query: &GameDbQueryFields,
+    stop: &AtomicBool,
+) -> Result<Vec<i64>> {
     let mut ids: Vec<i64> = reached(db, query, stop)?
         .into_iter()
         .map(|game| game.id)
@@ -795,11 +803,11 @@ pub(crate) fn ids_at(db: &Connection, query: &GameDbQuery, stop: &AtomicBool) ->
 /// keep, in its order.
 pub(crate) fn games_at(
     db: &Connection,
-    query: &GameDbQuery,
+    query: &GameDbQueryFields,
     listed: &Listed,
     stop: &AtomicBool,
 ) -> Result<GameDbPage> {
-    let search = GameDbQuery {
+    let search = GameDbQueryFields {
         sort: None,
         offset: 0,
         limit: 0,
@@ -873,7 +881,7 @@ pub(crate) fn lookup(
     db: &Connection,
     database: &str,
     fen: &str,
-    options: &LookupOptions,
+    options: &LookupOptionsFields,
     now: i64,
     stop: &AtomicBool,
 ) -> Result<SavedLookup> {

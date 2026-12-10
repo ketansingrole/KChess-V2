@@ -49,7 +49,7 @@ pub(crate) struct Entry {
 
 impl From<VoiceAttempt> for Entry {
     fn from(attempt: VoiceAttempt) -> Entry {
-        let input = attempt.input;
+        let input = attempt.input.into_inner();
         Entry {
             id: attempt.id as f64,
             at: attempt.at as f64,

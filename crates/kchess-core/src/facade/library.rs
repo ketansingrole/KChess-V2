@@ -10,7 +10,7 @@ use kchess_contracts::types::{
     ClearedMisses, Drill, InsightsQuery, JoinedTournament, Library, MissedTactic, MistakeGame,
     MistakesAdded, NotificationEntry, NotificationInput, PlayedGame, RepertoireMisses,
     RepertoireSchedule, Reply, SessionDocument, SessionKind, Study, StudyCloud, StudyCommand,
-    StudyCommandResult, ViewPreference, ViewPreferences,
+    StudyCommandFields, StudyCommandResult, ViewPreference, ViewPreferences,
 };
 
 use crate::core::Core;
@@ -67,7 +67,7 @@ impl LibraryApi for Core {
         self.database
             .write_async(move |ctx| {
                 let based_on = based_on.as_ref().map(|pgn| pgn.as_str());
-                library::run_study_command(ctx.db, command, now, incremental, based_on)
+                library::run_study_command(ctx.db, command.into_inner(), now, incremental, based_on)
             })
             .await
     }
@@ -140,7 +140,7 @@ impl LibraryApi for Core {
                 }
                 let removed = library::run_study_command(
                     ctx.db,
-                    StudyCommand::RemoveChapter {
+                    StudyCommandFields::RemoveChapter {
                         id: id.as_str().to_owned(),
                         chapter_id: chapter.into_string(),
                     },
@@ -151,7 +151,7 @@ impl LibraryApi for Core {
                 // Linked again to the study as Lichess now holds it, so it keeps uploading.
                 let mut linked = library::run_study_command(
                     ctx.db,
-                    StudyCommand::MarkCloud {
+                    StudyCommandFields::MarkCloud {
                         id: id.into_string(),
                         account: cloud.account,
                         remote_id: cloud.id,

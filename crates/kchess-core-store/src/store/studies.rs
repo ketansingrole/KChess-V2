@@ -3,7 +3,8 @@
 use std::collections::{HashMap, HashSet};
 
 use kchess_contracts::types::{
-    ChapterInput, RemoteStudy, Study, StudyChapter, StudyCloud, StudyCommand, StudyCommandResult,
+    ChapterInput, RemoteStudy, Study, StudyChapter, StudyCloud, StudyCommandFields,
+    StudyCommandResult,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::json;
@@ -206,9 +207,9 @@ fn non_empty(value: Option<&str>) -> Option<&str> {
 }
 
 /// An incremental command loads only its target; other studies carry their order and size.
-fn read_command_studies(db: &Connection, command: &StudyCommand) -> Result<Vec<Stored>> {
+fn read_command_studies(db: &Connection, command: &StudyCommandFields) -> Result<Vec<Stored>> {
     let offline_id: Option<String> = match command {
-        StudyCommand::Offline {
+        StudyCommandFields::Offline {
             account, remote, ..
         } => db
             .query_row("SELECT id FROM studies WHERE lower(json_extract(body, '$.cloud.account')) = lower(?1) AND json_extract(body, '$.cloud.id') = ?2 ORDER BY position LIMIT 1",
@@ -231,13 +232,13 @@ pub(crate) const STALE_STUDY: &str =
 /// it); `None` for a command without a study id.
 pub(crate) fn check_based_on(
     db: &Connection,
-    command: &StudyCommand,
+    command: &StudyCommandFields,
     based_on: &str,
 ) -> Result<Option<String>> {
     // A restored study and a restored chapter name theirs inside what they bring back.
     let (id, chapter_id) = match command {
-        StudyCommand::Restore { .. } => (None, None),
-        StudyCommand::RestoreChapter { id, .. } => (Some(id.as_str()), None),
+        StudyCommandFields::Restore { .. } => (None, None),
+        StudyCommandFields::RestoreChapter { id, .. } => (Some(id.as_str()), None),
         _ => (command.study_id(), command.chapter_id()),
     };
     let Some(id) = id.filter(|id| !id.is_empty()) else {
@@ -278,7 +279,7 @@ fn restructured(study: Study, chapters: Vec<StudyChapter>, now: f64) -> Study {
 /// One change to the study library, stored on success.
 pub(crate) fn study_command(
     db: &Connection,
-    command: &StudyCommand,
+    command: &StudyCommandFields,
     now: f64,
     incremental: bool,
 ) -> Result<StudyCommandResult> {
@@ -303,16 +304,16 @@ pub(crate) fn study_command(
 /// stored one is).
 fn apply(
     studies: &mut Studies,
-    command: &StudyCommand,
+    command: &StudyCommandFields,
     restored: Option<Study>,
 ) -> Result<StudyCommandResult> {
     let now = studies.now;
     let mut result = StudyCommandResult::default();
     match command {
-        StudyCommand::SaveChapters { name, chapters, id } => {
+        StudyCommandFields::SaveChapters { name, chapters, id } => {
             result.id = Some(studies.save_chapters(name, chapters, id.as_deref())?);
         }
-        StudyCommand::Save {
+        StudyCommandFields::Save {
             name,
             pgn,
             id,
@@ -320,21 +321,21 @@ fn apply(
         } => {
             result.id = Some(studies.save(name, pgn, id.as_deref(), chapter_id.as_deref())?);
         }
-        StudyCommand::AddChapter { id, name } => {
+        StudyCommandFields::AddChapter { id, name } => {
             result.id = studies.add_chapter(id, name)?;
         }
-        StudyCommand::RenameChapter {
+        StudyCommandFields::RenameChapter {
             id,
             chapter_id,
             name,
         } => studies.rename_chapter(id, chapter_id, name)?,
-        StudyCommand::DuplicateChapter { id, chapter_id } => {
+        StudyCommandFields::DuplicateChapter { id, chapter_id } => {
             result.id = Some(studies.duplicate_chapter(id, chapter_id)?);
         }
-        StudyCommand::RemoveChapter { id, chapter_id } => {
+        StudyCommandFields::RemoveChapter { id, chapter_id } => {
             result.id = Some(studies.remove_chapter(id, chapter_id)?);
         }
-        StudyCommand::MoveChapter {
+        StudyCommandFields::MoveChapter {
             id,
             chapter_id,
             index,
@@ -342,11 +343,11 @@ fn apply(
             studies.move_chapter(id, chapter_id, *index)?;
             result.id = Some(chapter_id.clone());
         }
-        StudyCommand::RestoreChapter { id, chapter, index } => {
+        StudyCommandFields::RestoreChapter { id, chapter, index } => {
             studies.restore_chapter(id, chapter, *index)?;
             result.id = Some(chapter.id.clone());
         }
-        StudyCommand::MarkCloud {
+        StudyCommandFields::MarkCloud {
             id,
             account,
             remote_id,
@@ -364,7 +365,7 @@ fn apply(
             };
             mark_cloud(studies, id, cloud);
         }
-        StudyCommand::Offline {
+        StudyCommandFields::Offline {
             account,
             remote,
             chapters,
@@ -378,19 +379,19 @@ fn apply(
             *modified,
             &mut result,
         )?,
-        StudyCommand::Remove { id } => {
+        StudyCommandFields::Remove { id } => {
             result.removed = studies.find(id).cloned();
             studies.items.retain(|item| item.id() != id);
         }
-        StudyCommand::Restore { .. } => {
+        StudyCommandFields::Restore { .. } => {
             if let Some(study) = restored
                 && !studies.items.iter().any(|item| item.id() == study.id)
             {
                 studies.commit(study)?;
             }
         }
-        StudyCommand::Rename { id, name } => studies.rename(id, name)?,
-        StudyCommand::Duplicate { id } => {
+        StudyCommandFields::Rename { id, name } => studies.rename(id, name)?,
+        StudyCommandFields::Duplicate { id } => {
             if let Some(study) = studies.find(id) {
                 let name = format!("{} (copy)", js::slice_utf16(&study.name, 113));
                 let chapters = inputs(&study.chapters);
@@ -402,8 +403,8 @@ fn apply(
 }
 
 /// A study to restore read as a stored one is, or None for another command.
-fn restored_study(command: &StudyCommand) -> Result<Option<Study>> {
-    let StudyCommand::Restore { study } = command else {
+fn restored_study(command: &StudyCommandFields) -> Result<Option<Study>> {
+    let StudyCommandFields::Restore { study } = command else {
         return Ok(None);
     };
     // Its chapters' ids must differ: a chapter is found, removed and opened by its id.
@@ -755,7 +756,7 @@ pub fn save_chapter(
 ) -> Result<(StudyCommandResult, String, String)> {
     let unsaved = || CoreError::new("The study could not be saved.");
     let Some(id) = non_empty(into) else {
-        let command = StudyCommand::Save {
+        let command = StudyCommandFields::Save {
             name: name.to_string(),
             pgn: pgn.to_string(),
             id: None,
@@ -787,7 +788,7 @@ pub fn save_chapter(
         name: name.to_string(),
         pgn: pgn.to_string(),
     });
-    let command = StudyCommand::SaveChapters {
+    let command = StudyCommandFields::SaveChapters {
         name: study.name.clone(),
         chapters,
         id: Some(study.id.clone()),
@@ -1006,7 +1007,9 @@ mod tests {
 
     /// A command as the window sends it, and the answer as the window reads it.
     fn run(db: &Connection, command: Value) -> Result<Value> {
-        let command: StudyCommand = serde_json::from_value(command).expect("command");
+        let command = serde_json::from_value::<kchess_contracts::types::StudyCommand>(command)
+            .expect("command")
+            .into_inner();
         study_command(db, &command, 5.0, true).map(|answer| json!(answer))
     }
 
@@ -1383,10 +1386,11 @@ mod tests {
             let chapters = json!([{ "name": "One", "pgn": "1. e4 *" }]);
             let download = |account: &str, remote: &str| -> String {
                 let remote = json!({ "id": remote, "name": format!("{account} {remote}") });
-                let command: StudyCommand = serde_json::from_value(
+                let command = serde_json::from_value::<kchess_contracts::types::StudyCommand>(
                     json!({ "op": "offline", "account": account, "remote": remote, "chapters": chapters }),
                 )
-                .expect("command");
+                .expect("command")
+                .into_inner();
                 study_command(&db, &command, 5.0, incremental)
                     .expect("offline")
                     .id

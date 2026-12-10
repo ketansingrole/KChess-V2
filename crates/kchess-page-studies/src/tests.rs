@@ -14,7 +14,7 @@ use kchess_contracts::CoreError;
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     Account, AppData, ChapterInput, Library, LichessStudy, LichessStudyDownload, ProfileArea,
-    Reply, Study, StudyChapter, StudyCloud, StudyCommand, StudyCommandResult, StudyExport,
+    Reply, Study, StudyChapter, StudyCloud, StudyCommandFields, StudyCommandResult, StudyExport,
 };
 use kchess_ui_board::testing::{Opened, PageWindow, RecordingBoard, Started};
 
@@ -81,7 +81,7 @@ fn lichess_study(id: &str, name: &str) -> LichessStudy {
 #[derive(Clone, Default)]
 struct Core {
     studies: Arc<Mutex<Vec<Study>>>,
-    commands: Arc<Mutex<Vec<StudyCommand>>>,
+    commands: Arc<Mutex<Vec<StudyCommandFields>>>,
     accounts: Arc<Mutex<Vec<String>>>,
     made: Arc<Mutex<u64>>,
     conflict: Arc<Mutex<bool>>,
@@ -120,7 +120,7 @@ impl Core {
     }
 
     /// What the library does with `command`: every study, as a whole answer.
-    fn command(&self, command: StudyCommand) -> Result<StudyCommandResult, CoreError> {
+    fn command(&self, command: StudyCommandFields) -> Result<StudyCommandResult, CoreError> {
         lock(&self.commands).push(command.clone());
         let mut result = StudyCommandResult::default();
         let mut studies = lock(&self.studies).clone();
@@ -131,20 +131,20 @@ impl Core {
                 .ok_or_else(|| CoreError::new("No such study"))
         };
         match command {
-            StudyCommand::Rename { id, name } => {
+            StudyCommandFields::Rename { id, name } => {
                 let index = at(&studies, &id)?;
                 studies[index].name = name;
                 result.id = Some(id);
             }
-            StudyCommand::Remove { id } => {
+            StudyCommandFields::Remove { id } => {
                 let index = at(&studies, &id)?;
                 result.removed = Some(studies.remove(index));
             }
-            StudyCommand::Restore { study } => {
+            StudyCommandFields::Restore { study } => {
                 result.id = Some(study.id.clone());
                 studies.push(study);
             }
-            StudyCommand::Duplicate { id } => {
+            StudyCommandFields::Duplicate { id } => {
                 let original = studies[at(&studies, &id)?].clone();
                 let chapters = original
                     .chapters
@@ -158,7 +158,7 @@ impl Core {
                 result.id = Some(copy.id.clone());
                 studies.push(copy);
             }
-            StudyCommand::SaveChapters {
+            StudyCommandFields::SaveChapters {
                 name,
                 chapters,
                 id: None,
@@ -167,7 +167,7 @@ impl Core {
                 result.id = Some(made.id.clone());
                 studies.push(made);
             }
-            StudyCommand::Offline {
+            StudyCommandFields::Offline {
                 account,
                 remote,
                 chapters,
@@ -213,7 +213,7 @@ impl Core {
                     }
                 }
             }
-            StudyCommand::MarkCloud {
+            StudyCommandFields::MarkCloud {
                 id,
                 account,
                 remote_id,
@@ -255,7 +255,7 @@ impl Core {
         }
     }
 
-    fn commands(&self) -> Vec<StudyCommand> {
+    fn commands(&self) -> Vec<StudyCommandFields> {
         lock(&self.commands).clone()
     }
 
@@ -374,7 +374,7 @@ fn open_with(
     *lock(&core.accounts) = accounts.iter().map(|name| name.to_string()).collect();
     let (commanded, read, listed) = (core.clone(), core.clone(), core.clone());
     script
-        .on::<calls::StudyCommand>(move |call| commanded.command(call.command))
+        .on::<calls::StudyCommand>(move |call| commanded.command(call.command.into_inner()))
         .on::<calls::Studies>(move |_| Ok(lock(&read.studies).clone()))
         .on::<calls::LoadData>(move |_| Ok(listed.app_data()))
         .answer::<calls::SetViewPreference>(())
@@ -472,7 +472,8 @@ fn a_pasted_pgn_becomes_a_study_named_by_its_players(cx: &mut gpui_kit::TestAppC
     page.click("import-run");
     page.after_animations();
     assert!(!page.dialog_open(), "the dialog closed");
-    let Some(StudyCommand::SaveChapters { name, chapters, id }) = page.core.commands().pop() else {
+    let Some(StudyCommandFields::SaveChapters { name, chapters, id }) = page.core.commands().pop()
+    else {
         panic!("a study saved");
     };
     assert_eq!(name, "Carlsen – Nepomniachtchi");
@@ -504,7 +505,7 @@ fn an_import_clicked_twice_is_saved_once(cx: &mut gpui_kit::TestAppContext) {
         .core
         .commands()
         .into_iter()
-        .filter(|command| matches!(command, StudyCommand::SaveChapters { .. }))
+        .filter(|command| matches!(command, StudyCommandFields::SaveChapters { .. }))
         .count();
     assert_eq!(saves, 1);
     assert_eq!(page.listed(), ["Najdorf"]);

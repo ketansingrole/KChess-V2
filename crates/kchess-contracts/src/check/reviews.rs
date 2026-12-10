@@ -6,7 +6,7 @@ use kchess_domain::misc::patterns;
 use kchess_domain::{js, replay};
 
 use super::*;
-use crate::types::ReviewRequest;
+use crate::types::{ReviewRequest, ReviewRequestFields};
 
 const HISTORY: &str = "Invalid game position or move history.";
 
@@ -33,7 +33,7 @@ impl TryFrom<Value> for GameIds {
 
 /// The request's moves replay from its position, by its variant's rules for a variant game; a
 /// variant with standard rules is dropped and the account is trimmed.
-pub(crate) fn review_request(mut request: ReviewRequest) -> Result<ReviewRequest, Refusal> {
+pub(crate) fn review_request(mut request: ReviewRequestFields) -> Result<ReviewRequest, Refusal> {
     let variant = other_variant(request.variant);
     match variant {
         Some(_) => max_chars(&request.fen, 120, Some("Invalid position."), "fen")?,
@@ -68,25 +68,21 @@ pub(crate) fn review_request(mut request: ReviewRequest) -> Result<ReviewRequest
         }
     };
     ensure(replayed, Some(HISTORY), "", String::new)?;
-    Ok(request)
+    Ok(ReviewRequest(request))
 }
 
 impl TryFrom<Value> for ReviewRequest {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let request = decode_by(
-            value,
-            |keys| match keys {
-                ["fen"] => Some("Invalid position."),
-                ["moves", rest @ ..] => move_list_messages(rest),
-                ["gameId"] => Some("Invalid game id."),
-                ["account"] => Some(USERNAME),
-                ["variant"] => Some("Invalid variant."),
-                _ => Some("Invalid review request."),
-            },
-            ReviewRequest::deserialize,
-        )?;
+        let request = decode(value, |keys| match keys {
+            ["fen"] => Some("Invalid position."),
+            ["moves", rest @ ..] => move_list_messages(rest),
+            ["gameId"] => Some("Invalid game id."),
+            ["account"] => Some(USERNAME),
+            ["variant"] => Some("Invalid variant."),
+            _ => Some("Invalid review request."),
+        })?;
         review_request(request)
     }
 }
@@ -99,7 +95,7 @@ pub(crate) fn review_get(
     if variant.is_none() {
         analysis_position(fen, None)?;
     }
-    review_request(ReviewRequest {
+    review_request(ReviewRequestFields {
         fen: fen.clone(),
         moves: moves.to_vec(),
         variant: *variant,
@@ -111,9 +107,11 @@ pub(crate) fn review_get(
 
 parsed!(GameIds);
 
-shaped!(ReviewRequest);
+parsed!(ReviewRequest);
 
 list!(GameIds);
+
+value!(ReviewRequest: ReviewRequestFields);
 
 #[cfg(test)]
 mod tests {

@@ -4,7 +4,7 @@
 use crate::prefs::ViewPreference;
 use kchess_contracts::calls;
 use kchess_contracts::check::{ReviewKey, Side};
-use kchess_contracts::types::ReviewRequest;
+use kchess_contracts::types::{ReviewRequest, ReviewRequestFields};
 use kchess_domain::review::Classification;
 
 use gpui_kit::*;
@@ -31,7 +31,7 @@ impl AnalysisPage {
         let turn = self.review.requests.start();
         self.search.stop(false, cx);
         let origin = self.review.origin.clone().unwrap_or_default();
-        let request = ReviewRequest {
+        let request = ReviewRequestFields {
             fen: self.root.fen.clone(),
             moves,
             // Fairy-Stockfish reviews the other variants.
@@ -39,9 +39,11 @@ impl AnalysisPage {
             account: origin.game_id.as_ref().and(origin.account.clone()),
             game_id: origin.game_id,
         };
-        let asked = cx
-            .global::<AppCore>()
-            .request(calls::ReviewRequest { request });
+        let asked = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::ReviewRequest {
+                request: ReviewRequest::new(request)?,
+            })
+        }));
         let fallback = self.mainline_key();
         let store = cx.global::<ReviewHandle>().0.clone();
         cx.spawn(async move |this, cx| {

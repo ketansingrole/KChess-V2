@@ -4,7 +4,7 @@
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::*;
-use kchess_contracts::types::{AnalysisRequest, AnalysisUpdate};
+use kchess_contracts::types::{AnalysisRequestFields, AnalysisUpdate};
 
 use crate::BooksPage;
 use crate::position_engine::PositionEngine;
@@ -51,7 +51,7 @@ impl BooksPage {
             .study
             .as_ref()
             .filter(|_| self.engine_active(cx) && self.ended().is_none())
-            .map(|study| AnalysisRequest {
+            .map(|study| AnalysisRequestFields {
                 fen: kchess_domain::rules::make_fen(study.position()),
                 lines: LINES,
                 infinite: Some(false),

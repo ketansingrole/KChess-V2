@@ -11,7 +11,9 @@ use kchess_domain::misc::patterns;
 use kchess_domain::training::repetition;
 
 use super::*;
-use crate::types::{ChapterInput, Keyed, RemoteStudy, StudyChapter, StudyCommand};
+use crate::types::{
+    ChapterInput, Keyed, RemoteStudy, StudyChapter, StudyCommand, StudyCommandFields,
+};
 
 /* ── Single values ── */
 
@@ -339,13 +341,13 @@ struct SentStudy {
 }
 
 /// Undo's restore of a removed chapter, at the index it had.
-fn restore_chapter(value: Value) -> Result<StudyCommand, Refusal> {
+fn restore_chapter(value: Value) -> Result<StudyCommandFields, Refusal> {
     let sent: SentRestoreChapter = decode(value, plain)?;
     local_id(&sent.id, "id")?;
     local_id(&sent.chapter.id, "chapter.id")?;
     study_name(&sent.chapter.name, "chapter.name")?;
     study_pgn(&sent.chapter.pgn, "chapter.pgn")?;
-    Ok(StudyCommand::RestoreChapter {
+    Ok(StudyCommandFields::RestoreChapter {
         id: sent.id,
         chapter: sent.chapter,
         index: sent.index,
@@ -353,11 +355,11 @@ fn restore_chapter(value: Value) -> Result<StudyCommand, Refusal> {
 }
 
 /// Moving a chapter to another index of its study.
-fn move_chapter(value: Value) -> Result<StudyCommand, Refusal> {
+fn move_chapter(value: Value) -> Result<StudyCommandFields, Refusal> {
     let sent: SentMoveChapter = decode(value, plain)?;
     local_id(&sent.id, "id")?;
     local_id(&sent.chapter_id, "chapterId")?;
-    Ok(StudyCommand::MoveChapter {
+    Ok(StudyCommandFields::MoveChapter {
         id: sent.id,
         chapter_id: sent.chapter_id,
         index: sent.index,
@@ -365,7 +367,7 @@ fn move_chapter(value: Value) -> Result<StudyCommand, Refusal> {
 }
 
 /// Marking a study a copy of a Lichess study, as downloaded (`baseline`).
-fn mark_cloud(value: Value) -> Result<StudyCommand, Refusal> {
+fn mark_cloud(value: Value) -> Result<StudyCommandFields, Refusal> {
     let sent: SentMarkCloud = decode(value, plain)?;
     local_id(&sent.id, "id")?;
     study_account(&sent.account)?;
@@ -375,7 +377,7 @@ fn mark_cloud(value: Value) -> Result<StudyCommand, Refusal> {
     for chapter in &sent.chapters {
         local_id(chapter, "chapters")?;
     }
-    Ok(StudyCommand::MarkCloud {
+    Ok(StudyCommandFields::MarkCloud {
         id: sent.id,
         account: sent.account,
         remote_id: sent.remote_id,
@@ -385,7 +387,7 @@ fn mark_cloud(value: Value) -> Result<StudyCommand, Refusal> {
 }
 
 /// Keeping a Lichess study as a local one.
-fn offline(value: Value) -> Result<StudyCommand, Refusal> {
+fn offline(value: Value) -> Result<StudyCommandFields, Refusal> {
     let sent: SentOffline = decode(value, plain)?;
     study_account(&sent.account)?;
     study_lichess_id(&sent.remote.id, "remote.id")?;
@@ -397,7 +399,7 @@ fn offline(value: Value) -> Result<StudyCommand, Refusal> {
     {
         return Err("modified must be a time in milliseconds".into());
     }
-    Ok(StudyCommand::Offline {
+    Ok(StudyCommandFields::Offline {
         account: sent.account,
         remote: sent.remote,
         chapters: sent.chapters,
@@ -418,13 +420,13 @@ impl TryFrom<Value> for StudyCommand {
         // Commands newer than the recorded ones (Undo's restore, moving a chapter): told apart
         // before them, so their answers (an unknown command lists theirs) stay as recorded.
         match value.get("op").and_then(Value::as_str) {
-            Some("restoreChapter") => return restore_chapter(value),
-            Some("moveChapter") => return move_chapter(value),
+            Some("restoreChapter") => return restore_chapter(value).map(StudyCommand),
+            Some("moveChapter") => return move_chapter(value).map(StudyCommand),
             _ => {}
         }
         let op: StudyOp = decoder::decode_property(value.get("op").cloned())
             .map_err(|error| format!("op: {error}"))?;
-        Ok(match op {
+        Ok(StudyCommand(match op {
             StudyOp::Save => {
                 let sent: SentSave = decode(value, plain)?;
                 study_name(&sent.name, "name")?;
@@ -432,7 +434,7 @@ impl TryFrom<Value> for StudyCommand {
                 for id in sent.id.iter().chain(&sent.chapter_id) {
                     local_id(id, "id")?;
                 }
-                StudyCommand::Save {
+                StudyCommandFields::Save {
                     name: sent.name,
                     pgn: sent.pgn,
                     id: sent.id,
@@ -446,7 +448,7 @@ impl TryFrom<Value> for StudyCommand {
                 if let Some(id) = &sent.id {
                     local_id(id, "id")?;
                 }
-                StudyCommand::SaveChapters {
+                StudyCommandFields::SaveChapters {
                     name: sent.name,
                     chapters: sent.chapters,
                     id: sent.id,
@@ -458,8 +460,8 @@ impl TryFrom<Value> for StudyCommand {
                 study_name(&sent.name, "name")?;
                 let SentNamed { id, name } = sent;
                 match op {
-                    StudyOp::AddChapter => StudyCommand::AddChapter { id, name },
-                    _ => StudyCommand::Rename { id, name },
+                    StudyOp::AddChapter => StudyCommandFields::AddChapter { id, name },
+                    _ => StudyCommandFields::Rename { id, name },
                 }
             }
             StudyOp::RenameChapter => {
@@ -467,7 +469,7 @@ impl TryFrom<Value> for StudyCommand {
                 local_id(&sent.id, "id")?;
                 local_id(&sent.chapter_id, "chapterId")?;
                 study_name(&sent.name, "name")?;
-                StudyCommand::RenameChapter {
+                StudyCommandFields::RenameChapter {
                     id: sent.id,
                     chapter_id: sent.chapter_id,
                     name: sent.name,
@@ -479,8 +481,10 @@ impl TryFrom<Value> for StudyCommand {
                 local_id(&sent.chapter_id, "chapterId")?;
                 let SentChapter { id, chapter_id } = sent;
                 match op {
-                    StudyOp::DuplicateChapter => StudyCommand::DuplicateChapter { id, chapter_id },
-                    _ => StudyCommand::RemoveChapter { id, chapter_id },
+                    StudyOp::DuplicateChapter => {
+                        StudyCommandFields::DuplicateChapter { id, chapter_id }
+                    }
+                    _ => StudyCommandFields::RemoveChapter { id, chapter_id },
                 }
             }
             StudyOp::MarkCloud => mark_cloud(value)?,
@@ -489,8 +493,8 @@ impl TryFrom<Value> for StudyCommand {
                 let SentStudy { id } = decode(value, plain)?;
                 local_id(&id, "id")?;
                 match op {
-                    StudyOp::Remove => StudyCommand::Remove { id },
-                    _ => StudyCommand::Duplicate { id },
+                    StudyOp::Remove => StudyCommandFields::Remove { id },
+                    _ => StudyCommandFields::Duplicate { id },
                 }
             }
             // Read as a stored study is: every chapter's PGN valid, a broken cloud link dropped.
@@ -498,9 +502,9 @@ impl TryFrom<Value> for StudyCommand {
                 let study = value.get("study").ok_or("missing field `study`")?;
                 let study = kchess_domain::library::decode_study(study)
                     .ok_or("That study cannot be restored.")?;
-                StudyCommand::Restore { study }
+                StudyCommandFields::Restore { study }
             }
-        })
+        }))
     }
 }
 
@@ -519,4 +523,8 @@ shaped!(crate::types::ViewPreference);
 
 text!(RepertoireKey, RepertoireLine, StudyName, ChapterPgn);
 
-value!(ArchivedGame: Value, MissCounts: Keyed<f64>);
+value!(
+    ArchivedGame: Value,
+    MissCounts: Keyed<f64>,
+    StudyCommand: StudyCommandFields
+);

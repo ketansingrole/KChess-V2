@@ -12,8 +12,8 @@ use gpui_kit::Pixels;
 use gpui_kit::component::WindowExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::types::{
-    DatabaseInfo, DatabaseSource, GameDbImported, GameDbPage, GameDbQuery, GameDbRow, GameDbStatus,
-    GameResult, GameSite, PlayerGames, ProfileArea, Speed,
+    DatabaseInfo, DatabaseSource, GameDbImported, GameDbPage, GameDbQueryFields, GameDbRow,
+    GameDbStatus, GameResult, GameSite, PlayerGames, PlayerGamesFields, ProfileArea, Speed,
 };
 use kchess_ui_board::testing::{PageWindow, RecordingBoard, Started};
 
@@ -75,7 +75,7 @@ struct Core {
     databases: Arc<Mutex<Vec<DatabaseInfo>>>,
     total: Arc<Mutex<u64>>,
     many: Arc<Mutex<Option<u64>>>,
-    searches: Arc<Mutex<Vec<GameDbQuery>>>,
+    searches: Arc<Mutex<Vec<GameDbQueryFields>>>,
 }
 
 impl Core {
@@ -133,7 +133,7 @@ fn open(cx: &mut gpui_kit::TestAppContext, databases: Vec<DatabaseInfo>) -> Data
                 .searches
                 .lock()
                 .expect("the searches")
-                .push(call.query.clone());
+                .push(call.query.clone().into_inner());
             let total = *searched.total.lock().expect("the total");
             let mut games = games();
             games.truncate(usize::try_from(total).unwrap_or(3));
@@ -170,7 +170,7 @@ fn open(cx: &mut gpui_kit::TestAppContext, databases: Vec<DatabaseInfo>) -> Data
 
 impl Database {
     /// The search sent last.
-    fn searched(&self) -> GameDbQuery {
+    fn searched(&self) -> GameDbQueryFields {
         self.core
             .searches
             .lock()
@@ -333,13 +333,16 @@ fn a_game_is_saved_as_a_pgn_file(cx: &mut gpui_kit::TestAppContext) {
 fn a_player_s_games_are_downloaded_and_shown(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx, vec![tata()]);
     let mut theirs = database("player-hikaru", "hikaru", DatabaseSource::Player, 50);
-    theirs.player = Some(PlayerGames {
-        site: GameSite::Chesscom,
-        username: "hikaru".into(),
-        months: Some(12),
-        speeds: Some(vec![Speed::Blitz]),
-        rated: false,
-    });
+    theirs.player = Some(
+        PlayerGames::new(PlayerGamesFields {
+            site: GameSite::Chesscom,
+            username: "hikaru".into(),
+            months: Some(12),
+            speeds: Some(vec![Speed::Blitz]),
+            rated: false,
+        })
+        .expect("a player the core takes"),
+    );
     let core = page.core.clone();
     let installed = theirs.clone();
     page.script.on::<calls::GameDbPlayerInstall>(move |_| {

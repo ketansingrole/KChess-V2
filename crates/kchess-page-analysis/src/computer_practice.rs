@@ -15,6 +15,7 @@ use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::calls;
 use kchess_contracts::check::Moves;
+use kchess_contracts::types::BestMoveOptions;
 use kchess_domain::games::Host;
 use kchess_domain::games::computer::Effect;
 use kchess_domain::games::practice::{Line, Practice, Rating, Request};
@@ -256,7 +257,7 @@ impl AnalysisPage {
         let search = cx.global::<AppCore>().request(calls::build(|| {
             Ok(calls::BestLine {
                 moves: Moves::new(request.moves.clone())?,
-                options: Some((&request.options).into()),
+                options: Some(BestMoveOptions::new((&request.options).into())?),
             })
         }));
         computer.search = Some(cx.spawn(async move |this, cx| {

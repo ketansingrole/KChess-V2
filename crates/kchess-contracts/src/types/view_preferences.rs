@@ -632,32 +632,32 @@ fn lenient_side<'de, D: serde::Deserializer<'de>>(
 
 impl ExplorerPreferences {
     /// The filters the chosen database takes; an unset one is left out.
-    pub fn options(&self) -> LookupOptions {
+    pub fn options(&self) -> LookupOptionsFields {
         let since = (!self.since.is_empty()).then(|| self.since.clone());
         let kind = self.kind;
         let options = match kind {
-            PositionLookupKind::Opening => LookupOptions {
+            PositionLookupKind::Opening => LookupOptionsFields {
                 speeds: Some(self.speeds.clone()),
                 ratings: Some(self.ratings.iter().map(|rating| *rating as u32).collect()),
-                ..LookupOptions::default()
+                ..LookupOptionsFields::default()
             },
-            PositionLookupKind::Player => LookupOptions {
+            PositionLookupKind::Player => LookupOptionsFields {
                 player: Some(self.player.trim().to_string()),
                 color: Some(self.color),
                 speeds: Some(self.speeds.clone()),
-                ..LookupOptions::default()
+                ..LookupOptionsFields::default()
             },
             PositionLookupKind::Database => {
                 let player = self.db_player.trim();
-                LookupOptions {
+                LookupOptionsFields {
                     database: (!self.database.is_empty()).then(|| self.database.clone()),
                     player: (!player.is_empty()).then(|| player.to_string()),
                     color: self.db_color.filter(|_| !player.is_empty()),
                     min_elo: (self.min_elo > 0).then_some(self.min_elo),
-                    ..LookupOptions::default()
+                    ..LookupOptionsFields::default()
                 }
             }
-            _ => LookupOptions::default(),
+            _ => LookupOptionsFields::default(),
         };
         let since = match kind {
             PositionLookupKind::Masters | PositionLookupKind::Database => {
@@ -666,7 +666,7 @@ impl ExplorerPreferences {
             PositionLookupKind::Tablebase => None,
             _ => since,
         };
-        LookupOptions { since, ..options }
+        LookupOptionsFields { since, ..options }
     }
 }
 

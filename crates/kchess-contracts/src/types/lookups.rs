@@ -73,7 +73,8 @@ impl TablebaseCategory {
 /// Filters of the opening explorer; each database uses the ones it understands.
 #[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct LookupOptions {
+#[schemars(rename = "LookupOptions")]
+pub struct LookupOptionsFields {
     /// Lichess and player databases.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speeds: Option<Vec<Speed>>,
@@ -110,6 +111,10 @@ pub struct LookupOptions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variant: Option<Variant>,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct LookupOptions(pub(crate) LookupOptionsFields);
 
 /// A game the explorer lists as notable for the position.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]

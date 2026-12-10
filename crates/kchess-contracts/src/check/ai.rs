@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use super::*;
-use crate::types::AiRequest;
+use crate::types::{AiRequest, AiRequestFields};
 
 const MODEL: &str = "Invalid model.";
 const UNEXPLAINABLE: &str = "That position cannot be explained.";
@@ -33,7 +33,7 @@ impl TryFrom<Value> for AiRequest {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let request = decode_by(value, |_| Some(UNEXPLAINABLE), AiRequest::deserialize)?;
+        let request: AiRequestFields = decode(value, |_| Some(UNEXPLAINABLE))?;
         let lines = [&request.moves, &request.best, &request.refutation];
         let usable = request.fen.len() <= 100
             && lines.iter().all(|line| line.len() <= 64)
@@ -42,11 +42,12 @@ impl TryFrom<Value> for AiRequest {
                 .as_ref()
                 .is_none_or(|played| played.len() <= 5);
         ensure(usable, Some(UNEXPLAINABLE), "", String::new)?;
-        Ok(request)
+        Ok(AiRequest(request))
     }
 }
 
-parsed!(AiModelName);
-shaped!(AiRequest);
+parsed!(AiModelName, AiRequest);
 
 text!(AiModelName);
+
+value!(AiRequest: AiRequestFields);

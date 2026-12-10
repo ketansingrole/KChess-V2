@@ -7,9 +7,9 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{Textarea, TextareaState};
 use kchess_contracts::check::Username;
 use kchess_contracts::types::{
-    BroadcastForm, BroadcastInfo, BroadcastPage, BroadcastRoundForm, BroadcastRoundRef,
-    BroadcastScope, BroadcastSource, BroadcastSourceKind, BroadcastVisibility, MyBroadcastRound,
-    Reply,
+    BroadcastForm, BroadcastFormFields, BroadcastInfo, BroadcastPage, BroadcastRoundForm,
+    BroadcastRoundFormFields, BroadcastRoundRef, BroadcastScope, BroadcastSource,
+    BroadcastSourceKind, BroadcastVisibility, MyBroadcastRound, Reply,
 };
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
@@ -731,14 +731,14 @@ impl EventDialog {
             .find(|visibility| visibility.as_str() == chosen.as_ref())
     }
 
-    fn form(&self, cx: &App) -> Option<BroadcastForm> {
+    fn form(&self, cx: &App) -> Option<BroadcastFormFields> {
         let kept = self
             .editing
             .as_ref()
             .map(|tour| tour.info.clone())
             .unwrap_or_default();
         let description = self.description.read(cx).value().trim().to_string();
-        Some(BroadcastForm {
+        Some(BroadcastFormFields {
             name: text(&self.name, cx)?,
             info: BroadcastInfo {
                 format: text(&self.format, cx),
@@ -774,13 +774,18 @@ impl EventDialog {
                         Ok(calls::UpdateBroadcast {
                             account: account?,
                             tour_id: LichessId::new(id.clone())?,
-                            form,
+                            form: BroadcastForm::new(form)?,
                         })
                     }))
                     .await
                     .map(|reply| reply.map(|_| id)),
                 None => core
-                    .request(account.map(|account| calls::CreateBroadcast { account, form }))
+                    .request(calls::build(|| {
+                        Ok(calls::CreateBroadcast {
+                            account: account?,
+                            form: BroadcastForm::new(form)?,
+                        })
+                    }))
                     .await
                     .map(|reply| reply.map(|tour| tour.id)),
             }
@@ -1004,7 +1009,7 @@ impl RoundDialog {
             .then_some("Up to 3600 seconds")
     }
 
-    fn form(&self, cx: &App) -> Option<BroadcastRoundForm> {
+    fn form(&self, cx: &App) -> Option<BroadcastRoundFormFields> {
         if self.start_problem(cx).is_some() || self.delay_problem(cx).is_some() {
             return None;
         }
@@ -1012,7 +1017,7 @@ impl RoundDialog {
             kind,
             value: self.value.read(cx).value().trim().to_string(),
         });
-        Some(BroadcastRoundForm {
+        Some(BroadcastRoundFormFields {
             name: text(&self.name, cx)?,
             source,
             starts_at: text(&self.starts, cx)
@@ -1039,7 +1044,7 @@ impl RoundDialog {
                     Ok(calls::UpdateBroadcastRound {
                         account: account?,
                         round_id: LichessId::new(editing.id.clone())?,
-                        round,
+                        round: BroadcastRoundForm::new(round)?,
                     })
                 }))
                 .boxed_local(),
@@ -1048,7 +1053,7 @@ impl RoundDialog {
                     Ok(calls::CreateBroadcastRound {
                         account: account?,
                         tour_id: LichessId::new(self.tour.clone())?,
-                        round,
+                        round: BroadcastRoundForm::new(round)?,
                     })
                 }))
                 .boxed_local(),

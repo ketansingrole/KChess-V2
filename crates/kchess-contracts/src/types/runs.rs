@@ -104,7 +104,8 @@ impl RunDetailValue {
 /// A run's score and details, as the game saves it.
 #[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct RunInput {
+#[schemars(rename = "RunInput")]
+pub struct RunInputFields {
     pub kind: RunKind,
     /// Which flavour of the kind (`3min`, `find`, `kq-vs-k`, …).
     pub variant: String,
@@ -114,6 +115,10 @@ pub struct RunInput {
     /// Extra numbers, words and flags shown with the score (accuracy, combo, …), in order.
     pub detail: RunDetail,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct RunInput(pub(crate) RunInputFields);
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]

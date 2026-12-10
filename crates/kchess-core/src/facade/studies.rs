@@ -27,7 +27,7 @@ impl StudiesApi for Core {
         if kind == PositionLookupKind::Database {
             return self
                 .gamedb
-                .lookup(fen.into_string(), options.unwrap_or_default())
+                .lookup(fen.into_string(), options.unwrap_or_default().into_inner())
                 .await;
         }
         // The tablebases on this computer answer what they cover, in standard chess (Chess960
@@ -46,7 +46,7 @@ impl StudiesApi for Core {
             return Ok(found);
         }
         let lookups = self.services.lookups();
-        lookups.lookup(kind, fen.as_str(), options.as_ref()).await
+        lookups.lookup(kind, fen.as_str(), options.as_deref()).await
     }
 
     async fn tablebase_status(&self) -> Result<TablebaseStatus> {

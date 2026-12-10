@@ -6,7 +6,8 @@
 use kchess_contracts::calls::{self, CoreCall};
 use kchess_contracts::check::{ArchivedGame, LibraryId, Moves, SessionBase};
 use kchess_contracts::types::{
-    ComputerSession, EngineLevel, HistoryKind, PlayedGame, SessionDocument, SessionKind,
+    BestMoveOptions, ComputerSession, EngineLevel, HistoryKind, PlayedGame, SessionDocument,
+    SessionKind,
 };
 use std::time::{Duration, Instant};
 
@@ -368,7 +369,7 @@ impl Session<'_> {
                 Ok(calls::BestMove {
                     moves: Moves::new(request.moves.clone())?,
                     level: request.level,
-                    options: Some((&request.options).into()),
+                    options: Some(BestMoveOptions::new((&request.options).into())?),
                 })
             }));
             let reply = search.await;

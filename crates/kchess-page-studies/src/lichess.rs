@@ -4,7 +4,7 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::check::{ChapterName, LichessId, PgnText, StudyId, Username};
-use kchess_contracts::types::{LichessStudy, RemoteStudy, Reply, Study, StudyCommand};
+use kchess_contracts::types::{LichessStudy, RemoteStudy, Reply, Study, StudyCommandFields};
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use std::collections::HashMap;
@@ -258,7 +258,7 @@ impl StudiesPage {
                     cx.update(|window, cx| fail(note, window, cx)).ok();
                     return;
                 }
-                let command = StudyCommand::Offline {
+                let command = StudyCommandFields::Offline {
                     account,
                     remote: RemoteStudy {
                         id,
@@ -470,7 +470,7 @@ impl StudiesPage {
                             skipped += 1;
                             continue;
                         }
-                        let command = StudyCommand::Offline {
+                        let command = StudyCommandFields::Offline {
                             account: account.clone(),
                             remote: RemoteStudy {
                                 id: study.id,

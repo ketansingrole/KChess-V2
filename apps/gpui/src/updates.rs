@@ -349,7 +349,7 @@ impl Updates {
         // Kept in the notification centre once per version: found again on the next start,
         // it stays as it was, read or not.
         crate::notifications::centre::record(
-            kchess_contracts::types::NotificationInput {
+            kchess_contracts::types::NotificationInputFields {
                 title: format!("KChess {version} is available"),
                 link: kchess_contracts::types::NotificationLink::Update {
                     version: version.clone(),

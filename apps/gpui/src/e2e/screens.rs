@@ -703,7 +703,7 @@ fn seed_due(cx: &mut HeadlessAppContext) {
         cx.global::<crate::studies::StudyHandle>()
             .0
             .read(cx)
-            .command(kchess_contracts::types::StudyCommand::Save {
+            .command(kchess_contracts::types::StudyCommandFields::Save {
                 name: "Open games".into(),
                 pgn: "1. e4 e5 2. Nf3 Nc6 (2... d6) 3. Bb5 *".into(),
                 id: None,
@@ -734,14 +734,18 @@ fn seed_due(cx: &mut HeadlessAppContext) {
     for drill in ["kr-vs-k", "kp-opposition"] {
         let saved = cx.update(|cx| {
             cx.global::<crate::core::AppCore>()
-                .request(kchess_contracts::calls::SaveRun {
-                    run: kchess_contracts::types::RunInput {
-                        kind: kchess_contracts::types::RunKind::Endgame,
-                        variant: drill.into(),
-                        score: 0.,
-                        detail: kchess_contracts::types::RunDetail::default(),
-                    },
-                })
+                .request(kchess_contracts::calls::build(|| {
+                    Ok(kchess_contracts::calls::SaveRun {
+                        run: kchess_contracts::types::RunInput::new(
+                            kchess_contracts::types::RunInputFields {
+                                kind: kchess_contracts::types::RunKind::Endgame,
+                                variant: drill.into(),
+                                score: 0.,
+                                detail: kchess_contracts::types::RunDetail::default(),
+                            },
+                        )?,
+                    })
+                }))
         });
         cx.foreground_executor()
             .block_test(saved)
@@ -1732,7 +1736,7 @@ fn repertoire_check() {
             cx.global::<crate::studies::StudyHandle>()
                 .0
                 .read(cx)
-                .command(kchess_contracts::types::StudyCommand::Save {
+                .command(kchess_contracts::types::StudyCommandFields::Save {
                     name: "Sicilian".into(),
                     pgn: repertoire.into(),
                     id: None,
@@ -1857,7 +1861,7 @@ fn repertoire_your_games() {
             cx.global::<crate::studies::StudyHandle>()
                 .0
                 .read(cx)
-                .command(kchess_contracts::types::StudyCommand::Save {
+                .command(kchess_contracts::types::StudyCommandFields::Save {
                     name: "1. e4".into(),
                     pgn: repertoire.into(),
                     id: None,
@@ -2020,7 +2024,7 @@ fn repertoire_from_games() {
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn repertoire_opponent() {
     use kchess_contracts::calls;
-    use kchess_contracts::types::{GameSite, PlayerGames};
+    use kchess_contracts::types::{GameSite, PlayerGames, PlayerGamesFields};
     let out = kchess_host::env::var("KCHESS_SCREENSHOTS")
         .expect("KCHESS_SCREENSHOTS names the output folder");
     let out = Path::new(&out).to_path_buf();
@@ -2032,15 +2036,17 @@ fn repertoire_opponent() {
         cx.update(|cx| crate::settings::change(cx, move |s| s.frontend.appearance = appearance));
         let installed = cx.update(|cx| {
             cx.global::<crate::core::AppCore>()
-                .request(calls::GameDbPlayerInstall {
-                    request: PlayerGames {
-                        site: GameSite::Lichess,
-                        username: super::fake_lichess::SCOUTED.into(),
-                        months: None,
-                        speeds: None,
-                        rated: false,
-                    },
-                })
+                .request(calls::build(|| {
+                    Ok(calls::GameDbPlayerInstall {
+                        request: PlayerGames::new(PlayerGamesFields {
+                            site: GameSite::Lichess,
+                            username: super::fake_lichess::SCOUTED.into(),
+                            months: None,
+                            speeds: None,
+                            rated: false,
+                        })?,
+                    })
+                }))
         });
         let database = cx
             .foreground_executor()
@@ -2052,7 +2058,7 @@ fn repertoire_opponent() {
             cx.global::<crate::studies::StudyHandle>()
                 .0
                 .read(cx)
-                .command(kchess_contracts::types::StudyCommand::Save {
+                .command(kchess_contracts::types::StudyCommandFields::Save {
                     name: "Sicilian".into(),
                     pgn: repertoire.into(),
                     id: None,
@@ -2362,14 +2368,18 @@ fn event_table() {
             .id;
         let page = cx.update(|cx| {
             cx.global::<crate::core::AppCore>()
-                .request(calls::GameDbGames {
-                    query: kchess_contracts::types::GameDbQuery {
-                        database: database.clone(),
-                        offset: 0,
-                        limit: 1,
-                        ..Default::default()
-                    },
-                })
+                .request(calls::build(|| {
+                    Ok(calls::GameDbGames {
+                        query: kchess_contracts::types::GameDbQuery::new(
+                            kchess_contracts::types::GameDbQueryFields {
+                                database: database.clone(),
+                                offset: 0,
+                                limit: 1,
+                                ..Default::default()
+                            },
+                        )?,
+                    })
+                }))
         });
         let game = cx
             .foreground_executor()

@@ -2,6 +2,7 @@
 //! search that answers it.
 
 use super::*;
+use kchess_contracts::types::{BestMoveOptions, LookupOptionsFields};
 
 impl ComputerPage {
     /// Carry out what a transition asks, in order.
@@ -107,11 +108,11 @@ impl ComputerPage {
             Ok(calls::PositionLookup {
                 kind: PositionLookupKind::Opening,
                 fen: self.search_fen(&request)?,
-                options: Some(LookupOptions {
+                options: Some(LookupOptions::new(LookupOptionsFields {
                     speeds: Some(vec![Speed::Blitz, Speed::Rapid, Speed::Classical]),
                     ratings: Some(vec![band]),
-                    ..LookupOptions::default()
-                }),
+                    ..LookupOptionsFields::default()
+                })?),
             })
         }));
         cx.notify();
@@ -141,7 +142,7 @@ impl ComputerPage {
             Ok(calls::HumanMove {
                 moves: Moves::new(request.moves.clone())?,
                 rating: Bounded::new(u64::from(band))?,
-                options: Some((&request.options).into()),
+                options: Some(BestMoveOptions::new((&request.options).into())?),
             })
         }));
         cx.notify();
@@ -164,12 +165,12 @@ impl ComputerPage {
             Ok(calls::PositionLookup {
                 kind: PositionLookupKind::Database,
                 fen: self.search_fen(&request)?,
-                options: Some(LookupOptions {
+                options: Some(LookupOptions::new(LookupOptionsFields {
                     database: Some(sparring.database),
                     player: Some(sparring.player),
                     color: Some(!self.user_color()),
-                    ..LookupOptions::default()
-                }),
+                    ..LookupOptionsFields::default()
+                })?),
             })
         }));
         cx.notify();
@@ -196,7 +197,7 @@ impl ComputerPage {
             Ok(calls::BestMove {
                 moves: Moves::new(request.moves.clone())?,
                 level: request.level,
-                options: Some((&request.options).into()),
+                options: Some(BestMoveOptions::new((&request.options).into())?),
             })
         }));
         cx.notify();

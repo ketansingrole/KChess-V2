@@ -5,8 +5,9 @@
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, DatabaseName, GameDbGameId, MasterMonths, PgnFilePath};
 use kchess_contracts::types::{
-    GameDbImported, GameDbPhase, GameDbProgress, GameDbQuery, GameDbResult, GameDbSide, GameDbSort,
-    GameSite, LichessGames, PlayerGames, Speed,
+    GameDbImported, GameDbPhase, GameDbProgress, GameDbQuery, GameDbQueryFields, GameDbResult,
+    GameDbSide, GameDbSort, GameSite, LichessGames, LichessGamesFields, PlayerGames,
+    PlayerGamesFields, Speed,
 };
 
 use crate::core::{ClientEvent, CoreClient, CoreEvent, absolute};
@@ -32,12 +33,12 @@ pub enum Db {
     Tcec,
     /// Download a player's games into their database, replacing those an earlier download
     /// brought.
-    Player(PlayerGames),
+    Player(PlayerGamesFields),
     /// Download a month of Lichess's rated games, keeping the strong ones.
-    Lichess(LichessGames),
+    Lichess(LichessGamesFields),
     /// List Lichess's months of rated games, and those each database of them holds.
     LichessMonths,
-    Games(GameDbQuery),
+    Games(GameDbQueryFields),
     Game {
         database: String,
         game: u64,
@@ -160,7 +161,7 @@ fn parse_player(rest: &[String]) -> Result<Db, String> {
         .next()
         .cloned()
         .ok_or("db player needs the player's username.")?;
-    let mut request = PlayerGames {
+    let mut request = PlayerGamesFields {
         site,
         username,
         months: None,
@@ -199,7 +200,7 @@ fn parse_lichess(rest: &[String]) -> Result<Db, String> {
         };
     }
     let mut words = rest.iter();
-    let mut request = LichessGames {
+    let mut request = LichessGamesFields {
         month: None,
         min_rating: DEFAULT_RATING,
     };
@@ -216,10 +217,10 @@ fn parse_lichess(rest: &[String]) -> Result<Db, String> {
 
 /// `db games <id>` and its filters, its order and its page.
 fn parse_games(database: String, rest: &[String]) -> Result<Db, String> {
-    let mut query = GameDbQuery {
+    let mut query = GameDbQueryFields {
         database,
         limit: 20,
-        ..GameDbQuery::default()
+        ..GameDbQueryFields::default()
     };
     let mut words = rest.iter().skip(1);
     while let Some(word) = words.next() {
@@ -351,18 +352,31 @@ pub async fn run(core: &CoreClient, events: &mut ClientEvents, db: Db) -> Result
             print_json(&follow(core, events, install).await?);
         }
         Db::Player(request) => {
-            let install = core.request(calls::GameDbPlayerInstall { request });
+            let install = core.request(calls::build(|| {
+                Ok(calls::GameDbPlayerInstall {
+                    request: PlayerGames::new(request)?,
+                })
+            }));
             print_json(&follow(core, events, install).await?);
         }
         Db::Lichess(request) => {
-            let install = core.request(calls::GameDbLichessInstall { request });
+            let install = core.request(calls::build(|| {
+                Ok(calls::GameDbLichessInstall {
+                    request: LichessGames::new(request)?,
+                })
+            }));
             print_json(&follow(core, events, install).await?);
         }
         Db::LichessMonths => print_json(&core.request(calls::GameDbLichessMonths {}).await?),
         Db::Games(query) => {
             // Games are withheld during a live game: the core checks there is none first.
             core.request(calls::ResumeOnline {}).await?;
-            print_json(&core.request(calls::GameDbGames { query }).await?);
+            let games = core.request(calls::build(|| {
+                Ok(calls::GameDbGames {
+                    query: GameDbQuery::new(query)?,
+                })
+            }));
+            print_json(&games.await?);
         }
         Db::Game { database, game } => {
             core.request(calls::ResumeOnline {}).await?;

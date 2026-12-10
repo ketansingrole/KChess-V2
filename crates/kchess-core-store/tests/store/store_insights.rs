@@ -2,7 +2,7 @@
 
 use crate::support;
 
-use kchess_contracts::types::{InsightsQuery, InsightsReport};
+use kchess_contracts::types::{InsightsQueryFields, InsightsReport};
 use kchess_core_store::store::{games, insights};
 use serde_json::{Value, json};
 use support::store::{Store, game, insights_query, list, profile};
@@ -79,7 +79,7 @@ fn report(store: &Store, query: Value) -> InsightsReport {
     report_of(store, &insights_query(&query))
 }
 
-fn report_of(store: &Store, query: &InsightsQuery) -> InsightsReport {
+fn report_of(store: &Store, query: &InsightsQueryFields) -> InsightsReport {
     store
         .db
         .read(|c| insights::insights(c.host, c.db, query, NOW))
@@ -99,9 +99,9 @@ fn the_last_days_filter_keeps_the_games_since_that_many_days_ago() {
         ],
     );
     for (days, total) in [(None, 2), (Some(0), 2), (Some(5), 1), (Some(20), 2)] {
-        let query = InsightsQuery {
+        let query = InsightsQueryFields {
             days,
-            ..insights_query(&json!({ "account": "Alice" }))
+            ..insights_query(&json!({ "account": "Alice" })).into_inner()
         };
         assert_eq!(report_of(&store, &query).total, total, "days {days:?}");
     }

@@ -6,9 +6,9 @@ union!(#[doc = "Why automatic review is paused."] ReviewPause { Battery = "batte
 
 /// Review a game: its moves from its position, and the Lichess game it is when it is one.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", expecting = "an object", remote = "Self")]
+#[serde(rename_all = "camelCase", expecting = "an object")]
 #[schemars(rename = "ReviewRequest")]
-pub struct ReviewRequest {
+pub struct ReviewRequestFields {
     pub fen: String,
     pub moves: Vec<String>,
     /// A variant game's variant (`crazyhouse`, `atomic`…), which Fairy-Stockfish reviews.
@@ -20,6 +20,10 @@ pub struct ReviewRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account: Option<String>,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct ReviewRequest(pub(crate) ReviewRequestFields);
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]

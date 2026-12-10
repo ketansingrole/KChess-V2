@@ -7,7 +7,7 @@ use kchess_domain::misc::patterns;
 use kchess_domain::variant::{VARIANTS, Variant};
 
 use super::*;
-use crate::types::NewSwiss;
+use crate::types::{NewSwiss, NewSwissFields};
 
 /// The clocks a Swiss event may have, in seconds (`clock.limit`).
 pub const SWISS_CLOCK_SECONDS: [u32; 31] = [
@@ -165,7 +165,7 @@ impl TryFrom<Value> for NewSwiss {
         if let Some(description) = &sent.description {
             max_chars(description, 2000, None, "description")?;
         }
-        Ok(NewSwiss {
+        Ok(NewSwiss(NewSwissFields {
             name,
             clock_limit: sent.clock_limit,
             clock_increment: sent.clock_increment,
@@ -177,7 +177,7 @@ impl TryFrom<Value> for NewSwiss {
             rated: sent.rated,
             password: sent.password.filter(|password| !password.is_empty()),
             description: sent.description.filter(|text| !text.is_empty()),
-        })
+        }))
     }
 }
 
@@ -186,3 +186,5 @@ parsed!(TeamId, TeamIds, NewSwiss);
 text!(TeamId);
 
 list!(TeamIds);
+
+value!(NewSwiss: NewSwissFields);

@@ -168,12 +168,17 @@ pub struct BroadcastUpdate {
 
 /// A game to watch: a TV channel (`{ channel }`) or any game by its id (`{ gameId }`).
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
-pub enum WatchTarget {
+#[schemars(rename = "WatchTarget")]
+pub enum WatchTargetFields {
     #[serde(rename = "channel")]
     Channel(String),
     #[serde(rename = "gameId")]
     Game(String),
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct WatchTarget(pub(crate) WatchTargetFields);
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]

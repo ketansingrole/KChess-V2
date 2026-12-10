@@ -13,7 +13,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, GameDbGameId, PgnSavePath};
 use kchess_contracts::types::GameResult;
-use kchess_contracts::types::{DatabaseSource, GameDbQuery, GameDbRow, GameDbStructure};
+use kchess_contracts::types::{DatabaseSource, GameDbQueryFields, GameDbRow, GameDbStructure};
 use kchess_ui::icon;
 use kchess_ui::notice::Notice;
 use kchess_ui::notice::PushNotice as _;
@@ -87,7 +87,7 @@ impl DatabasePage {
     /// Every game the filters find, whatever its page.
     pub(super) fn found(&self, cx: &App) -> Option<Chosen> {
         let database = self.database.clone()?;
-        Some(Chosen::Search(Box::new(GameDbQuery {
+        Some(Chosen::Search(Box::new(GameDbQueryFields {
             offset: 0,
             ..self.query(database, cx)
         })))

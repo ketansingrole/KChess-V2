@@ -154,14 +154,14 @@ fn script_lichess(script: &Script, leader: bool) {
         .answer::<calls::LeaveTournament>(Reply::Done(true))
         .answer::<calls::TerminateTournament>(Reply::Done(true))
         .on::<calls::CreateTournament>(|call| {
-            let name = call.arena.name.unwrap_or_default();
+            let name = call.arena.name.clone().unwrap_or_default();
             Ok(Reply::Done(created("new00001", "arena", &name)))
         })
         .on::<calls::UpdateTournament>(|call| {
             Ok(Reply::Done(created(call.id.as_str(), "arena", "Edited")))
         })
         .on::<calls::CreateSwiss>(|call| {
-            let name = call.swiss.name.unwrap_or_default();
+            let name = call.swiss.name.clone().unwrap_or_default();
             Ok(Reply::Done(created("newswis1", "swiss", &name)))
         })
         .answer::<calls::BulkPairings>(Reply::Done(vec![pending_pairing()]))

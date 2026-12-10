@@ -7,7 +7,7 @@ use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, GameDbGameId};
-use kchess_contracts::types::{GameDbQuery, GameDbRow};
+use kchess_contracts::types::{GameDbQuery, GameDbQueryFields, GameDbRow};
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use shakmaty::Color;
@@ -136,13 +136,17 @@ impl DatabaseFinder {
             cx.notify();
             return;
         };
-        let query = GameDbQuery {
+        let query = GameDbQueryFields {
             database,
             player: self.typed(cx),
             limit: LISTED,
-            ..GameDbQuery::default()
+            ..GameDbQueryFields::default()
         };
-        let request = cx.global::<AppCore>().lookup(calls::GameDbGames { query });
+        let request = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::GameDbGames {
+                query: GameDbQuery::new(query)?,
+            })
+        }));
         self.loading.load(
             cx,
             "guess",

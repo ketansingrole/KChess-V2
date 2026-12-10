@@ -12,8 +12,8 @@ use kchess_contracts::types::BroadcastSection;
 use kchess_core_lichess::lichess::accounts::Lichess;
 use kchess_core_lichess::lichess::watch::{
     BroadcastUpdate, Spectator, TvMoves, WatchFrame, WatchSink, WatchState, WatchTarget,
-    align_tv_moves, broadcast_game, broadcast_summaries, parse_game_details, parse_tv_game,
-    tv_moves, tv_moves_since,
+    WatchTargetFields, align_tv_moves, broadcast_game, broadcast_summaries, parse_game_details,
+    parse_tv_game, tv_moves, tv_moves_since,
 };
 use kchess_domain::perf::Speed;
 use kchess_domain::replay;
@@ -97,7 +97,9 @@ async fn a_game_that_ends_keeps_its_final_position() {
         service(&fixture.base, &host),
         Arc::clone(&sink) as Arc<dyn WatchSink>,
     );
-    spectator.watch(WatchTarget::Game("Game0001".into()));
+    spectator.watch(
+        WatchTarget::new(WatchTargetFields::Game("Game0001".into())).expect("a game to watch"),
+    );
     until("the final frame", || {
         sink.frames
             .lock()
@@ -133,11 +135,11 @@ fn validates_watch_targets_and_broadcast_queries() {
     let target = |value: Value| check::<WatchTarget>(value);
     assert_eq!(
         target(json!({ "channel": "rapid" })),
-        Ok(WatchTarget::Channel("rapid".into()))
+        WatchTarget::new(WatchTargetFields::Channel("rapid".into())).map_err(|e| e.message)
     );
     assert_eq!(
         target(json!({ "gameId": "AbCd1234" })),
-        Ok(WatchTarget::Game("AbCd1234".into()))
+        WatchTarget::new(WatchTargetFields::Game("AbCd1234".into())).map_err(|e| e.message)
     );
     assert!(target(json!({ "channel": "../x" })).is_err());
     let query = |value: Option<Value>| check::<Option<BroadcastQuery>>(value.unwrap_or_default());

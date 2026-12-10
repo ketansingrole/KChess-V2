@@ -23,13 +23,6 @@ pub(crate) fn decode<T: DeserializeOwned>(value: Value) -> Result<T, Error> {
     T::deserialize(Sent { value, top: true })
 }
 
-pub(crate) fn decode_with<T>(
-    value: Value,
-    read: impl FnOnce(Sent) -> Result<T, Error>,
-) -> Result<T, Error> {
-    read(Sent { value, top: true })
-}
-
 /// A property of a value as sent, taken out of it, decoded as `T`: `None` when the value has no
 /// such property, which reads as an argument not given does; a `null` there is a value.
 pub(crate) fn decode_property<T: DeserializeOwned>(value: Option<Value>) -> Result<T, Error> {

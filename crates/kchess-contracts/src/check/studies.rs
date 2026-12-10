@@ -8,7 +8,7 @@ use kchess_domain::misc::constants::MAX_MOVES;
 use kchess_domain::misc::patterns;
 
 use super::*;
-use crate::types::StudySyncRequest;
+use crate::types::{StudySyncRequest, StudySyncRequestFields};
 
 /// A Lichess study's id, or empty for a new study (or a study's first chapter).
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
@@ -115,17 +115,19 @@ impl TryFrom<Value> for StudySyncRequest {
             "",
             String::new,
         )?;
-        Ok(StudySyncRequest {
+        Ok(StudySyncRequest(StudySyncRequestFields {
             account: account.to_owned(),
             study_id,
             baseline: sent.baseline.unwrap_or_default(),
             pgn: sent.pgn.unwrap_or_default(),
-        })
+        }))
     }
 }
 
 parsed!(StudyId, ChapterName, Moves, StudySyncRequest);
 
 text!(StudyId, ChapterName);
+
+value!(StudySyncRequest: StudySyncRequestFields);
 
 list!(Moves);

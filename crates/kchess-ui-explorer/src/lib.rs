@@ -35,8 +35,8 @@ use futures::future::LocalBoxFuture;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, Fen, GameDbGameId, GameId};
 use kchess_contracts::types::{
-    ExplorerGame, LookupMove, LookupOptions, PositionLookup, PositionLookupKind, Speed,
-    TablebaseCategory,
+    ExplorerGame, LookupMove, LookupOptions, LookupOptionsFields, PositionLookup,
+    PositionLookupKind, Speed, TablebaseCategory,
 };
 use kchess_ui_app::log::ResultExt as _;
 use std::time::Duration;
@@ -430,8 +430,8 @@ impl PositionExplorer {
         prefs
     }
 
-    fn options(&self, prefs: &Prefs) -> LookupOptions {
-        LookupOptions {
+    fn options(&self, prefs: &Prefs) -> LookupOptionsFields {
+        LookupOptionsFields {
             variant: looked_up_variant(prefs.kind, self.variant),
             ..prefs.options()
         }
@@ -594,7 +594,7 @@ impl PositionExplorer {
             Ok(calls::PositionLookup {
                 kind: prefs.kind,
                 fen: Fen::new(self.fen.clone())?,
-                options: Some(self.options(&prefs)),
+                options: Some(LookupOptions::new(self.options(&prefs))?),
             })
         }));
         self.busy = true;

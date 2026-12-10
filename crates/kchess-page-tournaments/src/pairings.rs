@@ -12,7 +12,9 @@ use gpui_kit::*;
 use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseName, GameId, LichessId, Username};
-use kchess_contracts::types::{BulkClock, BulkPair, BulkPairing, BulkRule, NewBulkPairing, Reply};
+use kchess_contracts::types::{
+    BulkClock, BulkPair, BulkPairing, BulkRule, NewBulkPairing, NewBulkPairingFields, Reply,
+};
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
@@ -389,7 +391,7 @@ impl BulkPairings {
         Self::chosen(&form.clock, cx) == CORRESPONDENCE
     }
 
-    fn pairing(form: &Form, cx: &App) -> NewBulkPairing {
+    fn pairing(form: &Form, cx: &App) -> Result<NewBulkPairing, kchess_contracts::CoreError> {
         let number = |select: &Choices| Self::chosen(select, cx).parse::<f64>().unwrap_or(0.);
         let correspondence = Self::correspondence(form, cx);
         let now = kchess_ui::dates::now_millis();
@@ -401,7 +403,7 @@ impl BulkPairings {
         let variant =
             Variant::from_key(&Self::chosen(&form.variant, cx)).unwrap_or(Variant::Standard);
         let fen = form.fen.read(cx).value().trim().to_string();
-        NewBulkPairing {
+        NewBulkPairing::new(NewBulkPairingFields {
             pairs: form
                 .pairs
                 .iter()
@@ -422,7 +424,7 @@ impl BulkPairings {
             start_clocks_at,
             message: (!form.message).then(|| "{noMessage}".to_string()),
             rules: form.rules.clone(),
-        }
+        })
     }
 
     fn schedule(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -432,7 +434,7 @@ impl BulkPairings {
         let request = cx.global::<AppCore>().request(calls::build(|| {
             Ok(calls::CreateBulkPairing {
                 account: Username::new(self.account.clone())?,
-                pairing: Self::pairing(form, cx),
+                pairing: Self::pairing(form, cx)?,
             })
         }));
         self.act(

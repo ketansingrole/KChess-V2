@@ -29,7 +29,7 @@ use crate::tasks::{aborted as signal_aborted, lock};
 use crate::time::now_ms;
 use kchess_contracts::check::{Moves, check};
 use kchess_contracts::error::{CoreError, Result};
-use kchess_contracts::types::BestMoveOptions;
+use kchess_contracts::types::{BestMoveOptions, BestMoveOptionsFields};
 use kchess_domain::games::human::{self, Candidate};
 use kchess_domain::js::number_to_string as js_number;
 use kchess_domain::misc::constants::EngineLevel;
@@ -320,7 +320,7 @@ impl Search {
         options: BestMoveOptions,
         configured: impl Future<Output = Result<String>> + Send + 'a,
     ) -> BoxFuture<'a, Result<Found>> {
-        let mut request = match prepare(moves, options, strength, "") {
+        let mut request = match prepare(moves, options.into_inner(), strength, "") {
             Ok(request) => request,
             Err(cause) => return Box::pin(ready(Err(cause))),
         };
@@ -394,7 +394,7 @@ impl Search {
 /// Checks the moves reach a position from the options' start.
 fn prepare(
     moves: Vec<String>,
-    options: BestMoveOptions,
+    options: BestMoveOptionsFields,
     strength: Strength,
     configured: &str,
 ) -> Result<Request> {
@@ -685,7 +685,7 @@ fn perft_move(line: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{BestMoveOptions, Strength, perft_move, prepare};
+    use super::{BestMoveOptionsFields, Strength, perft_move, prepare};
 
     /// A variant's moves, drops among them, replay by its own rules and go to the engine as
     /// they are.
@@ -694,15 +694,15 @@ mod tests {
         let moves: Vec<String> = ["e2e4", "d7d5", "e4d5", "d8d5", "P@e4"]
             .map(String::from)
             .to_vec();
-        let options = BestMoveOptions {
+        let options = BestMoveOptionsFields {
             variant: Some(kchess_domain::variant::Variant::Crazyhouse),
-            ..BestMoveOptions::default()
+            ..BestMoveOptionsFields::default()
         };
         let max = || Strength::Level(super::EngineLevel::Max);
         let request = prepare(moves.clone(), options, max(), "").expect("a crazyhouse game");
         assert_eq!(request.moves, moves);
         assert_eq!(request.variant, Some("crazyhouse"));
-        assert!(prepare(moves, BestMoveOptions::default(), max(), "").is_err());
+        assert!(prepare(moves, BestMoveOptionsFields::default(), max(), "").is_err());
     }
 
     /// The weakest levels pick from `go perft 1`'s moves: drops and Antichess's king promotions

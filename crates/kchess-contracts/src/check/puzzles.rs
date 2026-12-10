@@ -8,10 +8,12 @@ use kchess_domain::misc::patterns;
 
 use super::*;
 use crate::types::{
-    LocalLadderQuery, LocalPuzzleQuery, PUZZLE_DIFFICULTIES, PUZZLE_TRAIN_MODES, Puzzle,
-    PuzzleAttemptInput, PuzzleProgressQuery, PuzzleRequest, PuzzleSolveRequest, PuzzleWrongMove,
-    RUN_KINDS, RunDetailValue, RunInput, VOICE_OUTCOMES, VOICE_SOURCES, VoiceAttemptInput,
-    VoiceUpdate, VoiceWord,
+    LocalLadderQuery, LocalLadderQueryFields, LocalPuzzleQuery, LocalPuzzleQueryFields,
+    PUZZLE_DIFFICULTIES, PUZZLE_TRAIN_MODES, Puzzle, PuzzleAttemptInput, PuzzleAttemptInputFields,
+    PuzzleProgressQuery, PuzzleProgressQueryFields, PuzzleRequest, PuzzleRequestFields,
+    PuzzleSolveRequest, PuzzleSolveRequestFields, PuzzleWrongMove, RUN_KINDS, RunDetailValue,
+    RunInput, RunInputFields, VOICE_OUTCOMES, VOICE_SOURCES, VoiceAttemptInput,
+    VoiceAttemptInputFields, VoiceUpdate, VoiceUpdateFields, VoiceWord,
 };
 
 const ATTEMPT: &str = "Invalid puzzle attempt.";
@@ -154,12 +156,12 @@ impl TryFrom<Value> for PuzzleRequest {
             }
             None => None,
         };
-        Ok(PuzzleRequest {
+        Ok(PuzzleRequest(PuzzleRequestFields {
             account,
             angle: sent.angle,
             difficulty: wire(sent.difficulty)?,
             color,
-        })
+        }))
     }
 }
 
@@ -187,13 +189,13 @@ impl TryFrom<Value> for PuzzleSolveRequest {
         angle(&sent.angle)?;
         let msg = Some("Invalid puzzle.");
         matches(&sent.id, patterns::puzzle_id, msg, "", "")?;
-        Ok(PuzzleSolveRequest {
+        Ok(PuzzleSolveRequest(PuzzleSolveRequestFields {
             account,
             angle: sent.angle,
             id: sent.id,
             win: sent.win,
             rated: sent.rated,
-        })
+        }))
     }
 }
 
@@ -225,12 +227,12 @@ impl TryFrom<Value> for LocalPuzzleQuery {
             within(*rating, 0, 4000, Some("Invalid rating."), "")?;
         }
         within(sent.count, 1, 300, Some("Invalid puzzle count."), "")?;
-        Ok(LocalPuzzleQuery {
+        Ok(LocalPuzzleQuery(LocalPuzzleQueryFields {
             theme: sent.theme,
             min_rating: sent.min_rating.map(narrow),
             max_rating: sent.max_rating.map(narrow),
             count: narrow(sent.count),
-        })
+        }))
     }
 }
 
@@ -254,11 +256,11 @@ impl TryFrom<Value> for LocalLadderQuery {
         within(sent.from, 0, 4000, Some("Invalid rating."), "")?;
         within(sent.to, 0, 4000, Some("Invalid rating."), "")?;
         within(sent.count, 1, 300, Some("Invalid puzzle count."), "")?;
-        Ok(LocalLadderQuery {
+        Ok(LocalLadderQuery(LocalLadderQueryFields {
             from: narrow(sent.from),
             to: narrow(sent.to),
             count: narrow(sent.count),
-        })
+        }))
     }
 }
 
@@ -346,7 +348,7 @@ impl TryFrom<Value> for PuzzleAttemptInput {
             wrong_moves,
             ..
         } = sent;
-        Ok(PuzzleAttemptInput {
+        Ok(PuzzleAttemptInput(PuzzleAttemptInputFields {
             puzzle: Puzzle {
                 id: puzzle.id,
                 fen: puzzle.fen,
@@ -376,7 +378,7 @@ impl TryFrom<Value> for PuzzleAttemptInput {
                     })
                     .collect()
             }),
-        })
+        }))
     }
 }
 
@@ -395,10 +397,10 @@ impl TryFrom<Value> for PuzzleProgressQuery {
         let sent: SentProgressQuery = decode(value, |_| Some(MSG))?;
         local_day(&sent.today, MSG)?;
         within(sent.limit, 1, 500, Some(MSG), "")?;
-        Ok(PuzzleProgressQuery {
+        Ok(PuzzleProgressQuery(PuzzleProgressQueryFields {
             today: sent.today,
             limit: narrow(sent.limit),
-        })
+        }))
     }
 }
 
@@ -445,12 +447,12 @@ impl TryFrom<Value> for RunInput {
             }
         }
         max_items(&sent.detail.0, 20, msg, "")?;
-        Ok(RunInput {
+        Ok(RunInput(RunInputFields {
             kind: wire(sent.kind)?,
             variant: sent.variant,
             score: sent.score,
             detail: sent.detail,
-        })
+        }))
     }
 }
 
@@ -537,7 +539,7 @@ impl TryFrom<Value> for VoiceAttemptInput {
         if let Some(retry) = sent.retry_of {
             within(retry, 1, MAX_SAFE, Some(VOICE), "")?;
         }
-        Ok(VoiceAttemptInput {
+        Ok(VoiceAttemptInput(VoiceAttemptInputFields {
             source: wire(sent.source)?,
             heard: sent.heard,
             confidence: sent.confidence,
@@ -554,7 +556,7 @@ impl TryFrom<Value> for VoiceAttemptInput {
             expected: sent.expected,
             fen: sent.fen,
             retry_of: sent.retry_of.map(|id| id as i64),
-        })
+        }))
     }
 }
 
@@ -580,10 +582,10 @@ impl TryFrom<Value> for VoiceUpdate {
         if let Some(expected) = &sent.expected {
             max_chars(expected, 20, None, "expected")?;
         }
-        Ok(VoiceUpdate {
+        Ok(VoiceUpdate(VoiceUpdateFields {
             outcome,
             expected: sent.expected,
-        })
+        }))
     }
 }
 
@@ -609,3 +611,15 @@ parsed!(
 text!(PuzzleId, PuzzleAngle, RacerId);
 
 number!(Days: u32, ActivityMax: u32, VoiceId: i64, VoiceLimit: u32);
+
+value!(
+    PuzzleRequest: PuzzleRequestFields,
+    PuzzleSolveRequest: PuzzleSolveRequestFields,
+    LocalPuzzleQuery: LocalPuzzleQueryFields,
+    LocalLadderQuery: LocalLadderQueryFields,
+    PuzzleAttemptInput: PuzzleAttemptInputFields,
+    PuzzleProgressQuery: PuzzleProgressQueryFields,
+    RunInput: RunInputFields,
+    VoiceAttemptInput: VoiceAttemptInputFields,
+    VoiceUpdate: VoiceUpdateFields
+);

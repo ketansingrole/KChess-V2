@@ -23,7 +23,7 @@ use crate::gamedb::player;
 fn selection(games: Option<GameDbGameIds>, search: Option<GameDbQuery>) -> Result<Selection> {
     match (games, search) {
         (Some(games), None) => Ok(Selection::Games(games.into_inner())),
-        (None, Some(search)) => Ok(Selection::Search(Box::new(search))),
+        (None, Some(search)) => Ok(Selection::Search(Box::new(search.into_inner()))),
         _ => Err(CoreError::new("Choose the games, or a search.")),
     }
 }
@@ -71,7 +71,7 @@ impl GameDbApi for Core {
     }
 
     async fn game_db_games(&self, query: GameDbQuery) -> Result<GameDbPage> {
-        self.gamedb.games(query).await
+        self.gamedb.games(query.into_inner()).await
     }
 
     async fn game_db_game(&self, database: DatabaseId, game: GameDbGameId) -> Result<String> {

@@ -18,7 +18,7 @@ use kchess_contracts::check::{
 };
 use kchess_contracts::types::{
     BroadcastScope, DatabaseInfo, GameDbImported, GameDbPhase, GameDbProgress, GameDbQuery,
-    GameDbSaved, LichessGames, PlayerGames, TournamentSystem,
+    GameDbQueryFields, GameDbSaved, LichessGames, PlayerGames, TournamentSystem,
 };
 use kchess_ui_app::log::ResultExt as _;
 
@@ -121,7 +121,7 @@ pub fn save_game(
 pub enum Chosen {
     Game(u64),
     /// Boxed: a search holds every filter, many times a game's id.
-    Search(Box<GameDbQuery>),
+    Search(Box<GameDbQueryFields>),
 }
 
 impl Chosen {
@@ -131,7 +131,10 @@ impl Chosen {
     ) -> Result<(Option<GameDbGameIds>, Option<GameDbQuery>), kchess_contracts::CoreError> {
         Ok(match self {
             Chosen::Game(id) => (Some(GameDbGameIds::new(vec![*id])?), None),
-            Chosen::Search(query) => (None, Some(GameDbQuery::clone(query))),
+            Chosen::Search(query) => (
+                None,
+                Some(GameDbQuery::new(GameDbQueryFields::clone(query))?),
+            ),
         })
     }
 }

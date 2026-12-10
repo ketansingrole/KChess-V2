@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use super::*;
-use crate::types::{NotificationInput, NotificationLink};
+use crate::types::{NotificationInput, NotificationInputFields, NotificationLink};
 
 const NOTIFICATION: &str = "Invalid notification.";
 
@@ -44,11 +44,7 @@ impl TryFrom<Value> for NotificationInput {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let input = decode_by(
-            value,
-            |_| Some(NOTIFICATION),
-            NotificationInput::deserialize,
-        )?;
+        let input: NotificationInputFields = decode(value, |_| Some(NOTIFICATION))?;
         min_chars(input.title.trim(), 1, Some(NOTIFICATION), "title")?;
         max_chars(&input.title, 200, None, "title")?;
         max_chars(&input.body, 500, None, "body")?;
@@ -71,12 +67,12 @@ impl TryFrom<Value> for NotificationInput {
             NotificationLink::Update { version } => link_id(version, false)?,
             NotificationLink::Watch { game } => link_id(game, false)?,
         }
-        Ok(input)
+        Ok(NotificationInput(input))
     }
 }
 
-parsed!(NotificationId);
-
-shaped!(NotificationInput);
+parsed!(NotificationId, NotificationInput);
 
 text!(NotificationId);
+
+value!(NotificationInput: NotificationInputFields);

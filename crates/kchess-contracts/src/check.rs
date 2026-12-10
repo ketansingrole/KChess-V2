@@ -200,6 +200,14 @@ macro_rules! value {
                 self.0
             }
         }
+
+        impl std::ops::Deref for $name {
+            type Target = $ty;
+
+            fn deref(&self) -> &$ty {
+                &self.0
+            }
+        }
     )*};
 }
 
@@ -217,14 +225,6 @@ pub fn decode<T: DeserializeOwned>(
     messages: fn(&[&str]) -> Msg,
 ) -> Result<T, Refusal> {
     decoder::decode(value).map_err(|error| refusal(&error, messages))
-}
-
-pub(crate) fn decode_by<T>(
-    value: Value,
-    messages: fn(&[&str]) -> Msg,
-    read: impl FnOnce(decoder::Sent) -> Result<T, decoder::Error>,
-) -> Result<T, Refusal> {
-    decoder::decode_with(value, read).map_err(|error| refusal(&error, messages))
 }
 
 fn refusal(error: &decoder::Error, messages: fn(&[&str]) -> Msg) -> Refusal {

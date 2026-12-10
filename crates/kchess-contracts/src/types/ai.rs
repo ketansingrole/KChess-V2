@@ -70,9 +70,9 @@ pub enum AiModelList {
 
 /// What `aiExplain` is asked to explain.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", remote = "Self")]
+#[serde(rename_all = "camelCase")]
 #[schemars(rename = "AiRequest")]
-pub struct AiRequest {
+pub struct AiRequestFields {
     pub kind: AiKind,
     pub fen: String,
     /// The move played (UCI): `move` and `wrong` need it.
@@ -92,6 +92,10 @@ pub struct AiRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mate_after: Option<f64>,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct AiRequest(pub(crate) AiRequestFields);
 
 /// An explanation, or why there is none.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]

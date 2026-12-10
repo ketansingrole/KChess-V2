@@ -8,7 +8,9 @@ use kchess_domain::misc::patterns;
 use kchess_domain::variant::{VARIANTS, Variant};
 
 use super::*;
-use crate::types::{LookupMode, LookupOptions, PositionLookupKind, SPEEDS, Speed};
+use crate::types::{
+    LookupMode, LookupOptions, LookupOptionsFields, PositionLookupKind, SPEEDS, Speed,
+};
 
 /// The explorer filters as sent: their strings checked one by one, for their messages.
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -120,7 +122,7 @@ impl TryFrom<Value> for LookupOptions {
             }
             None => None,
         };
-        Ok(LookupOptions {
+        Ok(LookupOptions(LookupOptionsFields {
             speeds,
             ratings,
             player: sent.player,
@@ -134,7 +136,7 @@ impl TryFrom<Value> for LookupOptions {
             database: sent.database,
             min_elo: sent.min_elo.map(|elo| elo as u32),
             variant,
-        })
+        }))
     }
 }
 
@@ -178,3 +180,5 @@ pub(crate) fn position_lookup(
 }
 
 parsed!(LookupOptions);
+
+value!(LookupOptions: LookupOptionsFields);

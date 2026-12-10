@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use super::*;
 use crate::types::{
-    GameDbQuery, GameDbResult, GameDbSide, GameDbSort, GameDbStructure, GameSite, LichessGames,
-    PlayerGames, Speed,
+    GameDbQuery, GameDbQueryFields, GameDbResult, GameDbSide, GameDbSort, GameDbStructure,
+    GameSite, LichessGames, LichessGamesFields, PlayerGames, PlayerGamesFields, Speed,
 };
 
 const DATABASE: &str = "Invalid database.";
@@ -329,7 +329,7 @@ impl TryFrom<Value> for PlayerGames {
             }
             None => None,
         };
-        Ok(PlayerGames {
+        Ok(PlayerGames(PlayerGamesFields {
             site: sent.site,
             username,
             months: sent
@@ -337,7 +337,7 @@ impl TryFrom<Value> for PlayerGames {
                 .map(|months| u32::try_from(months).unwrap_or(600)),
             speeds,
             rated: sent.rated.unwrap_or(false),
-        })
+        }))
     }
 }
 
@@ -398,26 +398,11 @@ impl TryFrom<Value> for LichessGames {
             String::new,
         )?;
         let month = sent.month.as_deref().map(lichess_month).transpose()?;
-        Ok(LichessGames {
+        Ok(LichessGames(LichessGamesFields {
             month,
             min_rating: u32::try_from(sent.min_rating).unwrap_or(3000),
-        })
+        }))
     }
-}
-
-/// A Lichess download a frontend's form made, checked as the core will check it.
-pub fn lichess_games(request: &LichessGames) -> Result<LichessGames, Refusal> {
-    let value =
-        serde_json::to_value(request).map_err(|_| Refusal::from("Invalid Lichess download."))?;
-    check::<LichessGames>(value)
-}
-
-/// A download a frontend's form made, checked as the core will check it: the form says what is
-/// wrong before it sends it.
-pub fn player_games(request: &PlayerGames) -> Result<PlayerGames, Refusal> {
-    let value =
-        serde_json::to_value(request).map_err(|_| Refusal::from("Invalid player download."))?;
-    check::<PlayerGames>(value)
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -516,7 +501,7 @@ impl TryFrom<Value> for GameDbQuery {
         within(sent.offset, 0, 10_000_000, Some(QUERY), "")?;
         within(sent.limit, 1, 200, Some(QUERY), "")?;
         let year = |year: Option<i64>| year.and_then(|year| i32::try_from(year).ok());
-        Ok(GameDbQuery {
+        Ok(GameDbQuery(GameDbQueryFields {
             database: sent.database,
             player: search_text(sent.player)?,
             side: sent.side,
@@ -537,7 +522,7 @@ impl TryFrom<Value> for GameDbQuery {
             sort: sent.sort,
             offset: u32::try_from(sent.offset).unwrap_or(u32::MAX),
             limit: u32::try_from(sent.limit).unwrap_or(1),
-        })
+        }))
     }
 }
 
@@ -571,7 +556,13 @@ list!(PlayerNames);
 
 number!(GameDbGameId: u64, MasterMonths: u32);
 
-value!(GameDbGameIds: Vec<u64>, RepertoireSteps: Vec<crate::types::RepertoireStep>);
+value!(
+    GameDbGameIds: Vec<u64>,
+    RepertoireSteps: Vec<crate::types::RepertoireStep>,
+    PlayerGames: PlayerGamesFields,
+    LichessGames: LichessGamesFields,
+    GameDbQuery: GameDbQueryFields
+);
 
 #[cfg(test)]
 mod tests {

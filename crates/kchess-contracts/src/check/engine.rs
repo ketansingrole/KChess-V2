@@ -4,7 +4,9 @@ use kchess_domain::replay;
 use kchess_domain::variant::Variant;
 
 use super::*;
-use crate::types::{AnalysisRequest, BestMoveOptions};
+use crate::types::{
+    AnalysisRequest, AnalysisRequestFields, BestMoveOptions, BestMoveOptionsFields,
+};
 
 /// The id of an engine registered on Lichess: `eei_` and up to 32 letters and digits.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
@@ -58,16 +60,12 @@ impl TryFrom<Value> for BestMoveOptions {
         if value.is_null() {
             return Ok(BestMoveOptions::default());
         }
-        let mut options = decode_by(
-            value,
-            |keys| match keys {
-                ["fen"] => Some("Invalid position."),
-                ["movetime"] => THINK_TIME,
-                ["variant"] => Some("Invalid variant."),
-                _ => Some("Invalid engine options."),
-            },
-            BestMoveOptions::deserialize,
-        )?;
+        let mut options: BestMoveOptionsFields = decode(value, |keys| match keys {
+            ["fen"] => Some("Invalid position."),
+            ["movetime"] => THINK_TIME,
+            ["variant"] => Some("Invalid variant."),
+            _ => Some("Invalid engine options."),
+        })?;
         if let Some(variant) = other_variant(options.variant) {
             let position = options.fen.as_deref().ok_or("Invalid position.")?;
             max_chars(position, 120, Some("Invalid position."), "fen")?;
@@ -84,14 +82,17 @@ impl TryFrom<Value> for BestMoveOptions {
         if let Some(movetime) = options.movetime {
             within(movetime, 50, 5000, THINK_TIME, "")?;
         }
-        Ok(options)
+        Ok(BestMoveOptions(options))
     }
 }
 
 /// A variant game's position for analysis: its root under the variant's rules, and its moves
 /// played there to the position asked about. Its FEN may carry what the variant keeps
 /// (Crazyhouse's pockets, Three-check's checks) and Horde's 36 pawns.
-fn variant_analysis_position(request: &AnalysisRequest, variant: Variant) -> Result<(), Refusal> {
+fn variant_analysis_position(
+    request: &AnalysisRequestFields,
+    variant: Variant,
+) -> Result<(), Refusal> {
     for text in std::iter::once(&request.fen).chain(request.root_fen.as_ref()) {
         max_chars(text, 120, None, "fen")?;
     }
@@ -114,25 +115,21 @@ impl TryFrom<Value> for AnalysisRequest {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let request = decode_by(
-            value,
-            |keys| match keys {
-                [] | ["infinite"] => Some("Invalid engine options."),
-                ["fen"] => Some("Invalid position."),
-                ["lines"] => LINES,
-                ["moves", rest @ ..] => move_list_messages(rest),
-                ["clientId"] => Some("Invalid analysis request."),
-                ["variant"] => Some("Invalid variant."),
-                ["lichessEngine", ..] => Some("Invalid engine."),
-                _ => None,
-            },
-            AnalysisRequest::deserialize,
-        )?;
+        let request: AnalysisRequestFields = decode(value, |keys| match keys {
+            [] | ["infinite"] => Some("Invalid engine options."),
+            ["fen"] => Some("Invalid position."),
+            ["lines"] => LINES,
+            ["moves", rest @ ..] => move_list_messages(rest),
+            ["clientId"] => Some("Invalid analysis request."),
+            ["variant"] => Some("Invalid variant."),
+            ["lichessEngine", ..] => Some("Invalid engine."),
+            _ => None,
+        })?;
         if let Some(choice) = &request.lichess_engine {
             Username::try_from(Value::String(choice.account.clone()))?;
             LichessEngineId::try_from(Value::String(choice.id.clone()))?;
         }
-        let client = |request: &AnalysisRequest| match request.client_id {
+        let client = |request: &AnalysisRequestFields| match request.client_id {
             Some(client) => within(client, 1, MAX_SAFE, Some("Invalid analysis request."), ""),
             None => Ok(()),
         };
@@ -141,7 +138,7 @@ impl TryFrom<Value> for AnalysisRequest {
             within(request.lines, 1, 5, LINES, "")?;
             client(&request)?;
             variant_analysis_position(&request, variant)?;
-            return Ok(request);
+            return Ok(AnalysisRequest(request));
         }
         fen(&request.fen, None, Some("Invalid position."), "fen")?;
         engine_position(&request.fen)?;
@@ -161,15 +158,23 @@ impl TryFrom<Value> for AnalysisRequest {
         if normalized.is_none() || last != normalized {
             return Err("Invalid analysis position or move history.".into());
         }
-        Ok(request)
+        Ok(AnalysisRequest(request))
     }
 }
 
-parsed!(LichessEngineId, LichessEngineName);
-
-shaped!(BestMoveOptions, AnalysisRequest);
+parsed!(
+    LichessEngineId,
+    LichessEngineName,
+    BestMoveOptions,
+    AnalysisRequest
+);
 
 text!(LichessEngineId, LichessEngineName);
+
+value!(
+    BestMoveOptions: BestMoveOptionsFields,
+    AnalysisRequest: AnalysisRequestFields
+);
 
 #[cfg(test)]
 mod tests {
@@ -228,11 +233,12 @@ mod tests {
         ]);
         assert_eq!(
             check::<BestMoveOptions>(search),
-            Ok(BestMoveOptions {
+            BestMoveOptions::new(BestMoveOptionsFields {
                 fen: Some(horde.into()),
                 variant: Some(Variant::Horde),
-                ..BestMoveOptions::default()
+                ..BestMoveOptionsFields::default()
             })
+            .map_err(|error| error.message)
         );
         let search = obj(vec![
             ("fen", Value::String(horde.into())),

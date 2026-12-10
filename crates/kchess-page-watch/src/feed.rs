@@ -14,11 +14,11 @@ pub(crate) enum Target {
 }
 
 impl Target {
-    fn contract(&self) -> WatchTarget {
-        match self {
-            Target::Channel(channel) => WatchTarget::Channel(channel.clone()),
-            Target::Game(id) => WatchTarget::Game(id.clone()),
-        }
+    fn contract(&self) -> Result<WatchTarget, kchess_contracts::CoreError> {
+        WatchTarget::new(match self {
+            Target::Channel(channel) => WatchTargetFields::Channel(channel.clone()),
+            Target::Game(id) => WatchTargetFields::Game(id.clone()),
+        })
     }
 }
 
@@ -69,9 +69,11 @@ impl WatchPage {
         self.start_feed(
             Pending::Watch,
             move |core| {
-                core.request(calls::Watch {
-                    target: target.contract(),
-                })
+                core.request(calls::build(|| {
+                    Ok(calls::Watch {
+                        target: target.contract()?,
+                    })
+                }))
             },
             |this, session, cx| {
                 this.session = Some(session);

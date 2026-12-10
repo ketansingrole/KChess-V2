@@ -6,7 +6,9 @@ use std::sync::{Arc, Mutex};
 
 use kchess_contracts::CoreError;
 use kchess_contracts::calls;
-use kchess_contracts::types::{Library, Study, StudyChapter, StudyCommand, StudyCommandResult};
+use kchess_contracts::types::{
+    Library, Study, StudyChapter, StudyCommandFields, StudyCommandResult,
+};
 use kchess_ui_board::analysis::Open;
 
 use super::{Board, GAME, open_board};
@@ -84,9 +86,9 @@ impl Shelf {
         })
     }
 
-    fn answer(&self, command: StudyCommand) -> Result<StudyCommandResult, CoreError> {
+    fn answer(&self, command: StudyCommandFields) -> Result<StudyCommandResult, CoreError> {
         match command {
-            StudyCommand::Save {
+            StudyCommandFields::Save {
                 name,
                 pgn,
                 id: None,
@@ -104,7 +106,7 @@ impl Shelf {
                 self.studies.lock().expect("the studies").push(made);
                 self.change(&id, |study| Some(study.id.clone()))
             }
-            StudyCommand::Save {
+            StudyCommandFields::Save {
                 pgn,
                 id: Some(id),
                 chapter_id,
@@ -115,11 +117,11 @@ impl Shelf {
                 saved.pgn = pgn;
                 Some(study.id.clone())
             }),
-            StudyCommand::Rename { id, name } => self.change(&id, |study| {
+            StudyCommandFields::Rename { id, name } => self.change(&id, |study| {
                 study.name = name;
                 None
             }),
-            StudyCommand::Remove { id } => {
+            StudyCommandFields::Remove { id } => {
                 let removed = self.study(&id);
                 self.studies
                     .lock()
@@ -133,7 +135,7 @@ impl Shelf {
                     order: None,
                 })
             }
-            StudyCommand::Restore { study } => {
+            StudyCommandFields::Restore { study } => {
                 let id = study.id.clone();
                 self.studies.lock().expect("the studies").push(study);
                 self.change(&id, |study| Some(study.id.clone()))
@@ -143,16 +145,16 @@ impl Shelf {
     }
 
     /// A chapter command's answer.
-    fn answer_chapter(&self, command: StudyCommand) -> Result<StudyCommandResult, CoreError> {
+    fn answer_chapter(&self, command: StudyCommandFields) -> Result<StudyCommandResult, CoreError> {
         match command {
-            StudyCommand::AddChapter { id, name } => {
+            StudyCommandFields::AddChapter { id, name } => {
                 let new = self.fresh_id("chapter");
                 self.change(&id, |study| {
                     study.chapters.push(chapter(&new, &name, "*"));
                     Some(new.clone())
                 })
             }
-            StudyCommand::RenameChapter {
+            StudyCommandFields::RenameChapter {
                 id,
                 chapter_id,
                 name,
@@ -161,7 +163,7 @@ impl Shelf {
                 renamed.name = name;
                 None
             }),
-            StudyCommand::DuplicateChapter { id, chapter_id } => {
+            StudyCommandFields::DuplicateChapter { id, chapter_id } => {
                 let new = self.fresh_id("chapter");
                 self.change(&id, |study| {
                     let at = study.chapters.iter().position(|c| c.id == chapter_id)?;
@@ -172,7 +174,7 @@ impl Shelf {
                     Some(new.clone())
                 })
             }
-            StudyCommand::MoveChapter {
+            StudyCommandFields::MoveChapter {
                 id,
                 chapter_id,
                 index,
@@ -182,17 +184,19 @@ impl Shelf {
                 study.chapters.insert(index as usize, moved);
                 Some(chapter_id.clone())
             }),
-            StudyCommand::RemoveChapter { id, chapter_id } => self.change(&id, |study| {
+            StudyCommandFields::RemoveChapter { id, chapter_id } => self.change(&id, |study| {
                 let at = study.chapters.iter().position(|c| c.id == chapter_id)?;
                 study.chapters.remove(at);
                 let next = study.chapters.get(at).or(study.chapters.last())?;
                 Some(next.id.clone())
             }),
-            StudyCommand::RestoreChapter { id, chapter, index } => self.change(&id, |study| {
-                let restored = chapter.id.clone();
-                study.chapters.insert(index as usize, chapter);
-                Some(restored)
-            }),
+            StudyCommandFields::RestoreChapter { id, chapter, index } => {
+                self.change(&id, |study| {
+                    let restored = chapter.id.clone();
+                    study.chapters.insert(index as usize, chapter);
+                    Some(restored)
+                })
+            }
             other => Err(CoreError::new(format!("{} is not kept here", other.op()))),
         }
     }
@@ -207,7 +211,7 @@ fn shelved(cx: &mut gpui_kit::TestAppContext, studies: Vec<Study>) -> (Board, Sh
         ..Library::default()
     };
     let board = open_board(cx, library, move |script| {
-        script.on::<calls::StudyCommand>(move |call| core.answer(call.command));
+        script.on::<calls::StudyCommand>(move |call| core.answer(call.command.into_inner()));
     });
     (board, shelf)
 }

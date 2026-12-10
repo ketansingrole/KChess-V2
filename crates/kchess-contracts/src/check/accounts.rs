@@ -9,8 +9,8 @@ use kchess_domain::variant::VARIANTS;
 use super::*;
 use crate::types::{
     APPEARANCES, CLOSE_ACTIONS, COORDINATE_MODES, CoreSettings, ENGINE_LEVELS, FrontendPreferences,
-    GamePageQuery, InsightsFilters, InsightsQuery, PIECE_ANIMATIONS, PROMOTION_MODES, REVIEW_AUTO,
-    SPEEDS, Settings,
+    GamePageQuery, GamePageQueryFields, InsightsFilters, InsightsFiltersFields, InsightsQuery,
+    PIECE_ANIMATIONS, PROMOTION_MODES, REVIEW_AUTO, SPEEDS, Settings,
 };
 
 /* ── Names and ids ── */
@@ -487,17 +487,13 @@ impl TryFrom<Value> for GamePageQuery {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let mut query = decode_by(
-            value,
-            |keys| match keys {
-                ["account"] => Some(USERNAME),
-                ["offset"] => Some("Invalid game offset."),
-                ["limit"] => Some("Invalid game page size."),
-                ["search"] => Some(GAME_SEARCH),
-                _ => None,
-            },
-            GamePageQuery::deserialize,
-        )?;
+        let mut query: GamePageQueryFields = decode(value, |keys| match keys {
+            ["account"] => Some(USERNAME),
+            ["offset"] => Some("Invalid game offset."),
+            ["limit"] => Some("Invalid game page size."),
+            ["search"] => Some(GAME_SEARCH),
+            _ => None,
+        })?;
         if let Some(account) = &query.account {
             query.account = Some(game_account(account, "account")?);
         }
@@ -510,7 +506,7 @@ impl TryFrom<Value> for GamePageQuery {
         }
         within(query.offset, 0, MAX_SAFE, Some("Invalid game offset."), "")?;
         within(query.limit, 1, 100, Some("Invalid game page size."), "")?;
-        Ok(query)
+        Ok(GamePageQuery(query))
     }
 }
 
@@ -536,7 +532,8 @@ impl TryFrom<Value> for InsightsQuery {
             _ => None,
         })?;
         let account = game_account(&sent.account, "account")?;
-        Ok(insights_filters(sent.speed, sent.rated, sent.days, sent.variant)?.of(&account))
+        let filters = insights_filters(sent.speed, sent.rated, sent.days, sent.variant)?;
+        Ok(InsightsQuery(filters.of(&account)))
     }
 }
 
@@ -559,7 +556,7 @@ impl TryFrom<Value> for InsightsFilters {
             ["days"] => Some("Invalid period."),
             _ => None,
         })?;
-        insights_filters(sent.speed, sent.rated, sent.days, sent.variant)
+        insights_filters(sent.speed, sent.rated, sent.days, sent.variant).map(InsightsFilters)
     }
 }
 
@@ -570,7 +567,7 @@ fn insights_filters(
     rated: Option<bool>,
     days: Option<u64>,
     variant: Option<String>,
-) -> Result<InsightsFilters, Refusal> {
+) -> Result<InsightsFiltersFields, Refusal> {
     let speed = match speed {
         Some(speed) => {
             one_of(&speed, SPEEDS, None, "speed")?;
@@ -588,7 +585,7 @@ fn insights_filters(
         }
         None => None,
     };
-    Ok(InsightsFilters {
+    Ok(InsightsFiltersFields {
         speed,
         rated,
         days,
@@ -608,10 +605,9 @@ parsed!(
     SettingsFilePath,
     Settings,
     InsightsQuery,
-    InsightsFilters
+    InsightsFilters,
+    GamePageQuery
 );
-
-shaped!(GamePageQuery);
 
 text!(
     GameAccount,
@@ -625,3 +621,9 @@ text!(
 list!(FriendList);
 
 number!(FideId: u64);
+
+value!(
+    GamePageQuery: GamePageQueryFields,
+    InsightsQuery: crate::types::InsightsQueryFields,
+    InsightsFilters: InsightsFiltersFields
+);

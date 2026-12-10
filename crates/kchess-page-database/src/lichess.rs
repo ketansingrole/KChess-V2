@@ -9,7 +9,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::LichessMonth;
-use kchess_contracts::types::{LichessArchive, LichessGames};
+use kchess_contracts::types::{LichessArchive, LichessGames, LichessGamesFields};
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui_app::log::ResultExt as _;
@@ -210,11 +210,11 @@ impl LichessDialog {
     /// Starts the download, once the request is one the core takes, and closes the dialog: its
     /// progress shows on the page.
     fn download(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let request = LichessGames {
+        let request = LichessGames::new(LichessGamesFields {
             month: self.month.clone(),
             min_rating: self.rating,
-        };
-        let request = match kchess_contracts::check::lichess_games(&request) {
+        });
+        let request = match request.map_err(|refusal| refusal.message) {
             Ok(request) => request,
             Err(refusal) => {
                 self.error = Some(refusal.into());

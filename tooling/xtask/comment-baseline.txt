@@ -99,7 +99,7 @@ crates/kchess-contracts/src/check/ai.rs 3
 crates/kchess-contracts/src/check/broadcasts.rs 9
 crates/kchess-contracts/src/check/decoder.rs 31
 crates/kchess-contracts/src/check/engine.rs 15
-crates/kchess-contracts/src/check/gamedb.rs 33
+crates/kchess-contracts/src/check/gamedb.rs 30
 crates/kchess-contracts/src/check/library.rs 33
 crates/kchess-contracts/src/check/lookups.rs 6
 crates/kchess-contracts/src/check/notifications.rs 4

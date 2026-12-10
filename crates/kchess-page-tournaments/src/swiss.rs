@@ -7,10 +7,11 @@ use gpui_kit::component::select::Select;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_contracts::CoreError;
 use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{SWISS_CLOCK_SECONDS, TeamId, TournamentId, Username};
-use kchess_contracts::types::{NewSwiss, TournamentDetail, TournamentTeam};
+use kchess_contracts::types::{NewSwiss, NewSwissFields, TournamentDetail, TournamentTeam};
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 
@@ -232,10 +233,10 @@ impl SwissForm {
             .then_some(SharedString::new_static("Pick a start time in the future"))
     }
 
-    fn swiss(&self, cx: &App) -> NewSwiss {
+    fn swiss(&self, cx: &App) -> Result<NewSwiss, CoreError> {
         let filled = form::filled;
         let wait: i64 = Self::number(&self.wait, cx);
-        NewSwiss {
+        NewSwiss::new(NewSwissFields {
             name: filled(self.name.read(cx).value().trim().to_string()),
             clock_limit: Self::number(&self.clock, cx),
             clock_increment: Self::number(&self.increment, cx),
@@ -247,7 +248,7 @@ impl SwissForm {
             rated: self.rated,
             password: filled(self.password.read(cx).value().to_string()),
             description: filled(self.description.read(cx).value().trim().to_string()),
-        }
+        })
     }
 
     fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -265,7 +266,7 @@ impl SwissForm {
                     Ok(calls::UpdateSwiss {
                         account: account?,
                         id: TournamentId::new(id.clone())?,
-                        swiss,
+                        swiss: swiss?,
                     })
                 }))
                 .boxed_local(),
@@ -275,7 +276,7 @@ impl SwissForm {
                     Ok(calls::CreateSwiss {
                         account: account?,
                         team: TeamId::new(Self::chosen(&self.team, cx))?,
-                        swiss,
+                        swiss: swiss?,
                     })
                 }))
                 .boxed_local(),

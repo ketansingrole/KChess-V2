@@ -16,7 +16,8 @@ use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::check::LibraryId;
 use kchess_contracts::types::{
-    Drill, InsightsQuery, Judgment, MissedTactic, MistakeGame, ProfileArea, Puzzle, ReviewSide,
+    Drill, InsightsQuery, InsightsQueryFields, Judgment, MissedTactic, MistakeGame, ProfileArea,
+    Puzzle, ReviewSide,
 };
 
 use crate::core::AppCore;
@@ -247,7 +248,7 @@ impl Mistakes {
     /// then the first goes on the board.
     pub(crate) fn practise_tactic(
         &mut self,
-        query: InsightsQuery,
+        query: InsightsQueryFields,
         tactic: MissedTactic,
         cx: &mut Context<Self>,
     ) {
@@ -258,9 +259,12 @@ impl Mistakes {
         self.done = false;
         let turn = self.loading.start();
         let read = self.items_reads.start();
-        let added = cx
-            .global::<AppCore>()
-            .request(calls::PractiseTactic { query, tactic });
+        let added = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::PractiseTactic {
+                query: InsightsQuery::new(query)?,
+                tactic,
+            })
+        }));
         cx.spawn(async move |this, cx| {
             let added = added.await;
             this.update(cx, |this, cx| {

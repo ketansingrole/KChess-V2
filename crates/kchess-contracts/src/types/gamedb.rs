@@ -21,7 +21,8 @@ union!(#[doc = "Where a player's games are downloaded from."] GameSite {
 /// database keeps it, so an update brings the same games again.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct PlayerGames {
+#[schemars(rename = "PlayerGames")]
+pub struct PlayerGamesFields {
     pub site: GameSite,
     pub username: String,
     /// Only the games of the newest this many months, the current month among them; every
@@ -36,17 +37,26 @@ pub struct PlayerGames {
     pub rated: bool,
 }
 
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct PlayerGames(pub(crate) PlayerGamesFields);
+
 /// A month of Lichess's rated games to keep the strong games of (`gameDbLichessInstall`): those
 /// whose players were both rated at least `min_rating`, bullet and bots' games left out. Each
 /// floor has a database of its own, which gathers months.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct LichessGames {
+#[schemars(rename = "LichessGames")]
+pub struct LichessGamesFields {
     /// `YYYY-MM`; the newest month the database lacks when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub month: Option<String>,
     pub min_rating: u32,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct LichessGames(pub(crate) LichessGamesFields);
 
 /// Lichess's months of rated games (`gameDbLichessMonths`), and which of them each database of
 /// strong Lichess games holds.
@@ -520,7 +530,8 @@ impl From<kchess_domain::gamedb::patterns::Structure> for GameDbStructure {
 /// A search of one database: every filter given must match.
 #[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct GameDbQuery {
+#[schemars(rename = "GameDbQuery")]
+pub struct GameDbQueryFields {
     pub database: String,
     /// A player's name, or the start of one of its words ("carlsen", "magnus c").
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -574,6 +585,10 @@ pub struct GameDbQuery {
     pub offset: u32,
     pub limit: u32,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct GameDbQuery(pub(crate) GameDbQueryFields);
 
 /// A game as a search lists it.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]

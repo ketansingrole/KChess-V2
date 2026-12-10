@@ -5,7 +5,8 @@ use serde::Serialize;
 
 use super::*;
 use crate::types::{
-    BroadcastForm, BroadcastInfo, BroadcastRoundForm, BroadcastSource, BroadcastSourceKind,
+    BroadcastForm, BroadcastFormFields, BroadcastInfo, BroadcastRoundForm,
+    BroadcastRoundFormFields, BroadcastSource, BroadcastSourceKind,
 };
 
 /// A page of a creator's broadcasts.
@@ -53,14 +54,10 @@ impl TryFrom<Value> for BroadcastForm {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let sent = decode_by(
-            value,
-            |keys| match keys {
-                ["visibility"] => Some("Invalid visibility."),
-                _ => None,
-            },
-            BroadcastForm::deserialize,
-        )?;
+        let sent: BroadcastFormFields = decode(value, |keys| match keys {
+            ["visibility"] => Some("Invalid visibility."),
+            _ => None,
+        })?;
         let name = js::trim(&sent.name);
         let length = Some("Broadcast names are 3 to 80 characters.");
         min_chars(name, 3, length, "name")?;
@@ -96,7 +93,7 @@ impl TryFrom<Value> for BroadcastForm {
             }
             None => None,
         };
-        Ok(BroadcastForm {
+        Ok(BroadcastForm(BroadcastFormFields {
             name: name.to_owned(),
             info,
             description,
@@ -104,7 +101,7 @@ impl TryFrom<Value> for BroadcastForm {
             show_rating_diffs: sent.show_rating_diffs,
             team_table: sent.team_table,
             visibility: sent.visibility,
-        })
+        }))
     }
 }
 
@@ -173,16 +170,12 @@ impl TryFrom<Value> for BroadcastRoundForm {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let sent = decode_by(
-            value,
-            |keys| match keys {
-                ["source", "kind"] => Some("Invalid source."),
-                ["startsAt"] => Some("Invalid start."),
-                ["delay"] => Some("Invalid delay."),
-                _ => None,
-            },
-            BroadcastRoundForm::deserialize,
-        )?;
+        let sent: BroadcastRoundFormFields = decode(value, |keys| match keys {
+            ["source", "kind"] => Some("Invalid source."),
+            ["startsAt"] => Some("Invalid start."),
+            ["delay"] => Some("Invalid delay."),
+            _ => None,
+        })?;
         let name = js::trim(&sent.name);
         let length = Some("Round names are 3 to 80 characters.");
         min_chars(name, 3, length, "name")?;
@@ -200,17 +193,20 @@ impl TryFrom<Value> for BroadcastRoundForm {
         if let Some(delay) = sent.delay {
             within(delay, 0, 3600, Some("Invalid delay."), "delay")?;
         }
-        Ok(BroadcastRoundForm {
+        Ok(BroadcastRoundForm(BroadcastRoundFormFields {
             name: name.to_owned(),
             source: sent.source.map(source).transpose()?,
             starts_at: sent.starts_at,
             delay: sent.delay,
-        })
+        }))
     }
 }
 
-parsed!(BroadcastPlayerId);
-
-shaped!(BroadcastForm, BroadcastRoundForm);
+parsed!(BroadcastPlayerId, BroadcastForm, BroadcastRoundForm);
 
 text!(BroadcastPlayerId);
+
+value!(
+    BroadcastForm: BroadcastFormFields,
+    BroadcastRoundForm: BroadcastRoundFormFields
+);
