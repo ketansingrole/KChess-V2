@@ -17,6 +17,16 @@ updates:
     ignore:
       - dependency-name: gpui-pre*
       - dependency-name: gpui-fast*
+      # KChess's windows-rs crates are the versions GPUI and the crates under it (tokio, accesskit,
+      # cpal) resolve, so the workspace builds one of each (`hack::one_feature_set_for_the_app_and_the_rest`);
+      # a release they have not moved to adds a second copy and fails `cargo xtask hack` (#979).
+      # They move with gpui-kit; patch and security updates still come.
+      - dependency-name: windows
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: windows-sys
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: windows-registry
+        update-types: [version-update:semver-major, version-update:semver-minor]
       # The packages only the workspace hack names: `cargo hakari generate` writes their
       # requirements from what the real crates resolve, so Dependabot brings only their patches.
       # `cargo xtask hack` writes this list and `cargo xtask check` keeps it (tooling/xtask/src/hack.rs);
