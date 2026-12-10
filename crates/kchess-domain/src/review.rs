@@ -317,7 +317,7 @@ impl<'a> Review<'a> {
     }
 
     fn scores_every_position(&self) -> bool {
-        self.evals.len() >= self.moves.len() + 1 && self.evals.iter().all(Option::is_some)
+        self.evals.len() > self.moves.len() && self.evals.iter().all(Option::is_some)
     }
 }
 
@@ -611,15 +611,14 @@ pub fn phases(review: &StoredReview) -> Option<ReviewPhases> {
     })?;
     let mut phases = ReviewPhases::default();
     if let Some(weights) = analysis.weights.as_deref() {
-        let [opening, middlegame, endgame] = [0..middle, middle..end, end..count]
-            .map(|range| {
-                weighted_accuracy(
-                    &analysis.played_by_white,
-                    &analysis.accuracies,
-                    weights,
-                    range,
-                )
-            });
+        let [opening, middlegame, endgame] = [0..middle, middle..end, end..count].map(|range| {
+            weighted_accuracy(
+                &analysis.played_by_white,
+                &analysis.accuracies,
+                weights,
+                range,
+            )
+        });
         for (index, side) in [&mut phases.white, &mut phases.black]
             .into_iter()
             .enumerate()

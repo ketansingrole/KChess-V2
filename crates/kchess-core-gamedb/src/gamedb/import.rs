@@ -30,8 +30,12 @@ pub(crate) enum Target {
         source: DatabaseSource,
         attribution: Option<String>,
     },
-    Existing { file: PathBuf },
-    Replace { file: PathBuf },
+    Existing {
+        file: PathBuf,
+    },
+    Replace {
+        file: PathBuf,
+    },
 }
 
 pub(crate) struct Input<R> {

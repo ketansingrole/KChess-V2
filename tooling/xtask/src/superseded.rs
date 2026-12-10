@@ -380,7 +380,11 @@ pub fn plan(profile: &Path, targets: Option<&Targets>) -> Plan {
     });
     let stale: Vec<usize> = (0..found.len())
         .filter(|index| !unreadable.contains(index) && !units_by_place[*index].is_empty())
-        .filter(|index| units_by_place[*index].iter().all(|unit| !live.contains(unit)))
+        .filter(|index| {
+            units_by_place[*index]
+                .iter()
+                .all(|unit| !live.contains(unit))
+        })
         .collect();
     let mut plan = Plan {
         units: stale.len(),
