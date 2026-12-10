@@ -2985,6 +2985,13 @@
     ]
   },
   {
+    "method": "network",
+    "args": [],
+    "answer": {
+      "online": true
+    }
+  },
+  {
     "method": "notifications",
     "args": [],
     "answer": []

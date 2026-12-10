@@ -149,7 +149,7 @@ impl Chesscom {
                 .connect_timeout(Duration::from_secs(15)),
             Some(REQUEST_TIMEOUT),
             None,
-            host.transport(),
+            host.as_ref(),
         )
         .map_err(|cause| CoreError::caused_by("Could not start a connection.", cause))?;
         Ok(Chesscom {

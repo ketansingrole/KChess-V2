@@ -32,7 +32,7 @@ apps/gpui/src/e2e/lichess_play.rs 3
 apps/gpui/src/e2e/live_game.rs 8
 apps/gpui/src/e2e/local.rs 9
 apps/gpui/src/e2e/memory.rs 10
-apps/gpui/src/e2e/mod.rs 143
+apps/gpui/src/e2e/mod.rs 137
 apps/gpui/src/e2e/notification_centre.rs 3
 apps/gpui/src/e2e/online.rs 2
 apps/gpui/src/e2e/openings.rs 5
@@ -816,7 +816,6 @@ crates/kchess-ui-app/src/lichess_engines.rs 15
 crates/kchess-ui-app/src/live.rs 40
 crates/kchess-ui-app/src/loading.rs 59
 crates/kchess-ui-app/src/log.rs 19
-crates/kchess-ui-app/src/network.rs 8
 crates/kchess-ui-app/src/notifications.rs 27
 crates/kchess-ui-app/src/played.rs 37
 crates/kchess-ui-app/src/prefs.rs 52

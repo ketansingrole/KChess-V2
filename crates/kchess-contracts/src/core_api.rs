@@ -1381,5 +1381,6 @@ core_api! {
         /// The user's own app themes from the profile's themes folder, with a line per file that
         /// could not be used.
         CustomThemes = "customThemes" fn custom_themes() -> CustomThemeReport;
+        Network = "network" fn network() -> crate::types::NetworkState;
     }
 }

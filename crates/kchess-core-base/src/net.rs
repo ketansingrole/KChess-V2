@@ -97,10 +97,35 @@ impl From<reqwest::Error> for NetError {
 }
 
 /// A client of the core's: reqwest's, sending through the host's transport when it has one.
+#[derive(Clone, Default)]
+pub struct Route {
+    pub transport: Option<Arc<dyn Transport>>,
+    pub connectivity: Option<Arc<crate::connectivity::Connectivity>>,
+}
+
+impl From<&dyn crate::host::Host> for Route {
+    fn from(host: &dyn crate::host::Host) -> Route {
+        Route {
+            transport: host.transport(),
+            connectivity: host.connectivity(),
+        }
+    }
+}
+
+impl From<Option<Arc<dyn Transport>>> for Route {
+    fn from(transport: Option<Arc<dyn Transport>>) -> Route {
+        Route {
+            transport,
+            connectivity: None,
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Http {
     client: reqwest::Client,
     transport: Option<Arc<dyn Transport>>,
+    connectivity: Option<Arc<crate::connectivity::Connectivity>>,
     /// The deadline the client was built with, which a transport's answer is held to too.
     timeout: Option<Duration>,
     /// How long a body may go without a chunk (reqwest's `read_timeout`), held to a
@@ -133,8 +158,12 @@ impl Http {
         mut builder: reqwest::ClientBuilder,
         timeout: Option<Duration>,
         silence: Option<Duration>,
-        transport: Option<Arc<dyn Transport>>,
+        route: impl Into<Route>,
     ) -> reqwest::Result<Http> {
+        let Route {
+            transport,
+            connectivity,
+        } = route.into();
         if let Some(timeout) = timeout {
             builder = builder.timeout(timeout);
         }
@@ -144,6 +173,7 @@ impl Http {
         Ok(Http {
             client: builder.build()?,
             transport,
+            connectivity,
             timeout,
             silence,
         })
@@ -154,6 +184,7 @@ impl Http {
         Http {
             client,
             transport: None,
+            connectivity: None,
             timeout: None,
             silence: None,
         }
@@ -180,6 +211,24 @@ impl Http {
 
     /// Send `request`, with the client's deadline, or the request's own.
     pub fn execute(&self, request: reqwest::Request) -> Answer {
+        let answer = self.sent(request);
+        let Some(connectivity) = self.connectivity.clone() else {
+            return answer;
+        };
+        Box::pin(async move {
+            let answer = answer.await;
+            match &answer {
+                Ok(_) => connectivity.answered(),
+                Err(cause) if cause.is_request() && !cause.is_timeout() => {
+                    connectivity.unreached();
+                }
+                Err(_) => {}
+            }
+            answer
+        })
+    }
+
+    fn sent(&self, request: reqwest::Request) -> Answer {
         match &self.transport {
             None => {
                 let sent = self.client.execute(request);

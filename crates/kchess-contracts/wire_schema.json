@@ -3142,6 +3142,12 @@
         ]
       }
     },
+    "network": {
+      "params": [],
+      "answer": {
+        "$ref": "#/$defs/NetworkState"
+      }
+    },
     "notifications": {
       "params": [],
       "answer": {
@@ -5992,6 +5998,9 @@
     },
     "host:request": {
       "$ref": "#/$defs/HostAsk"
+    },
+    "network:changed": {
+      "$ref": "#/$defs/NetworkState"
     },
     "online:assistance": {
       "$ref": "#/$defs/Assistance"
@@ -12565,6 +12574,17 @@
       },
       "required": [
         "needsReconnect"
+      ]
+    },
+    "NetworkState": {
+      "type": "object",
+      "properties": {
+        "online": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "online"
       ]
     },
     "NewArena": {

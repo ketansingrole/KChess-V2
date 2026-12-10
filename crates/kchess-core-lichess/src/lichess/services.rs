@@ -59,7 +59,7 @@ impl Services {
         // A client that cannot start leaves the core unopened: one built without the host's
         // builder lacks its TLS provider, and one without the host's transport sends a
         // simulation's requests to the network.
-        let http = crate::net::Http::build(http_client_builder(), None, None, host.transport())
+        let http = crate::net::Http::build(http_client_builder(), None, None, host.as_ref())
             .map_err(|cause| {
                 kchess_contracts::error::CoreError::caused_by(
                     "Could not start a connection.",
@@ -67,15 +67,14 @@ impl Services {
                 )
             })?;
         let meter: Arc<dyn crate::usage::Meter> = usage.clone();
-        let pictures_http = crate::net::Http::build(
-            super::pictures::client_builder(),
-            None,
-            None,
-            host.transport(),
-        )
-        .map_err(|cause| {
-            kchess_contracts::error::CoreError::caused_by("Could not start a connection.", cause)
-        })?;
+        let pictures_http =
+            crate::net::Http::build(super::pictures::client_builder(), None, None, host.as_ref())
+                .map_err(|cause| {
+                kchess_contracts::error::CoreError::caused_by(
+                    "Could not start a connection.",
+                    cause,
+                )
+            })?;
         let pictures = Pictures::new(
             Arc::clone(&host),
             meter.clone(),

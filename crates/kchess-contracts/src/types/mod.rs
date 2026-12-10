@@ -248,6 +248,12 @@ pub struct AlertOwner {
     pub connection: Option<u64>,
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct NetworkState {
+    pub online: bool,
+}
+
 /// `profile:changed`: a write to the profile, from connection `origin` (`docs/shared-core.md`).
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
