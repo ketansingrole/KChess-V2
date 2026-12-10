@@ -30,7 +30,6 @@ use crate::pages::settings::SectionExt as _;
 fn every_page_at_every_size() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
-    super::environment();
     let mut differ = Vec::new();
     for (width, height) in SIZES {
         capture(
@@ -52,7 +51,6 @@ fn every_page_at_every_size() {
 fn every_tab_in_every_appearance() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
-    super::environment();
     for (folder, appearance, theme) in [
         ("tabs-light", Appearance::Light, None),
         ("tabs-dark", Appearance::Dark, None),
@@ -71,7 +69,6 @@ fn every_tab_in_every_appearance() {
 fn every_screen_with_content() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
-    super::environment();
     for (folder, appearance) in [
         ("content-light", Appearance::Light),
         ("content-dark", Appearance::Dark),
@@ -90,7 +87,6 @@ fn the_timeline() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("timeline");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (name, appearance) in [("dark", Appearance::Dark), ("light", Appearance::Light)] {
         for (width, height) in [(1320., 1500.), (760., 1500.)] {
             let profile = tempfile::tempdir().expect("a temporary profile");
@@ -150,7 +146,6 @@ fn settings_sidebar() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("settings-sidebar");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (name, appearance) in [("dark", Appearance::Dark), ("light", Appearance::Light)] {
         for height in [880., 560.] {
             let profile = tempfile::tempdir().expect("a temporary profile");
@@ -197,7 +192,6 @@ fn settings_reveal() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("settings-reveal");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (name, appearance) in [("dark", Appearance::Dark), ("light", Appearance::Light)] {
         let profile = tempfile::tempdir().expect("a temporary profile");
         let (mut cx, window) = start(profile.path(), 1320., 880.);
@@ -229,7 +223,6 @@ fn settings_undo() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("settings-undo");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (name, appearance) in [("dark", Appearance::Dark), ("light", Appearance::Light)] {
         for width in [1320., 640.] {
             let profile = tempfile::tempdir().expect("a temporary profile");
@@ -276,7 +269,6 @@ fn settings_sections() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("settings");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for width in [1320., 900.] {
         let profile = tempfile::tempdir().expect("a temporary profile");
         let (mut cx, window) = start(profile.path(), width, 880.);
@@ -311,7 +303,6 @@ fn crazyhouse() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("crazyhouse");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (name, appearance) in [("dark", Appearance::Dark), ("light", Appearance::Light)] {
         let profile = tempfile::tempdir().expect("a temporary profile");
         let (mut cx, window) = start(profile.path(), 1320., 880.);
@@ -367,7 +358,6 @@ fn figurines() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("figurines");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (name, appearance) in [("dark", Appearance::Dark), ("light", Appearance::Light)] {
         let profile = tempfile::tempdir().expect("a temporary profile");
         let (mut cx, window) = start(profile.path(), 1320., 880.);
@@ -424,7 +414,6 @@ fn computer_variant() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("computer-variant");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (width, height) in [(1320., 880.), SIZES[0]] {
         let profile = tempfile::tempdir().expect("a temporary profile");
         let (mut cx, window) = start(profile.path(), width, height);
@@ -480,7 +469,6 @@ fn home() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("home");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     let only = kchess_host::env::var("KCHESS_HOME_STATES").unwrap_or_default();
     let rail = kchess_host::env::var_os("KCHESS_HOME_RAIL").is_some();
     let turn = kchess_host::env::var_os("KCHESS_HOME_TURN").is_some();
@@ -558,7 +546,6 @@ fn players_search() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("players-search");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for state in ["first", "recent", "typing", "invalid", "player"] {
         for (appearance, name) in [(Appearance::Dark, "dark"), (Appearance::Light, "light")] {
             for (width, height) in [(1320., 900.), (760., 900.)] {
@@ -655,7 +642,6 @@ fn lichess_history_search() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("lichess-history");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (state, search) in [("all", ""), ("searched", "najdorf"), ("none", "nobody")] {
         for (appearance, name) in [(Appearance::Dark, "dark"), (Appearance::Light, "light")] {
             for (width, height) in [(1320., 900.), (760., 900.)] {
@@ -843,7 +829,6 @@ fn account_menu() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("account-menu");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (name, appearance) in [("dark", Appearance::Dark), ("light", Appearance::Light)] {
         for accounts in [1, 2] {
             let profile = tempfile::tempdir().expect("a temporary profile");
@@ -890,7 +875,6 @@ fn shortcuts() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("shortcuts");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (name, appearance) in [("dark", Appearance::Dark), ("light", Appearance::Light)] {
         for (width, height) in [SIZES[2], SIZES[0]] {
             let profile = tempfile::tempdir().expect("a temporary profile");
@@ -923,7 +907,6 @@ fn low_clock() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("low-clock");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (name, appearance) in [("dark", Appearance::Dark), ("light", Appearance::Light)] {
         let profile = tempfile::tempdir().expect("a temporary profile");
         let (mut cx, window) = start(profile.path(), 1320., 880.);
@@ -981,7 +964,6 @@ fn over_the_board() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("over-the-board");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (width, height) in SIZES {
         let profile = tempfile::tempdir().expect("a temporary profile");
         let (mut cx, window) = start(profile.path(), width, height);
@@ -1054,7 +1036,6 @@ fn import_dialog() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("import");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (width, height) in [SIZES[2], SIZES[0]] {
         let profile = tempfile::tempdir().expect("a temporary profile");
         let (mut cx, window) = start(profile.path(), width, height);
@@ -1092,7 +1073,6 @@ fn drop_zone() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("drop");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (appearance, name) in [(Appearance::Dark, "dark"), (Appearance::Light, "light")] {
         let profile = tempfile::tempdir().expect("a temporary profile");
         let (width, height) = SIZES[0];
@@ -1327,6 +1307,7 @@ fn start(profile: &Path, width: f32, height: f32) -> (HeadlessAppContext, AnyWin
     let mut cx =
         HeadlessAppContext::with_platform(text_system(), Arc::new(crate::assets::Assets), renderer);
     cx.allow_parking();
+    cx.update(super::use_layout);
     cx.update(crate::startup::init);
     cx.update(|cx| crate::core::start(profile.to_path_buf(), cx))
         .expect("the core opens the profile");
@@ -1456,7 +1437,6 @@ fn board_coordinates() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("coordinates");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (width, height) in [SIZES[0], SIZES[2]] {
         let profile = tempfile::tempdir().expect("a temporary profile");
         let (mut cx, window) = start(profile.path(), width, height);
@@ -1503,7 +1483,6 @@ fn move_box() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("move-box");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (width, height) in [(1320., 880.), SIZES[0]] {
         let profile = tempfile::tempdir().expect("a temporary profile");
         let (mut cx, window) = start(profile.path(), width, height);
@@ -1572,7 +1551,6 @@ fn voice_on() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("voice");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     for (width, height) in &SIZES[1..] {
         let profile = tempfile::tempdir().expect("a temporary profile");
         let (mut cx, window) = start(profile.path(), *width, *height);
@@ -1611,7 +1589,6 @@ fn whats_new() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).join("whats-new");
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     type Open = fn(&mut gpui_kit::Window, &mut gpui_kit::App);
     let states: [(&str, Open); 6] = [
         ("after-update", |window, cx| {
@@ -1698,7 +1675,6 @@ fn repertoire_check() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).to_path_buf();
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     // Each line with its games' results, White's wins, draws and Black's wins.
     let lines: [(&str, [usize; 3]); 8] = [
         (
@@ -1806,7 +1782,6 @@ fn repertoire_your_games() {
         .expect("KCHESS_SCREENSHOTS names the output folder");
     let out = Path::new(&out).to_path_buf();
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     let initial = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     // Your games with White: each line, its results and the day it was last played.
     let lines: [(&[&str], &[&str]); 6] = [
@@ -1928,7 +1903,6 @@ fn repertoire_from_games() {
         .expect("KCHESS_SCREENSHOTS names the output folder");
     let out = Path::new(&out).to_path_buf();
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     let initial = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     // Your games with White: each line and how many times it was played.
     let lines: [(&[&str], usize); 7] = [
@@ -2039,7 +2013,6 @@ fn repertoire_opponent() {
         .expect("KCHESS_SCREENSHOTS names the output folder");
     let out = Path::new(&out).to_path_buf();
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     let repertoire = "1. e4 (1. d4 Nf6 2. c4 e6) c5 2. Nc3 (2. c3 Nf6) d6 *";
     for (name, appearance) in [("dark", Appearance::Dark), ("light", Appearance::Light)] {
         let profile = tempfile::tempdir().expect("a temporary profile");
@@ -2125,7 +2098,6 @@ fn insights_endgames() {
         .expect("KCHESS_SCREENSHOTS names the output folder");
     let out = Path::new(&out).to_path_buf();
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     const ROOK: &str = "8/8/8/8/8/8/1k6/R3K3 w - - 0 1";
     const QUEEN: &str = "8/8/8/8/8/2k5/8/1Q2K3 w - - 0 1";
     const HELD: &str = "8/8/8/8/8/8/kR6/4K3 b - - 0 1";
@@ -2207,7 +2179,6 @@ fn your_endgames() {
         .expect("KCHESS_SCREENSHOTS names the output folder");
     let out = Path::new(&out).to_path_buf();
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../crates/kchess-core-store/src/tablebase/fixtures");
     // Your games: each its start, its moves and with which side you played it.
@@ -2320,7 +2291,6 @@ fn event_table() {
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     let out = Path::new(&out).to_path_buf();
     std::fs::create_dir_all(&out).expect("the screenshot folder");
-    super::environment();
     const PLAYERS: [(&str, u32); 10] = [
         ("Gukesh D", 2794),
         ("Praggnanandhaa R", 2741),
@@ -2421,7 +2391,6 @@ fn event_table() {
 fn lessons() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
-    super::environment();
     for (folder, appearance) in [
         ("lessons-light", Appearance::Light),
         ("lessons-dark", Appearance::Dark),

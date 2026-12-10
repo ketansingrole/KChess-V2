@@ -7,7 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-# `SEED` and `ITERATIONS` as a test sets them in memory too (`random.rs`).
+# `SEED` and `ITERATIONS` (`random.rs`), read as every switch is.
 kchess-host.workspace = true
 serde_json.workspace = true
 # Reads and rewrites the rules corpus (`rules_corpus.rs`).

@@ -97,6 +97,7 @@ fn timed_start(cx: TestAppContext, profile: tempfile::TempDir) -> (Harness, [f64
     cx.executor().allow_parking();
     let dir = profile.path().to_path_buf();
     cx.update(|cx| {
+        super::use_layout(cx);
         crate::startup::init(cx);
         cx.set_reduce_motion(true);
     });
@@ -402,14 +403,19 @@ fn launched_ready_ms(cx: &mut TestAppContext) -> (Harness, f64) {
     crate::profile::TEST_DATA_DIR.set(Some(profile.path().to_path_buf()));
     cx.executor().allow_parking();
     cx.update(|cx| {
+        super::use_layout(cx);
         crate::startup::init(cx);
         cx.set_reduce_motion(true);
         cx.set_global(kchess_ui_data::room::PinnedFreeSpace(super::ROOMY));
     });
     let began = Instant::now();
-    let dir = profile.path().to_path_buf();
-    let opening =
-        cx.update(|cx| cx.background_spawn(async move { crate::core::open_profile(dir) }));
+    let (layout, dir) = (
+        cx.update(|cx| crate::core::layout(cx)),
+        profile.path().to_path_buf(),
+    );
+    let opening = cx.update(|cx| {
+        cx.background_spawn(async move { crate::core::open_profile(&layout, dir) })
+    });
     cx.update(|cx| {
         crate::launch::begin_with(
             crate::launch::Look::default(),
@@ -454,7 +460,6 @@ fn moving(app: &mut Harness, uci: &str) -> f64 {
 #[gpui_kit::test]
 #[ignore = "a benchmark: run with --ignored --nocapture"]
 fn launch_and_a_move_on_this_platform(cx: &mut TestAppContext) {
-    super::environment();
     let window = launched_window_ms(cx.new_app());
     let (mut app, ready) = launched_ready_ms(cx);
     app.cx

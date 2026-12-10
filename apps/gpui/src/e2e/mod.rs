@@ -128,7 +128,6 @@ impl Harness {
 
     /// Start the app after `prepare` has written to the fresh profile (settings, games).
     pub(crate) fn start_with(cx: &mut TestAppContext, prepare: impl FnOnce(&Path)) -> Harness {
-        environment();
         let profile = tempfile::tempdir().expect("a temporary profile");
         prepare(profile.path());
         Self::boot(cx.clone(), profile, false)
@@ -240,6 +239,7 @@ impl Harness {
         cx.executor().allow_parking();
         let dir = profile.path().to_path_buf();
         cx.update(|cx| {
+            use_layout(cx);
             crate::startup::init(cx);
             // Dialogs and popovers appear at rest: their entrance runs on the real clock, so a
             // click could otherwise land on a dialog still sliding in and be lost (seen once
@@ -803,41 +803,35 @@ impl Drop for Harness {
     }
 }
 
-/// The process-wide switches every test shares: the same values for all, set once
-/// (`kchess_host::env`, which the app and its embedded core read in place of the environment).
-fn environment() {
-    use kchess_host::env::set;
-    static SET: OnceLock<()> = OnceLock::new();
-    SET.get_or_init(|| {
-        let engine = engine();
-        fake_lichess::grant_every_scope(&kchess_core_lichess::lichess::oauth::every_scope());
-        let lichess =
-            kchess_host::env::var("KCHESS_E2E_LICHESS").unwrap_or_else(fake_lichess::base);
-        set("KCHESS_CORE_MODE", "embedded");
-        // The scripted engine in its `search` mode, which a copy's name chooses.
-        set("KCHESS_ENGINE_PATH", &engine);
-        // Never a Fairy-Stockfish this checkout built: the scripted engine stands in for it.
-        set("KCHESS_VARIANT_ENGINE_PATH", &engine);
-        // The core's test switch: credentials in a key file in the profile, never the OS
-        // credential store, and the test Lichess origin below honoured.
-        set("KCHESS_STORE_DEBUG", "1");
-        // Online features fail fast and offline, unless the test signed in.
-        set("KCHESS_TEST_LICHESS_BASE", lichess);
-        // Chess.com is a stand-in too: `e2e…` players exist, nobody else does.
-        set("KCHESS_TEST_CHESSCOM_BASE", fake_chesscom::base());
-        // A voice model that cannot be had: never the real download, and voice fails at once.
-        set("KCHESS_TEST_VOICE_ARCHIVE", "/nonexistent/voice-model.zip");
-        set("KCHESS_TEST_VOICE_NAME", "no-model");
-        set("KCHESS_TEST_VOICE_SHA256", "0");
-        // No update feed from the shell the tests run in: Settings → Updates shows one state
-        // everywhere.
-        kchess_host::env::unset("KCHESS_UPDATE_FEED");
-    });
+pub(crate) fn use_layout(cx: &mut App) {
+    cx.set_global(crate::core::AppLayout(std::sync::Arc::new(layout())));
+}
+
+fn layout() -> kchess_client::Layout {
+    fake_lichess::grant_every_scope(&kchess_core_lichess::lichess::oauth::every_scope());
+    let engine = engine();
+    let lichess = kchess_host::env::var("KCHESS_E2E_LICHESS").unwrap_or_else(fake_lichess::base);
+    kchess_client::Layout::current()
+        .with("KCHESS_CORE_MODE", "embedded")
+        .with("KCHESS_ENGINE_PATH", engine)
+        .with("KCHESS_VARIANT_ENGINE_PATH", engine)
+        .with("KCHESS_STORE_DEBUG", "1")
+        .with("KCHESS_TEST_LICHESS_BASE", lichess)
+        .with("KCHESS_TEST_CHESSCOM_BASE", fake_chesscom::base())
+        .with("KCHESS_TEST_VOICE_ARCHIVE", "/nonexistent/voice-model.zip")
+        .with("KCHESS_TEST_VOICE_NAME", "no-model")
+        .with("KCHESS_TEST_VOICE_SHA256", "0")
+        .without("KCHESS_UPDATE_FEED")
 }
 
 /// The scripted engine (`kchess-fake-uci`, built once per test run), as the copy
 /// `engine-search` beside it, which the engine reads its mode from.
-fn engine() -> PathBuf {
+fn engine() -> &'static Path {
+    static ENGINE: OnceLock<PathBuf> = OnceLock::new();
+    ENGINE.get_or_init(copy_engine)
+}
+
+fn copy_engine() -> PathBuf {
     let fake = kchess_testkit::build::workspace_binary("kchess-core", "kchess-fake-uci")
         .expect("the scripted engine builds");
     let copy = fake

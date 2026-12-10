@@ -96,3 +96,4 @@ the old one's status `Superseded by NNNN`.
 | [0086](0086-page-names-fixed-registry-per-app.md) | Page names are fixed in the shell; what pages do is registered on each App |
 | [0087](0087-executables-written-and-started-under-one-lock.md) | An executable is written and a child process started under one lock |
 | [0088](0088-core-caches-on-tokios-clock-not-moka.md) | The core's caches and shared runs are its own, on Tokio's clock, not moka |
+| [0089](0089-tests-pass-their-switches-in.md) | Tests pass their switches in; nothing sets a switch for the whole process |
