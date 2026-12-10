@@ -149,8 +149,8 @@ pub(crate) fn init(cx: &mut App) {
         }
     }
     let failed = last_install_error(install.as_ref(), root.as_deref());
-    let feed = kchess_host::dev_override("KCHESS_UPDATE_FEED")
-        .map(|feed| feed.to_string_lossy().into_owned())
+    let feed = crate::core::layout(cx)
+        .update_feed()
         .filter(|_| !store)
         .or_else(|| install.is_some().then(|| FEED.to_string()));
     let workspace = feed.as_ref().and_then(|_| {
