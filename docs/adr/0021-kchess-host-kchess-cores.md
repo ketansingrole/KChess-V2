@@ -13,3 +13,4 @@ Code that sizes work by cores (a game-database lookup's readers, the engine's se
 
 ## Where
 - `crates/kchess-host/src/env.rs`: `cores`
+- `crates/kchess-core-gamedb/src/gamedb/explore.rs`: `readers`, one reader for each `BATCH` of games, up to the core count

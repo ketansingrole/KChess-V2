@@ -1,30 +1,3 @@
-//! A position looked up in a game database, as the explorer shows Lichess's: the moves played
-//! from it with their results, and its best-rated games.
-//!
-//! A position is found at any depth, in two parts summed. A game's first `index_depth` plies: with
-//! no filter the opening tree answers, one indexed read. Past them: the games the position index
-//! (`deep`) says passed through the position's structure are replayed, a handful of games.
-//!
-//! With filters (a player, the side they had, years, a rating) the first part is replayed too:
-//! the tree counts every game, so it cannot tell a player's. However many games match, every one
-//! is replayed up to `index_depth` (and only while it can still reach the position by then), on
-//! every core, from the replay index (`games_replay`: a game's moves and what a filter checks,
-//! a tenth of its row):
-//!
-//! - A filter that picks out a few games (a player, a high rating) finds their ids by its own
-//!   index; this thread reads them while the other cores replay them a batch at a time.
-//! - A broad one (years, a rating most games have) reads the whole index in order instead, which
-//!   is faster than reaching most games one by one: each core reads and replays its own stretch.
-//!
-//! A batch's games are replayed in the order of their moves, so the plies a game shares with the
-//! one before it are not played again: an opening is replayed once, not once a game. A game stops
-//! once it can no longer reach the position (it has fewer pieces, has moved a pawn the position
-//! still has at home, or has lost a castling right the position still has).
-//!
-//! Counts are summed alike in any order, and of games rated alike the first is the best
-//! (`Stats::add`), so either way the answer is the one replaying every game in turn would give.
-//! A lookup its caller dropped stops between batches.
-
 use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -48,25 +21,14 @@ use kchess_domain::gamedb;
 use kchess_domain::result::GameResult;
 use kchess_domain::rules;
 
-/// The best-rated games a lookup lists.
 const TOP_GAMES: usize = 8;
-/// Games replayed as one piece of work: enough that handing it over costs little beside it.
 const BATCH: usize = 1024;
-/// A rating filter that more than this share of the games pass is broad: reading the whole
-/// replay index in order then costs less than reaching each game by the rating index (on 1.3
-/// million games, 0.03 µs a game read in order across the cores, 0.57 µs a game by the index).
 const BROAD_SHARE: f64 = 0.05;
-/// Stretches of the file per core in a broad lookup, so that one with more games to replay
-/// does not keep the others waiting.
 const STRETCHES_PER_CORE: i64 = 4;
-/// The columns a replay reads of each game.
 const REPLAYED: &str = "g.id, g.fen, g.moves, g.result, g.rating, g.date_key";
-/// What a lookup its caller dropped answers.
 const STOPPED: &str = "The lookup stopped.";
 
-/// The search a lookup's filters make, or None when it has none and the tree answers. The side
-/// is the player's, so it filters nothing without one.
-fn query(database: &str, options: &LookupOptions) -> Option<GameDbQuery> {
+fn filter_query(database: &str, options: &LookupOptions) -> Option<GameDbQuery> {
     let year = |value: &Option<String>| {
         value
             .as_deref()
@@ -99,8 +61,6 @@ fn query(database: &str, options: &LookupOptions) -> Option<GameDbQuery> {
     filtered.then_some(query)
 }
 
-/// What a position has that no position after it in a game can get back once lost: its number
-/// of pieces, each side's pawns still on their starting squares, and its castling rights.
 struct Reachable {
     pieces: usize,
     white_home: Bitboard,
@@ -120,9 +80,7 @@ impl Reachable {
         }
     }
 
-    /// Whether the position can still follow `pos`: captures, pawn moves and lost castling
-    /// rights are for good.
-    fn from(&self, pos: &VariantPosition) -> bool {
+    fn can_follow(&self, pos: &VariantPosition) -> bool {
         let board = pos.board();
         let pawns = board.by_role(Role::Pawn);
         board.occupied().count() >= self.pieces
@@ -132,10 +90,6 @@ impl Reachable {
     }
 }
 
-/// The position a replay looks for, as each replayed move is checked against it: the side to
-/// move and the board first, which most positions fail, and its key (castling, en passant) only
-/// when they match. Only a game's plies `from..until` count: the tree counts the first
-/// `index_depth`, the position index the rest.
 struct Target {
     key: u64,
     board: Board,
@@ -157,15 +111,13 @@ impl Target {
         }
     }
 
-    /// Whether a game at `pos` on ply `ply` can still reach the position on a ply that counts:
-    /// one capture a ply at best.
     fn in_time(&self, pos: &VariantPosition, ply: usize) -> bool {
-        let captures = pos
+        let captures_needed = pos
             .board()
             .occupied()
             .count()
             .saturating_sub(self.reachable.pieces);
-        ply.saturating_add(captures) < self.until
+        ply.saturating_add(captures_needed) < self.until
     }
 
     fn is(&self, pos: &VariantPosition) -> bool {
@@ -175,7 +127,6 @@ impl Target {
     }
 }
 
-/// A game as the replay reads it; its moves are `moves[start..end]` of its batch.
 struct Game {
     id: i64,
     fen: Option<String>,
@@ -186,7 +137,6 @@ struct Game {
     date: i64,
 }
 
-/// Games read together, replayed together, and counted in the order they were read (`index`).
 #[derive(Default)]
 struct Batch {
     index: usize,
@@ -194,8 +144,6 @@ struct Batch {
     moves: Vec<u8>,
 }
 
-/// One ply of the line replayed last: the position before it, what the target makes of that
-/// position, and the move the line played from it (its byte and move, once known).
 struct Step {
     pos: VariantPosition,
     reachable: bool,
@@ -205,7 +153,7 @@ struct Step {
 
 impl Step {
     fn at(pos: VariantPosition, ply: usize, target: &Target) -> Step {
-        let reachable = target.reachable.from(&pos) && target.in_time(&pos, ply);
+        let reachable = target.reachable.can_follow(&pos) && target.in_time(&pos, ply);
         Step {
             hit: reachable && target.is(&pos),
             reachable,
@@ -215,11 +163,6 @@ impl Step {
     }
 }
 
-/// Replays `code` along `path`, the plies of the line replayed before it from the same start,
-/// adding to `played` each move it made from the target. The plies the two lines share are
-/// read from `path` rather than played again; from the first that differs, `path` becomes this
-/// line's. It stops where the position can no longer come, past the plies that count, or at a
-/// damaged move.
 fn follow(path: &mut Vec<Step>, code: &[u8], played: &mut Vec<u16>, target: &Target) {
     for (ply, &byte) in code.iter().enumerate() {
         if ply >= target.until {
@@ -251,12 +194,8 @@ fn follow(path: &mut Vec<Step>, code: &[u8], played: &mut Vec<u16>, target: &Tar
     }
 }
 
-/// What a replay gathers of the games that reached its target: the moves they played from it,
-/// counted (the explorer), or the games themselves (a list of them).
 trait Tally: Default + Send {
-    /// `game` played `played` from the target, on the plies the target counts.
     fn reached(&mut self, game: &Game, played: &[u16]);
-    /// Adds `later`, gathered from the games read after these.
     fn join(&mut self, later: Self);
 }
 
@@ -284,7 +223,6 @@ impl Tally for HashMap<u16, Stats> {
     }
 }
 
-/// A game that reached a position, with what a list of them is sorted by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Reached {
     pub id: i64,
@@ -306,9 +244,6 @@ impl Tally for Vec<Reached> {
     }
 }
 
-/// What each game of `batch` played from `target`, gathered. The games are replayed in the
-/// order of their moves, so each shares the plies its line has in common with the one before
-/// it: an opening a thousand games played is replayed once.
 fn replay<T: Tally>(batch: &Batch, target: &Target) -> T {
     let line = |game: &Game| &batch.moves[game.start..game.end];
     let mut order: Vec<&Game> = batch.games.iter().collect();
@@ -337,7 +272,6 @@ fn replay<T: Tally>(batch: &Batch, target: &Target) -> T {
     tally
 }
 
-/// Adds the game in `row` (read as `REPLAYED`) to `batch`.
 fn read_game(row: &rusqlite::Row<'_>, batch: &mut Batch) -> Result<()> {
     let start = batch.moves.len();
     let moves = row.get_ref(2).sql()?.as_blob();
@@ -356,8 +290,6 @@ fn read_game(row: &rusqlite::Row<'_>, batch: &mut Batch) -> Result<()> {
     Ok(())
 }
 
-/// Whether the games `query` matches are better read in file order than by their index: no
-/// player or event narrows them, and a rating, if any, is one most games have.
 fn broad(db: &Connection, query: Option<&GameDbQuery>) -> Result<bool> {
     let Some(query) = query else {
         return Ok(true);
@@ -370,10 +302,8 @@ fn broad(db: &Connection, query: Option<&GameDbQuery>) -> Result<bool> {
         return Ok(false);
     }
     let Some(elo) = query.min_elo else {
-        // Years have no index: the file is read whole anyway.
         return Ok(true);
     };
-    // Both from indexes alone, in a few milliseconds.
     let passing: i64 = db
         .query_row(
             "SELECT COUNT(*) FROM games WHERE low_elo >= ?1",
@@ -387,9 +317,6 @@ fn broad(db: &Connection, query: Option<&GameDbQuery>) -> Result<bool> {
     Ok(passing as f64 > games as f64 * BROAD_SHARE)
 }
 
-/// A replay's SQL, on the games as `g`. `narrow` picks the games out by an index (the position
-/// index's games, a player, a rating few games have), as ids alone; `kept` is checked on the
-/// columns the replay index has; `from` reads the games through that index when the file has it.
 struct Filters {
     narrow: Option<String>,
     kept: String,
@@ -398,7 +325,6 @@ struct Filters {
 }
 
 impl Filters {
-    /// The games `query` matches (every finished game without one), among `ids` if given.
     fn of(
         db: &Connection,
         query: Option<&GameDbQuery>,
@@ -408,14 +334,12 @@ impl Filters {
         let empty = GameDbQuery::default();
         let query = query.unwrap_or(&empty);
         let mut args = vec![SqlValue::Integer(search::visible(db)?)];
-        // An unfinished game counts in no result: the tree leaves it out, and so does this.
         let mut kept = vec![
             "g.import_id <= ?1".to_string(),
             "g.result IS NOT NULL".to_string(),
         ];
         let mut narrow = Vec::new();
         if let Some(ids) = ids {
-            // Integers alone: nothing in them can reach the SQL as anything but a number.
             let listed: Vec<String> = ids.iter().map(i64::to_string).collect();
             narrow.push(format!("id IN ({})", listed.join(",")));
         }
@@ -454,7 +378,6 @@ impl Filters {
             args,
             from: match (indexed, broad) {
                 (true, _) => "INDEXED BY games_replay",
-                // In id order, a stretch's ends found by the table's own key.
                 (false, true) => "NOT INDEXED",
                 (false, false) => "",
             },
@@ -462,9 +385,6 @@ impl Filters {
     }
 }
 
-/// Each batch's counts, by index: this thread reads the games `filters` pick out, and replays
-/// them too when they fit in one batch; otherwise up to `workers` others replay them, one started
-/// for each full batch (`readers` says why).
 fn by_index<T: Tally>(
     db: &Connection,
     filters: &Filters,
@@ -476,7 +396,6 @@ fn by_index<T: Tally>(
     let batches = Mutex::new(batches);
     let (answer, answers) = mpsc::channel();
     std::thread::scope(|scope| {
-        // Owned here, so that leaving, however it leaves, closes them and the replays end.
         let (send, answer) = (send, answer);
         let replayer = || {
             let (batches, answer) = (&batches, answer.clone());
@@ -502,8 +421,6 @@ fn by_index<T: Tally>(
         let Filters {
             narrow, kept, from, ..
         } = filters;
-        // The ids first, from the header's index alone; then each game, in id order, from the
-        // replay index.
         let sql = match narrow {
             Some(narrow) => format!(
                 "SELECT {REPLAYED} FROM games g {from}
@@ -552,17 +469,11 @@ fn by_index<T: Tally>(
     })
 }
 
-/// The threads a lookup reading `games` games starts: one for each batch of them, up to `cores`.
-/// Each costs a thread and a connection of its own, so a small database is read on one: every
-/// core on every lookup cost a 300-game test 30 s of processor time in 7 s on a 10-core Mac, and
-/// 60 to 124 s on Windows CI's 4-core runners, where the tests beside it ran out of time.
 fn readers(cores: usize, games: i64) -> usize {
     let batches = usize::try_from(games).map_or(usize::MAX, |games| games.div_ceil(BATCH));
     cores.min(batches).max(1)
 }
 
-/// Each stretch's counts, in file order: every core reads its own stretches of the file (`path`)
-/// on a connection of its own, and replays the games in them that `filters` keep.
 fn in_file_order<T: Tally>(
     db: &Connection,
     path: &std::path::Path,
@@ -571,7 +482,6 @@ fn in_file_order<T: Tally>(
     stop: &AtomicBool,
     workers: usize,
 ) -> Result<Vec<(usize, T)>> {
-    // Apart: SQLite reads a lone MIN or MAX off the key's end, but scans the table for both.
     let end = |sql: &str| -> Result<Option<i64>> { db.query_row(sql, [], |row| row.get(0)).sql() };
     let (first, last) = (
         end("SELECT MIN(id) FROM games")?,
@@ -635,10 +545,6 @@ fn in_file_order<T: Tally>(
     })
 }
 
-/// What the games `query` matches (every finished game without one), among `ids` if given,
-/// played from `target` on the plies it counts, gathered in the order the games were read: as
-/// moves, counted as the tree counts them, each time a game reached it, the game's result once.
-/// `stop` ends it early.
 fn replayed<T: Tally>(
     db: &Connection,
     query: Option<&GameDbQuery>,
@@ -672,7 +578,6 @@ fn replayed<T: Tally>(
     Ok(tally)
 }
 
-/// The plies of each game the opening tree holds (`meta.index_depth`).
 fn index_depth(db: &Connection) -> Result<usize> {
     let depth: i64 = db
         .query_row("SELECT index_depth FROM meta WHERE id = 1", [], |row| {
@@ -682,9 +587,6 @@ fn index_depth(db: &Connection) -> Result<usize> {
     Ok(usize::try_from(depth).unwrap_or(0))
 }
 
-/// The games to replay past the tree for `pos`: those the position index says passed through its
-/// structure, or every game (`Some(None)`) while a file's index is not built yet, slower and
-/// alike. None when no game did, so nothing needs replaying.
 fn passed(db: &Connection, pos: &VariantPosition) -> Result<Option<Option<Vec<i64>>>> {
     if !deep::built(db)? {
         return Ok(Some(None));
@@ -693,9 +595,6 @@ fn passed(db: &Connection, pos: &VariantPosition) -> Result<Option<Option<Vec<i6
     Ok((!ids.is_empty()).then_some(Some(ids)))
 }
 
-/// The moves played from `pos` in the games `query` matches (every finished game without one),
-/// at any depth: the first `index_depth` plies from the tree, or replayed when filtered; the
-/// rest replayed from the games the position index says passed through its structure.
 fn found(
     db: &Connection,
     query: Option<&GameDbQuery>,
@@ -706,8 +605,6 @@ fn found(
     let tree = tree::moves(db, gamedb::position_key(pos))?;
     let mut moves: HashMap<u16, Stats> = match query {
         None => tree.into_iter().map(|m| (m.mv, m.stats)).collect(),
-        // No game of the file reached it on the tree's plies (a position past the opening, most
-        // often): none of those the filters keep did either, so nothing there needs replaying.
         Some(_) if tree.is_empty() => HashMap::new(),
         Some(_) => replayed(db, query, None, &Target::of(pos, 0, depth), stop)?,
     };
@@ -723,7 +620,6 @@ fn found(
     Ok(moves)
 }
 
-/// The moves played from `pos` in every game of the database, at any depth.
 pub(crate) fn moves_from(
     db: &Connection,
     pos: &VariantPosition,
@@ -732,8 +628,6 @@ pub(crate) fn moves_from(
     found(db, None, pos, stop)
 }
 
-/// The games `query` matches, in id order: those that reached its position, if it has one, and
-/// that its deep filters keep (`scan`), if it has them.
 fn reached(db: &Connection, query: &GameDbQuery, stop: &AtomicBool) -> Result<Vec<Reached>> {
     let games = if query.position.is_some() {
         reached_at(db, query, stop)?
@@ -743,15 +637,11 @@ fn reached(db: &Connection, query: &GameDbQuery, stop: &AtomicBool) -> Result<Ve
     super::scan::kept(db, query, games, stop)
 }
 
-/// The games `query` matches that reached its position (`query.position`) at any depth, with a
-/// move played from it: those the explorer counts there, each once, in id order.
 fn reached_at(db: &Connection, query: &GameDbQuery, stop: &AtomicBool) -> Result<Vec<Reached>> {
     let Some(pos) = query.position.as_deref().and_then(rules::standard_from_fen) else {
         return Err(CoreError::new("That position is not legal."));
     };
     let depth = index_depth(db)?;
-    // As for the explorer: no game the tree holds reached it in its plies, so no game the
-    // filters keep did either.
     let mut games: Vec<Reached> = if tree::moves(db, gamedb::position_key(&pos))?.is_empty() {
         Vec::new()
     } else {
@@ -761,27 +651,20 @@ fn reached_at(db: &Connection, query: &GameDbQuery, stop: &AtomicBool) -> Result
         let later = Target::of(&pos, depth, usize::MAX);
         games.join(replayed(db, Some(query), ids.as_deref(), &later, stop)?);
     }
-    // A game that reached it both before and past the tree's plies is listed once.
     games.sort_unstable_by_key(|game| game.id);
     games.dedup_by_key(|game| game.id);
     Ok(games)
 }
 
-/// The games the last position search found, kept for its other pages and orders: they are
-/// found again only for another search, or once the database changed.
 #[derive(Default)]
 pub(crate) struct Listed(Mutex<Option<(String, std::sync::Arc<Vec<Reached>>)>>);
 
 impl Listed {
-    /// Forgets the games kept: their database was removed or written afresh, and a file written
-    /// again counts its imports from the first, so the key alone would not tell.
     pub(crate) fn forget(&self) {
         lock(&self.0).take();
     }
 }
 
-/// The id of every game `query` matches that reached its position or that its deep filters
-/// keep, in id order.
 pub(crate) fn ids_at(db: &Connection, query: &GameDbQuery, stop: &AtomicBool) -> Result<Vec<i64>> {
     let mut ids: Vec<i64> = reached(db, query, stop)?
         .into_iter()
@@ -791,8 +674,6 @@ pub(crate) fn ids_at(db: &Connection, query: &GameDbQuery, stop: &AtomicBool) ->
     Ok(ids)
 }
 
-/// One page of the games `query` matches that reached its position or that its deep filters
-/// keep, in its order.
 pub(crate) fn games_at(
     db: &Connection,
     query: &GameDbQuery,
@@ -805,7 +686,6 @@ pub(crate) fn games_at(
         limit: 0,
         ..query.clone()
     };
-    // A finished import adding to the database changes what it holds.
     let key = format!("{} {search:?}", search::visible(db)?);
     let kept = lock(&listed.0)
         .as_ref()
@@ -820,7 +700,6 @@ pub(crate) fn games_at(
         }
     };
     let mut order: Vec<&Reached> = games.iter().collect();
-    // As a search without a position orders its games.
     match query.sort.unwrap_or(GameDbSort::Newest) {
         GameDbSort::Newest => order.sort_unstable_by_key(|game| Reverse((game.date, game.id))),
         GameDbSort::Oldest => order.sort_unstable_by_key(|game| (game.date, game.id)),
@@ -842,7 +721,6 @@ pub(crate) fn games_at(
     })
 }
 
-/// One game as the explorer lists it, with the move it played from the position.
 fn listed(db: &Connection, game: i64, san: String) -> Result<Option<ExplorerGame>> {
     let row = db
         .prepare_cached(&search::one_game())
@@ -867,8 +745,6 @@ fn listed(db: &Connection, game: i64, san: String) -> Result<Option<ExplorerGame
     }))
 }
 
-/// The position `fen` looked up in database `database` (open as `db`) with `options`' filters;
-/// `now` is the lookup's time. Set, `stop` ends a lookup that replays games early.
 pub(crate) fn lookup(
     db: &Connection,
     database: &str,
@@ -880,7 +756,7 @@ pub(crate) fn lookup(
     let Some(pos) = rules::standard_from_fen(fen) else {
         return Err(CoreError::new("That position is not legal."));
     };
-    let found = found(db, query(database, options).as_ref(), &pos, stop)?;
+    let found = found(db, filter_query(database, options).as_ref(), &pos, stop)?;
     let played: Vec<(Stats, Move, String)> = found
         .into_iter()
         .filter_map(|entry| {
@@ -889,7 +765,6 @@ pub(crate) fn lookup(
             Some((entry.stats, m, san))
         })
         .collect();
-    // Each move's best-rated game, best first; a game that is best for two moves is listed once.
     let mut best: Vec<(&Stats, &String)> = Vec::new();
     for (stats, _, san) in &played {
         if !best
@@ -939,13 +814,13 @@ mod tests {
         )
         .unwrap();
         let reachable = Reachable::of(&open);
-        assert!(reachable.from(&rules::default_position(shakmaty::variant::Variant::Chess)));
-        assert!(reachable.from(&open));
+        assert!(reachable.can_follow(&rules::default_position(shakmaty::variant::Variant::Chess)));
+        assert!(reachable.can_follow(&open));
         let d4 =
             rules::standard_from_fen("rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1")
                 .unwrap();
         assert!(
-            !reachable.from(&d4),
+            !reachable.can_follow(&d4),
             "the d-pawn the position has at home moved"
         );
         let traded = rules::standard_from_fen(
@@ -953,7 +828,7 @@ mod tests {
         )
         .unwrap();
         assert!(
-            !reachable.from(&traded),
+            !reachable.can_follow(&traded),
             "a piece the position has was captured"
         );
     }
