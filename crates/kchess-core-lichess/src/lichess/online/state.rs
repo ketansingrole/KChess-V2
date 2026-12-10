@@ -110,6 +110,8 @@ pub(crate) struct State {
     /// they are watched again.
     pub(crate) watch_refused: std::collections::BTreeSet<String>,
     pub(crate) ongoing_timer: Option<JoinHandle<()>>,
+    pub(crate) rechecks: u64,
+    pub(crate) recheck: Option<JoinHandle<()>>,
     pub(crate) presence: Vec<(String, Instant, PresenceReport)>,
 }
 
@@ -287,6 +289,8 @@ impl State {
             watch_established: std::collections::BTreeSet::new(),
             watch_refused: std::collections::BTreeSet::new(),
             ongoing_timer: None,
+            rechecks: 0,
+            recheck: None,
             presence: Vec::new(),
         }
     }

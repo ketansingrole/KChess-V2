@@ -272,8 +272,8 @@ Some methods hold one caller's activity, and today replace the previous one:
 An account has at most one online game, one seek and one set of challenges, and the core owns the
 Lichess stream. These are shared:
 
-- `online:state`, `online:event`, `online:lobby`, `online:assistance`, `challenges:update` and
-  `online:ongoing-changed` go to every connection, so every window shows the same game.
+- `online:state`, `online:event`, `online:lobby`, `online:assistance`, `online:rechecked`,
+  `challenges:update` and `online:ongoing-changed` go to every connection, so every window shows the same game.
 - Moves and actions are serialised in the core. Two windows cannot both send a move for the same
   position; the second is refused, never queued.
 - Fair play holds across connections: while a live human game is in progress, no connection gets
@@ -282,7 +282,9 @@ Lichess stream. These are shared:
   Lichess confirms no game is in progress, help stays locked too, and so it does while an account is
   in an arena and not paused (`arena`), as Lichess may pair it any moment; `online:assistance`
   reports each change of the lock (and `assistanceStatus` reads it), so a window follows the core's
-  lock rather than guessing it, and asks Lichess again (`resumeOnline`) after a check that failed.
+  lock rather than guessing it. A check (`resumeOnline`) that failed for now is the core's to try
+  again, after a growing wait or as soon as the network returns; `online:rechecked` reports the
+  answer, with the game it put on the board.
 
 ### Alerts
 
