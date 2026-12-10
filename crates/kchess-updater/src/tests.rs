@@ -400,6 +400,34 @@ fn old_kept_downloads_are_removed() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_request_that_may_pass_is_tried_again_after_the_backoff() {
+    use super::download::{Answer, RESUME_AFTER, TRIES, retried};
+    let started = tokio::time::Instant::now();
+    let mut tried = Vec::new();
+    let answer = retried("the check", || {
+        tried.push(started.elapsed());
+        let tries = tried.len();
+        async move {
+            if tries < TRIES as usize {
+                Err(Answer::Retry("busy".into()))
+            } else {
+                Ok(tries)
+            }
+        }
+    })
+    .await;
+    assert_eq!(answer, Ok(TRIES as usize));
+    assert_eq!(
+        tried,
+        [
+            std::time::Duration::ZERO,
+            RESUME_AFTER,
+            RESUME_AFTER + RESUME_AFTER * 2
+        ]
+    );
+}
+
 #[test]
 fn a_partial_answer_says_where_it_starts() {
     use super::content_range;

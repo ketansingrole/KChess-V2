@@ -1,5 +1,5 @@
 //! `cargo xtask source-check`: whether every third-party download the core makes
-//! (`crates/kchess-core-base/src/sources.rs`) still serves what KChess reads. Each source is asked only
+//! (`crates/kchess-upstream/src/sources.rs`) still serves what KChess reads. Each source is asked only
 //! for a small part: an archive's `list.txt` and `sha256sums.txt` and the first bytes of its newest
 //! month, a GitHub release's listing, the first bytes of a file and its size, or one player's
 //! latest game. A source that went silent, moved, or answers with something else (a parked or
@@ -15,11 +15,7 @@ use sha2::{Digest as _, Sha256};
 use crate::pinned::shipped::SHIPPED;
 use crate::util::{Result, civil_date, say, unix_now};
 
-// The core's addresses, compiled here as well: plain data, so this checks the very addresses the
-// core downloads from. The services are there for their owners; nothing here fetches them.
-#[allow(dead_code)]
-#[path = "../../../crates/kchess-core-base/src/sources.rs"]
-pub(crate) mod sources;
+pub(crate) use kchess_upstream::sources;
 
 use sources::Source;
 
@@ -600,7 +596,7 @@ mod tests {
                 source.name
             );
         }
-        let text = include_str!("../../../crates/kchess-core-base/src/sources.rs");
+        let text = include_str!("../../../crates/kchess-upstream/src/sources.rs");
         let declared = text.matches(": Source = Source {").count();
         assert_eq!(
             declared,
@@ -612,7 +608,7 @@ mod tests {
         );
     }
 
-    /// Every `"http(s)://…"` literal in the core's shipped code outside `sources.rs`, as
+    /// Every `"http(s)://…"` literal in the core's shipped code, as
     /// `path:line`, except a local address or a bare scheme.
     fn addresses_outside_sources(files: &[(String, String)]) -> Vec<String> {
         let local = [
@@ -623,7 +619,7 @@ mod tests {
         ];
         let mut found = Vec::new();
         for (path, text) in files {
-            if crate::boundaries::is_test_file(path) || path.ends_with("/sources.rs") {
+            if crate::boundaries::is_test_file(path) {
                 continue;
             }
             for (index, line) in crate::boundaries::shipped(text).lines().enumerate() {
@@ -664,7 +660,7 @@ mod tests {
         let found = addresses_outside_sources(&files);
         assert!(
             found.is_empty(),
-            "Third-party addresses belong in crates/kchess-core-base/src/sources.rs, with their owner \
+            "Third-party addresses belong in crates/kchess-upstream/src/sources.rs, with their owner \
              (and a source-check for a download):\n{}",
             found.join("\n")
         );

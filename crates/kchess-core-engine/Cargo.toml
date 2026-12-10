@@ -13,6 +13,8 @@ kchess-domain.workspace = true
 kchess-core-store.workspace = true
 kchess-delta.workspace = true
 kchess-host.workspace = true
+# The Stockfish release KChess ships (`SHIPPED`).
+kchess-upstream.workspace = true
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream", "json", "form", "http2", "gzip"] }
 futures-util = "0.3"
 bytes = "1"
