@@ -28,3 +28,17 @@ fn return_cancels_a_danger_alert() {
 
 /// The motion the widgets draw themselves, stepped on GPUI's test clock.
 mod motion {}
+
+#[test]
+fn a_long_list_holds_its_rows_between_a_head_and_a_foot() {
+    use super::{fit_long_list, long_list_state};
+    let state = long_list_state();
+    fit_long_list(&state, 200);
+    assert_eq!(state.item_count(), 202);
+    fit_long_list(&state, 20);
+    assert_eq!(state.item_count(), 22);
+    fit_long_list(&state, 0);
+    assert_eq!(state.item_count(), 2);
+    fit_long_list(&state, 0);
+    assert_eq!(state.item_count(), 2);
+}

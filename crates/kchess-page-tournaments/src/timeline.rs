@@ -531,7 +531,7 @@ fn ticks((start, end): (f64, f64), x: impl Fn(f64) -> f32) -> Vec<(f32, bool, St
         let label = local
             .map(|local| {
                 if hour {
-                    local.strftime("%-I:%M %p").to_string()
+                    kchess_ui::locale::format(kchess_ui::locale::Form::Time, local.datetime())
                 } else {
                     format!(":{:02}", local.minute())
                 }

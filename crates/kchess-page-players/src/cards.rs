@@ -758,7 +758,7 @@ fn record_rows(stats: &PerfStats) -> [(&'static str, String); 8] {
             "{} · {}",
             mark.rating,
             kchess_ui::dates::written_date(&mark.at)
-                .map(|at| at.strftime("%-d %b %Y").to_string())
+                .map(|at| kchess_ui::dates::date_format(at, kchess_ui::locale::Form::Date))
                 .unwrap_or_default()
         ),
         None => "–".into(),

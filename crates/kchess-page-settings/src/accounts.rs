@@ -259,7 +259,6 @@ fn account_row(
     let plays = several && active == Some(username.as_str());
     let synced = synced_line(account.last_synced_at);
     let reconnect = connected && accounts.needs_reconnect(&username);
-    let details = accounts.details(&username);
     let (games, stored) = accounts.stored(&username);
     let usage = format!(
         "{} games · {} stored · {} downloaded",
@@ -288,11 +287,8 @@ fn account_row(
                 )),
                 plays.then(|| widgets::badge("Plays online", Look::Primary, palette)),
             ],
-            details
-                .email
-                .clone()
+            [synced, usage]
                 .into_iter()
-                .chain([synced, usage])
                 .chain(reconnect.then(|| "Reconnect to allow newer features".to_string())),
             palette,
         ))
