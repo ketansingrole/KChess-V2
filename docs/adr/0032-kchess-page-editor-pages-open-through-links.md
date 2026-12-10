@@ -14,3 +14,5 @@ Page crates stay independent of each other. A new way to open another page adds 
 ## Where
 - `crates/kchess-page-editor/src/lib.rs`: crate root
 - `crates/kchess-page-friends/src/lib.rs`: crate root
+- `crates/kchess-page-tournaments/src/lib.rs`: crate root, `TournamentsPage::run`
+- `crates/kchess-page-tournaments/src/event.rs`

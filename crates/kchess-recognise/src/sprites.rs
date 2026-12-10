@@ -1,81 +1,35 @@
-//! One reading per sprite. A picture draws every piece of a kind alike: the squares that show the
-//! same drawing (a sprite) are read together, as one piece, and the sprites are read together too,
-//! within what a position allows (one king a side, no more than eight pawns and none on the first
-//! or last rank, two of a minor piece or a rook and one queen but by promotion). A white piece and
-//! a black piece of one kind share their outline, so a kind can be tried for every sprite of an
-//! outline at once. A set no bundled set draws then reads by what most of its squares and the rules
-//! say, not each square by its own nearest bundled drawing.
-//!
-//! The sides are told apart by the sprites' own tones in this picture, the lighter White's,
-//! where the bundled sets do not clearly say otherwise.
-
 use crate::squares::{Cell, Features, Silhouette};
 
-/// Squares whose pieces are drawn this alike (`drawn_apart`) show one sprite: over what the
-/// copies of one sprite differ by in a scaled or compressed picture (nine pairs in ten), under
-/// what tells two pieces apart (all but one pair in a hundred).
 const ALIKE: f32 = 0.1;
-/// Sprites whose outlines differ this little (`outline_apart`) are one kind of piece: so near
-/// that pieces of different kinds are almost never (under one pair in a thousand).
 const ONE_KIND: f32 = 0.12;
-/// What a piece on the side its tone does not show costs.
 const OTHER_SIDE: f32 = 0.6;
-/// How much nearer the bundled sets read a sprite as the other side's pieces than as its tone's
-/// for them to keep it there: a set may shade a side's pieces unlike the rest of the side (the
-/// letter set's black queen, drawn light on dark).
 const CLEAR: f32 = 0.3;
-/// What a side's count of kings other than one costs, for each king more or less.
 const KINGS: f32 = 2.;
-/// What each pawn of a side past eight costs.
 const PAWNS: f32 = 1.;
-/// What each knight, bishop or rook of a side past two costs: one only a promotion makes.
 const MORE: f32 = 1.;
-/// What each queen of a side past one costs.
 const QUEENS: f32 = 0.5;
-/// What a pawn costs on a square of a sprite with a square on the first or last rank.
 const PAWN_HOME: f32 = 1.;
-/// What a side's king and queen cost read the other way round from their crowns: a queen's
-/// crown shows more points across its top than a king's cross (in four pictures of five where
-/// they differ, over the online corpus).
 const CROWN: f32 = 0.3;
-/// What a square costs read as a knight while its sprite is about as wide either side of its
-/// middle, or read as another piece while it is not: of all pieces, a knight alone is lopsided
-/// (`lopsided` over `LOPSIDED.1` for nineteen knights in twenty over the online corpus, under
-/// `LOPSIDED.0` for half the other pieces). In full past either end of `LOPSIDED`.
 const KNIGHTS: f32 = 0.15;
-/// Below and above how lopsided a knight is, and other pieces are not, in full.
 const LOPSIDED: (f32, f32) = (0.06, 0.12);
-/// The least difference in tone (0 to 1) between the two sides' pieces for it to tell them.
 const SIDES_APART: f32 = 0.12;
 
-/// One square's piece as seen: its square, its silhouette and features, and how unlike each of
-/// the 12 pieces (`piece_index`) it reads, `f32::MAX` for a piece no reference was drawn of.
 pub(crate) struct Seen<'a> {
     pub cell: &'a Cell,
     pub shape: &'a Silhouette,
     pub features: &'a Features,
     pub best: [f32; 12],
-    /// Whether the square is on the board's first or last rank, where no pawn stands.
     pub home: bool,
 }
 
-/// A sprite: the squares that show it, how unlike each piece it reads, and its tone.
 struct Sprite {
     members: Vec<usize>,
     cost: [f32; 12],
     tone: f32,
-    /// How many points its top shows (`points`), on average over its squares; `None` where
-    /// they are not to be read.
     points: Option<f32>,
-    /// How lopsided it is (`lopsided`), on average over its squares; `None` where that is not
-    /// to be read.
     lopsided: Option<f32>,
 }
 
-/// The pieces of one picture read together: each square's `best` becomes its sprite's, the
-/// piece the sprites and the rules choose for it first. A `printed` picture's pieces' tops and
-/// sides are not read: on hatched squares the hatching's lines join a piece's top as points of
-/// its own, and slant it to one side.
 pub(crate) fn together(seen: &mut [Seen], printed: bool) {
     let n = seen.len();
     if n == 0 {
@@ -85,10 +39,6 @@ pub(crate) fn together(seen: &mut [Seen], printed: bool) {
     let outline: Vec<Vec<f32>> = (0..n)
         .map(|i| (0..n).map(|j| outline_apart(&bits[i], &bits[j])).collect())
         .collect();
-    // One sprite is drawn alike and outlined as one kind: a square's own colour that differs
-    // across it (a check's glow, a highlight's gradient) can pass for the share of the square a
-    // piece lets through, never for its outline. Two squares are drawn as far apart either way
-    // round (to the bit), so each pair is measured once, not twice.
     let mut drawn = vec![vec![0f32; n]; n];
     for i in 0..n {
         for j in i..n {
@@ -117,9 +67,7 @@ pub(crate) fn together(seen: &mut [Seen], printed: bool) {
                     }
                 }
             }
-            let points = (!printed).then(|| {
-                members.iter().map(|&i| points(seen[i].shape)).sum::<f32>() / members.len() as f32
-            });
+            let points = (!printed).then(|| mean_points_across_top(seen, &members));
             let lopsided = (!printed).then(|| {
                 members
                     .iter()
@@ -153,8 +101,7 @@ pub(crate) fn together(seen: &mut [Seen], printed: bool) {
             }
         }
     }
-    // How unlike each two sprites' outlines are, on average over their squares.
-    let outlines: Vec<Vec<f32>> = sprites
+    let mean_outlines: Vec<Vec<f32>> = sprites
         .iter()
         .map(|a| {
             sprites
@@ -171,11 +118,9 @@ pub(crate) fn together(seen: &mut [Seen], printed: bool) {
                 .collect()
         })
         .collect();
-    let chosen = assign(&sprites, &outlines);
+    let chosen = assign(&sprites, &mean_outlines);
     for (sprite, piece) in sprites.iter().zip(chosen) {
         let mut cost = sprite.cost;
-        // The chosen piece first: the nearest, or just nearer than the nearest where the other
-        // sprites or the rules chose it, so the square is doubtful.
         let nearest = cost.iter().copied().fold(f32::MAX, f32::min);
         if cost[piece] > nearest {
             cost[piece] = nearest - 1e-4;
@@ -186,9 +131,15 @@ pub(crate) fn together(seen: &mut [Seen], printed: bool) {
     }
 }
 
-/// How many points a piece's top shows: the separate parts of its outline across it, a
-/// twenty-fifth and a twelfth of its height down, together.
-fn points(shape: &Silhouette) -> f32 {
+fn mean_points_across_top(seen: &[Seen<'_>], members: &[usize]) -> f32 {
+    members
+        .iter()
+        .map(|&i| points_across_top(seen[i].shape))
+        .sum::<f32>()
+        / members.len() as f32
+}
+
+fn points_across_top(shape: &Silhouette) -> f32 {
     let size = shape.size;
     let [_, top, _, bottom] = shape.bounds;
     let height = (bottom - top) as f32;
@@ -203,8 +154,6 @@ fn points(shape: &Silhouette) -> f32 {
         .sum()
 }
 
-/// How unlike its mirror image a piece's outline is, 0 alike: the part of what either covers
-/// that the other does not, at the nearest of a pixel's shift either way.
 fn lopsided(shape: &Silhouette) -> f32 {
     let size = shape.size;
     let [left, top, right, bottom] = shape.bounds;
@@ -227,7 +176,6 @@ fn lopsided(shape: &Silhouette) -> f32 {
     nearest
 }
 
-/// How light a piece is inside, 0 to 1.
 fn tone(features: &Features) -> f32 {
     let covered: f32 = features.shape.iter().sum();
     let light: f32 = features
@@ -239,12 +187,9 @@ fn tone(features: &Features) -> f32 {
     light / covered.max(1e-6)
 }
 
-/// The squares grouped so that every two of a group are nearer than `within` (`apart`), the
-/// nearest joined first.
 fn cluster(apart: &[Vec<f32>], within: f32) -> Vec<Vec<usize>> {
     let mut groups: Vec<Vec<usize>> = (0..apart.len()).map(|i| vec![i]).collect();
     loop {
-        // The two groups whose furthest members are the nearest.
         let mut join: Option<(usize, usize, f32)> = None;
         for a in 0..groups.len() {
             for b in a + 1..groups.len() {
@@ -265,9 +210,6 @@ fn cluster(apart: &[Vec<f32>], within: f32) -> Vec<Vec<usize>> {
     }
 }
 
-/// Which sprites are White's, by their tones: the split of the sprites into a lighter and a
-/// darker side that sets them furthest apart, counting each square. `None` when the two sides'
-/// tones are too close to tell.
 fn sides(sprites: &[Sprite]) -> Option<Vec<bool>> {
     if sprites.len() < 2 {
         return None;
@@ -292,9 +234,8 @@ fn sides(sprites: &[Sprite]) -> Option<Vec<bool>> {
         }
     }
     let (split, _, gap) = best?;
-    // The gap between the two sides' nearest sprites, not only their means.
-    let nearest = sprites[order[split]].tone - sprites[order[split - 1]].tone;
-    if gap < SIDES_APART * 2. || nearest < SIDES_APART {
+    let nearest_sprites_gap = sprites[order[split]].tone - sprites[order[split - 1]].tone;
+    if gap < SIDES_APART * 2. || nearest_sprites_gap < SIDES_APART {
         return None;
     }
     let mut white = vec![false; sprites.len()];
@@ -304,8 +245,6 @@ fn sides(sprites: &[Sprite]) -> Option<Vec<bool>> {
     Some(white)
 }
 
-/// Each sprite's piece (`piece_index`): the choice that costs least, counting each square's
-/// distance and what each side has more or fewer of than a position allows.
 fn assign(sprites: &[Sprite], outlines: &[Vec<f32>]) -> Vec<usize> {
     let mut chosen: Vec<usize> = sprites
         .iter()
@@ -316,9 +255,6 @@ fn assign(sprites: &[Sprite], outlines: &[Vec<f32>]) -> Vec<usize> {
         })
         .collect();
     let mut cost = total_cost(sprites, &chosen);
-    // Better choices one sprite at a time; then a kind for a sprite and every sprite of its
-    // outline at once, each keeping its side; then two sprites at once (a king's sprite and the
-    // one that should be), until none is better.
     loop {
         let improved = improve_singly(sprites, &mut chosen, &mut cost)
             || improve_by_kind(sprites, outlines, &mut chosen, &mut cost)
@@ -329,8 +265,6 @@ fn assign(sprites: &[Sprite], outlines: &[Vec<f32>]) -> Vec<usize> {
     }
 }
 
-/// What the choice of a piece for each sprite costs: each square's distance, and what each side
-/// has more or fewer of than a position allows.
 fn total_cost(sprites: &[Sprite], chosen: &[usize]) -> f32 {
     let mut sum = 0.;
     let mut kings = [0usize; 2];
@@ -353,7 +287,6 @@ fn total_cost(sprites: &[Sprite], chosen: &[usize]) -> f32 {
         }
         counts[piece / 6][piece % 6] += members;
     }
-    // A king with more points to its top than a queen of its side.
     for (k, king) in sprites.iter().enumerate() {
         for (q, queen) in sprites.iter().enumerate() {
             if chosen[k] % 6 == 5
@@ -377,12 +310,10 @@ fn total_cost(sprites: &[Sprite], chosen: &[usize]) -> f32 {
     sum
 }
 
-/// Whether sprite `k` may be `piece`.
 fn allowed(sprites: &[Sprite], k: usize, piece: usize) -> bool {
     sprites[k].cost[piece] < f32::MAX
 }
 
-/// Better choices one sprite at a time; whether any was.
 fn improve_singly(sprites: &[Sprite], chosen: &mut [usize], cost: &mut f32) -> bool {
     let mut improved = false;
     for k in 0..sprites.len() {
@@ -404,7 +335,6 @@ fn improve_singly(sprites: &[Sprite], chosen: &mut [usize], cost: &mut f32) -> b
     improved
 }
 
-/// A better kind for each outline's sprites at once, each keeping its side; whether any was.
 fn improve_by_kind(
     sprites: &[Sprite],
     outlines: &[Vec<f32>],
@@ -435,7 +365,6 @@ fn improve_by_kind(
     improved
 }
 
-/// Better choices two sprites at a time; whether any was.
 fn improve_in_pairs(sprites: &[Sprite], chosen: &mut [usize], cost: &mut f32) -> bool {
     let n = sprites.len();
     let mut improved = false;
@@ -464,12 +393,6 @@ fn improve_in_pairs(sprites: &[Sprite], chosen: &mut [usize], cost: &mut f32) ->
     improved
 }
 
-/// How unlike two squares' pieces are as drawn, 0 alike: one piece drawn over two square colours
-/// differs between them only where it lets the square show through, and there by a share of the
-/// difference between the two squares' colours. What is left of each pixel's difference past
-/// that, over what either piece covers, as a part of how far the pieces stand out from their
-/// squares there; at the nearest of a pixel's shifts either way, as a board's squares need not
-/// fall on whole pixels.
 fn drawn_apart(a: (&Cell, &Silhouette), b: (&Cell, &Silhouette)) -> f32 {
     let ((a, sa), (b, sb)) = (a, b);
     let size = sa.size;
@@ -516,15 +439,12 @@ fn drawn_apart(a: (&Cell, &Silhouette), b: (&Cell, &Silhouette)) -> f32 {
     nearest.min(1.)
 }
 
-/// A silhouette's rows as bits, pixel `x` of a row its bit `x`, so `outline_apart` counts a row's
-/// pixels at once: every pair of a picture's squares is compared, at every shift.
 struct Outline {
     rows: Vec<u128>,
 }
 
 impl Outline {
     fn of(shape: &Silhouette) -> Outline {
-        // A square is resampled to at most `LARGEST_CELL` pixels a side.
         assert!(shape.size <= 128, "a row of {} pixels", shape.size);
         let rows = shape
             .inside
@@ -539,8 +459,6 @@ impl Outline {
     }
 }
 
-/// How unlike two silhouettes' outlines are, whatever their colours: the part of what either
-/// covers that the other does not, at the nearest of a pixel's shifts either way.
 fn outline_apart(a: &Outline, b: &Outline) -> f32 {
     let size = a.rows.len();
     let square = if size >= 128 {
@@ -552,7 +470,6 @@ fn outline_apart(a: &Outline, b: &Outline) -> f32 {
     for (dx, dy) in SHIFTS {
         let (mut both, mut either) = (0u32, 0u32);
         for (y, &row) in a.rows.iter().enumerate() {
-            // `b`'s pixel `(x + dx, y + dy)` at bit `x`, none past the square's edges.
             let under = y
                 .checked_add_signed(dy)
                 .and_then(|y| b.rows.get(y))
@@ -571,10 +488,8 @@ fn outline_apart(a: &Outline, b: &Outline) -> f32 {
     nearest
 }
 
-/// No shift, and a pixel either way.
 const SHIFTS: [(isize, isize); 5] = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)];
 
-/// The index of pixel `(x, y)` shifted by `(dx, dy)`, if still on the square.
 fn shifted(size: usize, x: usize, y: usize, dx: isize, dy: isize) -> Option<usize> {
     let (x, y) = (x.checked_add_signed(dx)?, y.checked_add_signed(dy)?);
     (x < size && y < size).then_some(y * size + x)

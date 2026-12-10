@@ -51,3 +51,4 @@ watch.
 - `crates/kchess-core/src/facade/online.rs`
 - `crates/kchess-core/src/facade/spectate.rs`
 - `crates/kchess-core-lichess/src/lichess/online/session/play.rs`
+- `crates/kchess-core/tests/core/simulation/chat.rs`: `simulate`
