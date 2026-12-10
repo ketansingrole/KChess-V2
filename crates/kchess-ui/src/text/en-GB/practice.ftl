@@ -427,3 +427,4 @@ practice-game-positions-due = { $date } · { $positions ->
     [one] { $positions } position
    *[other] { $positions } positions
 } · { $due } due
+practice-n30-s = 30s

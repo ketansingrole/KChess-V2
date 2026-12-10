@@ -145,8 +145,10 @@ pub fn setting_info(
 pub fn setting_row(info: Div, control: impl IntoElement) -> Div {
     h_flex()
         .w_full()
+        .flex_wrap()
         .justify_between()
-        .gap(space::XXL)
+        .gap_x(space::XXL)
+        .gap_y(space::S)
         .child(info.flex_1())
         .child(h_flex().flex_none().justify_end().child(control))
 }

@@ -184,28 +184,31 @@ fn the_translated_pages_hold_their_place_when_their_words_grow(cx: &mut gpui_kit
     let mut app = Harness::start(cx);
     let home = Page::Dashboard.info().label.text();
     assert!(home.starts_with('[') && home.ends_with(']'), "{home}");
+    let pages: Vec<(Page, gpui_kit::SharedString)> = Page::all()
+        .map(|page| (page, page.info().label.text()))
+        .collect();
     let mut findings = Findings::default();
     for &(width, height) in &SIZES {
         app.cx
             .simulate_window_resize(app.window, size(px(width), px(height)));
-        app.with_window(|window, cx| crate::shell::open(Page::Dashboard, window, cx));
-        app.settle();
         let across = app.with_window(|window, _| window.viewport_size().width.as_f32());
-        let elements = app.with_window(|window, _| in_front(window.elements()));
-        let place = format!("{home} at {width}×{height}");
-        assert!(
-            elements
-                .iter()
-                .filter_map(ElementSnapshot::label)
-                .any(|label| label.starts_with('[')),
-            "{place}: no name in the pseudo-locale"
-        );
-        check(&place, across, &elements, &mut findings);
-        named_inside(&place, across, &elements, &mut findings);
+        for (page, label) in &pages {
+            let page = *page;
+            app.with_window(|window, cx| crate::shell::open(page, window, cx));
+            app.settle();
+            let elements = app.with_window(|window, _| in_front(window.elements()));
+            let place = format!("{label} at {width}×{height}");
+            assert!(
+                elements
+                    .iter()
+                    .filter_map(ElementSnapshot::label)
+                    .any(|label| label.starts_with('[')),
+                "{place}: no name in the pseudo-locale"
+            );
+            check(&place, across, &elements, &mut findings);
+            named_inside(&place, across, &elements, &mut findings);
+        }
     }
-    let every_page = every_page_at(&mut app, &SIZES[..1]);
-    findings.problems.extend(every_page.problems);
-    findings.small.extend(every_page.small);
     use_language_on_this_thread(None);
     assert_no_findings(&findings);
 }

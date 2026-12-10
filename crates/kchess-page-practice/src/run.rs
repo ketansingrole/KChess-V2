@@ -23,7 +23,7 @@ use kchess_ui::theme::font::TextRole as _;
 
 /// Run lengths in seconds; 0 is untimed practice.
 pub(crate) const LENGTHS: [(u32, kchess_ui::text::Message); 5] = [
-    (30, kchess_ui::text::Message::verbatim("30s")),
+    (30, text::practice::N30_S),
     (60, text::practice::N1_MIN),
     (120, text::practice::N2_MIN),
     (300, text::practice::N5_MIN),

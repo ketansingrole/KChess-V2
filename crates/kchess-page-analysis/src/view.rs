@@ -40,6 +40,7 @@ impl AnalysisPage {
                     .aria_label(label)
                     .aria_selected(chosen)
                     .flex_1()
+                    .min_w_0()
                     .justify_center()
                     .gap(space::S)
                     .px(space::S)
@@ -62,8 +63,8 @@ impl AnalysisPage {
                         );
                         window.refresh();
                     })
-                    .child(glyph.size(icon_size::MEDIUM))
-                    .child(label)
+                    .child(glyph.size(icon_size::MEDIUM).flex_none())
+                    .child(div().min_w_0().truncate().child(label))
             }))
     }
 

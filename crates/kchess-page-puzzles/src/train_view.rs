@@ -94,6 +94,8 @@ impl PuzzlesPage {
         )
         .child(
             h_flex()
+                .flex_wrap()
+                .justify_center()
                 .gap(space::S)
                 .child(
                     crate::widgets::try_again("try-again")
@@ -145,6 +147,8 @@ impl PuzzlesPage {
         };
         let actions = |id, label, cx: &mut Context<Self>| {
             h_flex()
+                .flex_wrap()
+                .justify_center()
                 .gap(space::S)
                 .child(connect(id, label, cx))
                 .child(other(cx))

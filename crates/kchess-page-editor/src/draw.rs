@@ -256,15 +256,19 @@ impl EditorPage {
                     .text_size(font::BODY)
                     .child(
                         h_flex()
-                            .gap(space::M)
-                            .child(div().flex_1().child(k))
-                            .child(div().flex_1().child(q)),
+                            .flex_wrap()
+                            .gap_x(space::M)
+                            .gap_y(space::S)
+                            .child(div().flex_grow(1.).child(k))
+                            .child(div().flex_grow(1.).child(q)),
                     )
                     .child(
                         h_flex()
-                            .gap(space::M)
-                            .child(div().flex_1().child(bk))
-                            .child(div().flex_1().child(bq)),
+                            .flex_wrap()
+                            .gap_x(space::M)
+                            .gap_y(space::S)
+                            .child(div().flex_grow(1.).child(bk))
+                            .child(div().flex_grow(1.).child(bq)),
                     ),
             )
     }

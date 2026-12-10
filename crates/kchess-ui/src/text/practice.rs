@@ -241,6 +241,7 @@ labels! {
     DRAW_HELD_BY_INSUFFICIENT_MATERIAL = "practice-draw-held-by-insufficient-material";
     DRAW_HELD_BY_THREEFOLD_REPETITION = "practice-draw-held-by-threefold-repetition";
     DRAW_HELD_BY_THE_FIFTY_MOVE_RULE = "practice-draw-held-by-the-fifty-move-rule";
+    N30_S = "practice-n30-s";
 }
 
 messages! {

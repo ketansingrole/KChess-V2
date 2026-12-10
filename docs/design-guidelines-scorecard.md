@@ -44,7 +44,7 @@ reviews hold are cited from the published texts as their reviewers know them.
 | Writing | 7 | 9 | 9.5 |
 | Perceived performance | 8 | 9 | 9.5 |
 | Privacy and trust | 7.5 | 9 | 9.5 |
-| Localization | 2 | 5.5 | 9.5 |
+| Localization | 2 | 7 | 9.5 |
 
 ## What holds it up
 
@@ -213,7 +213,7 @@ profile (ADR 0082). What remains:
 - Delete all data erases the profile when KChess quits: erase it before quitting, so a crash in
   between cannot leave it.
 
-### Localization (5.5)
+### Localization (7)
 
 Dates, times, numbers and plural forms follow the system's region, through ICU4X's CLDR
 formatters (ADR 0084): the region is read on macOS (with its 24-hour switch), Windows (with its
@@ -221,28 +221,34 @@ short time) and Linux (`LC_ALL`, `LC_TIME`, `LANG`); the 58 fixed `strftime` pat
 and Insights' own month and weekday names, and the "," grouping in counts, percentages and sizes
 go through one module (`kchess_ui::locale`), and a boundary test refuses a new fixed pattern.
 
-The words now have a catalog (ADR 0201): one Fluent file, `crates/kchess-ui/src/text/en-GB.ftl`,
-compiled in, read through typed lookups (`kchess_ui::text`) whose counts take CLDR's plural forms
-and whose numbers take the region's grouping and decimal mark. A test fails when the code names a
-message the catalog lacks, or gives it other arguments. The shared widgets, the shell's top bar,
-sidebar and activity, every page's name and all of Home read from it; the five nouns that added
-"s" by hand and the `{:.1}` numbers outside the shared helpers are gone. A lint (`literal_text`,
-`cargo xtask lints`) refuses new literal words in those files. A pseudo-locale (accented, 40 per
-cent longer, bracketed; `KCHESS_PSEUDO_LOCALE=1` in development builds) runs the layout audit over
-Home at three sizes and every page at the smallest, and nothing is cut off or overlaps.
-What remains:
+The app's words live in a Fluent catalog (ADR 0201): 3,450 messages in 28 files under
+`crates/kchess-ui/src/text/`, one per page, the shell and each shared crate, compiled in and read
+through typed lookups (`kchess_ui::text`). Every page, the shared UI crates and all of
+`apps/gpui/src` (the shell, menus, Quick Pick, dialogs, notifications, updates) read from it. 47
+messages put a count beside a noun and take CLDR's plural forms through Fluent (`text::Count`), so
+no code adds "s" by hand; numbers in messages take the region's grouping and decimal mark. A test
+fails when the code names a message the catalog lacks, gives it other arguments, or the catalog
+holds one nothing names. A lint (`literal_text`, `cargo xtask lints`) refuses literal words in
+every one of those files, and the wording checks (British spelling, straight apostrophes, no
+boilerplate) read the catalog as well as the code. A pseudo-locale (accented, 40 per cent longer,
+bracketed; `KCHESS_PSEUDO_LOCALE=1` in development builds) runs the layout audit over every page
+at every audit size, and nothing is cut off or overlaps; it found six layouts that broke when
+words grew (Tournaments' toolbar, Analysis's tool tabs, Settings' rows, Board editor's castling
+boxes, Puzzles' empty-board buttons, a one-symbol segment), which now wrap or shorten. What
+remains:
 
-- Most words are still literals: 147 messages are in the catalog, of about 4,000 user-visible
-  strings and 1,100 formatted ones in the app, and 1,000 or more messages composed in the core,
-  which reach the app as text. Estimated 25–40 engineer-days to move the rest, page by page, with
-  the lint's list growing behind each.
+- Messages composed in the core stay English: about 1,100 literals in `kchess-core*` and
+  `kchess-contracts` (errors, notices, Lichess's reasons) reach the app as text. Each needs a typed
+  reason the app words for itself. Estimated 8–12 engineer-days.
+- Data stays as it is, by design: PGN tags, Lichess's own names, opening, lesson and endgame text,
+  and Quick Pick's search keywords. The colour, speed and variant names `kchess-domain` gives are
+  still English words a page shows.
 - English is the only language, and the formats are English's in the system's region (`en-DE`
-  for `de-DE`), so month and weekday names stay English until real locales arrive. Quick Pick's
-  search keywords stay English by design.
+  for `de-DE`), so month and weekday names stay English until real locales arrive.
 - 167 physical edges and no logical ones, though GPUI Kit offers both; Fluent's isolation marks
   are off until the right-to-left audit.
-- The stages left: every page through the catalog (stage 3); logical edges and a right-to-left
-  audit (stage 4); two real locales (stage 5).
+- The stages left: logical edges and a right-to-left audit (stage 4); German and Arabic, drafted
+  by machine and then reviewed (stage 5).
 
 ## Progress
 
@@ -252,4 +258,4 @@ What remains:
 | #975 | Accessibility, Motion, Platform, Input, Navigation, Feedback, Errors, Onboarding, Writing |
 | This pull request | Layout, Perceived performance, Privacy, Localization (the system's formats) |
 | Visual design (`wt/visual2`) | Visual design (colour roles, tint and fade steps, two elevation levels, heading roles and outlined icons, each held by a lint) |
-| Localization (`wt/l10n2`) | Localization (a Fluent catalog, its first slice and a pseudo-locale audit) |
+| Localization (`wt/l10n2`) | Localization (a Fluent catalog every page reads, a lint over all of them and a pseudo-locale audit of every page) |
