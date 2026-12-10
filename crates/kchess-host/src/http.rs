@@ -7,5 +7,10 @@ pub fn client() -> reqwest::ClientBuilder {
             .install_default()
             .ok();
     });
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the one client builder, started once the TLS provider is installed"
+    )]
     reqwest::Client::builder()
 }
+

@@ -25,6 +25,12 @@ disallowed-methods = [
     { path = "std::thread::available_parallelism", reason = "misses KCHESS_CORES, which sizes work as a CI runner would", replacement = "kchess_host::env::cores" },
     # GPUI Kit's toast has no role and no live setting: a screen reader heard no notice.
     { path = "gpui_component::WindowExt::push_notification", reason = "a toast alone is silent to a screen reader", replacement = "kchess_ui::notice::PushNotice::push_notice" },
+    # reqwest takes its TLS from the process's rustls provider, which `kchess_host::http::client`
+    # installs: a client built any other way panics when it first needs TLS. Tests too.
+    { path = "reqwest::get", reason = "skips the TLS provider", replacement = "kchess_host::http::client" },
+    { path = "reqwest::Client::new", reason = "skips the TLS provider", replacement = "kchess_host::http::client" },
+    { path = "reqwest::Client::builder", reason = "skips the TLS provider", replacement = "kchess_host::http::client" },
+    { path = "reqwest::ClientBuilder::new", reason = "skips the TLS provider", replacement = "kchess_host::http::client" },
     # serde_json reads a reader a byte at a time: read it whole, then parse.
     { path = "serde_json::from_reader", reason = "parsing from a reader is many times slower than from a buffer", replacement = "serde_json::from_slice" },
 ]
