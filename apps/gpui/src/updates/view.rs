@@ -456,8 +456,12 @@ fn target_block(updates: &Updates, version: String, palette: &Palette) -> Div {
                 .text_size(font::SMALL)
                 .text_color(palette.text_muted)
                 .children(updates.released.as_ref().and_then(|date| {
-                    crate::dates::written_date(date)
-                        .map(|date| format!("Released {}", date.strftime("%b %-d, %Y")))
+                    crate::dates::written_date(date).map(|date| {
+                        format!(
+                            "Released {}",
+                            crate::dates::date_format(date, kchess_ui::locale::Form::Date)
+                        )
+                    })
                 }))
                 .child(release_notes(updates, palette)),
         )

@@ -2,11 +2,269 @@
 //! name, lies inside the window across (a page scrolls only down), and overlaps no other control.
 //! No control is under 24 px (WCAG 2.5.8). A button or select in a row with a bar of pills is the
 //! bar's height: History's Export was 24 px beside a 30 px bar.
-use gpui_kit::{px, size};
+use gpui_kit::test::{ElementSnapshot, TestQueryExt as _};
+use gpui_kit::{Role, px, size};
 
 use super::{Harness, SIZES};
 use crate::pages::Page;
 
+const CONTROLS: [Role; 15] = [
+    Role::Button,
+    Role::Link,
+    Role::Tab,
+    Role::TextInput,
+    Role::PasswordInput,
+    Role::MultilineTextInput,
+    Role::SearchInput,
+    Role::ComboBox,
+    Role::Switch,
+    Role::CheckBox,
+    Role::RadioButton,
+    Role::Slider,
+    Role::SpinButton,
+    Role::MenuItem,
+    Role::ListBoxOption,
+];
+
+/// The fields among them: text a person types.
+const FIELDS: [Role; 4] = [
+    Role::TextInput,
+    Role::PasswordInput,
+    Role::MultilineTextInput,
+    Role::SearchInput,
+];
+
+/// The controls a person can reach: while Settings' dialog is open, only its own, as the page
+/// under its overlay takes no clicks. A notice's own Close (GPUI Kit's toast, which shows it
+/// only while the pointer is over the notice, and hides the notice by itself) is not the page's.
+fn in_front(elements: Vec<ElementSnapshot>) -> Vec<ElementSnapshot> {
+    let toasts = gpui_kit::ElementId::from("notification-list");
+    let in_toast = |e: &ElementSnapshot| {
+        e.path().iter().any(|id| match id {
+            gpui_kit::ElementId::NamedInteger(name, _) => {
+                gpui_kit::ElementId::Name(name.clone()) == toasts
+            }
+            _ => false,
+        })
+    };
+    let elements = elements.into_iter().filter(|e| !in_toast(e));
+    let dialog = gpui_kit::ElementId::from("settings-dialog");
+    let elements: Vec<ElementSnapshot> = elements.collect();
+    if !elements.iter().any(|e| e.path().contains(&dialog)) {
+        return elements;
+    }
+    elements
+        .into_iter()
+        .filter(|e| e.path().contains(&dialog))
+        .collect()
+}
+
+#[derive(Default)]
+struct Findings {
+    problems: Vec<String>,
+    small: Vec<String>,
+}
+
+fn every_page_at(app: &mut Harness, sizes: &[(f32, f32)]) -> Findings {
+    let mut findings = Findings::default();
+    let pages: Vec<(Page, &'static str)> =
+        Page::all().map(|page| (page, page.info().label)).collect();
+    for &(width, height) in sizes {
+        app.cx
+            .simulate_window_resize(app.window, size(px(width), px(height)));
+        let (across, zoom) =
+            app.with_window(|window, _| (window.viewport_size().width.as_f32(), window.zoom()));
+        for &(page, label) in &pages {
+            app.with_window(|window, cx| crate::shell::open(page, window, cx));
+            app.settle();
+            let controls = app.with_window(|window, _| in_front(window.elements()));
+            check(
+                &format!("{label} at {width}×{height}, zoom {zoom}"),
+                across,
+                &controls,
+                &mut findings,
+            );
+        }
+    }
+    findings
+}
+
+fn assert_no_findings(findings: &Findings) {
+    assert!(
+        findings.problems.is_empty() && findings.small.is_empty(),
+        "controls out of place or under 24 px:\n  {}",
+        findings
+            .problems
+            .iter()
+            .chain(&findings.small)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n  ")
+    );
+}
+
+#[gpui_kit::test]
+fn every_page_lays_out_its_controls_either_side_of_each_size_class(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    use kchess_ui_nav::size_class::{EXPANDED_FROM, MEDIUM_FROM, SizeClass};
+    let mut app = Harness::start(cx);
+    let (widest, tallest) = SIZES[SIZES.len() - 1];
+    app.cx
+        .simulate_window_resize(app.window, size(px(widest), px(tallest)));
+    app.with_window(|window, cx| crate::shell::open(Page::Dashboard, window, cx));
+    app.settle();
+    let page = app.with_window(|window, _| {
+        kchess_ui_nav::play_layout::page_area(window).expect("the page area")
+    });
+    let beside = widest - page.width.as_f32();
+    let classes = [
+        (MEDIUM_FROM.as_f32() - 10., SizeClass::Compact),
+        (MEDIUM_FROM.as_f32() + 10., SizeClass::Medium),
+        (EXPANDED_FROM.as_f32() - 10., SizeClass::Medium),
+        (EXPANDED_FROM.as_f32() + 10., SizeClass::Expanded),
+    ];
+    for (page_width, class) in classes {
+        app.cx
+            .simulate_window_resize(app.window, size(px(page_width + beside), px(700.)));
+        app.settle();
+        let measured = app.with_window(|window, _| SizeClass::of_page(window));
+        assert_eq!(measured, class, "a page {page_width} px wide");
+    }
+    let sizes = classes.map(|(page_width, _)| (page_width + beside, 700.));
+    assert_no_findings(&every_page_at(&mut app, &sizes));
+}
+
+#[gpui_kit::test]
+fn every_page_lays_out_its_controls_at_the_largest_interface_sizes(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    use crate::interface_zoom::{Setting, choose, largest_for, percent, smallest_window};
+    let mut app = Harness::start(cx);
+    for chosen in [200, 300] {
+        app.cx
+            .simulate_window_resize(app.window, size(px(640.), px(620.)));
+        app.with_window(|window, cx| choose(Setting::Percent(chosen), window, cx));
+        app.settle();
+        let (shown, largest, min, grown) = app.with_window(|window, cx| {
+            (
+                percent(window, cx),
+                largest_for(window, cx),
+                window.min_size(),
+                window.bounds().size,
+            )
+        });
+        assert!(largest < chosen, "the test display holds {largest}%");
+        assert_eq!(
+            shown, largest,
+            "{chosen}% is held to what the display holds"
+        );
+        let (width, height) = smallest_window(largest);
+        assert_eq!(min, Some(size(px(width), px(height))));
+        assert!(
+            grown.width >= px(width) && grown.height >= px(height),
+            "the window grew to {width}×{height}: {grown:?}"
+        );
+        let findings = every_page_at(&mut app, &[(width, height)]);
+        let viewport = app.with_window(|window, _| window.viewport_size());
+        assert!(
+            viewport.width >= px(639.5) && viewport.height >= px(619.5),
+            "the page keeps the smallest window's room at {largest}%: {viewport:?}"
+        );
+        assert_no_findings(&findings);
+    }
+}
+
+fn check(page: &str, width: f32, elements: &[ElementSnapshot], findings: &mut Findings) {
+    let controls: Vec<&ElementSnapshot> = elements
+        .iter()
+        .filter(|e| e.visible() && e.role().is_some_and(|role| CONTROLS.contains(&role)))
+        .collect();
+    for (index, control) in controls.iter().enumerate() {
+        let name = describe(control);
+        let bounds = control.bounds();
+        if control.label().is_none_or(str::is_empty) {
+            findings
+                .problems
+                .push(format!("{page}: {name} has no name"));
+        }
+        if f32::from(bounds.left()) < -0.5 || f32::from(bounds.right()) > width + 0.5 {
+            findings.problems.push(format!(
+                "{page}: {name} is cut off at the side ({bounds:?})"
+            ));
+        }
+        // A field's accessible element is its editor's text line, not the box around it (GPUI
+        // Kit 0.9 marks the frame presentational), so only its width says how big it is.
+        let reach = if control.role().is_some_and(|role| FIELDS.contains(&role)) {
+            bounds.size.width
+        } else {
+            bounds.size.width.min(bounds.size.height)
+        };
+        if f32::from(reach) < 24. {
+            findings
+                .small
+                .push(format!("{page}: {name} {:?}", bounds.size));
+        }
+        for other in &controls[index + 1..] {
+            let (a, b) = (bounds, other.bounds());
+            let across = f32::from(a.right().min(b.right()) - a.left().max(b.left()));
+            let down = f32::from(a.bottom().min(b.bottom()) - a.top().max(b.top()));
+            let nested = contains(a, b) || contains(b, a);
+            if across > 1. && down > 1. && !nested {
+                findings
+                    .problems
+                    .push(format!("{page}: {name} overlaps {}", describe(other)));
+            }
+        }
+    }
+    check_rows(page, elements, findings);
+}
+
+/// Buttons and selects in a row with a bar of pills: centred on the bar's middle and near it.
+/// Each is the bar's height. A field is left out: its element is its text line, not its box.
+fn check_rows(page: &str, elements: &[ElementSnapshot], findings: &mut Findings) {
+    let shown = |role: Role| {
+        elements
+            .iter()
+            .filter(move |e| e.visible() && e.role() == Some(role))
+    };
+    for bar in shown(Role::TabList) {
+        let row = bar.bounds();
+        for control in shown(Role::Button).chain(shown(Role::ComboBox)) {
+            let bounds = control.bounds();
+            let middle = f32::from(bounds.center().y - row.center().y).abs();
+            let apart = f32::from((bounds.left() - row.right()).max(row.left() - bounds.right()));
+            if contains(row, bounds) || middle > 2. || apart > 320. {
+                continue;
+            }
+            if f32::from(bounds.size.height - row.size.height).abs() > 0.5 {
+                findings.problems.push(format!(
+                    "{page}: {} is {:?} tall beside a bar of pills {:?} tall",
+                    describe(control),
+                    bounds.size.height,
+                    row.size.height
+                ));
+            }
+        }
+    }
+}
+
+fn contains(
+    outer: gpui_kit::Bounds<gpui_kit::Pixels>,
+    inner: gpui_kit::Bounds<gpui_kit::Pixels>,
+) -> bool {
+    outer.left() <= inner.left()
+        && outer.top() <= inner.top()
+        && outer.right() >= inner.right()
+        && outer.bottom() >= inner.bottom()
+}
+
+fn describe(control: &ElementSnapshot) -> String {
+    match control.label() {
+        Some(label) => format!("{:?} {label:?}", control.role()),
+        None => format!("{:?} {:?}", control.role(), control.path().last()),
+    }
+}
 fn spoken_tree(app: &mut Harness) -> Vec<(String, String, String, Option<u64>)> {
     app.with_window(super::draw);
     let tree = app

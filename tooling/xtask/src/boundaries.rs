@@ -19,6 +19,7 @@
 mod apart;
 mod beside_board;
 mod core_crates;
+mod dates;
 mod doctests;
 mod documents;
 mod error_notices;

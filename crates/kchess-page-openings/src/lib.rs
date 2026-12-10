@@ -4,6 +4,7 @@
 
 use kchess_hack as _;
 
+use kchess_ui::locale::Form;
 use kchess_ui::{chart, quick_pick, theme};
 use kchess_ui_app::{core, log, prefs};
 use kchess_ui_board::{board, game, notation, widgets};
@@ -315,11 +316,11 @@ impl OpeningsPage {
             .iter()
             .filter_map(|month| {
                 let key = &month.month;
-                let date = jiff::civil::Date::strptime("%Y-%m-%d", format!("{key}-01")).ok()?;
+                let date: jiff::civil::Date = format!("{key}-01").parse().ok()?;
                 Some(ChartPoint {
                     value: (month.share * 1000.).round() / 10.,
-                    short: date.strftime("%b %y").to_string().into(),
-                    long: date.strftime("%b %-d, %Y").to_string().into(),
+                    short: kchess_ui::dates::date_format(date, Form::MonthYear).into(),
+                    long: kchess_ui::dates::date_format(date, Form::Date).into(),
                 })
             })
             .collect();

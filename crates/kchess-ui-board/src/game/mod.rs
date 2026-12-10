@@ -76,20 +76,12 @@ pub fn engine_level_label(level: &str) -> String {
 
 /// "Oct 22, 2026" in local time.
 pub fn game_date(millis: f64) -> String {
-    crate::dates::local_format(millis, "%b %-d, %Y")
+    crate::dates::local_format(millis, kchess_ui::locale::Form::Date)
 }
 
 /// "Nov 4", or "Nov 4, 2025" outside this year: a game's day where space is short.
 pub(crate) fn short_game_date(millis: f64) -> String {
-    crate::dates::local(millis)
-        .map(|date| {
-            if date.year() == jiff::ZonedDateTime::now().year() {
-                date.strftime("%b %-d").to_string()
-            } else {
-                date.strftime("%b %-d, %Y").to_string()
-            }
-        })
-        .unwrap_or_default()
+    crate::dates::local_day(millis)
 }
 
 /// The Chess960 start numbered `n`.

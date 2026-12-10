@@ -47,7 +47,7 @@ pub(crate) struct DailyPuzzle {
 
 /// Today, in UTC: Lichess's puzzle of the day changes when it does.
 pub(crate) fn utc_day() -> String {
-    jiff::Timestamp::now().strftime("%Y-%m-%d").to_string()
+    crate::dates::utc_today_iso()
 }
 
 /// How long until the UTC day ends, and Lichess has a new puzzle of the day.

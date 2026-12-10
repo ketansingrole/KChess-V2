@@ -1325,7 +1325,15 @@ fn start(profile: &Path, width: f32, height: f32) -> (HeadlessAppContext, AnyWin
     cx.update(|cx| crate::core::start(profile.to_path_buf(), cx))
         .expect("the core opens the profile");
     cx.update(crate::startup::start);
-    cx.run_until_parked();
+    let waited = std::time::Instant::now();
+    while !cx.update(|cx| cx.has_global::<crate::startup::Started>() && !cx.windows().is_empty()) {
+        assert!(
+            waited.elapsed() < std::time::Duration::from_secs(30),
+            "the app started"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        cx.run_until_parked();
+    }
     let window = cx
         .update(|cx| cx.windows().first().copied())
         .expect("the main window opened");

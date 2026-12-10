@@ -14,27 +14,6 @@
         "type": "null"
       }
     },
-    "accountEmail": {
-      "params": [
-        {
-          "name": "account",
-          "optional": false,
-          "schema": {
-            "$ref": "#/$defs/Username"
-          }
-        }
-      ],
-      "answer": {
-        "anyOf": [
-          {
-            "$ref": "#/$defs/NeedsReconnect"
-          },
-          {
-            "type": "string"
-          }
-        ]
-      }
-    },
     "accountKid": {
       "params": [
         {
@@ -1179,6 +1158,12 @@
           }
         }
       ],
+      "answer": {
+        "type": "null"
+      }
+    },
+    "deleteAllData": {
+      "params": [],
       "answer": {
         "type": "null"
       }

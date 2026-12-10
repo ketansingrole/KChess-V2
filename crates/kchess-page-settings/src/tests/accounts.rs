@@ -19,7 +19,6 @@ fn accounts_core(script: &kchess_ui_app::scripted::Script, accounts: &Arc<Mutex<
             accounts.retain(|account| account.username != call.username.0);
             Ok(app_data(accounts.clone()))
         })
-        .answer::<calls::AccountEmail>(Reply::Done("player@example.org".into()))
         .answer::<calls::AccountKid>(Reply::Done(false));
 }
 

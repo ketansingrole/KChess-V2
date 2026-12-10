@@ -21,10 +21,6 @@ use crate::loading::Loading;
 use crate::theme::{Palette, radii};
 use crate::widgets::{self, KeyboardFocus as _, Pressable as _};
 
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-
 /// What a record reads as: "Won 12 · Drawn 5 · Lost 3 · 72%".
 pub(crate) fn record_text(record: &GameDbRecord) -> String {
     let parts = [
@@ -125,11 +121,21 @@ impl PlayerReport {
             .ratings
             .iter()
             .map(|point| {
-                let month = MONTHS[usize::from(point.month.clamp(1, 12)) - 1];
+                let month = point.month.clamp(1, 12) as i8;
+                let label = i16::try_from(point.year)
+                    .ok()
+                    .and_then(|year| {
+                        kchess_ui::dates::month_format(
+                            year,
+                            month,
+                            kchess_ui::locale::Form::MonthYear,
+                        )
+                    })
+                    .unwrap_or_default();
                 ChartPoint {
                     value: f64::from(point.rating),
-                    short: format!("{month} {:02}", point.year.rem_euclid(100)).into(),
-                    long: format!("{month} {}", point.year).into(),
+                    short: label.clone().into(),
+                    long: label.into(),
                 }
             })
             .collect();

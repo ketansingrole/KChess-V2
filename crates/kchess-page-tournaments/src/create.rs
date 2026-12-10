@@ -63,7 +63,7 @@ pub(super) fn next_round_hour(now: &jiff::ZonedDateTime) -> String {
         .mode(jiff::RoundMode::Ceil);
     now.checked_add(jiff::Span::new().hours(1))
         .and_then(|next| next.round(up))
-        .map(|next| next.strftime("%Y-%m-%d %H:%M").to_string())
+        .map(|next| kchess_ui::dates::start_field(next.timestamp().as_millisecond() as f64))
         .unwrap_or_default()
 }
 

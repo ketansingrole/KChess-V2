@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use gpui_kit::{App, Context, Div, Global, Subscription};
+use gpui_kit::{App, Context, Div, Global, Subscription, Window};
 use kchess_contracts::types::Settings;
 
 use crate::SettingsPage;
@@ -40,6 +40,8 @@ pub struct Host {
     /// What Settings follows of the app, drawn again when any of it changes (the updater, the
     /// icon).
     pub follow: Option<Follow>,
+    pub open_privacy: Option<fn(&mut Window, &mut App)>,
+    pub quit: Option<fn(&mut App)>,
 }
 
 impl Global for Host {}
@@ -78,4 +80,14 @@ pub(crate) fn updater(cx: &App) -> Option<Updater> {
 /// The app's state Settings follows (`Host::follow`).
 pub(crate) fn follow(cx: &mut Context<SettingsPage>) -> Vec<Subscription> {
     host(cx).follow.map_or_else(Vec::new, |follow| follow(cx))
+}
+
+pub(crate) fn privacy_policy(cx: &App) -> Option<fn(&mut Window, &mut App)> {
+    host(cx).open_privacy
+}
+
+pub(crate) fn quit(cx: &mut App) {
+    if let Some(quit) = host(cx).quit {
+        quit(cx);
+    }
 }

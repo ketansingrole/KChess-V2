@@ -176,7 +176,7 @@ fn continue_line(session: &ComputerSession) -> Option<Unfinished> {
 
 /// "Oct 22": the day a game started, in local time.
 fn short_date(millis: f64) -> String {
-    crate::dates::local_format(millis, "%b %-d")
+    crate::dates::local_format(millis, kchess_ui::locale::Form::MonthDay)
 }
 
 /// Home's buttons, as Quick Pick offers them; its Sync games is the app's own _Sync Lichess

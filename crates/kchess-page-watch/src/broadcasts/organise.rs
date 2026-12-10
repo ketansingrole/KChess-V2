@@ -938,7 +938,7 @@ impl RoundDialog {
             editing
                 .as_ref()
                 .and_then(|r| r.starts_at)
-                .map(|at| crate::dates::local_format(at as f64, "%Y-%m-%d %H:%M")),
+                .map(|at| crate::dates::start_field(at as f64)),
             "YYYY-MM-DD HH:MM",
         );
         let delay = line(window, cx, None, "Seconds");

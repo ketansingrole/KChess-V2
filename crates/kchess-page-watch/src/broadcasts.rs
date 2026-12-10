@@ -125,7 +125,7 @@ fn timing(item: &BroadcastSummary, now: f64) -> String {
     } else if minutes < 24. * 60. {
         format!("in {} hours", (minutes / 60.).ceil())
     } else {
-        crate::dates::local_format(starts, "%b %-d, %-I:%M %p")
+        crate::dates::local_format(starts, kchess_ui::locale::Form::DayTime)
     }
 }
 
