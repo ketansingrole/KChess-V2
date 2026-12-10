@@ -1,4 +1,4 @@
-# 0400. The board is drawn as a cached view
+# 0155. The board is drawn as a cached view
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

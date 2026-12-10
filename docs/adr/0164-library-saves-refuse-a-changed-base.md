@@ -1,4 +1,4 @@
-# 0409. A save of a session or a study names what it was based on, and is refused when the profile changed since
+# 0164. A save of a session or a study names what it was based on, and is refused when the profile changed since
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

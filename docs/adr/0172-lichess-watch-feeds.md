@@ -1,4 +1,4 @@
-# 0417. Watching a Lichess TV channel or game asks again when its feed goes quiet
+# 0172. Watching a Lichess TV channel or game asks again when its feed goes quiet
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

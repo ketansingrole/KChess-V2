@@ -1,4 +1,4 @@
-# 0404. Pieces slide as Chessground animates, and only when a slide can keep up
+# 0159. Pieces slide as Chessground animates, and only when a slide can keep up
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

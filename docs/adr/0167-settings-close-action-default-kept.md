@@ -1,4 +1,4 @@
-# 0412. Choosing the platform's own close action keeps the setting at Default
+# 0167. Choosing the platform's own close action keeps the setting at Default
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

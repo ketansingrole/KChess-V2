@@ -1,4 +1,4 @@
-# 0416. A TV game's move list is lined up with Lichess's export and never shows a wrong move
+# 0171. A TV game's move list is lined up with Lichess's export and never shows a wrong move
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 
