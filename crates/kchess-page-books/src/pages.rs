@@ -18,9 +18,10 @@ use shakmaty::variant::VariantPosition;
 use crate::board::BoardState;
 use crate::prefs::ViewPreference;
 use crate::shelf::{Listed, keep_listed, listed};
-use crate::theme::{Palette, radii, tint};
+use crate::theme::{Palette, Tint, radii, tint};
 use crate::widgets::KeyboardFocus as _;
 use crate::{BooksPage, TOOLBAR, diagram_id};
+use kchess_ui::theme::elevation::{Elevate as _, Elevation};
 
 /// The room around the book's pages, and between them.
 const BOOK_PADDING: Pixels = px(12.);
@@ -373,7 +374,7 @@ impl BooksPage {
                     .border_1()
                     .border_color(palette.border)
                     .bg(palette.elevated)
-                    .shadow_md()
+                    .elevate(Elevation::Raised, palette)
                     .child(
                         Button::new("books-previous-page")
                             .small()
@@ -480,16 +481,16 @@ impl BooksPage {
                             palette.primary
                         } else {
                             // Seen against the page's paper, which is white whatever the theme.
-                            tint(palette.primary, 60.)
+                            tint(palette.primary, Tint::Heavy)
                         })
                         .when(reading == Some(index), |outline| {
-                            outline.bg(tint(palette.primary, 15.))
+                            outline.bg(tint(palette.primary, Tint::Light))
                         })
                         .cursor_pointer()
                         .hover(|style| {
                             style
                                 .border_color(palette.primary)
-                                .bg(tint(palette.primary, 10.))
+                                .bg(tint(palette.primary, Tint::Faint))
                         })
                         .aria_label(SharedString::from(format!(
                             "Diagram {} on page {}",
@@ -511,7 +512,7 @@ impl BooksPage {
                     .relative()
                     .w_full()
                     .aspect_ratio(width / height)
-                    .bg(white())
+                    .bg(kchess_ui::theme::paper())
                     .border_1()
                     .border_color(palette.border)
                     .when_some(drawn, |sheet, drawn| {

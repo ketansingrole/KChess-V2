@@ -11,7 +11,7 @@ use kchess_ui::theme::font;
 use shakmaty::{Color, Piece, Role};
 
 use super::{ChessBoard, looks};
-use crate::theme::{Palette, radii, tint};
+use crate::theme::{Palette, Tint, radii, tint};
 use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
 
@@ -77,9 +77,11 @@ pub fn pocket(board: &Entity<ChessBoard>, color: Color, cx: &App) -> Option<AnyE
             .justify_center()
             .rounded(radii::BOX)
             .aria_label(label)
-            .when(count == 0, |slot| slot.opacity(0.25))
+            .when(count == 0, |slot| {
+                slot.opacity(kchess_ui::theme::chess::fade::EMPTY_POCKET)
+            })
             .when(selected, |slot| {
-                slot.bg(tint(palette.primary, 30.))
+                slot.bg(tint(palette.primary, Tint::Medium))
                     .border_1()
                     .border_color(palette.primary)
             })

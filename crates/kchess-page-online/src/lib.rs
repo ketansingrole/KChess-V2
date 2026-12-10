@@ -1069,7 +1069,7 @@ fn time_grid(minutes_now: f64, palette: &Palette) -> Div {
                     palette.border
                 })
                 .bg(if chosen {
-                    crate::theme::tint(palette.primary, 12.)
+                    crate::theme::tint(palette.primary, kchess_ui::theme::Tint::Faint)
                 } else {
                     palette.bg
                 })

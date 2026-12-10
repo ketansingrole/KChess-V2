@@ -28,7 +28,7 @@ pub(super) struct Frame {
 }
 
 /// A destination dot in the middle of `cell`, Chessground's.
-fn paint_dot(window: &mut Window, cell: Bounds<Pixels>, side: Pixels, color: u32) {
+fn paint_dot(window: &mut Window, cell: Bounds<Pixels>, side: Pixels, color: Hsla) {
     let diameter = side * DOT;
     let dot = Bounds::new(
         point(
@@ -37,7 +37,7 @@ fn paint_dot(window: &mut Window, cell: Bounds<Pixels>, side: Pixels, color: u32
         ),
         size(diameter, diameter),
     );
-    window.paint_quad(gpui_kit::fill(dot, rgba(color)).corner_radii(diameter / 2.));
+    window.paint_quad(gpui_kit::fill(dot, color).corner_radii(diameter / 2.));
 }
 
 pub(super) fn paint_frame(frame: Frame, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
@@ -61,24 +61,24 @@ pub(super) fn paint_frame(frame: Frame, bounds: Bounds<Pixels>, window: &mut Win
             size(side, side),
         )
     };
-    let fill = |window: &mut Window, square: Square, color: u32| {
-        window.paint_quad(gpui_kit::fill(at(square), rgba(color)).corner_radii(rounded(square)));
+    let fill = |window: &mut Window, square: Square, color: Hsla| {
+        window.paint_quad(gpui_kit::fill(at(square), color).corner_radii(rounded(square)));
     };
     if let Some((from, to)) = frame.state.last_move {
-        fill(window, from, LAST_MOVE);
-        fill(window, to, LAST_MOVE);
+        fill(window, from, chess::last_move());
+        fill(window, to, chess::last_move());
     }
     if let Some(selected) = frame.selected {
-        fill(window, selected, SELECTED);
+        fill(window, selected, chess::selected());
         if frame.show_dests {
             for &to in frame.state.dests.get(&selected).into_iter().flatten() {
                 let cell = at(to);
                 if frame.hovered == Some(to) {
-                    fill(window, to, DEST_HOVER);
+                    fill(window, to, chess::destination_hover());
                 } else if frame.pieces.piece_at(to).is_some() {
-                    paint_corners(window, cell, rounded(to), rgba(DEST_CORNER));
+                    paint_corners(window, cell, rounded(to), chess::destination_corner());
                 } else {
-                    paint_dot(window, cell, side, DEST_DOT);
+                    paint_dot(window, cell, side, chess::destination());
                 }
             }
         }
@@ -86,29 +86,29 @@ pub(super) fn paint_frame(frame: Frame, bounds: Bounds<Pixels>, window: &mut Win
     if frame.show_dests {
         for &to in &frame.drop_dests {
             if frame.hovered == Some(to) {
-                fill(window, to, DEST_HOVER);
+                fill(window, to, chess::destination_hover());
                 continue;
             }
             let cell = at(to);
-            paint_dot(window, cell, side, DEST_DOT);
+            paint_dot(window, cell, side, chess::destination());
         }
     }
     for &(from, to) in &frame.queued {
-        fill(window, from, PREMOVE);
-        fill(window, to, PREMOVE);
+        fill(window, from, chess::premove());
+        fill(window, to, chess::premove());
     }
     if frame.show_dests {
         for &to in &frame.premove_dests {
             let cell = at(to);
             if frame.hovered == Some(to) {
-                fill(window, to, PREMOVE_HOVER);
+                fill(window, to, chess::premove_hover());
                 continue;
             }
             if frame.pieces.piece_at(to).is_some() {
-                paint_corners(window, cell, rounded(to), rgba(PREMOVE_CORNER));
+                paint_corners(window, cell, rounded(to), chess::premove_hover());
                 continue;
             }
-            paint_dot(window, cell, side, PREMOVE_DOT);
+            paint_dot(window, cell, side, chess::premove());
         }
     }
     if let Some(square) = frame.state.hint {
@@ -176,7 +176,7 @@ fn paint_circle(circle: &Circle, cell: Bounds<Pixels>, window: &mut Window) {
         )
         .corner_radii(outer)
         .border_widths(width)
-        .border_color(Hsla::from(rgb(circle.color)).opacity(SHAPES)),
+        .border_color(circle.color.opacity(SHAPES)),
     );
 }
 
@@ -198,8 +198,8 @@ fn paint_hint(cell: Bounds<Pixels>, window: &mut Window) {
                 .border_color(border),
         );
     };
-    let green = rgb(chess::HINT);
-    let tint = Hsla::from(green).opacity(0.22);
+    let green = chess::hint();
+    let tint = green.opacity(kchess_ui::theme::Tint::Soft.share());
     let disc = unit * 42.;
     window.paint_quad(
         gpui_kit::fill(
@@ -215,10 +215,10 @@ fn paint_hint(cell: Bounds<Pixels>, window: &mut Window) {
         42.,
         14.,
         Hsla::transparent_black(),
-        Hsla::white().opacity(0.8),
+        chess::hint_halo(),
         window,
     );
-    ring(42., 9., Hsla::transparent_black(), green.into(), window);
+    ring(42., 9., Hsla::transparent_black(), green, window);
 }
 
 /// Chessground's arrow, in one fill so its overlaps are not darker: a
@@ -271,8 +271,7 @@ fn paint_arrow(
     );
     path.close();
     if let Ok(path) = path.build() {
-        let mut color = rgba((arrow.color << 8) | 0xff);
-        color.a = arrow.opacity * SHAPES;
+        let color = arrow.color.opacity(arrow.opacity * SHAPES);
         window.paint_path(path, color);
     }
 }
@@ -295,7 +294,7 @@ fn square_corners(
 
 /// Chessground's mark on a square the piece can take: the corners outside a circle, but for one
 /// on the board's rounded corner (`board`), which would stand out past it.
-fn paint_corners(window: &mut Window, cell: Bounds<Pixels>, board: Corners<Pixels>, color: Rgba) {
+fn paint_corners(window: &mut Window, cell: Bounds<Pixels>, board: Corners<Pixels>, color: Hsla) {
     let side = cell.size.width;
     // The circle reaches 80% of the way to the corners; it cuts each edge this far from a corner.
     let radius = side * 0.5657;
@@ -347,6 +346,7 @@ fn paint_corners(window: &mut Window, cell: Bounds<Pixels>, board: Corners<Pixel
 /// #e70000 25%, transparent 89%)` over a square, its ellipse reaching the corners).
 pub(super) fn check_rings(side: Pixels) -> Vec<(Pixels, Hsla)> {
     const BANDS: usize = 28;
+    let glow = chess::check_glow();
     let reach = side * std::f32::consts::FRAC_1_SQRT_2;
     let (solid, gone) = (reach * 0.25, reach * 0.89);
     let mut rings = Vec::with_capacity(BANDS + 1);
@@ -359,7 +359,7 @@ pub(super) fn check_rings(side: Pixels) -> Vec<(Pixels, Hsla)> {
         let alpha = 1. - (1. - wanted) / (1. - below);
         below = wanted;
         // Darkening toward #a90000 as it fades out, as the gradient's stops do.
-        let mut color = red_between(0xa90000, 0xe70000, wanted);
+        let mut color = red_between(glow.rim, glow.body, wanted);
         color.a = alpha.clamp(0., 1.);
         rings.push((outer, color));
     }
@@ -367,14 +367,17 @@ pub(super) fn check_rings(side: Pixels) -> Vec<(Pixels, Hsla)> {
     const CORE: usize = 6;
     for step in 0..CORE {
         let share = step as f32 / CORE as f32;
-        rings.push((solid * (1. - share), red_between(0xe70000, 0xff0000, share)));
+        rings.push((
+            solid * (1. - share),
+            red_between(glow.body, glow.core, share),
+        ));
     }
     rings
 }
 
 /// The red `share` of the way from `from` to `to`, opaque.
-fn red_between(from: u32, to: u32, share: f32) -> Hsla {
-    let (from, to) = (rgb(from), rgb(to));
+fn red_between(from: Hsla, to: Hsla, share: f32) -> Hsla {
+    let (from, to) = (from.to_rgb(), to.to_rgb());
     Rgba {
         r: from.r + (to.r - from.r) * share,
         g: from.g + (to.g - from.g) * share,

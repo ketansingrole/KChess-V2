@@ -199,13 +199,20 @@ impl LocalPage {
                 div()
                     .text_size(font::LARGE)
                     .font_weight(FontWeight::MEDIUM)
-                    .opacity(0.75)
+                    .opacity(kchess_ui::theme::fade::SUBDUED)
                     .child(format!("Player {index}")),
             )
             .child(crate::widgets::timer(time.clone(), digits))
-            .child(div().text_size(font::LARGE).opacity(0.75).child(
-                crate::widgets::format_counted(moves as f64, "move", "moves"),
-            ))
+            .child(
+                div()
+                    .text_size(font::LARGE)
+                    .opacity(kchess_ui::theme::fade::SUBDUED)
+                    .child(crate::widgets::format_counted(
+                        moves as f64,
+                        "move",
+                        "moves",
+                    )),
+            )
             .child(
                 div()
                     .text_size(font::SMALL)

@@ -2,6 +2,9 @@
 //! `kchess_domain::theme`, then given to GPUI Kit's
 //! theme so every component paints with them. Follows the system appearance when Settings says so.
 
+pub mod chess;
+pub mod elevation;
+
 use std::rc::Rc;
 
 use gpui_kit::component::{Theme, ThemeConfig};
@@ -54,7 +57,7 @@ pub mod radii {
 }
 
 pub mod font {
-    use gpui_kit::{Pixels, px};
+    use gpui_kit::{FontWeight, Pixels, Styled, px};
 
     pub const CAPTION: Pixels = px(11.);
     pub const SMALL: Pixels = px(12.);
@@ -65,6 +68,33 @@ pub mod font {
     pub const DISPLAY: Pixels = px(28.);
     pub const HERO: Pixels = px(36.);
     pub const GIANT: Pixels = px(72.);
+
+    pub const HEADING_WEIGHT: FontWeight = FontWeight::SEMIBOLD;
+    pub const FIGURE_WEIGHT: FontWeight = FontWeight::MEDIUM;
+
+    pub trait TextRole: Styled + Sized {
+        fn text_title(self) -> Self {
+            self.text_size(TITLE).font_weight(HEADING_WEIGHT)
+        }
+
+        fn text_heading(self) -> Self {
+            self.text_size(HEADING).font_weight(HEADING_WEIGHT)
+        }
+
+        fn text_display(self) -> Self {
+            self.text_size(DISPLAY).font_weight(FIGURE_WEIGHT)
+        }
+
+        fn text_hero(self) -> Self {
+            self.text_size(HERO).font_weight(FIGURE_WEIGHT)
+        }
+
+        fn text_giant(self) -> Self {
+            self.text_size(GIANT).font_weight(FIGURE_WEIGHT)
+        }
+    }
+
+    impl<E: Styled> TextRole for E {}
 }
 
 pub mod icon_size {
@@ -78,29 +108,6 @@ pub mod icon_size {
     pub const XL: Pixels = px(24.);
     pub const HUGE: Pixels = px(28.);
     pub const GIANT: Pixels = px(48.);
-}
-
-pub mod chess {
-    pub const EVAL_WHITE: u32 = 0xf2f0ea;
-    pub const EVAL_BLACK: u32 = 0x403d39;
-    pub const EVAL_TICK: u32 = 0x68645e;
-    pub const EVAL_MIDDLE: u32 = 0xd64f008c;
-    pub const SIDE_WHITE: u32 = 0xf4f4f4;
-    pub const SIDE_BLACK: u32 = 0x1c1c1c;
-    pub const SIDE_OUTLINE: u32 = 0x6b6b6b;
-    pub const WHITE_WINS: u32 = 0xf5f5f5;
-    pub const WHITE_WINS_TEXT: u32 = 0x222222;
-    pub const DRAWS: u32 = 0x9e9e9e;
-    pub const DRAWS_TEXT: u32 = 0xffffff;
-    pub const BLACK_WINS: u32 = 0x333333;
-    pub const BLACK_WINS_TEXT: u32 = 0xeeeeee;
-    pub const LIGHT_SQUARE: u32 = 0xf0d9b5;
-    pub const LIGHT_SQUARE_TEXT: u32 = 0x3a2e1e;
-    pub const GOOD_MOVE: u32 = 0x22ac38;
-    pub const INTERESTING_MOVE: u32 = 0xea45d8;
-    pub const HINT: u32 = 0x16a34a;
-    pub const PROMOTION_CHOICE: u32 = 0xb0b0b0;
-    pub const BADGE_TEXT: u32 = 0xffffff;
 }
 
 /// The default theme's id: no palette, KChess's own colors.
@@ -172,6 +179,7 @@ pub fn hex(text: &str) -> Hsla {
 #[derive(Clone, Copy)]
 pub struct Palette {
     pub dark: bool,
+    pub high_contrast: bool,
     pub bg: Hsla,
     pub elevated: Hsla,
     pub accented: Hsla,
@@ -200,6 +208,7 @@ impl Palette {
         let c = |name: &str| colors.get(name).map(|color| hex(color)).unwrap_or_default();
         Palette {
             dark,
+            high_contrast: false,
             bg: c("--ui-bg"),
             elevated: c("--ui-bg-elevated"),
             accented: c("--ui-bg-accented"),
@@ -265,9 +274,56 @@ pub fn categorical(slot: usize, dark: bool) -> Hsla {
     gpui_kit::rgb(colors[slot.clamp(1, 8) - 1]).into()
 }
 
-/// `color-mix(in srgb, color share%, transparent)`.
-pub fn tint(color: Hsla, share: f32) -> Hsla {
-    color.opacity(share / 100.)
+/// `color-mix(in srgb, color share%, transparent)`, at one of the tint steps.
+pub fn tint(color: Hsla, step: Tint) -> Hsla {
+    color.opacity(step.share())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tint {
+    Wash,
+    Faint,
+    Light,
+    Soft,
+    Medium,
+    Strong,
+    Heavy,
+}
+
+impl Tint {
+    pub fn share(self) -> f32 {
+        match self {
+            Tint::Wash => 0.04,
+            Tint::Faint => 0.1,
+            Tint::Light => 0.16,
+            Tint::Soft => 0.24,
+            Tint::Medium => 0.32,
+            Tint::Strong => 0.4,
+            Tint::Heavy => 0.6,
+        }
+    }
+}
+
+pub mod fade {
+    pub const SUBDUED: f32 = 0.75;
+    pub const DISABLED: f32 = 0.5;
+}
+
+pub fn data_color(hex: u32) -> Hsla {
+    rgb(hex).into()
+}
+
+pub fn paper() -> Hsla {
+    rgb(0xffffff).into()
+}
+
+pub fn medal(place: usize) -> Hsla {
+    rgb(match place {
+        0 => 0xd4a017,
+        1 => 0x9e9e9e,
+        _ => 0xb0703c,
+    })
+    .into()
 }
 
 /// Whether the window should be dark: the setting, or the system's appearance.
@@ -330,7 +386,10 @@ pub fn apply(window: &mut Window, cx: &mut App, choice: &ThemeChoice) {
         &choice.light
     };
     let resolved = colors(chosen, &choice.custom, dark);
-    cx.set_global(Palette::of(&resolved, dark));
+    cx.set_global(Palette {
+        high_contrast: chosen == crate::contrast::HIGH_CONTRAST_THEME,
+        ..Palette::of(&resolved, dark)
+    });
     match kit_config(&resolved, dark) {
         Ok(config) => {
             let theme = Theme::global_mut(cx);

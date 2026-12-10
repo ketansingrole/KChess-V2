@@ -22,6 +22,7 @@ use crate::log::ResultExt as _;
 use crate::theme::Palette;
 use crate::widgets::{self, DownloadRow, format_bytes};
 use kchess_ui::icon;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_nav::page::Page;
 
 /// What the page has measured, each in bytes.
@@ -149,8 +150,7 @@ fn kept_list(headline: String, kept: Vec<(u64, (Kind, DownloadRow))>, palette: &
                 .test_support()
                 .aria_label(headline.clone())
                 .pb(space::XS)
-                .text_size(font::HEADING)
-                .font_weight(FontWeight::MEDIUM)
+                .text_heading()
                 .child(headline),
         )
         .child(div().pb(space::XS).child(bar))
