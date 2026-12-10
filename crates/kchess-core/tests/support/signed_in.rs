@@ -12,6 +12,8 @@ use serde_json::{Value, json};
 /// The login `Alice` has, as Lichess sees it in `Authorization`.
 pub const ALICE_LOGIN: &str = "Bearer lip_alice";
 
+pub type Browser = Box<dyn Fn(String) + Send + Sync>;
+
 #[derive(Default)]
 pub struct SignedIn {
     core: OnceLock<Weak<Core>>,
@@ -19,8 +21,7 @@ pub struct SignedIn {
     pub events: Mutex<Vec<(String, Value)>>,
     /// The network the core sends through: `None` for the real one.
     transport: Option<Arc<dyn Transport>>,
-    /// Plays the browser for a page the core opens; without it the page cannot open.
-    pub browser: Mutex<Option<Box<dyn Fn(String) + Send + Sync>>>,
+    pub browser: Mutex<Option<Browser>>,
 }
 
 impl Host for SignedIn {
