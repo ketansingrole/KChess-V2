@@ -341,6 +341,7 @@ impl Render for HelpView {
 #[cfg(test)]
 mod tests {
     use super::ARTICLES;
+    use kchess_ui_nav::page::PageExt as _;
 
     #[test]
     fn every_article_is_titled_and_says_something() {
