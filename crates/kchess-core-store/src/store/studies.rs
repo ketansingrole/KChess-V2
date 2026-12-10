@@ -1,5 +1,3 @@
-//! Studies: the `Studies` working set, `studyCommand` and its storage (`studies` table).
-
 use std::collections::{HashMap, HashSet};
 
 use kchess_contracts::types::{
@@ -20,10 +18,6 @@ use kchess_domain::js::utf16_len;
 use kchess_domain::library::{MAX_CHAPTERS, MAX_STUDIES, decode_study};
 use kchess_domain::misc::MAX_DOCUMENT;
 
-/* ── Studies ── */
-
-/// A stored study as one command reads it: whole, or only its id when an incremental command
-/// leaves it unread (its persisted size stands for its text).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Stored {
     Read(Study),
@@ -53,13 +47,10 @@ impl Stored {
     }
 }
 
-/// A study as its row stores it: compact, whole numbers without `.0`.
 pub(crate) fn study_text(study: &Study) -> String {
     js_json(&serde_json::to_value(study).unwrap_or_default())
 }
 
-/// Stores `study` at `position` with its stored size `units`: its row without its chapters, which
-/// are rows of their own (`study_chapters`), so no two of them share an id.
 pub(crate) fn store_study(db: &Connection, study: &Study, position: i64, units: i64) -> Result<()> {
     let mut body = serde_json::to_value(study)
         .map_err(|cause| CoreError::caused_by("Could not save the study.", cause))?;
@@ -90,7 +81,6 @@ pub(crate) fn store_study(db: &Connection, study: &Study, position: i64, units: 
     Ok(())
 }
 
-/// The time a command stamps on a study: a whole number of milliseconds without a fraction.
 fn stamp(now: f64) -> serde_json::Number {
     match js::number_to_json(now) {
         serde_json::Value::Number(n) => n,
@@ -98,7 +88,6 @@ fn stamp(now: f64) -> serde_json::Number {
     }
 }
 
-/// The chapters as they are saved again: their names and PGNs.
 fn inputs(chapters: &[StudyChapter]) -> Vec<ChapterInput> {
     chapters
         .iter()
@@ -109,7 +98,6 @@ fn inputs(chapters: &[StudyChapter]) -> Vec<ChapterInput> {
         .collect()
 }
 
-/// The study list one command works on; `finish_studies` stores it.
 struct Studies {
     items: Vec<Stored>,
     now: f64,
@@ -135,7 +123,6 @@ impl Studies {
             .find(|study| study.id == id)
     }
 
-    /// Put `candidate` first, replacing any study with its id; the list is unchanged on failure.
     fn commit(&mut self, candidate: Study) -> Result<String> {
         let id = candidate.id.clone();
         let mut next = vec![Stored::Read(candidate)];
@@ -149,7 +136,6 @@ impl Studies {
         Ok(id)
     }
 
-    /// A study from named PGN chapters; a stored study's chapters keep their ids by place.
     fn save_chapters(
         &mut self,
         raw_name: &str,
@@ -200,12 +186,10 @@ impl Studies {
     }
 }
 
-/// A non-empty string.
 fn non_empty(value: Option<&str>) -> Option<&str> {
     value.filter(|s| !s.is_empty())
 }
 
-/// An incremental command loads only its target; other studies carry their order and size.
 fn read_command_studies(db: &Connection, command: &StudyCommand) -> Result<Vec<Stored>> {
     let offline_id: Option<String> = match command {
         StudyCommand::Offline {
@@ -219,22 +203,14 @@ fn read_command_studies(db: &Connection, command: &StudyCommand) -> Result<Vec<S
     read_study_rows(db, StudyBodies::Only(target))
 }
 
-/// Another window saved the study after this one read it (`docs/shared-core.md`).
 pub(crate) const STALE_STUDY: &str =
     "This study was changed in another KChess window. Reload it to see the latest version.";
 
-/// A chapter save based on the chapter as the window last read or wrote it (`based_on`, its PGN)
-/// is refused once the chapter holds other moves, so two windows never overwrite each other's
-/// work. Renames and other chapters do not conflict. A study or chapter removed since then is
-/// refused the same way rather than created again: the window keeps its moves as a copy.
-/// Answers the study's stored name, which a content save keeps (another window may have renamed
-/// it); `None` for a command without a study id.
 pub(crate) fn check_based_on(
     db: &Connection,
     command: &StudyCommand,
     based_on: &str,
 ) -> Result<Option<String>> {
-    // A restored study and a restored chapter name theirs inside what they bring back.
     let (id, chapter_id) = match command {
         StudyCommand::Restore { .. } => (None, None),
         StudyCommand::RestoreChapter { id, .. } => (Some(id.as_str()), None),
@@ -260,8 +236,6 @@ pub(crate) fn check_based_on(
     }
 }
 
-/// The study with its chapters changed in number or order: its PGN is its first chapter's, and
-/// a cloud copy is marked as changed in structure.
 fn restructured(study: Study, chapters: Vec<StudyChapter>, now: f64) -> Study {
     Study {
         pgn: chapters.first().map(|c| c.pgn.clone()).unwrap_or_default(),
@@ -275,7 +249,6 @@ fn restructured(study: Study, chapters: Vec<StudyChapter>, now: f64) -> Study {
     }
 }
 
-/// One change to the study library, stored on success.
 pub(crate) fn study_command(
     db: &Connection,
     command: &StudyCommand,
@@ -299,8 +272,6 @@ pub(crate) fn study_command(
     finish_studies(db, studies, result, &original, incremental)
 }
 
-/// Applies one command to the studies read for it (`restored`: a study to restore, read as a
-/// stored one is).
 fn apply(
     studies: &mut Studies,
     command: &StudyCommand,
@@ -359,7 +330,6 @@ fn apply(
                 downloaded_pgn: baseline.clone(),
                 structure_changed: studies.restructured_since(id, chapters),
                 downloaded_at: Some(now),
-                // The upload's own time on Lichess is not known: the next check downloads.
                 lichess_modified: None,
             };
             mark_cloud(studies, id, cloud);
@@ -401,12 +371,10 @@ fn apply(
     Ok(result)
 }
 
-/// A study to restore read as a stored one is, or None for another command.
 fn restored_study(command: &StudyCommand) -> Result<Option<Study>> {
     let StudyCommand::Restore { study } = command else {
         return Ok(None);
     };
-    // Its chapters' ids must differ: a chapter is found, removed and opened by its id.
     serde_json::to_value(study)
         .ok()
         .and_then(|study| decode_study(&study))
@@ -418,7 +386,6 @@ fn restored_study(command: &StudyCommand) -> Result<Option<Study>> {
         .ok_or_else(|| CoreError::new("That study cannot be restored."))
 }
 
-/// Each stored study's size in UTF-16 units, by its id.
 fn stored_sizes(db: &Connection) -> Result<HashMap<String, usize>> {
     let stored_sizes: Vec<(String, i64)> = db
         .prepare("SELECT id, textUnits FROM studies")
@@ -427,8 +394,6 @@ fn stored_sizes(db: &Connection) -> Result<HashMap<String, usize>> {
         .sql()?
         .collect::<std::result::Result<_, _>>()
         .sql()?;
-    // A size no study can have (negative, or past one document) is damage: as `usize` it
-    // overflowed the sums below, a panic with the database held.
     stored_sizes
         .into_iter()
         .map(|(id, units)| {
@@ -441,10 +406,7 @@ fn stored_sizes(db: &Connection) -> Result<HashMap<String, usize>> {
         .collect()
 }
 
-/// The commands that change a study's chapters.
 impl Studies {
-    /// A chapter's moves saved (`chapter_id`, or the first chapter), and the study renamed; a
-    /// study not stored yet is made with that one chapter. Answers the study's id.
     fn save(
         &mut self,
         name: &str,
@@ -482,7 +444,6 @@ impl Studies {
         self.commit(candidate)
     }
 
-    /// The study renamed, unless the name is blank.
     fn rename(&mut self, id: &str, name: &str) -> Result<()> {
         if let Some(study) = self.find(id).cloned()
             && !js::trim(name).is_empty()
@@ -496,7 +457,6 @@ impl Studies {
         Ok(())
     }
 
-    /// A chapter renamed, unless the name is blank.
     fn rename_chapter(&mut self, id: &str, chapter_id: &str, name: &str) -> Result<()> {
         if let Some(study) = self.find(id).cloned()
             && !js::trim(name).is_empty()
@@ -515,9 +475,6 @@ impl Studies {
         Ok(())
     }
 
-    /// Whether the study's chapters are no longer `uploaded` (their ids, in order): moved,
-    /// added or removed while the upload was on its way, they are not on Lichess, so the next
-    /// upload is a copy rather than writing them over these by index.
     fn restructured_since(&self, id: &str, uploaded: &[String]) -> bool {
         !uploaded.is_empty()
             && self.find(id).is_some_and(|study| {
@@ -529,7 +486,6 @@ impl Studies {
             })
     }
 
-    /// An empty chapter added last. Answers its id.
     fn add_chapter(&mut self, id: &str, name: &str) -> Result<Option<String>> {
         let chapter_name = js::trim(name).to_string();
         let Some(study) = self.find(id).filter(|_| !chapter_name.is_empty()) else {
@@ -548,7 +504,6 @@ impl Studies {
             .map(|chapter| chapter.id.clone()))
     }
 
-    /// A copy of a chapter added last. Answers its id.
     fn duplicate_chapter(&mut self, id: &str, chapter_id: &str) -> Result<String> {
         let Some((study, original)) = self
             .find(id)
@@ -574,8 +529,6 @@ impl Studies {
         Ok(copy_id)
     }
 
-    /// A chapter removed, unless it is the study's last. Answers the id of the chapter that
-    /// takes its place.
     fn remove_chapter(&mut self, id: &str, chapter_id: &str) -> Result<String> {
         let Some((study, index)) = self.find(id).and_then(|study| {
             let index = study.chapters.iter().position(|c| c.id == *chapter_id)?;
@@ -587,7 +540,6 @@ impl Studies {
             return Err(CoreError::new("A study must keep at least one chapter."));
         }
         let mut chapters = study.chapters.clone();
-        // The chapter found alone: a stored study whose chapters share an id kept none.
         chapters.remove(index);
         let pick = index.min(chapters.len() - 1);
         let next = chapters[pick].id.clone();
@@ -595,7 +547,6 @@ impl Studies {
         Ok(next)
     }
 
-    /// A chapter moved to `index`, or last when that is past the end.
     fn move_chapter(&mut self, id: &str, chapter_id: &str, index: u32) -> Result<()> {
         let Some(study) = self.find(id).cloned() else {
             return Err(CoreError::new("That study no longer exists."));
@@ -613,13 +564,11 @@ impl Studies {
         Ok(())
     }
 
-    /// A removed chapter put back at `index`, unless the study has it again.
     fn restore_chapter(&mut self, id: &str, chapter: &StudyChapter, index: u32) -> Result<()> {
         let Some(study) = self.find(id).cloned() else {
             return Err(CoreError::new("That study no longer exists."));
         };
         if study.chapter(&chapter.id).is_none() {
-            // The chapter comes back from the app: it must still read as a study's chapter.
             if study.chapters.len() >= MAX_CHAPTERS || !kchess_domain::tree::valid_pgn(&chapter.pgn)
             {
                 return Err(CoreError::new("That chapter cannot be restored."));
@@ -632,7 +581,6 @@ impl Studies {
     }
 }
 
-/// The stored study `id` linked to a Lichess study, in its place.
 fn mark_cloud(studies: &mut Studies, id: &str, cloud: StudyCloud) {
     for item in studies.items.iter_mut() {
         if let Stored::Read(study) = item
@@ -643,13 +591,10 @@ fn mark_cloud(studies: &mut Studies, id: &str, cloud: StudyCloud) {
     }
 }
 
-/// The name of a cloud study's copy kept beside a changed local one.
 fn cloud_copy_name(name: &str) -> String {
     format!("{name} (cloud copy)")
 }
 
-/// A cloud copy of a study, kept beside a changed local one. `modified` is when Lichess said the
-/// study as downloaded last changed.
 fn offline(
     studies: &mut Studies,
     now: f64,
@@ -706,15 +651,8 @@ fn offline(
     Ok(())
 }
 
-/// Whether a stored study's chapters match the downloaded PGN; a chapter that holds no game is an error.
 fn study_matches(study: &Study, downloaded: &str) -> Result<bool> {
-    // The moves' comparison leaves out the names Lichess writes into each chapter, so a chapter
-    // renamed here matched and Download latest wrote the cloud's name over it. A download names
-    // its chapters from their tags (`chapter_name`); without one tagged game a chapter, the
-    // names were given apart from the moves and cannot be read back from them.
     let downloaded_chapters = split_pgn(downloaded);
-    // The study renamed here likewise, when the download names it: by either name a download
-    // gives it, the cloud's or its copy's (a copy read as renamed was copied again each time).
     let renamed = downloaded_chapters
         .first()
         .and_then(|first| study_name(first))
@@ -743,9 +681,6 @@ fn study_matches(study: &Study, downloaded: &str) -> Result<bool> {
         .ok_or_else(|| CoreError::new("A study chapter holds no game."))
 }
 
-/// A new chapter named `name` holding `pgn`: the last of the study `into`, or the only one of a
-/// new study of that name. Answers what the command changed (incrementally), the study's id and
-/// the chapter's.
 pub fn save_chapter(
     db: &Connection,
     into: Option<&str>,
@@ -781,7 +716,6 @@ pub fn save_chapter(
     if study.chapters.len() >= MAX_CHAPTERS {
         return Err(CoreError::new("A study can contain up to 64 chapters."));
     }
-    // As `addChapter` adds one: the chapters before keep their ids by place.
     let mut chapters = inputs(&study.chapters);
     chapters.push(ChapterInput {
         name: name.to_string(),
@@ -803,7 +737,6 @@ pub fn save_chapter(
     Ok((result, study.id, chapter))
 }
 
-/// Atomically update changed rows and ordering, then return a snapshot or an incremental response.
 fn finish_studies(
     db: &Connection,
     studies: Studies,
@@ -811,7 +744,6 @@ fn finish_studies(
     original: &[Stored],
     incremental: bool,
 ) -> Result<StudyCommandResult> {
-    // Serialize only changed studies; unrelated documents keep their bodies and row identities.
     let old: HashMap<&str, &Stored> = original.iter().map(|item| (item.id(), item)).collect();
     let changed: Vec<&Study> = studies
         .items
@@ -831,16 +763,11 @@ fn finish_studies(
             items.iter().filter_map(Stored::study).cloned().collect()
         }
     };
-    // A command that changed nothing (empty rename, missing target) must not take the write
-    // lock: skip sizing work and the transaction entirely. `migrate_studies` already ensured the
-    // marker, so there is nothing to write.
     if studies.items.as_slice() == original {
         result.studies = answer(changed, &studies.items);
         result.order = incremental.then_some(order);
         return Ok(result);
     }
-    // Size each full study once; unread ones reuse their persisted size. The map backs both the
-    // size guard and the row writes below.
     let encoded: HashMap<&str, (&Study, i64)> = studies
         .items
         .iter()
@@ -897,9 +824,6 @@ fn finish_studies(
     Ok(result)
 }
 
-/// A multi-game PGN split into games. Lichess separates games with blank lines
-/// before a tag; each part is trimmed and kept only when it starts with a tag. A blank line
-/// and a `[` inside a comment (`{…}`, `;…`) or a tag's string are the game's own text.
 pub fn split_pgn(text: &str) -> Vec<String> {
     let text = text.replace("\r\n", "\n");
     let chars: Vec<char> = text.chars().collect();
@@ -907,35 +831,31 @@ pub fn split_pgn(text: &str) -> Vec<String> {
     let mut pieces: Vec<String> = Vec::new();
     let mut start = 0;
     let mut indices = 0..count;
-    // The closing character of the comment or string `index` is in.
-    let mut inside: Option<char> = None;
+    let mut awaited_close: Option<char> = None;
     while let Some(index) = indices.next() {
         let at = chars[index];
-        if let Some(close) = inside {
+        if let Some(close) = awaited_close {
             if at == '\\' && close == '"' {
-                // The escaped character is the string's own.
                 indices.next();
                 continue;
             }
             if at == close {
-                inside = None;
+                awaited_close = None;
             }
-            // The newline ending a `;` comment may still start the blank line.
-            if at != '\n' || inside.is_some() {
+            if at != '\n' || awaited_close.is_some() {
                 continue;
             }
         }
         match at {
-            '{' => inside = Some('}'),
-            ';' => inside = Some('\n'),
-            '"' => inside = Some('"'),
+            '{' => awaited_close = Some('}'),
+            ';' => awaited_close = Some('\n'),
+            '"' => awaited_close = Some('"'),
             _ => {}
         }
-        if inside.is_some() {
+        if awaited_close.is_some() {
             continue;
         }
         if at == '\n' {
-            // `\n\s*\n(?=\[)`: the second newline is the last one before the tag.
             let mut end = index + 1;
             while end < count && js::is_space(chars[end]) {
                 end += 1;
@@ -955,12 +875,10 @@ pub fn split_pgn(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The study's name as a downloaded chapter names it, when it does (`StudyName`).
 pub fn study_name(pgn: &str) -> Option<String> {
     tag_value(pgn, "StudyName")
 }
 
-/// The name a downloaded chapter, the `index`th of its study, is kept under.
 pub fn chapter_name(pgn: &str, index: usize) -> String {
     let name = tag_value(pgn, "ChapterName")
         .or_else(|| tag_value(pgn, "Event"))
@@ -968,10 +886,6 @@ pub fn chapter_name(pgn: &str, index: usize) -> String {
     js::slice_utf16(&name, 120).to_string()
 }
 
-/// The value of the first tag line named `name` (`[NAME "value"]`). A quote or a backslash in
-/// it comes escaped (`\"`, `\\`), as the PGN reader reads it: a reader that stopped at the
-/// first quote found no title, so a study renamed here was taken for unchanged and its name
-/// replaced.
 pub fn tag_value(pgn: &str, name: &str) -> Option<String> {
     let prefix = format!("[{name} \"");
     pgn.lines().find_map(|line| {
@@ -1004,13 +918,11 @@ mod tests {
         db
     }
 
-    /// A command as the window sends it, and the answer as the window reads it.
     fn run(db: &Connection, command: Value) -> Result<Value> {
         let command: StudyCommand = serde_json::from_value(command).expect("command");
         study_command(db, &command, 5.0, true).map(|answer| json!(answer))
     }
 
-    /// Every stored study, read whole.
     fn all(db: &Connection) -> Vec<Value> {
         migrate_studies(db).expect("migrate");
         read_studies(db)
@@ -1034,8 +946,6 @@ mod tests {
             .to_string()
     }
 
-    /// A stored size of -1 became 2^64 - 1 as `usize`, and adding it to the library's size
-    /// overflowed: a panic (release builds check overflow) with the database lock held.
     #[test]
     fn an_impossible_stored_size_is_damage_not_a_panic() {
         let db = database();
@@ -1056,10 +966,6 @@ mod tests {
         }
     }
 
-    /// A restore whose chapters share an id is refused: removing one of them once took both,
-    /// and picking the next from none left overflowed, a panic with the database held. A
-    /// study's chapters are rows keyed by their ids now, so no study is stored that way
-    /// (`migrations::a_study_s_chapters_become_rows_with_ids_of_their_own`).
     #[test]
     fn a_restore_whose_chapters_share_an_id_is_refused() {
         let db = database();
@@ -1073,9 +979,6 @@ mod tests {
         assert_eq!(refused.message, "That study cannot be restored.");
     }
 
-    /// 2026-11-15: an upload's answer cleared "structure changed" on the study as it was by then,
-    /// so chapters moved while it was on its way were later written over the Lichess chapters
-    /// by index. Only the structure that was uploaded counts as unchanged.
     #[test]
     fn chapters_moved_during_an_upload_keep_the_structure_changed() {
         let db = database();
@@ -1105,7 +1008,6 @@ mod tests {
                 .unwrap_or(false)
         };
         assert!(!changed(&db));
-        // The chapters move while the next upload is on its way.
         run(
             &db,
             json!({ "op": "moveChapter", "id": id, "chapterId": second, "index": 0 }),
@@ -1168,14 +1070,12 @@ mod tests {
             run(&db, json!({ "op": "remove", "id": b })).expect("remove")["removed"].clone();
         assert_eq!(removed["name"], json!("B"));
         assert_eq!(all(&db).len(), 2);
-        // Restoring brings it back; restoring a study that is present changes nothing.
         run(&db, json!({ "op": "restore", "study": removed })).expect("restore");
         run(&db, json!({ "op": "restore", "study": study(&db, &a) })).expect("present");
         let ids: Vec<Value> = all(&db).iter().map(|s| s["id"].clone()).collect();
         assert_eq!(ids.len(), 3);
         assert!(ids.contains(&json!(b)));
 
-        // An incremental answer carries only what changed, and the whole order.
         let answer = run(&db, json!({ "op": "rename", "id": a, "name": "Again" })).expect("rename");
         assert_eq!(answer["studies"].as_array().map(Vec::len), Some(1));
         assert_eq!(answer["order"].as_array().map(Vec::len), Some(3));
@@ -1184,8 +1084,6 @@ mod tests {
         assert_eq!(unchanged["studies"], json!([]));
     }
 
-    /// A chapter renamed here since the download is a change of its own: Download latest
-    /// compared the moves alone and wrote the cloud's chapter name over the new one.
     #[test]
     fn a_chapter_renamed_since_the_download_keeps_the_cloud_copy_beside_it() {
         let db = database();
@@ -1223,9 +1121,6 @@ mod tests {
         assert_eq!(study(&db, &id)["chapters"][0]["name"], json!("Mine"));
     }
 
-    /// The offline copy keeps when Lichess said the study last changed, which Download latest
-    /// compares with; an upload, whose time on Lichess is not known, leaves none, so the next
-    /// check downloads. A copy kept before the time was kept reads as having none.
     #[test]
     fn an_offline_copy_keeps_when_lichess_said_it_changed() {
         let db = database();
@@ -1259,8 +1154,6 @@ mod tests {
         assert_eq!(study(&db, &id)["cloud"].get("lichessModified"), None);
     }
 
-    /// A study renamed here since the download is a change of its own: Download latest
-    /// wrote the cloud's title over the new one.
     #[test]
     fn a_study_renamed_since_the_download_keeps_the_cloud_copy_beside_it() {
         let db = database();
@@ -1291,8 +1184,6 @@ mod tests {
         .expect("offline after the rename");
         assert_eq!(conflict["conflict"], json!(true));
         assert_eq!(study(&db, &id)["name"], json!("Mine"));
-        // The copy, unchanged, is replaced by the next download: read as renamed (its title is
-        // not the cloud's), it was copied again on every download.
         let copy = conflict["id"].clone();
         let next = run(
             &db,
@@ -1321,7 +1212,6 @@ mod tests {
         assert_eq!(stored["cloud"]["account"], json!("Alice"));
         assert_eq!(stored["cloud"]["downloadedPgn"], json!("1. e4 *"));
 
-        // Unchanged since the download: the next download replaces it in place.
         let newer = json!([{ "name": "One", "pgn": "1. e4 e5 *" }]);
         let again = run(
             &db,
@@ -1333,7 +1223,6 @@ mod tests {
             (Some(id.as_str()), json!(false))
         );
 
-        // Changed locally: the download is kept as a copy beside it.
         run(
             &db,
             json!({ "op": "save", "id": id, "name": "Cloud", "pgn": "1. d4 *" }),
@@ -1351,7 +1240,6 @@ mod tests {
             json!("Cloud (cloud copy)")
         );
 
-        // Marking a local study links it to a cloud study; removing a chapter flags the change.
         let local = create(&db, "Local", "1. c4 *");
         run(
             &db,
@@ -1373,11 +1261,8 @@ mod tests {
         assert_eq!(study(&db, &local)["cloud"]["structureChanged"], json!(true));
     }
 
-    /// A download replaces only the study of the same account and the same cloud study: another
-    /// cloud study of the account, or the same one of another account, is a study of its own.
     #[test]
     fn a_cloud_copy_belongs_to_its_account_and_cloud_study() {
-        // Both when the command reads only the study it is about and when it reads them all.
         for incremental in [true, false] {
             let db = database();
             let chapters = json!([{ "name": "One", "pgn": "1. e4 *" }]);
@@ -1412,8 +1297,6 @@ mod tests {
         }
     }
 
-    /// The studies are one document of at most `MAX_DOCUMENT` text units, their separators and
-    /// brackets included: a save that fills it exactly is kept, one unit more is refused.
     #[test]
     fn the_library_fills_its_document_to_the_last_unit() {
         let db = database();
@@ -1427,8 +1310,6 @@ mod tests {
             )
             .expect("units") as usize
         };
-        // Linking a study to the cloud is the one change the library's own (lower) limit does
-        // not check first; each link here stores a baseline of the same length.
         let link = |baseline: &str| {
             run(
                 &db,
@@ -1436,7 +1317,6 @@ mod tests {
             )
         };
         link("Small 1").expect("link");
-        // The big study is not read by a change of the other: its stored size counts.
         let overhead = utf16_len("{\"version\":2,\"items\":}");
         let fits = MAX_DOCUMENT - overhead - 3 - units(&small);
         for (size, kept) in [(fits, true), (fits + 1, false)] {
@@ -1459,7 +1339,6 @@ mod tests {
         }
     }
 
-    /// A study as the model holds it: `None` for an id the store makes up (read back after).
     #[derive(Clone, Debug)]
     struct Model {
         id: Option<String>,
@@ -1494,26 +1373,21 @@ mod tests {
         }
     }
 
-    /// What a command leaves: the library the model says, or refused (nothing changes).
     enum Expected {
         Library(Vec<Model>),
         Refused,
     }
 
-    /// A copy's name, as the store makes it.
     fn copy_name(name: &str) -> String {
         format!("{} (copy)", name.chars().take(113).collect::<String>())
     }
 
-    /// The study at `index` changed: it goes first, where the store keeps the last changed.
     fn changed(mut library: Vec<Model>, index: usize, study: Model) -> Expected {
         library.remove(index);
         library.insert(0, study);
         Expected::Library(library)
     }
 
-    /// A random command on `library` and what it should leave. `removed` holds chapters taken
-    /// out, which a later command may bring back (into any study).
     fn next_command(
         rng: &mut kchess_testkit::random::Rng,
         step: usize,
@@ -1542,7 +1416,6 @@ mod tests {
         let id = study.id().to_string();
         let count = study.chapters.len();
         let place = rng.below(count);
-        // A chapter id the study has, or now and then one it does not.
         let missing = rng.chance(10);
         let chapter_id = if missing {
             "missing".to_string()
@@ -1584,7 +1457,6 @@ mod tests {
                 if !missing {
                     study.chapters[place].name = name;
                 }
-                // Renaming a chapter the study no longer has still saves the study.
                 (command, changed(library, at, study))
             }
             4 => {
@@ -1678,7 +1550,6 @@ mod tests {
         }
     }
 
-    /// The stored library is `expected`; the ids the store made up are taken into it.
     fn compare(db: &Connection, context: &str, expected: &mut [Model]) {
         let stored = all(db);
         let names: Vec<&str> = stored.iter().filter_map(|s| s["name"].as_str()).collect();
@@ -1708,7 +1579,6 @@ mod tests {
                 study["pgn"], model.chapters[0].pgn,
                 "{context}: its first game"
             );
-            // One row per chapter, in its place.
             let rows: Vec<(String, i64)> = db
                 .prepare(
                     "SELECT id, position FROM study_chapters WHERE study = ?1 ORDER BY position",
@@ -1734,12 +1604,6 @@ mod tests {
         assert_eq!(orphans, 0, "{context}: rows of a removed study's chapters");
     }
 
-    /// The store against a model of it: random commands on a few studies (chapters added,
-    /// renamed, saved, copied, removed, moved and brought back; studies made, renamed, copied and
-    /// removed), and after each one the stored library is what a plain list says: its studies
-    /// with the last changed first, each with its chapters in order (ids, names and games), one
-    /// chapter row per chapter in its place, and nothing changed by a refused command.
-    /// `SEED=<n>` replays a failure alone.
     #[test]
     fn random_commands_leave_the_library_its_model_expects() {
         kchess_testkit::random::check(16, |rng| {

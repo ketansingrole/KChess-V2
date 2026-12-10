@@ -1,0 +1,26 @@
+# 0117. Only a surface's newest profile read is shown, and a lookup a newer one replaces is cancelled in the core
+
+Status: Accepted. Recorded from code comments, 2026-12-10.
+
+## Context
+A surface that reads the profile can start a new read before the last one answered, and can make
+a local change while a read is in flight; the older answer would then be shown over newer data.
+A change whose answer carries the data too (a sync's) goes stale the same way once a later local
+change is shown. Separately, on 2026-11-15 a cloud evaluation that the next position replaced kept
+running in the core, because the app's call ran detached on the core's runtime.
+
+## Decision
+- `Reads` numbers each read and counts local changes: an answer to a read that is no longer the
+  newest is dropped (`Answer::Superseded`), and one started before a local change is read again
+  (`Answer::Again`). `Reads::edits` and `Reads::edited_since` tell whether a change's own answer
+  is out of date, without making the reads in flight stale.
+- `CoreBridge::lookup` (and `AppCore::lookup`) runs a call that a newer one replaces with an abort
+  handle: dropping the future before its answer aborts the task, which drops the core call and
+  cancels it in the core.
+
+## Consequences
+A lookup's caller must drop the old future when it starts a new one, or the work goes on. Calls
+made with `request` still run to the end when dropped.
+
+## Where
+- `crates/kchess-ui-app/src/core.rs`: `Reads`, `Read`, `Edits`, `Answer`, `CoreBridge::lookup`, `AppCore::lookup`, `run_on`, `AbortOnDrop`, `tests::a_dropped_lookup_stops_its_work`
