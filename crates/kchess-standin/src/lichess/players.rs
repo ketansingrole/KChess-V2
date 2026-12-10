@@ -124,6 +124,7 @@ pub(super) fn public_players(
 
 /// The public reads of who is online, the leaderboards and the showcase account.
 pub(super) fn public_rankings(
+    stand: &super::Stand,
     request: &Request,
     session: Option<&Handle>,
     out: &mut TcpStream,
@@ -165,13 +166,13 @@ pub(super) fn public_rankings(
         ));
     }
     // A showcase account's profile, rating history and games are public, as on Lichess.
-    if let Some(reply_to) = showcase_public(request.path()) {
+    if let Some(reply_to) = showcase_public(stand, request.path()) {
         return Some(match reply_to {
             Showcase::Profile(name) => reply(out, &showcase_account(&name)),
             Showcase::History => reply(out, &showcase_history()),
             Showcase::Games(name) => {
-                // The download's own login holds it: tests share the server, and several sign in
-                // as the showcase player at once, each with its own `hold_games`.
+                // The download's own login holds it: several logins may be the showcase player at
+                // once, each with its own `hold_games`.
                 let mut games = showcase_games(&name);
                 if let Some(session) = &session {
                     hold_games(session);
