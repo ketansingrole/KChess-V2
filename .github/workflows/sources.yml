@@ -1,5 +1,5 @@
 name: Sources
-# Whether every third-party address KChess downloads from (crates/kchess-core-base/src/sources.rs) still
+# Whether every third-party address KChess downloads from (crates/kchess-upstream/src/sources.rs) still
 # serves what it reads: `cargo xtask source-check` asks each for a small part (an archive's index,
 # a release listing, a file's first bytes) and fails naming the source and its owner. Weekly and on
 # demand, never in ci.yml, so an outage upstream cannot turn a pull request red. A failed run opens

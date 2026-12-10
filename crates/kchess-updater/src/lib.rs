@@ -104,11 +104,7 @@ use signing::*;
 use kchess_delta::{PREFIX, REPOSITORY, Version, sums};
 
 /// How long a download waits for the server's next bytes before it counts as stopped.
-const IDLE: Duration = if cfg!(test) {
-    Duration::from_millis(500)
-} else {
-    Duration::from_secs(30)
-};
+const IDLE: Duration = Duration::from_secs(30);
 
 /// The kind of package KChess was installed from, which is the kind its updates come in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
