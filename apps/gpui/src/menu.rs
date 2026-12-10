@@ -2,6 +2,7 @@
 
 use gpui_kit::component::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
 use gpui_kit::*;
+use kchess_ui::text;
 
 pub(crate) use actions::*;
 
@@ -118,10 +119,10 @@ fn show_palette(prefix: &'static str, cx: &mut App) {
 /// Close `window` once everything is saved, with it still open to say what could not be: its
 /// pages own the unsaved work, and closing it may leave KChess running (`background`).
 pub(crate) fn close_window(window: AnyWindowHandle, cx: &mut App) {
-    unless_leaving_a_game("Close", cx, move |cx| {
+    unless_leaving_a_game(text::app::CLOSE.as_str(), cx, move |cx| {
         crate::quit::prepare_quit(
             cx,
-            "Close without saving",
+            text::app::CLOSE_WITHOUT_SAVING.as_str(),
             move |cx| {
                 window
                     .update(cx, |_, window, _| window.remove_window())
@@ -149,9 +150,9 @@ fn unless_leaving_a_game(leave: &'static str, cx: &mut App, then: impl FnOnce(&m
                 .update(cx, |_, window, cx| {
                     window.prompt(
                         PromptLevel::Warning,
-                        "Your Lichess game is still on",
-                        Some("Its clock keeps running on Lichess."),
-                        &[leave, "Cancel"],
+                        text::app::YOUR_LICHESS_GAME_IS_STILL_ON.as_str(),
+                        Some(text::app::ITS_CLOCK_KEEPS_RUNNING_ON_LICHESS.as_str()),
+                        &[leave, text::CANCEL.as_str()],
                         cx,
                     )
                 })
@@ -332,8 +333,13 @@ fn handle_actions(cx: &mut App) {
     });
     // Everything is saved, with the window still open to say what could not be, before quitting.
     cx.on_action(|_: &Quit, cx| {
-        unless_leaving_a_game("Quit", cx, |cx| {
-            crate::quit::prepare_quit(cx, "Quit without saving", crate::quit::quit_saved, |_| {});
+        unless_leaving_a_game(text::app::QUIT.as_str(), cx, |cx| {
+            crate::quit::prepare_quit(
+                cx,
+                text::app::QUIT_WITHOUT_SAVING.as_str(),
+                crate::quit::quit_saved,
+                |_| {},
+            );
         });
     });
     // The KChess menu's, which only macOS has.
@@ -423,11 +429,11 @@ fn toggled(name: &str, action: impl Action, checked: bool) -> MenuItem {
 /// The menus, the same for macOS's menu bar and the top bar's menu button (`primary_menu`).
 pub(crate) fn menus(state: &MenuState) -> Vec<Menu> {
     let mac = cfg!(target_os = "macos");
-    let file = Menu::new("File").items(
+    let file = Menu::new(text::app::FILE).items(
         [
-            MenuItem::action("New", New),
+            MenuItem::action(text::app::NEW, New),
             MenuItem::separator(),
-            MenuItem::action("Close Window", CloseWindow),
+            MenuItem::action(text::app::CLOSE_WINDOW, CloseWindow),
         ]
         .into_iter()
         .chain(
@@ -435,7 +441,7 @@ pub(crate) fn menus(state: &MenuState) -> Vec<Menu> {
                 .then(|| {
                     [
                         MenuItem::separator(),
-                        MenuItem::action("Settings…", OpenSettings),
+                        MenuItem::action(text::app::SETTINGS, OpenSettings),
                         MenuItem::separator(),
                         quit_item(),
                     ]
@@ -444,30 +450,37 @@ pub(crate) fn menus(state: &MenuState) -> Vec<Menu> {
                 .flatten(),
         ),
     );
-    let edit = Menu::new("Edit").items([
-        MenuItem::os_action("Undo", Undo, OsAction::Undo),
-        MenuItem::os_action("Redo", Redo, OsAction::Redo),
+    let edit = Menu::new(text::app::EDIT).items([
+        MenuItem::os_action(text::app::UNDO, Undo, OsAction::Undo),
+        MenuItem::os_action(text::app::REDO, Redo, OsAction::Redo),
         MenuItem::separator(),
-        MenuItem::os_action("Cut", Cut, OsAction::Cut),
-        MenuItem::os_action("Copy", Copy, OsAction::Copy),
-        MenuItem::os_action("Paste", Paste, OsAction::Paste),
-        MenuItem::os_action("Select All", SelectAll, OsAction::SelectAll),
+        MenuItem::os_action(text::app::CUT, Cut, OsAction::Cut),
+        MenuItem::os_action(text::app::COPY, Copy, OsAction::Copy),
+        MenuItem::os_action(text::app::PASTE, Paste, OsAction::Paste),
+        MenuItem::os_action(text::app::SELECT_ALL, SelectAll, OsAction::SelectAll),
         MenuItem::separator(),
-        MenuItem::action("Find…", Find),
+        MenuItem::action(text::app::FIND, Find),
     ]);
-    let window = Menu::new("Window").items([
-        MenuItem::action("Minimize", Minimize),
-        MenuItem::action(if mac { "Zoom" } else { "Maximize" }, Zoom),
+    let window = Menu::new(text::app::WINDOW).items([
+        MenuItem::action(text::app::MINIMIZE, Minimize),
+        MenuItem::action(
+            if mac {
+                text::app::ZOOM
+            } else {
+                text::app::MAXIMIZE
+            },
+            Zoom,
+        ),
     ]);
-    let help = Menu::new("Help").items(
+    let help = Menu::new(text::app::HELP).items(
         (!mac)
             .then(|| [about_item(), MenuItem::separator()])
             .into_iter()
             .flatten()
             .chain([
-                MenuItem::action("KChess Help", crate::help::ShowHelp),
-                MenuItem::action("Keyboard Shortcuts", ShowShortcuts),
-                MenuItem::action("What's New", ShowWhatsNew),
+                MenuItem::action(text::app::KCHESS_HELP, crate::help::ShowHelp),
+                MenuItem::action(text::app::KEYBOARD_SHORTCUTS, ShowShortcuts),
+                MenuItem::action(text::app::WHATS_NEW_2, ShowWhatsNew),
             ]),
     );
     mac.then(app_menu)
@@ -477,15 +490,15 @@ pub(crate) fn menus(state: &MenuState) -> Vec<Menu> {
 }
 
 fn about_item() -> MenuItem {
-    MenuItem::action(format!("About {}", crate::profile::APP_NAME), ShowAbout)
+    MenuItem::action(text::app::about(crate::profile::APP_NAME), ShowAbout)
 }
 
 fn quit_item() -> MenuItem {
     MenuItem::action(
         if cfg!(target_os = "windows") {
-            "Exit".to_string()
+            text::app::EXIT.to_string()
         } else {
-            format!("Quit {}", crate::profile::APP_NAME)
+            text::app::quit_2(crate::profile::APP_NAME)
         },
         Quit,
     )
@@ -495,57 +508,57 @@ fn app_menu() -> Menu {
     Menu::new(crate::profile::APP_NAME).items([
         about_item(),
         MenuItem::separator(),
-        MenuItem::action("Settings…", OpenSettings),
+        MenuItem::action(text::app::SETTINGS, OpenSettings),
         MenuItem::separator(),
-        MenuItem::os_submenu("Services", SystemMenuType::Services),
+        MenuItem::os_submenu(text::app::SERVICES, SystemMenuType::Services),
         MenuItem::separator(),
-        MenuItem::action("Hide KChess", Hide),
-        MenuItem::action("Hide Others", HideOthers),
-        MenuItem::action("Show All", ShowAll),
+        MenuItem::action(text::app::HIDE_KCHESS, Hide),
+        MenuItem::action(text::app::HIDE_OTHERS, HideOthers),
+        MenuItem::action(text::app::SHOW_ALL, ShowAll),
         MenuItem::separator(),
         quit_item(),
     ])
 }
 
 fn view_menu(state: &MenuState) -> Menu {
-    Menu::new("View").items([
-        MenuItem::action("Search…", Search),
-        MenuItem::action("Run a Command…", Commands),
+    Menu::new(text::app::VIEW).items([
+        MenuItem::action(text::app::SEARCH, Search),
+        MenuItem::action(text::app::RUN_A_COMMAND, Commands),
         MenuItem::separator(),
         MenuItem::action(
             if state.sidebar_shown {
-                "Hide Sidebar"
+                text::app::HIDE_SIDEBAR
             } else {
-                "Show Sidebar"
+                text::app::SHOW_SIDEBAR
             },
             ToggleSidebar,
         ),
-        MenuItem::action("Notifications", ShowNotifications),
+        MenuItem::action(text::app::NOTIFICATIONS, ShowNotifications),
         MenuItem::separator(),
-        MenuItem::action("Actual Size", ActualSize),
-        MenuItem::action("Zoom In", ZoomIn),
-        MenuItem::action("Zoom Out", ZoomOut),
+        MenuItem::action(text::app::ACTUAL_SIZE, ActualSize),
+        MenuItem::action(text::app::ZOOM_IN, ZoomIn),
+        MenuItem::action(text::app::ZOOM_OUT, ZoomOut),
         MenuItem::separator(),
         MenuItem::action(
             if state.full_screen {
-                "Exit Full Screen"
+                text::app::EXIT_FULL_SCREEN
             } else {
-                "Enter Full Screen"
+                text::app::ENTER_FULL_SCREEN
             },
             ToggleFullScreen,
         ),
         MenuItem::separator(),
-        MenuItem::action("Flip Board", FlipBoard).disabled(!state.can_flip),
-        toggled("Zen Mode", ToggleZen, state.zen).disabled(!state.zen_applies),
-        toggled("Game Sounds", ToggleSound, state.sound),
+        MenuItem::action(text::app::FLIP_BOARD, FlipBoard).disabled(!state.can_flip),
+        toggled(text::app::ZEN_MODE.as_str(), ToggleZen, state.zen).disabled(!state.zen_applies),
+        toggled(text::app::GAME_SOUNDS.as_str(), ToggleSound, state.sound),
     ])
 }
 
 fn go_menu(state: &MenuState) -> Menu {
-    Menu::new("Go").items(
+    Menu::new(text::app::GO).items(
         [
-            MenuItem::action("Back", GoBack).disabled(!state.can_go_back),
-            MenuItem::action("Forward", GoForward).disabled(!state.can_go_forward),
+            MenuItem::action(text::GO_BACK, GoBack).disabled(!state.can_go_back),
+            MenuItem::action(text::GO_FORWARD, GoForward).disabled(!state.can_go_forward),
             MenuItem::separator(),
         ]
         .into_iter()

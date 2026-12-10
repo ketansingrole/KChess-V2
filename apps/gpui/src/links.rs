@@ -3,6 +3,7 @@
 //! dropped file all read it here, so they agree on what each one is and where it opens.
 
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 use std::rc::Rc;
 
 use gpui_kit::component::WindowExt as _;
@@ -31,7 +32,7 @@ fn answer_challenge(id: String) -> PageCommand {
     command(
         ActionInfo::new(
             format!("pasted:challenge:{id}"),
-            "Answer this challenge",
+            text::app::ANSWER_THIS_CHALLENGE,
             "swords",
             "",
         ),
@@ -46,7 +47,7 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
         Pasted::StudyChapter { study, chapter } => vec![command(
             ActionInfo::new(
                 format!("pasted:study:{study}:{chapter}"),
-                "Open this study chapter on the analysis board",
+                text::app::OPEN_THIS_STUDY_CHAPTER_ON_THE,
                 "microscope",
                 "",
             ),
@@ -57,7 +58,7 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
         Pasted::Tv(channel) => vec![command(
             ActionInfo::new(
                 format!("pasted:tv:{channel}"),
-                "Watch this TV channel",
+                text::app::WATCH_THIS_TV_CHANNEL,
                 "tv",
                 "",
             ),
@@ -67,7 +68,7 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
         Pasted::Tournament { system, id } => vec![command(
             ActionInfo::new(
                 format!("pasted:tournament:{id}"),
-                "Open this tournament",
+                text::app::OPEN_THIS_TOURNAMENT,
                 "trophy",
                 "",
             ),
@@ -77,7 +78,7 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
         Pasted::Profile(name) => vec![command(
             ActionInfo::new(
                 format!("pasted:player:{name}"),
-                format!("Open {name}'s profile"),
+                text::app::open_s_profile(&name),
                 "user-search",
                 "",
             ),
@@ -87,7 +88,7 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
         Pasted::FidePlayer(id) => vec![command(
             ActionInfo::new(
                 format!("pasted:fide:{id}"),
-                "Open this FIDE player",
+                text::app::OPEN_THIS_FIDE_PLAYER,
                 "user-search",
                 "",
             ),
@@ -97,7 +98,7 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
         Pasted::Puzzle(id) => vec![command(
             ActionInfo::new(
                 format!("pasted:puzzle:{id}"),
-                "Solve this puzzle",
+                text::app::SOLVE_THIS_PUZZLE,
                 "puzzle",
                 "",
             ),
@@ -107,7 +108,7 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
         Pasted::Racer(id) => vec![command(
             ActionInfo::new(
                 format!("pasted:racer:{id}"),
-                "See this puzzle race's results",
+                text::app::SEE_THIS_PUZZLE_RACES_RESULTS,
                 "zap",
                 "",
             ),
@@ -122,7 +123,7 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
             vec![command(
                 ActionInfo::new(
                     format!("pasted:game:{id}"),
-                    "Open this game on the analysis board",
+                    text::app::OPEN_THIS_GAME_ON_THE_ANALYSIS,
                     "microscope",
                     "",
                 ),
@@ -133,7 +134,7 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
         Pasted::ChesscomGame(id) => vec![command(
             ActionInfo::new(
                 format!("pasted:chesscom:{id}"),
-                "Open this game on the analysis board",
+                text::app::OPEN_THIS_GAME_ON_THE_ANALYSIS,
                 "microscope",
                 "",
             ),
@@ -148,7 +149,12 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
 /// Watch the pasted broadcast.
 fn broadcast_commands(link: BroadcastLink) -> Vec<PageCommand> {
     vec![command(
-        ActionInfo::new("pasted:broadcast", "Watch this broadcast", "radio", ""),
+        ActionInfo::new(
+            "pasted:broadcast",
+            text::app::WATCH_THIS_BROADCAST,
+            "radio",
+            "",
+        ),
         None,
         move |window, cx| {
             let link = match &link {
@@ -166,7 +172,12 @@ fn broadcast_commands(link: BroadcastLink) -> Vec<PageCommand> {
 /// Analyse the pasted moves.
 fn moves_commands(pgn: String) -> Vec<PageCommand> {
     vec![command(
-        ActionInfo::new("pasted:moves", "Analyse these moves", "microscope", ""),
+        ActionInfo::new(
+            "pasted:moves",
+            text::app::ANALYSE_THESE_MOVES,
+            "microscope",
+            "",
+        ),
         None,
         move |window, cx| {
             let pgn = pgn.clone();
@@ -187,7 +198,12 @@ fn position_commands(fen: String) -> Vec<PageCommand> {
     let (analysed, edited) = (fen.clone(), fen);
     vec![
         command(
-            ActionInfo::new("pasted:analyse", "Analyse this position", "microscope", ""),
+            ActionInfo::new(
+                "pasted:analyse",
+                text::app::ANALYSE_THIS_POSITION,
+                "microscope",
+                "",
+            ),
             None,
             move |window, cx| {
                 let fen = analysed.clone();
@@ -198,7 +214,12 @@ fn position_commands(fen: String) -> Vec<PageCommand> {
             },
         ),
         command(
-            ActionInfo::new("pasted:edit", "Edit this position", "pencil-ruler", ""),
+            ActionInfo::new(
+                "pasted:edit",
+                text::app::EDIT_THIS_POSITION,
+                "pencil-ruler",
+                "",
+            ),
             None,
             move |window, cx| {
                 let setup = crate::game::setup_from_fen(&edited);
@@ -232,10 +253,7 @@ pub(crate) fn open_pasted(window: &mut Window, cx: &mut App) {
     } else if let Some(bytes) = item.as_ref().and_then(clipboard_picture) {
         open_picture(bytes, window, cx);
     } else {
-        window.push_notice(
-            "Copy a PGN, a FEN, a Lichess or Chess.com link or a picture of a board to open it",
-            cx,
-        );
+        window.push_notice(text::app::COPY_A_PGN_A_FEN_A, cx);
     }
 }
 
@@ -288,7 +306,7 @@ fn show_picture(
                 &format!("a board picture was not read: {refusal}"),
             );
             kchess_ui_app::notifications::error(
-                Some("Could not set up that position"),
+                Some(text::app::COULD_NOT_SET_UP_THAT_POSITION.as_str()),
                 refusal.to_string(),
                 window,
                 cx,
@@ -361,8 +379,8 @@ pub(crate) fn open_dropped(paths: &ExternalPaths, window: &mut Window, cx: &mut 
 fn open_dropped_text(text: Option<String>, window: &mut Window, cx: &mut App) {
     let Some(text) = text else {
         kchess_ui_app::notifications::error(
-            Some("Could not open that file"),
-            "Drop a PGN or FEN file under 2 MB",
+            Some(text::app::COULD_NOT_OPEN_THAT_FILE.as_str()),
+            text::app::DROP_A_PGN_OR_FEN_FILE,
             window,
             cx,
         );

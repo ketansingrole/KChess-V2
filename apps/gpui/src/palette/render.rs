@@ -7,6 +7,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use super::command::Command;
 use super::view::CommandPalette;
@@ -250,7 +251,7 @@ impl CommandPalette {
                     .h(px(32.))
                     .px_0()
                     .text_size(font::BODY)
-                    .aria_label("Search pages and commands"),
+                    .aria_label(text::app::SEARCH_PAGES_AND_COMMANDS),
             )
             .when_some(
                 shortcut
@@ -279,7 +280,7 @@ fn results_list(sections: Vec<AnyElement>, text: &str, palette: &Palette) -> Sta
                     .text_center()
                     .text_size(font::BODY)
                     .text_color(palette.text_muted)
-                    .child(format!("No results for “{text}”")),
+                    .child(text::app::no_results_for(text)),
             )
         })
         .children(sections)
@@ -304,19 +305,19 @@ fn palette_footer(palette: &Palette) -> Div {
         .border_color(palette.border)
         .text_size(font::CAPTION)
         .text_color(palette.text_muted)
-        .child(hint("↑ ↓", "navigate"))
-        .child(hint("↵", "open"))
-        .child(hint("esc", "close"))
+        .child(hint("↑ ↓", text::app::NAVIGATE.as_str()))
+        .child(hint("↵", text::app::OPEN.as_str()))
+        .child(hint(text::app::ESC.as_str(), text::app::CLOSE_2.as_str()))
         .child(
             h_flex()
                 .ml_auto()
                 .gap(space::XS)
                 .child(kbd(">", palette))
-                .child("commands")
+                .child(text::app::COMMANDS_2)
                 .child(kbd("@", palette))
-                .child("players")
+                .child(text::app::PLAYERS)
                 .child(kbd("#", palette))
-                .child("settings"),
+                .child(text::app::SETTINGS_3),
         )
 }
 

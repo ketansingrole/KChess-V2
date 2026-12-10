@@ -7,6 +7,7 @@ use gpui_kit::component::{ActiveTheme as _, Collapsible as _, Sizable as _, h_fl
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui_nav::size_class::SizeClass;
 
 use super::{NavBlock, TOPBAR_HEIGHT, Workspace, nav_item, page_style};
@@ -104,15 +105,15 @@ impl Workspace {
         let shown = self.shown_section(cx);
         let title = match pane {
             Pane::SectionAlone => shown.label(),
-            Pane::Both | Pane::ListAlone => "Settings",
+            Pane::Both | Pane::ListAlone => text::PAGE_SETTINGS.as_str(),
         };
         let back = (pane == Pane::SectionAlone).then(|| {
             Button::new("settings-categories")
                 .ghost()
                 .small()
                 .icon(icon("chevron-left"))
-                .label("Settings")
-                .accessibility_label("All settings")
+                .label(text::PAGE_SETTINGS)
+                .accessibility_label(text::app::ALL_SETTINGS)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.sections.listing = true;
                     this.sections.scroll_to(this.shown_section(cx));
@@ -150,8 +151,8 @@ impl Workspace {
                     .ghost()
                     .small()
                     .icon(icon("x"))
-                    .accessibility_label("Close settings")
-                    .tooltip("Close (Esc)")
+                    .accessibility_label(text::app::CLOSE_SETTINGS)
+                    .tooltip(text::app::CLOSE_ESC)
                     .on_click(close),
             )
     }
@@ -198,7 +199,7 @@ impl Workspace {
                     .id("settings-dialog")
                     .test_support()
                     .role(Role::Dialog)
-                    .aria_label("Settings")
+                    .aria_label(text::PAGE_SETTINGS)
                     .w(width)
                     .h(height)
                     .rounded(crate::theme::radii::BOX)

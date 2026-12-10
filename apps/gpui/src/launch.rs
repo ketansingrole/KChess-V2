@@ -1,3 +1,4 @@
+use kchess_ui::text;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -361,7 +362,7 @@ impl Render for Skeleton {
                             .p(space::XXL)
                             .child(crate::widgets::loading_rows(
                                 "launch-loading",
-                                "Starting KChess…",
+                                text::app::STARTING_KCHESS,
                                 6,
                                 &palette,
                             )),

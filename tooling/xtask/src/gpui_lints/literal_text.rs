@@ -6,11 +6,9 @@ use super::{Finding, line, macro_exprs};
 
 pub(super) const LINT: &str = "literal_text";
 
-pub(crate) const MIGRATED: [&str; 31] = [
+pub(crate) const MIGRATED: [&str; 29] = [
     "crates/kchess-page-home/src/",
-    "apps/gpui/src/shell.rs",
-    "apps/gpui/src/shell/sidebar.rs",
-    "apps/gpui/src/shell/activity.rs",
+    "apps/gpui/src/",
     "crates/kchess-page-analysis/src/",
     "crates/kchess-page-computer/src/",
     "crates/kchess-page-local/src/",
@@ -89,7 +87,7 @@ const QUIET_MACROS: [&str; 26] = [
 
 const DATA_FIELDS: [&str; 7] = ["keywords", "pgn", "fen", "players", "san", "uci", "url"];
 
-const QUIET_METHODS: [&str; 13] = [
+const QUIET_METHODS: [&str; 14] = [
     "expect",
     "context",
     "with_context",
@@ -103,6 +101,7 @@ const QUIET_METHODS: [&str; 13] = [
     "strip_suffix",
     "starts_with",
     "ends_with",
+    "keywords",
 ];
 
 pub(crate) fn migrated(path: &str) -> bool {
@@ -156,12 +155,30 @@ fn is_markup(text: &str) -> bool {
     text.trim_start().starts_with('<') && text.trim_end().ends_with('>')
 }
 
+fn is_windows_path(text: &str) -> bool {
+    text.contains('\\') && !text.contains(['\n', '\r'])
+}
+
+fn is_http_request(text: &str) -> bool {
+    text.lines()
+        .next()
+        .is_some_and(|first| first.contains(" HTTP/1."))
+}
+
 fn is_code_name(text: &str) -> bool {
-    if is_position(text) || is_pgn(text) || is_markup(text) {
+    if is_position(text)
+        || is_pgn(text)
+        || is_markup(text)
+        || is_windows_path(text)
+        || is_http_request(text)
+    {
         return true;
     }
     if text.contains(char::is_whitespace) {
         return false;
+    }
+    if text.starts_with('!') {
+        return true;
     }
     let letters: Vec<char> = text.chars().collect();
     let hump = letters
@@ -438,6 +455,10 @@ fn act() {
     let game = Classic { players: "Anderssen–Kieseritzky", pgn: "[Event \"London\"]\n1. e4 *" };
     value.expect("The value is there");
     panic!("Never here");
+    KeyBinding::new("z", ToggleZen, Some("!Input"));
+    action.keywords("zoom in bigger text size scale");
+    roaming.join(r"Microsoft\Windows\Start Menu\Programs\KChess.lnk");
+    write!(stream, "GET /{path} HTTP/1.1\r\nHost: {host}\r\n\r\n");
 }
 fn other_keywords(section: Section) -> &'static str {
     match section { Section::Sound => "mute audio", _ => "" }

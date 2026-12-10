@@ -172,10 +172,15 @@ pub(crate) fn open(key: Option<&str>, window: &mut Window, cx: &mut App) {
                     .outline()
                     .small()
                     .icon(icon("file-text"))
-                    .label("Export diagnostics…")
+                    .label(kchess_ui::text::app::EXPORT_DIAGNOSTICS)
                     .on_click(|_, window, cx| {
                         window.close_dialog(cx);
-                        crate::shell::open_settings_at(Section::Storage, "Diagnostics", window, cx);
+                        crate::shell::open_settings_at(
+                            Section::Storage,
+                            kchess_ui::text::app::DIAGNOSTICS.as_str(),
+                            window,
+                            cx,
+                        );
                     }),
             )
             .child(div().flex_1())
@@ -183,11 +188,11 @@ pub(crate) fn open(key: Option<&str>, window: &mut Window, cx: &mut App) {
                 Button::new("help-close")
                     .primary()
                     .small()
-                    .label("Close")
+                    .label(kchess_ui::text::app::CLOSE)
                     .on_click(|_, window, cx| window.close_dialog(cx)),
             );
         dialog
-            .title("KChess Help")
+            .title(kchess_ui::text::app::KCHESS_HELP)
             .w(width)
             .child(div().h(height).child(view.clone()))
             .footer(footer)
@@ -205,7 +210,7 @@ impl Render for HelpView {
         let list = v_flex()
             .id("help-articles")
             .role(Role::List)
-            .aria_label("Articles")
+            .aria_label(kchess_ui::text::app::ARTICLES)
             .flex_none()
             .w(px(200.))
             .h_full()

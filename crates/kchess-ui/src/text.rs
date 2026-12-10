@@ -49,6 +49,7 @@ pub use messages::*;
 
 areas! {
     analysis,
+    app,
     audio,
     board,
     books,

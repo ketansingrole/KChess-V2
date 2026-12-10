@@ -7,6 +7,7 @@ use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::{CustomThemeReport, Library, Settings};
 use kchess_ui::space;
+use kchess_ui::text;
 
 use crate::core::AppCore;
 use crate::theme::font::TextRole as _;
@@ -149,7 +150,11 @@ impl Render for StartupScreen {
             .gap(space::M)
             .p(space::XXL)
             .child(img("icon-splash.png").size(px(72.)))
-            .child(div().text_heading().child("KChess could not start"))
+            .child(
+                div()
+                    .text_heading()
+                    .child(text::app::KCHESS_COULD_NOT_START),
+            )
             .child(
                 div()
                     .max_w(px(420.))

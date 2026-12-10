@@ -13,6 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{NotificationEntry, NotificationLink};
 use kchess_ui::space;
+use kchess_ui::text;
 
 use crate::assets::icon;
 use crate::pages::Page;
@@ -85,9 +86,8 @@ pub(crate) fn open_panel(cx: &mut App) {
 /// The bell's accessible name: the count of unread notifications, when there are any.
 pub(crate) fn bell_label(unread: usize) -> String {
     match unread {
-        0 => "Notifications".into(),
-        1 => "Notifications, 1 unread".into(),
-        n => format!("Notifications, {n} unread"),
+        0 => text::app::NOTIFICATIONS.into(),
+        n => text::app::notifications_unread(n.into()),
     }
 }
 
@@ -112,7 +112,11 @@ impl Render for Bell {
                     .small()
                     .icon(icon("bell"))
                     .accessibility_label(bell_label(unread))
-                    .tooltip_with_action("Notifications", &crate::menu::ShowNotifications, None),
+                    .tooltip_with_action(
+                        text::app::NOTIFICATIONS,
+                        &crate::menu::ShowNotifications,
+                        None,
+                    ),
             )
             .content(move |_, _, cx| panel(bell.clone(), cx));
         crate::shell::over_title_bar(div().relative().child(popover).when(unread > 0, |bell| {
@@ -141,7 +145,10 @@ fn grouped(
     let day = |at: f64| crate::dates::local(at).map(|moment| moment.date());
     let today = day(now);
     let (recent, earlier) = entries.iter().partition(|entry| day(entry.at) == today);
-    [("Today", recent), ("Earlier", earlier)]
+    [
+        (text::app::TODAY.as_str(), recent),
+        (text::app::EARLIER.as_str(), earlier),
+    ]
 }
 
 /// The challenges that can still be answered, by id.
@@ -162,8 +169,8 @@ pub(crate) fn expired(link: &NotificationLink, standing: &[String]) -> bool {
 /// The line under a notification's title: its body, after "Expired" for a challenge gone since.
 fn detail(body: &str, expired: bool) -> String {
     match (expired, body.is_empty()) {
-        (true, true) => "Expired".into(),
-        (true, false) => format!("Expired · {body}"),
+        (true, true) => text::app::EXPIRED.into(),
+        (true, false) => text::app::expired_2(body),
         (false, _) => body.into(),
     }
 }
@@ -184,26 +191,26 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
                 .flex_1()
                 .text_size(font::LARGE)
                 .font_weight(FontWeight::SEMIBOLD)
-                .child("Notifications"),
+                .child(text::app::NOTIFICATIONS),
         )
         .when(unread > 0, |header| {
             header.child(
                 crate::widgets::text_button("notifications-mark-read")
-                    .label("Mark all read")
+                    .label(text::app::MARK_ALL_READ)
                     .on_click(|_, _, cx| mark_read(None, cx)),
             )
         })
         .when(!entries.is_empty(), |header| {
             header.child(
                 crate::widgets::text_button("notifications-clear")
-                    .label("Clear all")
+                    .label(text::app::CLEAR_ALL)
                     .on_click(|_, window, cx| {
                         crate::widgets::confirm_danger(
                             window,
                             cx,
-                            "Clear all notifications?",
-                            "They cannot be brought back.",
-                            "Clear all",
+                            text::app::CLEAR_ALL_NOTIFICATIONS,
+                            text::app::THEY_CANNOT_BE_BROUGHT_BACK,
+                            text::app::CLEAR_ALL,
                             |_, cx| clear(None, cx),
                         )
                     }),
@@ -223,7 +230,7 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
                 .text_center()
                 .text_size(font::LARGE)
                 .text_color(palette.text_muted)
-                .child("No notifications"),
+                .child(text::app::NO_NOTIFICATIONS),
         );
     }
     for (heading, group) in grouped(&entries, now) {
@@ -284,7 +291,7 @@ fn row(
     let hovered = cx.theme().accent;
     let detail = detail(&entry.body, expired);
     let name = [
-        (!entry.read).then_some("Unread"),
+        (!entry.read).then_some(text::app::UNREAD.as_str()),
         Some(entry.title.as_ref()),
         (!detail.is_empty()).then_some(detail.as_ref()),
         Some(when.as_str()),
@@ -363,8 +370,8 @@ fn row(
                     .ghost()
                     .small()
                     .icon(icon("x"))
-                    .accessibility_label("Dismiss")
-                    .tooltip("Dismiss")
+                    .accessibility_label(text::app::DISMISS)
+                    .tooltip(text::app::DISMISS)
                     .on_click(move |_, _, cx| {
                         cx.stop_propagation();
                         clear(Some(id.clone()), cx)

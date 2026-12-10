@@ -5,6 +5,7 @@ use gpui_kit::*;
 use super::command::{Command, Kind};
 use crate::assets::icon;
 use crate::settings::SettingsHandle;
+use kchess_ui::text;
 
 /// Stockfish at each level and side, online games, a new analysis board.
 pub(super) fn play_commands(cx: &App) -> Vec<Command> {
@@ -29,17 +30,17 @@ pub(super) fn play_commands(cx: &App) -> Vec<Command> {
         let name = info.map_or(level.clone(), |info| info.label.clone());
         let strength = info
             .and_then(|info| info.elo)
-            .map_or("Full strength".to_string(), |elo| format!("~{elo}"));
+            .map_or(text::FULL_STRENGTH.to_string(), |elo| format!("~{elo}"));
         for (color, color_label) in [
-            ("white", "White"),
-            ("black", "Black"),
-            ("random", "Random side"),
+            ("white", text::SIDE_WHITE),
+            ("black", text::SIDE_BLACK),
+            ("random", text::app::RANDOM_SIDE),
         ] {
             let level = level.clone();
             list.push(
                 Command::new(
                     format!("play:stockfish:{level}:{color}"),
-                    format!("Play Stockfish: {name}"),
+                    text::app::play_stockfish(&name),
                     icon("cpu"),
                     move |window, cx| crate::pages::computer::play_level(&level, color, window, cx),
                 )
@@ -73,7 +74,7 @@ pub(super) fn play_commands(cx: &App) -> Vec<Command> {
                             "play:online:{minutes}+{increment}:{}",
                             if rated { "rated" } else { "casual" }
                         ),
-                        format!("Play online: {minutes}+{increment}"),
+                        text::app::play_online(&minutes, &increment),
                         icon("globe"),
                         move |window, cx| {
                             crate::pages::online::play(minutes, increment, rated, window, cx)
@@ -81,7 +82,11 @@ pub(super) fn play_commands(cx: &App) -> Vec<Command> {
                     )
                     .detail(format!(
                         "{perf} · {}",
-                        if rated { "Rated" } else { "Casual" }
+                        if rated {
+                            text::app::RATED
+                        } else {
+                            text::app::CASUAL
+                        }
                     ))
                     .keywords("lichess seek opponent"),
                 );
@@ -91,7 +96,7 @@ pub(super) fn play_commands(cx: &App) -> Vec<Command> {
     list.push(
         Command::new(
             "play:analysis",
-            "New analysis board",
+            text::app::NEW_ANALYSIS_BOARD,
             icon("microscope"),
             crate::pages::analysis::new_board,
         )
@@ -111,7 +116,7 @@ pub(super) fn help_commands(whole: bool) -> Vec<Command> {
                 icon(article.icon),
                 move |window, cx| crate::help::open(Some(key), window, cx),
             )
-            .detail("Help")
+            .detail(text::app::HELP)
             .keywords(if whole {
                 article.words()
             } else {
@@ -129,7 +134,7 @@ pub(super) fn app_commands(cx: &App) -> Vec<Command> {
         if connected {
             Command::new(
                 "app:sync",
-                "Sync Lichess games",
+                text::app::SYNC_LICHESS_GAMES,
                 icon("refresh-cw"),
                 |window, cx| {
                     crate::accounts::handle(cx)
@@ -140,7 +145,7 @@ pub(super) fn app_commands(cx: &App) -> Vec<Command> {
         } else {
             Command::new(
                 "app:connect",
-                "Connect Lichess account",
+                text::app::CONNECT_LICHESS_ACCOUNT,
                 icon("log-in"),
                 |window, cx| {
                     crate::accounts::handle(cx)
@@ -152,9 +157,9 @@ pub(super) fn app_commands(cx: &App) -> Vec<Command> {
         Command::new(
             "app:sidebar",
             if sidebar {
-                "Hide sidebar"
+                text::HIDE_SIDEBAR
             } else {
-                "Show sidebar"
+                text::SHOW_SIDEBAR
             },
             icon("panel-left"),
             crate::shell::toggle_sidebar,
@@ -163,7 +168,7 @@ pub(super) fn app_commands(cx: &App) -> Vec<Command> {
         .kbds(crate::menu::keys(&crate::menu::ToggleSidebar, cx)),
         Command::new(
             "app:help",
-            "KChess Help",
+            text::app::KCHESS_HELP,
             icon("circle-help"),
             |window, cx| crate::help::open(None, window, cx),
         )
@@ -171,7 +176,7 @@ pub(super) fn app_commands(cx: &App) -> Vec<Command> {
         .kbds(crate::menu::keys(&crate::help::ShowHelp, cx)),
         Command::new(
             "app:shortcuts",
-            "Keyboard shortcuts",
+            text::app::KEYBOARD_SHORTCUTS_2,
             icon("keyboard"),
             crate::shortcuts::open,
         )
@@ -179,7 +184,7 @@ pub(super) fn app_commands(cx: &App) -> Vec<Command> {
         .kbds(crate::menu::keys(&crate::menu::ShowShortcuts, cx)),
         Command::new(
             "app:whats-new",
-            "What's new",
+            text::app::WHATS_NEW,
             icon("rocket"),
             crate::whats_new::open,
         )
@@ -191,7 +196,7 @@ pub(super) fn app_commands(cx: &App) -> Vec<Command> {
     list.push(
         Command::new(
             "dev:gallery",
-            "Component gallery",
+            text::app::COMPONENT_GALLERY,
             icon("palette"),
             crate::gallery::open,
         )
@@ -202,11 +207,11 @@ pub(super) fn app_commands(cx: &App) -> Vec<Command> {
         list.push(
             Command::new(
                 "studies:lichess",
-                "Lichess studies",
+                text::app::LICHESS_STUDIES,
                 icon("cloud"),
                 crate::pages::studies::open_lichess,
             )
-            .detail("Studies")
+            .detail(text::PAGE_STUDIES)
             .keywords("account cloud chapters"),
         );
     }
@@ -217,7 +222,7 @@ fn window_commands(cx: &App) -> Vec<Command> {
     let mut list = vec![
         Command::new(
             "app:zoom-in",
-            "Larger interface",
+            text::app::LARGER_INTERFACE,
             icon("monitor"),
             |window, cx| crate::interface_zoom::step_window(1, window, cx),
         )
@@ -225,7 +230,7 @@ fn window_commands(cx: &App) -> Vec<Command> {
         .kbds(crate::menu::keys(&crate::menu::ZoomIn, cx)),
         Command::new(
             "app:zoom-out",
-            "Smaller interface",
+            text::app::SMALLER_INTERFACE,
             icon("monitor"),
             |window, cx| crate::interface_zoom::step_window(-1, window, cx),
         )
@@ -233,7 +238,7 @@ fn window_commands(cx: &App) -> Vec<Command> {
         .kbds(crate::menu::keys(&crate::menu::ZoomOut, cx)),
         Command::new(
             "app:actual-size",
-            "Interface at its usual size",
+            text::app::INTERFACE_AT_ITS_USUAL_SIZE,
             icon("monitor"),
             |window, cx| crate::interface_zoom::step_window(0, window, cx),
         )
@@ -241,7 +246,7 @@ fn window_commands(cx: &App) -> Vec<Command> {
         .kbds(crate::menu::keys(&crate::menu::ActualSize, cx)),
         Command::new(
             "app:full-screen",
-            "Full screen",
+            text::app::FULL_SCREEN,
             icon("maximize"),
             |window, _| window.toggle_fullscreen(),
         )
@@ -249,7 +254,7 @@ fn window_commands(cx: &App) -> Vec<Command> {
         .kbds(crate::menu::keys(&crate::menu::ToggleFullScreen, cx)),
         Command::new(
             "app:notifications",
-            "Notifications",
+            text::app::NOTIFICATIONS,
             icon("bell"),
             crate::notifications::centre::toggle_panel,
         )
@@ -258,9 +263,9 @@ fn window_commands(cx: &App) -> Vec<Command> {
         Command::new(
             "app:sound",
             if crate::settings::frontend(cx).sound_enabled {
-                "Turn game sounds off"
+                text::app::TURN_GAME_SOUNDS_OFF
             } else {
-                "Turn game sounds on"
+                text::app::TURN_GAME_SOUNDS_ON
             },
             icon("volume-2"),
             |_, cx| {
@@ -276,7 +281,7 @@ fn window_commands(cx: &App) -> Vec<Command> {
         list.push(
             Command::new(
                 "app:mark-read",
-                "Mark all notifications read",
+                text::app::MARK_ALL_NOTIFICATIONS_READ,
                 icon("check"),
                 |_, cx| crate::notifications::centre::mark_read(None, cx),
             )
@@ -301,7 +306,7 @@ pub(super) fn player_commands(cx: &App) -> Vec<Command> {
                 icon("user"),
                 move |window, cx| crate::pages::players::open_player(&profile, window, cx),
             )
-            .detail("Profile")
+            .detail(text::app::PROFILE)
             .keywords("following friend"),
         );
         if connected {
@@ -313,13 +318,17 @@ pub(super) fn player_commands(cx: &App) -> Vec<Command> {
                             "challenge:{name}:{}",
                             if rated { "rated" } else { "casual" }
                         ),
-                        format!("Challenge @{name}"),
+                        text::app::challenge(&name),
                         icon("swords"),
                         move |window, cx| {
                             crate::pages::online::challenge_rated(&target, rated, window, cx)
                         },
                     )
-                    .detail(if rated { "Rated" } else { "Casual" })
+                    .detail(if rated {
+                        text::app::RATED
+                    } else {
+                        text::app::CASUAL
+                    })
                     .keywords("play game invite"),
                 );
             }

@@ -56,6 +56,7 @@ mod window_state;
 
 use gpui_kit::*;
 use kchess_contracts::Level;
+use kchess_ui::text;
 // The design system (`crates/kchess-ui`), under the names the app's modules use.
 use kchess_ui::{dates, motion, quick_pick};
 // The app's services (`crates/kchess-ui-app`), under the names the app's modules use.
@@ -225,9 +226,9 @@ fn explain_and_quit(message: String, cx: &mut App) {
         let asked = window.update(cx, |_, window, cx| {
             let answer = window.prompt(
                 PromptLevel::Warning,
-                "KChess cannot open this profile",
+                text::app::KCHESS_CANNOT_OPEN_THIS_PROFILE.as_str(),
                 Some(&message),
-                &["Quit"],
+                &[text::app::QUIT.as_str()],
                 cx,
             );
             cx.spawn(async move |cx| {
@@ -247,9 +248,9 @@ fn explain_and_quit(message: String, cx: &mut App) {
     let opened = gpui_kit::open_window(options, cx, move |window, cx| {
         let answer = window.prompt(
             PromptLevel::Warning,
-            "KChess cannot open this profile",
+            text::app::KCHESS_CANNOT_OPEN_THIS_PROFILE.as_str(),
             Some(&message),
-            &["Quit"],
+            &[text::app::QUIT.as_str()],
             cx,
         );
         cx.spawn(async move |cx| {
