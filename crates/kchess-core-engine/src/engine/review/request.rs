@@ -7,7 +7,7 @@ use kchess_contracts::types::{Named, ReviewSource};
 use kchess_domain::replay::replay_positions_in;
 use kchess_domain::variant::Variant;
 
-use super::{FULL_DEPTH, Job, ReviewRequest, StoredReview};
+use super::{FULL_DEPTH, Job, ReviewRequestFields, StoredReview};
 use crate::time::now_ms;
 use kchess_contracts::error::Result;
 
@@ -27,7 +27,7 @@ pub(super) fn review_key(fen: &str, moves: &[String], variant: Variant) -> Strin
 /// The job for a request, or None when its moves reach no position.
 /// `requested` orders requests (0 for automatic reviews).
 pub(super) fn job_for(
-    request: &ReviewRequest,
+    request: &ReviewRequestFields,
     background: bool,
     requested: u64,
 ) -> Result<Option<Job>> {

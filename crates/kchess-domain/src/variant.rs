@@ -7,7 +7,7 @@ crate::wire_enum!(
     /// the order the variant pickers list them, and `VARIANTS` their keys: the one list every crate
     /// checks a variant against.
     #[derive(Default)]
-    Variant, VARIANTS {
+    Variant, VARIANTS refused "Invalid variant." {
         #[default]
         Standard = "standard",
         Chess960 = "chess960",

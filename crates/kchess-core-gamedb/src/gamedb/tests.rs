@@ -1,8 +1,8 @@
 use super::*;
 use crate::test_host::TestHost;
 use kchess_contracts::types::{
-    GameDbImported, GameDbPage, GameDbQuery, GameDbResult, GameDbSide, GameDbSort, GameDbStructure,
-    LookupOptions, PositionLookupKind, SavedLookup, Speed,
+    GameDbImported, GameDbPage, GameDbQueryFields, GameDbResult, GameDbSide, GameDbSort,
+    GameDbStructure, LookupOptionsFields, PositionLookupKind, SavedLookup, Speed,
 };
 use kchess_domain::pgn::{make_pgn, parse_pgn};
 use kchess_domain::rules;
@@ -64,12 +64,12 @@ pub(super) fn source(dir: &Path, name: &str, text: &[u8]) -> String {
     path.to_string_lossy().into_owned()
 }
 
-pub(super) fn query(database: &str) -> GameDbQuery {
-    GameDbQuery {
+pub(super) fn query(database: &str) -> GameDbQueryFields {
+    GameDbQueryFields {
         database: database.to_string(),
         offset: 0,
         limit: 50,
-        ..GameDbQuery::default()
+        ..GameDbQueryFields::default()
     }
 }
 
@@ -133,12 +133,12 @@ async fn searches_filter_by_player_side_event_year_rating_result_and_eco() {
     let names = |page: GameDbPage| -> Vec<(String, String)> {
         page.games.into_iter().map(|g| (g.white, g.black)).collect()
     };
-    let carlsen = || GameDbQuery {
+    let carlsen = || GameDbQueryFields {
         player: Some("magnus C".to_string()),
         ..query(&id)
     };
     assert_eq!(games.games(carlsen()).await.unwrap().total, 2);
-    let white = GameDbQuery {
+    let white = GameDbQueryFields {
         side: Some(GameDbSide::White),
         ..carlsen()
     };
@@ -146,7 +146,7 @@ async fn searches_filter_by_player_side_event_year_rating_result_and_eco() {
         names(games.games(white).await.unwrap()),
         [("Carlsen, Magnus".to_string(), "Gukesh D".to_string())]
     );
-    let against = GameDbQuery {
+    let against = GameDbQueryFields {
         opponent: Some("gukesh".to_string()),
         side: Some(GameDbSide::Black),
         ..carlsen()
@@ -154,21 +154,21 @@ async fn searches_filter_by_player_side_event_year_rating_result_and_eco() {
     assert_eq!(games.games(against).await.unwrap().total, 1);
     let cases = [
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 event: Some("tata".into()),
                 ..query(&id)
             },
             2,
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 year_to: Some(2000),
                 ..query(&id)
             },
             1,
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 year_from: Some(2024),
                 year_to: Some(2024),
                 ..query(&id)
@@ -176,42 +176,42 @@ async fn searches_filter_by_player_side_event_year_rating_result_and_eco() {
             2,
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 min_elo: Some(2800),
                 ..query(&id)
             },
             0,
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 min_elo: Some(2700),
                 ..query(&id)
             },
             2,
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 result: Some(GameDbResult::Black),
                 ..query(&id)
             },
             1,
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 eco: Some("C6".into()),
                 ..query(&id)
             },
             1,
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 player: Some("nobody".into()),
                 ..query(&id)
             },
             0,
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 player: Some("%".into()),
                 ..query(&id)
             },
@@ -227,7 +227,7 @@ async fn searches_filter_by_player_side_event_year_rating_result_and_eco() {
     }
     let newest = games.games(query(&id)).await.unwrap();
     assert_eq!(newest.games[0].date.as_deref(), Some("2024.01.21"));
-    let oldest = GameDbQuery {
+    let oldest = GameDbQueryFields {
         sort: Some(GameDbSort::Oldest),
         limit: 1,
         offset: 1,
@@ -809,10 +809,10 @@ fn the_tree_matches_a_replay_of_random_games() {
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-fn in_database(id: &str) -> LookupOptions {
-    LookupOptions {
+fn in_database(id: &str) -> LookupOptionsFields {
+    LookupOptionsFields {
         database: Some(id.to_string()),
-        ..LookupOptions::default()
+        ..LookupOptionsFields::default()
     }
 }
 
@@ -867,7 +867,9 @@ async fn a_lookup_lists_the_moves_and_best_rated_games_of_a_position() {
         .unwrap();
     assert!(pgn.contains("[Event \"Tata Steel\"]"));
 
-    let refused = games.lookup(START.into(), LookupOptions::default()).await;
+    let refused = games
+        .lookup(START.into(), LookupOptionsFields::default())
+        .await;
     assert_eq!(refused.unwrap_err().message, "Choose a game database.");
     let missing = games.lookup(START.into(), in_database("nope")).await;
     assert_eq!(
@@ -884,10 +886,10 @@ async fn filtered_lookups_count_only_the_games_that_match() {
         .await
         .database
         .id;
-    let look = async |fen: &str, options: LookupOptions| {
+    let look = async |fen: &str, options: LookupOptionsFields| {
         counted(&games.lookup(fen.into(), options).await.unwrap().saved)
     };
-    let carlsen = LookupOptions {
+    let carlsen = LookupOptionsFields {
         player: Some("carlsen".into()),
         ..in_database(&id)
     };
@@ -895,22 +897,22 @@ async fn filtered_lookups_count_only_the_games_that_match() {
         look(START, carlsen.clone()).await,
         ["Nf3 0/1/0", "e4 1/0/0"]
     );
-    let as_black = LookupOptions {
+    let as_black = LookupOptionsFields {
         color: Some(Color::Black),
         ..carlsen.clone()
     };
     assert_eq!(look(START, as_black).await, ["Nf3 0/1/0"]);
-    let rated = LookupOptions {
+    let rated = LookupOptionsFields {
         min_elo: Some(2700),
         ..in_database(&id)
     };
     assert_eq!(look(START, rated).await, ["Nf3 0/1/0", "e4 1/0/0"]);
-    let old = LookupOptions {
+    let old = LookupOptionsFields {
         until: Some("2000".into()),
         ..in_database(&id)
     };
     assert_eq!(look(START, old).await, ["d4 0/0/1"]);
-    let nobody = LookupOptions {
+    let nobody = LookupOptionsFields {
         player: Some("nobody".into()),
         ..in_database(&id)
     };
@@ -1028,7 +1030,7 @@ fn synced(id: &str, sans: &[&str], with_pgn: bool) -> serde_json::Value {
 async fn a_position_search_follows_your_games_written_afresh() {
     let own = Own::new(tempfile::tempdir().unwrap()).await;
     own.keep(NEVER_QUIET);
-    let at_start = || GameDbQuery {
+    let at_start = || GameDbQueryFields {
         position: Some(START.to_string()),
         ..query(own::OWN_ID)
     };
@@ -1175,11 +1177,11 @@ fn a_position_past_the_tree_is_found_in_every_game_that_reached_it() {
         }
         let id = write_database(profile.path(), "Deep", &pgn).unwrap();
         let path = profile.path().join("databases").join(format!("{id}.kdb"));
-        let everyone = LookupOptions {
+        let everyone = LookupOptionsFields {
             player: Some("Q".into()),
             ..in_database(&id)
         };
-        let rated = LookupOptions {
+        let rated = LookupOptionsFields {
             min_elo: Some(1),
             ..in_database(&id)
         };
@@ -1235,19 +1237,19 @@ fn a_position_past_the_tree_is_found_in_every_game_that_reached_it() {
                         .collect();
                     let listed = explore::Listed::default();
                     for (filter, wanted) in [
-                        (GameDbQuery::default(), &expected),
+                        (GameDbQueryFields::default(), &expected),
                         (
-                            GameDbQuery {
+                            GameDbQueryFields {
                                 opponent: Some("q".into()),
                                 min_elo: Some(1),
-                                ..GameDbQuery::default()
+                                ..GameDbQueryFields::default()
                             },
                             &expected,
                         ),
                         (
-                            GameDbQuery {
+                            GameDbQueryFields {
                                 result: Some(GameDbResult::White),
-                                ..GameDbQuery::default()
+                                ..GameDbQueryFields::default()
                             },
                             &wins,
                         ),
@@ -1257,7 +1259,7 @@ fn a_position_past_the_tree_is_found_in_every_game_that_reached_it() {
                             loop {
                                 let page = explore::games_at(
                                     &db,
-                                    &GameDbQuery {
+                                    &GameDbQueryFields {
                                         database: id.clone(),
                                         position: Some(fen.clone()),
                                         sort: Some(sort),
@@ -1341,7 +1343,7 @@ fn a_stopped_lookup_ends_as_cancelled() {
     let id = write_database(profile.path(), "S", GAMES).unwrap();
     let db =
         schema::open_read(&profile.path().join("databases").join(format!("{id}.kdb"))).unwrap();
-    let carlsen = LookupOptions {
+    let carlsen = LookupOptionsFields {
         player: Some("carlsen".into()),
         ..in_database(&id)
     };
@@ -1358,25 +1360,25 @@ async fn an_older_file_answers_alike_and_gains_the_replay_and_word_indexes() {
     let id = write_database(profile.path(), "Old", GAMES).unwrap();
     let path = profile.path().join("databases").join(format!("{id}.kdb"));
     let filters = [
-        LookupOptions {
+        LookupOptionsFields {
             player: Some("carlsen".into()),
             ..in_database(&id)
         },
-        LookupOptions {
+        LookupOptionsFields {
             min_elo: Some(1),
             ..in_database(&id)
         },
-        LookupOptions {
+        LookupOptionsFields {
             since: Some("1900".into()),
             ..in_database(&id)
         },
     ];
     let go = AtomicBool::new(false);
-    let searches = ["carlsen", "magnus c", "gukesh", "zz"].map(|player| GameDbQuery {
+    let searches = ["carlsen", "magnus c", "gukesh", "zz"].map(|player| GameDbQueryFields {
         database: id.clone(),
         player: Some(player.into()),
         limit: 50,
-        ..GameDbQuery::default()
+        ..GameDbQueryFields::default()
     });
     let answers = || {
         let db = schema::open_read(&path).unwrap();
@@ -1532,7 +1534,7 @@ async fn a_deep_search_keeps_the_games_of_a_length_speed_material_structure_and_
         .await
         .database
         .id;
-    let found = async |query: GameDbQuery| -> Vec<String> {
+    let found = async |query: GameDbQueryFields| -> Vec<String> {
         let mut found: Vec<String> = games
             .games(query)
             .await
@@ -1545,9 +1547,9 @@ async fn a_deep_search_keeps_the_games_of_a_length_speed_material_structure_and_
         found
     };
     let base = || query(&id);
-    let cases: [(GameDbQuery, &[&str]); 18] = [
+    let cases: [(GameDbQueryFields, &[&str]); 18] = [
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 player: Some("Isolated".into()),
                 structure: Some(GameDbStructure::IsolatedQueenPawn),
                 ..base()
@@ -1555,70 +1557,70 @@ async fn a_deep_search_keeps_the_games_of_a_length_speed_material_structure_and_
             &["Isolated"],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 min_moves: Some(10),
                 ..base()
             },
             &["Carlsbad", "Isolated"],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 max_moves: Some(3),
                 ..base()
             },
             &["Ending", "Short"],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 speed: Some(Speed::Classical),
                 ..base()
             },
             &["Carlsbad"],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 speed: Some(Speed::Blitz),
                 ..base()
             },
             &["Isolated"],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 speed: Some(Speed::Bullet),
                 ..base()
             },
             &["Ending"],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 material: Some("R vs B".into()),
                 ..base()
             },
             &["Ending"],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 material: Some("kb-kr".into()),
                 ..base()
             },
             &["Ending"],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 structure: Some(GameDbStructure::Carlsbad),
                 ..base()
             },
             &["Carlsbad"],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 structure: Some(GameDbStructure::IsolatedQueenPawn),
                 ..base()
             },
             &["Isolated"],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 structure: Some(GameDbStructure::Carlsbad),
                 speed: Some(Speed::Blitz),
                 ..base()
@@ -1626,7 +1628,7 @@ async fn a_deep_search_keeps_the_games_of_a_length_speed_material_structure_and_
             &[],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 structure: Some(GameDbStructure::IsolatedQueenPawn),
                 position: Some(
                     "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3".into(),
@@ -1636,42 +1638,42 @@ async fn a_deep_search_keeps_the_games_of_a_length_speed_material_structure_and_
             &["Isolated"],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 structure: Some(GameDbStructure::Stonewall),
                 ..base()
             },
             &[],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 pieces: Some("Na4".into()),
                 ..base()
             },
             &["Isolated"],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 pieces: Some("Bg5".into()),
                 ..base()
             },
             &["Carlsbad", "Isolated"],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 pieces: Some("nc3 v Nc6".into()),
                 ..base()
             },
             &["Isolated"],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 pieces: Some("Ra7 vs Kd8".into()),
                 ..base()
             },
             &[],
         ),
         (
-            GameDbQuery {
+            GameDbQueryFields {
                 pieces: Some("Bg5".into()),
                 speed: Some(Speed::Classical),
                 ..base()
@@ -1683,7 +1685,7 @@ async fn a_deep_search_keeps_the_games_of_a_length_speed_material_structure_and_
         assert_eq!(found(query.clone()).await, expected, "{query:?}");
     }
     let page = games
-        .games(GameDbQuery {
+        .games(GameDbQueryFields {
             speed: Some(Speed::Blitz),
             min_moves: Some(1),
             offset: 0,
@@ -1694,14 +1696,14 @@ async fn a_deep_search_keeps_the_games_of_a_length_speed_material_structure_and_
         .unwrap();
     assert_eq!((page.total, page.games.len()), (1, 1));
     let refused = games
-        .games(GameDbQuery {
+        .games(GameDbQueryFields {
             material: Some("X vs Y".into()),
             ..base()
         })
         .await;
     assert!(refused.is_err());
     let refused = games
-        .games(GameDbQuery {
+        .games(GameDbQueryFields {
             pieces: Some("Nz9".into()),
             ..base()
         })

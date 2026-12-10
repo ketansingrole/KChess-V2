@@ -3,7 +3,9 @@
 
 use crate::prefs::ViewPreference;
 use kchess_contracts::calls;
-use kchess_contracts::types::{Drill, MistakeGame, ReviewRequest, StoredReview};
+use kchess_contracts::types::{
+    Drill, MistakeGame, ReviewRequest, ReviewRequestFields, StoredReview,
+};
 
 use gpui_kit::*;
 use kchess_contracts::Level;
@@ -114,15 +116,17 @@ impl AnalysisPage {
         uci: String,
         cx: &mut Context<Self>,
     ) {
-        let asked = cx.global::<AppCore>().request(calls::ReviewRequest {
-            request: ReviewRequest {
-                fen,
-                moves: vec![uci],
-                variant: None,
-                game_id: None,
-                account: None,
-            },
-        });
+        let asked = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::ReviewRequest {
+                request: ReviewRequest::new(ReviewRequestFields {
+                    fen,
+                    moves: vec![uci],
+                    variant: None,
+                    game_id: None,
+                    account: None,
+                })?,
+            })
+        }));
         let store = cx.global::<ReviewHandle>().0.clone();
         cx.spawn(async move |this, cx| {
             let stored = match asked.await {

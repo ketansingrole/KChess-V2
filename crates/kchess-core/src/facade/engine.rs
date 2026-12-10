@@ -69,25 +69,26 @@ impl EngineApi for Core {
 
     async fn best_move(
         &self,
-        Moves(moves): Moves,
+        moves: Moves,
         level: EngineLevel,
         options: Option<BestMoveOptions>,
     ) -> Result<String> {
         let configured = self.configured_engine(Assist::Engine);
         self.search
-            .best_move_with_settings(moves, level, options.unwrap_or_default(), configured)
+            .best_move_with_settings(
+                moves.into_vec(),
+                level,
+                options.unwrap_or_default(),
+                configured,
+            )
             .await
     }
 
-    async fn best_line(
-        &self,
-        Moves(moves): Moves,
-        options: Option<BestMoveOptions>,
-    ) -> Result<BestLine> {
+    async fn best_line(&self, moves: Moves, options: Option<BestMoveOptions>) -> Result<BestLine> {
         let configured = self.configured_engine(Assist::Engine);
         let found = self
             .search
-            .best_line_with_settings(moves, options.unwrap_or_default(), configured)
+            .best_line_with_settings(moves.into_vec(), options.unwrap_or_default(), configured)
             .await?;
         Ok(BestLine {
             uci: found.uci,
@@ -97,14 +98,19 @@ impl EngineApi for Core {
 
     async fn human_move(
         &self,
-        Moves(moves): Moves,
+        moves: Moves,
         rating: Rating,
         options: Option<BestMoveOptions>,
     ) -> Result<String> {
         let configured = self.configured_engine(Assist::Engine);
-        let rating = u32::try_from(rating.0).map_err(|_| CoreError::new("Invalid rating."))?;
+        let rating = u32::try_from(rating.get()).map_err(|_| CoreError::new("Invalid rating."))?;
         self.search
-            .human_move_with_settings(moves, rating, options.unwrap_or_default(), configured)
+            .human_move_with_settings(
+                moves.into_vec(),
+                rating,
+                options.unwrap_or_default(),
+                configured,
+            )
             .await
     }
 
@@ -137,14 +143,14 @@ impl EngineApi for Core {
         client: Option<AnalysisClient>,
     ) -> Result<()> {
         self.analysis
-            .stop_mine(kill == Some(true), client.map(|client| client.0));
+            .stop_mine(kill == Some(true), client.map(|client| client.get()));
         Ok(())
     }
 
     async fn review_get(
         &self,
-        Fen(fen): Fen,
-        Moves(moves): Moves,
+        fen: Fen,
+        moves: Moves,
         variant: Option<Variant>,
     ) -> Result<Option<StoredReview>> {
         // Standard chess and Chess960 have no variant to review by.
@@ -156,7 +162,7 @@ impl EngineApi for Core {
         self.reviews.request_review(request).await
     }
 
-    async fn review_cancel(&self, ReviewKey(key): ReviewKey) -> Result<()> {
+    async fn review_cancel(&self, key: ReviewKey) -> Result<()> {
         self.reviews.cancel_review(&key);
         Ok(())
     }
@@ -165,9 +171,11 @@ impl EngineApi for Core {
         Ok(self.reviews.review_status())
     }
 
-    async fn review_summaries(&self, GameIds(ids): GameIds) -> Result<Keyed<ReviewSummary>> {
+    async fn review_summaries(&self, ids: GameIds) -> Result<Keyed<ReviewSummary>> {
         self.database
-            .read_async(move |ctx| crate::store::reviews::review_summaries(ctx.host, ctx.db, &ids))
+            .read_async(move |ctx| {
+                crate::store::reviews::review_summaries(ctx.host, ctx.db, ids.as_slice())
+            })
             .await
     }
 
@@ -177,7 +185,7 @@ impl EngineApi for Core {
     }
 
     async fn lichess_engines(&self, account: Username) -> Result<Reply<Vec<LichessEngine>>> {
-        self.list_lichess_engines(&account.0).await
+        self.list_lichess_engines(account.as_str()).await
     }
 
     async fn lichess_engine(
@@ -185,11 +193,11 @@ impl EngineApi for Core {
         account: Username,
         id: LichessEngineId,
     ) -> Result<Reply<LichessEngine>> {
-        self.get_lichess_engine(&account.0, &id.0).await
+        self.get_lichess_engine(account.as_str(), id.as_str()).await
     }
 
     async fn register_lichess_engine(&self, account: Username) -> Result<Reply<LichessEngine>> {
-        self.register_this_engine(&account.0).await
+        self.register_this_engine(account.as_str()).await
     }
 
     async fn rename_lichess_engine(
@@ -198,7 +206,8 @@ impl EngineApi for Core {
         id: LichessEngineId,
         name: LichessEngineName,
     ) -> Result<Reply<LichessEngine>> {
-        self.rename_engine(&account.0, &id.0, &name.0).await
+        self.rename_engine(account.as_str(), id.as_str(), name.as_str())
+            .await
     }
 
     async fn delete_lichess_engine(
@@ -206,7 +215,7 @@ impl EngineApi for Core {
         account: Username,
         id: LichessEngineId,
     ) -> Result<Reply<bool>> {
-        self.unregister_engine(&account.0, &id.0).await
+        self.unregister_engine(account.as_str(), id.as_str()).await
     }
 
     async fn lichess_engine_serving(&self) -> Result<bool> {

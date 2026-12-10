@@ -30,10 +30,12 @@ fn an_earlier_drill_answer_does_not_undo_a_later_one(cx: &mut gpui_kit::TestAppC
             .read(cx)
             .mainline_key()
     });
-    let added = app.request(kchess_contracts::calls::AddMistakes {
-        review_key: kchess_contracts::check::ReviewKey(key),
-        color: None,
-    });
+    let added = app.request(kchess_contracts::calls::build(|| {
+        Ok(kchess_contracts::calls::AddMistakes {
+            review_key: kchess_contracts::check::ReviewKey::new(key)?,
+            color: None,
+        })
+    }));
     let drill = added.items.first().cloned().expect("a mistake to practise");
     let drills = |cx: &gpui_kit::App| {
         crate::shell::view::<AnalysisPage>(cx)

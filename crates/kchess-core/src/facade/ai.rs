@@ -11,7 +11,7 @@ use kchess_contracts::check::{AiModelName, Moves};
 use kchess_contracts::core_api::{AiApi, Assist, EngineApi};
 use kchess_contracts::types::{
     AiConnection, AiEffort, AiExplanation, AiKind, AiModelList, AiRequest, BestMoveOptions,
-    EngineLevel,
+    BestMoveOptionsFields, EngineLevel,
 };
 
 use crate::ai::{
@@ -398,10 +398,12 @@ impl Core {
             return Vec::new();
         };
         kchess_domain::rules::san_and_play(&mut after, chosen);
-        let options = BestMoveOptions {
+        let Ok(options) = BestMoveOptions::new(BestMoveOptionsFields {
             fen: Some(kchess_domain::rules::make_fen(&after)),
             movetime: Some(REFUTATION_TIME),
-            ..BestMoveOptions::default()
+            ..BestMoveOptionsFields::default()
+        }) else {
+            return Vec::new();
         };
         let reply = async {
             self.assistance_allowed(Assist::Engine)?;
@@ -530,7 +532,7 @@ impl AiApi for Core {
     ) -> Result<AiConnection> {
         let _renewing = self.ai.refreshing.lock().await;
         let mut connection = self.ai_connection().await?;
-        let model = model.map(|AiModelName(model)| model);
+        let model = model.map(AiModelName::into_string);
         let effort = Some(effort);
         connection.effort_refused &= connection.model == model && connection.effort == effort;
         connection.model = model;
