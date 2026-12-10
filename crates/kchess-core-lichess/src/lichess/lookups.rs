@@ -38,7 +38,6 @@ const CANCELLED: &str = "Position lookup was cancelled.";
 const CONNECT_EXPLORER: &str =
     "Connect a Lichess account in Settings › Accounts to use the opening explorer.";
 
-
 pub struct CloudCache(TtlCache<Option<CloudEval>>);
 
 impl Default for CloudCache {
