@@ -35,7 +35,12 @@ use sidebar::*;
 pub(crate) const SIDEBAR_WIDTH: Pixels = px(256.);
 const SIDEBAR_EASE: Duration = kchess_ui::motion::MEDIUM;
 const SIDEBAR_RAIL: Pixels = px(64.);
-const TITLE_SHOWN_FROM: Pixels = px(720.);
+const TOP_BAR_ROOMY_FROM: Pixels = px(720.);
+const TOP_BAR_SIDE_MIN: Pixels = px(64.);
+
+pub(crate) fn top_bar_roomy(window: &Window) -> bool {
+    window.viewport_size().width >= TOP_BAR_ROOMY_FROM
+}
 const SIDEBAR_INSET: Pixels = px(16.);
 const SIDEBAR_BORDER: Pixels = px(1.);
 pub(crate) const NAV_ICON: Pixels = px(18.);
@@ -707,6 +712,7 @@ impl Workspace {
                 Button::new(id)
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon(glyph))
                     .disabled(!enabled)
                     .accessibility_label(label)
@@ -739,7 +745,7 @@ impl Workspace {
                 1,
                 cx,
             ))
-            .when(window.viewport_size().width >= TITLE_SHOWN_FROM, |row| {
+            .when(top_bar_roomy(window), |row| {
                 row.child(
                     div()
                         .id("page-title")
@@ -750,8 +756,7 @@ impl Workspace {
                         .ml(space::S_NUDGE)
                         .min_w_0()
                         .truncate()
-                        .text_size(font::LARGE)
-                        .font_weight(FontWeight::MEDIUM)
+                        .text_label()
                         .text_color(cx.theme().foreground)
                         .child(title),
                 )
@@ -881,17 +886,17 @@ impl Workspace {
             .min_w_0()
             .items_center()
             .h_full()
-            .px(if window.viewport_size().width < px(560.) {
-                px(12.)
+            .px(if top_bar_roomy(window) {
+                space::XL
             } else {
-                px(20.)
+                space::M
             })
             .gap(space::S)
             .child(
                 h_flex()
                     .flex_1()
                     .flex_basis(px(0.))
-                    .min_w(px(40.))
+                    .min_w(TOP_BAR_SIDE_MIN)
                     .when(
                         cfg!(target_os = "macos") && !self.shown() && !self.full_screen,
                         |left| left.child(div().flex_none().w(spacer)),
@@ -911,7 +916,7 @@ impl Workspace {
         h_flex()
             .flex_1()
             .flex_basis(px(0.))
-            .min_w(px(40.))
+            .min_w(TOP_BAR_SIDE_MIN)
             .justify_end()
             .gap(space::S)
             .when(!crate::network::online(cx), |bar| {
@@ -1031,7 +1036,7 @@ impl Render for Workspace {
                             .relative()
                             .overflow_hidden()
                             .child(kchess_ui_nav::play_layout::page_area_probe())
-                            .when(window.viewport_size().width < TITLE_SHOWN_FROM, |area| {
+                            .when(!top_bar_roomy(window), |area| {
                                 area.child(kchess_ui::widgets::unseen_heading(
                                     "page-heading",
                                     self.shown_page().info().label,

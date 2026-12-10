@@ -12,6 +12,7 @@
 use kchess_hack as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 
 use kchess_ui::{dates, theme};
@@ -62,7 +63,7 @@ const TILE_HEIGHT: Pixels = px(56.);
 const BOARD: Pixels = px(300.);
 const BOARD_SMALL: Pixels = px(200.);
 const CONTENT_MAX: Pixels = px(1280.);
-const GAP: Pixels = px(12.);
+const GAP: Pixels = kchess_ui::space::CARD_GAP;
 const COLUMN_GAP: Pixels = px(24.);
 
 pub struct HomePage {
@@ -644,14 +645,7 @@ fn tile(
                 .justify_center()
                 .child(glyph.size(icon_size::MEDIUM).text_color(palette.toned)),
         )
-        .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .text_size(font::LARGE)
-                .font_weight(FontWeight::MEDIUM)
-                .child(label),
-        )
+        .child(div().min_w_0().truncate().text_label().child(label))
 }
 
 impl Render for HomePage {
@@ -985,12 +979,7 @@ fn start_card(cx: &App, palette: &Palette) -> Div {
                 v_flex()
                     .flex_1()
                     .min_w(px(180.))
-                    .child(
-                        div()
-                            .text_size(font::LARGE)
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(title),
-                    )
+                    .child(div().text_label().child(title))
                     .child(
                         div()
                             .text_size(font::BODY)

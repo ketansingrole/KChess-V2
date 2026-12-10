@@ -253,7 +253,6 @@ impl OnlinePage {
                 moves.len(),
                 select,
                 widgets::TurnButton::Flip(flip),
-                cx,
             ))
             .child(
                 div()

@@ -532,6 +532,7 @@ impl SettingsPage {
                 Button::new("storage-engine-delete")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("trash-2"))
                     .accessibility_label("Delete Stockfish")
                     .tooltip("Delete Stockfish")

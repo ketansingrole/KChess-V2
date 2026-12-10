@@ -177,3 +177,4 @@ the old one's status `Superseded by NNNN`.
 | [0186](0186-pages-made-ahead.md) | Local play and the analysis board are made a moment after the window shows |
 | [0187](0187-sidebar-rail-and-narrow-window.md) | The sidebar collapses to a rail on the icons' column, and a narrow window opens it only for the moment |
 | [0188](0188-window-title-bar.md) | The window's title bar answers each press once, and leaves room for each platform's own controls |
+| [0200](0200-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |

@@ -427,11 +427,20 @@ impl Harness {
         self.click_point(target.expect("found").bounds().center());
     }
 
+    pub(crate) fn right_click(&mut self, id: impl Into<ElementId>) {
+        let center = self.find(id).bounds().center();
+        self.press_at(center, MouseButton::Right);
+    }
+
     pub(crate) fn click_point(&mut self, position: Point<Pixels>) {
+        self.press_at(position, MouseButton::Left);
+    }
+
+    fn press_at(&mut self, position: Point<Pixels>, button: MouseButton) {
         self.with_window(|window, cx| {
             for event in [
                 MouseDownEvent {
-                    button: MouseButton::Left,
+                    button,
                     position,
                     modifiers: Modifiers::default(),
                     click_count: 1,
@@ -439,7 +448,7 @@ impl Harness {
                 }
                 .to_platform_input(),
                 MouseUpEvent {
-                    button: MouseButton::Left,
+                    button,
                     position,
                     modifiers: Modifiers::default(),
                     click_count: 1,

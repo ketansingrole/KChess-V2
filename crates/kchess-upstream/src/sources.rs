@@ -1,5 +1,5 @@
-//! Every third-party address the core reaches, each with who runs it. Plain data with no imports:
-//! `cargo xtask source-check` (`tooling/xtask/src/source_check.rs`) compiles this file too and,
+//! Every third-party address the core reaches, each with who runs it. Plain data:
+//! `cargo xtask source-check` (`tooling/xtask/src/source_check.rs`) reads it too and,
 //! weekly (`.github/workflows/sources.yml`), fetches a small part of every download here to see it
 //! still serves what KChess reads, so a source that died, moved or was taken over is caught before
 //! a player meets it. Community sources rot fast: one chess database's domain now serves a casino.

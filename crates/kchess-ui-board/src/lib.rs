@@ -49,9 +49,7 @@ pub mod widgets;
 use kchess_ui_audio::space_talks;
 pub use kchess_ui_audio::{SpaceTalks, microphone, sound, voice};
 
-use gpui_kit::App;
 // The design system and the app's services, under the names the app's modules use.
-use kchess_ui::keys::keys;
 use kchess_ui::{dates, theme};
 use kchess_ui_app::{accounts, core, loading, log, network, played, quit, settings};
 
@@ -63,12 +61,4 @@ pub use actions::*;
 )]
 mod actions {
     gpui_kit::actions!(kchess, [ToggleZen, FlipBoard, ToggleSound]);
-}
-
-/// "Flip board", with the key that turns the board.
-pub fn flip_label(cx: &App) -> String {
-    match keys(&FlipBoard, cx) {
-        Some(key) => format!("Flip board ({key})"),
-        None => "Flip board".into(),
-    }
 }
