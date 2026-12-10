@@ -144,6 +144,24 @@ the old one's status `Superseded by NNNN`.
 | [0134](0134-online-presence-poll.md) | Players' presence is polled every five seconds during a real-time game only |
 | [0135](0135-online-start-options-checked-as-core.md) | A game asked for is checked by the core's own validators before it is started |
 | [0136](0136-screenshot-tests-wait-on-app-state.md) | Screenshot tests advance the app's own clock and wait on its state before each picture |
+| [0137](0137-gamedb-import-all-or-nothing.md) | A game database import leaves the database as it was when it fails or is cancelled |
+| [0138](0138-packed-pgn-reading.md) | Packed PGN files are read as one stream of PGN text, with archive limits set by what 7-Zip, zip and bzip2 tools write |
+| [0139](0139-what-a-game-adds-to-the-indexes.md) | The opening tree leaves out unfinished games, and the position index records each pawn structure of a game once |
+| [0140](0140-insights-grouping-hash-index.md) | Insights groups games in first-seen order through a hash index |
+| [0141](0141-insights-report-cache-key.md) | An Insights report is kept by its filter, tablebases and time zone, and its games are replayed off the database |
+| [0142](0142-insights-standard-leaves-out-variants.md) | Standard chess Insights leave out the games Lichess files under a variant |
+| [0143](0143-review-brilliant-moves.md) | A brilliant move is a deep, sound, accepted piece sacrifice in standard rules, shown only |
+| [0144](0144-review-end-check-skipped.md) | A review's analysis skips the game-end check when every position has a score |
+| [0145](0145-review-figures-match-v8.md) | Review figures are computed bit for bit as V8 computes them |
+| [0146](0146-review-follows-lichess.md) | A review judges moves by Lichess's curve, and reads Lichess's own analysis where it exists |
+| [0147](0147-xtask-sweep-superseded-units.md) | The build sweep deletes a compiled unit only when Cargo's own records say no current build may use it |
+| [0148](0148-move-tree-bounded-and-flat.md) | The analysis move tree is addressed by UCI paths, bounded, and never walked by recursion |
+| [0149](0149-tree-pgn-round-trip.md) | A move tree written as PGN reads back as the same tree |
+| [0150](0150-asc-pinned.md) | Workflows install asc only through the repository's action, at its pinned release |
+| [0151](0151-release-commit-builds.md) | A push to main of an untagged version is a release commit, and only its push builds with the release profile, thin LTO on macOS |
+| [0152](0152-rust-caches.md) | A job restores its Rust cache itself through the repository's action, keyed by the build, and only main saves one |
+| [0153](0153-workflow-files-checked.md) | Every workflow and repository action is checked by xtask's tests before it reaches GitHub |
+| [0154](0154-xtask-program-cache.md) | CI's `changes` job and the release tag's jobs run xtask's program from a cache keyed by every source it is built from |
 | [0155](0155-kchess-ui-board-cached-view.md) | The board is drawn as a cached view |
 | [0156](0156-kchess-ui-board-follows-chessground.md) | The board's pointer, own moves and premoves behave as Chessground and lila do |
 | [0157](0157-kchess-ui-board-move-kept-until-answered.md) | The board keeps the player's move until the page answers it |

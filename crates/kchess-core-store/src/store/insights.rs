@@ -1,15 +1,3 @@
-//! Patterns in the games synced to this computer: results by
-//! colour, speed, opening, time of day, opponent strength and game length, accuracy where
-//! games were reviewed, time use where they have clocks, and, from replaying the games, how
-//! the endgames the tablebases decide went and the pawn structures reached
-//! (`replayed_games`). Everything is read locally; nothing
-//! is sent to Lichess.
-//!
-//! The report is made from rows, one a game (`Row`, `results`), and from what replaying,
-//! clocks and reviews add (`Replays`, `Clocks`, `Mistakes`): the synced games' SQL here makes
-//! them for an account, and `gamedb::insights` for a player of a game database, so both reports
-//! mean the same.
-
 use rusqlite::{Connection, params_from_iter, types::Value as Sql};
 use serde::Deserialize;
 use serde_json::Value;
@@ -47,7 +35,6 @@ use kchess_domain::variant::{VARIANTS, Variant};
 const NEG_INF: f64 = f64::NEG_INFINITY;
 const INF: f64 = f64::INFINITY;
 
-/// Rating difference (opponent minus player) bands, with their labels.
 const RATING_BANDS: [(&str, f64, f64); 5] = [
     ("Much weaker (−200 or less)", NEG_INF, -200.0),
     ("Weaker (−199 to −50)", -199.0, -50.0),
@@ -56,7 +43,6 @@ const RATING_BANDS: [(&str, f64, f64); 5] = [
     ("Much stronger (+200 or more)", 200.0, INF),
 ];
 
-/// Game length bands in plies, with their labels.
 const LENGTH_BANDS: [(&str, f64, f64); 4] = [
     ("Under 20 moves", 0.0, 39.0),
     ("20–39 moves", 40.0, 79.0),
@@ -67,16 +53,11 @@ const LENGTH_BANDS: [(&str, f64, f64); 4] = [
 pub const DAY_MS: f64 = 86_400_000.0;
 pub const ROW_LIMIT: i64 = 20_000;
 pub(crate) const REVIEW_LIMIT: i64 = 2_000;
-/// The newest clocked games read for time use: each one's PGN is parsed and replayed.
 pub(crate) const CLOCK_LIMIT: i64 = 2_000;
-/// The newest games replayed for their endgames and pawn structures.
 pub(crate) const REPLAY_LIMIT: i64 = 2_000;
-/// The kinds of endgame listed, won and drawn each.
 const ENDGAME_LINES: usize = 8;
-/// The moves whose clocks are compared with the opponent's.
 const CLOCK_MOVES: [usize; 2] = [20, 40];
 
-/// Counts one game's `result` (`win`, `loss` or `draw`).
 fn add(record: &mut GameRecord, result: &str) {
     record.total += 1;
     match result {
@@ -86,9 +67,6 @@ fn add(record: &mut GameRecord, result: &str) {
     }
 }
 
-/// First-seen ordered entries with a hash index.
-/// A linear scan here made grouping quadratic in the number of distinct speeds, openings or
-/// endings (20k distinct opening names took hundreds of milliseconds).
 struct Slots<T> {
     items: Vec<(String, T)>,
     index: std::collections::HashMap<String, usize>,
@@ -117,7 +95,6 @@ impl<T> Slots<T> {
     }
 }
 
-/// The filter clauses on `games`, optionally qualified (`g.`) for the review join.
 fn clauses(query: &InsightsQuery, prefix: &str, now: f64) -> Result<(Vec<String>, Vec<Sql>)> {
     let mut clauses = vec![format!("{prefix}account = ?")];
     let mut params = vec![Sql::Text(query.account.clone())];
@@ -133,8 +110,6 @@ fn clauses(query: &InsightsQuery, prefix: &str, now: f64) -> Result<(Vec<String>
         clauses.push(format!("{prefix}createdAt >= ?"));
         params.push(Sql::Real(now - days as f64 * DAY_MS));
     }
-    // Lichess files a variant game under the variant (`perf`): standard chess, by default, leaves
-    // them out, so their results and openings do not mix into it.
     match query.variant.map(Variant::as_str) {
         Some(variant) if variant != "standard" => {
             clauses.push(format!("{prefix}perf = ?"));
@@ -147,15 +122,10 @@ fn clauses(query: &InsightsQuery, prefix: &str, now: f64) -> Result<(Vec<String>
             params.extend(others.iter().map(|key| Sql::Text((*key).to_string())));
         }
     }
-    // In-progress games have no result yet.
     clauses.push(format!("{prefix}status NOT IN ('created', 'started')"));
     Ok((clauses, params))
 }
 
-/// What an Insights report for `query` is made from besides the games and reviews: the filter, the
-/// tablebases its endgames are judged by, and the time zone its days and hours are counted in:
-/// its offset from UTC now, in January and in July, so two zones with the same offset today but
-/// another summer time are not taken for each other.
 pub fn report_key(
     db: &Connection,
     query: &InsightsQuery,
@@ -177,9 +147,6 @@ pub fn report_key(
     Ok(format!("{filter} {:?} {offset:?}", tables.map(Arc::as_ptr)))
 }
 
-/// Until when a report for `query` made at `now` holds as time passes: when the oldest game in its
-/// period leaves it. A report of every game, or of a period no game is in, holds until a game or
-/// review changes.
 pub fn unchanged_until(db: &Connection, query: &InsightsQuery, now: f64) -> Result<f64> {
     let Some(days) = query.days.filter(|days| *days > 0) else {
         return Ok(f64::INFINITY);
@@ -198,7 +165,6 @@ pub fn unchanged_until(db: &Connection, query: &InsightsQuery, now: f64) -> Resu
     Ok(oldest.map_or(f64::INFINITY, |oldest| oldest + days as f64 * DAY_MS))
 }
 
-/// The variants other than standard the account has finished games in, in KChess's order.
 fn played_variants(db: &Connection, query: &InsightsQuery) -> Result<Vec<Variant>> {
     let mut statement = db
         .prepare(
@@ -273,9 +239,6 @@ pub fn insights(
     Ok(report)
 }
 
-/// The report of `account`'s games `rows`, newest first: their results overall and broken
-/// down, and the streaks. Accuracy, time use, endgames, structures and variants are the
-/// producer's to add.
 pub fn results(account: &str, rows: &[Row]) -> Result<InsightsReport> {
     let mut tally = Tally::new();
     for row in rows.iter().rev() {
@@ -284,14 +247,11 @@ pub fn results(account: &str, rows: &[Row]) -> Result<InsightsReport> {
     Ok(tally.into_report(account, rows.len() as i64, streaks(rows)))
 }
 
-/// The longest runs of wins and of losses in games `rows`, newest first, and the current run:
-/// wins counted up, losses down.
 fn streaks(rows: &[Row]) -> Streaks {
     let mut longest_win = 0;
     let mut longest_loss = 0;
     let mut run = 0;
     let mut run_kind = String::new();
-    // Rows are newest first; streaks are counted oldest first.
     for row in rows.iter().rev() {
         if row.result == run_kind {
             run += 1;
@@ -318,12 +278,10 @@ fn streaks(rows: &[Row]) -> Streaks {
     }
 }
 
-/// The results of games so far, overall and broken down.
 struct Tally {
     record: GameRecord,
     by_color: [GameRecord; 2],
     speeds: Slots<GameRecord>,
-    /// Per opening family, its results and how many were played as White.
     openings: Slots<(GameRecord, i64)>,
     weekdays: Vec<GameRecord>,
     hours: Vec<GameRecord>,
@@ -347,7 +305,6 @@ impl Tally {
         }
     }
 
-    /// Counts one game; a game played as neither colour is refused.
     fn add(&mut self, row: &Row) -> Result<()> {
         add(&mut self.record, &row.result);
         let side = match row.color.as_str() {
@@ -368,7 +325,6 @@ impl Tally {
             );
         }
         if let Some(opening) = row.opening.as_deref().filter(|o| !o.is_empty()) {
-            // Group variations under their opening family: "Sicilian Defense: Najdorf" → "Sicilian Defense".
             let family = js::trim(opening.split(':').next().unwrap_or_default());
             let entry = self.openings.slot(family, || (GameRecord::default(), 0));
             add(&mut entry.0, &row.result);
@@ -407,8 +363,6 @@ impl Tally {
         Ok(())
     }
 
-    /// The report of `total` games: speeds and endings most played first, the 25 openings most
-    /// played at least twice.
     fn into_report(self, account: &str, total: i64, streaks: Streaks) -> InsightsReport {
         let mut by_speed = self.speeds.into_items();
         by_speed.sort_by_key(|a| std::cmp::Reverse(a.1.total));
@@ -480,11 +434,6 @@ impl Tally {
     }
 }
 
-/// What replaying the games `query` finds (the newest `REPLAY_LIMIT`) shows: how their
-/// endgames went, by the first position at the player's move that `tables` decide (none
-/// decided without tables), and the pawn structures each side reached and kept. Neither for a
-/// variant. A game from a set-up position starts from its PGN's `FEN`; a game whose moves do
-/// not replay is left out.
 #[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
 pub fn replayed_games(
@@ -496,8 +445,6 @@ pub fn replayed_games(
     replay(replay_rows(db, query, now)?.as_deref(), tables)
 }
 
-/// A game Insights replays: the player's side, its result for them, its PGN, whose headers give
-/// the position it was set up from (none for the usual start), and its moves in SAN.
 pub struct ReplayRow {
     you: Color,
     result: String,
@@ -505,8 +452,6 @@ pub struct ReplayRow {
     sans: String,
 }
 
-/// The games `query`'s endgames and structures come from, newest first; none for a variant. Only
-/// these are read from the database: replaying them (`replay`) needs it no longer.
 pub fn replay_rows(
     db: &Connection,
     query: &InsightsQuery,
@@ -544,7 +489,6 @@ pub fn replay_rows(
     Ok(Some(read))
 }
 
-/// The endgames and structures of `rows` (none for a variant), as `tables` decide them.
 pub fn replay(
     rows: Option<&[ReplayRow]>,
     tables: Option<&Tablebase<Chess>>,
@@ -560,7 +504,6 @@ pub fn replay(
     Ok(replays.report(tables.is_some()))
 }
 
-/// The games replayed for their endgames and pawn structures, newest first.
 #[derive(Default)]
 pub struct Replays {
     games: i64,
@@ -577,9 +520,6 @@ impl<T> Default for Slots<T> {
 }
 
 impl Replays {
-    /// One game the player had `you` in, with its `result` for them, from its start along its
-    /// moves (none when they do not replay, which still counts the game): the structures it
-    /// kept, and its endgame as `tables` decide it.
     pub fn add(
         &mut self,
         you: Color,
@@ -628,12 +568,10 @@ impl Replays {
         Ok(())
     }
 
-    /// Whether `REPLAY_LIMIT` games are in.
     pub fn full(&self) -> bool {
         self.games >= REPLAY_LIMIT
     }
 
-    /// The endgames (decided only with `tables`) and the structures of the games added.
     pub fn report(self, tables: bool) -> (Option<EndgameReport>, Option<StructureReport>) {
         let endgame_lines = |slots: Slots<EndgameRecord>| {
             let mut lines: Vec<EndgameRecord> = slots
@@ -669,8 +607,6 @@ impl Replays {
     }
 }
 
-/// A synced game's start, the one its `pgn` sets up (by its rules, Chess960's castling too) or
-/// the usual one, and its moves (`sans`) from there; none for a variant's start.
 fn replayed(pgn: Option<&str>, sans: &str) -> Option<(Chess, Vec<Move>)> {
     let start = match pgn.and_then(|pgn| parse_pgn(pgn).into_iter().next()) {
         Some(game) => starting_position(&game)?,
@@ -689,27 +625,19 @@ fn replayed(pgn: Option<&str>, sans: &str) -> Option<(Chess, Vec<Move>)> {
     Some((start, moves))
 }
 
-/// One finished game as the report counts it.
 pub struct Row {
-    /// The player's colour: `white` or `black`.
     pub color: String,
-    /// Its speed as Lichess names it; none when its time control is unknown.
     pub speed: Option<Named<Speed>>,
-    /// How it ended, as Lichess's status names it (`mate`, `resign`).
     pub status: String,
     pub opening: Option<String>,
     pub opponent_rating: Option<f64>,
     pub player_rating: Option<f64>,
-    /// `win`, `loss` or `draw`, for the player.
     pub result: String,
-    /// Sunday 0 to Saturday 6, and the hour, in local time; -1 when unknown.
     pub weekday: i64,
     pub hour: i64,
     pub plies: i64,
 }
 
-/// Accuracy and mistake counts of the reviewed games (by Lichess or locally), newest first.
-/// None when no game in the filter has a finished review.
 fn accuracy_report(
     host: &dyn Host,
     db: &Connection,
@@ -738,7 +666,6 @@ fn accuracy_report(
     let mut mistakes = Mistakes::default();
     for (color, text) in &reviewed {
         mistakes.reviewed();
-        // A summary that is not JSON, or is empty, is left out.
         let summary = match serde_json::from_str::<Value>(text) {
             Ok(Value::Null) => {
                 host.log(Level::Debug, "insights", "Review summary is empty");
@@ -763,11 +690,8 @@ fn accuracy_report(
     Ok(mistakes.report())
 }
 
-/// A stored review summary's sides (`ReviewSummary`'s `white` and `black`) by the colour of the
-/// game's row; a summary that is not an object has none.
 type SummarySides = HashMap<String, SummarySide>;
 
-/// One side of a stored summary; None when it is falsy, and left out.
 struct SummarySide(Option<SideFigures>);
 
 impl<'de> Deserialize<'de> for SummarySide {
@@ -781,27 +705,22 @@ impl<'de> Deserialize<'de> for SummarySide {
     }
 }
 
-/// What the accuracy report reads of a side (`ReviewSide`); one that is not an object has none
-/// of it.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct SideFigures {
     accuracy: Loose<f64>,
     acpl: Loose<f64>,
-    /// Each counted as `Number(count)` reads any value.
     inaccuracy: Option<Value>,
     mistake: Option<Value>,
     blunder: Option<Value>,
 }
 
 impl SideFigures {
-    /// Inaccuracies, mistakes and blunders.
     fn counts(&self) -> [f64; 3] {
         [&self.inaccuracy, &self.mistake, &self.blunder].map(|count| count_of(count.as_ref()))
     }
 }
 
-/// The reviewed games' accuracy and mistakes, summed.
 #[derive(Default)]
 pub struct Mistakes {
     games: i64,
@@ -809,18 +728,14 @@ pub struct Mistakes {
     accuracy_games: u32,
     acpl_sum: f64,
     acpl_games: u32,
-    /// Inaccuracies, mistakes and blunders.
     counts: [f64; 3],
 }
 
 impl Mistakes {
-    /// One more reviewed game, counted whether or not its side's figures can be read.
     pub fn reviewed(&mut self) {
         self.games += 1;
     }
 
-    /// The player's side of a reviewed game: its accuracy, its average centipawn loss, and its
-    /// inaccuracies, mistakes and blunders.
     pub fn side(&mut self, accuracy: Option<f64>, acpl: Option<f64>, counts: [f64; 3]) {
         if let Some(accuracy) = accuracy {
             self.accuracy_sum += accuracy;
@@ -835,7 +750,6 @@ impl Mistakes {
         }
     }
 
-    /// None without a reviewed game.
     pub fn report(&self) -> Option<AccuracyReport> {
         if self.games == 0 {
             return None;
@@ -855,33 +769,25 @@ impl Mistakes {
         })
     }
 
-    /// Whether `REVIEW_LIMIT` games are in.
     pub fn full(&self) -> bool {
         self.games >= REVIEW_LIMIT
     }
 }
 
-/// Time use across the clocked games.
 #[derive(Default)]
 pub struct Clocks {
     games: i64,
-    /// Results of games where the player's clock fell under a tenth of its start, and of the rest.
     trouble: GameRecord,
     spare: GameRecord,
-    /// The player's moves and seconds in each phase.
     phase_moves: [i64; 3],
     phase_seconds: [f64; 3],
-    /// At each of `CLOCK_MOVES`: the games that reached it, and the player's and the opponent's
-    /// clocks summed as percentages of the start.
     clock_at: [(i64, f64, f64); 2],
-    /// Reviewed games, and their moves played short of time and with time to spare.
     reviewed: i64,
     blunders_short: Blunders,
     blunders_spare: Blunders,
 }
 
 impl Clocks {
-    /// One game: the player's side, its result, its clock and its review's move labels.
     pub fn add(
         &mut self,
         white: bool,
@@ -907,11 +813,16 @@ impl Clocks {
                 self.phase_seconds[phase] += spent;
             }
         }
-        // A side's nth move is its nth ply: the first side's at 2(n-1), the other's one later.
         let first_white = time.white(0);
-        let nth = |side_white: bool, n: usize| 2 * (n - 1) + usize::from(side_white != first_white);
+        let ply_of_move =
+            |side_white: bool, n: usize| 2 * (n - 1) + usize::from(side_white != first_white);
         for (slot, &n) in self.clock_at.iter_mut().zip(CLOCK_MOVES.iter()) {
-            let at = |side_white: bool| time.clocks.get(nth(side_white, n)).copied().flatten();
+            let at = |side_white: bool| {
+                time.clocks
+                    .get(ply_of_move(side_white, n))
+                    .copied()
+                    .flatten()
+            };
             if let (Some(own), Some(other)) = (at(white), at(!white)) {
                 slot.0 += 1;
                 slot.1 += 100.0 * own / time.initial;
@@ -975,20 +886,15 @@ impl Clocks {
         }
     }
 
-    /// None without a clocked game.
     pub fn finish(&self) -> Option<TimeUseReport> {
         (self.games > 0).then(|| self.report())
     }
 
-    /// Whether `CLOCK_LIMIT` games are in.
     pub fn full(&self) -> bool {
         self.games >= CLOCK_LIMIT
     }
 }
 
-/// How the clock was used in the newest real-time games whose PGN has clocks: results when
-/// short of time, time per move by phase, the clock against the opponent's, and blunders short
-/// of time and with time to spare where a game was reviewed. None without a clocked game.
 fn time_use_report(
     host: &dyn Host,
     db: &Connection,
@@ -1024,7 +930,6 @@ fn time_use_report(
         let Some(time) = time_use(&pgn) else {
             continue;
         };
-        // A review that cannot be read or analysed leaves the game's moves unlabelled.
         let analysed = review
             .and_then(|data| serde_json::from_str::<StoredReview>(&data).ok())
             .and_then(|data| match super::reviews::analyse_stored(&data) {
@@ -1044,16 +949,13 @@ fn time_use_report(
     Ok(clocks.finish())
 }
 
-/// The tactics behind the player's mistakes and blunders, across reviewed games.
 #[derive(Default)]
 pub(crate) struct Tactics {
     games: i64,
-    /// Each kind's moves, and the results of the games it was in (each game once).
     kinds: std::collections::BTreeMap<MissedTactic, (i64, GameRecord)>,
 }
 
 impl Tactics {
-    /// One reviewed game: its review, the review's verdicts, the player's side and its result.
     pub(crate) fn add(
         &mut self,
         review: &StoredReview,
@@ -1072,7 +974,6 @@ impl Tactics {
         }
     }
 
-    /// None without a reviewed game.
     pub(crate) fn report(self) -> Option<TacticsReport> {
         let games = self.games;
         let mut kinds: Vec<TacticRecord> = self
@@ -1084,14 +985,11 @@ impl Tactics {
                 record,
             })
             .collect();
-        // Most often first; a tie keeps the kinds' own order.
         kinds.sort_by_key(|kind| std::cmp::Reverse(kind.moves));
         (games > 0).then_some(TacticsReport { games, kinds })
     }
 }
 
-/// The tactics behind the player's mistakes and blunders in the newest reviewed games. None
-/// without a reviewed game.
 fn tactics_report(
     host: &dyn Host,
     db: &Connection,
@@ -1100,7 +998,6 @@ fn tactics_report(
 ) -> Result<Option<TacticsReport>> {
     let mut tactics = Tactics::default();
     for (review, color, result) in reviewed_games(db, query, now)? {
-        // A review that cannot be read or analysed is left out.
         let analysed = match serde_json::from_str::<StoredReview>(&review)
             .map_err(|cause| cause.to_string())
             .and_then(|review| {
@@ -1127,8 +1024,6 @@ fn tactics_report(
     Ok(tactics.report())
 }
 
-/// The newest reviewed games in `query`'s filter, as `REVIEW_LIMIT` reads them: each one's
-/// latest finished review (its stored JSON), the player's colour and the game's result.
 pub(crate) fn reviewed_games(
     db: &Connection,
     query: &InsightsQuery,
@@ -1158,7 +1053,6 @@ pub(crate) fn reviewed_games(
     Ok(games)
 }
 
-/// A count; absent or null is 0.
 fn count_of(value: Option<&Value>) -> f64 {
     match value {
         None | Some(Value::Null) => 0.0,
@@ -1170,7 +1064,6 @@ fn count_of(value: Option<&Value>) -> f64 {
 mod tests {
     use super::*;
 
-    /// An empty `[FEN ""]` is the usual start: such a game once went unreplayed.
     #[test]
     fn an_empty_fen_tag_replays_from_the_usual_start() {
         let pgn = "[Event \"x\"]\n[FEN \"\"]\n\n1. e4 e5 *";
