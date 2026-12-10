@@ -2,8 +2,6 @@
 //! and boards side by side.
 
 use std::net::TcpStream;
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use kchess_testkit::Request;
 use serde_json::{Value, json};
@@ -17,11 +15,10 @@ pub const TV_RAPID: &str = "kcTvRap1";
 pub const TV_ATOMIC: &str = "kcTvAto1";
 /// TV's Blitz, Bullet and Classical games, whose exports leave out the last three plies as
 /// Lichess's do: Blitz's three are the only ones that lead to its position, Bullet's could have
-/// come in either order, and Classical's export fails until `TV_CLASSICAL_EXPORTED` is set.
+/// come in either order, and Classical's export fails.
 pub const TV_BLITZ: &str = "kcTvBlz1";
 pub const TV_BULLET: &str = "kcTvBul1";
 pub const TV_CLASSICAL: &str = "kcTvCls1";
-pub static TV_CLASSICAL_EXPORTED: AtomicBool = AtomicBool::new(false);
 /// The game Lichess TV features above its channels.
 pub const TV_FEATURED: &str = "kcTvFea1";
 
@@ -45,29 +42,6 @@ pub const FOLLOWED_PAIR: [&str; 2] = ["Fern", "Gus"];
 pub const FOLLOWED_GAME: &str = "kcFollo1";
 /// Rapid's other games in progress, beside its featured one.
 pub const MORE_GAMES: [&str; 2] = ["kcMore01", "kcMore02"];
-
-/// Watch's public requests, as "POST /api/stream/games/kchess-…/add kcMore02" (method, path,
-/// then the body if any): tests run side by side, so each reads the lines naming its own ids.
-static WATCH_SENT: Mutex<Vec<String>> = Mutex::new(Vec::new());
-
-pub(super) fn sent(request: &Request) {
-    let line = format!(
-        "{} {} {}",
-        request.method,
-        request.path(),
-        request.body.trim()
-    );
-    kchess_host::lock(&WATCH_SENT).push(line.trim_end().to_string());
-}
-
-/// The lines of `WATCH_SENT` that contain `text`.
-pub fn watch_sent(text: &str) -> Vec<String> {
-    kchess_host::lock(&WATCH_SENT)
-        .iter()
-        .filter(|line| line.contains(text))
-        .cloned()
-        .collect()
-}
 
 /// A game of Watch's fixtures as Lichess's export writes it, two moves in.
 fn watched_game(id: &str, white: &str, black: &str) -> Value {
@@ -113,7 +87,6 @@ pub(super) fn watching(out: &mut TcpStream, request: &Request) -> Option<std::io
         } else {
             return None;
         };
-        sent(request);
         return Some(reply(out, &json!({ "id": id, "status": status })));
     }
     // The watched player's profile, which Players opens.
@@ -134,7 +107,6 @@ pub(super) fn watching(out: &mut TcpStream, request: &Request) -> Option<std::io
     // A game's spectator stream: its description, then nothing until the app hangs up. Every
     // one is noted, so a test sees a game opened that should not have been.
     if let Some(id) = path.strip_prefix("/api/stream/game/") {
-        sent(request);
         let (white, black) = watched_players(id)?;
         let description = json!({
             "id": id, "variant": { "key": "standard" }, "speed": "rapid",
@@ -152,7 +124,6 @@ pub(super) fn watching(out: &mut TcpStream, request: &Request) -> Option<std::io
     if path == format!("/api/game/{WATCHED_GAME}/chat")
         || path == format!("/api/game/{THINKING_GAME}/chat")
     {
-        sent(request);
         return Some(reply(
             out,
             &json!({ "lines": [
@@ -170,7 +141,6 @@ fn watched_lists(out: &mut TcpStream, request: &Request) -> Option<std::io::Resu
     let path = request.path();
     let method = request.method.as_str();
     if (method, path) == ("GET", "/api/streamer/live") {
-        sent(request);
         return Some(reply(
             out,
             &json!([{
@@ -181,7 +151,6 @@ fn watched_lists(out: &mut TcpStream, request: &Request) -> Option<std::io::Resu
         ));
     }
     if (method, path) == ("GET", "/api/simul") {
-        sent(request);
         let simul = |id: &str, host: &str, running: bool| {
             json!({
                 "id": id, "name": host, "fullName": format!("{host} simul"),
@@ -205,7 +174,6 @@ fn watched_lists(out: &mut TcpStream, request: &Request) -> Option<std::io::Resu
     }
     // Rapid's best games in progress.
     if (method, path) == ("GET", "/api/tv/rapid") {
-        sent(request);
         let games: Vec<Value> = MORE_GAMES
             .iter()
             .filter_map(|id| watched_players(id).map(|(w, b)| watched_game(id, w, b)))
@@ -214,7 +182,6 @@ fn watched_lists(out: &mut TcpStream, request: &Request) -> Option<std::io::Resu
     }
     // The followed players' games: a game only between two of the players named, as Lichess.
     if (method, path) == ("POST", "/api/stream/games-by-users") {
-        sent(request);
         let names: Vec<String> = request
             .body
             .split(',')
@@ -236,7 +203,6 @@ fn watched_lists(out: &mut TcpStream, request: &Request) -> Option<std::io::Resu
     }
     // Boards side by side: games added to an open stream, and the stream itself.
     if method == "POST" && path.starts_with("/api/stream/games/") {
-        sent(request);
         if path.ends_with("/add") {
             return Some(reply(out, &json!({ "ok": true })));
         }
@@ -313,9 +279,6 @@ pub(super) fn tv(out: &mut TcpStream, request: &Request) -> Option<std::io::Resu
     if request.method == "GET"
         && let Some(channel) = channel
     {
-        if channel == "featured" {
-            sent(request);
-        }
         // The benchmark's TV plays its line on every channel, Top rated (`best`, which the Watch
         // page opens first and the tests leave failing) among them.
         if let Some(line) = *kchess_host::lock(&TV_LINE) {
@@ -334,7 +297,7 @@ pub(super) fn tv(out: &mut TcpStream, request: &Request) -> Option<std::io::Resu
     }
     if (request.method.as_str(), path) == ("POST", "/api/games/export/_ids") {
         let (_, id, variant, _, moves) = games.iter().find(|game| request.body.trim() == game.1)?;
-        if *id == TV_CLASSICAL && !TV_CLASSICAL_EXPORTED.load(Ordering::SeqCst) {
+        if *id == TV_CLASSICAL {
             return Some(kchess_testkit::json(
                 out,
                 500,
@@ -354,7 +317,3 @@ pub(super) fn tv(out: &mut TcpStream, request: &Request) -> Option<std::io::Resu
     }
     None
 }
-
-/// A player only the one test of Watch's followed players follows, online once its switch is set.
-pub const COMES_ONLINE_ON_WATCH: &str = "Wanda";
-pub static COMES_ONLINE_ON_WATCH_NOW: AtomicBool = AtomicBool::new(false);
