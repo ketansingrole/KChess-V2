@@ -1,0 +1,24 @@
+# 0087. Tests run under cargo-nextest, but the app's under `cargo test`, and no doctests run
+
+Status: Accepted. Recorded from code comments, 2026-12-10.
+
+## Context
+cargo-nextest runs every test in its own process and every test binary at once, where
+`cargo test` runs one binary at a time: on 2026-11-06 the core's tests took 7 s under nextest
+against 19 s. The app's tests are one binary, so nextest gains no parallelism there, and each test
+in its own process starts GPUI afresh: its 546 tests took 60 s under `cargo test` and 74 s under
+nextest. The workspace has no doctests (`boundaries` refuses a doc-comment code block), and
+`cargo test --doc` compiled every library again to run nothing.
+
+## Decision
+Tests run under nextest when it is installed (CI installs it; `.config/nextest.toml` holds its
+profiles), else under `cargo test`; the app's always run under `cargo test`. Doctests are not run.
+
+## Consequences
+A change that makes the app's tests several binaries, or GPUI cheap to start, should measure
+nextest for the app again. A doctest would never run.
+
+## Where
+- `tooling/xtask/src/check.rs`: `nextest`
+- `tooling/xtask/src/check.rs`: `test_commands`
+- `tooling/xtask/src/check.rs`: `tests`

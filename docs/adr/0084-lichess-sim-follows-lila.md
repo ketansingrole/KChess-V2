@@ -1,0 +1,64 @@
+# 0084. The Lichess simulation reproduces lila's own rules where KChess depends on them
+
+Status: Accepted. Recorded from code comments, 2026-12-10.
+
+## Context
+The core's simulation tests run against an in-memory Lichess, so they only prove what they prove
+if it answers as lila (Lichess's server) and lichess-bot do. These are facts about those outside
+systems that the simulation's code cannot show on its own:
+
+- An open stream sends a keep-alive blank line about every six seconds.
+- A move answered 502, or whose answer never arrives, may have been played: those answers are
+  ambiguous, and a move must never be retried on them.
+- The account's event stream replays the games in progress and the open challenges on every
+  connect. A game's stream closes once the game is over.
+- A challenge withdrawn after it was accepted aborts its game, before either side has moved.
+- Players have a chat on the web only outside an event's or a simul's game, whose page shows the
+  event's chat instead (lila's `hasChat`); the Board API reads and writes it all the same, so a
+  person on the web says nothing there and never reads it.
+- Lila sends the spectators' room only to a bot's game stream (`GameStateStream`), not to a Board
+  account's. There is no spectators' chat until someone speaks in it (`Api.gameChat`).
+- A bot run by lichess-bot greets both rooms when its game starts and says goodbye in both once it
+  ends, and says nothing else.
+- An arena scores a win 2, a draw 1 and a loss 0, doubled after two wins in a row until the player
+  fails to win.
+- A team battle scores each team by its best five players (`nbLeaders`), and lists the teams best
+  first with those leaders (`apiTeamStanding`), each as a light user with a title, flair and
+  patron colours when they have them. Its detail lists each team's name and flair and the teams
+  the player may join with.
+- A Swiss event's results (`playerResult`) give a point a win, ranked by points, then tie-break
+  (Sonneborn-Berger), then name.
+- A Swiss event takes only its team's members, a player coming back too (`SwissApi.join`). An
+  arena for a team's members takes them, or a player who joined before (`TournamentApi.join`'s
+  verdicts, `verify.rejoin`). A team battle takes a first join only with one of its teams the
+  player is in; joined before, the player comes back without one. Withdrawing needs no team.
+- A bulk pairing is refused when an unpaired one that pairs at the same time shares a player with
+  it. It can be deleted only before its games are made.
+
+## Decision
+The simulation answers by these rules, and names lila's function where it copies one.
+
+## Consequences
+When lila changes one of these, the simulation changes with it, or the tests prove behaviour
+against a Lichess that no longer exists. A new route copies lila's behaviour, not what the core
+expects.
+
+## Where
+- `crates/kchess-core/tests/support/lichess_sim.rs`: module docs
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `HEARTBEAT`
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `Game::bot`
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `Game::players_talk`
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `BATTLE_LEADERS`
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `Battle::standings`
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `Event::arena_score`
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `Event::arena_detail`
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `Event::swiss_results`
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `SimLichess::event_post`
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `SimLichess::bulk_create`
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `SimLichess::bulk_change`
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `SimLichess::answer`
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `SimLichess::event_stream`
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `SimLichess::chat_answer`
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `SimLichess::challenge_post`
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `World::simul_move`
+- `crates/kchess-core/tests/support/lichess_sim.rs`: `World::say`
