@@ -165,3 +165,4 @@ the old one's status `Superseded by NNNN`.
 | [0155](0155-executables-written-and-started-under-one-lock.md) | An executable is written and a child process started under one lock |
 | [0156](0156-core-caches-on-tokios-clock-not-moka.md) | The core's caches and shared runs are its own, on Tokio's clock, not moka |
 | [0157](0157-tests-pass-their-switches-in.md) | Tests pass their switches in; nothing sets a switch for the whole process |
+| [0200](0200-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |

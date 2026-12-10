@@ -78,6 +78,25 @@ impl Lints {
                 );
             }
         }
+        let has = |name: &str| methods.iter().any(|method| *method == name);
+        if has("small")
+            && has("icon")
+            && !has("label")
+            && !has("child")
+            && !has("children")
+            && !has("with_size")
+            && !has("size")
+        {
+            for method in methods.iter().filter(|method| **method == "small") {
+                self.report(
+                    method.span(),
+                    "small_icon_button",
+                    "an icon-only button made `.small()` is a 24 px target, under the 28 px the \
+                     HIG gives a desktop control: give it `.size(widgets::ICON_TARGET)`, which \
+                     keeps the small icon in a 28 px button",
+                );
+            }
+        }
         let mut name = Named(named);
         name.visit_expr_method_call(call);
         if !name.0 {

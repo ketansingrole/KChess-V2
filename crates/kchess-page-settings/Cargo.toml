@@ -22,12 +22,9 @@ kchess-ui.workspace = true
 kchess-host.workspace = true
 # The website, the source and the issue tracker (Updates → About).
 kchess-delta.workspace = true
-# The diagnostics report (`serde::Serialize`, `serde_json::to_string_pretty`) and the theme presets.
-serde.workspace = true
+# The theme presets.
 serde_json.workspace = true
 shakmaty.workspace = true
-# The diagnostics report's date.
-jiff = "1.0"
 # The voice model's download progress and the microphone's answer.
 futures = "0.3"
 # Pinned with the app's (apps/gpui/Cargo.toml).

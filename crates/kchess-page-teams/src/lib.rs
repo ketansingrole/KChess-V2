@@ -12,6 +12,7 @@
 use kchess_hack as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 
 use kchess_ui::theme;
@@ -94,8 +95,7 @@ fn team_row(
             div()
                 .flex_1()
                 .min_w_0()
-                .text_size(font::LARGE)
-                .font_weight(FontWeight::MEDIUM)
+                .text_label()
                 .truncate()
                 .child(team.name.clone()),
         )

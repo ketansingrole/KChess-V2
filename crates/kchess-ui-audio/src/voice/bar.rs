@@ -113,11 +113,7 @@ fn recovery(id: &'static str, cx: &App) -> Vec<AnyElement> {
         );
     }
     actions.push(
-        Button::new((id, 2usize))
-            .small()
-            .outline()
-            .icon(icon("rotate-cw"))
-            .label("Try again")
+        crate::widgets::try_again_beside((id, 2usize))
             .on_click(|_, _, cx| super::handle(cx).update(cx, |voice, cx| voice.retry(cx)))
             .into_any_element(),
     );
@@ -145,7 +141,9 @@ pub(crate) fn voice_bar(
             .when(!enabled, |button| button.ghost())
             // The speech model loading: a spinner turns, and the button still turns voice off.
             .map(|button| match state {
-                State::Loading => crate::widgets::spinner(px(14.)).on(button, cx),
+                State::Loading => {
+                    crate::widgets::spinner(crate::widgets::SpinnerSize::BesideText).on(button, cx)
+                }
                 State::Error => button.icon(icon("mic-off")),
                 _ => button.icon(icon("mic")),
             })

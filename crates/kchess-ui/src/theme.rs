@@ -73,6 +73,10 @@ pub mod font {
     pub const FIGURE_WEIGHT: FontWeight = FontWeight::MEDIUM;
 
     pub trait TextRole: Styled + Sized {
+        fn text_label(self) -> Self {
+            self.text_size(LARGE).font_weight(FIGURE_WEIGHT)
+        }
+
         fn text_title(self) -> Self {
             self.text_size(TITLE).font_weight(HEADING_WEIGHT)
         }

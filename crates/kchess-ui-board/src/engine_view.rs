@@ -531,7 +531,7 @@ pub struct EngineHead {
 }
 
 /// The spinner before the status, its place kept so the status holds still.
-const SPINNER_SLOT: Pixels = px(12.);
+const SPINNER_SLOT: Pixels = crate::widgets::SpinnerSize::BesideCaption.pixels();
 const SPINNER_GAP: Pixels = px(4.);
 
 pub fn engine_head(head: EngineHead, palette: &Palette) -> Div {
@@ -567,7 +567,9 @@ pub fn engine_head(head: EngineHead, palette: &Palette) -> Div {
                                 .flex_none()
                                 .size(SPINNER_SLOT)
                                 .when(head.busy, |slot| {
-                                    slot.child(crate::widgets::spinner(SPINNER_SLOT))
+                                    slot.child(crate::widgets::spinner(
+                                        crate::widgets::SpinnerSize::BesideCaption,
+                                    ))
                                 }),
                         )
                         .child(

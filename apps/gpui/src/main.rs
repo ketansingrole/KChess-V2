@@ -44,6 +44,7 @@ mod pages;
 mod palette;
 mod primary_menu;
 mod profile;
+mod report;
 mod setting_notice;
 mod shell;
 mod shortcuts;
