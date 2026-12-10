@@ -67,7 +67,7 @@ impl TryFrom<Value> for SessionBase {
 /// A played game to save: an object, whose fields the core checks.
 #[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct ArchivedGame(pub Value);
+pub struct ArchivedGame(Value);
 
 impl ArchivedGame {
     /// A played game, to send.
@@ -123,7 +123,7 @@ impl TryFrom<Value> for RepertoireLine {
 /// A repertoire's missed positions to put back (Undo): how often each was missed.
 #[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct MissCounts(pub Keyed<f64>);
+pub struct MissCounts(Keyed<f64>);
 
 impl TryFrom<Value> for MissCounts {
     type Error = Refusal;
@@ -518,3 +518,5 @@ parsed!(
 shaped!(crate::types::ViewPreference);
 
 text!(RepertoireKey, RepertoireLine, StudyName, ChapterPgn);
+
+value!(ArchivedGame: Value, MissCounts: Keyed<f64>);

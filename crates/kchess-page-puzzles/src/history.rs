@@ -311,7 +311,7 @@ impl PuzzleHistory {
         let activity = cx.global::<AppCore>().lookup(calls::build(|| {
             Ok(calls::PuzzleActivity {
                 account: Username::new(who.clone())?,
-                max: ActivityMax(100),
+                max: ActivityMax::new(100)?,
             })
         }));
         self.loading.load_reply(

@@ -660,7 +660,7 @@ impl PositionExplorer {
                         .lookup(calls::build(|| {
                             Ok(calls::GameDbGame {
                                 database: DatabaseId::new(database)?,
-                                game: GameDbGameId(game),
+                                game: GameDbGameId::new(game)?,
                             })
                         }))
                         .boxed_local(),

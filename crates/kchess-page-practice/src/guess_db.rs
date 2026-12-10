@@ -165,7 +165,7 @@ impl DatabaseFinder {
         let request = cx.global::<AppCore>().lookup(calls::build(|| {
             Ok(calls::GameDbGame {
                 database: DatabaseId::new(database)?,
-                game: GameDbGameId(game.id),
+                game: GameDbGameId::new(game.id)?,
             })
         }));
         let epoch = self.open_epoch.start();

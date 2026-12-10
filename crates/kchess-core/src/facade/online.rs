@@ -75,7 +75,7 @@ impl OnlineApi for Core {
     ) -> Result<u32> {
         let online = self.services.online();
         online
-            .correspondence_turn(account.as_str(), id.as_str(), &fen.0)
+            .correspondence_turn(account.as_str(), id.as_str(), fen.as_str())
             .await
     }
 
@@ -92,7 +92,7 @@ impl OnlineApi for Core {
             .move_correspondence(
                 account.as_str(),
                 id.as_str(),
-                &fen.0,
+                fen.as_str(),
                 plies,
                 &r#move.into_string(),
             )
@@ -109,7 +109,9 @@ impl OnlineApi for Core {
 
     async fn send_chat(&self, id: GameId, room: ChatRoom, text: ChatText) -> Result<()> {
         let online = self.services.online();
-        online.send_chat(id.as_str(), room.as_str(), &text.0).await
+        online
+            .send_chat(id.as_str(), room.as_str(), text.as_str())
+            .await
     }
 
     async fn presence(&self, usernames: PresenceUsers) -> Result<PresenceReport> {

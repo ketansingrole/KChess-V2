@@ -200,12 +200,10 @@ impl AnalysisPage {
         cx: &mut Context<Self>,
     ) {
         let fetch = cx.global::<AppCore>().request(calls::build(|| {
-            Ok(calls::build(|| {
-                Ok(calls::LichessStudyChapter {
-                    id: LichessId::new(study)?,
-                    chapter: StudyId::new(chapter)?,
-                })
-            }))
+            Ok(calls::LichessStudyChapter {
+                id: LichessId::new(study)?,
+                chapter: StudyId::new(chapter)?,
+            })
         }));
         let pgn = async move {
             match fetch.await {

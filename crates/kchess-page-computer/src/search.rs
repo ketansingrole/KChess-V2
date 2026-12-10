@@ -140,7 +140,7 @@ impl ComputerPage {
         let search = cx.global::<AppCore>().request(calls::build(|| {
             Ok(calls::HumanMove {
                 moves: Moves::new(request.moves.clone())?,
-                rating: Bounded(u64::from(band)),
+                rating: Bounded::new(u64::from(band))?,
                 options: Some((&request.options).into()),
             })
         }));

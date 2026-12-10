@@ -123,12 +123,10 @@ impl WatchPage {
             return;
         };
         let call = cx.global::<AppCore>().lookup(calls::build(|| {
-            Ok(calls::build(|| {
-                Ok(calls::BroadcastPlayerGames {
-                    tour_id: LichessId::new(tour.id.clone())?,
-                    player: BroadcastPlayerId::new(player)?,
-                })
-            }))
+            Ok(calls::BroadcastPlayerGames {
+                tour_id: LichessId::new(tour.id.clone())?,
+                player: BroadcastPlayerId::new(player)?,
+            })
         }));
         self.broadcasts.tabs.reads.load(
             cx,

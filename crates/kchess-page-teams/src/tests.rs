@@ -73,7 +73,7 @@ fn script_lichess(script: &Script, leader: bool) {
     script
         .on::<calls::SearchTeams>(|call| {
             let text = call.text.map(|text| text.into_string()).unwrap_or_default();
-            let page = call.page.map_or(1, |page| page.0);
+            let page = call.page.map_or(1, |page| page.get());
             Ok(if text == "quiet" || page == 2 {
                 list(vec![team(QUIET, "Quiet Bishops", 2)], page as u32, 2)
             } else {

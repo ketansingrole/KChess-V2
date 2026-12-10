@@ -48,15 +48,17 @@ impl WatchPage {
                     .request(calls::build(|| {
                         Ok(calls::UserBroadcasts {
                             username: Username::new(name.clone())?,
-                            page: Some(kchess_contracts::check::Bounded(u64::from(page))),
+                            page: Some(kchess_contracts::check::Bounded::new(u64::from(page))?),
                         })
                     }))
                     .await
                     .map(|page| (page.items.clone(), Some(page))),
                 None => core
-                    .request(calls::Broadcasts {
-                        query: Some(BroadcastQuery(query)),
-                    })
+                    .request(calls::build(|| {
+                        Ok(calls::Broadcasts {
+                            query: Some(BroadcastQuery::new(query)?),
+                        })
+                    }))
                     .await
                     .map(|found| (found, None)),
             };

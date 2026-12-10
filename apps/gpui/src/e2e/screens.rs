@@ -1829,9 +1829,11 @@ fn repertoire_your_games() {
                 });
                 let saved = cx.update(|cx| {
                     cx.global::<crate::core::AppCore>()
-                        .request(calls::SaveArchivedGame {
-                            game: ArchivedGame(game),
-                        })
+                        .request(calls::build(|| {
+                            Ok(calls::SaveArchivedGame {
+                                game: ArchivedGame::new(game)?,
+                            })
+                        }))
                 });
                 cx.foreground_executor()
                     .block_test(saved)
@@ -1940,9 +1942,11 @@ fn repertoire_from_games() {
                 });
                 let saved = cx.update(|cx| {
                     cx.global::<crate::core::AppCore>()
-                        .request(calls::SaveArchivedGame {
-                            game: ArchivedGame(game),
-                        })
+                        .request(calls::build(|| {
+                            Ok(calls::SaveArchivedGame {
+                                game: ArchivedGame::new(game)?,
+                            })
+                        }))
                 });
                 cx.foreground_executor()
                     .block_test(saved)
@@ -2234,9 +2238,11 @@ fn your_endgames() {
             });
             let saved = cx.update(|cx| {
                 cx.global::<crate::core::AppCore>()
-                    .request(calls::SaveArchivedGame {
-                        game: ArchivedGame(game),
-                    })
+                    .request(calls::build(|| {
+                        Ok(calls::SaveArchivedGame {
+                            game: ArchivedGame::new(game)?,
+                        })
+                    }))
             });
             cx.foreground_executor()
                 .block_test(saved)

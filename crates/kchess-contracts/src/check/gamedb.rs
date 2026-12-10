@@ -63,7 +63,7 @@ impl TryFrom<Value> for DatabaseName {
 /// `MOST_STEP_MOVES` UCI moves.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct RepertoireSteps(pub Vec<crate::types::RepertoireStep>);
+pub struct RepertoireSteps(Vec<crate::types::RepertoireStep>);
 
 /// The most positions of a repertoire checked at once.
 pub const MOST_STEPS: usize = 2_000;
@@ -148,9 +148,9 @@ impl TryFrom<Value> for PlayerNames {
 }
 
 /// A game of a database, by the id a search listed.
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct GameDbGameId(pub u64);
+pub struct GameDbGameId(u64);
 
 impl TryFrom<Value> for GameDbGameId {
     type Error = Refusal;
@@ -166,7 +166,7 @@ impl TryFrom<Value> for GameDbGameId {
 /// Games of a database by the ids a search listed: 1 to 10,000 of them, each kept once.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct GameDbGameIds(pub Vec<u64>);
+pub struct GameDbGameIds(Vec<u64>);
 
 impl TryFrom<Value> for GameDbGameIds {
     type Error = Refusal;
@@ -276,7 +276,7 @@ impl TryFrom<Value> for PgnFilePath {
 /// How many of the broadcast games archive's newest months to keep to: 1 to 600 (fifty years).
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct MasterMonths(pub u32);
+pub struct MasterMonths(u32);
 
 impl TryFrom<Value> for MasterMonths {
     type Error = Refusal;
@@ -568,6 +568,10 @@ text!(
 );
 
 list!(PlayerNames);
+
+number!(GameDbGameId: u64, MasterMonths: u32);
+
+value!(GameDbGameIds: Vec<u64>, RepertoireSteps: Vec<crate::types::RepertoireStep>);
 
 #[cfg(test)]
 mod tests {

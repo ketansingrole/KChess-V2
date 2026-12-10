@@ -159,8 +159,8 @@ impl DatabasePage {
                 None => return,
                 Some(Err(cause)) => Err(cause),
                 Some(Ok(path)) => {
-                    let (games, search) = chosen.parts();
                     let export = calls::build(|| {
+                        let (games, search) = chosen.parts()?;
                         Ok(calls::GameDbExport {
                             database: DatabaseId::new(database)?,
                             path: PgnSavePath::new(path.to_string_lossy().into_owned())?,
@@ -246,7 +246,7 @@ impl DatabasePage {
         let request = cx.global::<AppCore>().request(calls::build(|| {
             Ok(calls::GameDbGame {
                 database: DatabaseId::new(database)?,
-                game: GameDbGameId(row.id),
+                game: GameDbGameId::new(row.id)?,
             })
         }));
         let side = if row.result == GameResult::BlackWins {

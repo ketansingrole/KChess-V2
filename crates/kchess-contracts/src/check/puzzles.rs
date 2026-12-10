@@ -96,7 +96,7 @@ impl TryFrom<Value> for RacerId {
 /// How many days of results to show: 1 to 365.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct Days(pub u32);
+pub struct Days(u32);
 
 impl TryFrom<Value> for Days {
     type Error = Refusal;
@@ -109,7 +109,7 @@ impl TryFrom<Value> for Days {
 /// How many recent puzzle results to show: 1 to 200.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct ActivityMax(pub u32);
+pub struct ActivityMax(u32);
 
 impl TryFrom<Value> for ActivityMax {
     type Error = Refusal;
@@ -459,7 +459,7 @@ impl TryFrom<Value> for RunInput {
 /// A logged phrase's id.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct VoiceId(pub i64);
+pub struct VoiceId(i64);
 
 impl TryFrom<Value> for VoiceId {
     type Error = Refusal;
@@ -472,7 +472,7 @@ impl TryFrom<Value> for VoiceId {
 /// How many logged phrases to list: 1 to 5000.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct VoiceLimit(pub u32);
+pub struct VoiceLimit(u32);
 
 impl TryFrom<Value> for VoiceLimit {
     type Error = Refusal;
@@ -607,3 +607,5 @@ parsed!(
 );
 
 text!(PuzzleId, PuzzleAngle, RacerId);
+
+number!(Days: u32, ActivityMax: u32, VoiceId: i64, VoiceLimit: u32);

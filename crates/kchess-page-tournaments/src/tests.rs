@@ -147,8 +147,8 @@ fn script_lichess(script: &Script, leader: bool) {
     script
         .answer::<calls::Tournaments>(list(leader))
         .answer::<calls::JoinedTournaments>(Vec::new())
-        .on::<calls::Tournament>(|call| Ok(detail(&call.id.0)))
-        .on::<calls::TournamentResults>(|call| Ok(results(call.nb.map_or(100, |nb| nb.0))))
+        .on::<calls::Tournament>(|call| Ok(detail(call.id.as_str())))
+        .on::<calls::TournamentResults>(|call| Ok(results(call.nb.map_or(100, |nb| nb.get()))))
         .answer::<calls::TournamentTeams>(battle_teams())
         .answer::<calls::JoinTournament>(Reply::Done(true))
         .answer::<calls::LeaveTournament>(Reply::Done(true))
@@ -158,7 +158,7 @@ fn script_lichess(script: &Script, leader: bool) {
             Ok(Reply::Done(created("new00001", "arena", &name)))
         })
         .on::<calls::UpdateTournament>(|call| {
-            Ok(Reply::Done(created(&call.id.0, "arena", "Edited")))
+            Ok(Reply::Done(created(call.id.as_str(), "arena", "Edited")))
         })
         .on::<calls::CreateSwiss>(|call| {
             let name = call.swiss.name.unwrap_or_default();
@@ -263,7 +263,7 @@ fn the_entry_code_joins_and_pause_leaves(cx: &mut gpui_kit::TestAppContext) {
     assert!(page.shows("tournament-join"));
     // Lichess has the account in it once it joined.
     page.script
-        .on::<calls::Tournament>(|call| Ok(joined(&call.id.0, None)));
+        .on::<calls::Tournament>(|call| Ok(joined(call.id.as_str(), None)));
     page.press("enter");
     let joins = page.script.calls::<calls::JoinTournament>();
     assert_eq!(joins.len(), 1);
@@ -276,7 +276,7 @@ fn the_entry_code_joins_and_pause_leaves(cx: &mut gpui_kit::TestAppContext) {
     );
     assert_eq!(page.label("tournament-leave").as_deref(), Some("Pause"));
     page.script
-        .on::<calls::Tournament>(|call| Ok(detail(&call.id.0)));
+        .on::<calls::Tournament>(|call| Ok(detail(call.id.as_str())));
     page.click("tournament-leave");
     let leaves = page.script.calls::<calls::LeaveTournament>();
     assert_eq!(leaves.len(), 1);

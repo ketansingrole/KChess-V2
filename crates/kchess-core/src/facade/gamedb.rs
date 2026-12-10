@@ -22,7 +22,7 @@ use crate::gamedb::player;
 /// The games an edit acts on: those listed, or those a search finds, never both or neither.
 fn selection(games: Option<GameDbGameIds>, search: Option<GameDbQuery>) -> Result<Selection> {
     match (games, search) {
-        (Some(games), None) => Ok(Selection::Games(games.0)),
+        (Some(games), None) => Ok(Selection::Games(games.into_inner())),
         (None, Some(search)) => Ok(Selection::Search(Box::new(search))),
         _ => Err(CoreError::new("Choose the games, or a search.")),
     }
@@ -75,7 +75,7 @@ impl GameDbApi for Core {
     }
 
     async fn game_db_game(&self, database: DatabaseId, game: GameDbGameId) -> Result<String> {
-        self.gamedb.game(database.as_str(), game.0).await
+        self.gamedb.game(database.as_str(), game.get()).await
     }
 
     async fn game_db_add_games(
@@ -99,7 +99,7 @@ impl GameDbApi for Core {
         pgn: PgnText,
     ) -> Result<GameDbSaved> {
         self.gamedb
-            .replace_game(database.as_str(), game.0, pgn.into_string())
+            .replace_game(database.as_str(), game.get(), pgn.into_string())
             .await
     }
 
@@ -126,7 +126,9 @@ impl GameDbApi for Core {
         database: DatabaseId,
         game: GameDbGameId,
     ) -> Result<kchess_contracts::types::GameDbEventReport> {
-        self.gamedb.event_report(database.as_str(), game.0).await
+        self.gamedb
+            .event_report(database.as_str(), game.get())
+            .await
     }
 
     async fn game_db_player(
@@ -250,7 +252,7 @@ impl GameDbApi for Core {
         &self,
         steps: kchess_contracts::check::RepertoireSteps,
     ) -> Result<Vec<kchess_contracts::types::GameDbRepertoireCheck>> {
-        self.gamedb.repertoire(steps.0).await
+        self.gamedb.repertoire(steps.into_inner()).await
     }
 
     async fn game_db_repertoire_games(
@@ -262,7 +264,9 @@ impl GameDbApi for Core {
             .database
             .read_async(|ctx| crate::store::own_games::your_names(ctx.db))
             .await?;
-        self.gamedb.repertoire_games(steps.0, color.0, names).await
+        self.gamedb
+            .repertoire_games(steps.into_inner(), color.0, names)
+            .await
     }
 
     async fn game_db_repertoire_player(
@@ -272,7 +276,7 @@ impl GameDbApi for Core {
         database: DatabaseId,
     ) -> Result<kchess_contracts::types::GameDbRepertoireGames> {
         self.gamedb
-            .repertoire_player(steps.0, color.0, database.into_string())
+            .repertoire_player(steps.into_inner(), color.0, database.into_string())
             .await
     }
 
@@ -316,7 +320,7 @@ impl GameDbApi for Core {
             black: black.map(|name| name.into_string()),
             from: database
                 .zip(game)
-                .map(|(database, game)| (database.into_string(), game.0)),
+                .map(|(database, game)| (database.into_string(), game.get())),
         };
         self.gamedb.novelty(line).await
     }
@@ -325,7 +329,7 @@ impl GameDbApi for Core {
         self.gamedb
             .master_install(
                 &self.downloads.broadcast_games,
-                months.map(|months| months.0),
+                months.map(|months| months.get()),
                 &*self.usage,
             )
             .await
@@ -394,7 +398,7 @@ impl GameDbApi for Core {
         name: Option<DatabaseName>,
     ) -> Result<GameDbImported> {
         let lichess = self.services.lichess();
-        let label = format!("lichess:{}:{}", system.as_str(), id.0);
+        let label = format!("lichess:{}:{}", system.as_str(), id.as_str());
         self.gamedb
             .tournament_install(
                 &label,
@@ -405,7 +409,7 @@ impl GameDbApi for Core {
                     crate::lichess::tournaments::tournament_games(
                         lichess,
                         system,
-                        &id.0,
+                        id.as_str(),
                         &cancel,
                         &mut |text| sink.pgn(text),
                     )

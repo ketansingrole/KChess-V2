@@ -273,9 +273,11 @@ pub(crate) fn stop_watching(session: Option<u64>, cx: &mut App) {
     let Some(session) = session else {
         return;
     };
-    let stopping = cx.global::<AppCore>().request(calls::StopWatching {
-        session: Some(Bounded(session)),
-    });
+    let stopping = cx.global::<AppCore>().request(calls::build(|| {
+        Ok(calls::StopWatching {
+            session: Some(Bounded::new(session)?),
+        })
+    }));
     cx.background_spawn(async move {
         if let Err(cause) = stopping.await {
             crate::log::write(

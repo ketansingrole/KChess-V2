@@ -108,7 +108,7 @@ pub(crate) fn turn(reply: &Reply, cx: &mut App) -> gpui_kit::Task<Result<u32, St
         Ok(calls::CorrespondenceTurn {
             account: Username::new(reply.account.clone())?,
             id: GameId::new(reply.id.clone())?,
-            fen: FullFen(reply.fen.clone()),
+            fen: FullFen::new(reply.fen.clone())?,
         })
     }));
     cx.background_executor()
@@ -121,7 +121,7 @@ pub(crate) fn send(reply: &Reply, cx: &mut App) -> gpui_kit::Task<Result<(), Str
         Ok(calls::PlayCorrespondence {
             account: Username::new(reply.account.clone())?,
             id: GameId::new(reply.id.clone())?,
-            fen: FullFen(reply.fen.clone()),
+            fen: FullFen::new(reply.fen.clone())?,
             plies: reply.plies,
             r#move: Uci::new(reply.uci.clone())?,
         })

@@ -31,9 +31,9 @@ fn one_of_numbers(n: f64, options: &[f64], msg: Msg, path: &str) -> Result<(), R
 macro_rules! text_newtype {
     ($(#[$meta:meta])* $name:ident) => {
         $(#[$meta])*
-        #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+        #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
         #[serde(transparent)]
-        pub struct $name(pub String);
+        pub struct $name(String);
     };
 }
 
@@ -47,6 +47,7 @@ text_newtype!(
 );
 text_newtype!(
     /// A tournament's entry code; empty is none.
+    #[derive(Default)]
     TournamentPassword
 );
 text_newtype!(
@@ -225,7 +226,7 @@ impl TryFrom<Value> for VoiceGrammar {
 /// The microphone's sample rate in Hz: 8,000 to 192,000.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct SampleRate(pub f64);
+pub struct SampleRate(f64);
 
 impl TryFrom<Value> for SampleRate {
     type Error = Refusal;
@@ -602,3 +603,14 @@ parsed!(
 text!(TvChannelKey);
 
 list!(PresenceUsers, StreamUsers, VoiceGrammar);
+
+text!(
+    FullFen,
+    TournamentId,
+    TournamentPassword,
+    ChatText,
+    BroadcastQuery,
+    VoiceAudio
+);
+
+number!(SampleRate: f64);

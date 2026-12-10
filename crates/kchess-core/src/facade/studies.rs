@@ -163,7 +163,7 @@ impl StudiesApi for Core {
             lichess,
             self.services.cloud(),
             fen.as_str(),
-            lines.0 as usize,
+            lines.get() as usize,
         )
         .await
     }

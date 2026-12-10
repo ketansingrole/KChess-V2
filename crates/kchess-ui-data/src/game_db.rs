@@ -97,24 +97,20 @@ pub fn save_game(
     match (into, replacing) {
         (Some(database), Some(game)) => core
             .request(calls::build(|| {
-                Ok(calls::build(|| {
-                    Ok(calls::GameDbReplaceGame {
-                        database: DatabaseId::new(database)?,
-                        game: GameDbGameId(game),
-                        pgn: PgnText::new(pgn)?,
-                    })
-                }))
+                Ok(calls::GameDbReplaceGame {
+                    database: DatabaseId::new(database)?,
+                    game: GameDbGameId::new(game)?,
+                    pgn: PgnText::new(pgn)?,
+                })
             }))
             .boxed_local(),
         (into, _) => core
             .request(calls::build(|| {
-                Ok(calls::build(|| {
-                    Ok(calls::GameDbAddGames {
-                        pgn: PgnText::new(pgn)?,
-                        into: into.map(DatabaseId::new).transpose()?,
-                        name: name.map(DatabaseName::new).transpose()?,
-                    })
-                }))
+                Ok(calls::GameDbAddGames {
+                    pgn: PgnText::new(pgn)?,
+                    into: into.map(DatabaseId::new).transpose()?,
+                    name: name.map(DatabaseName::new).transpose()?,
+                })
             }))
             .boxed_local(),
     }
@@ -130,11 +126,13 @@ pub enum Chosen {
 
 impl Chosen {
     /// As the core's edits take them: the games listed, or the search.
-    pub fn parts(&self) -> (Option<GameDbGameIds>, Option<GameDbQuery>) {
-        match self {
-            Chosen::Game(id) => (Some(GameDbGameIds(vec![*id])), None),
+    pub fn parts(
+        &self,
+    ) -> Result<(Option<GameDbGameIds>, Option<GameDbQuery>), kchess_contracts::CoreError> {
+        Ok(match self {
+            Chosen::Game(id) => (Some(GameDbGameIds::new(vec![*id])?), None),
             Chosen::Search(query) => (None, Some(GameDbQuery::clone(query))),
-        }
+        })
     }
 }
 
@@ -284,7 +282,7 @@ impl GameDb {
         let install = cx.global::<AppCore>().request(calls::build(|| {
             Ok(calls::GameDbTournamentInstall {
                 system,
-                id: TournamentId(id),
+                id: TournamentId::new(id)?,
                 into: into.map(DatabaseId::new).transpose()?,
                 name: name.map(DatabaseName::new).transpose()?,
             })
@@ -316,14 +314,12 @@ impl GameDb {
     ) {
         let target = into.clone().unwrap_or_default();
         let install = cx.global::<AppCore>().request(calls::build(|| {
-            Ok(calls::build(|| {
-                Ok(calls::GameDbBroadcastInstall {
-                    scope,
-                    id: LichessId::new(id)?,
-                    into: into.map(DatabaseId::new).transpose()?,
-                    name: name.map(DatabaseName::new).transpose()?,
-                })
-            }))
+            Ok(calls::GameDbBroadcastInstall {
+                scope,
+                id: LichessId::new(id)?,
+                into: into.map(DatabaseId::new).transpose()?,
+                name: name.map(DatabaseName::new).transpose()?,
+            })
         }));
         self.run(
             GameDbPhase::Downloading,
@@ -362,8 +358,8 @@ impl GameDb {
 
     /// Removes the `chosen` games from `database`, its opening tree built again from those left.
     pub fn delete_games(&mut self, database: String, chosen: Chosen, cx: &mut Context<Self>) {
-        let (games, search) = chosen.parts();
         let delete = cx.global::<AppCore>().request(calls::build(|| {
+            let (games, search) = chosen.parts()?;
             Ok(calls::GameDbDeleteGames {
                 database: DatabaseId::new(database.clone())?,
                 games,
@@ -429,9 +425,9 @@ impl GameDb {
         name: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        let (games, search) = chosen.parts();
         let target = into.clone().unwrap_or_default();
         let copy = cx.global::<AppCore>().request(calls::build(|| {
+            let (games, search) = chosen.parts()?;
             Ok(calls::GameDbCopyGames {
                 database: DatabaseId::new(from)?,
                 games,

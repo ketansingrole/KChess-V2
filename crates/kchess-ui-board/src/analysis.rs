@@ -215,7 +215,7 @@ pub fn open_database_game(
         .lookup(calls::build(|| {
             Ok(calls::GameDbGame {
                 database: DatabaseId::new(database.clone())?,
-                game: GameDbGameId(game),
+                game: GameDbGameId::new(game)?,
             })
         }));
     let origin = GameOrigin {

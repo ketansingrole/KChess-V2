@@ -133,9 +133,9 @@ impl TryFrom<Value> for NoteText {
 }
 
 /// A FIDE player's id: a whole number from 1 to 999,999,999.
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct FideId(pub u64);
+pub struct FideId(u64);
 
 impl TryFrom<Value> for FideId {
     type Error = Refusal;
@@ -623,3 +623,5 @@ text!(
 );
 
 list!(FriendList);
+
+number!(FideId: u64);

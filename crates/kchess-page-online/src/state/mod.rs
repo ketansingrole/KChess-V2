@@ -718,7 +718,7 @@ impl OnlineState {
             Ok(calls::SendChat {
                 id: GameId::new(id)?,
                 room,
-                text: kchess_contracts::check::ChatText(text.trim().to_string()),
+                text: kchess_contracts::check::ChatText::new(text.trim().to_string())?,
             })
         }));
         cx.spawn(async move |_, cx| match call.await {

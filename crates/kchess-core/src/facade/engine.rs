@@ -103,7 +103,7 @@ impl EngineApi for Core {
         options: Option<BestMoveOptions>,
     ) -> Result<String> {
         let configured = self.configured_engine(Assist::Engine);
-        let rating = u32::try_from(rating.0).map_err(|_| CoreError::new("Invalid rating."))?;
+        let rating = u32::try_from(rating.get()).map_err(|_| CoreError::new("Invalid rating."))?;
         self.search
             .human_move_with_settings(
                 moves.into_vec(),
@@ -143,7 +143,7 @@ impl EngineApi for Core {
         client: Option<AnalysisClient>,
     ) -> Result<()> {
         self.analysis
-            .stop_mine(kill == Some(true), client.map(|client| client.0));
+            .stop_mine(kill == Some(true), client.map(|client| client.get()));
         Ok(())
     }
 

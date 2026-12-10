@@ -46,10 +46,12 @@ pub(crate) fn stop_analysis(
     let Some(client) = client else {
         return Task::ready(());
     };
-    let stop = cx.global::<AppCore>().request(calls::StopAnalysis {
-        kill: release.then_some(true),
-        client: Some(kchess_contracts::check::Bounded(client)),
-    });
+    let stop = cx.global::<AppCore>().request(calls::build(|| {
+        Ok(calls::StopAnalysis {
+            kill: release.then_some(true),
+            client: Some(kchess_contracts::check::Bounded::new(client)?),
+        })
+    }));
     cx.background_executor().spawn(async move {
         if let Err(cause) = stop.await {
             crate::log::write(

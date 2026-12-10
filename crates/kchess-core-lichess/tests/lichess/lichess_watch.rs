@@ -143,12 +143,12 @@ fn validates_watch_targets_and_broadcast_queries() {
     let query = |value: Option<Value>| check::<Option<BroadcastQuery>>(value.unwrap_or_default());
     assert_eq!(query(None), Ok(None));
     assert_eq!(
-        query(Some(json!(" Open "))),
-        Ok(Some(BroadcastQuery("Open".into())))
+        query(Some(json!(" Open "))).map(|query| query.map(BroadcastQuery::into_string)),
+        Ok(Some("Open".to_string()))
     );
     assert!(query(Some(json!("x".repeat(101)))).is_err());
     let session = |value: Value| check::<WatchSession>(value);
-    assert_eq!(session(json!(3)).map(|session| session.0), Ok(3));
+    assert_eq!(session(json!(3)).map(|session| session.get()), Ok(3));
     assert!(session(json!(0)).is_err());
     assert!(session(json!("3")).is_err());
 }

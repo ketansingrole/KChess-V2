@@ -148,7 +148,7 @@ fn open(cx: &mut gpui_kit::TestAppContext, databases: Vec<DatabaseInfo>) -> Data
                 offset: call.query.offset,
             })
         })
-        .on::<calls::GameDbGame>(|call| Ok(format!("game {}", call.game.0)))
+        .on::<calls::GameDbGame>(|call| Ok(format!("game {}", call.game.get())))
         .answer::<calls::FreeSpace>(None)
         .answer::<calls::SetViewPreference>(());
     let board = app.with_window(|_, cx| {

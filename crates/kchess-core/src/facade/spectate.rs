@@ -46,7 +46,7 @@ impl SpectateApi for Core {
     }
 
     async fn stop_watching(&self, session: Option<WatchSession>) -> Result<()> {
-        let session = session.map(|session| session.0);
+        let session = session.map(|session| session.get());
         self.services.spectator().stop_mine(session);
         Ok(())
     }
@@ -97,17 +97,17 @@ impl SpectateApi for Core {
         self.services
             .spectator()
             .games()
-            .add_boards(session.0, ids.into_vec())
+            .add_boards(session.get(), ids.into_vec())
             .await
     }
 
     async fn stop_games(&self, session: WatchSession) -> Result<()> {
-        self.services.spectator().games().stop(session.0);
+        self.services.spectator().games().stop(session.get());
         Ok(())
     }
 
     async fn broadcasts(&self, query: Option<BroadcastQuery>) -> Result<Vec<BroadcastSummary>> {
-        let query = query.as_ref().map(|query| query.0.as_str());
+        let query = query.as_ref().map(|query| query.as_str());
         watch::broadcasts(self.services.lichess(), query).await
     }
 
@@ -162,7 +162,7 @@ impl SpectateApi for Core {
         username: Username,
         page: Option<BroadcastPageNumber>,
     ) -> Result<BroadcastPage> {
-        let page = page.map_or(1, |page| page.0);
+        let page = page.map_or(1, |page| page.get());
         watch::user_broadcasts(self.services.lichess(), username.as_str(), page).await
     }
 

@@ -596,7 +596,10 @@ fn download_latest_downloads_only_a_changed_study(cx: &mut gpui_kit::TestAppCont
             modified: Some(900.),
         }));
     page.show_lichess_tab();
-    assert_eq!(page.label("keep-endgame1").as_deref(), Some("Download latest"));
+    assert_eq!(
+        page.label("keep-endgame1").as_deref(),
+        Some("Download latest")
+    );
     page.click("keep-endgame1");
     assert_eq!(page.status().as_deref(), Some("Already up to date"));
     assert_eq!(page.script.count::<calls::LichessStudyChapters>(), 0);

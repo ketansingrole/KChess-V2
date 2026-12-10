@@ -544,14 +544,12 @@ impl StudiesPage {
         self.lichess.message.clear();
         cx.notify();
         let sent = cx.global::<AppCore>().request(calls::build(|| {
-            Ok(calls::build(|| {
-                Ok(calls::ExportToLichessStudy {
-                    account: Username::new(account.clone())?,
-                    study_id: StudyId::new(target.clone())?,
-                    name: ChapterName::new(chapter_name.clone())?,
-                    pgn: PgnText::new(pgn)?,
-                })
-            }))
+            Ok(calls::ExportToLichessStudy {
+                account: Username::new(account.clone())?,
+                study_id: StudyId::new(target.clone())?,
+                name: ChapterName::new(chapter_name.clone())?,
+                pgn: PgnText::new(pgn)?,
+            })
         }));
         cx.spawn_in(window, async move |this, cx| {
             let result = sent.await;

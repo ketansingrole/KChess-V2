@@ -170,7 +170,7 @@ impl LibraryApi for Core {
     }
 
     async fn save_archived_game(&self, game: ArchivedGame) -> Result<()> {
-        let game = kchess_domain::library::decode_archived_game(&game.0)
+        let game = kchess_domain::library::decode_archived_game(game.get())
             .ok_or_else(|| CoreError::new("This game cannot be saved."))?;
         self.database
             .write_async(move |ctx| library::write_game(ctx.db, &game))
@@ -308,7 +308,7 @@ impl LibraryApi for Core {
     ) -> Result<RepertoireMisses> {
         self.database
             .write_async(move |ctx| {
-                library::restore_repertoire_misses(ctx.host, ctx.db, key.as_str(), &misses.0)
+                library::restore_repertoire_misses(ctx.host, ctx.db, key.as_str(), misses.get())
             })
             .await
     }

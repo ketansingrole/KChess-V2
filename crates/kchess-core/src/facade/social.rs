@@ -99,11 +99,11 @@ impl SocialApi for Core {
     }
 
     async fn fide_player(&self, id: FideId) -> Result<FidePlayer> {
-        self.services.lichess().fide_player(id.0).await
+        self.services.lichess().fide_player(id.get()).await
     }
 
     async fn fide_ratings(&self, id: FideId) -> Result<FideRatingHistory> {
-        self.services.lichess().fide_ratings(id.0).await
+        self.services.lichess().fide_ratings(id.get()).await
     }
 
     async fn activity(&self, username: Username) -> Result<Vec<ActivityDay>> {

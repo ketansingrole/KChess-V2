@@ -544,7 +544,7 @@ impl Voice {
                         core.request(calls::build(|| {
                             Ok(calls::VoiceStart {
                                 grammar: VoiceGrammar::new(grammar)?,
-                                sample_rate: SampleRate(rate),
+                                sample_rate: SampleRate::new(rate)?,
                             })
                         }))
                         .map(|started| started.map(|()| None))
@@ -552,9 +552,11 @@ impl Voice {
                         Some(epoch),
                     ),
                     Request::Accept { audio, epoch } => (
-                        core.request(calls::VoiceAccept {
-                            audio: VoiceAudio(audio),
-                        })
+                        core.request(calls::build(|| {
+                            Ok(calls::VoiceAccept {
+                                audio: VoiceAudio::new(audio)?,
+                            })
+                        }))
                         .map(|heard| heard.map(Some))
                         .boxed_local(),
                         Some(epoch),
@@ -775,10 +777,12 @@ pub(crate) fn amend(entry: Entry, update: VoiceUpdate, cx: &App) {
         .spawn(async move {
             let Some(id) = entry.await else { return };
             if let Err(cause) = core
-                .request(calls::UpdateVoiceAttempt {
-                    id: VoiceId(id),
-                    update,
-                })
+                .request(calls::build(|| {
+                    Ok(calls::UpdateVoiceAttempt {
+                        id: VoiceId::new(id)?,
+                        update,
+                    })
+                }))
                 .await
             {
                 crate::log::write(

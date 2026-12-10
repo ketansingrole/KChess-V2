@@ -16,7 +16,7 @@ use kchess_contracts::types::UsageKind;
 
 /// A page argument as a number from 1.
 fn page_of(page: Option<TeamListPage>) -> u32 {
-    page.map_or(1, |page| page.0 as u32)
+    page.map_or(1, |page| page.get() as u32)
 }
 
 impl TeamsApi for Core {

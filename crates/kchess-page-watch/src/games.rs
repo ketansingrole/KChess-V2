@@ -362,7 +362,7 @@ impl WatchPage {
         let turn = self.games.boards_turn.current();
         let added = cx.global::<AppCore>().request(calls::build(|| {
             Ok(calls::AddWatchedGames {
-                session: Bounded(session),
+                session: Bounded::new(session)?,
                 ids: GameIds::new(ids)?,
             })
         }));
@@ -1099,9 +1099,11 @@ pub(crate) fn stop_games(session: Option<u64>, cx: &mut App) {
     let Some(session) = session else {
         return;
     };
-    let stopping = cx.global::<AppCore>().request(calls::StopGames {
-        session: Bounded(session),
-    });
+    let stopping = cx.global::<AppCore>().request(calls::build(|| {
+        Ok(calls::StopGames {
+            session: Bounded::new(session)?,
+        })
+    }));
     cx.background_spawn(async move {
         if let Err(cause) = stopping.await {
             crate::log::write(

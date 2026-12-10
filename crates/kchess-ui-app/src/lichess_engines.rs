@@ -198,13 +198,11 @@ impl LichessEngines {
         let request = cx
             .global::<crate::core::AppCore>()
             .request(calls::build(|| {
-                Ok(calls::build(|| {
-                    Ok(calls::RenameLichessEngine {
-                        account: Username::new(registered.account.clone())?,
-                        id: LichessEngineId::new(registered.engine.id.clone())?,
-                        name: LichessEngineName::new(name)?,
-                    })
-                }))
+                Ok(calls::RenameLichessEngine {
+                    account: Username::new(registered.account.clone())?,
+                    id: LichessEngineId::new(registered.engine.id.clone())?,
+                    name: LichessEngineName::new(name)?,
+                })
             }));
         self.act(
             registered.account.clone(),
@@ -219,12 +217,10 @@ impl LichessEngines {
         let request = cx
             .global::<crate::core::AppCore>()
             .request(calls::build(|| {
-                Ok(calls::build(|| {
-                    Ok(calls::DeleteLichessEngine {
-                        account: Username::new(registered.account.clone())?,
-                        id: LichessEngineId::new(registered.engine.id.clone())?,
-                    })
-                }))
+                Ok(calls::DeleteLichessEngine {
+                    account: Username::new(registered.account.clone())?,
+                    id: LichessEngineId::new(registered.engine.id.clone())?,
+                })
             }));
         self.act(
             registered.account.clone(),

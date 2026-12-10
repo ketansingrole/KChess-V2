@@ -264,7 +264,7 @@ impl SwissForm {
                 .request(calls::build(|| {
                     Ok(calls::UpdateSwiss {
                         account: account?,
-                        id: TournamentId(id.clone()),
+                        id: TournamentId::new(id.clone())?,
                         swiss,
                     })
                 }))

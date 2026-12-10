@@ -339,9 +339,11 @@ pub async fn run(core: &CoreClient, events: &mut ClientEvents, db: Db) -> Result
             print_json(&follow(core, events, import).await?);
         }
         Db::Broadcasts { months } => {
-            let install = core.request(calls::GameDbMasterInstall {
-                months: months.map(MasterMonths),
-            });
+            let install = core.request(calls::build(|| {
+                Ok(calls::GameDbMasterInstall {
+                    months: months.map(MasterMonths::new).transpose()?,
+                })
+            }));
             print_json(&follow(core, events, install).await?);
         }
         Db::Tcec => {
@@ -368,7 +370,7 @@ pub async fn run(core: &CoreClient, events: &mut ClientEvents, db: Db) -> Result
                 .request(calls::build(|| {
                     Ok(calls::GameDbGame {
                         database: DatabaseId::new(database)?,
-                        game: GameDbGameId(game),
+                        game: GameDbGameId::new(game)?,
                     })
                 }))
                 .await?;

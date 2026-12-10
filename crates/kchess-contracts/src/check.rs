@@ -168,7 +168,42 @@ macro_rules! list {
     )*};
 }
 
-pub(crate) use {list, parsed, shaped, text};
+macro_rules! number {
+    ($($name:ident: $ty:ty),* $(,)?) => {$(
+        impl $name {
+            pub fn new(number: $ty) -> Result<$name, $crate::error::CoreError> {
+                $name::try_from(serde_json::json!(number)).map_err($crate::error::CoreError::new)
+            }
+
+            pub fn get(&self) -> $ty {
+                self.0
+            }
+        }
+    )*};
+}
+
+macro_rules! value {
+    ($($name:ident: $ty:ty),* $(,)?) => {$(
+        impl $name {
+            pub fn new(value: $ty) -> Result<$name, $crate::error::CoreError> {
+                let sent = serde_json::to_value(&value).map_err(|cause| {
+                    $crate::error::CoreError::wrap("Could not check the argument.", cause)
+                })?;
+                $name::try_from(sent).map_err($crate::error::CoreError::new)
+            }
+
+            pub fn get(&self) -> &$ty {
+                &self.0
+            }
+
+            pub fn into_inner(self) -> $ty {
+                self.0
+            }
+        }
+    )*};
+}
+
+pub(crate) use {list, number, parsed, shaped, text, value};
 
 /* ── Decoding and the shared checks ── */
 
@@ -295,7 +330,7 @@ pub(crate) fn picked<T: DeserializeOwned>(
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 #[schemars(inline)]
-pub struct Bounded<const MIN: u64, const MAX: u64>(pub u64);
+pub struct Bounded<const MIN: u64, const MAX: u64>(u64);
 
 impl<const MIN: u64, const MAX: u64> TryFrom<Value> for Bounded<MIN, MAX> {
     type Error = Refusal;
@@ -304,6 +339,16 @@ impl<const MIN: u64, const MAX: u64> TryFrom<Value> for Bounded<MIN, MAX> {
         let n: u64 = decode(value, plain)?;
         within(n, MIN, MAX, None, "")?;
         Ok(Bounded(n))
+    }
+}
+
+impl<const MIN: u64, const MAX: u64> Bounded<MIN, MAX> {
+    pub fn new(number: u64) -> Result<Self, CoreError> {
+        Self::try_from(Value::from(number)).map_err(CoreError::new)
+    }
+
+    pub fn get(&self) -> u64 {
+        self.0
     }
 }
 

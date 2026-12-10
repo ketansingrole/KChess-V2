@@ -470,9 +470,9 @@ impl TournamentsPage {
         let call = cx.global::<AppCore>().lookup(calls::build(|| {
             Ok(calls::Tournament {
                 system: system_named(&system),
-                id: TournamentId(id.clone()),
+                id: TournamentId::new(id.clone())?,
                 account: account?,
-                page: Some(Bounded(page as u64)),
+                page: Some(Bounded::new(page as u64)?),
             })
         }));
         let task = cx.spawn(async move |this, cx| {
@@ -549,10 +549,12 @@ impl TournamentsPage {
         open.results_error = None;
         let nb = (open.page * RESULTS_PAGE).min(MAX_RESULTS);
         let (system, id) = (open.system.clone(), open.id.clone());
-        let call = cx.global::<AppCore>().lookup(calls::TournamentResults {
-            id: TournamentId(id.clone()),
-            nb: Some(Bounded(nb as u64)),
-        });
+        let call = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::TournamentResults {
+                id: TournamentId::new(id.clone())?,
+                nb: Some(Bounded::new(nb as u64)?),
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let answer = call.await;
             this.update(cx, |this, cx| {
@@ -582,9 +584,11 @@ impl TournamentsPage {
         };
         let turn = open.teams_reads.start();
         let (system, id) = (open.system.clone(), open.id.clone());
-        let call = cx.global::<AppCore>().lookup(calls::TournamentTeams {
-            id: TournamentId(id.clone()),
-        });
+        let call = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::TournamentTeams {
+                id: TournamentId::new(id.clone())?,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let answer = call.await;
             this.update(cx, |this, cx| {
@@ -633,15 +637,15 @@ impl TournamentsPage {
         let team = battle_team(&detail, chosen);
         let summary = &detail.summary;
         let join = calls::build(|| {
-            Ok(calls::build(|| {
-                Ok(calls::JoinTournament {
-                    system: summary.system,
-                    id: TournamentId(summary.id.clone()),
-                    account: Username::new(account)?,
-                    password: (!password.is_empty()).then_some(TournamentPassword(password)),
-                    team: team.map(TeamId::new).transpose()?,
-                })
-            }))
+            Ok(calls::JoinTournament {
+                system: summary.system,
+                id: TournamentId::new(summary.id.clone())?,
+                account: Username::new(account)?,
+                password: (!password.is_empty())
+                    .then(|| TournamentPassword::new(password))
+                    .transpose()?,
+                team: team.map(TeamId::new).transpose()?,
+            })
         });
         self.act(
             join,
@@ -672,7 +676,7 @@ impl TournamentsPage {
             calls::build(|| {
                 Ok(calls::LeaveTournament {
                     system: detail.summary.system,
-                    id: TournamentId(detail.summary.id.clone()),
+                    id: TournamentId::new(detail.summary.id.clone())?,
                     account: Username::new(account)?,
                 })
             }),

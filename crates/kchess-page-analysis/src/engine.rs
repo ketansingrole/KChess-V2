@@ -280,7 +280,7 @@ impl AnalysisPage {
                 .lookup(calls::build(|| {
                     Ok(calls::CloudEval {
                         fen: Position::new(fen)?,
-                        lines: Bounded(lines as u64),
+                        lines: Bounded::new(lines as u64)?,
                     })
                 }))
                 .await;

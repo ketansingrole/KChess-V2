@@ -264,13 +264,13 @@ impl PuzzleStats {
             core.lookup(calls::build(|| {
                 Ok(calls::PuzzleDashboard {
                     account: Username::new(who.clone())?,
-                    days: Days(days),
+                    days: Days::new(days)?,
                 })
             })),
             core.lookup(calls::build(|| {
                 Ok(calls::StormDashboard {
                     username: Username::new(who.clone())?,
-                    days: Days(30),
+                    days: Days::new(30)?,
                 })
             })),
         );

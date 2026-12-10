@@ -319,12 +319,10 @@ fn open_exported_at(
 pub fn open_study(study: &str, chapter: &str, window: &mut Window, cx: &mut App) {
     let turn = start_open(cx);
     let fetch = cx.global::<AppCore>().lookup(calls::build(|| {
-        Ok(calls::build(|| {
-            Ok(calls::LichessStudyChapter {
-                id: LichessId::new(study.to_string())?,
-                chapter: StudyId::new(chapter.to_string())?,
-            })
-        }))
+        Ok(calls::LichessStudyChapter {
+            id: LichessId::new(study.to_string())?,
+            chapter: StudyId::new(chapter.to_string())?,
+        })
     }));
     let task = window.spawn(cx, async move |cx| {
         let pgn = match fetch.await {

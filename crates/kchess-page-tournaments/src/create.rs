@@ -303,7 +303,7 @@ impl CreateArena {
                 .request(calls::build(|| {
                     Ok(calls::UpdateTournament {
                         account: account?,
-                        id: TournamentId(editing.id.clone()),
+                        id: TournamentId::new(editing.id.clone())?,
                         arena,
                     })
                 }))

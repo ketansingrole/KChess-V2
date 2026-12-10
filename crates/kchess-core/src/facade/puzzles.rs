@@ -39,7 +39,7 @@ impl PuzzlesApi for Core {
         account: Username,
         days: Days,
     ) -> Result<Reply<PuzzleDashboard>> {
-        lichess::puzzle_dashboard(self.services.lichess(), account.as_str(), days.0).await
+        lichess::puzzle_dashboard(self.services.lichess(), account.as_str(), days.get()).await
     }
 
     async fn puzzle_activity(
@@ -47,7 +47,7 @@ impl PuzzlesApi for Core {
         account: Username,
         max: ActivityMax,
     ) -> Result<Reply<Vec<PuzzleActivityEntry>>> {
-        lichess::puzzle_activity(self.services.lichess(), account.as_str(), max.0).await
+        lichess::puzzle_activity(self.services.lichess(), account.as_str(), max.get()).await
     }
 
     async fn puzzle_replay(
@@ -59,7 +59,7 @@ impl PuzzlesApi for Core {
         lichess::puzzle_replay(
             self.services.lichess(),
             account.as_str(),
-            days.0,
+            days.get(),
             theme.as_str(),
         )
         .await
@@ -70,7 +70,7 @@ impl PuzzlesApi for Core {
     }
 
     async fn storm_dashboard(&self, username: Username, days: Days) -> Result<StormDashboard> {
-        lichess::storm_dashboard(self.services.lichess(), username.as_str(), days.0).await
+        lichess::storm_dashboard(self.services.lichess(), username.as_str(), days.get()).await
     }
 
     async fn puzzle_db_status(&self) -> Result<PuzzleDbStatus> {
@@ -142,13 +142,13 @@ impl PuzzlesApi for Core {
 
     async fn update_voice_attempt(&self, id: VoiceId, update: VoiceUpdate) -> Result<()> {
         self.database
-            .write_async(move |ctx| voice_log::update_voice_attempt(ctx.db, id.0, &update))
+            .write_async(move |ctx| voice_log::update_voice_attempt(ctx.db, id.get(), &update))
             .await
     }
 
     async fn voice_history(&self, limit: VoiceLimit) -> Result<Vec<VoiceAttempt>> {
         self.database
-            .read_async(move |ctx| voice_log::voice_history(ctx.host, ctx.db, limit.0))
+            .read_async(move |ctx| voice_log::voice_history(ctx.host, ctx.db, limit.get()))
             .await
     }
 

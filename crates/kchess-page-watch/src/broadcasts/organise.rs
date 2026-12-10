@@ -157,7 +157,7 @@ impl WatchPage {
         let own = core.lookup(calls::build(|| {
             Ok(calls::UserBroadcasts {
                 username: Username::new(account.clone())?,
-                page: Some(kchess_contracts::check::Bounded(u64::from(page))),
+                page: Some(kchess_contracts::check::Bounded::new(u64::from(page))?),
             })
         }));
         let rounds = core.request(calls::build(|| {

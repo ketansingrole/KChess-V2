@@ -232,7 +232,7 @@ impl TeamsPage {
             Ok(calls::TeamUpdates {
                 account: Username::new(account)?,
                 team: None,
-                page: Some(Bounded(page as u64 + 1)),
+                page: Some(Bounded::new(page as u64 + 1)?),
             })
         }));
         self.updates_loading.load_reply(
@@ -261,7 +261,7 @@ impl TeamsPage {
                 text: (!text.is_empty())
                     .then(|| TeamQuery::new(text))
                     .transpose()?,
-                page: Some(Bounded(page as u64 + 1)),
+                page: Some(Bounded::new(page as u64 + 1)?),
             })
         }));
         self.found_loading.load(
