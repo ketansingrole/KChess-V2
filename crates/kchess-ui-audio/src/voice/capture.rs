@@ -9,7 +9,6 @@ use std::time::Duration;
 
 use cpal::traits::{DeviceTrait as _, HostTrait as _, StreamTrait as _};
 use futures::channel::mpsc;
-use rodio::Source as _;
 
 /// One chunk of samples, -1 to 1.
 pub(crate) type Chunk = Vec<f32>;
@@ -278,19 +277,55 @@ fn play_file(
     }
 }
 
-/// A WAV file's samples (mono, or its channels averaged) and rate.
+/// A 16-bit PCM WAV file's samples (mono, or its channels averaged) and rate.
 pub(crate) fn read_wav(path: &std::path::Path) -> Result<(Vec<f32>, u32), String> {
-    let file = std::fs::File::open(path).map_err(|cause| cause.to_string())?;
-    let decoder = rodio::Decoder::new_wav(std::io::BufReader::new(file))
-        .map_err(|cause| cause.to_string())?;
-    let channels = usize::from(decoder.channels().get());
-    let rate = decoder.sample_rate().get();
-    let samples: Vec<f32> = decoder.collect();
-    let mono = samples
-        .chunks_exact(channels)
-        .map(|frame| frame.iter().sum::<f32>() / frame.len() as f32)
-        .collect();
-    Ok((mono, rate))
+    let bytes = std::fs::read(path).map_err(|cause| cause.to_string())?;
+    parse_wav(&bytes)
+}
+
+fn parse_wav(bytes: &[u8]) -> Result<(Vec<f32>, u32), String> {
+    let invalid = || "Not a 16-bit PCM WAV file".to_string();
+    if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
+        return Err(invalid());
+    }
+    let u16_at = |at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
+    let u32_at =
+        |at: usize| u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]);
+    let (mut channels, mut rate, mut bits) = (0u16, 0u32, 0u16);
+    let mut at = 12;
+    while at + 8 <= bytes.len() {
+        let id = &bytes[at..at + 4];
+        let len = u32_at(at + 4) as usize;
+        let body = at + 8;
+        if body + len > bytes.len() {
+            break;
+        }
+        if id == b"fmt " && len >= 16 {
+            channels = u16_at(body + 2);
+            rate = u32_at(body + 4);
+            bits = u16_at(body + 14);
+        } else if id == b"data" {
+            if bits != 16 || channels == 0 {
+                return Err(invalid());
+            }
+            let frame = usize::from(channels) * 2;
+            let samples = bytes[body..body + len]
+                .chunks_exact(frame)
+                .map(|frame| {
+                    let sum: f32 = frame
+                        .as_chunks::<2>()
+                        .0
+                        .iter()
+                        .map(|s| f32::from(i16::from_le_bytes(*s)) / 32768.)
+                        .sum();
+                    sum / f32::from(channels)
+                })
+                .collect();
+            return Ok((samples, rate));
+        }
+        at = body + len + (len & 1);
+    }
+    Err(invalid())
 }
 
 /// Samples as base64 16-bit little-endian PCM, as the core's recognizer takes them.

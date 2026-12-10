@@ -21,9 +21,8 @@ gpui-kit = "=0.13.0"
 futures = "0.3"
 # The sounds, embedded (`src/sound.rs`).
 rust-embed = "8"
-# Move and game sounds: the default output device (cpal) and the MP3 clips (Symphonia); the WAV a
-# test plays in place of the microphone (`KCHESS_TEST_VOICE_AUDIO`).
-rodio = { version = "0.23", default-features = false, features = ["playback", "mp3", "wav"] }
+# Move and game sounds: the default output device (cpal) and the MP3 clips (Symphonia).
+rodio = { version = "0.23", default-features = false, features = ["playback", "mp3"] }
 # Voice input: the microphone (cpal, already in Cargo.lock through rodio) and the PCM the core's
 # recognizer takes, as base64 (already in Cargo.lock through the core).
 cpal = "0.18"
