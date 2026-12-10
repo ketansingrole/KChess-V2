@@ -104,7 +104,7 @@ pub mod chess {
 }
 
 /// The default theme's id: no palette, KChess's own colors.
-const DEFAULT_THEME: &str = "kchess";
+pub const DEFAULT_THEME: &str = "kchess";
 
 /// GPUI Kit's theme keys, and the KChess color each one takes (`--ui-*`, `theme::NAMES`).
 /// Keys left out are derived by GPUI Kit from these.

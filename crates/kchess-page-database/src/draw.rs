@@ -121,44 +121,48 @@ impl DatabasePage {
         })
     }
 
-    fn render_rows(&self, narrow: bool, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
-        let rows: Vec<AnyElement> = self
-            .games
-            .iter()
-            .enumerate()
-            .map(|(index, game)| {
-                let chosen = game.clone();
-                let label = game_db_list::label(game);
-                let menu = self.games_menu(Chosen::Game(game.id), 1, Some(game.clone()), cx);
-                let context = menu.clone();
-                let actions = Button::new(("database-game-actions", index))
-                    .ghost()
-                    .small()
-                    .icon(icon("ellipsis"))
-                    .accessibility_label(format!("Actions for {label}"))
-                    .tooltip("Actions")
-                    // Aligned to the button's end, so it stays in the window.
-                    .dropdown_menu_with_anchor(Anchor::TopRight, move |popup, _, _| {
-                        menu.build(popup)
-                    });
-                div()
-                    .id(("database-game-menu", index))
-                    .child(game_db_list::row(
-                        ("database-game", index),
-                        game,
-                        narrow,
-                        Some(actions.into_any_element()),
-                        cx.listener(move |this, _, window, cx| this.open_game(&chosen, window, cx)),
-                        palette,
-                    ))
-                    .context_menu(move |popup, _, _| context.build(popup))
-                    .into_any_element()
-            })
-            .collect();
-        v_flex()
-            .child(game_db_list::head(narrow, palette))
-            .children(rows)
+    pub(super) fn render_row(
+        &self,
+        index: usize,
+        narrow: bool,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> AnyElement {
+        let Some(game) = self.games.get(index) else {
+            return div().into_any_element();
+        };
+        let chosen = game.clone();
+        let label = game_db_list::label(game);
+        let menu = self.games_menu(Chosen::Game(game.id), 1, Some(game.clone()), cx);
+        let context = menu.clone();
+        let actions = Button::new(("database-game-actions", index))
+            .ghost()
+            .small()
+            .icon(icon("ellipsis"))
+            .accessibility_label(format!("Actions for {label}"))
+            .tooltip("Actions")
+            .dropdown_menu_with_anchor(Anchor::TopRight, move |popup, _, _| menu.build(popup));
+        div()
+            .id(("database-game-menu", index))
+            .child(game_db_list::row(
+                ("database-game", index),
+                game,
+                narrow,
+                Some(actions.into_any_element()),
+                cx.listener(move |this, _, window, cx| this.open_game(&chosen, window, cx)),
+                palette,
+            ))
+            .context_menu(move |popup, _, _| context.build(popup))
             .into_any_element()
+    }
+
+    pub(super) fn listed_rows(&self) -> usize {
+        let first_page = self.loading.busy() && self.games.is_empty();
+        if first_page || self.loading.error().is_some() {
+            0
+        } else {
+            self.games.len()
+        }
     }
 
     /// The database shown: which it is, its games and size, and what may be done with it.
@@ -318,9 +322,7 @@ impl DatabasePage {
             )
     }
 
-    /// The games: the filters, the position searched for, a page of games with what may be done
-    /// with all of them, and where the database's games come from.
-    pub(super) fn render_games(
+    pub(super) fn render_games_top(
         &self,
         narrow: bool,
         cx: &mut Context<Self>,
@@ -348,37 +350,63 @@ impl DatabasePage {
                 ))
                 .into_any_element()
         } else if self.games.is_empty() {
-            let filtered = self.filtered(cx);
-            let title = if filtered {
-                "No games match these filters"
-            } else {
-                "No games in this database"
-            };
-            widgets::empty_state(
-                icon("search"),
-                title,
-                if filtered {
-                    "Clear the filters to see every game."
-                } else {
-                    "Import a PGN file or download games into it."
-                },
-                palette,
-            )
-            .when(filtered, |empty| {
-                empty.child(
-                    Button::new("database-empty-clear")
-                        .outline()
-                        .label("Clear filters")
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.clear_filters(window, cx)),
-                        ),
-                )
-            })
-            .into_any_element()
+            self.render_no_games(cx, palette)
         } else {
-            self.render_rows(narrow, cx, palette)
+            game_db_list::head(narrow, palette).into_any_element()
         };
-        let paged = !first_page && self.loading.error().is_none() && self.total > 0;
+        let paged = self.paged();
+        let position = self.render_position(cx, palette);
+        let found = self.render_found(paged, cx);
+        v_flex()
+            .gap(space::M)
+            .child(self.render_toolbar(cx, palette))
+            .children(position)
+            .child(
+                widgets::card_part(widgets::CardPart::Top, palette)
+                    .children(found)
+                    .child(content),
+            )
+            .into_any_element()
+    }
+
+    fn render_no_games(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
+        let filtered = self.filtered(cx);
+        let title = if filtered {
+            "No games match these filters"
+        } else {
+            "No games in this database"
+        };
+        widgets::empty_state(
+            icon("search"),
+            title,
+            if filtered {
+                "Clear the filters to see every game."
+            } else {
+                "Import a PGN file or download games into it."
+            },
+            palette,
+        )
+        .when(filtered, |empty| {
+            empty.child(
+                Button::new("database-empty-clear")
+                    .outline()
+                    .label("Clear filters")
+                    .on_click(cx.listener(|this, _, window, cx| this.clear_filters(window, cx))),
+            )
+        })
+        .into_any_element()
+    }
+
+    fn paged(&self) -> bool {
+        let first_page = self.loading.busy() && self.games.is_empty();
+        !first_page && self.loading.error().is_none() && self.total > 0
+    }
+
+    pub(super) fn render_games_bottom(
+        &self,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> AnyElement {
         let pages = self.total.div_ceil(self.page_size).max(1);
         let pager = div().pt(space::M).child(
             widgets::pager(
@@ -393,7 +421,6 @@ impl DatabasePage {
             .range(self.page_size, self.total)
             .page_size(&self.size_select),
         );
-        let position = self.render_position(cx, palette);
         let attribution = self
             .shown_database(cx)
             .and_then(|info| info.attribution.clone())
@@ -403,18 +430,11 @@ impl DatabasePage {
                     .text_color(palette.text_muted)
                     .child(text)
             });
-        // Every game the search finds, whatever its page: copied, saved or deleted at once.
-        let found = self.render_found(paged, cx);
         v_flex()
             .gap(space::M)
-            .child(self.render_toolbar(cx, palette))
-            .children(position)
             .child(
-                widgets::card(palette)
-                    .p(space::M)
-                    .children(found)
-                    .child(content)
-                    .when(paged, |card| card.child(pager)),
+                widgets::card_part(widgets::CardPart::Bottom, palette)
+                    .when(self.paged(), |card| card.child(pager)),
             )
             .children(attribution)
             .into_any_element()

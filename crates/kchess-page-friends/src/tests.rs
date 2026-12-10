@@ -274,6 +274,26 @@ impl Friends {
 }
 
 #[gpui_kit::test]
+fn a_long_list_of_followed_players_draws_only_the_rows_in_view(cx: &mut gpui_kit::TestAppContext) {
+    let names: Vec<String> = (0..150).map(|n| format!("player{n:03}")).collect();
+    let players: Vec<&str> = names.iter().map(String::as_str).collect();
+    let mut friends = open(cx, &players);
+    let drawn = (0..150usize)
+        .filter(|row| friends.shows(("friend-name", *row)))
+        .count();
+    assert!(drawn > 0, "the rows in view are drawn");
+    assert!(drawn < 150, "all 150 rows were drawn");
+    assert!(!friends.shows(("friend-name", 149usize)));
+    friends.on_page(|page, _, _| {
+        page.rows.scroll_to(gpui_kit::ListOffset {
+            item_ix: 148,
+            offset_in_item: gpui_kit::px(0.),
+        })
+    });
+    friends.settle();
+    assert!(friends.shows(("friend-name", 149usize)));
+}
+#[gpui_kit::test]
 fn a_name_entered_is_followed_and_synced(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[]);
     friends.type_name("carol");

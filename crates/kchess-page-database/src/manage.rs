@@ -36,7 +36,8 @@ fn detail(info: &DatabaseInfo) -> String {
         widgets::format_bytes(info.bytes as f64)
     );
     if info.updated_at > 0 {
-        let date = kchess_ui::dates::local_format(info.updated_at as f64, "%b %-d, %Y");
+        let date =
+            kchess_ui::dates::local_format(info.updated_at as f64, kchess_ui::locale::Form::Date);
         if !date.is_empty() {
             line.push_str(&format!(" · updated {date}"));
         }

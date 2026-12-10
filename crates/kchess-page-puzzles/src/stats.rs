@@ -14,6 +14,7 @@ use kchess_contracts::check::{Days, Username};
 use kchess_contracts::types::{
     LichessUser, PuzzleDashboard, RatingSeries, Reply, StormDashboard, StormHighs,
 };
+use kchess_ui::locale::Form;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
@@ -290,9 +291,7 @@ impl PuzzleStats {
     /// The puzzle rating history on the chart.
     fn draw(&mut self, cx: &mut Context<Self>) {
         let points = self.puzzle_points();
-        let format = |millis: f64, pattern: &str| {
-            crate::dates::utc_format(millis, pattern).unwrap_or_default()
-        };
+        let format = |millis: f64, form| crate::dates::utc_format(millis, form).unwrap_or_default();
         let years =
             points.len() > 1 && points[points.len() - 1].0 - points[0].0 > 400. * 86_400_000.;
         let (low, high) = points
@@ -304,8 +303,16 @@ impl PuzzleStats {
             .iter()
             .map(|(date, rating)| ChartPoint {
                 value: *rating,
-                short: format(*date, if years { "%b %y" } else { "%b %-d" }).into(),
-                long: format(*date, "%b %-d, %Y").into(),
+                short: format(
+                    *date,
+                    if years {
+                        Form::MonthYear
+                    } else {
+                        Form::MonthDay
+                    },
+                )
+                .into(),
+                long: format(*date, Form::Date).into(),
             })
             .collect();
         let domain = if points.is_empty() {
@@ -530,7 +537,7 @@ impl Render for PuzzleStats {
                     ),
             )
             .child(themes_body);
-        let stacked = window.viewport_size().width < px(900.);
+        let stacked = kchess_ui_nav::size_class::SizeClass::of_page(window).is_compact();
         page(
             v_flex()
                 .gap(space::L)
