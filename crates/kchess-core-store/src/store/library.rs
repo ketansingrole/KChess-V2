@@ -19,7 +19,6 @@ use kchess_contracts::error::{CoreError, ErrorKind, Result};
 use kchess_domain::js::utf16_len;
 use kchess_domain::library::{MAX_ARCHIVED_GAMES, MAX_MISTAKES};
 use kchess_domain::misc::MAX_DOCUMENT;
-use kchess_domain::misc::value::J;
 use kchess_domain::training::repetition;
 
 pub(crate) const STUDY_LIBRARY_MAX_TEXT: usize = 1_800_000;
@@ -84,35 +83,42 @@ pub fn save_session_over(
     host: &dyn Host,
     db: &Connection,
     kind: SessionKind,
-    value: Value,
-    based_on: Option<Option<Value>>,
+    session: &SessionDocument,
+    based_on: Option<Option<SessionDocument>>,
 ) -> Result<()> {
     if let Some(base) = based_on {
-        let read = |raw: &Value| SessionDocument::decode(kind, &J::from(raw));
-        let expected = base.and_then(|base| read(&encode_session(kind.as_str(), &base)));
-        let stored = read_session(host, db, kind)?;
-        if as_value(stored.as_ref()) != as_value(expected.as_ref()) {
-            return Err(CoreError::new(STALE_SESSION).with_kind(ErrorKind::Conflict));
+        let stored = read_document(host, db, &session_key(kind))?;
+        let base_as_stored = base.as_ref().map(stored_form).transpose()?;
+        if stored != base_as_stored {
+            let expected = base.and_then(|base| base.checked(kind).ok());
+            let stored = stored.and_then(|stored| SessionDocument::from_stored(kind, &stored));
+            if stored != expected {
+                return Err(CoreError::new(STALE_SESSION).with_kind(ErrorKind::Conflict));
+            }
         }
     }
-    save_session(db, kind, value)
+    save_session(db, kind, session)
 }
 
-/// A session as JSON, for comparing two (a float that is not a number compares as null).
-fn as_value(session: Option<&SessionDocument>) -> Value {
+fn stored_form(session: &SessionDocument) -> Result<Value> {
     session
-        .and_then(|session| serde_json::to_value(session).ok())
-        .unwrap_or(Value::Null)
+        .stored()
+        .map_err(|cause| CoreError::caused_by("Could not save the session.", cause))
 }
 
-/// Saves a page's unfinished session (`value`, already validated for `kind`).
-pub(crate) fn save_session(db: &Connection, kind: SessionKind, value: Value) -> Result<()> {
-    let kind = kind.as_str();
-    let encoded = encode_session(kind, &value);
+pub(crate) fn session_key(kind: SessionKind) -> String {
+    format!("session:{}", kind.as_str())
+}
+
+pub(crate) fn save_session(
+    db: &Connection,
+    kind: SessionKind,
+    session: &SessionDocument,
+) -> Result<()> {
     write_document(
         db,
-        &format!("session:{kind}"),
-        &encoded,
+        &session_key(kind),
+        &stored_form(session)?,
         "This session is too large to save automatically. Export a PGN copy.",
     )
     .map(|_| ())
@@ -132,11 +138,6 @@ pub(crate) fn keep_last<T>(mut items: Vec<T>, n: usize) -> Vec<T> {
         items.drain(..items.len() - n);
     }
     items
-}
-
-/// A session of `kind` as stored, with its kind's version.
-pub(crate) fn encode_session(kind: &str, session: &Value) -> Value {
-    kchess_domain::misc::documents::encode_session(kind, &J::from(session)).into_value()
 }
 
 pub(crate) use super::documents::{assert_replaceable, read_document, write_document};
@@ -855,21 +856,17 @@ mod tests {
     fn a_session_save_over_one_changed_since_is_refused() {
         use kchess_domain::games::local::LocalGame;
         let db = study_db();
-        let session = |moves: &[&str]| -> Value {
+        let session = |moves: &[&str]| {
             let mut game = LocalGame::resume(None, 0.).expect("a new game");
             for (at, uci) in moves.iter().enumerate() {
                 game.play(uci, at as f64 + 1.);
             }
-            serde_json::to_value(SessionDocument::Local(game.session(9.))).expect("as JSON")
+            SessionDocument::Local(game.session(9.))
         };
-        let save = |value: Value, based_on: Option<Option<Value>>| {
-            save_session_over(&QUIET, &db, SessionKind::Local, value, based_on)
+        let save = |session: SessionDocument, based_on: Option<Option<SessionDocument>>| {
+            save_session_over(&QUIET, &db, SessionKind::Local, &session, based_on)
         };
-        let stored = || {
-            read_session(&QUIET, &db, SessionKind::Local)
-                .expect("read")
-                .map(|session| serde_json::to_value(session).expect("as JSON"))
-        };
+        let stored = || read_session(&QUIET, &db, SessionKind::Local).expect("read");
         let first = session(&["e2e4"]);
         save(first.clone(), Some(None)).expect("over none");
         let stale = save(session(&["d2d4"]), Some(None)).expect_err("one was saved since");
@@ -885,6 +882,51 @@ mod tests {
         let replaced = session(&["g1f3"]);
         save(replaced.clone(), None).expect("without a base, replaced");
         assert_eq!(stored(), Some(replaced));
+    }
+
+    #[test]
+    fn a_save_over_a_session_an_earlier_release_stored_compares_it_as_read() {
+        let db = study_db();
+        let earlier = json!({
+            "version": 1, "setup": { "variant": "standard", "fen": START }, "moves": ["e2e4"],
+            "times": { "white": -5, "black": "x" }, "result": { "reason": "r".repeat(90) },
+            "note": "kept by an earlier release",
+        });
+        write_document(&db, "session:local", &earlier, "").expect("an earlier session");
+        let read = read_session(&QUIET, &db, SessionKind::Local).expect("read");
+        let Some(SessionDocument::Local(local)) = read.clone() else {
+            panic!("a local session");
+        };
+        assert_eq!(
+            local.times.map(|times| (times.white, times.black)),
+            Some((0.0, 0.0))
+        );
+        let continued = SessionDocument::Local(kchess_contracts::types::LocalSession {
+            moves: vec!["e2e4".into(), "e7e5".into()],
+            ..local.clone()
+        });
+        save_session_over(&QUIET, &db, SessionKind::Local, &continued, Some(read))
+            .expect("over the session as read");
+        let unnormalized = SessionDocument::Local(kchess_contracts::types::LocalSession {
+            result: local
+                .result
+                .map(|end| kchess_domain::records::games::GameEnd {
+                    reason: "r".repeat(90),
+                    ..end
+                }),
+            ..match &continued {
+                SessionDocument::Local(local) => local.clone(),
+                _ => unreachable!(),
+            }
+        });
+        save_session_over(
+            &QUIET,
+            &db,
+            SessionKind::Local,
+            &continued,
+            Some(Some(unnormalized)),
+        )
+        .expect("over the session as sent, which it keeps normalized");
     }
 
     fn study_db() -> Connection {
@@ -905,10 +947,7 @@ mod tests {
             db.execute("INSERT INTO documents VALUES ('studies', ?1, 1)", [body])
                 .expect("seed");
             assert!(read_studies(&db).is_err());
-            let session = encode_session(
-                "analysis",
-                &json!({"pgn":"1. d4 *","path":"","orientation":"white","study":"","chapter":""}),
-            );
+            let session = json!({"version":1,"pgn":"1. d4 *","path":"","orientation":"white","study":"","chapter":""});
             write_document(&db, "session:analysis", &session, "").expect("save session");
             let snapshot = snapshot_of(&QUIET, &db, 1.0).expect("other documents remain readable");
             assert_eq!(snapshot["studyError"], json!(DAMAGED_STUDIES));

@@ -340,27 +340,6 @@ pub struct NewSwiss {
     pub description: Option<String>,
 }
 
-/// A tournament joined from KChess, kept until it ends so its account's event stream stays open.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
-pub struct JoinedTournament {
-    pub system: TournamentSystem,
-    pub id: String,
-    /// The account that joined it.
-    pub account: String,
-    pub name: String,
-    /// When it ends (or a day after joining a Swiss), in milliseconds since the epoch.
-    #[serde(with = "js_number")]
-    #[schemars(with = "f64")]
-    pub until: f64,
-}
-
-impl JoinedTournament {
-    /// Joined by `account`, compared without case.
-    pub fn joined_by(&self, account: &str) -> bool {
-        self.account.eq_ignore_ascii_case(account)
-    }
-}
-
 /// A game of a bulk pairing: its id and its players' names.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct BulkGame {

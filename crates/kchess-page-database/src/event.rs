@@ -43,7 +43,7 @@ fn width(players: usize) -> Pixels {
         PLACE + NAME + NUMBER * 5.
     };
     // The gaps between the columns, the rows' padding and the dialog's.
-    (columns + GAP * 6. + px(56.)).max(px(560.))
+    (columns + GAP * 6. + px(56.)).max(kchess_ui::dialog_size::DialogSize::Medium.width())
 }
 
 /// Half points as a score: 5 is "2½", 1 "½".

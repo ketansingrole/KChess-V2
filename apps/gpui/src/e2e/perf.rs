@@ -272,14 +272,14 @@ fn redraws_of_a_reviewed_game_and_a_studies_search(cx: &mut TestAppContext) {
     let (_, pgn) = random_game(&mut seed, 80);
     app.open("Analysis board");
     super::analysis::import(&mut app, &pgn);
-    app.click("Review");
+    app.click(("analysis-tools", 1usize));
     app.click("review-start");
     app.wait_for("the review to finish", |window, _| {
         window.try_find("practice-review-mistakes").is_some()
             && window.try_find("review-stop").is_none()
             && window.try_find("review-start").is_none()
     });
-    app.click("Moves");
+    app.click(("analysis-tools", 0usize));
     app.settle();
     let mut redraws = Vec::new();
     for _ in 0..500 {

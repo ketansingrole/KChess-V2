@@ -713,7 +713,7 @@ impl Workspace {
     fn choose(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         page.remember();
         if page != Page::Settings {
-            crate::prefs::keep(cx, ViewPreference::LastPage(Some(page)));
+            crate::prefs::set(cx, ViewPreference::LastPage(Some(page)));
         }
         let current = self.pages.current();
         if !self.navigating {

@@ -205,7 +205,12 @@ fn pill_samples() -> Vec<Sample> {
             group: "Pills",
             name: "Tabs",
             draw: |palette| {
-                widgets::pill_tabs("gallery-tabs", tabs(), 0, nothing, palette).into_any_element()
+                let tabs = tabs()
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, (glyph, label))| (index, glyph, label))
+                    .collect();
+                widgets::pill_tabs("gallery-tabs", tabs, 0, nothing, palette).into_any_element()
             },
         },
         Sample {

@@ -212,6 +212,7 @@ impl Focusable for StudiesPage {
 
 impl StudiesPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> StudiesPage {
+        crate::prefs::observe(cx, |prefs| (prefs.studies_tab, prefs.studies_sort));
         let search = cx
             .new(|cx| InputState::new(window, cx).placeholder("Search by name, players or event"));
         let sort_key = crate::prefs::get(cx)

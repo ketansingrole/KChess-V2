@@ -191,6 +191,7 @@ impl OnlinePage {
     }
 
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> OnlinePage {
+        crate::prefs::observe(cx, |prefs| (prefs.chat_open, prefs.chat_spectators));
         let online = cx.global::<OnlineHandle>().0.clone();
         let accounts = crate::accounts::handle(cx);
         let board = cx.new(|_| {
@@ -277,7 +278,7 @@ impl OnlinePage {
                 |this, window, cx| this.render_game_panel(window, cx),
                 cx,
             ),
-            layout: PlayLayout::default(),
+            layout: PlayLayout::new(cx),
             focus: cx.focus_handle(),
             wheel: Default::default(),
             pending: None,

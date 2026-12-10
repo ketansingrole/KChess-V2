@@ -80,6 +80,13 @@ async fn the_core_downloads_the_model_and_reports_its_progress() {
         .collect();
     assert!(phases.contains(&json!("downloading")), "{phases:?}");
     assert_eq!(phases.last(), Some(&json!("preparing")), "{phases:?}");
+    let changes = events.named("profile:changed");
+    assert!(
+        changes
+            .iter()
+            .any(|change| change["areas"] == json!(["voiceModel"])),
+        "{changes:?}"
+    );
 
     let after = core.call("voiceModelStatus", vec![]).await.expect("status");
     let bytes = (MODEL_FILE.len() + CONF.len()) as u64;
@@ -142,4 +149,37 @@ async fn the_core_downloads_the_model_and_reports_its_progress() {
     );
     core.close().await;
     core_elsewhere.close().await;
+}
+
+#[tokio::test]
+async fn every_client_hears_each_report_of_one_preparation_once() {
+    let fixtures = tempfile::tempdir().expect("fixtures");
+    let zip = model_zip();
+    let archive = fixtures.path().join("model.zip");
+    std::fs::write(&archive, &zip).expect("archive");
+    let digest: String = Sha256::digest(&zip)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let profile = tempfile::tempdir().expect("profile");
+    let events = TestHost::new();
+    let core = Core::open(
+        with_model(profile.path(), &archive, &digest),
+        events.clone(),
+    )
+    .expect("core");
+
+    let (first, second) = tokio::join!(
+        core.call("voiceModelInstall", vec![]),
+        core.call("voiceModelInstall", vec![])
+    );
+    first.expect("install");
+    second.expect("install");
+    let checks = events
+        .named("voicemodel:progress")
+        .iter()
+        .filter(|progress| progress["phase"] == json!("checking"))
+        .count();
+    assert_eq!(checks, 1);
+    core.close().await;
 }

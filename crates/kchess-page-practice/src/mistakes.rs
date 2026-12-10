@@ -173,7 +173,7 @@ impl Mistakes {
             show_all: false,
             now: kchess_games::now_ms() as f64,
             puzzle,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>, cx),
             _clock: clock,
             _subscriptions: subscriptions,
         };
@@ -486,9 +486,9 @@ impl Mistakes {
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> AnyElement {
-        let (board_size, panel_height) = self
-            .layout
-            .board_and_panel(self.puzzle.read(cx).around(), window);
+        let (board_size, panel_height) =
+            self.layout
+                .board_and_panel(self.puzzle.read(cx).around(), window, cx);
         let due = self.due().len();
         let hinted = self.puzzle.read(cx).hinted();
         let panel = widgets::side_panel(palette)

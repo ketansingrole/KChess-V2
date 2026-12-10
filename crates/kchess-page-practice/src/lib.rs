@@ -194,6 +194,7 @@ impl Focusable for PracticePage {
 
 impl PracticePage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> PracticePage {
+        crate::prefs::observe(cx, |prefs| prefs.practice_tab);
         let mut page = PracticePage {
             coordinates: None,
             colors: None,

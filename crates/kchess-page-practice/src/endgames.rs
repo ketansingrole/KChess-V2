@@ -106,6 +106,7 @@ pub(crate) struct Endgames {
 
 impl Endgames {
     pub(crate) fn new(cx: &mut Context<Self>) -> Endgames {
+        crate::prefs::observe(cx, |prefs| prefs.endgame_view.clone());
         let databases = cx
             .global::<kchess_ui_data::game_db::GameDbHandle>()
             .0
