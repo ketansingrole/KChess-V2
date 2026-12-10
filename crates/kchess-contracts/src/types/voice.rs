@@ -49,9 +49,10 @@ pub struct VoiceWord {
     pub conf: f64,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct VoiceAttemptInput {
+#[schemars(rename = "VoiceAttemptInput")]
+pub struct VoiceAttemptInputFields {
     pub source: VoiceSource,
     /// The recognizer's text, as heard.
     pub heard: String,
@@ -73,6 +74,10 @@ pub struct VoiceAttemptInput {
     pub retry_of: Option<i64>,
 }
 
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct VoiceAttemptInput(pub(crate) VoiceAttemptInputFields);
+
 /// A logged phrase: its id and time, then the phrase as saved.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -84,11 +89,16 @@ pub struct VoiceAttempt {
 }
 
 /// A logged phrase's later outcome, and what the player meant once known.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct VoiceUpdate {
+#[schemars(rename = "VoiceUpdate")]
+pub struct VoiceUpdateFields {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outcome: Option<VoiceOutcome>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected: Option<String>,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct VoiceUpdate(pub(crate) VoiceUpdateFields);

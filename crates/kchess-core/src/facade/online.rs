@@ -1,10 +1,12 @@
 //! Online play and challenges.
 
-use kchess_contracts::check::{ChatText, FullFen, GameId, PresenceUsers, Uci, Username};
+use kchess_contracts::check::{
+    ChatText, FullFen, GameId, OnlineGameOptions, PresenceUsers, Uci, Username,
+};
 use kchess_contracts::core_api::OnlineApi;
 use kchess_contracts::types::{
     Assistance, ChallengeInfo, ChatLine, ChatRoom, DeclineReason, GameLinks, OngoingGame,
-    OnlineAction, OnlineBot, OnlineOptions, PresenceReport, Reply, Resumed, StartResult,
+    OnlineAction, OnlineBot, PresenceReport, Reply, Resumed, StartResult,
 };
 
 use crate::core::Core;
@@ -41,8 +43,8 @@ impl Core {
 const NO_LONGER_OPEN: &str = "That challenge is no longer open.";
 
 impl OnlineApi for Core {
-    async fn start_online(&self, options: OnlineOptions) -> Result<StartResult> {
-        self.services.online().start(&options).await
+    async fn start_online(&self, options: OnlineGameOptions) -> Result<StartResult> {
+        self.services.online().start(options.options()).await
     }
 
     async fn resume_online(&self) -> Result<Option<Resumed>> {
@@ -59,7 +61,10 @@ impl OnlineApi for Core {
     }
 
     async fn play_online(&self, id: GameId, r#move: Uci) -> Result<()> {
-        self.services.online().move_uci(&id.0, &r#move.0).await
+        self.services
+            .online()
+            .move_uci(id.as_str(), &r#move.into_string())
+            .await
     }
 
     async fn correspondence_turn(
@@ -69,7 +74,9 @@ impl OnlineApi for Core {
         fen: FullFen,
     ) -> Result<u32> {
         let online = self.services.online();
-        online.correspondence_turn(&account.0, &id.0, &fen.0).await
+        online
+            .correspondence_turn(account.as_str(), id.as_str(), fen.as_str())
+            .await
     }
 
     async fn play_correspondence(
@@ -82,25 +89,33 @@ impl OnlineApi for Core {
     ) -> Result<()> {
         let online = self.services.online();
         online
-            .move_correspondence(&account.0, &id.0, &fen.0, plies, &r#move.0)
+            .move_correspondence(
+                account.as_str(),
+                id.as_str(),
+                fen.as_str(),
+                plies,
+                &r#move.into_string(),
+            )
             .await
     }
 
     async fn online_action(&self, id: GameId, action: OnlineAction) -> Result<()> {
-        self.services.online().action(&id.0, action).await
+        self.services.online().action(id.as_str(), action).await
     }
 
     async fn online_chat(&self, id: GameId) -> Result<Vec<ChatLine>> {
-        self.services.online().chat(&id.0).await
+        self.services.online().chat(id.as_str()).await
     }
 
     async fn send_chat(&self, id: GameId, room: ChatRoom, text: ChatText) -> Result<()> {
         let online = self.services.online();
-        online.send_chat(&id.0, room.as_str(), &text.0).await
+        online
+            .send_chat(id.as_str(), room.as_str(), text.as_str())
+            .await
     }
 
     async fn presence(&self, usernames: PresenceUsers) -> Result<PresenceReport> {
-        self.services.online().presence(&usernames.0).await
+        self.services.online().presence(usernames.as_slice()).await
     }
 
     async fn challenges(&self) -> Result<Vec<ChallengeInfo>> {
@@ -108,7 +123,7 @@ impl OnlineApi for Core {
     }
 
     async fn accept_challenge(&self, id: GameId) -> Result<()> {
-        let challenge = self.known_challenge(&id.0)?;
+        let challenge = self.known_challenge(id.as_str())?;
         if challenge.direction != kchess_contracts::types::ChallengeDirection::In
             || !challenge.playable
         {
@@ -119,11 +134,11 @@ impl OnlineApi for Core {
             return Err(CoreError::new(problem));
         }
         let accepted = self.services.online().accept_challenge(&challenge).await;
-        self.answered(&id.0, accepted)
+        self.answered(id.as_str(), accepted)
     }
 
     async fn decline_challenge(&self, id: GameId, reason: DeclineReason) -> Result<()> {
-        let challenge = self.known_challenge(&id.0)?;
+        let challenge = self.known_challenge(id.as_str())?;
         if challenge.direction != kchess_contracts::types::ChallengeDirection::In {
             return Err(CoreError::new("Withdraw your own challenge instead."));
         }
@@ -132,19 +147,20 @@ impl OnlineApi for Core {
             .online()
             .decline_challenge(&challenge, reason.as_str())
             .await;
-        self.answered(&id.0, declined)
+        self.answered(id.as_str(), declined)
     }
 
     async fn cancel_challenge(&self, id: GameId) -> Result<()> {
-        let challenge = self.known_challenge(&id.0)?;
+        let challenge = self.known_challenge(id.as_str())?;
         if challenge.direction != kchess_contracts::types::ChallengeDirection::Out {
             return Err(CoreError::new("Decline a challenge sent to you instead."));
         }
         let withdrawn = self.services.online().withdraw_challenge(&challenge).await;
-        self.answered(&id.0, withdrawn)
+        self.answered(id.as_str(), withdrawn)
     }
 
-    async fn create_game_link(&self, options: OnlineOptions) -> Result<Reply<GameLinks>> {
+    async fn create_game_link(&self, options: OnlineGameOptions) -> Result<Reply<GameLinks>> {
+        let options = options.into_options();
         let account = match options.account.clone() {
             Some(account) => account,
             None => self
@@ -165,7 +181,7 @@ impl OnlineApi for Core {
     async fn cancel_game_link(&self, account: Username, id: GameId) -> Result<Reply<bool>> {
         self.services
             .lichess()
-            .cancel_game_link(&account.0, &id.0)
+            .cancel_game_link(account.as_str(), id.as_str())
             .await
     }
 
@@ -173,9 +189,14 @@ impl OnlineApi for Core {
         let shown = self
             .services
             .lichess()
-            .show_challenge(&account.0, &id.0)
+            .show_challenge(account.as_str(), id.as_str())
             .await?;
-        shown.try_map(|raw| self.services.online().challenges().shown(&account.0, &raw))
+        shown.try_map(|raw| {
+            self.services
+                .online()
+                .challenges()
+                .shown(account.as_str(), &raw)
+        })
     }
 
     async fn online_bots(&self) -> Result<Vec<OnlineBot>> {
@@ -187,6 +208,9 @@ impl OnlineApi for Core {
     }
 
     async fn open_game(&self, account: Username, id: GameId) -> Result<()> {
-        self.services.online().open(&account.0, &id.0).await
+        self.services
+            .online()
+            .open(account.as_str(), id.as_str())
+            .await
     }
 }

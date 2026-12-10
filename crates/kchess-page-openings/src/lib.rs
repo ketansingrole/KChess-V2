@@ -262,9 +262,11 @@ impl OpeningsPage {
             Self::remember(&name, &line, cx);
         }
         if !line.is_empty() {
-            let description = cx.global::<AppCore>().request(calls::OpeningDescription {
-                moves: Moves(line.clone()),
-            });
+            let description = cx.global::<AppCore>().request(calls::build(|| {
+                Ok(calls::OpeningDescription {
+                    moves: Moves::new(line.clone())?,
+                })
+            }));
             self.description_task = Some(cx.spawn(async move |this, cx| match description.await {
                 Ok(page) => {
                     this.update(cx, |this, cx| {
@@ -281,9 +283,11 @@ impl OpeningsPage {
             }));
         }
         if !line.is_empty() {
-            let months = cx.global::<AppCore>().request(calls::OpeningPopularity {
-                moves: Moves(line.clone()),
-            });
+            let months = cx.global::<AppCore>().request(calls::build(|| {
+                Ok(calls::OpeningPopularity {
+                    moves: Moves::new(line.clone())?,
+                })
+            }));
             let san = steps
                 .last()
                 .map(|(_, san, _)| san.clone())

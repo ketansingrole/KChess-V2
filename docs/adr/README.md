@@ -203,6 +203,8 @@ the old one's status `Superseded by NNNN`.
 | [0250](0250-player-search-pointer-and-layout.md) | A player search's list is drawn deferred and picks on mouse down, and a name link stops its click |
 | [0251](0251-view-preferences-read-one-by-one.md) | Each view preference is declared once and read on its own, so one unreadable value never loses the others |
 | [0252](0252-library-documents-read-as-written.md) | Library documents are read as the earlier release wrote them, and written back in the form they were read |
+| [0253](0253-contract-arguments-are-parsed-by-their-deserialize.md) | A contract argument is parsed by its type's `Deserialize`; there is no separate check |
+| [0254](0254-argument-fields-are-made-through-their-check.md) | An argument with fields is a checked newtype over a public fields type |
 | [0276](0276-app-updates-checked-staged-and-installed-after-saving.md) | The app checks for updates itself, retries soon after a failed check, and installs a staged update only once every document is saved |
 | [0277](0277-update-release-page-own-repository.md) | An update's release page opens only on KChess's own repository |
 | [0278](0278-update-patches-rebuild-installed-files.md) | An update patch rebuilds the new release's files from the installed ones, each checked by its digest |

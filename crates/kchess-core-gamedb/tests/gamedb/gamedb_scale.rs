@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-use kchess_contracts::types::{DatabaseSource, GameDbQuery, GameDbSort};
+use kchess_contracts::types::{DatabaseSource, GameDbQueryFields, GameDbSort};
 use kchess_core_base::host::Config;
 use kchess_core_gamedb::gamedb::{GameDbService, schema};
 use rusqlite::OptionalExtension as _;
@@ -102,7 +102,9 @@ async fn gamedb_scale() {
     let imported = games
         .import(
             file.clone(),
-            kchess_contracts::check::PgnFilePath(file.clone()).packing(),
+            kchess_contracts::check::PgnFilePath::new(file.clone())
+                .unwrap()
+                .packing(),
             None,
             Some("Scale".into()),
             DatabaseSource::Imported,
@@ -217,7 +219,7 @@ async fn gamedb_scale() {
     let players: i64 = db
         .query_row("SELECT MAX(id) FROM players", [], |r| r.get(0))
         .expect("players");
-    let query = |q: GameDbQuery| GameDbQuery {
+    let query = |q: GameDbQueryFields| GameDbQueryFields {
         database: info.id.clone(),
         offset: 0,
         limit: 20,
@@ -236,9 +238,9 @@ async fn gamedb_scale() {
         let surname = name.split(' ').next().unwrap_or(&name).to_string();
         let begun = Instant::now();
         games
-            .games(query(GameDbQuery {
+            .games(query(GameDbQueryFields {
                 player: Some(surname),
-                ..GameDbQuery::default()
+                ..GameDbQueryFields::default()
             }))
             .await
             .expect("search");
@@ -246,35 +248,35 @@ async fn gamedb_scale() {
     }
     println!("search by player: {}", percentiles(by_player));
     let fixed = [
-        ("every game, newest", GameDbQuery::default()),
+        ("every game, newest", GameDbQueryFields::default()),
         (
             "every game, by rating",
-            GameDbQuery {
+            GameDbQueryFields {
                 sort: Some(GameDbSort::Rating),
-                ..GameDbQuery::default()
+                ..GameDbQueryFields::default()
             },
         ),
         (
             "both 2600+",
-            GameDbQuery {
+            GameDbQueryFields {
                 min_elo: Some(2600),
-                ..GameDbQuery::default()
+                ..GameDbQueryFields::default()
             },
         ),
         (
             "event \"olympiad\"",
-            GameDbQuery {
+            GameDbQueryFields {
                 event: Some("olympiad".into()),
-                ..GameDbQuery::default()
+                ..GameDbQueryFields::default()
             },
         ),
         (
             "player \"carlsen\" 2020-2024",
-            GameDbQuery {
+            GameDbQueryFields {
                 player: Some("carlsen".into()),
                 year_from: Some(2020),
                 year_to: Some(2024),
-                ..GameDbQuery::default()
+                ..GameDbQueryFields::default()
             },
         ),
     ];

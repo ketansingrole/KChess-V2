@@ -24,6 +24,8 @@ pub trait CoreCall: Send + Sized + 'static {
     /// The parts of the profile its answer is read from: once one changes, the answer may be
     /// out of date (`#[reads(..)]`). Empty for a method whose answer no profile change outdates.
     const READS: &'static [ProfileArea] = &[];
+    type Made: CoreCall<Answer = Self::Answer>;
+    fn made(self) -> Result<Self::Made, CoreError>;
     /// The arguments, in the method's order; an error when one cannot be written as JSON.
     fn args(self) -> Result<Vec<Value>, CoreError>;
     /// The arguments as the checks read them, written from their types as values, with no JSON
@@ -35,6 +37,37 @@ pub trait CoreCall: Send + Sized + 'static {
         self,
         api: &A,
     ) -> impl Future<Output = Result<Self::Answer, CoreError>> + Send;
+}
+
+impl<C: CoreCall> CoreCall for Result<C, CoreError> {
+    const METHOD: &'static str = C::METHOD;
+    type Answer = C::Answer;
+    const READS: &'static [ProfileArea] = C::READS;
+    type Made = C::Made;
+
+    fn made(self) -> Result<Self::Made, CoreError> {
+        self?.made()
+    }
+
+    fn args(self) -> Result<Vec<Value>, CoreError> {
+        self?.args()
+    }
+
+    fn checked(&self) -> Result<Vec<Value>, CoreError> {
+        self.as_ref().map_err(Clone::clone)?.checked()
+    }
+
+    fn run<A: CoreApi>(
+        self,
+        api: &A,
+    ) -> impl Future<Output = Result<Self::Answer, CoreError>> + Send {
+        let run = self.map(|call| call.run(api));
+        async move { run?.await }
+    }
+}
+
+pub fn build<C: CoreCall>(make: impl FnOnce() -> Result<C, CoreError>) -> Result<C, CoreError> {
+    make()
 }
 
 /// The core's answer to `C` in its shape, or an error that names the method.
@@ -164,8 +197,8 @@ pub(crate) fn count_error(method: &str) -> String {
 
 /// The argument at `at` (`null` when absent, as a `null` sent is) checked as its type.
 #[doc(hidden)]
-pub(crate) fn typed<T: crate::check::Validate>(args: &[Value], at: usize) -> Result<T, String> {
-    T::validate(args.get(at).cloned().unwrap_or(Value::Null))
+pub(crate) fn typed<T: DeserializeOwned>(args: &[Value], at: usize) -> Result<T, String> {
+    crate::check::check(args.get(at).cloned().unwrap_or(Value::Null))
 }
 
 /// A checked argument as `check_arguments` lists it.
@@ -183,7 +216,7 @@ pub(crate) fn answer(value: impl Serialize) -> Result<Value, CoreError> {
 
 /// Declares the core's methods, grouped by area: each line names the typed call, the method,
 /// the function the core implements, each argument with its type (the optional ones after `;`),
-/// and the answer. An argument is checked by its type (`check::Validate`). `#[check(f)]` checks
+/// and the answer. An argument is checked by its type's `Deserialize`. `#[check(f)]` checks
 /// the arguments together once each passed (`f(&(a, b, …))`), `#[assist(Gate)]` refuses the method
 /// during a live game and `#[writes(Area, …)]` reports the profile areas it changes.
 /// `#[reads(Area, …)]` names the profile areas its answer is read from, so a frontend can keep
@@ -219,7 +252,7 @@ macro_rules! core_api {
             #[allow(unused_imports)]
             use crate::check::*;
 
-            pub use crate::api::{CoreCall, arg, decode};
+            pub use crate::api::{CoreCall, arg, build, decode};
 
             $($(
                 $(#[doc = $doc])*
@@ -233,6 +266,10 @@ macro_rules! core_api {
                     const METHOD: &'static str = $method;
                     type Answer = $answer;
                     const READS: &'static [ProfileArea] = &[$($(ProfileArea::$read),*)?];
+                    type Made = Self;
+                    fn made(self) -> Result<Self, crate::error::CoreError> {
+                        Ok(self)
+                    }
                     fn args(self) -> Result<Vec<Value>, crate::error::CoreError> {
                         Ok(crate::api::without_trailing_nulls(vec![
                             $(crate::api::arg($method, self.$arg)?,)*

@@ -15,7 +15,9 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_contracts::types::{LocalLadderQuery, Puzzle, RunKind, RunRecord, RunSaved};
+use kchess_contracts::types::{
+    LocalLadderQuery, LocalLadderQueryFields, Puzzle, RunKind, RunRecord, RunSaved,
+};
 use kchess_domain::training::data::data;
 use kchess_domain::training::rush::{
     RushChoice, RushConfig, RushEnd, RushState, RushVariant, combo_progress, format_run_clock,
@@ -216,13 +218,15 @@ impl PuzzleRush {
         self.error = None;
         self.stage = Stage::Loading;
         cx.notify();
-        let ladder = cx.global::<AppCore>().request(calls::LocalLadder {
-            query: LocalLadderQuery {
-                from: config.ladder.from as u32,
-                to: config.ladder.to as u32,
-                count: config.ladder.count as u32,
-            },
-        });
+        let ladder = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::LocalLadder {
+                query: LocalLadderQuery::new(LocalLadderQueryFields {
+                    from: config.ladder.from as u32,
+                    to: config.ladder.to as u32,
+                    count: config.ladder.count as u32,
+                })?,
+            })
+        }));
         cx.spawn(async move |this, cx| {
             let ladder = ladder.await;
             this.update(cx, |this, cx| {

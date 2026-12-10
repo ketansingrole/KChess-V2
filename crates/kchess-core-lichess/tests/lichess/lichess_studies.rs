@@ -5,7 +5,7 @@ use crate::fixtures;
 use std::sync::{Arc, Mutex};
 
 use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, form_field, lichess_service, serve};
-use kchess_contracts::types::StudySyncRequest;
+use kchess_contracts::types::{StudySyncRequest, StudySyncRequestFields};
 use kchess_core_lichess::lichess::studies::{split_pgn, sync_lichess_study};
 
 const BASELINE: &str = "[Site \"https://lichess.org/study/Study001/Chapter1\"]\n[Event \"Example\"]\n[Result \"*\"]\n\n1. e4 {Keep} e5 (1... c5 $1) *";
@@ -39,12 +39,13 @@ async fn study_fixture(cloud: Arc<Mutex<String>>, post: u16) -> fixtures::Fixtur
 }
 
 fn request(pgn: &str) -> StudySyncRequest {
-    StudySyncRequest {
+    StudySyncRequest::new(StudySyncRequestFields {
         account: "Alice".into(),
         study_id: "Study001".into(),
         baseline: BASELINE.into(),
         pgn: pgn.into(),
-    }
+    })
+    .expect("an upload the core takes")
 }
 
 fn service(base: &str) -> Arc<kchess_core_lichess::lichess::accounts::Lichess> {

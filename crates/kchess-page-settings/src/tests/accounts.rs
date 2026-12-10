@@ -16,7 +16,7 @@ fn accounts_core(script: &kchess_ui_app::scripted::Script, accounts: &Arc<Mutex<
         .on::<calls::SyncGames>(move |_| Ok(app_data(synced.lock().unwrap().clone())))
         .on::<calls::RemoveAccount>(move |call| {
             let mut accounts = removed.lock().unwrap();
-            accounts.retain(|account| account.username != call.username.0);
+            accounts.retain(|account| account.username != call.username.as_str());
             Ok(app_data(accounts.clone()))
         })
         .answer::<calls::AccountKid>(Reply::Done(false));
@@ -106,7 +106,7 @@ fn chesscom_players_are_added_and_removed(cx: &mut gpui_kit::TestAppContext) {
             .on::<calls::AddChesscomAccount>(move |call| {
                 let mut players = add.lock().unwrap();
                 players.push(ChesscomAccount {
-                    username: call.username.0,
+                    username: call.username.into_string(),
                     added_at: 0,
                     last_synced_at: Some(0),
                 });
@@ -114,7 +114,7 @@ fn chesscom_players_are_added_and_removed(cx: &mut gpui_kit::TestAppContext) {
             })
             .on::<calls::RemoveChesscomAccount>(move |call| {
                 let mut players = remove.lock().unwrap();
-                players.retain(|player| player.username != call.username.0);
+                players.retain(|player| player.username != call.username.as_str());
                 Ok(players.clone())
             });
     });

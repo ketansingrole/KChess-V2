@@ -287,9 +287,10 @@ pub struct TournamentDetail {
 }
 
 /// An arena to create on Lichess.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct NewArena {
+#[schemars(rename = "NewArena")]
+pub struct NewArenaFields {
     /// Empty for a random Grandmaster name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -312,10 +313,15 @@ pub struct NewArena {
     pub description: Option<String>,
 }
 
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct NewArena(pub(crate) NewArenaFields);
+
 /// A Swiss event to create on Lichess for a team, or the new settings of one.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct NewSwiss {
+#[schemars(rename = "NewSwiss")]
+pub struct NewSwissFields {
     /// Empty for a random Grandmaster name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -339,6 +345,10 @@ pub struct NewSwiss {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct NewSwiss(pub(crate) NewSwissFields);
 
 /// A game of a bulk pairing: its id and its players' names.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
@@ -423,9 +433,10 @@ impl BulkRule {
 
 /// A bulk pairing to schedule. Every player is an account connected here: Lichess takes each
 /// player's own login, and KChess holds only those of its accounts.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct NewBulkPairing {
+#[schemars(rename = "NewBulkPairing")]
+pub struct NewBulkPairingFields {
     pub pairs: Vec<BulkPair>,
     /// A clock, or `days` a move for correspondence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -450,3 +461,7 @@ pub struct NewBulkPairing {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<BulkRule>,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct NewBulkPairing(pub(crate) NewBulkPairingFields);

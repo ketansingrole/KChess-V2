@@ -298,9 +298,11 @@ impl WatchPage {
         self.stop(cx);
         self.error = None;
         let epoch = self.epoch.current();
-        let found = cx.global::<AppCore>().lookup(calls::BroadcastRound {
-            id: LichessId(round.clone()),
-        });
+        let found = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::BroadcastRound {
+                id: LichessId::new(round.clone())?,
+            })
+        }));
         let task = cx.spawn_in(window, async move |this, cx| {
             let answer = found.await;
             this.update_in(cx, |this, window, cx| {

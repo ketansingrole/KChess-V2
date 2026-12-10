@@ -116,17 +116,17 @@ impl YourGamesCheck {
             std::pin::Pin<Box<dyn Future<Output = Result<GameDbRepertoireGames, CoreError>>>>;
         let core = cx.global::<AppCore>();
         let request: Answer = match &whose {
-            Whose::Yours => Box::pin(core.lookup(calls::GameDbRepertoireGames {
-                steps: sent,
+            Whose::Yours => Box::pin(core.lookup(sent.map(|steps| calls::GameDbRepertoireGames {
+                steps,
                 color: Side(color),
-            })),
-            Whose::Player { database, .. } => {
-                Box::pin(core.lookup(calls::GameDbRepertoirePlayer {
-                    steps: sent,
+            }))),
+            Whose::Player { database, .. } => Box::pin(core.lookup(calls::build(|| {
+                Ok(calls::GameDbRepertoirePlayer {
+                    steps: sent?,
                     color: Side(color),
-                    database: DatabaseId(database.clone()),
-                }))
-            }
+                    database: DatabaseId::new(database.clone())?,
+                })
+            }))),
         };
         let mut this = YourGamesCheck {
             list_scroll: widgets::NestedScroll::new(),

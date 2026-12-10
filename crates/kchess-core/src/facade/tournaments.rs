@@ -226,7 +226,7 @@ fn done<E: Into<kchess_contracts::error::CoreError>>(
 
 impl TournamentsApi for Core {
     async fn tournaments(&self, account: OptionalAccount) -> Result<TournamentList> {
-        tournaments::tournaments(self.services.lichess(), &account.0).await
+        tournaments::tournaments(self.services.lichess(), account.as_str()).await
     }
 
     async fn tournament(
@@ -236,15 +236,15 @@ impl TournamentsApi for Core {
         account: OptionalAccount,
         page: Option<StandingPage>,
     ) -> Result<TournamentDetail> {
-        let page = page.map_or(1, |page| page.0 as u32);
+        let page = page.map_or(1, |page| page.get() as u32);
         let lichess = self.services.lichess();
         // Whether the account's membership was kept as the lookup began, and the count of changes
         // then: one a join kept meanwhile (another window), or a leave and a join again, is newer
         // than this answer, which an answer from before them erased, and pairings stopped keeping
         // the account's stream open.
-        let changes = self.memberships.seen(system, &id.0, &account.0);
-        let was_kept = if system == TournamentSystem::Arena && !account.0.is_empty() {
-            let (tournament, name) = (id.0.clone(), account.0.clone());
+        let changes = self.memberships.seen(system, id.as_str(), account.as_str());
+        let was_kept = if system == TournamentSystem::Arena && !account.is_empty() {
+            let (tournament, name) = (id.as_str().to_owned(), account.as_str().to_owned());
             let now = now_ms() as f64;
             self.database
                 .read_async(move |ctx| library::joined_tournaments(ctx.host, ctx.db, now))
@@ -257,11 +257,12 @@ impl TournamentsApi for Core {
             false
         };
         let (detail, signed) =
-            tournaments::tournament_signed(lichess, system, &id.0, &account.0, page).await?;
+            tournaments::tournament_signed(lichess, system, id.as_str(), account.as_str(), page)
+                .await?;
         // An event that is over is over for every account. A finished Swiss event's was kept
         // for good (2026-12-03, `simulation::tournaments`), its account's stream open for it.
         if detail.summary.status == TournamentStatus::Finished {
-            self.forget_tournament(system, &id.0, None, None, Forget::Change)
+            self.forget_tournament(system, id.as_str(), None, None, Forget::Change)
                 .await?;
         } else if system == TournamentSystem::Arena
             && was_kept
@@ -273,8 +274,8 @@ impl TournamentsApi for Core {
             // event's detail says nothing of the account's place.
             self.forget_tournament(
                 system,
-                &id.0,
-                Some(&account.0),
+                id.as_str(),
+                Some(account.as_str()),
                 Some(changes),
                 Forget::Lookup,
             )
@@ -291,9 +292,9 @@ impl TournamentsApi for Core {
         password: Option<TournamentPassword>,
         team: Option<TeamId>,
     ) -> Result<Reply<bool>> {
-        let (id, name) = (id.0, account.0);
-        let password = password.as_ref().map(|password| password.0.as_str());
-        let team = team.as_ref().map(|team| team.0.as_str());
+        let (id, name) = (id.into_string(), account.into_string());
+        let password = password.as_ref().map(|password| password.as_str());
+        let team = team.as_ref().map(|team| team.as_str());
         let lichess = self.services.lichess();
         // A logout or removal meanwhile ends the join's work: it keeps no stream open and
         // remembers no tournament for an account that is gone.
@@ -370,14 +371,15 @@ impl TournamentsApi for Core {
         let lichess = self.services.lichess();
         // A join (another window) kept while this leave waited for Lichess may be the newer:
         // its place stays. Forgotten, the account's stream closed while Lichess had it entered.
-        let changes = self.memberships.seen(system, &id.0, &account.0);
-        let left = tournaments::leave_tournament(lichess, system, &id.0, &account.0).await;
+        let changes = self.memberships.seen(system, id.as_str(), account.as_str());
+        let left =
+            tournaments::leave_tournament(lichess, system, id.as_str(), account.as_str()).await;
         let result = done(left)?;
         if result == Reply::Done(true) {
             self.forget_tournament(
                 system,
-                &id.0,
-                Some(&account.0),
+                id.as_str(),
+                Some(account.as_str()),
                 Some(changes),
                 Forget::Change,
             )
@@ -392,7 +394,7 @@ impl TournamentsApi for Core {
         arena: NewArena,
     ) -> Result<Reply<TournamentSummary>> {
         let lichess = self.services.lichess();
-        tournaments::create_tournament(lichess, &account.0, &arena).await
+        tournaments::create_tournament(lichess, account.as_str(), &arena).await
     }
 
     async fn update_tournament(
@@ -402,7 +404,7 @@ impl TournamentsApi for Core {
         arena: NewArena,
     ) -> Result<Reply<TournamentSummary>> {
         let lichess = self.services.lichess();
-        tournaments::update_tournament(lichess, &account.0, &id.0, &arena).await
+        tournaments::update_tournament(lichess, account.as_str(), id.as_str(), &arena).await
     }
 
     async fn terminate_tournament(
@@ -412,11 +414,12 @@ impl TournamentsApi for Core {
         account: Username,
     ) -> Result<Reply<bool>> {
         let lichess = self.services.lichess();
-        let result =
-            done(tournaments::terminate_tournament(lichess, system, &id.0, &account.0).await)?;
+        let result = done(
+            tournaments::terminate_tournament(lichess, system, id.as_str(), account.as_str()).await,
+        )?;
         if result == Reply::Done(true) {
             // An event that is over is over for every account that joined it.
-            self.forget_tournament(system, &id.0, None, None, Forget::Change)
+            self.forget_tournament(system, id.as_str(), None, None, Forget::Change)
                 .await?;
         }
         Ok(result)
@@ -430,7 +433,16 @@ impl TournamentsApi for Core {
         leaders: LeaderCount,
     ) -> Result<Reply<bool>> {
         let lichess = self.services.lichess();
-        done(tournaments::update_team_battle(lichess, &account.0, &id.0, &teams.0, leaders.0).await)
+        done(
+            tournaments::update_team_battle(
+                lichess,
+                account.as_str(),
+                id.as_str(),
+                teams.as_slice(),
+                leaders.get(),
+            )
+            .await,
+        )
     }
 
     async fn tournament_results(
@@ -438,20 +450,20 @@ impl TournamentsApi for Core {
         id: TournamentId,
         nb: Option<ResultCount>,
     ) -> Result<Vec<TournamentStanding>> {
-        let nb = nb.map_or(100, |nb| nb.0);
-        tournaments::tournament_results(self.services.lichess(), &id.0, nb).await
+        let nb = nb.map_or(100, |nb| nb.get());
+        tournaments::tournament_results(self.services.lichess(), id.as_str(), nb).await
     }
 
     async fn tournament_teams(&self, id: TournamentId) -> Result<Vec<TeamStanding>> {
-        tournaments::tournament_teams(self.services.lichess(), &id.0).await
+        tournaments::tournament_teams(self.services.lichess(), id.as_str()).await
     }
 
     async fn created_tournaments(&self, username: Username) -> Result<Vec<TournamentSummary>> {
-        tournaments::created_tournaments(self.services.lichess(), &username.0).await
+        tournaments::created_tournaments(self.services.lichess(), username.as_str()).await
     }
 
     async fn played_tournaments(&self, username: Username) -> Result<Vec<PlayedTournament>> {
-        tournaments::played_tournaments(self.services.lichess(), &username.0).await
+        tournaments::played_tournaments(self.services.lichess(), username.as_str()).await
     }
 
     async fn create_swiss(
@@ -461,7 +473,7 @@ impl TournamentsApi for Core {
         swiss: NewSwiss,
     ) -> Result<Reply<TournamentSummary>> {
         let lichess = self.services.lichess();
-        tournaments::create_swiss(lichess, &account.0, &team.0, &swiss).await
+        tournaments::create_swiss(lichess, account.as_str(), team.as_str(), &swiss).await
     }
 
     async fn update_swiss(
@@ -471,7 +483,7 @@ impl TournamentsApi for Core {
         swiss: NewSwiss,
     ) -> Result<Reply<TournamentSummary>> {
         let lichess = self.services.lichess();
-        tournaments::update_swiss(lichess, &account.0, &id.0, &swiss).await
+        tournaments::update_swiss(lichess, account.as_str(), id.as_str(), &swiss).await
     }
 
     async fn schedule_swiss_round(
@@ -481,21 +493,27 @@ impl TournamentsApi for Core {
         date: RoundDate,
     ) -> Result<Reply<bool>> {
         let lichess = self.services.lichess();
-        done(tournaments::schedule_swiss_round(lichess, &account.0, &id.0, date.0).await)
+        done(
+            tournaments::schedule_swiss_round(lichess, account.as_str(), id.as_str(), date.get())
+                .await,
+        )
     }
 
     async fn swiss_trf(&self, id: TournamentId) -> Result<String> {
-        tournaments::swiss_trf(self.services.lichess(), &id.0).await
+        tournaments::swiss_trf(self.services.lichess(), id.as_str()).await
     }
 
     async fn bulk_pairings(&self, account: Username) -> Result<Reply<Vec<BulkPairing>>> {
-        self.services.lichess().bulk_pairings(&account.0).await
+        self.services
+            .lichess()
+            .bulk_pairings(account.as_str())
+            .await
     }
 
     async fn bulk_pairing(&self, account: Username, id: LichessId) -> Result<Reply<BulkPairing>> {
         self.services
             .lichess()
-            .bulk_pairing(&account.0, &id.0)
+            .bulk_pairing(account.as_str(), id.as_str())
             .await
     }
 
@@ -506,14 +524,14 @@ impl TournamentsApi for Core {
     ) -> Result<Reply<BulkPairing>> {
         self.services
             .lichess()
-            .create_bulk_pairing(&account.0, &pairing)
+            .create_bulk_pairing(account.as_str(), &pairing)
             .await
     }
 
     async fn cancel_bulk_pairing(&self, account: Username, id: LichessId) -> Result<Reply<bool>> {
         self.services
             .lichess()
-            .cancel_bulk_pairing(&account.0, &id.0)
+            .cancel_bulk_pairing(account.as_str(), id.as_str())
             .await
     }
 
@@ -524,7 +542,7 @@ impl TournamentsApi for Core {
     ) -> Result<Reply<bool>> {
         self.services
             .lichess()
-            .start_bulk_pairing_clocks(&account.0, &id.0)
+            .start_bulk_pairing_clocks(account.as_str(), id.as_str())
             .await
     }
 
@@ -537,7 +555,7 @@ impl TournamentsApi for Core {
         let pgn = done_or_reconnect!(
             self.services
                 .lichess()
-                .bulk_pairing_games(&account.0, &id.0)
+                .bulk_pairing_games(account.as_str(), id.as_str())
                 .await?
         );
         if pgn.trim().is_empty() {
@@ -547,7 +565,7 @@ impl TournamentsApi for Core {
         }
         let saved = self
             .gamedb
-            .add_games(crate::gamedb::edit::Into::New(name.0), pgn)
+            .add_games(crate::gamedb::edit::Into::New(name.into_string()), pgn)
             .await?;
         Ok(Reply::Done(saved))
     }
@@ -560,7 +578,7 @@ impl TournamentsApi for Core {
     ) -> Result<Reply<bool>> {
         self.services
             .lichess()
-            .start_game_clocks(&game.0, &white.0, &black.0)
+            .start_game_clocks(game.as_str(), white.as_str(), black.as_str())
             .await
     }
 }

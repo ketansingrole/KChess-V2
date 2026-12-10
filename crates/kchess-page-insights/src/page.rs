@@ -161,13 +161,13 @@ impl InsightsPage {
     }
 
     #[doc(hidden)]
-    pub fn query(&self, cx: &App) -> InsightsQuery {
+    pub fn query(&self, cx: &App) -> InsightsQueryFields {
         self.filters(cx).of(&self.account)
     }
 
-    fn filters(&self, cx: &App) -> InsightsFilters {
+    fn filters(&self, cx: &App) -> InsightsFiltersFields {
         let speed = Self::chosen(&self.speed, cx);
-        InsightsFilters {
+        InsightsFiltersFields {
             speed: Speed::ALL
                 .iter()
                 .copied()
@@ -194,15 +194,19 @@ impl InsightsPage {
         let core = cx.global::<AppCore>();
         let call = match self.player_database() {
             Some(database) => core
-                .lookup(calls::GameDbInsights {
-                    database: DatabaseId(database.to_string()),
-                    filters: self.filters(cx),
-                })
+                .lookup(calls::build(|| {
+                    Ok(calls::GameDbInsights {
+                        database: DatabaseId::new(database.to_string())?,
+                        filters: InsightsFilters::new(self.filters(cx))?,
+                    })
+                }))
                 .boxed_local(),
             None => core
-                .lookup(calls::Insights {
-                    query: self.query(cx),
-                })
+                .lookup(calls::build(|| {
+                    Ok(calls::Insights {
+                        query: InsightsQuery::new(self.query(cx))?,
+                    })
+                }))
                 .boxed_local(),
         };
         self.loading.load(

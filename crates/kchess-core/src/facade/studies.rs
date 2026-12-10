@@ -25,7 +25,10 @@ impl StudiesApi for Core {
     ) -> Result<PositionLookup> {
         // A game database is on this computer: nothing to fetch, so nothing to keep.
         if kind == PositionLookupKind::Database {
-            return self.gamedb.lookup(fen.0, options.unwrap_or_default()).await;
+            return self
+                .gamedb
+                .lookup(fen.into_string(), options.unwrap_or_default().into_inner())
+                .await;
         }
         // The tablebases on this computer answer what they cover, in standard chess (Chess960
         // endgames are standard ones); Lichess's the rest, and every other variant's.
@@ -35,12 +38,15 @@ impl StudiesApi for Core {
             .unwrap_or_default();
         if kind == PositionLookupKind::Tablebase
             && matches!(variant, Variant::Standard | Variant::Chess960)
-            && let Some(found) = self.tablebases.lookup(&fen.0, crate::time::now_ms()).await
+            && let Some(found) = self
+                .tablebases
+                .lookup(fen.as_str(), crate::time::now_ms())
+                .await
         {
             return Ok(found);
         }
         let lookups = self.services.lookups();
-        lookups.lookup(kind, &fen.0, options.as_ref()).await
+        lookups.lookup(kind, fen.as_str(), options.as_deref()).await
     }
 
     async fn tablebase_status(&self) -> Result<TablebaseStatus> {
@@ -64,7 +70,7 @@ impl StudiesApi for Core {
     }
 
     async fn lichess_studies(&self, account: Username) -> Result<Reply<Vec<LichessStudy>>> {
-        studies::lichess_studies(self.services.lichess(), &account.0).await
+        studies::lichess_studies(self.services.lichess(), account.as_str()).await
     }
 
     async fn lichess_study_chapters(
@@ -72,14 +78,16 @@ impl StudiesApi for Core {
         account: Username,
         id: LichessId,
     ) -> Result<Reply<LichessStudyDownload>> {
-        studies::lichess_study_chapters(self.services.lichess(), &account.0, &id.0).await
+        studies::lichess_study_chapters(self.services.lichess(), account.as_str(), id.as_str())
+            .await
     }
 
     async fn lichess_studies_export(
         &self,
         account: Username,
     ) -> Result<Reply<Vec<LichessStudyCopy>>> {
-        studies::export_all_studies(self.services.lichess(), &account.0, &account.0).await
+        studies::export_all_studies(self.services.lichess(), account.as_str(), account.as_str())
+            .await
     }
 
     async fn lichess_study_modified(
@@ -87,11 +95,11 @@ impl StudiesApi for Core {
         account: Username,
         id: LichessId,
     ) -> Result<Reply<Option<f64>>> {
-        studies::study_modified(self.services.lichess(), &account.0, &id.0).await
+        studies::study_modified(self.services.lichess(), account.as_str(), id.as_str()).await
     }
 
     async fn lichess_study_chapter(&self, id: LichessId, chapter: StudyId) -> Result<ChapterInput> {
-        studies::public_study_chapter(self.services.lichess(), &id.0, &chapter.0).await
+        studies::public_study_chapter(self.services.lichess(), id.as_str(), chapter.as_str()).await
     }
 
     async fn sync_lichess_study(
@@ -110,29 +118,35 @@ impl StudiesApi for Core {
     ) -> Result<Reply<StudyExport>> {
         let exported = studies::export_to_lichess_study(
             self.services.lichess(),
-            &account.0,
-            &study_id.0,
-            &name.0,
-            &pgn.0,
+            account.as_str(),
+            study_id.as_str(),
+            name.as_str(),
+            pgn.as_str(),
         )
         .await?;
         Ok(exported.map(|id| StudyExport { id }))
     }
 
     async fn export_game(&self, id: GameId) -> Result<String> {
-        self.services.lichess().export_game(&id.0).await
+        self.services.lichess().export_game(id.as_str()).await
     }
 
     async fn masters_game(&self, id: GameId) -> Result<String> {
-        self.services.lookups().masters_game(&id.0).await
+        self.services.lookups().masters_game(id.as_str()).await
     }
 
     async fn opening_description(&self, moves: Moves) -> Result<Option<OpeningDescription>> {
-        self.services.lookups().opening_description(&moves.0).await
+        self.services
+            .lookups()
+            .opening_description(moves.as_slice())
+            .await
     }
 
     async fn opening_popularity(&self, moves: Moves) -> Result<Vec<PopularityMonth>> {
-        self.services.lookups().opening_popularity(&moves.0).await
+        self.services
+            .lookups()
+            .opening_popularity(moves.as_slice())
+            .await
     }
 
     async fn cloud_eval(&self, fen: Position, lines: Bounded<1, 5>) -> Result<Option<CloudEval>> {
@@ -145,6 +159,12 @@ impl StudiesApi for Core {
         // A game starting while settings loaded still blocks, as `bestMove` rechecks.
         self.assistance_allowed(Assist::Analysis)?;
         let lichess = self.services.lichess();
-        lookups::cloud_eval(lichess, self.services.cloud(), &fen.0, lines.0 as usize).await
+        lookups::cloud_eval(
+            lichess,
+            self.services.cloud(),
+            fen.as_str(),
+            lines.get() as usize,
+        )
+        .await
     }
 }

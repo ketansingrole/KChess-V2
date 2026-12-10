@@ -15,7 +15,7 @@ use kchess_contracts::check::{
 };
 use kchess_contracts::types::{
     BroadcastScope, DatabaseInfo, GameDbImported, GameDbPhase, GameDbProgress, GameDbQuery,
-    GameDbSaved, LichessGames, PlayerGames, TournamentSystem,
+    GameDbQueryFields, GameDbSaved, LichessGames, PlayerGames, TournamentSystem,
 };
 use kchess_ui_app::log::ResultExt as _;
 
@@ -57,18 +57,22 @@ pub fn save_game(
     let core = cx.global::<AppCore>();
     match (into, replacing) {
         (Some(database), Some(game)) => core
-            .request(calls::GameDbReplaceGame {
-                database: DatabaseId(database),
-                game: GameDbGameId(game),
-                pgn: PgnText(pgn),
-            })
+            .request(calls::build(|| {
+                Ok(calls::GameDbReplaceGame {
+                    database: DatabaseId::new(database)?,
+                    game: GameDbGameId::new(game)?,
+                    pgn: PgnText::new(pgn)?,
+                })
+            }))
             .boxed_local(),
         (into, _) => core
-            .request(calls::GameDbAddGames {
-                pgn: PgnText(pgn),
-                into: into.map(DatabaseId),
-                name: name.map(DatabaseName),
-            })
+            .request(calls::build(|| {
+                Ok(calls::GameDbAddGames {
+                    pgn: PgnText::new(pgn)?,
+                    into: into.map(DatabaseId::new).transpose()?,
+                    name: name.map(DatabaseName::new).transpose()?,
+                })
+            }))
             .boxed_local(),
     }
 }
@@ -76,15 +80,20 @@ pub fn save_game(
 #[derive(Clone, Debug, PartialEq)]
 pub enum Chosen {
     Game(u64),
-    Search(Box<GameDbQuery>),
+    Search(Box<GameDbQueryFields>),
 }
 
 impl Chosen {
-    pub fn parts(&self) -> (Option<GameDbGameIds>, Option<GameDbQuery>) {
-        match self {
-            Chosen::Game(id) => (Some(GameDbGameIds(vec![*id])), None),
-            Chosen::Search(query) => (None, Some(GameDbQuery::clone(query))),
-        }
+    pub fn parts(
+        &self,
+    ) -> Result<(Option<GameDbGameIds>, Option<GameDbQuery>), kchess_contracts::CoreError> {
+        Ok(match self {
+            Chosen::Game(id) => (Some(GameDbGameIds::new(vec![*id])?), None),
+            Chosen::Search(query) => (
+                None,
+                Some(GameDbQuery::new(GameDbQueryFields::clone(query))?),
+            ),
+        })
     }
 }
 
@@ -158,11 +167,13 @@ impl GameDb {
     }
 
     pub(crate) fn import(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        let import = cx.global::<AppCore>().request(calls::GameDbImport {
-            path: PgnFilePath(path.to_string_lossy().into_owned()),
-            into: None,
-            name: None,
-        });
+        let import = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::GameDbImport {
+                path: PgnFilePath::new(path.to_string_lossy().into_owned())?,
+                into: None,
+                name: None,
+            })
+        }));
         self.run(GameDbPhase::Reading, "", import, |_, _| {}, cx);
     }
 
@@ -208,14 +219,14 @@ impl GameDb {
         cx: &mut Context<Self>,
     ) {
         let target = into.clone().unwrap_or_default();
-        let install = cx
-            .global::<AppCore>()
-            .request(calls::GameDbTournamentInstall {
+        let install = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::GameDbTournamentInstall {
                 system,
-                id: TournamentId(id),
-                into: into.map(DatabaseId),
-                name: name.map(DatabaseName),
-            });
+                id: TournamentId::new(id)?,
+                into: into.map(DatabaseId::new).transpose()?,
+                name: name.map(DatabaseName::new).transpose()?,
+            })
+        }));
         self.run(
             GameDbPhase::Downloading,
             &target,
@@ -239,14 +250,14 @@ impl GameDb {
         cx: &mut Context<Self>,
     ) {
         let target = into.clone().unwrap_or_default();
-        let install = cx
-            .global::<AppCore>()
-            .request(calls::GameDbBroadcastInstall {
+        let install = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::GameDbBroadcastInstall {
                 scope,
-                id: LichessId(id),
-                into: into.map(DatabaseId),
-                name: name.map(DatabaseName),
-            });
+                id: LichessId::new(id)?,
+                into: into.map(DatabaseId::new).transpose()?,
+                name: name.map(DatabaseName::new).transpose()?,
+            })
+        }));
         self.run(
             GameDbPhase::Downloading,
             &target,
@@ -280,12 +291,14 @@ impl GameDb {
     }
 
     pub fn delete_games(&mut self, database: String, chosen: Chosen, cx: &mut Context<Self>) {
-        let (games, search) = chosen.parts();
-        let delete = cx.global::<AppCore>().request(calls::GameDbDeleteGames {
-            database: DatabaseId(database.clone()),
-            games,
-            search,
-        });
+        let delete = cx.global::<AppCore>().request(calls::build(|| {
+            let (games, search) = chosen.parts()?;
+            Ok(calls::GameDbDeleteGames {
+                database: DatabaseId::new(database.clone())?,
+                games,
+                search,
+            })
+        }));
         let deleted = database.clone();
         self.run(
             GameDbPhase::Indexing,
@@ -302,9 +315,11 @@ impl GameDb {
     }
 
     pub fn restore_deleted(&mut self, database: String, cx: &mut Context<Self>) {
-        let restore = cx.global::<AppCore>().request(calls::GameDbRestoreDeleted {
-            database: DatabaseId(database.clone()),
-        });
+        let restore = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::GameDbRestoreDeleted {
+                database: DatabaseId::new(database.clone())?,
+            })
+        }));
         self.run(
             GameDbPhase::Reading,
             &database,
@@ -319,11 +334,11 @@ impl GameDb {
     }
 
     pub fn remove_duplicates(&mut self, database: String, cx: &mut Context<Self>) {
-        let remove = cx
-            .global::<AppCore>()
-            .request(calls::GameDbRemoveDuplicates {
-                database: DatabaseId(database.clone()),
-            });
+        let remove = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::GameDbRemoveDuplicates {
+                database: DatabaseId::new(database.clone())?,
+            })
+        }));
         self.run(
             GameDbPhase::Indexing,
             &database,
@@ -341,15 +356,17 @@ impl GameDb {
         name: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        let (games, search) = chosen.parts();
         let target = into.clone().unwrap_or_default();
-        let copy = cx.global::<AppCore>().request(calls::GameDbCopyGames {
-            database: DatabaseId(from),
-            games,
-            search,
-            into: into.map(DatabaseId),
-            name: name.map(DatabaseName),
-        });
+        let copy = cx.global::<AppCore>().request(calls::build(|| {
+            let (games, search) = chosen.parts()?;
+            Ok(calls::GameDbCopyGames {
+                database: DatabaseId::new(from)?,
+                games,
+                search,
+                into: into.map(DatabaseId::new).transpose()?,
+                name: name.map(DatabaseName::new).transpose()?,
+            })
+        }));
         self.run(
             GameDbPhase::Reading,
             &target,
@@ -410,9 +427,11 @@ impl GameDb {
         self.error = None;
         let delete = self.status.update(cx, |live, cx| {
             live.write(
-                calls::GameDbDelete {
-                    database: DatabaseId(id),
-                },
+                calls::build(|| {
+                    Ok(calls::GameDbDelete {
+                        database: DatabaseId::new(id)?,
+                    })
+                }),
                 cx,
             )
         });
@@ -437,10 +456,12 @@ impl GameDb {
     ) -> Task<Result<(), kchess_contracts::CoreError>> {
         self.status.update(cx, |live, cx| {
             live.write(
-                calls::GameDbRename {
-                    database: DatabaseId(id),
-                    name: DatabaseName(name),
-                },
+                calls::build(|| {
+                    Ok(calls::GameDbRename {
+                        database: DatabaseId::new(id)?,
+                        name: DatabaseName::new(name)?,
+                    })
+                }),
                 cx,
             )
         })

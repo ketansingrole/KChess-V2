@@ -23,7 +23,7 @@ use kchess_ui_app::log::ResultExt as _;
 use kchess_ui_nav::page::PageView;
 // The app's services, the design system and the board, under the names this page's modules use.
 use kchess_contracts::calls;
-use kchess_contracts::types::{AiKind, AiRequest, PuzzleOpening};
+use kchess_contracts::types::{AiKind, AiRequestFields, PuzzleOpening};
 use kchess_ui::{chart, dates, theme};
 use kchess_ui_app::prefs::{ViewPreference, ViewPreferences};
 use kchess_ui_app::{accounts, core, loading, log, network, prefs, quit, settings, timer};
@@ -43,7 +43,7 @@ use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::{
     Puzzle, PuzzleAttempt, PuzzleAttemptOutcome, PuzzleColor, PuzzleDifficulty, PuzzleProgress,
-    PuzzleProgressQuery, PuzzleTrainMode,
+    PuzzleProgressQuery, PuzzleProgressQueryFields, PuzzleTrainMode,
 };
 use kchess_domain::records::accounts::{ListedAccount, connected_account_index};
 use shakmaty::Color;
@@ -489,12 +489,14 @@ impl PuzzlesPage {
         let core = cx.global::<AppCore>().clone();
         let puzzle_db = cx.global::<PuzzleDbHandle>().0.clone();
         puzzle_db.update(cx, |db, cx| db.refresh(cx));
-        let progress = core.request(calls::PuzzleProgress {
-            query: PuzzleProgressQuery {
-                today: local_day(),
-                limit: 10,
-            },
-        });
+        let progress = core.request(calls::build(|| {
+            Ok(calls::PuzzleProgress {
+                query: PuzzleProgressQuery::new(PuzzleProgressQueryFields {
+                    today: local_day(),
+                    limit: 10,
+                })?,
+            })
+        }));
         let first = !self.started;
         self.started = true;
         let read = self.progress_reads.start();

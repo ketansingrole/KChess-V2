@@ -295,7 +295,7 @@ impl Updates {
             if auto_download { ", downloading" } else { "" }
         ));
         crate::notifications::centre::record(
-            kchess_contracts::types::NotificationInput {
+            kchess_contracts::types::NotificationInputFields {
                 title: format!("KChess {version} is available"),
                 link: kchess_contracts::types::NotificationLink::Update {
                     version: version.clone(),

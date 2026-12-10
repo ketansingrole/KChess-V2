@@ -10,7 +10,7 @@ use kchess_domain::variant::Variant;
 use super::pump::{host_log, host_of};
 use super::request::job_for;
 use super::{
-    GameToReview, Job, Pause, RECENT_MS, ReviewAuto, ReviewRequest, ReviewSettings, Shared,
+    GameToReview, Job, Pause, RECENT_MS, ReviewAuto, ReviewRequestFields, ReviewSettings, Shared,
     StoredReview,
 };
 use crate::host::Level;
@@ -165,7 +165,7 @@ pub(super) async fn reviewable_games(
 }
 
 /// The review of a synced game: its start and moves as Lichess gives them, in its variant.
-pub(super) fn review_request(game: &GameToReview) -> ReviewRequest {
+pub(super) fn review_request(game: &GameToReview) -> ReviewRequestFields {
     let synced = synced_variant(&game.perf);
     let (fen, moves) = match synced {
         Some(Variant::Standard) | None => {
@@ -177,7 +177,7 @@ pub(super) fn review_request(game: &GameToReview) -> ReviewRequest {
         }
     };
     let variant = synced.filter(|variant| variant.fairy_name().is_some());
-    ReviewRequest {
+    ReviewRequestFields {
         fen,
         moves,
         game_id: Some(game.id.clone()),
