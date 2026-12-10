@@ -5,23 +5,18 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use kchess_domain::color::{self, Color};
-use kchess_domain::games::session::SESSION_REFUSED;
 use kchess_domain::library::MAX_CHAPTERS;
 use kchess_domain::misc::MAX_DOCUMENT;
 use kchess_domain::misc::patterns;
 use kchess_domain::training::repetition;
 
 use super::*;
-use crate::types::{
-    ChapterInput, Keyed, MissedTactic, RemoteStudy, SESSION_KINDS, SessionKind, StudyChapter,
-    StudyCommand,
-};
-use kchess_domain::tactics::MISSED_TACTICS;
+use crate::types::{ChapterInput, Keyed, RemoteStudy, StudyChapter, StudyCommand};
 
 /* ── Single values ── */
 
 /// A side of the board, as `"white"` or `"black"`.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct Side(
     #[serde(with = "kchess_domain::color::by_name")]
@@ -29,8 +24,10 @@ pub struct Side(
     pub Color,
 );
 
-impl Validate for Side {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for Side {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let name: String = picked(value, &["white", "black"], None)?;
         color::from_name(&name)
             .map(Side)
@@ -38,27 +35,9 @@ impl Validate for Side {
     }
 }
 
-impl Validate for MissedTactic {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        picked(value, MISSED_TACTICS, None)
-    }
-}
-
-impl Validate for SessionKind {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        picked(value, SESSION_KINDS, None)
-    }
-}
-
-impl Validate for crate::types::SessionDocument {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        serde_json::from_value(value).map_err(|_| SESSION_REFUSED.into())
-    }
-}
-
 /// The session a save replaces, as the frontend last read or saved it (`session`, null when the
 /// profile had none): the core refuses a save over a session changed elsewhere since.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct SessionBase {
     pub session: Option<crate::types::SessionDocument>,
 }
@@ -72,19 +51,21 @@ impl SessionBase {
     }
 }
 
-impl Validate for SessionBase {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for SessionBase {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         ensure(is_object(&value), None, "", || "an object".into())?;
         let session = match value.get("session") {
             None | Some(Value::Null) => None,
-            Some(session) => Some(Validate::validate(session.clone())?),
+            Some(session) => Some(check(session.clone())?),
         };
         Ok(SessionBase { session })
     }
 }
 
 /// A played game to save: an object, whose fields the core checks.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct ArchivedGame(pub Value);
 
@@ -95,8 +76,10 @@ impl ArchivedGame {
     }
 }
 
-impl Validate for ArchivedGame {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for ArchivedGame {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         if !is_object(&value) {
             return Err("This game cannot be saved.".into());
         }
@@ -105,14 +88,14 @@ impl Validate for ArchivedGame {
 }
 
 /// A repertoire's key (`studyId:color`): 1 to 200 characters.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct RepertoireKey(pub String);
 
-impl Validate for RepertoireKey {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for RepertoireKey {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let key: String = decode(value, plain)?;
         min_chars(&key, 1, None, "")?;
         max_chars(&key, 200, None, "")?;
@@ -121,14 +104,14 @@ impl Validate for RepertoireKey {
 }
 
 /// A repertoire line: its UCI moves, as the spaced-repetition schedule names lines.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct RepertoireLine(pub String);
 
-impl Validate for RepertoireLine {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for RepertoireLine {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let line: String = decode(value, plain)?;
         if !repetition::valid_line(&line) {
             return Err("A repertoire line must be its UCI moves.".into());
@@ -138,12 +121,14 @@ impl Validate for RepertoireLine {
 }
 
 /// A repertoire's missed positions to put back (Undo): how often each was missed.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct MissCounts(pub Keyed<f64>);
 
-impl Validate for MissCounts {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for MissCounts {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         ensure(is_object(&value), None, "", || "an object".into())?;
         const COUNT: &str = "a miss count must be a positive number";
         let counts: Keyed<f64> = decode(value, |_| Some(COUNT))?;
@@ -160,8 +145,10 @@ impl Validate for MissCounts {
 }
 
 /// A view preference set or forgotten: one this release names, with a value of its type or null.
-impl Validate for crate::types::ViewPreference {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for crate::types::ViewPreference {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         // Read by serde_json itself, where a null value is the preference forgotten.
         let named = value
             .get("key")
@@ -194,12 +181,14 @@ fn study_pgn(pgn: &str, path: &str) -> Result<(), Refusal> {
 }
 
 /// A study's or a chapter's name to give: 1 to 120 characters, trimmed, as a chapter keeps it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct StudyName(pub String);
 
-impl Validate for StudyName {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for StudyName {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, plain)?;
         let text = js::trim(&text);
         min_chars(text, 1, None, "")?;
@@ -211,12 +200,14 @@ impl Validate for StudyName {
 /// A study chapter's PGN, as large as a chapter may be (`MAX_DOCUMENT`): what a save is based
 /// on. It was a game's `PgnText`, capped at 500,000 characters, so every save of a larger chapter
 /// was refused, and the editor tried it again for ever.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct ChapterPgn(pub String);
 
-impl Validate for ChapterPgn {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for ChapterPgn {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         // A game's PGN checks but its size: some text, not all blank.
         let text: String = decode(value, plain)?;
         min_chars(&text, 1, None, "")?;
@@ -416,8 +407,10 @@ fn offline(value: Value) -> Result<StudyCommand, Refusal> {
 
 /// One study command, chosen by its `op`, with the fields that command takes (others are
 /// dropped). A study to restore is passed on as it is; the core checks it.
-impl Validate for StudyCommand {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for StudyCommand {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         if !is_object(&value) {
             let error = decode::<SentSave>(value, plain).err();
             return Err(error.unwrap_or_else(|| "invalid type, expected an object".into()));
@@ -510,3 +503,16 @@ impl Validate for StudyCommand {
         })
     }
 }
+
+parsed!(
+    Side,
+    SessionBase,
+    ArchivedGame,
+    RepertoireKey,
+    RepertoireLine,
+    MissCounts,
+    StudyName,
+    ChapterPgn,
+    StudyCommand
+);
+shaped!(crate::types::ViewPreference);

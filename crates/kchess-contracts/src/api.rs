@@ -164,8 +164,8 @@ pub(crate) fn count_error(method: &str) -> String {
 
 /// The argument at `at` (`null` when absent, as a `null` sent is) checked as its type.
 #[doc(hidden)]
-pub(crate) fn typed<T: crate::check::Validate>(args: &[Value], at: usize) -> Result<T, String> {
-    T::validate(args.get(at).cloned().unwrap_or(Value::Null))
+pub(crate) fn typed<T: DeserializeOwned>(args: &[Value], at: usize) -> Result<T, String> {
+    crate::check::check(args.get(at).cloned().unwrap_or(Value::Null))
 }
 
 /// A checked argument as `check_arguments` lists it.
@@ -183,7 +183,7 @@ pub(crate) fn answer(value: impl Serialize) -> Result<Value, CoreError> {
 
 /// Declares the core's methods, grouped by area: each line names the typed call, the method,
 /// the function the core implements, each argument with its type (the optional ones after `;`),
-/// and the answer. An argument is checked by its type (`check::Validate`). `#[check(f)]` checks
+/// and the answer. An argument is checked by its type's `Deserialize`. `#[check(f)]` checks
 /// the arguments together once each passed (`f(&(a, b, …))`), `#[assist(Gate)]` refuses the method
 /// during a live game and `#[writes(Area, …)]` reports the profile areas it changes.
 /// `#[reads(Area, …)]` names the profile areas its answer is read from, so a frontend can keep

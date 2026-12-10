@@ -13,9 +13,9 @@ use std::time::{Duration, Instant};
 
 use futures::FutureExt as _;
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
-use kchess_contracts::check::{GameId, PresenceUsers, Uci, Username, Validate};
+use kchess_contracts::check::{GameId, OnlineGameOptions, PresenceUsers, Uci, Username};
 use kchess_contracts::types::{Assistance, Lane, OnlineConnection, OnlinePhase, Resumed};
-use kchess_contracts::types::{ChallengeColor, OnlineAction, OnlineOptions};
+use kchess_contracts::types::{ChallengeColor, OnlineAction};
 use kchess_contracts::types::{
     ChallengeInfo, ChallengeTimeControl, ChatRoom, DeclineReason, LobbyState, NotificationKind,
     OngoingGame, PresenceReport,
@@ -456,10 +456,10 @@ impl OnlineState {
         let done = |_| Reply::Done;
         let call = match call {
             Call::StartOnline(options) => {
-                reply(core.request(calls::StartOnline { options }), |started| {
-                    Reply::Started {
-                        challenge: started.url.is_some_and(|url| !url.is_empty()),
-                    }
+                let request = OnlineGameOptions::new(options)
+                    .map(|options| core.request(calls::StartOnline { options }));
+                reply(async move { request?.await }, |started| Reply::Started {
+                    challenge: started.url.is_some_and(|url| !url.is_empty()),
                 })
             }
             Call::CancelOnline => reply(core.request(calls::CancelOnline {}), done),
@@ -609,8 +609,8 @@ impl OnlineState {
         if let Some(rematch) = rematch {
             wanted.rematch(rematch);
         }
-        let options: OnlineOptions = match typed(&wanted) {
-            Ok(options) => options,
+        let options = match typed::<OnlineGameOptions>(&wanted) {
+            Ok(options) => options.into_options(),
             Err(refused) => {
                 notice(cx, kchess_ui_app::loading::failure("online-game", &refused));
                 return;
@@ -1105,10 +1105,10 @@ impl OnlineState {
 }
 
 /// A call the rules made, as its contract type: refused as the core would refuse it.
-fn typed<T: Validate>(sent: &impl serde::Serialize) -> Result<T, CoreError> {
+fn typed<T: serde::de::DeserializeOwned>(sent: &impl serde::Serialize) -> Result<T, CoreError> {
     let sent = serde_json::to_value(sent)
         .map_err(|cause| CoreError::wrap("Could not check the game.", cause))?;
-    T::validate(sent).map_err(CoreError::new)
+    kchess_contracts::check::check(sent).map_err(CoreError::new)
 }
 
 /// The game the form (or a rematch) asks for, as sent to `startOnline` to be checked there:

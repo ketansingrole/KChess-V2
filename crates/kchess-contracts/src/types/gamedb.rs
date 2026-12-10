@@ -19,7 +19,7 @@ union!(#[doc = "Where a player's games are downloaded from."] GameSite {
 
 /// One player's games to download into a database of their own (`gameDbPlayerInstall`). The
 /// database keeps it, so an update brings the same games again.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerGames {
     pub site: GameSite,
@@ -39,7 +39,7 @@ pub struct PlayerGames {
 /// A month of Lichess's rated games to keep the strong games of (`gameDbLichessInstall`): those
 /// whose players were both rated at least `min_rating`, bullet and bots' games left out. Each
 /// floor has a database of its own, which gathers months.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LichessGames {
     /// `YYYY-MM`; the newest month the database lacks when absent.
@@ -518,7 +518,7 @@ impl From<kchess_domain::gamedb::patterns::Structure> for GameDbStructure {
 }
 
 /// A search of one database: every filter given must match.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbQuery {
     pub database: String,

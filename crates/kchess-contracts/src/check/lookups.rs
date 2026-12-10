@@ -8,15 +8,7 @@ use kchess_domain::misc::patterns;
 use kchess_domain::variant::{VARIANTS, Variant};
 
 use super::*;
-use crate::types::{
-    LookupMode, LookupOptions, POSITION_LOOKUP_KINDS, PositionLookupKind, SPEEDS, Speed,
-};
-
-impl Validate for PositionLookupKind {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        picked(value, POSITION_LOOKUP_KINDS, None)
-    }
-}
+use crate::types::{LookupMode, LookupOptions, PositionLookupKind, SPEEDS, Speed};
 
 /// The explorer filters as sent: their strings checked one by one, for their messages.
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -45,8 +37,10 @@ enum SentSide {
 /// The rating groups of the Lichess opening explorer, in order.
 pub const EXPLORER_RATINGS: [u32; 9] = [400, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
 
-impl Validate for LookupOptions {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for LookupOptions {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         if matches!(value, Value::Null) {
             return Ok(LookupOptions::default());
         }
@@ -182,3 +176,5 @@ pub(crate) fn position_lookup(
         .filter(|variant| *variant != Variant::Standard);
     analysis_position(&fen.0, variant)
 }
+
+parsed!(LookupOptions);

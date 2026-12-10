@@ -23,6 +23,13 @@ pub(crate) fn decode<T: DeserializeOwned>(value: Value) -> Result<T, Error> {
     T::deserialize(Sent { value, top: true })
 }
 
+pub(crate) fn decode_with<T>(
+    value: Value,
+    read: impl FnOnce(Sent) -> Result<T, Error>,
+) -> Result<T, Error> {
+    read(Sent { value, top: true })
+}
+
 /// A property of a value as sent, taken out of it, decoded as `T`: `None` when the value has no
 /// such property, which reads as an argument not given does; a `null` there is a value.
 pub(crate) fn decode_property<T: DeserializeOwned>(value: Option<Value>) -> Result<T, Error> {
@@ -102,7 +109,7 @@ impl de::Error for Error {
 const SAFE: f64 = 9_007_199_254_740_991.0;
 
 /// A value as sent, and whether it is an argument itself (where `null` is one not given).
-struct Sent {
+pub(crate) struct Sent {
     value: Value,
     top: bool,
 }
@@ -231,9 +238,14 @@ impl<'de> Deserializer<'de> for Sent {
 
     fn deserialize_newtype_struct<V: Visitor<'de>>(
         self,
-        _name: &'static str,
+        name: &'static str,
         visitor: V,
     ) -> Result<V::Value, Error> {
+        if name == kchess_domain::decode::AS_SENT {
+            return visitor
+                .visit_newtype_struct(self.value)
+                .map_err(<Error as de::Error>::custom);
+        }
         visitor.visit_newtype_struct(self)
     }
 

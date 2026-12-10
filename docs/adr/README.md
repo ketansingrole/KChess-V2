@@ -97,3 +97,4 @@ the old one's status `Superseded by NNNN`.
 | [0087](0087-executables-written-and-started-under-one-lock.md) | An executable is written and a child process started under one lock |
 | [0088](0088-core-caches-on-tokios-clock-not-moka.md) | The core's caches and shared runs are its own, on Tokio's clock, not moka |
 | [0089](0089-tests-pass-their-switches-in.md) | Tests pass their switches in; nothing sets a switch for the whole process |
+| [0158](0158-contract-arguments-are-parsed-by-their-deserialize.md) | A contract argument is parsed by its type's `Deserialize`; there is no separate check |

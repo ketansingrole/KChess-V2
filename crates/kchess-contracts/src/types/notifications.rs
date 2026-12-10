@@ -33,7 +33,8 @@ pub enum NotificationLink {
 
 /// A notification to keep, as the app showed it.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", remote = "Self")]
+#[schemars(rename = "NotificationInput")]
 pub struct NotificationInput {
     pub title: String,
     #[serde(default)]

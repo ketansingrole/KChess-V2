@@ -65,7 +65,8 @@ impl LichessGame {
 
 /// A page of the synced games, filtered.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
-#[serde(expecting = "an object")]
+#[serde(expecting = "an object", remote = "Self")]
+#[schemars(rename = "GamePageQuery")]
 pub struct GamePageQuery {
     /// One account's games (a Lichess username or `name@chess.com`).
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -32,9 +32,7 @@ pub type LeaderCount = Bounded<1, 100>;
 pub type RoundDate = Bounded<1, 9_007_199_254_740_991>;
 
 /// A Lichess team's id: letters, digits, `-` and `_`, at most 60 characters.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct TeamId(pub String);
 
@@ -46,8 +44,10 @@ fn team_id(text: &str) -> Result<(), Refusal> {
     ensure(ok, Some("Invalid team."), "", String::new)
 }
 
-impl Validate for TeamId {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for TeamId {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some("Invalid team."))?;
         team_id(&text)?;
         Ok(TeamId(text))
@@ -55,12 +55,14 @@ impl Validate for TeamId {
 }
 
 /// The teams of a team battle: 2 to 200 team ids, each once.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct TeamIds(pub Vec<String>);
 
-impl Validate for TeamIds {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for TeamIds {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let ids: Vec<String> = decode(value, |_| Some("Invalid team."))?;
         let mut seen: Vec<String> = Vec::new();
         for id in ids {
@@ -98,8 +100,10 @@ struct SentSwiss {
     description: Option<String>,
 }
 
-impl Validate for NewSwiss {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for NewSwiss {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentSwiss = decode(value, |keys| match keys {
             ["clockLimit"] => Some("Invalid clock."),
             ["clockIncrement"] => Some("Invalid increment."),
@@ -176,3 +180,5 @@ impl Validate for NewSwiss {
         })
     }
 }
+
+parsed!(TeamId, TeamIds, NewSwiss);

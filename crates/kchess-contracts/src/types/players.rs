@@ -2,7 +2,7 @@
 
 use super::*;
 
-wire_enum!(#[doc = "Lichess rating category, including variants."] PerfType, PERF_TYPES {
+wire_enum!(#[doc = "Lichess rating category, including variants."] PerfType, PERF_TYPES refused "Invalid rating category." {
     UltraBullet = "ultraBullet",
     Bullet = "bullet",
     Blitz = "blitz",
@@ -19,7 +19,7 @@ wire_enum!(#[doc = "Lichess rating category, including variants."] PerfType, PER
     Crazyhouse = "crazyhouse",
 });
 
-wire_enum!(#[doc = "What a connected account can do about a player on Lichess."] RelationAction, RELATION_ACTIONS {
+wire_enum!(#[doc = "What a connected account can do about a player on Lichess."] RelationAction, RELATION_ACTIONS refused "Invalid action." {
     Follow = "follow",
     Unfollow = "unfollow",
     Block = "block",

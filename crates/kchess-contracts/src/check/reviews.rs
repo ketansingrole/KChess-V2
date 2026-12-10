@@ -1,6 +1,6 @@
 //! The arguments of the review methods: a game to review, a review's key and games' ids.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use kchess_domain::misc::patterns;
 use kchess_domain::{js, replay};
@@ -11,12 +11,14 @@ use crate::types::ReviewRequest;
 const HISTORY: &str = "Invalid game position or move history.";
 
 /// Up to one history page of Lichess game ids.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct GameIds(pub Vec<String>);
 
-impl Validate for GameIds {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for GameIds {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let ids: Vec<String> = decode(value, |keys| match keys {
             [] => Some("Invalid game list."),
             _ => Some("Invalid game id."),
@@ -69,16 +71,22 @@ pub(crate) fn review_request(mut request: ReviewRequest) -> Result<ReviewRequest
     Ok(request)
 }
 
-impl Validate for ReviewRequest {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        let request: ReviewRequest = decode(value, |keys| match keys {
-            ["fen"] => Some("Invalid position."),
-            ["moves", rest @ ..] => move_list_messages(rest),
-            ["gameId"] => Some("Invalid game id."),
-            ["account"] => Some(USERNAME),
-            ["variant"] => Some("Invalid variant."),
-            _ => Some("Invalid review request."),
-        })?;
+impl TryFrom<Value> for ReviewRequest {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
+        let request = decode_by(
+            value,
+            |keys| match keys {
+                ["fen"] => Some("Invalid position."),
+                ["moves", rest @ ..] => move_list_messages(rest),
+                ["gameId"] => Some("Invalid game id."),
+                ["account"] => Some(USERNAME),
+                ["variant"] => Some("Invalid variant."),
+                _ => Some("Invalid review request."),
+            },
+            ReviewRequest::deserialize,
+        )?;
         review_request(request)
     }
 }
@@ -100,6 +108,10 @@ pub(crate) fn review_get(
     })
     .map(drop)
 }
+
+parsed!(GameIds);
+
+shaped!(ReviewRequest);
 
 #[cfg(test)]
 mod tests {

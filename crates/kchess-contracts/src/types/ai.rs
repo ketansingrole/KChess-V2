@@ -2,7 +2,7 @@
 
 use super::*;
 
-wire_enum!(#[doc = "How hard the model thinks; `auto` leaves it to the model."] AiEffort, AI_EFFORTS {
+wire_enum!(#[doc = "How hard the model thinks; `auto` leaves it to the model."] AiEffort, AI_EFFORTS refused "Invalid effort." {
     Auto = "auto",
     Low = "low",
     Medium = "medium",
@@ -70,7 +70,8 @@ pub enum AiModelList {
 
 /// What `aiExplain` is asked to explain.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", remote = "Self")]
+#[schemars(rename = "AiRequest")]
 pub struct AiRequest {
     pub kind: AiKind,
     pub fen: String,

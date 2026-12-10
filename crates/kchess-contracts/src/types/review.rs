@@ -6,7 +6,8 @@ union!(#[doc = "Why automatic review is paused."] ReviewPause { Battery = "batte
 
 /// Review a game: its moves from its position, and the Lichess game it is when it is one.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", expecting = "an object")]
+#[serde(rename_all = "camelCase", expecting = "an object", remote = "Self")]
+#[schemars(rename = "ReviewRequest")]
 pub struct ReviewRequest {
     pub fen: String,
     pub moves: Vec<String>,

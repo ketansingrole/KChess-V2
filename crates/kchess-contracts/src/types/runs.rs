@@ -3,7 +3,7 @@
 use super::*;
 use serde::de::{self, Visitor};
 
-wire_enum!(#[doc = "Everything the runs table (local scores) records."] RunKind, RUN_KINDS {
+wire_enum!(#[doc = "Everything the runs table (local scores) records."] RunKind, RUN_KINDS refused "Invalid kind of run." {
     Storm = "storm",
     Streak = "streak",
     Rush = "rush",
@@ -102,7 +102,7 @@ impl RunDetailValue {
 }
 
 /// A run's score and details, as the game saves it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RunInput {
     pub kind: RunKind,

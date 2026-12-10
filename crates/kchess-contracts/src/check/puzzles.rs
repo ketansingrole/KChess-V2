@@ -10,7 +10,7 @@ use super::*;
 use crate::types::{
     LocalLadderQuery, LocalPuzzleQuery, PUZZLE_DIFFICULTIES, PUZZLE_TRAIN_MODES, Puzzle,
     PuzzleAttemptInput, PuzzleProgressQuery, PuzzleRequest, PuzzleSolveRequest, PuzzleWrongMove,
-    RUN_KINDS, RunDetailValue, RunInput, RunKind, VOICE_OUTCOMES, VOICE_SOURCES, VoiceAttemptInput,
+    RUN_KINDS, RunDetailValue, RunInput, VOICE_OUTCOMES, VOICE_SOURCES, VoiceAttemptInput,
     VoiceUpdate, VoiceWord,
 };
 
@@ -47,14 +47,14 @@ fn narrow(n: u64) -> u32 {
 /* ── Lichess puzzles ── */
 
 /// A puzzle's id, as a lichess.org/training link names it.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct PuzzleId(pub String);
 
-impl Validate for PuzzleId {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for PuzzleId {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const MSG: &str = "Invalid puzzle.";
         let text: String = decode(value, |_| Some(MSG))?;
         matches(&text, patterns::puzzle_id, Some(MSG), "", "")?;
@@ -63,14 +63,14 @@ impl Validate for PuzzleId {
 }
 
 /// A puzzle theme's or opening's key, as Lichess names them (`fork`, `mix`).
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct PuzzleAngle(pub String);
 
-impl Validate for PuzzleAngle {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for PuzzleAngle {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some(THEME))?;
         angle(&text)?;
         Ok(PuzzleAngle(text))
@@ -78,14 +78,14 @@ impl Validate for PuzzleAngle {
 }
 
 /// A Lichess puzzle race's id, as a lichess.org/racer link names it.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct RacerId(pub String);
 
-impl Validate for RacerId {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for RacerId {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const MSG: &str = "Invalid puzzle race.";
         let text: String = decode(value, |_| Some(MSG))?;
         matches(&text, patterns::racer_id, Some(MSG), "", "")?;
@@ -94,23 +94,27 @@ impl Validate for RacerId {
 }
 
 /// How many days of results to show: 1 to 365.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct Days(pub u32);
 
-impl Validate for Days {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for Days {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         integer(value, 1, 365, "Invalid number of days.").map(|n| Days(narrow(n)))
     }
 }
 
 /// How many recent puzzle results to show: 1 to 200.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct ActivityMax(pub u32);
 
-impl Validate for ActivityMax {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for ActivityMax {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         integer(value, 1, 200, "Invalid number of puzzles.").map(|n| ActivityMax(narrow(n)))
     }
 }
@@ -124,8 +128,10 @@ struct SentPuzzleRequest {
     color: Option<String>,
 }
 
-impl Validate for PuzzleRequest {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for PuzzleRequest {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentPuzzleRequest = decode(value, |keys| match keys {
             ["account"] => Some("Invalid account."),
             ["angle"] => Some(THEME),
@@ -167,8 +173,10 @@ struct SentPuzzleSolve {
     rated: bool,
 }
 
-impl Validate for PuzzleSolveRequest {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for PuzzleSolveRequest {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentPuzzleSolve = decode(value, |keys| match keys {
             ["account"] => Some(USERNAME),
             ["angle"] => Some(THEME),
@@ -200,8 +208,10 @@ struct SentLocalQuery {
     count: u64,
 }
 
-impl Validate for LocalPuzzleQuery {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for LocalPuzzleQuery {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentLocalQuery = decode(value, |keys| match keys {
             ["theme"] => Some(THEME),
             ["minRating" | "maxRating"] => Some("Invalid rating."),
@@ -232,8 +242,10 @@ struct SentLadderQuery {
     count: u64,
 }
 
-impl Validate for LocalLadderQuery {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for LocalLadderQuery {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentLadderQuery = decode(value, |keys| match keys {
             ["from" | "to"] => Some("Invalid rating."),
             ["count"] => Some("Invalid puzzle count."),
@@ -288,8 +300,10 @@ struct SentAttempt {
     wrong_moves: Option<Vec<SentWrongMove>>,
 }
 
-impl Validate for PuzzleAttemptInput {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for PuzzleAttemptInput {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const MSG: Msg = Some(ATTEMPT);
         let sent: SentAttempt = decode(value, |keys| match keys {
             ["puzzle", "lastMove"] | ["puzzle", "solution", "[]"] => Some("Invalid move."),
@@ -373,8 +387,10 @@ struct SentProgressQuery {
     limit: u64,
 }
 
-impl Validate for PuzzleProgressQuery {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for PuzzleProgressQuery {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const MSG: &str = "Invalid puzzle history query.";
         let sent: SentProgressQuery = decode(value, |_| Some(MSG))?;
         local_day(&sent.today, MSG)?;
@@ -388,12 +404,6 @@ impl Validate for PuzzleProgressQuery {
 
 /* ── Training runs ── */
 
-impl Validate for RunKind {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        picked(value, RUN_KINDS, Some("Invalid kind of run."))
-    }
-}
-
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentRun {
@@ -403,8 +413,10 @@ struct SentRun {
     detail: crate::types::RunDetail,
 }
 
-impl Validate for RunInput {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for RunInput {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentRun = decode(value, |keys| match keys {
             ["kind"] => Some("Invalid kind of run."),
             ["score"] => Some("Invalid score."),
@@ -445,23 +457,27 @@ impl Validate for RunInput {
 /* ── The voice log ── */
 
 /// A logged phrase's id.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct VoiceId(pub i64);
 
-impl Validate for VoiceId {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for VoiceId {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         integer(value, 1, MAX_SAFE, VOICE).map(|n| VoiceId(n as i64))
     }
 }
 
 /// How many logged phrases to list: 1 to 5000.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct VoiceLimit(pub u32);
 
-impl Validate for VoiceLimit {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for VoiceLimit {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         integer(value, 1, 5000, "Invalid number of entries.").map(|n| VoiceLimit(narrow(n)))
     }
 }
@@ -492,8 +508,10 @@ fn score(n: f64, path: &str) -> Result<(), Refusal> {
     within(n, 0.0, 1.0, None, path)
 }
 
-impl Validate for VoiceAttemptInput {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for VoiceAttemptInput {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentVoiceAttempt = decode(value, |keys| match keys {
             ["words"] | ["words", "[]"] => None,
             _ => Some(VOICE),
@@ -547,8 +565,10 @@ struct SentVoiceUpdate {
     expected: Option<String>,
 }
 
-impl Validate for VoiceUpdate {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for VoiceUpdate {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentVoiceUpdate = decode(value, |_| Some(VOICE))?;
         let outcome = match sent.outcome {
             Some(outcome) => {
@@ -566,3 +586,22 @@ impl Validate for VoiceUpdate {
         })
     }
 }
+
+parsed!(
+    PuzzleId,
+    PuzzleAngle,
+    RacerId,
+    Days,
+    ActivityMax,
+    PuzzleRequest,
+    PuzzleSolveRequest,
+    LocalPuzzleQuery,
+    LocalLadderQuery,
+    PuzzleAttemptInput,
+    PuzzleProgressQuery,
+    RunInput,
+    VoiceId,
+    VoiceLimit,
+    VoiceAttemptInput,
+    VoiceUpdate
+);

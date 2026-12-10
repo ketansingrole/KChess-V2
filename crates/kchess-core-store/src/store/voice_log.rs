@@ -236,7 +236,6 @@ mod tests {
                 "outcome": "played",
                 "parsed": "Nf3",
                 "fen": "8/8/8/8/8/8/8/8 w - - 0 1",
-                "expected": null,
             }),
         );
         let retry = save(

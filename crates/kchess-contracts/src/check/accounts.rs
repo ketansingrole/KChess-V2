@@ -9,22 +9,22 @@ use kchess_domain::variant::VARIANTS;
 use super::*;
 use crate::types::{
     APPEARANCES, CLOSE_ACTIONS, COORDINATE_MODES, CoreSettings, ENGINE_LEVELS, FrontendPreferences,
-    GamePageQuery, InsightsFilters, InsightsQuery, PERF_TYPES, PIECE_ANIMATIONS, PROMOTION_MODES,
-    PerfType, RELATION_ACTIONS, REVIEW_AUTO, RelationAction, SPEEDS, Settings,
+    GamePageQuery, InsightsFilters, InsightsQuery, PIECE_ANIMATIONS, PROMOTION_MODES, REVIEW_AUTO,
+    SPEEDS, Settings,
 };
 
 /* ── Names and ids ── */
 
 /// The account synced games are kept under: a Lichess username, or a Chess.com player's
 /// `name@chess.com`. Trimmed.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct GameAccount(pub String);
 
-impl Validate for GameAccount {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for GameAccount {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some(USERNAME))?;
         game_account(&text, "").map(GameAccount)
     }
@@ -39,14 +39,14 @@ fn game_account(text: &str, path: &str) -> Result<String, Refusal> {
 const CHESSCOM_USERNAME: &str = "Enter a valid Chess.com username.";
 
 /// A Chess.com username, trimmed.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct ChesscomUsername(pub String);
 
-impl Validate for ChesscomUsername {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for ChesscomUsername {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some(CHESSCOM_USERNAME))?;
         let trimmed = js::trim(&text);
         matches(
@@ -61,14 +61,14 @@ impl Validate for ChesscomUsername {
 }
 
 /// Players to add or look up at once: 1 to 1,000 Lichess usernames, each trimmed.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct FriendList(pub Vec<String>);
 
-impl Validate for FriendList {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for FriendList {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let names: Vec<String> = decode(value, |keys| match keys {
             [] => Some("Invalid users."),
             _ => Some(USERNAME),
@@ -89,14 +89,14 @@ impl Validate for FriendList {
 }
 
 /// A private message to send, trimmed: 1 to 8,000 characters.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct MessageText(pub String);
 
-impl Validate for MessageText {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for MessageText {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some("Invalid message."))?;
         let text = js::trim(&text);
         min_chars(text, 1, Some("Type a message first."), "")?;
@@ -111,14 +111,14 @@ impl Validate for MessageText {
 }
 
 /// A private note about a player, trimmed: 1 to 2,000 characters.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct NoteText(pub String);
 
-impl Validate for NoteText {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for NoteText {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some("Invalid note."))?;
         let text = js::trim(&text);
         min_chars(text, 1, Some("Type a note first."), "")?;
@@ -133,14 +133,14 @@ impl Validate for NoteText {
 }
 
 /// A FIDE player's id: a whole number from 1 to 999,999,999.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct FideId(pub u64);
 
-impl Validate for FideId {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for FideId {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: &str = "Invalid FIDE id.";
         let id: u64 = decode(value, |_| Some(INVALID))?;
         within(id, 1, 999_999_999, Some(INVALID), "")?;
@@ -149,14 +149,14 @@ impl Validate for FideId {
 }
 
 /// A FIDE player's name to search for, trimmed: at most 100 characters.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct FideQuery(pub String);
 
-impl Validate for FideQuery {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for FideQuery {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: &str = "Invalid search.";
         let text: String = decode(value, |_| Some(INVALID))?;
         let text = js::trim(&text);
@@ -168,18 +168,6 @@ impl Validate for FideQuery {
             String::new,
         )?;
         Ok(FideQuery(text.to_owned()))
-    }
-}
-
-impl Validate for PerfType {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        picked(value, PERF_TYPES, Some("Invalid rating category."))
-    }
-}
-
-impl Validate for RelationAction {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        picked(value, RELATION_ACTIONS, Some("Invalid action."))
     }
 }
 
@@ -288,8 +276,10 @@ fn core_settings(sent: SentCoreSettings) -> Result<CoreSettings, Refusal> {
     })
 }
 
-impl Validate for CoreSettings {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for CoreSettings {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         core_settings(decode(value, settings_messages)?)
     }
 }
@@ -378,14 +368,14 @@ fn theme_setting(id: &str, msg: &'static str) -> Result<(), Refusal> {
     matches(id, patterns::theme_id, Some(msg), "", "")
 }
 
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct SettingsFilePath(pub String);
 
-impl Validate for SettingsFilePath {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for SettingsFilePath {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const PATH: &str = "Choose a .json file.";
         let path: String = decode(value, |_| Some(PATH))?;
         ensure(
@@ -401,8 +391,10 @@ impl Validate for SettingsFilePath {
     }
 }
 
-impl Validate for Settings {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for Settings {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let s: SentSettings = decode(value, settings_messages)?;
         one_of(&s.appearance, APPEARANCES, Some("Invalid appearance."), "")?;
         theme_setting(&s.board_theme, "Invalid board theme.")?;
@@ -491,15 +483,21 @@ impl Validate for Settings {
 const GAME_SEARCH: &str = "Invalid game search.";
 const MAX_SAFE: u64 = 9_007_199_254_740_991;
 
-impl Validate for GamePageQuery {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        let mut query: GamePageQuery = decode(value, |keys| match keys {
-            ["account"] => Some(USERNAME),
-            ["offset"] => Some("Invalid game offset."),
-            ["limit"] => Some("Invalid game page size."),
-            ["search"] => Some(GAME_SEARCH),
-            _ => None,
-        })?;
+impl TryFrom<Value> for GamePageQuery {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
+        let mut query = decode_by(
+            value,
+            |keys| match keys {
+                ["account"] => Some(USERNAME),
+                ["offset"] => Some("Invalid game offset."),
+                ["limit"] => Some("Invalid game page size."),
+                ["search"] => Some(GAME_SEARCH),
+                _ => None,
+            },
+            GamePageQuery::deserialize,
+        )?;
         if let Some(account) = &query.account {
             query.account = Some(game_account(account, "account")?);
         }
@@ -527,8 +525,10 @@ struct SentInsightsQuery {
     variant: Option<String>,
 }
 
-impl Validate for InsightsQuery {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for InsightsQuery {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentInsightsQuery = decode(value, |keys| match keys {
             [] => Some("Invalid insights filter."),
             ["account"] => Some(USERNAME),
@@ -550,8 +550,10 @@ struct SentInsightsFilters {
     variant: Option<String>,
 }
 
-impl Validate for InsightsFilters {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for InsightsFilters {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentInsightsFilters = decode(value, |keys| match keys {
             [] => Some("Invalid insights filter."),
             ["days"] => Some("Invalid period."),
@@ -593,3 +595,20 @@ fn insights_filters(
         variant,
     })
 }
+
+parsed!(
+    GameAccount,
+    ChesscomUsername,
+    FriendList,
+    MessageText,
+    NoteText,
+    FideId,
+    FideQuery,
+    CoreSettings,
+    SettingsFilePath,
+    Settings,
+    InsightsQuery,
+    InsightsFilters
+);
+
+shaped!(GamePageQuery);

@@ -15,9 +15,7 @@ const MATERIAL: &str = "Write the material as each side's pieces, like R vs B.";
 const PIECES: &str = "Write the pieces as each side's, like Nd5 vs e6.";
 
 /// A database's id, as `gameDbStatus` lists it: 1 to 40 lowercase letters, digits and dashes.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct DatabaseId(pub String);
 
@@ -29,8 +27,10 @@ pub fn is_database_id(id: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-impl Validate for DatabaseId {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for DatabaseId {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let id: String = decode(value, |_| Some(DATABASE))?;
         ensure(is_database_id(&id), Some(DATABASE), "", String::new)?;
         Ok(DatabaseId(id))
@@ -38,14 +38,14 @@ impl Validate for DatabaseId {
 }
 
 /// A database's name as shown: 1 to 80 characters, trimmed.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct DatabaseName(pub String);
 
-impl Validate for DatabaseName {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for DatabaseName {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const NAME: &str = "A database name is 1 to 80 characters.";
         let name: String = decode(value, |_| Some(NAME))?;
         let name = name.trim();
@@ -61,7 +61,7 @@ impl Validate for DatabaseName {
 
 /// A repertoire's positions with its moves there: up to `MOST_STEPS`, each with 1 to
 /// `MOST_STEP_MOVES` UCI moves.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct RepertoireSteps(pub Vec<crate::types::RepertoireStep>);
 
@@ -70,8 +70,10 @@ pub const MOST_STEPS: usize = 2_000;
 /// The most moves a repertoire plays from one position.
 pub(crate) const MOST_STEP_MOVES: usize = 32;
 
-impl Validate for RepertoireSteps {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for RepertoireSteps {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const STEPS: &str = "Invalid repertoire.";
         let steps: Vec<crate::types::RepertoireStep> = decode(value, |_| Some(STEPS))?;
         max_items(&steps, MOST_STEPS, Some(STEPS), "")?;
@@ -91,14 +93,14 @@ impl Validate for RepertoireSteps {
 }
 
 /// A player's name as a game's header gives it: 1 to 200 characters, trimmed.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct PlayerName(pub String);
 
-impl Validate for PlayerName {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for PlayerName {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const NAME: &str = "A player's name is 1 to 200 characters.";
         let name: String = decode(value, |_| Some(NAME))?;
         let name = name.trim();
@@ -113,14 +115,14 @@ impl Validate for PlayerName {
 }
 
 /// Names of players to merge into another: 1 to 100 of them, each kept once.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct PlayerNames(pub Vec<String>);
 
-impl Validate for PlayerNames {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for PlayerNames {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const NAMES: &str = "Choose 1 to 100 names, each 1 to 200 characters.";
         let values: Vec<String> = decode(value, |_| Some(NAMES))?;
         let mut names: Vec<String> = Vec::with_capacity(values.len());
@@ -146,14 +148,14 @@ impl Validate for PlayerNames {
 }
 
 /// A game of a database, by the id a search listed.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct GameDbGameId(pub u64);
 
-impl Validate for GameDbGameId {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for GameDbGameId {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const GAME: &str = "Invalid game.";
         let id: u64 = decode(value, |_| Some(GAME))?;
         within(id, 1, i64::MAX as u64, Some(GAME), "")?;
@@ -162,14 +164,14 @@ impl Validate for GameDbGameId {
 }
 
 /// Games of a database by the ids a search listed: 1 to 10,000 of them, each kept once.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct GameDbGameIds(pub Vec<u64>);
 
-impl Validate for GameDbGameIds {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for GameDbGameIds {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const GAMES: &str = "Choose 1 to 10,000 games.";
         let mut ids: Vec<u64> = decode(value, |_| Some(GAMES))?;
         ensure(
@@ -186,14 +188,14 @@ impl Validate for GameDbGameIds {
 }
 
 /// Where to write a PGN file the user chose: an absolute path ending in `.pgn`.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct PgnSavePath(pub String);
 
-impl Validate for PgnSavePath {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for PgnSavePath {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const PATH: &str = "Save the games as a .pgn file.";
         let path: String = decode(value, |_| Some(PATH))?;
         ensure(
@@ -212,9 +214,7 @@ impl Validate for PgnSavePath {
 /// A PGN file chosen to import: an absolute path ending in `.pgn`, `.pgn.zst`, `.zip` or `.7z`
 /// (an archive: the PGN files it holds). The core opens it itself (it may be gigabytes), and checks there that it is a
 /// readable file outside the profile.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct PgnFilePath(pub String);
 
@@ -251,8 +251,10 @@ impl PgnFilePath {
     }
 }
 
-impl Validate for PgnFilePath {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for PgnFilePath {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const PATH: &str = "Choose a .pgn, .pgn.zst, .pgn.bz2, .zip or .7z file.";
         let path: String = decode(value, |_| Some(PATH))?;
         let lower = path.to_ascii_lowercase();
@@ -272,12 +274,14 @@ impl Validate for PgnFilePath {
 }
 
 /// How many of the broadcast games archive's newest months to keep to: 1 to 600 (fifty years).
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct MasterMonths(pub u32);
 
-impl Validate for MasterMonths {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for MasterMonths {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const MONTHS: &str = "Invalid number of months.";
         let months: u64 = decode(value, |_| Some(MONTHS))?;
         within(months, 1, 600, Some(MONTHS), "")?;
@@ -297,8 +301,10 @@ struct SentPlayer {
 
 /// A player's games to download: a username as its site allows them, 1 to 600 months, and at
 /// least one speed when speeds are given (each kept once).
-impl Validate for PlayerGames {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for PlayerGames {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const PLAYER: &str = "Invalid player download.";
         const MONTHS: &str = "Invalid number of months.";
         let sent: SentPlayer = decode(value, |keys| match keys {
@@ -307,7 +313,7 @@ impl Validate for PlayerGames {
         })?;
         let username = match sent.site {
             GameSite::Lichess => username(&sent.username)?,
-            GameSite::Chesscom => ChesscomUsername::validate(Value::String(sent.username))?.0,
+            GameSite::Chesscom => ChesscomUsername::try_from(Value::String(sent.username))?.0,
         };
         if let Some(months) = sent.months {
             within(months, 1, 600, Some(MONTHS), "")?;
@@ -334,7 +340,7 @@ impl Validate for PlayerGames {
 }
 
 /// A month of Lichess's archive, `YYYY-MM`, from its first (2013-01).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct LichessMonth(pub String);
 
@@ -354,8 +360,10 @@ fn lichess_month(month: &str) -> Result<String, Refusal> {
     Ok(month.to_string())
 }
 
-impl Validate for LichessMonth {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for LichessMonth {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let month: String = decode(value, |_| Some(MONTH))?;
         Ok(LichessMonth(lichess_month(&month)?))
     }
@@ -370,8 +378,10 @@ struct SentLichess {
 
 /// Strong Lichess games to download: a month of the archive, and a rating floor of 1000 to 3000
 /// in hundreds.
-impl Validate for LichessGames {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for LichessGames {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const RATING: &str = "Invalid rating.";
         let sent: SentLichess = decode(value, |keys| match keys {
             ["month"] => Some(MONTH),
@@ -443,8 +453,10 @@ fn search_text(text: Option<String>) -> Result<Option<String>, Refusal> {
     Ok((!text.is_empty()).then(|| text.to_string()))
 }
 
-impl Validate for GameDbQuery {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for GameDbQuery {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentQuery = decode(value, |keys| match keys {
             ["database"] => Some(DATABASE),
             ["yearFrom" | "yearTo"] => Some("Invalid year."),
@@ -526,6 +538,23 @@ impl Validate for GameDbQuery {
         })
     }
 }
+
+parsed!(
+    DatabaseId,
+    DatabaseName,
+    RepertoireSteps,
+    PlayerName,
+    PlayerNames,
+    GameDbGameId,
+    GameDbGameIds,
+    PgnSavePath,
+    PgnFilePath,
+    MasterMonths,
+    PlayerGames,
+    LichessMonth,
+    LichessGames,
+    GameDbQuery
+);
 
 #[cfg(test)]
 mod tests {

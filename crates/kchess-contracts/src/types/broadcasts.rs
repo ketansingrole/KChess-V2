@@ -3,9 +3,9 @@
 
 use super::*;
 
-union!(#[doc = "What a broadcast download takes: one round, or every round of the tournament."] BroadcastScope { Round = "round", Tour = "tour" });
+union!(#[doc = "What a broadcast download takes: one round, or every round of the tournament."] BroadcastScope refused "Invalid broadcast download." { Round = "round", Tour = "tour" });
 
-union!(#[doc = "Who can see a broadcast."] BroadcastVisibility { Public = "public", Unlisted = "unlisted", Private = "private" });
+union!(#[doc = "Who can see a broadcast."] BroadcastVisibility refused "Invalid visibility." { Public = "public", Unlisted = "unlisted", Private = "private" });
 
 union!(#[doc = "Where a broadcast round's games come from: pushed to it, or read by Lichess from one PGN address, several, Lichess games or Lichess players."] BroadcastSourceKind { Push = "push", Url = "url", Urls = "urls", Ids = "ids", Users = "users" });
 
@@ -145,7 +145,8 @@ pub struct BroadcastGroup {
 /// A broadcast tournament to create, or the whole of one to change: Lichess empties whatever an
 /// edit leaves out.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", remote = "Self")]
+#[schemars(rename = "BroadcastForm")]
 pub struct BroadcastForm {
     pub name: String,
     #[serde(default)]
@@ -174,7 +175,8 @@ pub struct BroadcastSource {
 
 /// A broadcast round to add, or what to change of one: an edit changes only what it names.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", remote = "Self")]
+#[schemars(rename = "BroadcastRoundForm")]
 pub struct BroadcastRoundForm {
     pub name: String,
     /// None: pushed games for a new round, the source unchanged for an edit.

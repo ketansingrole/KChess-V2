@@ -50,7 +50,8 @@ pub struct EngineInstalled {
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", expecting = "an object")]
+#[serde(rename_all = "camelCase", expecting = "an object", remote = "Self")]
+#[schemars(rename = "BestMoveOptions")]
 pub struct BestMoveOptions {
     /// Start from this position instead of the standard one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -89,7 +90,8 @@ pub struct BestLine {
 
 /// Ask the analysis engine to study one position until stopped or a limit is reached.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", expecting = "an object")]
+#[serde(rename_all = "camelCase", expecting = "an object", remote = "Self")]
+#[schemars(rename = "AnalysisRequest")]
 pub struct AnalysisRequest {
     pub fen: String,
     /// How many of the best lines to report (MultiPV).

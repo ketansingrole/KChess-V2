@@ -1,10 +1,12 @@
 //! Online play and challenges.
 
-use kchess_contracts::check::{ChatText, FullFen, GameId, PresenceUsers, Uci, Username};
+use kchess_contracts::check::{
+    ChatText, FullFen, GameId, OnlineGameOptions, PresenceUsers, Uci, Username,
+};
 use kchess_contracts::core_api::OnlineApi;
 use kchess_contracts::types::{
     Assistance, ChallengeInfo, ChatLine, ChatRoom, DeclineReason, GameLinks, OngoingGame,
-    OnlineAction, OnlineBot, OnlineOptions, PresenceReport, Reply, Resumed, StartResult,
+    OnlineAction, OnlineBot, PresenceReport, Reply, Resumed, StartResult,
 };
 
 use crate::core::Core;
@@ -41,8 +43,8 @@ impl Core {
 const NO_LONGER_OPEN: &str = "That challenge is no longer open.";
 
 impl OnlineApi for Core {
-    async fn start_online(&self, options: OnlineOptions) -> Result<StartResult> {
-        self.services.online().start(&options).await
+    async fn start_online(&self, options: OnlineGameOptions) -> Result<StartResult> {
+        self.services.online().start(options.options()).await
     }
 
     async fn resume_online(&self) -> Result<Option<Resumed>> {
@@ -144,7 +146,8 @@ impl OnlineApi for Core {
         self.answered(&id.0, withdrawn)
     }
 
-    async fn create_game_link(&self, options: OnlineOptions) -> Result<Reply<GameLinks>> {
+    async fn create_game_link(&self, options: OnlineGameOptions) -> Result<Reply<GameLinks>> {
+        let options = options.into_options();
         let account = match options.account.clone() {
             Some(account) => account,
             None => self

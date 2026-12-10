@@ -10,7 +10,7 @@ pub struct LichessStudy {
     pub updated_at: i64,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StudySyncRequest {
     pub account: String,
@@ -64,7 +64,7 @@ pub struct RemoteStudy {
 }
 
 /// One change to the local study library, by its `op`.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum StudyCommand {
     /// A study of one chapter, or (with `id`) one chapter's moves of a stored study.

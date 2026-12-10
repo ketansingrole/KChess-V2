@@ -1557,7 +1557,10 @@ mod tests {
                 } else {
                     Some(chapter_id)
                 };
-                let command = json!({ "op": "save", "id": id, "name": study.name, "chapterId": target, "pgn": pgn });
+                let mut command = json!({ "op": "save", "id": id, "name": study.name, "pgn": pgn });
+                if let Some(target) = &target {
+                    command["chapterId"] = json!(target);
+                }
                 if missing && target.is_some() {
                     return (command, Expected::Refused);
                 }

@@ -3,7 +3,7 @@
 //! (`check_arguments`), the trait the core implements (`CoreApi`, one part per area) and the
 //! dispatch that runs a call by name on it (`dispatch`).
 //!
-//! Each argument's type is its check (`check::Validate`): the method receives the argument decoded,
+//! Each argument's type is its check (its `Deserialize`): the method receives the argument decoded,
 //! checked and normalized; an optional one (after `;`) is `None` when absent or `null`.
 
 use serde_json::Value;
@@ -354,7 +354,7 @@ core_api! {
     /// Online play and challenges.
     trait OnlineApi {
         StartOnline = "startOnline" fn start_online(
-            options: crate::types::OnlineOptions
+            options: OnlineGameOptions
         ) -> StartResult;
         /// Reattach to a game in progress on any connected account.
         ResumeOnline = "resumeOnline" fn resume_online() -> Option<Resumed>;
@@ -406,7 +406,7 @@ core_api! {
         /// so it can withdraw it. The clock, variant and rating come from `options`; it has no
         /// opponent and no colour.
         CreateGameLink = "createGameLink" fn create_game_link(
-            options: crate::types::OnlineOptions
+            options: OnlineGameOptions
         ) -> Reply<GameLinks>;
         /// Withdraw a game link `account` made. Answers `true` once done, `false` when Lichess no
         /// longer has it (someone joined, or it expired).

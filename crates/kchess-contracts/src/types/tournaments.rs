@@ -287,7 +287,7 @@ pub struct TournamentDetail {
 }
 
 /// An arena to create on Lichess.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct NewArena {
     /// Empty for a random Grandmaster name.
@@ -313,7 +313,7 @@ pub struct NewArena {
 }
 
 /// A Swiss event to create on Lichess for a team, or the new settings of one.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct NewSwiss {
     /// Empty for a random Grandmaster name.
@@ -423,7 +423,7 @@ impl BulkRule {
 
 /// A bulk pairing to schedule. Every player is an account connected here: Lichess takes each
 /// player's own login, and KChess holds only those of its accounts.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct NewBulkPairing {
     pub pairs: Vec<BulkPair>,

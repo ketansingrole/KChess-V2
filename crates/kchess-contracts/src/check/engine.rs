@@ -1,27 +1,25 @@
 //! The arguments of the engine methods: the computer's level and options, and analysis requests.
 
 use kchess_domain::replay;
-use kchess_domain::variant::{VARIANTS, Variant};
+use kchess_domain::variant::Variant;
 
 use super::*;
-use crate::types::{AnalysisRequest, BestMoveOptions, ENGINE_LEVELS, EngineLevel};
+use crate::types::{AnalysisRequest, BestMoveOptions};
 
 /// The id of an engine registered on Lichess: `eei_` and up to 32 letters and digits.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct LichessEngineId(pub String);
 
 /// An engine's name on Lichess, trimmed: 3 to 200 characters.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct LichessEngineName(pub String);
 
-impl Validate for LichessEngineId {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for LichessEngineId {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: &str = "Invalid engine.";
         let text: String = decode(value, |_| Some(INVALID))?;
         let valid = text.strip_prefix("eei_").is_some_and(|rest| {
@@ -34,8 +32,10 @@ impl Validate for LichessEngineId {
     }
 }
 
-impl Validate for LichessEngineName {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for LichessEngineName {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some("Invalid name."))?;
         let text = js::trim(&text);
         min_chars(text, 3, Some("Names are 3 characters or more."), "")?;
@@ -49,32 +49,25 @@ const MAX_SAFE: u64 = 9_007_199_254_740_991;
 const LINES: Msg = Some("Invalid number of engine lines.");
 const THINK_TIME: Msg = Some("Invalid think time.");
 
-impl Validate for EngineLevel {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        picked(value, ENGINE_LEVELS, Some("Invalid engine level."))
-    }
-}
-
-/// A variant KChess plays, by its Lichess key.
-impl Validate for Variant {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        picked(value, VARIANTS, Some("Invalid variant."))
-    }
-}
-
 /// Another variant's start must be legal by its rules; a standard one is a FEN the engine takes.
 /// Absent options are the defaults. A variant with standard rules is dropped.
-impl Validate for BestMoveOptions {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for BestMoveOptions {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         if value.is_null() {
             return Ok(BestMoveOptions::default());
         }
-        let mut options: BestMoveOptions = decode(value, |keys| match keys {
-            ["fen"] => Some("Invalid position."),
-            ["movetime"] => THINK_TIME,
-            ["variant"] => Some("Invalid variant."),
-            _ => Some("Invalid engine options."),
-        })?;
+        let mut options = decode_by(
+            value,
+            |keys| match keys {
+                ["fen"] => Some("Invalid position."),
+                ["movetime"] => THINK_TIME,
+                ["variant"] => Some("Invalid variant."),
+                _ => Some("Invalid engine options."),
+            },
+            BestMoveOptions::deserialize,
+        )?;
         if let Some(variant) = other_variant(options.variant) {
             let position = options.fen.as_deref().ok_or("Invalid position.")?;
             max_chars(position, 120, Some("Invalid position."), "fen")?;
@@ -117,21 +110,27 @@ fn variant_analysis_position(request: &AnalysisRequest, variant: Variant) -> Res
 }
 
 /// The request's shape, and a position its moves reach.
-impl Validate for AnalysisRequest {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        let request: AnalysisRequest = decode(value, |keys| match keys {
-            [] | ["infinite"] => Some("Invalid engine options."),
-            ["fen"] => Some("Invalid position."),
-            ["lines"] => LINES,
-            ["moves", rest @ ..] => move_list_messages(rest),
-            ["clientId"] => Some("Invalid analysis request."),
-            ["variant"] => Some("Invalid variant."),
-            ["lichessEngine", ..] => Some("Invalid engine."),
-            _ => None,
-        })?;
+impl TryFrom<Value> for AnalysisRequest {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
+        let request = decode_by(
+            value,
+            |keys| match keys {
+                [] | ["infinite"] => Some("Invalid engine options."),
+                ["fen"] => Some("Invalid position."),
+                ["lines"] => LINES,
+                ["moves", rest @ ..] => move_list_messages(rest),
+                ["clientId"] => Some("Invalid analysis request."),
+                ["variant"] => Some("Invalid variant."),
+                ["lichessEngine", ..] => Some("Invalid engine."),
+                _ => None,
+            },
+            AnalysisRequest::deserialize,
+        )?;
         if let Some(choice) = &request.lichess_engine {
-            Username::validate(Value::String(choice.account.clone()))?;
-            LichessEngineId::validate(Value::String(choice.id.clone()))?;
+            Username::try_from(Value::String(choice.account.clone()))?;
+            LichessEngineId::try_from(Value::String(choice.id.clone()))?;
         }
         let client = |request: &AnalysisRequest| match request.client_id {
             Some(client) => within(client, 1, MAX_SAFE, Some("Invalid analysis request."), ""),
@@ -165,6 +164,10 @@ impl Validate for AnalysisRequest {
         Ok(request)
     }
 }
+
+parsed!(LichessEngineId, LichessEngineName);
+
+shaped!(BestMoveOptions, AnalysisRequest);
 
 #[cfg(test)]
 mod tests {

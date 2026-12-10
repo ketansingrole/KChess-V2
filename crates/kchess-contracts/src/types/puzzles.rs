@@ -39,7 +39,7 @@ pub struct PuzzleGlicko {
     pub provisional: Option<bool>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleRequest {
     /// Connected account to train as; empty trains anonymously (no rating, nothing recorded).
@@ -67,7 +67,7 @@ pub struct PuzzleDraw {
     pub glicko: Option<PuzzleGlicko>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleSolveRequest {
     pub account: String,
@@ -109,7 +109,7 @@ pub struct PuzzleWrongMove {
 }
 
 /// A training attempt as the board saw it at its first verdict, for the local log (`puzzles.db`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleAttemptInput {
     pub puzzle: Puzzle,
@@ -191,7 +191,7 @@ pub struct PuzzleCard {
 }
 
 /// Which local day is today, and how many recent attempts to list.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleProgressQuery {
     pub today: String,
@@ -238,7 +238,7 @@ pub struct PuzzleDbStatus {
     pub busy: bool,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalPuzzleQuery {
     /// A theme or, as Lichess's puzzle angles allow, an opening key.
@@ -251,7 +251,7 @@ pub struct LocalPuzzleQuery {
     pub count: u32,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalLadderQuery {
     pub from: u32,

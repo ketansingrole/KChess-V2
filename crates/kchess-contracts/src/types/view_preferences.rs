@@ -31,7 +31,8 @@ macro_rules! view_preferences {
 
         /// One view preference set (`Some`) or forgotten (`None`), as `{ key, value }`.
         #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
-        #[serde(tag = "key", content = "value")]
+        #[serde(tag = "key", content = "value", remote = "Self")]
+        #[schemars(rename = "ViewPreference")]
         pub enum ViewPreference {
             $(
                 $(#[doc = $doc])*

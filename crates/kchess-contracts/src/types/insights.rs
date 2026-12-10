@@ -3,7 +3,7 @@
 use super::*;
 
 /// The insights filter: one account's finished games.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct InsightsQuery {
     pub account: String,
@@ -21,7 +21,7 @@ pub struct InsightsQuery {
 
 /// The insights filter of a game database's player (`gameDbInsights`): `InsightsQuery`'s, with
 /// no account, since the database names its player.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct InsightsFilters {
     #[serde(default, skip_serializing_if = "Option::is_none")]

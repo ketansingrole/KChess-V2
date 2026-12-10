@@ -49,7 +49,7 @@ pub struct VoiceWord {
     pub conf: f64,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceAttemptInput {
     pub source: VoiceSource,
@@ -84,7 +84,7 @@ pub struct VoiceAttempt {
 }
 
 /// A logged phrase's later outcome, and what the player meant once known.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceUpdate {
     #[serde(default, skip_serializing_if = "Option::is_none")]
