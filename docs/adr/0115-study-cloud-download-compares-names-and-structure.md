@@ -14,6 +14,14 @@ upload was on its way are not on Lichess, and clearing "structure changed" on th
 by the upload's answer let a later upload write them over the Lichess chapters by index
 (2026-11-15). The upload's own time on Lichess is not known to KChess.
 
+`StudyCloud::lichess_modified` is the study's `Last-Modified` as Lichess sent it with the download
+of `downloaded_pgn`, in milliseconds; a study Lichess has not changed since need not be downloaded
+again. It is absent when Lichess did not say, after an upload, and on a link made before it was
+kept, and such a copy is downloaded again. `StudyCloud::downloaded_at` is when the study was
+downloaded or last uploaded, by this computer's clock, in milliseconds, and is absent on a link
+made before it was kept. `structure_changed` means chapters were added, removed or moved since
+the download.
+
 ## Decision
 `study_matches` compares the study's name (by either the cloud's name or its copy's), each
 chapter's name (from `ChapterName`, else `Event`, else "Chapter N") and the moves. `tag_value`
@@ -29,3 +37,4 @@ moves. After an upload, the next check always downloads once.
 
 ## Where
 - `crates/kchess-core-store/src/store/studies.rs`: `study_matches`, `tag_value`, `chapter_name`, `study_name`, `offline`, `Studies::restructured_since`, `apply` (`StudyCommand::MarkCloud`)
+- `crates/kchess-domain/src/library.rs`: `StudyCloud`

@@ -164,3 +164,10 @@ the old one's status `Superseded by NNNN`.
 | [0154](0154-xtask-program-cache.md) | CI's `changes` job and the release tag's jobs run xtask's program from a cache keyed by every source it is built from |
 | [0155](0155-executables-written-and-started-under-one-lock.md) | An executable is written and a child process started under one lock |
 | [0200](0200-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |
+| [0246](0246-online-core-engine-help-lock.md) | The core locks engine help while a Lichess game is on the board, played elsewhere or about to open, and reports each change at once |
+| [0247](0247-analysis-newest-request-wins.md) | An analysis ends with one final update, the newest request wins, and a late start or stop changes nothing |
+| [0248](0248-analysis-lichess-registered-engine.md) | Analysis by an engine registered on Lichess reads as this computer's engine's lines |
+| [0249](0249-computer-search-warm-engine.md) | Computer moves come from one warm engine, every search sets all its options, and a search takes its place in line when it is called |
+| [0250](0250-player-search-pointer-and-layout.md) | A player search's list is drawn deferred and picks on mouse down, and a name link stops its click |
+| [0251](0251-view-preferences-read-one-by-one.md) | Each view preference is declared once and read on its own, so one unreadable value never loses the others |
+| [0252](0252-library-documents-read-as-written.md) | Library documents are read as the earlier release wrote them, and written back in the form they were read |

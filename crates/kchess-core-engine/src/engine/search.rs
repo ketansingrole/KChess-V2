@@ -1,14 +1,3 @@
-//! Computer moves. One warm engine process serves consecutive moves; a new search supersedes
-//! the one running (`SUPERSEDED`), and the process goes after two idle minutes.
-//!
-//! A move is the engine's at a level's strength (`best_move`), or one people of a rating would
-//! play (`human_move`): a search of several lines at full strength, one of which
-//! `kchess_domain::games::human` picks.
-//!
-//! `best_move` (and `human_move`) takes its place in line and supersedes the running search as
-//! soon as it is called, before its future is polled; the search itself runs inside the returned
-//! future. Dropping that future ends the search.
-
 use std::collections::HashMap;
 use std::future::Future;
 use std::path::Path;
@@ -37,19 +26,13 @@ use kchess_domain::training::engine_levels::{self, EngineLevelInfo};
 use kchess_domain::training::guess::Eval;
 use kchess_domain::training::uci_info::parse_info;
 
-/// The message a superseded search rejects with.
 pub const SUPERSEDED: &str = "Engine search superseded.";
-/// The start position when a request gives none.
 const INITIAL_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-/// How long an idle warm engine is kept.
 const WARM_IDLE: Duration = Duration::from_secs(120);
 
-/// The random source for the weakest levels' random moves; tests replace it.
 #[doc(hidden)]
 pub type RandomSource = Arc<dyn Fn() -> f64 + Send + Sync>;
 
-/// How strong the move is: the engine's at a level, or one people of a rating would play, or
-/// the engine's best at full strength with its score (`best_line`).
 #[derive(Clone, Copy, Debug)]
 enum Strength {
     Level(EngineLevel),
@@ -57,7 +40,6 @@ enum Strength {
     Line,
 }
 
-/// A search's move, and its score for the side to move when the engine told one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
     pub uci: String,
@@ -74,29 +56,22 @@ impl std::fmt::Display for Strength {
     }
 }
 
-/// A validated request, ready to search.
 struct Request {
     moves: Vec<String>,
     fen: Option<String>,
     movetime: Option<f64>,
     chess960: bool,
-    /// Fairy-Stockfish's name of the variant (`UCI_Variant`), for a variant game.
-    variant: Option<&'static str>,
+    fairy_variant: Option<&'static str>,
     strength: Strength,
     configured: String,
 }
 
-/// The search service's state.
 #[derive(Default)]
 struct State {
-    /// Bumped by every `stop_engine`; a search that sees a newer value was superseded.
     generation: u64,
-    /// The searches in progress or in line, by the connection that asked (each window plays its
-    /// own computer game), with the ticket that identifies each.
     active: HashMap<u64, (u64, CancellationToken)>,
     ticket: u64,
     last_move_at: i64,
-    /// The searches in the order they were asked for.
     line: Line,
 }
 
@@ -108,13 +83,11 @@ struct Shared {
     warm: Arc<EngineSlot>,
 }
 
-/// The computer's search. Cloning shares the same engine and state.
 #[derive(Clone)]
 pub struct Search {
     shared: Arc<Shared>,
 }
 
-/// Runs when a search ends, however it ends, before the next search in line may start.
 struct Finish {
     shared: Arc<Shared>,
     connection: u64,
@@ -137,7 +110,6 @@ impl Drop for Finish {
     }
 }
 
-/// A search's epoch, ticket, token and place in line.
 type Ticket = (u64, u64, CancellationToken, Place);
 
 impl Search {
@@ -145,7 +117,6 @@ impl Search {
         Search::with_random(ctx, Arc::new(random_unit))
     }
 
-    /// `new` with the random source for the weakest levels' random moves replaced.
     #[doc(hidden)]
     pub fn with_random(ctx: EngineContext, random: RandomSource) -> Search {
         Search {
@@ -159,12 +130,10 @@ impl Search {
         }
     }
 
-    /// The engine budget the scheduler grants searches.
     pub fn engine_threads(&self) -> usize {
         self.shared.ctx.scheduler.search_threads()
     }
 
-    /// An engine path the frontends may persist.
     pub fn trust_engine_path(&self, path: &Path) {
         self.shared.trust.trust(path);
     }
@@ -175,8 +144,6 @@ impl Search {
             .is_trusted(path, &self.shared.ctx.locations.managed_dir)
     }
 
-    /// Supersedes every search (settings, a live game, closing); with `close`, also ends the warm
-    /// engine and its idle timer.
     #[doc(hidden)]
     pub fn stop_engine(&self, close: bool) {
         let mut state = lock(&self.shared.state);
@@ -189,22 +156,18 @@ impl Search {
         }
     }
 
-    /// Stops the search `connection` asked for (a window's takeback or teardown); other windows'
-    /// computer games carry on.
     pub fn stop_connection(&self, connection: u64) {
         if let Some((_, token)) = lock(&self.shared.state).active.get(&connection) {
             token.cancel();
         }
     }
 
-    /// Stops and closes the engine, forgets trusted paths and the last move.
     pub fn reset_engine(&self) {
         self.stop_engine(true);
         self.shared.trust.clear();
         lock(&self.shared.state).last_move_at = 0;
     }
 
-    /// A search runs, or a move was computed within `within_ms`.
     #[doc(hidden)]
     pub fn computer_playing(&self, within_ms: i64) -> bool {
         let state = lock(&self.shared.state);
@@ -216,10 +179,6 @@ impl Search {
         )
     }
 
-    /// The engine's move from the position the
-    /// moves reach, at the level's strength. Invalid input is refused at once; otherwise the
-    /// search supersedes the one the same connection asked for, and waits its turn in line
-    /// behind other connections' searches.
     #[doc(hidden)]
     pub fn best_move(
         &self,
@@ -232,8 +191,6 @@ impl Search {
         moved(self.checked_search(moves, strength, configured, options))
     }
 
-    /// The engine's best move at full strength from the position the moves reach, with its
-    /// score for the side to move. In line, superseded and stopped as `best_move` is.
     #[doc(hidden)]
     pub fn best_line(
         &self,
@@ -244,9 +201,6 @@ impl Search {
         self.checked_search(moves, Strength::Line, configured, options)
     }
 
-    /// The move people rated `rating` would play from the position the moves reach: one search
-    /// of `human::LINES` lines at full strength, for the rating's time (or `movetime`), and one
-    /// of them drawn as they would choose it. In line, superseded and stopped as `best_move` is.
     #[doc(hidden)]
     pub fn human_move(
         &self,
@@ -258,7 +212,6 @@ impl Search {
         moved(self.checked_search(moves, Strength::Human(rating), configured, options))
     }
 
-    /// `best_move` or `human_move` with its arguments checked as the core checks them.
     fn checked_search(
         &self,
         moves: Value,
@@ -280,7 +233,6 @@ impl Search {
         self.search_with_settings(moves, strength, options, ready(Ok(configured.to_string())))
     }
 
-    /// Register before settings are read, so stop/suspend also cancel that wait.
     pub fn best_move_with_settings<'a>(
         &self,
         moves: Vec<String>,
@@ -292,7 +244,6 @@ impl Search {
         moved(self.search_with_settings(moves, strength, options, configured))
     }
 
-    /// `best_line` with the engine settings still to be read.
     pub fn best_line_with_settings<'a>(
         &self,
         moves: Vec<String>,
@@ -302,7 +253,6 @@ impl Search {
         self.search_with_settings(moves, Strength::Line, options, configured)
     }
 
-    /// `best_move_with_settings` for the move people rated `rating` would play.
     pub fn human_move_with_settings<'a>(
         &self,
         moves: Vec<String>,
@@ -328,8 +278,6 @@ impl Search {
         let (epoch, ticket, token, place) = self.register(connection);
         let shared = Arc::clone(&self.shared);
         Box::pin(async move {
-            // Declared before the finish bookkeeping, which so runs first: then the next search
-            // may start.
             let mut place = place;
             let _finish = Finish {
                 shared: Arc::clone(&shared),
@@ -338,7 +286,6 @@ impl Search {
             };
             let mut key = String::new();
             let outcome = async {
-                // In line even when the settings wait is cancelled.
                 place.turn().await;
                 request.configured = job::configured(&token, configured).await?;
                 attempt(&shared, &request, epoch, &token, &mut key).await
@@ -373,8 +320,6 @@ impl Search {
         })
     }
 
-    /// The synchronous part of `bestMove`: supersedes `connection`'s search, takes a ticket and
-    /// queues behind the last search in line.
     fn register(&self, connection: u64) -> Ticket {
         let mut state = lock(&self.shared.state);
         let epoch = state.generation;
@@ -391,7 +336,6 @@ impl Search {
     }
 }
 
-/// Checks the moves reach a position from the options' start.
 fn prepare(
     moves: Vec<String>,
     options: BestMoveOptions,
@@ -404,17 +348,14 @@ fn prepare(
     let fairy = options
         .variant
         .filter(|variant| variant.fairy_name().is_some());
-    let variant = fairy.and_then(kchess_domain::variant::Variant::fairy_name);
+    let fairy_variant = fairy.and_then(kchess_domain::variant::Variant::fairy_name);
     let moves = match fairy {
-        // Another variant's moves (drops among them) replay by its rules, and go as they are.
         Some(variant) => {
             kchess_domain::replay::replay_setup_count(variant, start, &moves)
                 .filter(|count| *count == moves.len())
                 .ok_or_else(invalid)?;
             moves
         }
-        // The rules write castling king-takes-rook; with `UCI_Chess960` off the engine rejects
-        // that.
         _ => kchess_domain::replay::engine_line(start, &moves, chess960).ok_or_else(invalid)?,
     };
     Ok(Request {
@@ -422,14 +363,12 @@ fn prepare(
         fen: options.fen,
         movetime: options.movetime.map(|ms| ms as f64),
         chess960,
-        variant,
+        fairy_variant,
         strength,
         configured: configured.to_string(),
     })
 }
 
-/// One attempt at the search: waits in line, locates the engine, reuses or starts the warm
-/// process, and searches under the scheduler's lease.
 async fn attempt(
     shared: &Arc<Shared>,
     request: &Request,
@@ -437,13 +376,11 @@ async fn attempt(
     token: &CancellationToken,
     key: &mut String,
 ) -> Result<Found> {
-    // A `stop_engine` moves the generation: checked before the engine is found, once the
-    // engine budget is granted, and once the engine is ready.
     let wanted = || job::still_wanted(token, epoch, lock(&shared.state).generation);
     wanted()?;
     let located = shared
         .warm
-        .locate(&request.configured, request.variant.is_some())
+        .locate(&request.configured, request.fairy_variant.is_some())
         .await?;
     key.clone_from(&located.key);
     wanted()?;
@@ -469,9 +406,6 @@ async fn attempt(
         .await
 }
 
-/// The options every computer search sends: its threads, hash, rules and strength, with the
-/// variant first (a warm Fairy-Stockfish keeps the one it played last). The warm process keeps
-/// the previous search's options and only changed values are sent, so each search sets them all.
 fn search_options<'a>(
     request: &'a Request,
     threads: &'a str,
@@ -484,15 +418,12 @@ fn search_options<'a>(
         ("UCI_Chess960", chess960),
     ];
     options.extend(strength);
-    if let Some(variant) = request.variant {
+    if let Some(variant) = request.fairy_variant {
         options.insert(0, ("UCI_Variant", variant));
     }
     options
 }
 
-/// The move people of `rating` would play, under the engine budget: `human::LINES` lines at full
-/// strength, to the rating's depth and for its time, and one of them drawn (`human::pick`). An
-/// engine that tells no scores plays its own move.
 async fn human_search(
     shared: &Arc<Shared>,
     request: &Request,
@@ -519,10 +450,9 @@ async fn human_search(
         &request.moves,
     ))?;
     let movetime = request.movetime.unwrap_or(human::movetime(rating) as f64);
-    // The latest line of each rank, the best first. Scores are the side to move's.
-    let found: Arc<Mutex<Vec<Option<Candidate>>>> =
+    let latest_by_rank: Arc<Mutex<Vec<Option<Candidate>>>> =
         Arc::new(Mutex::new(vec![None; human::LINES as usize]));
-    let sink = Arc::clone(&found);
+    let sink = Arc::clone(&latest_by_rank);
     let command = format!(
         "go depth {} movetime {}",
         human::depth(rating),
@@ -555,7 +485,7 @@ async fn human_search(
             Some(token),
         )
         .await?;
-    let candidates: Vec<Candidate> = lock(&found).iter().flatten().cloned().collect();
+    let candidates: Vec<Candidate> = lock(&latest_by_rank).iter().flatten().cloned().collect();
     let mv = human::pick(&candidates, rating, (shared.random)())
         .or_else(|| response.split_whitespace().nth(1).map(str::to_string));
     match mv {
@@ -564,7 +494,6 @@ async fn human_search(
     }
 }
 
-/// The part of a search that holds the engine budget: options, position, `go`, and the move.
 async fn search_under_lease(
     shared: &Arc<Shared>,
     request: &Request,
@@ -572,8 +501,6 @@ async fn search_under_lease(
     target: &UciController,
     token: &CancellationToken,
 ) -> Result<Found> {
-    // Chess960 is set every time: the warm engine may have played a Chess960 game before. One
-    // line, where a move people would play searched several.
     let threads = shared.ctx.scheduler.search_threads().to_string();
     let elo = profile.uci_elo.filter(|elo| *elo != 0.0);
     let strength = match elo {
@@ -601,9 +528,8 @@ async fn search_under_lease(
     let random = (shared.random)() < profile.random_move.unwrap_or(0.0);
     let legal: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let sink = Arc::clone(&legal);
-    // The latest score of the best line, from the side to move.
-    let scored: Arc<Mutex<Option<Eval>>> = Arc::new(Mutex::new(None));
-    let score_sink = Arc::clone(&scored);
+    let best_line_score: Arc<Mutex<Option<Eval>>> = Arc::new(Mutex::new(None));
+    let score_sink = Arc::clone(&best_line_score);
     let command = if random {
         "go perft 1".to_string()
     } else {
@@ -638,14 +564,12 @@ async fn search_under_lease(
     match mv {
         Some(mv) if !mv.is_empty() && mv != "(none)" && mv != "0000" => Ok(Found {
             uci: mv,
-            // A random move is not the line the engine scored.
-            score: if random { None } else { *lock(&scored) },
+            score: if random { None } else { *lock(&best_line_score) },
         }),
         _ => Err(CoreError::new("Stockfish found no legal move.")),
     }
 }
 
-/// The score of an `info` line of the best line, from the side to move.
 fn best_score(line: &str) -> Option<Eval> {
     let info = parse_info(line, true)?;
     if info.line.rank != 1.0 {
@@ -658,18 +582,15 @@ fn best_score(line: &str) -> Option<Eval> {
     }
 }
 
-/// A search's move alone.
 fn moved<'a>(search: BoxFuture<'a, Result<Found>>) -> BoxFuture<'a, Result<String>> {
     Box::pin(async move { search.await.map(|found| found.uci) })
 }
 
-/// A `go perft 1` line `e2e4: 1` names one legal move.
 fn perft_move(line: &str) -> Option<String> {
     let (mv, count) = line.split_once(": ")?;
     let bytes = mv.as_bytes();
     let square =
         |file: u8, rank: u8| (b'a'..=b'h').contains(&file) && (b'1'..=b'8').contains(&rank);
-    // A move, a promotion (to a king in Antichess), or a Crazyhouse drop (`P@e3`).
     let shaped = match bytes {
         [piece, b'@', file, rank] => b"PNBRQ".contains(piece) && square(*file, *rank),
         [from_file, from_rank, to_file, to_rank, rest @ ..] => {
@@ -687,8 +608,6 @@ fn perft_move(line: &str) -> Option<String> {
 mod tests {
     use super::{BestMoveOptions, Strength, perft_move, prepare};
 
-    /// A variant's moves, drops among them, replay by its own rules and go to the engine as
-    /// they are.
     #[test]
     fn a_variant_game_replays_by_its_rules() {
         let moves: Vec<String> = ["e2e4", "d7d5", "e4d5", "d8d5", "P@e4"]
@@ -701,12 +620,10 @@ mod tests {
         let max = || Strength::Level(super::EngineLevel::Max);
         let request = prepare(moves.clone(), options, max(), "").expect("a crazyhouse game");
         assert_eq!(request.moves, moves);
-        assert_eq!(request.variant, Some("crazyhouse"));
+        assert_eq!(request.fairy_variant, Some("crazyhouse"));
         assert!(prepare(moves, BestMoveOptions::default(), max(), "").is_err());
     }
 
-    /// The weakest levels pick from `go perft 1`'s moves: drops and Antichess's king promotions
-    /// are among them.
     #[test]
     fn perft_lists_moves_drops_and_promotions() {
         assert_eq!(perft_move("e2e4: 1").as_deref(), Some("e2e4"));
