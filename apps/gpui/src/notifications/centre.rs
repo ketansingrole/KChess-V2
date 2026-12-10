@@ -138,7 +138,7 @@ fn grouped(
     entries: &[NotificationEntry],
     now: f64,
 ) -> [(&'static str, Vec<&NotificationEntry>); 2] {
-    let day = |at: f64| crate::dates::local_format(at, "%Y-%m-%d");
+    let day = |at: f64| crate::dates::local(at).map(|moment| moment.date());
     let today = day(now);
     let (recent, earlier) = entries.iter().partition(|entry| day(entry.at) == today);
     [("Today", recent), ("Earlier", earlier)]

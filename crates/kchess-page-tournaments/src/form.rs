@@ -45,7 +45,7 @@ pub(super) fn start_input<T: 'static>(
     cx: &mut Context<T>,
 ) -> Entity<InputState> {
     let start = match starts_at {
-        Some(at) => kchess_ui::dates::local_format(at as f64, "%Y-%m-%d %H:%M"),
+        Some(at) => kchess_ui::dates::start_field(at as f64),
         None => super::create::next_round_hour(&jiff::ZonedDateTime::now()),
     };
     cx.new(|cx| {

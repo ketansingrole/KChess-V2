@@ -25,63 +25,51 @@ pub(crate) struct Profile {
     pub view_preferences: Result<kchess_contracts::types::ViewPreferences, CoreError>,
 }
 
-/// The settings and library the models start from, when the core can read them, or why not.
-pub(crate) fn check(cx: &App) -> Result<Profile, String> {
-    let bridge = &cx.global::<AppCore>().bridge;
-    readable(
-        || bridge.request_now(calls::DesktopSettings {}),
-        || bridge.request_now(calls::Library {}),
-    )
-    .map(|(settings, library)| Profile {
-        settings,
-        library,
-        themes: bridge.request_now(calls::CustomThemes {}),
-        view_preferences: bridge.request_now(calls::ViewPreferences {}),
-    })
-    .map_err(|cause| cause.message)
-}
-
-/// `check`, for the startup screen's Try again: the core answers on its own threads, so the
-/// window keeps drawing while it reads everything the models start from. 2026-11-24: the custom
-/// themes and view preferences were read on the main thread once this answered, and a slow disk
-/// froze the app with no window shown.
 fn check_later(cx: &App) -> impl Future<Output = Result<Profile, String>> + 'static + use<> {
     let bridge = cx.global::<AppCore>().bridge.clone();
     async move {
-        let settings = bridge.request(calls::DesktopSettings {}).await;
-        let checked = match settings {
-            Ok(settings) => match bridge.request(calls::Library {}).await {
-                Ok(library) => Ok(Profile {
-                    settings,
-                    library,
-                    themes: bridge.request(calls::CustomThemes {}).await,
-                    view_preferences: bridge.request(calls::ViewPreferences {}).await,
-                }),
-                Err(cause) => Err(cause),
-            },
-            Err(cause) => Err(cause),
+        let rest = || async {
+            let (library, themes, view_preferences) = futures::join!(
+                bridge.request(calls::Library {}),
+                bridge.request(calls::CustomThemes {}),
+                bridge.request(calls::ViewPreferences {}),
+            );
+            library.map(|library| (library, themes, view_preferences))
         };
-        checked.map_err(|cause| cause.message)
+        readable(bridge.request(calls::DesktopSettings {}), rest)
+            .await
+            .map(|(settings, (library, themes, view_preferences))| Profile {
+                settings,
+                library,
+                themes,
+                view_preferences,
+            })
+            .map_err(|cause| cause.message)
     }
 }
 
-/// The settings must be readable, and each is read once for every model that starts from it:
-/// Settings starts from these (it read them a second time before), and each library read
-/// decodes every study and replays every played game.
-fn readable<S, T>(
-    settings: impl FnOnce() -> Result<S, CoreError>,
-    library: impl FnOnce() -> Result<T, CoreError>,
+async fn readable<S, T, R: Future<Output = Result<T, CoreError>>>(
+    settings: impl Future<Output = Result<S, CoreError>>,
+    rest: impl FnOnce() -> R,
 ) -> Result<(S, T), CoreError> {
-    let settings = settings()?;
-    Ok((settings, library()?))
+    let settings = settings.await?;
+    Ok((settings, rest().await?))
 }
 
-/// Start the models and open the window, or the startup screen when the profile cannot be read.
 pub(crate) fn start(cx: &mut App) {
-    match check(cx) {
-        Ok(profile) => crate::start_models(profile, cx),
-        Err(message) => show(message, cx),
-    }
+    crate::launch::checking(true, cx);
+    let checked = check_later(cx);
+    cx.spawn(async move |cx| {
+        let checked = checked.await;
+        cx.update(|cx| {
+            crate::launch::checking(false, cx);
+            match checked {
+                Ok(profile) => crate::start_models(profile, cx),
+                Err(message) => show(message, cx),
+            }
+        });
+    })
+    .detach();
 }
 
 fn show(message: String, cx: &mut App) {
@@ -90,18 +78,17 @@ fn show(message: String, cx: &mut App) {
         "app",
         &format!("Loading the library failed: {message}"),
     );
-    let options = WindowOptions {
-        // It draws no title bar of its own, so macOS moves and zooms it.
-        app_owns_titlebar_drag: false,
-        ..crate::main_window_options(cx)
-    };
-    let opened = gpui_kit::open_window(options, cx, |_, cx| {
-        cx.new(|_| StartupScreen {
-            error: message.into(),
-            checking: None,
-        })
-    });
-    crate::log_unless_open(opened, "The window", cx, |cx| cx.quit());
+    crate::launch::present(
+        cx,
+        crate::launch::options,
+        move |_, cx| {
+            cx.new(|_| StartupScreen {
+                error: message.into(),
+                checking: None,
+            })
+        },
+        |_, _| {},
+    );
 }
 
 struct StartupScreen {
@@ -124,9 +111,11 @@ impl StartupScreen {
                 this.checking = None;
                 match checked {
                     Ok(profile) => {
-                        // The workspace opens in its own window where this one stood.
-                        window.remove_window();
-                        cx.defer(move |cx| crate::start_models(profile, cx));
+                        let handle = window.window_handle();
+                        cx.defer(move |cx| {
+                            crate::launch::adopt(handle, cx);
+                            crate::start_models(profile, cx);
+                        });
                     }
                     Err(message) => {
                         this.error = message.into();
@@ -143,14 +132,13 @@ impl StartupScreen {
 impl Render for StartupScreen {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        v_flex()
-            .size_full()
+        let content = v_flex()
+            .flex_1()
+            .w_full()
             .items_center()
             .justify_center()
             .gap(space::M)
             .p(space::XXL)
-            .bg(theme.background)
-            .text_color(theme.foreground)
             .child(img("icon-splash.png").size(px(72.)))
             .child(
                 div()
@@ -170,7 +158,13 @@ impl Render for StartupScreen {
                 crate::widgets::try_again("startup-retry")
                     .loading(self.checking.is_some())
                     .on_click(cx.listener(|this, _, window, cx| this.retry(window, cx))),
-            )
+            );
+        v_flex()
+            .size_full()
+            .bg(theme.background)
+            .text_color(theme.foreground)
+            .child(crate::launch::title_bar(cx))
+            .child(content)
     }
 }
 
@@ -180,22 +174,27 @@ mod tests {
     use kchess_contracts::CoreError;
     use serde_json::{Value, json};
 
-    /// Settings the core could not read started as defaults, which the next save wrote over the
-    /// profile's: any failed read must keep the models from starting.
+    fn read<S, T>(
+        settings: Result<S, CoreError>,
+        library: impl FnOnce() -> Result<T, CoreError>,
+    ) -> Result<(S, T), CoreError> {
+        futures::executor::block_on(readable(async { settings }, || async { library() }))
+    }
+
     #[test]
     fn a_failed_read_keeps_the_models_from_starting() {
         assert_eq!(
-            readable(|| Ok(json!("settings")), || Ok(json!("library"))).map_err(|e| e.message),
+            read(Ok(json!("settings")), || Ok(json!("library"))).map_err(|e| e.message),
             Ok((json!("settings"), json!("library")))
         );
-        let failed = readable(
-            || Err::<(), _>(CoreError::new("The settings file is locked")),
+        let failed = read(
+            Err::<(), _>(CoreError::new("The settings file is locked")),
             || Ok(Value::Null),
         );
         assert_eq!(
             failed.map_err(|e| e.message),
             Err("The settings file is locked".into())
         );
-        assert!(readable(|| Ok(()), || Err::<(), _>(CoreError::new("x"))).is_err());
+        assert!(read(Ok(()), || Err::<(), _>(CoreError::new("x"))).is_err());
     }
 }

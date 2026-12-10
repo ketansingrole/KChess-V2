@@ -17,6 +17,7 @@ use fixtures::{
 };
 use kchess_core_lichess::lichess::accounts::Lichess;
 use kchess_core_lichess::lichess::client::LichessClient;
+use kchess_core_lichess::lichess::oauth::SIGN_IN_SCOPES;
 use kchess_core_lichess::lichess::policy::Policy;
 use sha2::{Digest, Sha256};
 use tokio::sync::mpsc;
@@ -106,18 +107,12 @@ async fn a_login_completes_through_the_loopback_callback() {
     assert_eq!(query["client_id"], "kchess-desktop");
     assert_eq!(query["code_challenge_method"], "S256");
     assert!(query["redirect_uri"].starts_with("http://127.0.0.1:"));
-    assert!(
-        query["scope"]
-            .split(' ')
-            .any(|scope| scope == "study:write")
-    );
-    assert!(
-        query["scope"]
-            .split(' ')
-            .any(|scope| scope == "follow:write")
-    );
-    assert!(query["scope"].split(' ').any(|scope| scope == "team:lead"));
-    assert_eq!(query["scope"].split(' ').count(), 20);
+    let asked: Vec<&str> = query["scope"].split(' ').collect();
+    assert!(asked.contains(&"board:play"));
+    assert!(!asked.contains(&"email:read"));
+    assert!(!asked.contains(&"msg:write"));
+    assert!(!asked.contains(&"team:lead"));
+    assert_eq!(asked.len(), SIGN_IN_SCOPES.len());
 
     // The token exchange proves the verifier behind the challenge, and carries the code.
     let exchange = query_of(&format!("http://x/?{}", origin.to("/api/token")[0].body));
@@ -138,4 +133,72 @@ async fn a_login_completes_through_the_loopback_callback() {
         store.logins.lock().unwrap().clone(),
         vec![("Alice".to_string(), "enc:lip_new".to_string())]
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sign_in_after_a_feature_was_refused_asks_for_its_scope_and_keeps_the_granted_ones() {
+    let origin = serve(|seen| match seen.path() {
+        "/api/token" => Reply::Json(
+            200,
+            r#"{"access_token":"lip_new","token_type":"Bearer"}"#.into(),
+        ),
+        "/api/account" => Reply::Json(200, r#"{"username":"Alice"}"#.into()),
+        "/api/token/test" => Reply::Json(
+            200,
+            r#"{"lip_old":{"userId":"alice","scopes":"board:play,engine:write,email:read","expires":null}}"#
+                .into(),
+        ),
+        "/inbox/Bob" => Reply::Json(403, r#"{"error":"Missing scope: msg:write"}"#.into()),
+        _ => Reply::Json(404, "{}".into()),
+    })
+    .await;
+    let host = Arc::new(Recording::default());
+    *host.answers.lock().unwrap() = default_answers();
+    let policy = Policy::with_timeout(
+        Arc::clone(&host) as Arc<dyn kchess_core_base::host::Host>,
+        Arc::clone(&host) as Arc<dyn kchess_core_store::usage::Meter>,
+        http_client(),
+        CancellationToken::new(),
+        Duration::from_secs(5),
+    );
+    let client = LichessClient::with_base(&origin.base, Arc::clone(&policy));
+    let lichess = Arc::new(Lichess::new(
+        client.clone(),
+        capabilities_for(&host),
+        MemoryStore::with_accounts(&[("Alice", true)]),
+        MemoryTokens::with(&[("Alice", "lip_old")]),
+        Arc::clone(&host) as Arc<dyn kchess_core_base::host::Host>,
+    ));
+
+    let refused = client
+        .post(
+            "/inbox/Bob",
+            &client.anonymous(kchess_contracts::types::UsageKind::Other),
+        )
+        .read_json::<serde_json::Value>()
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.message,
+        "Lichess has not yet allowed KChess to send private messages. Reconnect to allow it."
+    );
+
+    *host.browser.lock().unwrap() = Some(Box::new(move |url: String| {
+        let query = query_of(&url);
+        let callback = format!(
+            "{}?code=auth_code_1&state={}",
+            query["redirect_uri"], query["state"]
+        );
+        tokio::spawn(async move {
+            let _ = http_client().get(callback).send().await;
+        });
+    }));
+    lichess.connect_lichess(None).await.unwrap();
+    let opened = host.opened.lock().unwrap()[0].clone();
+    let query = query_of(&opened);
+    let asked: Vec<&str> = query["scope"].split(' ').collect();
+    assert!(asked.contains(&"msg:write"), "{asked:?}");
+    assert!(asked.contains(&"engine:write"), "{asked:?}");
+    assert!(!asked.contains(&"email:read"), "{asked:?}");
+    assert_eq!(asked.len(), SIGN_IN_SCOPES.len() + 2);
 }

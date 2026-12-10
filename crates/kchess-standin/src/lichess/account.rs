@@ -104,7 +104,6 @@ pub(super) fn own_account(
             let synced = session.lock().synced.clone();
             ndjson_lines(out, &synced)
         }
-        ("GET", "/api/account/email") => reply(out, &json!({ "email": ACCOUNT_EMAIL })),
         ("GET", "/api/account/kid") => {
             let kid = session.lock().kid;
             reply(out, &json!({ "kid": kid }))
@@ -130,9 +129,6 @@ pub(super) fn own_account(
         _ => return None,
     })
 }
-
-/// The connected account's email address.
-pub const ACCOUNT_EMAIL: &str = "tester@example.org";
 
 /// The account's game download waits while `hold_games` is set: a sync still running.
 pub(super) fn hold_games(session: &Handle) {

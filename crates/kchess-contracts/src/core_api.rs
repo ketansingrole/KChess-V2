@@ -140,8 +140,6 @@ core_api! {
         AccountPreferences = "accountPreferences" fn account_preferences(
             account: Username
         ) -> Reply<crate::types::LichessPreferences>;
-        /// A connected account's email address on Lichess.
-        AccountEmail = "accountEmail" fn account_email(account: Username) -> Reply<String>;
         /// Whether a connected account is in Lichess's kid mode.
         AccountKid = "accountKid" fn account_kid(account: Username) -> Reply<bool>;
         /// Turn a connected account's kid mode on or off on Lichess. Answers `true` once done.
@@ -1375,6 +1373,8 @@ core_api! {
         RemoveLeftovers = "removeLeftovers" fn remove_leftovers() -> ();
         #[writes(Usage)]
         ResetUsage = "resetUsage" fn reset_usage() -> ();
+        #[writes(Accounts)]
+        DeleteAllData = "deleteAllData" fn delete_all_data() -> ();
         /// The user's own app themes from the profile's themes folder, with a line per file that
         /// could not be used.
         CustomThemes = "customThemes" fn custom_themes() -> CustomThemeReport;

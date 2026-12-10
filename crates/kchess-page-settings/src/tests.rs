@@ -8,6 +8,7 @@
 // Named, not `super::*`: that would bring in GPUI's own `test` attribute.
 
 use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{
@@ -128,6 +129,13 @@ struct Settings {
 }
 
 impl Settings {
+    fn notifications(&mut self) -> usize {
+        self.drawn(|window, cx| {
+            use gpui_kit::component::WindowExt as _;
+            window.notifications(cx).len()
+        })
+    }
+
     fn drawn<R>(&mut self, read: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> R) -> R {
         self.app.cx().run_until_parked();
         self.app
@@ -146,6 +154,15 @@ impl Settings {
         self.app
             .cx()
             .update(|cx| page.update(cx, |page, cx| page.show(section, cx)));
+        self.drawn(|_, _| ());
+    }
+
+    fn reveal(&mut self, section: Section, title: &'static str) {
+        let page = self.page.clone();
+        self.app
+            .cx()
+            .update(|cx| page.update(cx, |page, cx| page.reveal(section, title, cx)));
+        self.drawn(|_, _| ());
         self.drawn(|_, _| ());
     }
 
@@ -281,4 +298,29 @@ fn open_with(cx: &mut gpui_kit::TestAppContext, change: impl FnOnce(&Script)) ->
     };
     settings.drawn(|_, _| ());
     settings
+}
+
+#[gpui_kit::test]
+fn about_opens_the_privacy_policy_in_kchess(cx: &mut gpui_kit::TestAppContext) {
+    static OPENED: AtomicUsize = AtomicUsize::new(0);
+    let mut settings = open(cx);
+    settings.show(Section::Updates);
+    assert!(!settings.shows("about-privacy"));
+    settings.app.with_window(|_, cx| {
+        cx.set_global(crate::host::Host {
+            open_privacy: Some(|_, _| {
+                OPENED.fetch_add(1, Ordering::SeqCst);
+            }),
+            ..Default::default()
+        })
+    });
+    settings.show(Section::Updates);
+    let (name, role) = settings.drawn(|window, _| {
+        let link = window.find("about-privacy");
+        (link.label().map(str::to_string), link.role())
+    });
+    assert_eq!(name.as_deref(), Some("Privacy"));
+    assert_eq!(role, Some(gpui_kit::Role::Link));
+    settings.click("about-privacy");
+    assert_eq!(OPENED.load(Ordering::SeqCst), 1);
 }

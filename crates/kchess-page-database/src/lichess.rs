@@ -29,25 +29,13 @@ const RATINGS: [(u32, &str); 4] = [
 ];
 pub(crate) const RATING: u32 = 2400;
 
-/// "2026-10" as "October 2026".
 fn month_label(month: &str) -> String {
-    const NAMES: [&str; 12] = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ];
     let named = month.split_once('-').and_then(|(year, number)| {
-        let name = NAMES.get(number.parse::<usize>().ok()?.checked_sub(1)?)?;
-        Some(format!("{name} {year}"))
+        kchess_ui::dates::month_format(
+            year.parse().ok()?,
+            number.parse().ok()?,
+            kchess_ui::locale::Form::LongMonthYear,
+        )
     });
     named.unwrap_or_else(|| month.to_string())
 }

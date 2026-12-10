@@ -10,7 +10,7 @@ use super::SettingsPage;
 use crate::theme::Palette;
 use kchess_contracts::types::AiEffort;
 use kchess_ui::icon;
-use kchess_ui_board::ai::{self, USAGE_SETTINGS};
+use kchess_ui_board::ai::{self, SENT_TO_OPENAI, USAGE_SETTINGS};
 
 /// What the pickers show: the models, and the chosen model and effort.
 pub(super) type Shown = (Vec<(String, String)>, Option<String>, AiEffort);
@@ -22,6 +22,15 @@ pub(crate) const EFFORTS: [(AiEffort, &str); 4] = [
     (AiEffort::Medium, "Medium"),
     (AiEffort::High, "High"),
 ];
+
+fn chatgpt_hint(email: Option<String>, connected: bool) -> SharedString {
+    match email {
+        Some(email) if connected => format!("{email} · {SENT_TO_OPENAI}").into(),
+        _ if connected => format!("Connected · {SENT_TO_OPENAI}").into(),
+        _ => format!("Explain mistakes and puzzles with your Plus or Pro plan. {SENT_TO_OPENAI}")
+            .into(),
+    }
+}
 
 impl SettingsPage {
     /// Puts the account's models and the saved choices into the pickers.
@@ -117,11 +126,7 @@ impl SettingsPage {
                 })
                 .into_any_element()
         };
-        let hint: SharedString = match email {
-            Some(email) if connected => email.into(),
-            _ if connected => "Connected".into(),
-            _ => "Explain mistakes and puzzles with your Plus or Pro plan".into(),
-        };
+        let hint = chatgpt_hint(email, connected);
         let rows = self
             .rows()
             .row("ChatGPT", Some(hint), account, None, palette);
@@ -147,5 +152,24 @@ impl SettingsPage {
             palette,
         )
         .card(palette)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::chatgpt_hint;
+
+    #[test]
+    fn the_chatgpt_row_says_what_goes_to_openai_before_and_after_connecting() {
+        for (email, connected) in [
+            (None, false),
+            (None, true),
+            (Some("player@example.org".to_string()), true),
+        ] {
+            let hint = chatgpt_hint(email, connected);
+            assert!(hint.contains("go to OpenAI"), "{hint}");
+            assert!(hint.contains("the position, the move"), "{hint}");
+        }
+        assert!(chatgpt_hint(Some("player@example.org".into()), true).starts_with("player@"));
     }
 }
