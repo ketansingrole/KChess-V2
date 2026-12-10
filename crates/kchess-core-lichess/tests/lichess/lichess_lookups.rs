@@ -252,3 +252,54 @@ async fn asks_the_masters_database_and_lists_its_top_games() {
     assert_eq!(game.san.as_deref(), Some("e4"));
     assert_eq!(game.winner, Some(kchess_domain::color::Color::White));
 }
+
+struct Unanswered {
+    open: Arc<AtomicUsize>,
+}
+
+struct Open(Arc<AtomicUsize>);
+
+impl Drop for Open {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+impl Transport for Unanswered {
+    fn execute(&self, _: reqwest::Request) -> Answer {
+        self.open.fetch_add(1, Ordering::SeqCst);
+        let open = Open(Arc::clone(&self.open));
+        Box::pin(async move {
+            let _open = open;
+            std::future::pending().await
+        })
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_lookup_its_caller_leaves_stops_asking_lichess() {
+    let open = Arc::new(AtomicUsize::new(0));
+    let http = Http::build(
+        http_client_builder(),
+        None,
+        None,
+        Some(Arc::new(Unanswered {
+            open: Arc::clone(&open),
+        }) as Arc<dyn Transport>),
+    )
+    .unwrap();
+    let lookups = Arc::new(lookups_over(http, "http://lookups.test", 1_000_000_000));
+    let asking = Arc::clone(&lookups);
+    let left =
+        tokio::spawn(async move { asking.service.lookup(Kind::Opening, INITIAL, None).await });
+    while open.load(Ordering::SeqCst) == 0 {
+        tokio::task::yield_now().await;
+    }
+    left.abort();
+    let _ = left.await;
+    assert_eq!(
+        open.load(Ordering::SeqCst),
+        0,
+        "the request outlived its lookup"
+    );
+}

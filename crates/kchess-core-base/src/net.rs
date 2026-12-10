@@ -53,7 +53,24 @@ impl NetError {
     }
 
     pub fn never_answered(&self) -> bool {
-        self.is_request() && !self.is_timeout()
+        self.is_request() && (!self.is_timeout() || self.connection_died())
+    }
+
+    fn connection_died(&self) -> bool {
+        let NetError::Http(cause) = self else {
+            return false;
+        };
+        let mut source = std::error::Error::source(cause);
+        while let Some(inner) = source {
+            if inner
+                .downcast_ref::<hyper::Error>()
+                .is_some_and(hyper::Error::is_timeout)
+            {
+                return true;
+            }
+            source = inner.source();
+        }
+        false
     }
 
     /// The same failure without its URL, for a message a person reads.
@@ -492,5 +509,59 @@ mod tests {
         );
         let mut response = answered("thirteen byte");
         assert_eq!(read_bounded(&mut response, 12).await.expect("read"), None);
+    }
+
+    #[tokio::test]
+    async fn a_connection_its_ping_found_dead_never_answered() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let silent = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            std::future::pending::<()>().await;
+            drop(socket);
+        });
+        let client = kchess_host::http::client()
+            .no_proxy()
+            .http2_prior_knowledge()
+            .http2_keep_alive_interval(Duration::from_millis(100))
+            .http2_keep_alive_timeout(Duration::from_millis(100))
+            .build()
+            .unwrap();
+        let cause = NetError::from(
+            client
+                .get(format!("http://{address}/api/account"))
+                .send()
+                .await
+                .expect_err("nothing answers"),
+        );
+        silent.abort();
+        assert!(cause.is_timeout());
+        assert!(cause.never_answered());
+    }
+
+    #[tokio::test]
+    async fn a_request_out_of_its_own_time_was_not_lost() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let silent = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            std::future::pending::<()>().await;
+            drop(socket);
+        });
+        let client = kchess_host::http::client()
+            .no_proxy()
+            .timeout(Duration::from_millis(200))
+            .build()
+            .unwrap();
+        let cause = NetError::from(
+            client
+                .get(format!("http://{address}/api/account"))
+                .send()
+                .await
+                .expect_err("nothing answers"),
+        );
+        silent.abort();
+        assert!(cause.is_timeout());
+        assert!(!cause.never_answered());
     }
 }
