@@ -849,7 +849,10 @@ fn community_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
         each(list).filter_map(|entry| text(&entry.name)).collect()
     };
     for name in named(&day.studies) {
-        items.push(item(ActivityKind::Study, said::activity_created_study(name)));
+        items.push(item(
+            ActivityKind::Study,
+            said::activity_created_study(name),
+        ));
     }
     for name in named(&day.teams) {
         items.push(item(ActivityKind::Team, said::activity_joined_team(name)));
@@ -858,7 +861,10 @@ fn community_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
         items.push(item(ActivityKind::Post, said::activity_posted_in(name)));
     }
     for name in named(&day.simuls) {
-        items.push(item(ActivityKind::Simul, said::activity_took_part_in_simul(name)));
+        items.push(item(
+            ActivityKind::Simul,
+            said::activity_took_part_in_simul(name),
+        ));
     }
     for name in named(&day.practice) {
         items.push(item(ActivityKind::Puzzles, said::activity_practised(name)));

@@ -9,8 +9,8 @@ pub mod model;
 pub mod server;
 
 use crate::js;
-use crate::said;
 use crate::records::challenge::OnlineOptions;
+use crate::said;
 use connection::{OnlineConnection, OnlinePhase};
 use model::{
     Call, ChatEntry, ChatHeard, ChatRoom, Ctx, GamePhase, Left, Model, Offer, OnlineAction, Op,

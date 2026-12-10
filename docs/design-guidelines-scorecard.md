@@ -44,7 +44,7 @@ reviews hold are cited from the published texts as their reviewers know them.
 | Writing | 7 | 9 | 9.5 |
 | Perceived performance | 8 | 9 | 9.5 |
 | Privacy and trust | 7.5 | 9 | 9.5 |
-| Localization | 2 | 9 | 9.5 |
+| Localization | 2 | 9.5 | 9.5 |
 
 ## What holds it up
 
@@ -240,7 +240,7 @@ profile (ADR 0082). What remains:
 - Delete all data erases the profile when KChess quits: erase it before quitting, so a crash in
   between cannot leave it.
 
-### Localization (9)
+### Localization (9.5)
 
 Dates, times, numbers and plural forms follow the system's region, through ICU4X's CLDR
 formatters (ADR 0084): the region is read on macOS (with its 24-hour switch), Windows (with its
@@ -281,17 +281,34 @@ overrides it (System, English (UK), Deutsch, العربية), redrawing every wi
 menus at once; dates and numbers take the chosen language in the system's region. Variant, speed,
 piece and side names come from the catalog, not from `kchess-domain`'s English labels. The layout
 audit runs every page at every size in German and in Arabic as well as under both pseudo-locales.
+The core's messages carry ids (ADR 0205): its errors, notices, status lines, the activity feed,
+insight bands and the service's start and refusal reasons are 658 entries of one more catalog
+(`crates/kchess-domain/src/said/`), sent as an id with typed arguments beside the English text
+the log and older clients read; plurals and case-dependent sentences are Fluent selectors, never
+English joined in code. The app writes each in the language shown, and every entry has a German
+and an Arabic draft. The sign-in page the core serves to the browser follows the browser's
+language. Two boundary tests refuse a literal or `format!` written into `Said::data` in the
+core-side crates and a contract field of words typed as a String; `CoreError` cannot be made from
+a string. Pages kept open relabel when the language changes (ADR 0204): inputs' placeholders and
+fixed selects rebuild through the notification the menus use, and a test opens every page,
+switches to German, and fails on any English label left on a page that was not reopened.
+
 What remains:
 
-- Messages composed in the core stay English: about 1,100 literals in `kchess-core*` and
-  `kchess-contracts` (errors, notices, Lichess's reasons) reach the app as text. Each needs a typed
-  reason the app words for itself. Estimated 8–12 engineer-days.
-- Data stays as it is, by design: PGN tags, Lichess's own names, opening, lesson and endgame text,
-  and Quick Pick's search keywords. Voice input and its commands stay English.
-- The German and Arabic catalogs are unreviewed machine drafts: the score assumes a native
-  reviewer signs them off. Until then they may read stiffly or wrongly in places.
-- A page that built its text when it opened shows the earlier language after a switch until it is
-  opened again.
+- **Outside KChess's control: a native review.** The German and Arabic catalogs, the app's 3,503
+  entries and the core's 658, are machine drafts, marked as such in every file and still
+  unreviewed. The score assumes a native reviewer signs them off; until then they may read
+  stiffly or wrongly in places.
+- `kchess-domain`'s own sentences are still English: the board editor's FEN problems, game-end
+  reasons stored with each game, the computer game's verdicts, the online game's notifications,
+  the coach's prompts, lessons and endgame text, and fallback names ("Anonymous", "Stockfish level
+  3", "Chapter 2", "Your games"), about 150 literals in 30 files. They can take ids the same way.
+- Data stays as it is, by design, and the boundary test lists it (`DATA_FIELDS`): Lichess's own
+  reasons, descriptions and chat, a player's notes and messages, file and folder names in a
+  reason, a library's or the system's error text inside a message, notifications kept as they were
+  shown, PGN tags and names. Voice input and its commands stay English.
+- Failures the app keeps as the string it showed (an engine page's last error) are written in the
+  language shown when they arrive, not again after a switch.
 - The right-to-left lint reads syntax: an edge written into a `StyleRefinement`, or a
   `div().flex()` row, passes it, and only the audit sees them. How macOS's traffic lights and
   Windows' caption buttons sit beside a right-to-left layout is not verified.
@@ -304,5 +321,5 @@ What remains:
 | #975 | Accessibility, Motion, Platform, Input, Navigation, Feedback, Errors, Onboarding, Writing |
 | This pull request | Layout, Perceived performance, Privacy, Localization (the system's formats) |
 | Visual design (`wt/visual2`) | Visual design (colour roles, tint and fade steps, two elevation levels, heading roles and outlined icons, each held by a lint) |
-| Localization (`wt/l10n2`) | Localization (a Fluent catalog every page reads, a lint over all of them and a pseudo-locale audit of every page; right to left; German and Arabic drafts with a Language setting) |
+| Localization (`wt/l10n2`) | Localization (a Fluent catalog every page reads, a lint over all of them and a pseudo-locale audit of every page; right to left; German and Arabic drafts with a Language setting; pages relabel live; the core's messages carry ids) |
 | Input, onboarding, consistency (`wt/polish`) | Consistency (one component per role, one name per action, the tokens in the gallery, each held by a lint), Input (keys in tooltips and menus, sidebar rows' menus by mouse and Shift+F10, notifications' More actions, 28 px icon targets with a lint), Onboarding (help for every page, opened in place; Report a Problem in KChess) |

@@ -1,7 +1,6 @@
 //! The lists: the timeline's tournaments (with the account's teams' arenas and Swiss events),
 //! a team's latest events, and the arenas a player made or played.
 
-use kchess_contracts::said::{self, Said};
 use super::arena::arena_summary;
 use super::swiss::swiss_read;
 use super::{RawArena, RawArenaList, RawPlayed, RawSwiss};
@@ -10,6 +9,7 @@ use crate::lichess::accounts::{Lichess, path_segment};
 use crate::lichess::client::Lane;
 use crate::lichess::decode::Loose;
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
+use kchess_contracts::said::{self, Said};
 use kchess_contracts::types::{
     PlayedTournament, TournamentList, TournamentStatus, TournamentSummary, TournamentTeam,
     UsageKind,

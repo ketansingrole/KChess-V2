@@ -249,10 +249,10 @@ fn lobby_status(lobby: Option<&LobbyState>, receive: bool, palette: &Palette) ->
                 palette.error,
             ),
             OnlinePhase::Disconnected => (
-                lobby.message.as_ref().map_or_else(
-                    || text::online::NOT_CONNECTED_TO_LICHESS.into(),
-                    text::said,
-                ),
+                lobby
+                    .message
+                    .as_ref()
+                    .map_or_else(|| text::online::NOT_CONNECTED_TO_LICHESS.into(), text::said),
                 palette.error,
             ),
             _ => (

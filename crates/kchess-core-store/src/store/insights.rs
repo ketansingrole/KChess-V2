@@ -14,6 +14,7 @@ use super::sql::Sql as _;
 use crate::host::{Host, Level};
 use crate::tablebase::slips;
 use kchess_contracts::error::{CoreError, Result};
+use kchess_contracts::said::{self, Said};
 use kchess_contracts::types::{
     AccuracyReport, BandRecord, Blunders, BlundersByTime, ByColor, ClockAt, EndgameGoal,
     EndgameRecord, EndgameReport, EndingRecord, GameDbStructure, GameRecord, InsightsQuery,
@@ -31,7 +32,6 @@ use kchess_domain::review::MoveVerdict;
 use kchess_domain::tactics::{self, MissedTactic};
 use kchess_domain::time_use::{PHASES, TimeUse, time_use};
 use kchess_domain::variant::{VARIANTS, Variant};
-use kchess_contracts::said::{self, Said};
 
 const NEG_INF: f64 = f64::NEG_INFINITY;
 const INF: f64 = f64::INFINITY;

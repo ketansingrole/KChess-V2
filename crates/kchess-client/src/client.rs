@@ -79,7 +79,11 @@ impl std::fmt::Display for ConnectError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ConnectError::NotRunning => {
-                write!(f, "{}", kchess_contracts::said::NO_KCHESS_CORE_RUNS_FOR_THIS_PROFILE)
+                write!(
+                    f,
+                    "{}",
+                    kchess_contracts::said::NO_KCHESS_CORE_RUNS_FOR_THIS_PROFILE
+                )
             }
             ConnectError::Refused { message, .. } => write!(f, "{message}"),
             ConnectError::Failed(message) => write!(f, "{message}"),
@@ -193,7 +197,9 @@ impl Client {
         hello: &Hello,
     ) -> Result<(Client, mpsc::UnboundedReceiver<ClientEvent>), ConnectError> {
         let profile = discovery::canonical(profile).map_err(|error| {
-            ConnectError::Failed(kchess_contracts::said::the_profile_is_unavailable(error.to_string()))
+            ConnectError::Failed(kchess_contracts::said::the_profile_is_unavailable(
+                error.to_string(),
+            ))
         })?;
         let Some(info) = discovery::read_info(&profile) else {
             return Err(ConnectError::NotRunning);
@@ -435,16 +441,21 @@ pub async fn connect_or_start_within(
             }
             Launched::Ended(status) => {
                 return Err(ConnectError::Failed(
-                    kchess_contracts::said::the_kchess_core_stopped_as_it_started_with(status.to_string()),
+                    kchess_contracts::said::the_kchess_core_stopped_as_it_started_with(
+                        status.to_string(),
+                    ),
                 ));
             }
         }
     }
 }
 
-const NOT_STARTED_IN_TIME: kchess_contracts::said::Said = kchess_contracts::said::THE_KCHESS_CORE_DID_NOT_START_IN_TIME;
-const STOPPED_STARTING: kchess_contracts::said::Said = kchess_contracts::said::THE_KCHESS_CORE_STOPPED_AS_IT_STARTED;
-const STILL_RUNNING: kchess_contracts::said::Said = kchess_contracts::said::ANOTHER_KCHESS_CORE_STILL_HOLDS_THIS_PROFILE;
+const NOT_STARTED_IN_TIME: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_KCHESS_CORE_DID_NOT_START_IN_TIME;
+const STOPPED_STARTING: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_KCHESS_CORE_STOPPED_AS_IT_STARTED;
+const STILL_RUNNING: kchess_contracts::said::Said =
+    kchess_contracts::said::ANOTHER_KCHESS_CORE_STILL_HOLDS_THIS_PROFILE;
 
 fn late_start(profile: &Path) -> kchess_contracts::said::Said {
     let held = std::fs::OpenOptions::new()
@@ -503,8 +514,9 @@ fn service_binary(bundled: &Path, sandboxed: bool) -> PathBuf {
 /// on `core.start.lock`, then reports the first already running and exits.
 fn launch(profile: &Path, start: &Start) -> Result<oneshot::Receiver<Launched>, ConnectError> {
     let binary = service_binary(&start.binary, kchess_host::app_store());
-    let config = serde_json::to_string(&start.config)
-        .map_err(|error| ConnectError::Failed(kchess_contracts::said::Said::data(error.to_string())))?;
+    let config = serde_json::to_string(&start.config).map_err(|error| {
+        ConnectError::Failed(kchess_contracts::said::Said::data(error.to_string()))
+    })?;
     let mut command = std::process::Command::new(binary);
     command
         .arg("serve")
@@ -529,7 +541,9 @@ fn launch(profile: &Path, start: &Start) -> Result<oneshot::Receiver<Launched>, 
         command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
     }
     let mut child = kchess_host::executables::spawn_child(|| command.spawn()).map_err(|error| {
-        ConnectError::Failed(kchess_contracts::said::the_kchess_core_could_not_start(error.to_string()))
+        ConnectError::Failed(kchess_contracts::said::the_kchess_core_could_not_start(
+            error.to_string(),
+        ))
     })?;
     let (reported, started) = oneshot::channel();
     let output = child.stdout.take();

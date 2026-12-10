@@ -545,7 +545,9 @@ impl PositionLookups {
                     saved: saved.clone(),
                     cached: true,
                     stale: true,
-                    message: Some(kchess_contracts::said::COULD_NOT_REFRESH_SHOWING_THE_SAVED_LOOKUP),
+                    message: Some(
+                        kchess_contracts::said::COULD_NOT_REFRESH_SHOWING_THE_SAVED_LOOKUP,
+                    ),
                 }),
                 None => Err(cause),
             },
@@ -668,7 +670,10 @@ fn master_game_error(cause: CoreError) -> CoreError {
     match cause.kind {
         Some(ErrorKind::RateLimited | ErrorKind::TimedOut) => cause,
         _ if cause.aborted => cause,
-        Some(ErrorKind::Login) => explorer_error(cause, kchess_contracts::said::THE_MASTER_GAME_COULD_NOT_BE_LOADED),
+        Some(ErrorKind::Login) => explorer_error(
+            cause,
+            kchess_contracts::said::THE_MASTER_GAME_COULD_NOT_BE_LOADED,
+        ),
         _ => cause.with_message(kchess_contracts::said::THE_MASTER_GAME_COULD_NOT_BE_LOADED),
     }
 }

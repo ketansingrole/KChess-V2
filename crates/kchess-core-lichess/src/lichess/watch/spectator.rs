@@ -268,7 +268,8 @@ struct Control {
 }
 
 /// What a viewer is told when the featured game is in a variant KChess does not play.
-const UNPLAYABLE: kchess_contracts::said::Said = kchess_contracts::said::KCHESS_DOES_NOT_PLAY_THIS_VARIANT;
+const UNPLAYABLE: kchess_contracts::said::Said =
+    kchess_contracts::said::KCHESS_DOES_NOT_PLAY_THIS_VARIANT;
 
 /// The TV game being followed, with what the feed has shown of it.
 #[derive(Default)]
@@ -450,9 +451,9 @@ impl Spectator {
                     round_id: id.clone(),
                     games: Vec::new(),
                     ended: Some(true),
-                    error: outcome
-                        .err()
-                        .map(|cause| said_or(cause, kchess_contracts::said::THE_BROADCAST_FEED_STOPPED)),
+                    error: outcome.err().map(|cause| {
+                        said_or(cause, kchess_contracts::said::THE_BROADCAST_FEED_STOPPED)
+                    }),
                 });
             }
         });
@@ -471,7 +472,10 @@ fn round_of(pgn: &str) -> Option<String> {
 }
 
 /// A failure's message, or `fallback` when it says nothing.
-fn said_or(cause: CoreError, fallback: kchess_contracts::said::Said) -> kchess_contracts::said::Said {
+fn said_or(
+    cause: CoreError,
+    fallback: kchess_contracts::said::Said,
+) -> kchess_contracts::said::Said {
     if cause.message.is_empty() {
         fallback
     } else {
@@ -910,7 +914,10 @@ impl Inner {
         let mut track = lock(&follow.track);
         let done = match fetched {
             Err(cause) => {
-                current.moves_error = Some(said_or(cause, kchess_contracts::said::LICHESS_DID_NOT_SEND_THE_MOVES));
+                current.moves_error = Some(said_or(
+                    cause,
+                    kchess_contracts::said::LICHESS_DID_NOT_SEND_THE_MOVES,
+                ));
                 false
             }
             Ok(game) => {

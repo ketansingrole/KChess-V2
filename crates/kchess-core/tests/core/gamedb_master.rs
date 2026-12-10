@@ -142,7 +142,7 @@ fn phases(host: &support::Recording) -> Vec<(String, Option<String>)> {
         .map(|p| {
             (
                 p["phase"].as_str().expect("a phase").to_string(),
-                p["message"].as_str().map(str::to_string),
+                p["month"].as_str().map(str::to_string),
             )
         })
         .collect()

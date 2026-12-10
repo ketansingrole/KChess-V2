@@ -504,11 +504,7 @@ impl Run<'_> {
 /// One line for a finished game: who won and how, from Lichess's status name (`mate`,
 /// `resign`, `outoftime`, ...). The "how" is kept only when it fits the result, so a status that
 /// contradicts the winner (or an unfamiliar one) still says who won and nothing false.
-pub(crate) fn outcome_line(
-    winner: Option<Color>,
-    reason: &Named<GameStatus>,
-    ours: Color,
-) -> Said {
+pub(crate) fn outcome_line(winner: Option<Color>, reason: &Named<GameStatus>, ours: Color) -> Said {
     let reason = reason.known();
     if reason.is_some_and(GameStatus::aborted) {
         return said::GAME_ABORTED;

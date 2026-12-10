@@ -63,9 +63,16 @@ fn data_written_here(files: &[(String, String)]) -> Vec<String> {
         let text = shipped(text);
         for (at, _) in text.match_indices("Said::data(") {
             let given = text[at + "Said::data(".len()..].trim_start();
-            let written = ["\"", "r\"", "r#\"", "format!(", "&format!(", "String::from(\""]
-                .iter()
-                .any(|start| given.starts_with(start));
+            let written = [
+                "\"",
+                "r\"",
+                "r#\"",
+                "format!(",
+                "&format!(",
+                "String::from(\"",
+            ]
+            .iter()
+            .any(|start| given.starts_with(start));
             if written {
                 let line = text[..at].matches('\n').count() + 1;
                 found.push(format!("{path}:{line}"));
@@ -200,7 +207,10 @@ fn data_is_told_apart_from_words_written_in_the_core() {
     )];
     assert_eq!(
         data_written_here(&files),
-        ["crates/kchess-core/src/x.rs:1", "crates/kchess-core/src/x.rs:2"]
+        [
+            "crates/kchess-core/src/x.rs:1",
+            "crates/kchess-core/src/x.rs:2"
+        ]
     );
     let fields = wording_fields(
         "types/x.rs",

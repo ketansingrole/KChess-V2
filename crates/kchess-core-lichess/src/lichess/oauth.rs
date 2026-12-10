@@ -279,7 +279,8 @@ pub(crate) async fn wait_for_callback(
     on_return: &(dyn Fn() + Sync),
 ) -> CoreResult<String> {
     let look = look();
-    let page = |authorized, accept_language: &str| callback_page(authorized, &look, accept_language);
+    let page =
+        |authorized, accept_language: &str| callback_page(authorized, &look, accept_language);
     let redirect = Redirect {
         path: "/callback",
         state,

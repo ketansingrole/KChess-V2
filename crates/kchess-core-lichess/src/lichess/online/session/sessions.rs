@@ -68,19 +68,18 @@ impl OnlineSession {
             if let Some(controller) = st.game_controller.take() {
                 controller.token.cancel();
             }
-            let report = if !st.protected_game.is_empty()
-                || (report_unverified && st.recovery_unverified)
-            {
-                Some((
-                    OnlinePhase::Disconnected,
-                    st.protected_game.clone(),
-                    Some(kchess_contracts::said::RECONNECT_TO_VERIFY_BEFORE_ASSISTANCE),
-                ))
-            } else if leaving_correspondence {
-                Some((OnlinePhase::Idle, String::new(), None))
-            } else {
-                None
-            };
+            let report =
+                if !st.protected_game.is_empty() || (report_unverified && st.recovery_unverified) {
+                    Some((
+                        OnlinePhase::Disconnected,
+                        st.protected_game.clone(),
+                        Some(kchess_contracts::said::RECONNECT_TO_VERIFY_BEFORE_ASSISTANCE),
+                    ))
+                } else if leaving_correspondence {
+                    Some((OnlinePhase::Idle, String::new(), None))
+                } else {
+                    None
+                };
             let epoch = st.epoch;
             let account = st.current_account.clone();
             let phase_report =
@@ -99,7 +98,14 @@ impl OnlineSession {
         // The accounts the ended streams covered are watched until a new stream covers them.
         self.sync_streams();
         if let Some((session, account, game, phase, message)) = phase_report {
-            self.emit_state(session, &account, &game, Lane::Game, phase, message.as_ref());
+            self.emit_state(
+                session,
+                &account,
+                &game,
+                Lane::Game,
+                phase,
+                message.as_ref(),
+            );
         } else {
             // Nothing left to report, but the live game is gone: the engines may work again.
             self.refresh_assistance();

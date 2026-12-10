@@ -32,7 +32,8 @@ impl StreamRequest {
 }
 
 pub(crate) type Emitter = Arc<dyn Fn(Value) + Send + Sync>;
-pub(crate) type Quiet = Arc<dyn Fn(OnlinePhase, Option<&kchess_contracts::said::Said>) + Send + Sync>;
+pub(crate) type Quiet =
+    Arc<dyn Fn(OnlinePhase, Option<&kchess_contracts::said::Said>) + Send + Sync>;
 
 /// How one `listen` runs (`ListenOptions`), with the session facts it captured at the start.
 #[derive(Clone)]

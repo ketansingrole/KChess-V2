@@ -489,7 +489,9 @@ async fn analyze(
         .await,
     );
     match failed {
-        Some(error) => Err(error.map_or_else(|| "The analysis failed.".into(), |said| said.english())),
+        Some(error) => {
+            Err(error.map_or_else(|| "The analysis failed.".into(), |said| said.english()))
+        }
         None => Ok(()),
     }
 }

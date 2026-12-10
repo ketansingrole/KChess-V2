@@ -280,8 +280,11 @@ fn failed_with(said: kchess_contracts::said::Said) -> StartReport {
 }
 
 pub async fn start(options: ServeOptions) -> Result<Serving, StartReport> {
-    let profile: PathBuf = discovery::canonical(&options.config.data_dir)
-        .map_err(|error| failed_with(kchess_contracts::said::the_profile_is_unavailable(error.to_string())))?;
+    let profile: PathBuf = discovery::canonical(&options.config.data_dir).map_err(|error| {
+        failed_with(kchess_contracts::said::the_profile_is_unavailable(
+            error.to_string(),
+        ))
+    })?;
     let starting = hold_start_lock(&profile).await?;
     let host = Arc::new(ServiceHost::new(&profile));
     let mut config = options.config;
@@ -300,10 +303,16 @@ pub async fn start(options: ServeOptions) -> Result<Serving, StartReport> {
     // before binding, a client never sends a token to whatever holds the socket's name instead.
     let _ = std::fs::remove_file(profile.join(discovery::INFO_FILE));
     let _ = std::fs::remove_file(profile.join(discovery::TOKEN_FILE));
-    let socket = discovery::socket_path(&profile)
-        .map_err(|error| failed_with(kchess_contracts::said::the_socket_folder_is_unavailable(error.to_string())))?;
-    let listener = Listener::bind(&socket)
-        .map_err(|error| failed_with(kchess_contracts::said::the_socket_could_not_open(error.to_string())))?;
+    let socket = discovery::socket_path(&profile).map_err(|error| {
+        failed_with(kchess_contracts::said::the_socket_folder_is_unavailable(
+            error.to_string(),
+        ))
+    })?;
+    let listener = Listener::bind(&socket).map_err(|error| {
+        failed_with(kchess_contracts::said::the_socket_could_not_open(
+            error.to_string(),
+        ))
+    })?;
     // Removed while the closing core still holds the lock: once it is released, a successor may
     // bind the same socket path and write its own discovery files, which a removal after the close
     // took away, leaving the new core unreachable.
@@ -316,10 +325,15 @@ pub async fn start(options: ServeOptions) -> Result<Serving, StartReport> {
             let _ = std::fs::remove_file(profile.join(discovery::TOKEN_FILE));
         });
     }
-    let token =
-        discovery::new_token().map_err(|error| failed_with(kchess_contracts::said::no_token(error.to_string())))?;
-    discovery::write_private(&profile.join(discovery::TOKEN_FILE), token.as_bytes())
-        .map_err(|error| failed_with(kchess_contracts::said::the_token_could_not_be_written(error.to_string())))?;
+    let token = discovery::new_token()
+        .map_err(|error| failed_with(kchess_contracts::said::no_token(error.to_string())))?;
+    discovery::write_private(&profile.join(discovery::TOKEN_FILE), token.as_bytes()).map_err(
+        |error| {
+            failed_with(kchess_contracts::said::the_token_could_not_be_written(
+                error.to_string(),
+            ))
+        },
+    )?;
     let info = CoreInfo {
         pid: std::process::id(),
         socket: socket.to_string_lossy().to_string(),
@@ -327,14 +341,14 @@ pub async fn start(options: ServeOptions) -> Result<Serving, StartReport> {
         protocol: protocol::protocol(),
         started_at: u64::try_from(kchess_core::time::now_ms()).unwrap_or(0),
     };
-    let text = serde_json::to_vec_pretty(&info).map_err(|error| failed_with(kchess_contracts::said::Said::data(error.to_string())))?;
-    discovery::write_private(&profile.join(discovery::INFO_FILE), &text)
-        .map_err(|error| {
-            failed_with(kchess_contracts::said::file_could_not_be_written(
-                "core.json",
-                error.to_string(),
-            ))
-        })?;
+    let text = serde_json::to_vec_pretty(&info)
+        .map_err(|error| failed_with(kchess_contracts::said::Said::data(error.to_string())))?;
+    discovery::write_private(&profile.join(discovery::INFO_FILE), &text).map_err(|error| {
+        failed_with(kchess_contracts::said::file_could_not_be_written(
+            "core.json",
+            error.to_string(),
+        ))
+    })?;
     drop(starting);
     host.log(
         Level::Info,
@@ -807,7 +821,12 @@ mod tests {
             .expect("a frame");
         assert_eq!(
             serde_json::to_value(&answer).expect("json"),
-            json!({ "type": "result", "id": 7, "error": "The answer was too large to send." })
+            json!({
+                "type": "result",
+                "id": 7,
+                "error": "The answer was too large to send.",
+                "said": { "id": "core-the-answer-was-too-large-to-send" }
+            })
         );
     }
 }

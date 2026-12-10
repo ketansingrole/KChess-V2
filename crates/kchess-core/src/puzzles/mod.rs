@@ -523,7 +523,12 @@ impl Progress {
         self.host.emit(CoreEvent::PuzzleDbProgress(progress));
     }
 
-    fn event(&self, phase: Phase, kept: usize, message: Option<&kchess_contracts::said::Said>) -> PuzzleDbProgress {
+    fn event(
+        &self,
+        phase: Phase,
+        kept: usize,
+        message: Option<&kchess_contracts::said::Said>,
+    ) -> PuzzleDbProgress {
         PuzzleDbProgress {
             phase,
             received: self.received,

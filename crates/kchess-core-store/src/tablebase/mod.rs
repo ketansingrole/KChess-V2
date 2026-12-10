@@ -255,10 +255,7 @@ impl Tablebases {
                     "tablebase",
                     &format!("The tablebase download failed: {}", cause.message),
                 );
-                report(progress(
-                    TablebasePhase::Failed,
-                    Some(cause.said.clone()),
-                ));
+                report(progress(TablebasePhase::Failed, Some(cause.said.clone())));
                 Err(cause)
             }
         }

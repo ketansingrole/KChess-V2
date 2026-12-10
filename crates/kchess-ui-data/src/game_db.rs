@@ -457,6 +457,7 @@ impl GameDb {
             skipped: 0,
             bytes: 0,
             total_bytes: None,
+            month: None,
             message: None,
         });
         cx.notify();
@@ -548,7 +549,7 @@ impl GameDb {
                     .total_bytes
                     .filter(|total| *total > 0)
                     .map(|total| (progress.bytes as f64 / total as f64).min(1.) as f32),
-                match &progress.message {
+                match &progress.month {
                     Some(month) if progress.database.starts_with(LICHESS) => {
                         text::data::downloading_lichess_games(
                             month,

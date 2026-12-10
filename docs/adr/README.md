@@ -168,3 +168,4 @@ the old one's status `Superseded by NNNN`.
 | [0202](0202-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0203](0203-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |
 | [0204](0204-pages-relabel-themselves-when-the-language-changes.md) | Pages relabel themselves when the language changes |
+| [0205](0205-core-messages-carry-ids.md) | Core messages carry ids the app words |

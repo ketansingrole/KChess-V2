@@ -1,8 +1,8 @@
 //! The user's own app themes: `*.json` files in the profile's `themes` folder, each checked as
 //! an `AppTheme`. Every KChess app on the profile reads the same files.
 
-use kchess_contracts::said;
 use kchess_contracts::check::check;
+use kchess_contracts::said;
 use kchess_contracts::types::{AppTheme, CustomThemeReport};
 use std::path::{Path, PathBuf};
 
@@ -143,7 +143,10 @@ mod tests {
         );
         assert_eq!(
             report.problems,
-            [kchess_contracts::said::file_problem("a-broken.json", kchess_contracts::said::THE_FILE_IS_NOT_VALID_JSON)]
+            [kchess_contracts::said::file_problem(
+                "a-broken.json",
+                kchess_contracts::said::THE_FILE_IS_NOT_VALID_JSON
+            )]
         );
         // The template is written once and never loaded.
         assert!(folder.join("_template.json").exists());

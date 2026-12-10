@@ -183,10 +183,13 @@ impl StartReport {
 
     pub fn said(&self) -> Option<kchess_contracts::said::Said> {
         match self {
-            StartReport::Failed { said: Some(said), .. } => Some(said.clone()),
-            StartReport::Failed { message, said: None } => {
-                Some(kchess_contracts::said::Said::data(message.clone()))
-            }
+            StartReport::Failed {
+                said: Some(said), ..
+            } => Some(said.clone()),
+            StartReport::Failed {
+                message,
+                said: None,
+            } => Some(kchess_contracts::said::Said::data(message.clone())),
             StartReport::Ready | StartReport::AlreadyRunning => None,
         }
     }

@@ -104,6 +104,8 @@ pub struct GameDbProgress {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub total_bytes: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub month: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<crate::said::Said>,
 }
 

@@ -128,6 +128,7 @@ impl Drop for Importing<'_> {
             skipped: 0,
             bytes: 0,
             total_bytes: None,
+            month: None,
             message: None,
         });
         self.inner.host.emit(CoreEvent::GameDbProgress(end));
@@ -175,12 +176,10 @@ impl Reporter {
             skipped: self.earlier.skipped + count.skipped,
             ..count
         };
-        self.host.emit(CoreEvent::GameDbProgress(progress(
-            phase,
-            &self.database,
-            count,
-            self.month.clone().map(kchess_contracts::said::Said::data),
-        )));
+        self.host.emit(CoreEvent::GameDbProgress(GameDbProgress {
+            month: self.month.clone(),
+            ..progress(phase, &self.database, count, None)
+        }));
     }
 }
 
@@ -216,6 +215,7 @@ fn progress(
         skipped: count.skipped,
         bytes: count.bytes,
         total_bytes: (count.total_bytes > 0).then_some(count.total_bytes),
+        month: None,
         message,
     }
 }

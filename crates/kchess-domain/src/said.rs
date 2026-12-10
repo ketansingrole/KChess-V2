@@ -237,3 +237,43 @@ pub fn listed(items: impl IntoIterator<Item = Said>) -> Said {
     }
     said
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn counts_choose_their_plural_and_read_as_whole_numbers() {
+        assert_eq!(activity_wins(1u64).english(), "1 win");
+        assert_eq!(activity_wins(3u64).english(), "3 wins");
+        assert_eq!(
+            activity_played_games(
+                2u64,
+                "Blitz",
+                comma_listed_pair(activity_wins(1u64), activity_draws(1u64))
+            )
+            .english(),
+            "Played 2 Blitz games: 1 win, 1 draw"
+        );
+    }
+
+    #[test]
+    fn a_message_is_written_in_the_language_asked_for() {
+        let won = you_won("checkmate");
+        assert_eq!(won.english(), "You won by checkmate");
+        assert_eq!(
+            won.in_language("de-AT, en"),
+            "Du hast durch Schachmatt gewonnen"
+        );
+        assert_eq!(GAME_OVER.in_language("ar"), "انتهت المباراة");
+        assert_eq!(GAME_OVER.in_language("ja"), "Game over");
+    }
+
+    #[test]
+    fn data_reads_as_it_was_given() {
+        assert_eq!(
+            Said::data("Lichess's own reason").english(),
+            "Lichess's own reason"
+        );
+    }
+}

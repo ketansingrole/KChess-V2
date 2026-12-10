@@ -119,10 +119,16 @@ mod tests {
     fn the_sign_in_page_speaks_the_browsers_language() {
         let german = callback_page(true, &look(), "de-DE,de;q=0.9,en;q=0.8");
         assert!(german.contains(r#"<html lang="de" dir="ltr">"#), "{german}");
-        assert!(german.contains("<h1>Bei Lichess angemeldet</h1>"), "{german}");
+        assert!(
+            german.contains("<h1>Bei Lichess angemeldet</h1>"),
+            "{german}"
+        );
         let arabic = callback_page(false, &look(), "ar-EG");
         assert!(arabic.contains(r#"<html lang="ar" dir="rtl">"#), "{arabic}");
         let english = callback_page(true, &look(), "fr-FR, ja");
-        assert!(english.contains("<h1>Signed in to Lichess</h1>"), "{english}");
+        assert!(
+            english.contains("<h1>Signed in to Lichess</h1>"),
+            "{english}"
+        );
     }
 }

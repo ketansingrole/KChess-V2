@@ -236,7 +236,11 @@ struct Progress {
 
 impl Session {
     /// The update as it stands. `reason` marks the final update.
-    fn snapshot(&self, reason: Option<Reason>, error: Option<kchess_contracts::said::Said>) -> AnalysisUpdate {
+    fn snapshot(
+        &self,
+        reason: Option<Reason>,
+        error: Option<kchess_contracts::said::Said>,
+    ) -> AnalysisUpdate {
         let progress = lock(&self.progress);
         let lines: Vec<EngineLine> = progress.lines.values().cloned().collect();
         AnalysisUpdate {
