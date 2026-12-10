@@ -728,6 +728,7 @@ fn url_path(url: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::Ordering;
 
     use crate::test_host::TestHost;
 
