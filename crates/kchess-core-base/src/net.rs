@@ -52,6 +52,10 @@ impl NetError {
         }
     }
 
+    pub fn never_answered(&self) -> bool {
+        self.is_request() && !self.is_timeout()
+    }
+
     /// The same failure without its URL, for a message a person reads.
     pub fn without_url(self) -> NetError {
         match self {

@@ -21,6 +21,7 @@ mod support {
 }
 
 mod lichess_accounts;
+mod lichess_bad_networks;
 mod lichess_client;
 mod lichess_fide;
 mod lichess_lookups;
