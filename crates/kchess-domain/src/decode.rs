@@ -13,9 +13,31 @@
 //! struct from an array, field by field, where `value["key"]` found nothing: a record replacing
 //! such reads is read with [`object`] or [`Object`].
 
-use serde::de::DeserializeOwned;
+use std::fmt;
+
+use serde::de::{DeserializeOwned, Visitor};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
+
+pub const AS_SENT: &str = "kchess_domain::decode::AsSent";
+
+struct AsSent;
+
+impl<'de> Visitor<'de> for AsSent {
+    type Value = Value;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a value")
+    }
+
+    fn visit_newtype_struct<D: Deserializer<'de>>(self, sent: D) -> Result<Value, D::Error> {
+        Value::deserialize(sent)
+    }
+}
+
+pub fn as_sent<'de, D: Deserializer<'de>>(sent: D) -> Result<Value, D::Error> {
+    sent.deserialize_newtype_struct(AS_SENT, AsSent)
+}
 
 /// A value that reads as `T` when it has that shape, and as None otherwise (never an error).
 #[derive(Clone, Debug, PartialEq)]

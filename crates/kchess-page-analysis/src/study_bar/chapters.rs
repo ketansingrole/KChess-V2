@@ -9,7 +9,7 @@ use kchess_ui::notice::PushNotice as _;
 use super::StudyBar;
 use crate::AnalysisPage;
 use crate::name_dialog::NameDialog;
-use kchess_contracts::types::{StudyChapter, StudyCommand};
+use kchess_contracts::types::{StudyChapter, StudyCommandFields};
 
 impl StudyBar {
     /// Show another chapter once the board's edits are saved: a save another window's change
@@ -51,7 +51,7 @@ impl StudyBar {
     /// Run a chapter command once the board's edits are saved, then show the chapter it names.
     fn chapter_command(
         &mut self,
-        command: StudyCommand,
+        command: StudyCommandFields,
         dialog: Option<Entity<NameDialog>>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -116,7 +116,7 @@ impl StudyBar {
             window,
             cx,
             move |name, dialog, window, cx| {
-                let command = StudyCommand::AddChapter {
+                let command = StudyCommandFields::AddChapter {
                     id: study.id.clone(),
                     name,
                 };
@@ -142,7 +142,7 @@ impl StudyBar {
             "Save",
             window,
             cx,
-            move |name| StudyCommand::RenameChapter {
+            move |name| StudyCommandFields::RenameChapter {
                 id: study.id.clone(),
                 chapter_id: chapter.clone(),
                 name,
@@ -155,7 +155,7 @@ impl StudyBar {
         let Some((study, chapter)) = self.open(cx) else {
             return;
         };
-        let command = StudyCommand::DuplicateChapter {
+        let command = StudyCommandFields::DuplicateChapter {
             id: study.id.clone(),
             chapter_id: chapter,
         };
@@ -177,7 +177,7 @@ impl StudyBar {
         let Some(to) = index.checked_add_signed(by).filter(|to| *to < ids.len()) else {
             return;
         };
-        let command = StudyCommand::MoveChapter {
+        let command = StudyCommandFields::MoveChapter {
             id: study.id.clone(),
             chapter_id: chapter,
             index: to as u32,
@@ -236,12 +236,13 @@ impl StudyBar {
             // The board the chapter left: reopened on the study only while it stays so.
             let emptied = analysis.read_with(cx, |analysis, _| analysis.empty_board());
             let Ok(deleted) = this.update(cx, |_, cx| {
-                cx.global::<crate::core::AppCore>().request(
-                    kchess_contracts::calls::DeleteCloudChapter {
-                        id: kchess_contracts::check::LibraryId(id.clone()),
-                        chapter: kchess_contracts::check::LibraryId(chapter.clone()),
-                    },
-                )
+                cx.global::<crate::core::AppCore>()
+                    .request(kchess_contracts::calls::build(|| {
+                        Ok(kchess_contracts::calls::DeleteCloudChapter {
+                            id: kchess_contracts::check::LibraryId::new(id.clone())?,
+                            chapter: kchess_contracts::check::LibraryId::new(chapter.clone())?,
+                        })
+                    }))
             }) else {
                 return;
             };
@@ -316,7 +317,7 @@ impl StudyBar {
                         .position(|entry| entry.id == chapter)?;
                     Some((index, study.chapters[index].clone()))
                 });
-                let answer = library.command(StudyCommand::RemoveChapter {
+                let answer = library.command(StudyCommandFields::RemoveChapter {
                     id: id.clone(),
                     chapter_id: chapter.clone(),
                 });
@@ -387,11 +388,13 @@ impl StudyBar {
                 "undo-delete-chapter",
                 "Undo",
                 move |window, cx| {
-                    let answer = library.read(cx).command(StudyCommand::RestoreChapter {
-                        id: id.clone(),
-                        chapter: chapter.clone(),
-                        index: index as u32,
-                    });
+                    let answer = library
+                        .read(cx)
+                        .command(StudyCommandFields::RestoreChapter {
+                            id: id.clone(),
+                            chapter: chapter.clone(),
+                            index: index as u32,
+                        });
                     let (library, analysis, id) = (library.clone(), analysis.clone(), id.clone());
                     window
                         .spawn(cx, async move |cx| {

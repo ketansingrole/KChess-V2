@@ -57,9 +57,11 @@ fn your_endgames_replay_what_your_games_let_slip(cx: &mut gpui_kit::TestAppConte
             "result": "1/2-1/2", "reason": "Insufficient material", "timeControl": "-",
             "finished": true, "setup": { "variant": "standard", "fen": fen }, "moves": moves,
         });
-        app.request(kchess_contracts::calls::SaveArchivedGame {
-            game: kchess_contracts::check::ArchivedGame(game),
-        });
+        app.request(kchess_contracts::calls::build(|| {
+            Ok(kchess_contracts::calls::SaveArchivedGame {
+                game: kchess_contracts::check::ArchivedGame::new(game)?,
+            })
+        }));
     }
     app.wait_for_app("Your games", |cx| {
         cx.global::<kchess_ui_data::game_db::GameDbHandle>()

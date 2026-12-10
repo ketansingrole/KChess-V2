@@ -7,7 +7,7 @@ use kchess_domain::misc::patterns;
 use kchess_domain::variant::{VARIANTS, Variant};
 
 use super::*;
-use crate::types::NewSwiss;
+use crate::types::{NewSwiss, NewSwissFields};
 
 /// The clocks a Swiss event may have, in seconds (`clock.limit`).
 pub const SWISS_CLOCK_SECONDS: [u32; 31] = [
@@ -32,11 +32,9 @@ pub type LeaderCount = Bounded<1, 100>;
 pub type RoundDate = Bounded<1, 9_007_199_254_740_991>;
 
 /// A Lichess team's id: letters, digits, `-` and `_`, at most 60 characters.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct TeamId(pub String);
+pub struct TeamId(String);
 
 fn team_id(text: &str) -> Result<(), Refusal> {
     let ok = (1..=60).contains(&text.len())
@@ -46,8 +44,10 @@ fn team_id(text: &str) -> Result<(), Refusal> {
     ensure(ok, Some("Invalid team."), "", String::new)
 }
 
-impl Validate for TeamId {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for TeamId {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some("Invalid team."))?;
         team_id(&text)?;
         Ok(TeamId(text))
@@ -55,12 +55,14 @@ impl Validate for TeamId {
 }
 
 /// The teams of a team battle: 2 to 200 team ids, each once.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct TeamIds(pub Vec<String>);
+pub struct TeamIds(Vec<String>);
 
-impl Validate for TeamIds {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for TeamIds {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let ids: Vec<String> = decode(value, |_| Some("Invalid team."))?;
         let mut seen: Vec<String> = Vec::new();
         for id in ids {
@@ -98,8 +100,10 @@ struct SentSwiss {
     description: Option<String>,
 }
 
-impl Validate for NewSwiss {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for NewSwiss {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentSwiss = decode(value, |keys| match keys {
             ["clockLimit"] => Some("Invalid clock."),
             ["clockIncrement"] => Some("Invalid increment."),
@@ -161,7 +165,7 @@ impl Validate for NewSwiss {
         if let Some(description) = &sent.description {
             max_chars(description, 2000, None, "description")?;
         }
-        Ok(NewSwiss {
+        Ok(NewSwiss(NewSwissFields {
             name,
             clock_limit: sent.clock_limit,
             clock_increment: sent.clock_increment,
@@ -173,6 +177,14 @@ impl Validate for NewSwiss {
             rated: sent.rated,
             password: sent.password.filter(|password| !password.is_empty()),
             description: sent.description.filter(|text| !text.is_empty()),
-        })
+        }))
     }
 }
+
+parsed!(TeamId, TeamIds, NewSwiss);
+
+text!(TeamId);
+
+list!(TeamIds);
+
+value!(NewSwiss: NewSwissFields);

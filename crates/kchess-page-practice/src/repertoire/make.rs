@@ -6,7 +6,7 @@ use crate::game::tree::TreePgn as _;
 use crate::prefs::ViewPreference;
 use crate::studies::StudyHandle;
 use gpui_kit::*;
-use kchess_contracts::types::StudyCommand;
+use kchess_contracts::types::StudyCommandFields;
 use kchess_contracts::{Level, calls};
 use kchess_ui::notice::PushNotice as _;
 use shakmaty::Color;
@@ -28,12 +28,12 @@ impl Repertoire {
         } else {
             "Black"
         };
-        let made = cx
-            .global::<AppCore>()
-            .request(calls::GameDbRepertoireBuild {
+        let made = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::GameDbRepertoireBuild {
                 color: kchess_contracts::check::Side(color),
-                database: kchess_contracts::check::DatabaseId(database),
-            });
+                database: kchess_contracts::check::DatabaseId::new(database)?,
+            })
+        }));
         let library = cx.global::<StudyHandle>().0.clone();
         self.making = true;
         cx.notify();
@@ -63,7 +63,7 @@ impl Repertoire {
                     };
                     let save = this.update(cx, |_, cx| {
                         let library = library.read(cx);
-                        library.command(StudyCommand::Save {
+                        library.command(StudyCommandFields::Save {
                             name: library.fresh_name(&title),
                             pgn: built.pgn,
                             id: None,
@@ -130,7 +130,7 @@ impl Repertoire {
         let name = library.read(cx).fresh_name(&opening.name);
         self.saving = true;
         cx.notify();
-        let saved = library.read(cx).command(StudyCommand::Save {
+        let saved = library.read(cx).command(StudyCommandFields::Save {
             name,
             pgn: tree.pgn_text(),
             id: None,

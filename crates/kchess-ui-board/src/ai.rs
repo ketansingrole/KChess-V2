@@ -10,7 +10,7 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::AiModelName;
 use kchess_contracts::types::{
-    AiConnection, AiEffort, AiExplanation, AiModelList, AiProblem, AiRequest,
+    AiConnection, AiEffort, AiExplanation, AiModelList, AiProblem, AiRequest, AiRequestFields,
 };
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
@@ -182,10 +182,11 @@ impl Ai {
     /// The model and effort every AI feature uses.
     pub fn choose(&mut self, model: Option<String>, effort: AiEffort, cx: &mut Context<Self>) {
         let turn = self.writes.start();
-        let saved = cx.global::<AppCore>().request(calls::AiSetOptions {
-            model: model.map(AiModelName),
-            effort,
-        });
+        let call = model
+            .map(AiModelName::new)
+            .transpose()
+            .map(|model| calls::AiSetOptions { model, effort });
+        let saved = cx.global::<AppCore>().request(call);
         cx.spawn(async move |this, cx| {
             let Some(status) = saved.await.warn_on_err() else {
                 return;
@@ -232,7 +233,7 @@ enum Phase {
 /// `explain_block` the request of what it shows, so moving on simply shows another request.
 #[derive(Default)]
 pub struct Explainer {
-    request: Option<AiRequest>,
+    request: Option<AiRequestFields>,
     phase: Option<Phase>,
     asked: kchess_ui_app::loading::Epoch,
 }
@@ -240,7 +241,7 @@ pub struct Explainer {
 impl Explainer {
     pub(crate) fn ask(
         &mut self,
-        request: AiRequest,
+        request: AiRequestFields,
         on_answer: Option<OnAnswer>,
         cx: &mut Context<Self>,
     ) {
@@ -248,7 +249,11 @@ impl Explainer {
         self.request = Some(request.clone());
         self.phase = Some(Phase::Asking);
         cx.notify();
-        let answer = cx.global::<AppCore>().lookup(calls::AiExplain { request });
+        let answer = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::AiExplain {
+                request: AiRequest::new(request)?,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let result = answer.await;
             this.update(cx, |this, cx| {
@@ -296,7 +301,7 @@ fn manage_usage(id: &'static str) -> Button {
 
 /// The lines an explanation was given, each from `request.fen`: the better line first, as the
 /// moves a reply names alone are most often the ones it recommends.
-fn given_lines(request: &AiRequest) -> Vec<Vec<String>> {
+fn given_lines(request: &AiRequestFields) -> Vec<Vec<String>> {
     let played = request
         .played
         .iter()
@@ -308,7 +313,12 @@ fn given_lines(request: &AiRequest) -> Vec<Vec<String>> {
 
 /// An answer's text, each move it names from `request`'s lines showing the position it reaches
 /// on hover, seen from `orientation`.
-fn said(text: &str, request: &AiRequest, orientation: Color, palette: &Palette) -> AnyElement {
+fn said(
+    text: &str,
+    request: &AiRequestFields,
+    orientation: Color,
+    palette: &Palette,
+) -> AnyElement {
     let named = kchess_domain::coach::named_moves(text, &request.fen, &given_lines(request));
     if named.is_empty() {
         return div().child(text.to_string()).into_any_element();
@@ -364,7 +374,7 @@ pub fn explain_block(
     id: &'static str,
     label: &'static str,
     explainer: &Entity<Explainer>,
-    request: AiRequest,
+    request: AiRequestFields,
     orientation: Color,
     on_answer: Option<OnAnswer>,
     cx: &App,

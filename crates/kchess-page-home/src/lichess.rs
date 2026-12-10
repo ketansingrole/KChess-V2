@@ -12,8 +12,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::check::{GameAccount, Username};
 use kchess_contracts::types::{
-    GameLibraryOverview, GamePage, GamePageQuery, InsightsQuery, LichessGame, LichessUser,
-    RatingSeries, UserPerf,
+    GameLibraryOverview, GamePage, GamePageQuery, GamePageQueryFields, InsightsQuery,
+    InsightsQueryFields, LichessGame, LichessUser, RatingSeries, UserPerf,
 };
 use kchess_contracts::{CoreError, calls};
 use kchess_ui::space;
@@ -148,28 +148,34 @@ impl LichessActivity {
         let turn = self.games.start();
         let core = cx.global::<AppCore>().clone();
         let overview = core.lookup(calls::GameLibraryOverview {});
-        let recent = core.lookup(calls::GamePage {
-            query: GamePageQuery {
-                account: Some(account.to_string()),
-                offset: 0,
-                limit: RECENT,
-                ..GamePageQuery::default()
-            },
-        });
-        let fallback = core.lookup(calls::GameRatingHistory {
-            account: GameAccount(account.to_string()),
-        });
+        let recent = core.lookup(calls::build(|| {
+            Ok(calls::GamePage {
+                query: GamePageQuery::new(GamePageQueryFields {
+                    account: Some(account.to_string()),
+                    offset: 0,
+                    limit: RECENT,
+                    ..GamePageQueryFields::default()
+                })?,
+            })
+        }));
+        let fallback = core.lookup(calls::build(|| {
+            Ok(calls::GameRatingHistory {
+                account: GameAccount::new(account.to_string())?,
+            })
+        }));
         if let Source::Chesscom(_) = self.source {
             // No profile to ask for: each speed's games come from the synced games' report.
-            let speeds = core.lookup(calls::Insights {
-                query: InsightsQuery {
-                    account: account.to_string(),
-                    speed: None,
-                    rated: None,
-                    days: None,
-                    variant: None,
-                },
-            });
+            let speeds = core.lookup(calls::build(|| {
+                Ok(calls::Insights {
+                    query: InsightsQuery::new(InsightsQueryFields {
+                        account: account.to_string(),
+                        speed: None,
+                        rated: None,
+                        days: None,
+                        variant: None,
+                    })?,
+                })
+            }));
             let task = cx.spawn(async move |this, cx| {
                 let (overview, recent, fallback, speeds) =
                     (overview.await, recent.await, fallback.await, speeds.await);
@@ -190,14 +196,13 @@ impl LichessActivity {
             self.games.hold(task);
             return;
         }
-        let name = Username(account.to_string());
-        let saved = core.lookup(calls::CachedProfile {
-            username: name.clone(),
-        });
-        let profile = core.lookup(calls::Profile {
-            username: name.clone(),
-        });
-        let history = core.lookup(calls::RatingHistory { username: name });
+        let name = Username::new(account.to_string());
+        let saved = core.lookup(
+            name.clone()
+                .map(|username| calls::CachedProfile { username }),
+        );
+        let profile = core.lookup(name.clone().map(|username| calls::Profile { username }));
+        let history = core.lookup(name.map(|username| calls::RatingHistory { username }));
         let task = cx.spawn(async move |this, cx| {
             // What was saved last time paints first.
             let saved = saved.await;

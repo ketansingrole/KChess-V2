@@ -35,8 +35,8 @@ use futures::future::LocalBoxFuture;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, Fen, GameDbGameId, GameId};
 use kchess_contracts::types::{
-    ExplorerGame, LookupMove, LookupOptions, PositionLookup, PositionLookupKind, Speed,
-    TablebaseCategory,
+    ExplorerGame, LookupMove, LookupOptions, LookupOptionsFields, PositionLookup,
+    PositionLookupKind, Speed, TablebaseCategory,
 };
 use kchess_ui_app::log::ResultExt as _;
 use std::time::Duration;
@@ -430,8 +430,8 @@ impl PositionExplorer {
         prefs
     }
 
-    fn options(&self, prefs: &Prefs) -> LookupOptions {
-        LookupOptions {
+    fn options(&self, prefs: &Prefs) -> LookupOptionsFields {
+        LookupOptionsFields {
             variant: looked_up_variant(prefs.kind, self.variant),
             ..prefs.options()
         }
@@ -590,11 +590,13 @@ impl PositionExplorer {
         let prefs = self.shown_prefs(cx);
         // Replaced by a newer lookup (`lookup_task`), it is dropped, which stops it in the core:
         // a game database's lookup may replay a million games.
-        let call = cx.global::<AppCore>().lookup(calls::PositionLookup {
-            kind: prefs.kind,
-            fen: Fen(self.fen.clone()),
-            options: Some(self.options(&prefs)),
-        });
+        let call = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::PositionLookup {
+                kind: prefs.kind,
+                fen: Fen::new(self.fen.clone())?,
+                options: Some(LookupOptions::new(self.options(&prefs))?),
+            })
+        }));
         self.busy = true;
         self.failure = None;
         self.refused.asking();
@@ -645,18 +647,22 @@ impl PositionExplorer {
         let core = cx.global::<AppCore>();
         match self.result_kind() {
             Some(PositionLookupKind::Masters) => core
-                .lookup(calls::MastersGame {
-                    id: GameId(id.to_string()),
-                })
+                .lookup(calls::build(|| {
+                    Ok(calls::MastersGame {
+                        id: GameId::new(id.to_string())?,
+                    })
+                }))
                 .boxed_local(),
             Some(PositionLookupKind::Database) => {
                 let database = self.looked_up.database.clone();
                 match id.parse::<u64>() {
                     Ok(game) => core
-                        .lookup(calls::GameDbGame {
-                            database: DatabaseId(database),
-                            game: GameDbGameId(game),
-                        })
+                        .lookup(calls::build(|| {
+                            Ok(calls::GameDbGame {
+                                database: DatabaseId::new(database)?,
+                                game: GameDbGameId::new(game)?,
+                            })
+                        }))
                         .boxed_local(),
                     Err(_) => {
                         futures::future::ready(Err(CoreError::new("That game is not listed.")))
@@ -665,9 +671,11 @@ impl PositionExplorer {
                 }
             }
             _ => core
-                .lookup(calls::ExportGame {
-                    id: GameId(id.to_string()),
-                })
+                .lookup(calls::build(|| {
+                    Ok(calls::ExportGame {
+                        id: GameId::new(id.to_string())?,
+                    })
+                }))
                 .boxed_local(),
         }
     }
