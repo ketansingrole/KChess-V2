@@ -1,13 +1,3 @@
-//! Reading a PGN file into a database, on one blocking thread.
-//!
-//! A new database is written to a `.partial` file with no journal and renamed into place once it
-//! is complete, so a failure or a cancellation leaves no database behind. Games added to an
-//! existing database are written in batches under their import's id, invisible to searches until
-//! the import finishes (`search::visible`), and the tree rows are added in the final transaction;
-//! a failure removes the import's games and leaves the tree as it was. A database rebuilt in
-//! place (`Target::Replace`) loses its earlier games in that same final transaction, so a search
-//! sees the old games or the new ones, never a mix.
-
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
@@ -28,60 +18,46 @@ use kchess_domain::gamedb::{self, Stored};
 use kchess_domain::pgn::{PgnItem, PgnReader};
 use kchess_domain::result::GameResult;
 
-/// Games written to the file in one transaction.
-const BATCH: u64 = 5_000;
+const GAMES_PER_COMMIT: u64 = 5_000;
 
-/// Where an import writes.
+const MAX_CACHED_NAMES: usize = 1_000_000;
+
 pub(crate) enum Target {
-    /// A new database, written to `partial` and renamed to `file` when it is complete.
     New {
         file: PathBuf,
         partial: PathBuf,
         name: String,
         source: DatabaseSource,
-        /// Whose games they are and on what terms, when the source asks for it to be shown.
         attribution: Option<String>,
     },
-    /// An existing database's file, added to.
-    Existing { file: PathBuf },
-    /// An existing database's file whose games and tree become the import's.
-    Replace { file: PathBuf },
+    Existing {
+        file: PathBuf,
+    },
+    Replace {
+        file: PathBuf,
+    },
 }
 
-/// What an import reads: a PGN text, held as `packing` says, of `total_bytes` bytes, recorded
-/// in the database as `label` (a file's name). With `keep`, only the games whose header lines it
-/// keeps are read at all (`HeaderFilter`).
 pub(crate) struct Input<R> {
     pub reader: R,
     pub total_bytes: u64,
     pub packing: PgnPacking,
     pub label: Option<String>,
     pub keep: Option<Keep>,
-    /// Which files of a `.zip` or `.7z` are read, by name: every PGN file (`archived_pgn`) when
-    /// absent.
     pub entry: Option<Entry>,
 }
 
-/// Which files of an archive an import reads, by their names in it.
 pub(crate) type Entry = fn(&str) -> bool;
 
-/// Which games of a text an import reads, by their header lines (`[White "…"]` and the rest,
-/// each with its line ending), before their moves are read.
 pub(crate) type Keep = Box<dyn FnMut(&[u8]) -> bool + Send>;
 
-/// The most header text one game may have: past it, the game is left out.
 const MAX_HEADERS: usize = 64 * 1024;
 
-/// A PGN text with only the games `keep` keeps, by their header lines: the others' lines are
-/// passed over unread, so a huge text of mostly unwanted games costs a scan of its lines, not a
-/// parse of every game. A game starts at a header line (`[`) after moves; text before the first
-/// game is left out.
 pub(crate) struct HeaderFilter<R> {
     inner: R,
     keep: Keep,
     line: Vec<u8>,
     headers: Vec<u8>,
-    /// Text kept, waiting to be read.
     out: Vec<u8>,
     at: usize,
     state: Filtering,
@@ -89,9 +65,7 @@ pub(crate) struct HeaderFilter<R> {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Filtering {
-    /// Reading a game's header lines.
     Headers,
-    /// Reading a game's moves: kept or passed over.
     Moves { kept: bool },
 }
 
@@ -108,8 +82,6 @@ impl<R: io::BufRead> HeaderFilter<R> {
         }
     }
 
-    /// Whether the game whose header lines are held is kept: given to `keep`, unless they ran
-    /// past `MAX_HEADERS`.
     fn decide(&mut self) -> bool {
         let kept = self.headers.len() <= MAX_HEADERS && (self.keep)(&self.headers);
         if kept {
@@ -119,14 +91,12 @@ impl<R: io::BufRead> HeaderFilter<R> {
         kept
     }
 
-    /// Reads lines until some text is kept, or the text ends.
     fn fill(&mut self) -> io::Result<()> {
         self.out.clear();
         self.at = 0;
         while self.out.len() < 64 * 1024 {
             self.line.clear();
             if self.inner.read_until(b'\n', &mut self.line)? == 0 {
-                // A last game with no moves.
                 if self.state == Filtering::Headers {
                     self.decide();
                     self.state = Filtering::Moves { kept: false };
@@ -174,7 +144,6 @@ impl<R: io::BufRead> Read for HeaderFilter<R> {
     }
 }
 
-/// The text `input` reads, through `keep` when given.
 fn kept(input: impl io::BufRead + 'static, keep: Option<Keep>) -> Box<dyn io::BufRead> {
     match keep {
         Some(keep) => Box::new(BufReader::with_capacity(
@@ -185,27 +154,20 @@ fn kept(input: impl io::BufRead + 'static, keep: Option<Keep>) -> Box<dyn io::Bu
     }
 }
 
-/// How far an import has come.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Count {
     pub games: u64,
     pub skipped: u64,
-    /// Bytes of the file read (compressed bytes for a `.zst`, `.zip` or `.7z`).
     pub bytes: u64,
     pub total_bytes: u64,
 }
 
-/// What an import is told along the way.
 pub(crate) trait Watch {
-    /// Games read so far; called often, so it should be cheap.
     fn reading(&mut self, count: Count);
-    /// The games are in: the tree and indexes are being written.
     fn indexing(&mut self, count: Count);
     fn cancelled(&self) -> bool;
 }
 
-/// A file's bytes, counted as they are read: how far into the file reading has come, which a
-/// zip's reader moves by seeking (to its directory at the end, then to each file in turn).
 struct Counted<R> {
     inner: R,
     read: Arc<AtomicU64>,
@@ -227,8 +189,6 @@ impl<R: Seek> Seek for Counted<R> {
     }
 }
 
-/// Whether an archive's entry named `name` is a PGN file to read: a `.pgn` that is not macOS's
-/// record of another file's attributes (`__MACOSX/`, `._name.pgn`).
 pub(crate) fn archived_pgn(name: &str) -> bool {
     let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
     name.to_ascii_lowercase().ends_with(".pgn")
@@ -236,8 +196,6 @@ pub(crate) fn archived_pgn(name: &str) -> bool {
         && !base.starts_with("._")
 }
 
-/// Every PGN file a zip archive holds, one after another, to `sink`, in the archive's order. A
-/// blank line ends each, so the last game of one never runs into the first of the next.
 fn unzip_pgn(
     reader: impl Read + Seek,
     wanted: Entry,
@@ -280,14 +238,8 @@ fn unzip_pgn(
     Ok(())
 }
 
-/// The most memory a `.7z`'s decoder may take, in KiB: room for 7-Zip's largest dictionary
-/// (1.5 GiB), so an archive asking for more is refused rather than taking the computer's memory.
 const SEVEN_ZIP_MEMORY_KB: usize = 2 * 1024 * 1024;
 
-/// Every PGN file a 7-Zip archive holds, one after another, to `sink`, in the archive's order,
-/// each ended by a blank line as a zip's are. A solid archive decodes as one stream, so the other
-/// files in it are decoded and checked too, but never kept. It decodes on one thread: the import
-/// reading the games is the slower side.
 fn un7z_pgn(
     reader: impl Read + Seek,
     wanted_name: Entry,
@@ -297,7 +249,6 @@ fn un7z_pgn(
     let locked = || CoreError::new("That .7z is password-protected.");
     let unreadable = |cause: Error| match cause {
         Error::PasswordRequired | Error::MaybeBadPassword(_) => locked(),
-        // Encryption is not built in: an encrypted archive names AES as its method.
         Error::UnsupportedCompressionMethod(method) if method.contains("AES") => locked(),
         Error::UnsupportedCompressionMethod(_) => {
             CoreError::new("That .7z uses a compression KChess can't read.")
@@ -331,7 +282,6 @@ fn un7z_pgn(
     let mut chunk = vec![0u8; 64 * 1024];
     archive
         .for_each_entries(|entry, read| {
-            // Another file's bytes are left unread: the reader decodes and checks them itself.
             if !wanted(entry) {
                 return Ok(true);
             }
@@ -348,8 +298,6 @@ fn un7z_pgn(
         .map_err(unreadable)
 }
 
-/// The text of a `.pgn.bz2`, to `sink`: every bzip2 stream of it, one after another, as
-/// parallel compressors (`pbzip2`, `lbzip2`) write one stream per block of the text.
 fn bunzip_pgn(reader: impl Read, mut sink: impl FnMut(&[u8]) -> io::Result<()>) -> Result<()> {
     let unreadable = |cause| CoreError::caused_by("That file is not a readable .pgn.bz2.", cause);
     let mut decoder = bzip2::read::MultiBzDecoder::new(BufReader::new(reader));
@@ -367,7 +315,6 @@ fn cancelled_error() -> CoreError {
     CoreError::new("Import cancelled.")
 }
 
-/// The file an import reads, opened, and the name its import records (`imports.file`).
 pub(crate) struct Source {
     file: File,
     name: Option<String>,
@@ -375,8 +322,6 @@ pub(crate) struct Source {
 }
 
 impl Source {
-    /// A file the user chose: a regular file outside the profile, so an import can never read
-    /// the profile's own files (its logins, its databases).
     pub(crate) fn chosen(path: &Path, profile: &Path) -> Result<Source> {
         let unreadable = |e| CoreError::caused_by("Could not read that file.", e);
         let real = std::fs::canonicalize(path).map_err(unreadable)?;
@@ -401,7 +346,6 @@ impl Source {
         })
     }
 
-    /// A file the core downloaded itself (`master`), recorded as the file `name` it came as.
     pub(crate) fn downloaded(path: &Path, name: &str) -> Result<Source> {
         let file = File::open(path)
             .map_err(|e| CoreError::caused_by("Could not read the download.", e))?;
@@ -412,7 +356,6 @@ impl Source {
         })
     }
 
-    /// The same file, of which only the archive's files `entry` names are read.
     pub(crate) fn only(self, entry: Entry) -> Source {
         Source {
             entry: Some(entry),
@@ -421,8 +364,6 @@ impl Source {
     }
 }
 
-/// Names (players, events) by id, added to their table the first time a game names them, with
-/// each of their words (`words`).
 struct Names {
     table: &'static str,
     words: &'static str,
@@ -466,15 +407,13 @@ impl Names {
                 add.execute(params![word, id]).sql()?;
             }
         }
-        // Bounded: a file with millions of distinct names reads them from the table instead.
-        if self.ids.len() < 1_000_000 {
+        if self.ids.len() < MAX_CACHED_NAMES {
             self.ids.insert(name.to_string(), id);
         }
         Ok(id)
     }
 }
 
-/// `YYYYMMDD` of a stored date, with 0 for what is unknown; orders games by date.
 fn date_key(stored: &Stored) -> u32 {
     let day = stored
         .date
@@ -487,13 +426,10 @@ fn date_key(stored: &Stored) -> u32 {
     year * 10_000 + u32::from(stored.month.unwrap_or(0)) * 100 + day
 }
 
-/// The lower rating of a game both of whose players have one: "both rated at least" is one
-/// indexed range on it.
 fn low_elo(stored: &Stored) -> Option<u16> {
     Some(stored.white_elo?.min(stored.black_elo?))
 }
 
-/// The average of the ratings a game has.
 fn rating(stored: &Stored) -> Option<u16> {
     match (stored.white_elo, stored.black_elo) {
         (Some(w), Some(b)) => Some(((u32::from(w) + u32::from(b)) / 2) as u16),
@@ -547,9 +483,6 @@ fn insert_game(
     Ok(db.last_insert_rowid())
 }
 
-/// What one finished game adds to the indexes, in one pass over its moves: each of its first
-/// `depth` positions and the move played there to the tree, and the structures of the rest to
-/// the position index.
 fn index_game(
     tree: &mut TreeBuilder,
     deep: &mut DeepBuilder,
@@ -568,7 +501,6 @@ fn index_game(
     index_moves(tree, deep, &game, depth)
 }
 
-/// What the indexes count of a game, as its row in `games` holds it.
 pub(crate) struct Indexed<'a> {
     pub id: i64,
     pub outcome: GameResult,
@@ -578,15 +510,12 @@ pub(crate) struct Indexed<'a> {
     pub moves: &'a [u8],
 }
 
-/// `index_game` for a game read back from its row, as the indexes are built again after games
-/// are removed (`edit`).
 pub(crate) fn index_moves(
     tree: &mut TreeBuilder,
     deep: &mut DeepBuilder,
     game: &Indexed<'_>,
     depth: u32,
 ) -> Result<()> {
-    // An unfinished game counts in no result, so the tree leaves it out, as Lichess's does.
     if game.outcome == GameResult::Unknown {
         return Ok(());
     }
@@ -602,7 +531,6 @@ pub(crate) fn index_moves(
         let added = if ply < depth {
             tree.add(gamedb::position_key(pos), gamedb::pack_move(m), &stats)
         } else {
-            // A structure lasts until a capture or a pawn move, and never comes back.
             let key = gamedb::structure_key(pos);
             if structure == Some(key) {
                 Ok(())
@@ -623,8 +551,6 @@ pub(crate) fn index_moves(
     failed.map_or(Ok(()), Err)
 }
 
-/// The games of `source` into `target`. `dir` holds the tree's run files; `capacity` bounds the
-/// tree rows held in memory.
 pub(crate) fn run(
     source: Source,
     packing: PgnPacking,
@@ -650,8 +576,6 @@ pub(crate) fn run(
     read_into(input, target, dir, capacity, watch)
 }
 
-/// The games `input` reads into `target`, as `run` reads a file's: for games the core holds
-/// itself rather than in a file ("Your games", `own`).
 pub(crate) fn read_into<R: Read + Seek + Send + 'static>(
     input: Input<R>,
     target: &Target,
@@ -694,8 +618,6 @@ pub(crate) fn read_into<R: Read + Seek + Send + 'static>(
                 total_bytes,
                 watch,
             );
-            // The decoder ends once the reader is dropped; its failure (a damaged file) fails
-            // the import even when the games read so far looked complete.
             let decoded = decoder
                 .join()
                 .map_err(|_| CoreError::new("The import stopped. Try again."))?;
@@ -738,8 +660,6 @@ pub(crate) fn read_into<R: Read + Seek + Send + 'static>(
     Ok(count)
 }
 
-/// The database an import writes: a new one, made at `partial`, or an existing one. Answers
-/// whether games are added to games it has, and whether they replace them.
 fn open_target(target: &Target, now: i64) -> Result<(Connection, bool, bool)> {
     Ok(match target {
         Target::New {
@@ -758,16 +678,12 @@ fn open_target(target: &Target, now: i64) -> Result<(Connection, bool, bool)> {
     })
 }
 
-/// Records an import of `label` begun at `now`, after removing what an unfinished one left.
-/// Answers the database's index depth and the import's id.
 fn begin_import(db: &Connection, label: Option<&str>, now: i64) -> Result<(u32, i64)> {
     let depth: u32 = db
         .query_row("SELECT index_depth FROM meta WHERE id = 1", [], |row| {
             row.get(0)
         })
         .sql()?;
-    // An import that never finished (KChess was stopped under it) left games no search
-    // sees; they go before this one's, which a later finished import would make visible.
     transaction(db, || {
         db.execute_batch(
             "DELETE FROM games WHERE import_id IN
@@ -784,14 +700,11 @@ fn begin_import(db: &Connection, label: Option<&str>, now: i64) -> Result<(u32, 
     Ok((depth, db.last_insert_rowid()))
 }
 
-/// A decoder's PGN text as it sends it, and how it ended.
 type Decoder = (
     tokio::sync::mpsc::Receiver<Vec<u8>>,
     std::thread::JoinHandle<Result<()>>,
 );
 
-/// Decodes a packed file (`packing`: its `wanted` entries of an archive) on a thread of its own,
-/// which sends the PGN text as it goes and ends once its receiver is dropped.
 fn start_decoder<R: Read + Seek + Send + 'static>(
     counted: Counted<R>,
     packing: PgnPacking,
@@ -818,9 +731,6 @@ fn start_decoder<R: Read + Seek + Send + 'static>(
     Ok((receive, decoder))
 }
 
-/// Makes the import's games visible: their tree and deep index written, the earlier games gone
-/// when they are replaced, and the import marked finished, in one transaction when games are
-/// added to a database in use.
 fn finish_import(
     db: &Connection,
     import: i64,
@@ -834,8 +744,6 @@ fn finish_import(
     }
     let finish = || {
         if replacing {
-            // The earlier games go with their tree rows, their position index and
-            // the names only they had: the indexes are the import's alone, whole.
             db.execute("DELETE FROM games WHERE import_id != ?1", [import])
                 .sql()?;
             db.execute("DELETE FROM imports WHERE id != ?1", [import])
@@ -931,7 +839,7 @@ fn read_games(
                 count.bytes = read.load(Ordering::Relaxed);
                 watch.reading(count);
             }
-            if count.games.is_multiple_of(BATCH) {
+            if count.games.is_multiple_of(GAMES_PER_COMMIT) {
                 db.execute_batch("COMMIT").sql()?;
                 open = false;
             }
@@ -943,8 +851,6 @@ fn read_games(
         Ok(())
     })();
     if let Err(error) = result {
-        // As `sql::transaction` does: a rollback that fails joins the failure's cause in the log,
-        // since the connection may still be inside the transaction.
         if open && let Err(rollback) = db.execute_batch("ROLLBACK") {
             return Err(error.with_rollback_failure(rollback));
         }
@@ -955,7 +861,6 @@ fn read_games(
     Ok((count, tree, deep))
 }
 
-/// The files of a database: the file itself and SQLite's journal beside it.
 pub(crate) fn remove_files(file: &Path) {
     for suffix in ["", "-wal", "-shm", "-journal"] {
         let mut name = file.as_os_str().to_owned();
@@ -964,8 +869,6 @@ pub(crate) fn remove_files(file: &Path) {
     }
 }
 
-/// The import's `error`, with the failure of undoing what it left (`undo`) added to its cause.
-/// What an undo leaves, the next import or edit of the database removes (`begin_import`).
 fn undone(error: CoreError, db: Connection, target: &Target) -> CoreError {
     match undo(db, target) {
         Ok(()) => error,
@@ -973,8 +876,6 @@ fn undone(error: CoreError, db: Connection, target: &Target) -> CoreError {
     }
 }
 
-/// What a failed import leaves undone: a new database's file removed, or an existing one's games
-/// of this import deleted (its tree rows were never written).
 fn undo(db: Connection, target: &Target) -> Result<()> {
     match target {
         Target::New { partial, .. } => {
@@ -1011,9 +912,6 @@ mod tests {
 
     use super::*;
 
-    /// A failed import's undo that fails in turn (here a database it can no longer write) is not
-    /// thrown away: the import's error reports it beside its own cause, and the person is told
-    /// what failed, as before. It was dropped, so the log said nothing of the games left behind.
     #[test]
     fn an_undo_that_fails_joins_the_imports_error() {
         let dir = tempfile::tempdir().unwrap();
@@ -1040,7 +938,6 @@ mod tests {
             "{detail}"
         );
 
-        // Once it can write, the undo removes the unfinished import.
         let db = schema::open_write(&file).unwrap();
         let error = undone(CoreError::new("Could not import the games."), db, &target);
         assert_eq!(error.detail, None);

@@ -210,7 +210,6 @@ crates/kchess-core-gamedb/src/gamedb/edit.rs 27
 crates/kchess-core-gamedb/src/gamedb/editing.rs 20
 crates/kchess-core-gamedb/src/gamedb/endgames.rs 9
 crates/kchess-core-gamedb/src/gamedb/event.rs 11
-crates/kchess-core-gamedb/src/gamedb/import.rs 108
 crates/kchess-core-gamedb/src/gamedb/insights.rs 61
 crates/kchess-core-gamedb/src/gamedb/lichess.rs 42
 crates/kchess-core-gamedb/src/gamedb/master.rs 44
@@ -311,7 +310,6 @@ crates/kchess-core-store/src/store/decode.rs 5
 crates/kchess-core-store/src/store/documents.rs 15
 crates/kchess-core-store/src/store/engine_provider.rs 4
 crates/kchess-core-store/src/store/games.rs 76
-crates/kchess-core-store/src/store/insights.rs 112
 crates/kchess-core-store/src/store/json_codec.rs 8
 crates/kchess-core-store/src/store/library.rs 99
 crates/kchess-core-store/src/store/library_import.rs 22
@@ -494,7 +492,6 @@ crates/kchess-domain/src/records/studies.rs 14
 crates/kchess-domain/src/records/time_control.rs 9
 crates/kchess-domain/src/replay.rs 32
 crates/kchess-domain/src/result.rs 18
-crates/kchess-domain/src/review.rs 117
 crates/kchess-domain/src/rules.rs 80
 crates/kchess-domain/src/squares.rs 5
 crates/kchess-domain/src/tactics.rs 89
@@ -521,7 +518,6 @@ crates/kchess-domain/src/training/rush.rs 20
 crates/kchess-domain/src/training/today.rs 17
 crates/kchess-domain/src/training/uci_info.rs 23
 crates/kchess-domain/src/training/visualise.rs 40
-crates/kchess-domain/src/tree.rs 110
 crates/kchess-domain/src/tree/merge.rs 57
 crates/kchess-domain/src/variant.rs 36
 crates/kchess-domain/src/voice.rs 70
@@ -984,13 +980,11 @@ tooling/xtask/src/slow.rs 39
 tooling/xtask/src/source_check.rs 61
 tooling/xtask/src/store_notes.rs 23
 tooling/xtask/src/sums.rs 6
-tooling/xtask/src/superseded.rs 109
 tooling/xtask/src/sweep.rs 64
 tooling/xtask/src/update_key.rs 16
 tooling/xtask/src/util.rs 61
 tooling/xtask/src/voice.rs 18
 tooling/xtask/src/wire_schema.rs 4
 tooling/xtask/src/wording.rs 17
-tooling/xtask/src/workflows.rs 113
 tooling/xtask/src/worktrees.rs 76
 tooling/xtask/tests/commands.rs 10
