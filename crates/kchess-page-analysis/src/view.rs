@@ -135,11 +135,9 @@ impl AnalysisPage {
         Some(format!("{} {}", opening.eco, opening.name))
     }
 
-    /// First, previous, next and last move, flip, import, and the rest in a menu.
-    fn render_controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn menu_state(&self, cx: &Context<Self>) -> MenuState {
         let at_start = self.path.is_empty();
         let (can_undo, can_redo) = (self.can_undo(), self.can_redo());
-        let at_end = self.node().children.is_empty();
         let on_variation = !self.path.is_empty() && !self.root.on_mainline(&self.path);
         let over = game_over(self.position().as_ref()).is_some();
         let searchable = self.standard_rules()
@@ -152,8 +150,7 @@ impl AnalysisPage {
         let assisted = Self::assistance_allowed(cx);
         let standard = self.standard_rules();
         let practisable = self.can_practise_computer(cx);
-        let page = cx.entity().downgrade();
-        let state = MenuState {
+        MenuState {
             at_start,
             can_undo,
             can_redo,
@@ -163,7 +160,15 @@ impl AnalysisPage {
             assisted,
             standard,
             practisable,
-        };
+        }
+    }
+
+    /// First, previous, next and last move, flip, import, and the rest in a menu.
+    fn render_controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let at_start = self.path.is_empty();
+        let at_end = self.node().children.is_empty();
+        let state = self.menu_state(cx);
+        let page = cx.entity().downgrade();
         let step = |id: &'static str, glyph: &'static str, label: &'static str, disabled: bool| {
             Button::new(id)
                 .ghost()
