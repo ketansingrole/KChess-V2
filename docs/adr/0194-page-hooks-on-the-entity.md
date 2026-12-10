@@ -1,4 +1,4 @@
-# 0405. Page hooks that may reach other views run on the entity, outside any update
+# 0194. Page hooks that may reach other views run on the entity, outside any update
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

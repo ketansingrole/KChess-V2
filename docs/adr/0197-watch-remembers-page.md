@@ -1,4 +1,4 @@
-# 0408. A watch restart reopens the page it was on, on a best effort
+# 0197. A watch restart reopens the page it was on, on a best effort
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

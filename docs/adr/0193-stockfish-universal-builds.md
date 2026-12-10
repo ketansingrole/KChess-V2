@@ -1,4 +1,4 @@
-# 0404. The downloaded Stockfish is the official universal build for the platform
+# 0193. The downloaded Stockfish is the official universal build for the platform
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

@@ -1,4 +1,4 @@
-# 0415. A study upload takes turns per study, writes only over the baseline, and resumes where an earlier one stopped
+# 0204. A study upload takes turns per study, writes only over the baseline, and resumes where an earlier one stopped
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

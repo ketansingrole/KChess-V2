@@ -1,4 +1,4 @@
-# 0407. A tab chosen in Quick Pick is kept before its page is shown
+# 0196. A tab chosen in Quick Pick is kept before its page is shown
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

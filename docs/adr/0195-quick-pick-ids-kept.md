@@ -1,4 +1,4 @@
-# 0406. A page action's id and a tab place's id are stored names, kept fixed
+# 0195. A page action's id and a tab place's id are stored names, kept fixed
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

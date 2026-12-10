@@ -1,4 +1,4 @@
-# 0413. A SQLite file's migrations are counted by its user_version, each in its own transaction
+# 0202. A SQLite file's migrations are counted by its user_version, each in its own transaction
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

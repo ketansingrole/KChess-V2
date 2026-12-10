@@ -1,4 +1,4 @@
-# 0402. Replacing or removing the downloaded Stockfish holds its lock, the engines' suspension and the core's tracker until the files are done
+# 0191. Replacing or removing the downloaded Stockfish holds its lock, the engines' suspension and the core's tracker until the files are done
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

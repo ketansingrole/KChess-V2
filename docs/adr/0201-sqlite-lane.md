@@ -1,4 +1,4 @@
-# 0412. Each SQLite file of the core is used through one lane: one connection, one call at a time
+# 0201. Each SQLite file of the core is used through one lane: one connection, one call at a time
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

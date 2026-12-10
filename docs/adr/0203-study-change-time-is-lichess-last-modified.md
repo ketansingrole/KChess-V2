@@ -1,4 +1,4 @@
-# 0414. A study's change time is Lichess's own `Last-Modified`, never this computer's clock
+# 0203. A study's change time is Lichess's own `Last-Modified`, never this computer's clock
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

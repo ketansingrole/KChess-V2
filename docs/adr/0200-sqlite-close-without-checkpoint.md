@@ -1,4 +1,4 @@
-# 0411. Closing a SQLite file leaves its write-ahead log for the next open
+# 0200. Closing a SQLite file leaves its write-ahead log for the next open
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

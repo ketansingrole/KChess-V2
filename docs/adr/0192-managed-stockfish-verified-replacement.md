@@ -1,4 +1,4 @@
-# 0403. The downloaded Stockfish comes only from the official release, is verified and probed before it replaces the working one
+# 0192. The downloaded Stockfish comes only from the official release, is verified and probed before it replaces the working one
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

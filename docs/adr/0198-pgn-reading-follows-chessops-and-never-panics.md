@@ -1,4 +1,4 @@
-# 0409. PGN is read as chessops reads it, by a hand-written lexer that cannot panic and holds one bounded game at a time
+# 0198. PGN is read as chessops reads it, by a hand-written lexer that cannot panic and holds one bounded game at a time
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

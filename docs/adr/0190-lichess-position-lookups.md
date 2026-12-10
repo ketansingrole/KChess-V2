@@ -1,4 +1,4 @@
-# 0401. Position lookups are validated, saved under stable keys, shared while in flight and shown stale when a refresh fails
+# 0190. Position lookups are validated, saved under stable keys, shared while in flight and shown stale when a refresh fails
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 

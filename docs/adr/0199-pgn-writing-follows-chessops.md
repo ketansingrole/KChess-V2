@@ -1,4 +1,4 @@
-# 0410. PGN is written as chessops writes it, with variant names other PGN readers know
+# 0199. PGN is written as chessops writes it, with variant names other PGN readers know
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 
