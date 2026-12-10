@@ -51,3 +51,4 @@ watch.
 - `crates/kchess-core/src/facade/online.rs`
 - `crates/kchess-core/src/facade/spectate.rs`
 - `crates/kchess-core-lichess/src/lichess/online/session/play.rs`
+- `crates/kchess-domain/src/online_game.rs`: `move_uci`, `settle_move`, `an_unconfirmed_move_fails_and_is_not_retried`
