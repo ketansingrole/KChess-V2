@@ -27,24 +27,32 @@
 //!   labelled `hold`. The
 //!   run can end before Mergify has dequeued them (#603 on 2026-12-02: its check still said
 //!   "Running merge queue checks" when this command read it, and "Dequeued — checks failed" 20
-//!   seconds later), so it looks again while Mergify's check is still in progress, for five minutes
-//!   at most.
+//!   seconds later), so it looks again while Mergify's check is in progress. Then it waits `SETTLE`:
+//!   Mergify ignores `queue` "because it is already running from a previous command" for a while
+//!   after it dequeues one a command queued (#669, #975: ignored 6 to 13 s after, taken 83 s after).
 //! - A run from a fork is left: its `ci.yml` is the fork's own.
 
 use std::time::{Duration, Instant};
 
-use crate::util::{Result, output, repository, say, unix_seconds};
+use crate::util::{Result, output, repository, say, unix_now, unix_seconds};
 
 /// Asks GitHub through `gh` with these arguments; the tests answer it themselves.
 type Gh<'a> = &'a dyn Fn(&[&str]) -> Result<String>;
 
-/// Waits before Mergify's check is read again; false, without waiting, once the deadline has
-/// passed. The tests answer it themselves.
-type Wait<'a> = &'a dyn Fn() -> bool;
+struct Clock<'a> {
+    unix_now: &'a dyn Fn() -> i64,
+    wait_unless_past_deadline: &'a dyn Fn(Duration) -> bool,
+}
 
-/// How long the batch's pull requests wait together for Mergify to decide. Mergify dequeued #603
-/// 20 seconds after its run ended; the workflow's job stops at 15 minutes.
-const PATIENCE: Duration = Duration::from_secs(5 * 60);
+/// How long the batch's pull requests wait together for Mergify to dequeue them and take them
+/// back. Mergify dequeued #603 20 seconds after its run ended; the workflow's job stops at 25 minutes.
+const PATIENCE: Duration = Duration::from_secs(15 * 60);
+
+const SETTLE: Duration = Duration::from_secs(90);
+
+const TRIES: usize = 3;
+
+const STILL_RUNNING: &str = "ignored because it is already running";
 
 /// How long to wait before reading Mergify's check again.
 const LOOK_AGAIN: Duration = Duration::from_secs(15);
@@ -96,14 +104,19 @@ pub fn run(args: &[String]) -> Result {
     }
     let gh = |args: &[&str]| output("gh", args);
     let deadline = Instant::now() + PATIENCE;
-    let wait = || {
-        if Instant::now() + LOOK_AGAIN > deadline {
+    let now = unix_now;
+    let wait = |length: Duration| {
+        if Instant::now() + length > deadline {
             return false;
         }
-        std::thread::sleep(LOOK_AGAIN);
+        std::thread::sleep(length);
         true
     };
-    say(&retry(&repository(), id, attempt, &gh, &wait)?);
+    let clock = Clock {
+        unix_now: &now,
+        wait_unless_past_deadline: &wait,
+    };
+    say(&retry(&repository(), id, attempt, &gh, &clock)?);
     Ok(())
 }
 
@@ -144,7 +157,7 @@ enum Decision {
 
 /// Tries run `id`, which ended its `attempt`th attempt, again when only its runners failed it, and
 /// says what it did.
-fn retry(repo: &str, id: &str, attempt: &str, gh: Gh, wait: Wait) -> Result<String> {
+fn retry(repo: &str, id: &str, attempt: &str, gh: Gh, clock: &Clock) -> Result<String> {
     let answer = gh(&[
         "api",
         &format!("repos/{repo}/actions/runs/{id}"),
@@ -226,7 +239,7 @@ fn retry(repo: &str, id: &str, attempt: &str, gh: Gh, wait: Wait) -> Result<Stri
                 "{named} failed only for want of a runner: its failed jobs run again."
             ))
         }
-        Decision::Requeue => requeue(repo, &named, &run, gh, wait),
+        Decision::Requeue => requeue(repo, &named, &run, gh, clock),
     }
 }
 
@@ -358,7 +371,7 @@ fn batch_pull_requests(body: &str) -> Vec<u64> {
 }
 
 /// Queues again each pull request of the batch that `run` tested.
-fn requeue(repo: &str, named: &str, run: &Run, gh: Gh, wait: Wait) -> Result<String> {
+fn requeue(repo: &str, named: &str, run: &Run, gh: Gh, clock: &Clock) -> Result<String> {
     let owner = repo.split('/').next().unwrap_or_default();
     // `-f` on a GET puts the fields in the query, encoded: a branch name may hold `&`.
     let body = gh(&[
@@ -381,16 +394,16 @@ fn requeue(repo: &str, named: &str, run: &Run, gh: Gh, wait: Wait) -> Result<Str
     }
     let mut said = vec![format!("{named} failed only for want of a runner.")];
     for number in numbers {
-        said.push(requeue_one(repo, number, run, gh, wait)?);
+        said.push(requeue_one(repo, number, run, gh, clock)?);
     }
     Ok(said.join("\n"))
 }
 
 /// Queues pull request `number` again when it is open and unheld, Mergify dequeued it for failed
 /// checks after the queue `run` began, and it was queued again for runners fewer than `REQUEUES`
-/// times in the `RUNNERS_FOR` before the run ended; says what it did. While Mergify's check is in progress it has not decided yet: it is read
-/// again until it completes or `wait` gives up.
-fn requeue_one(repo: &str, number: u64, run: &Run, gh: Gh, wait: Wait) -> Result<String> {
+/// times in the `RUNNERS_FOR` before the run ended; says what it did. While Mergify's check is in
+/// progress it has not decided yet: it is read again until it completes or the clock gives up.
+fn requeue_one(repo: &str, number: u64, run: &Run, gh: Gh, clock: &Clock) -> Result<String> {
     let since = run.created.as_str();
     let pull = gh(&[
         "api",
@@ -425,7 +438,7 @@ fn requeue_one(repo: &str, number: u64, run: &Run, gh: Gh, wait: Wait) -> Result
         if matches!(status, "" | "completed") {
             break (title.to_string(), completed.to_string());
         }
-        if !wait() {
+        if !(clock.wait_unless_past_deadline)(LOOK_AGAIN) {
             return Ok(format!(
                 "#{number}: Mergify had not decided in time ({title:?}); queue it by hand if it is dequeued."
             ));
@@ -457,12 +470,152 @@ fn requeue_one(repo: &str, number: u64, run: &Run, gh: Gh, wait: Wait) -> Result
             "#{number} was queued again for runners {sent} times in six hours; queue it by hand."
         ));
     }
-    gh(&[
-        "api",
-        &format!("repos/{repo}/issues/{number}/comments"),
-        "-f",
-        &format!("body={QUEUE_COMMAND}"),
-        "--silent",
-    ])?;
-    Ok(format!("#{number} is queued again."))
+    let Some(dequeued) = unix_seconds(&completed) else {
+        return Err(format!("GitHub gave #{number}'s dequeue as {completed:?}."));
+    };
+    let mut ready = dequeued + SETTLE.as_secs() as i64;
+    for _ in 0..TRIES {
+        let left = ready - (clock.unix_now)();
+        if left > 0 && !(clock.wait_unless_past_deadline)(Duration::from_secs(left as u64)) {
+            return Ok(format!(
+                "#{number}: no time was left to queue it again; queue it by hand."
+            ));
+        }
+        let posted = gh(&[
+            "api",
+            &format!("repos/{repo}/issues/{number}/comments"),
+            "-f",
+            &format!("body={QUEUE_COMMAND}"),
+            "--jq",
+            ".created_at",
+        ])?;
+        match mergify_answer(repo, number, sha, posted.trim(), gh, clock)? {
+            Answer::Queued => return Ok(format!("#{number} is queued again.")),
+            Answer::StillRunningAt(at) => ready = at + SETTLE.as_secs() as i64,
+            Answer::Silent => {
+                return Ok(format!(
+                    "#{number}: Mergify had not answered `{QUEUE_COMMAND}` in time; check that it is queued."
+                ));
+            }
+        }
+    }
+    Ok(format!(
+        "#{number}: Mergify ignored `{QUEUE_COMMAND}` {TRIES} times for an earlier command; queue it by hand."
+    ))
+}
+
+#[derive(Debug, PartialEq)]
+enum Answer {
+    Queued,
+    StillRunningAt(i64),
+    Silent,
+}
+
+fn mergify_answer(
+    repo: &str,
+    number: u64,
+    sha: &str,
+    posted: &str,
+    gh: Gh,
+    clock: &Clock,
+) -> Result<Answer> {
+    loop {
+        let begun = gh(&[
+            "api",
+            &format!("repos/{repo}/commits/{sha}/check-runs?check_name=Mergify%20Merge%20Queue"),
+            "--jq",
+            &format!(r#"[.check_runs[] | select(.started_at >= "{posted}")] | length"#),
+        ])?;
+        if begun.trim().parse::<usize>().is_ok_and(|begun| begun > 0) {
+            return Ok(Answer::Queued);
+        }
+        let ignored = gh(&[
+            "api",
+            "--paginate",
+            &format!("repos/{repo}/issues/{number}/comments?since={posted}&per_page=100"),
+            "--jq",
+            &format!(
+                r#".[] | select(.user.login == "{MERGIFY}" and .created_at >= "{posted}" and (.body | contains("{STILL_RUNNING}"))) | .created_at"#
+            ),
+        ])?;
+        if let Some(at) = ignored.lines().find_map(unix_seconds) {
+            return Ok(Answer::StillRunningAt(at));
+        }
+        if !(clock.wait_unless_past_deadline)(LOOK_AGAIN) {
+            return Ok(Answer::Silent);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::{Cell, RefCell};
+
+    use super::*;
+
+    const DEQUEUED_AT: &str = "2026-12-09T18:13:35Z";
+
+    fn stamp(seconds: i64) -> String {
+        let day = seconds - unix_seconds("2026-12-09T00:00:00Z").unwrap();
+        format!(
+            "2026-12-09T{:02}:{:02}:{:02}Z",
+            day / 3600,
+            day % 3600 / 60,
+            day % 60
+        )
+    }
+
+    #[test]
+    fn a_queue_comment_mergify_ignores_for_its_earlier_command_is_sent_again_once_it_settles() {
+        let dequeued = unix_seconds(DEQUEUED_AT).unwrap();
+        let now = Cell::new(dequeued + 14);
+        let posted: RefCell<Vec<i64>> = RefCell::new(Vec::new());
+        let gh = |args: &[&str]| -> Result<String> {
+            let path = args.iter().find(|arg| arg.starts_with("repos/")).unwrap();
+            let jq = args.last().unwrap();
+            let posted_so_far = posted.borrow().clone();
+            Ok(if path.ends_with("/pulls/975") {
+                "open\tfed5d91\tfalse\n".into()
+            } else if path.contains("/check-runs") && jq.contains("@tsv") {
+                format!("completed\t{DEQUEUED_FOR_CHECKS}\t{DEQUEUED_AT}\n")
+            } else if path.contains("/check-runs") {
+                (if posted_so_far.len() >= 2 { "1" } else { "0" }).into()
+            } else if args.contains(&"-f") {
+                posted.borrow_mut().push(now.get());
+                format!("{}\n", stamp(now.get()))
+            } else if path.contains("comments?since=") && posted_so_far.len() == 1 {
+                format!("{}\n", stamp(posted_so_far[0] + 11))
+            } else {
+                String::new()
+            })
+        };
+        let clock_now = || now.get();
+        let wait = |length: Duration| {
+            now.set(now.get() + length.as_secs() as i64);
+            true
+        };
+        let clock = Clock {
+            unix_now: &clock_now,
+            wait_unless_past_deadline: &wait,
+        };
+        let run = Run {
+            event: "pull_request".into(),
+            branch: "mergify/merge-queue/12cd2e4e55".into(),
+            status: "completed".into(),
+            conclusion: "failure".into(),
+            attempt: "1".into(),
+            repository: "owner/repo".into(),
+            sha: "abc".into(),
+            created: "2026-12-09T17:37:40Z".into(),
+            ended: "2026-12-09T18:13:20Z".into(),
+            pull_request: "982".into(),
+        };
+        let said = requeue_one("owner/repo", 975, &run, &gh, &clock).unwrap();
+        let accepted_on_669_after = 83;
+        let posted = posted.borrow();
+        assert_eq!(said, "#975 is queued again.");
+        assert_eq!(posted.len(), 2);
+        assert!(posted[0] >= dequeued + accepted_on_669_after);
+        assert!(posted[1] >= posted[0] + 11 + accepted_on_669_after);
+    }
 }
