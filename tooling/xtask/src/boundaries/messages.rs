@@ -334,10 +334,10 @@ fn domain_code(text: &str) -> &str {
         .map_or(code, |at| &code[..at])
 }
 
-fn domain_sentences(files: &[(String, String)]) -> Vec<(String, usize, String)> {
+fn sentences_in(files: &[(String, String)], under: &str) -> Vec<(String, usize, String)> {
     let mut found = Vec::new();
     for (path, text) in files.iter().filter(|(path, _)| !is_test_file(path)) {
-        let Some(within) = path.strip_prefix("crates/kchess-domain/src/") else {
+        let Some(within) = path.strip_prefix(under) else {
             continue;
         };
         if within.starts_with("said/") {
@@ -355,6 +355,20 @@ fn domain_sentences(files: &[(String, String)]) -> Vec<(String, usize, String)> 
         }
     }
     found
+}
+
+fn domain_sentences(files: &[(String, String)]) -> Vec<(String, usize, String)> {
+    sentences_in(files, "crates/kchess-domain/src/")
+}
+
+fn check_sentences() -> Vec<(String, usize, String)> {
+    let repo = root();
+    let mut files = Vec::new();
+    sources_under(&repo, "crates/kchess-contracts/src/check", &mut files).unwrap();
+    let check = "crates/kchess-contracts/src/check.rs";
+    let text = std::fs::read_to_string(repo.join(check)).unwrap();
+    files.push((check.to_string(), text));
+    sentences_in(&files, "crates/kchess-contracts/src/")
 }
 
 fn domain_sources() -> Vec<(String, String)> {
@@ -425,5 +439,20 @@ fn a_sentence_is_told_apart_from_keys_names_and_documentation() {
             ),
             ("x.rs".to_string(), 6, "Your move, \"now\"".to_string()),
         ]
+    );
+}
+
+#[test]
+fn the_argument_checks_refuse_with_message_ids() {
+    let found: Vec<String> = check_sentences()
+        .into_iter()
+        .map(|(path, line, literal)| {
+            format!("crates/kchess-contracts/src/{path}:{line}: {literal}")
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "an argument check writes a sentence a player reads; give it a message id in \
+         crates/kchess-domain/src/said (en-GB, de and ar) and refuse with the Said: {found:?}"
     );
 }

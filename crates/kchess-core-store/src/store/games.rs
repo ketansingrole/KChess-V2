@@ -643,7 +643,7 @@ pub fn write_api_cache(db: &Connection, key: &str, value: &Value) -> Result<()> 
 fn username(name: &str) -> Result<String> {
     check::<Username>(Value::String(name.to_owned()))
         .map(|Username(name)| name)
-        .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))
+        .map_err(CoreError::new)
 }
 
 pub fn add_account(db: &Connection, username_: &str, connected: bool) -> Result<AppData> {

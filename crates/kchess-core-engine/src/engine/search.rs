@@ -230,9 +230,7 @@ impl Search {
         let (moves, options) = match checked {
             Ok(checked) => checked,
             Err(refusal) => {
-                return Box::pin(ready(Err(CoreError::new(
-                    kchess_contracts::said::Said::data(refusal),
-                ))));
+                return Box::pin(ready(Err(CoreError::new(refusal))));
             }
         };
         self.search_with_settings(moves, strength, options, ready(Ok(configured.to_string())))

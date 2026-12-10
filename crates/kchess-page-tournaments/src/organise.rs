@@ -388,8 +388,7 @@ impl TeamBattleForm {
         let teams = match kchess_contracts::check::check::<TeamIds>(self.team_ids(cx).into()) {
             Ok(teams) => teams,
             Err(refusal) => {
-                self.saving
-                    .refuse(kchess_contracts::said::Said::data(refusal));
+                self.saving.refuse(refusal);
                 cx.notify();
                 return;
             }

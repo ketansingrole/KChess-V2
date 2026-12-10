@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::*;
 use crate::types::{NotificationInput, NotificationLink};
 
-const NOTIFICATION: &str = "Invalid notification.";
+const NOTIFICATION: crate::said::Said = crate::said::CHECK_INVALID_NOTIFICATION;
 
 /// A kept notification's id: 1 to 64 letters, digits and `-`.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]

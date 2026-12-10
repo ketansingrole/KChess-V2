@@ -312,7 +312,7 @@ impl PlayerDialog {
         let request = match kchess_contracts::check::player_games(&self.request(cx)) {
             Ok(request) => request,
             Err(refusal) => {
-                self.error = Some(kchess_contracts::said::Said::data(refusal));
+                self.error = Some(refusal);
                 cx.notify();
                 return;
             }

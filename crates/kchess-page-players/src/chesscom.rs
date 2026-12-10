@@ -82,7 +82,7 @@ impl PlayersPage {
                 self.profile_loading.refuse(if name.is_empty() {
                     text::players::ENTER_A_CHESS_COM_USERNAME.into()
                 } else {
-                    kchess_contracts::said::Said::data(refusal)
+                    refusal
                 });
                 cx.notify();
                 return;

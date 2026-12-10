@@ -98,6 +98,5 @@ fn read_backup(path: &std::path::Path) -> Result<Settings> {
         .get_mut(BACKUP_KEY)
         .map(serde_json::Value::take)
         .ok_or_else(|| CoreError::new(UNREADABLE))?;
-    check::<Settings>(settings)
-        .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))
+    check::<Settings>(settings).map_err(CoreError::new)
 }

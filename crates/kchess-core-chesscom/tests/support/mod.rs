@@ -10,8 +10,7 @@ pub mod store {
     use serde_json::Value;
 
     pub fn game_page(c: &StoreContext, query: &Value) -> Result<Value, CoreError> {
-        let query = check::<GamePageQuery>(query.clone())
-            .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))?;
+        let query = check::<GamePageQuery>(query.clone()).map_err(CoreError::new)?;
         Ok(serde_json::to_value(games::game_page(c, &query)?).expect("a page"))
     }
 }

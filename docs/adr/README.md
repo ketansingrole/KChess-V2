@@ -184,6 +184,7 @@ the old one's status `Superseded by NNNN`.
 | [0204](0204-pages-relabel-themselves-when-the-language-changes.md) | Pages relabel themselves when the language changes |
 | [0205](0205-core-messages-carry-ids.md) | Core messages carry ids the app words |
 | [0206](0206-domain-sentences-and-kept-failures-are-said.md) | kchess-domain's sentences and the pages' kept failures are `Said` |
+| [0207](0207-argument-check-refusals-are-said.md) | The contracts' argument-check refusals are `Said` |
 | [0246](0246-online-core-engine-help-lock.md) | The core locks engine help while a Lichess game is on the board, played elsewhere or about to open, and reports each change at once |
 | [0247](0247-analysis-newest-request-wins.md) | An analysis ends with one final update, the newest request wins, and a late start or stop changes nothing |
 | [0248](0248-analysis-lichess-registered-engine.md) | Analysis by an engine registered on Lichess reads as this computer's engine's lines |

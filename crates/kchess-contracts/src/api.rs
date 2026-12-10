@@ -158,13 +158,16 @@ impl Assist {
 }
 
 #[doc(hidden)]
-pub(crate) fn count_error(method: &str) -> String {
-    format!("Invalid argument count for {method}.")
+pub(crate) fn count_error(method: &str) -> crate::said::Said {
+    crate::said::check_invalid_argument_count(method)
 }
 
 /// The argument at `at` (`null` when absent, as a `null` sent is) checked as its type.
 #[doc(hidden)]
-pub(crate) fn typed<T: crate::check::Validate>(args: &[Value], at: usize) -> Result<T, String> {
+pub(crate) fn typed<T: crate::check::Validate>(
+    args: &[Value],
+    at: usize,
+) -> Result<T, crate::said::Said> {
     T::validate(args.get(at).cloned().unwrap_or(Value::Null))
 }
 
@@ -272,7 +275,7 @@ macro_rules! core_api {
                 pub(super) fn $fn(
                     method: &str,
                     args: &[Value],
-                ) -> Result<($($ty,)* $($($opt_ty,)+)?), String> {
+                ) -> Result<($($ty,)* $($($opt_ty,)+)?), crate::said::Said> {
                     let required = core_api!(@count $($arg)*);
                     let total = required $(+ core_api!(@count $($opt)+))?;
                     if args.len() < required || args.len() > total {
@@ -323,8 +326,8 @@ macro_rules! core_api {
                     let ($($arg,)* $($($opt,)+)?) = match checked {
                         Ok(checked) => checked,
                         Err(cause) => {
-                            api.refused_arguments($method, &cause);
-                            return Err(CoreError::new(crate::said::Said::data(cause)));
+                            api.refused_arguments($method, &cause.english());
+                            return Err(CoreError::new(cause));
                         }
                     };
                     $(
@@ -440,7 +443,7 @@ macro_rules! core_api {
         pub fn check_arguments(method: &str, args: Vec<Value>) -> Option<Result<Vec<Value>, String>> {
             Some(match method {
                 $($(
-                    $method => arguments::$fn(method, &args).and_then(
+                    $method => arguments::$fn(method, &args).map_err(|cause| cause.english()).and_then(
                         |($($arg,)* $($($opt,)+)?)| {
                             Ok(vec![
                                 $(crate::api::listed(&$arg)?,)*

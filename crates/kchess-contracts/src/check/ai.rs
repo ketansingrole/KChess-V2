@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use super::*;
 use crate::types::{AI_EFFORTS, AiEffort, AiRequest};
 
-const MODEL: &str = "Invalid model.";
-const UNEXPLAINABLE: &str = "That position cannot be explained.";
+const MODEL: crate::said::Said = crate::said::CHECK_INVALID_MODEL;
+const UNEXPLAINABLE: crate::said::Said = crate::said::CHECK_THAT_POSITION_CANNOT_BE_EXPLAINED;
 
 /// A model's slug: 1 to 100 bytes.
 #[derive(
@@ -30,7 +30,7 @@ impl Validate for AiModelName {
 
 impl Validate for AiEffort {
     fn validate(value: Value) -> Result<Self, Refusal> {
-        picked(value, AI_EFFORTS, Some("Invalid effort."))
+        picked(value, AI_EFFORTS, Some(crate::said::CHECK_INVALID_EFFORT))
     }
 }
 

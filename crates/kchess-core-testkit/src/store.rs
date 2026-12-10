@@ -179,7 +179,7 @@ impl Store {
             return Err("OS credential encryption is unavailable.".to_string());
         }
         let name = username.trim();
-        check_username(name)?;
+        check_username(name).map_err(|cause| cause.english())?;
         self.migrate();
         if !still_current {
             return Err("Login was cancelled by logout.".to_string());
@@ -258,8 +258,7 @@ pub fn list(value: &Value) -> &[Value] {
 
 /// Settings as the facade reads them from a frontend.
 pub fn parse_settings(value: Value) -> Result<Settings, CoreError> {
-    check::<Settings>(value)
-        .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))
+    check::<Settings>(value).map_err(CoreError::new)
 }
 
 fn config(dir: &Path, legacy: Option<PathBuf>) -> Config {
@@ -274,12 +273,12 @@ pub fn encrypt(plain: &str) -> String {
 }
 
 /// The facade's username check.
-pub fn check_username(name: &str) -> Result<(), String> {
+pub fn check_username(name: &str) -> Result<(), kchess_contracts::said::Said> {
     check::<Username>(Value::String(name.into())).map(|_| ())
 }
 
 /// The facade's check of a page query.
-pub fn check_page_query(query: &Value) -> Result<GamePageQuery, String> {
+pub fn check_page_query(query: &Value) -> Result<GamePageQuery, kchess_contracts::said::Said> {
     check::<GamePageQuery>(query.clone())
 }
 
@@ -290,8 +289,7 @@ pub fn insights_query(query: &Value) -> InsightsQuery {
 
 /// A page of the game library as the facade answers `gamePage`, the query checked first.
 pub fn game_page(c: &StoreContext, query: &Value) -> Result<Value, CoreError> {
-    let query = check_page_query(query)
-        .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))?;
+    let query = check_page_query(query).map_err(CoreError::new)?;
     Ok(serde_json::to_value(games::game_page(c, &query)?).expect("a page"))
 }
 

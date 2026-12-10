@@ -38,5 +38,5 @@ kept a failure as the string they first showed, so a language switch left it in 
   file and line.
 - The heuristic reads literals: a sentence of one word, or one built only from `format!`
   arguments, passes it.
-- The contracts' argument checks (`kchess-contracts/src/check`) still refuse in English; their
-  refusals reach a page as data.
+- The contracts' argument checks (`kchess-contracts/src/check`) still refused in English; ADR 0207
+  gives their refusals ids.

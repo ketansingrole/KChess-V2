@@ -295,20 +295,20 @@ switches to German, and fails on any English label left on a page that was not r
 `kchess-domain` writes no sentence of its own (ADR 0206): FEN problems, game-end reasons, the
 computer game's verdicts, the online game's notifications, the coach's reasons and clues,
 practice ratings, drills' statuses and fallback names ("Opponent", "Stockfish level 3") return
-ids of the same catalog, now 822 entries; game-end reasons are still stored in English, as earlier
+ids of the same catalog; game-end reasons are still stored in English, as earlier
 releases read them, and mapped back to their ids when read. A boundary test reads every literal
 in `kchess-domain` and fails on a new sentence a player would read. Failures a page keeps until
 the next attempt hold the id and are written when drawn, so they too change with the language.
+The contracts' argument checks refuse with ids too (ADR 0207): some 190 refusals such as
+"Searches are limited to 100 characters." are entries of the same catalog, now 1,014 entries, and
+the boundary test reads `kchess-contracts/src/check` as it reads `kchess-domain`.
 
 What remains:
 
 - **Outside KChess's control: a native review.** The German and Arabic catalogs, the app's 3,503
-  entries and the core's 822, are machine drafts, marked as such in every file and still
+  entries and the core's 1,014, are machine drafts, marked as such in every file and still
   unreviewed. The score assumes a native reviewer signs them off; until then they may read
   stiffly or wrongly in places.
-- The contracts' argument checks (`kchess-contracts/src/check`, some 170 refusals such as
-  "Searches are limited to 100 characters.") still refuse in English, and a page shows such a
-  refusal as it came. They can take ids the same way.
 - Data stays as it is, by design, and the boundary test lists it (`DATA_FIELDS`): Lichess's own
   reasons, descriptions and chat, a player's notes and messages, file and folder names in a reason,
   a library's or the system's error text inside a message, notifications kept as they were shown,
@@ -331,5 +331,5 @@ What remains:
 | #975 | Accessibility, Motion, Platform, Input, Navigation, Feedback, Errors, Onboarding, Writing |
 | This pull request | Layout, Perceived performance, Privacy, Localization (the system's formats) |
 | Visual design (`wt/visual2`) | Visual design (colour roles, tint and fade steps, two elevation levels, heading roles and outlined icons, each held by a lint) |
-| Localization (`wt/l10n2`) | Localization (a Fluent catalog every page reads, a lint over all of them and a pseudo-locale audit of every page; right to left; German and Arabic drafts with a Language setting; pages relabel live; the core's and the domain's messages carry ids) |
+| Localization (`wt/l10n2`) | Localization (a Fluent catalog every page reads, a lint over all of them and a pseudo-locale audit of every page; right to left; German and Arabic drafts with a Language setting; pages relabel live; the core's, the domain's and the argument checks' messages carry ids) |
 | Input, onboarding, consistency (`wt/polish`) | Consistency (one component per role, one name per action, the tokens in the gallery, each held by a lint), Input (keys in tooltips and menus, sidebar rows' menus by mouse and Shift+F10, notifications' More actions, 28 px icon targets with a lint), Onboarding (help for every page, opened in place; Report a Problem in KChess) |

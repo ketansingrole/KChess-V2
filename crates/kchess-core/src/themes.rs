@@ -114,8 +114,7 @@ fn read_theme(path: &Path) -> Result<AppTheme> {
         .map_err(|_| CoreError::new(kchess_contracts::said::UNREADABLE))?;
     let value: Value = serde_json::from_str(&text)
         .map_err(|_| CoreError::new(kchess_contracts::said::THE_FILE_IS_NOT_VALID_JSON))?;
-    check::<AppTheme>(value)
-        .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))
+    check::<AppTheme>(value).map_err(CoreError::new)
 }
 
 #[cfg(test)]

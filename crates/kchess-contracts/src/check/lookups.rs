@@ -51,7 +51,7 @@ impl Validate for LookupOptions {
             return Ok(LookupOptions::default());
         }
         let sent: SentFilters = decode(value, |keys| match keys {
-            [] => Some("Invalid explorer filters."),
+            [] => Some(crate::said::CHECK_INVALID_EXPLORER_FILTERS),
             _ => None,
         })?;
         let speeds = match sent.speeds {
@@ -62,7 +62,7 @@ impl Validate for LookupOptions {
                 max_items(&speeds, 6, None, "speeds")?;
                 let read = speeds.into_iter().map(|speed| {
                     serde_json::from_value::<Speed>(Value::String(speed))
-                        .map_err(|error| error.to_string())
+                        .map_err(|error| crate::said::Said::data(error.to_string()))
                 });
                 Some(read.collect::<Result<_, _>>()?)
             }
@@ -121,7 +121,12 @@ impl Validate for LookupOptions {
         }
         let variant = match &sent.variant {
             Some(key) => {
-                one_of(key, VARIANTS, Some("Invalid variant."), "variant")?;
+                one_of(
+                    key,
+                    VARIANTS,
+                    Some(crate::said::CHECK_INVALID_VARIANT),
+                    "variant",
+                )?;
                 Variant::from_key(key)
             }
             None => None,
@@ -159,7 +164,7 @@ pub(crate) fn position_lookup(
                 .and_then(|options| options.database.as_ref());
             ensure(
                 database.is_some(),
-                Some("Choose a game database."),
+                Some(crate::said::CHECK_CHOOSE_A_GAME_DATABASE),
                 "",
                 String::new,
             )?;
