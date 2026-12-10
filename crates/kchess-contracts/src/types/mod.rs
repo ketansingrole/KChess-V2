@@ -22,6 +22,7 @@ use kchess_domain::color::Color;
 
 use kchess_domain::{union, wire_enum};
 
+pub use kchess_domain::color::ColorName;
 pub use kchess_domain::games::session::{
     AnalysisSession, ComputerSession, LocalSession, SessionDocument, Sessions,
 };

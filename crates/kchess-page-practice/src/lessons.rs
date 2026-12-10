@@ -4,7 +4,7 @@
 //! `lesson` runs the core keeps.
 
 use gpui_kit::*;
-use kchess_contracts::types::RunKind;
+use kchess_contracts::types::{LessonView, RunKind};
 use kchess_domain::training::lessons::LESSON_GROUPS;
 use kchess_ui_app::runs::Records;
 use kchess_ui_nav::play_layout::Measured;
@@ -12,9 +12,6 @@ use kchess_ui_nav::play_layout::Measured;
 use super::courses::{self, Course, TrainerEvent};
 use super::lesson::Lesson;
 use crate::theme::Palette;
-
-/// The view that lists the courses.
-const COURSES: &str = "courses";
 
 /// The course `id` of this tab.
 fn course(id: &str) -> Option<&'static Course> {
@@ -59,31 +56,35 @@ impl Lessons {
         );
     }
 
-    fn view(cx: &App) -> String {
+    fn view(cx: &App) -> LessonView {
         crate::prefs::get(cx)
             .lesson_view
             .clone()
-            .unwrap_or_else(|| COURSES.into())
+            .unwrap_or(LessonView::Courses)
+    }
+
+    fn show(view: LessonView, cx: &mut App) {
+        crate::prefs::set(cx, crate::prefs::ViewPreference::LessonView(Some(view)));
     }
 
     fn open(view: &str, cx: &mut App) {
-        crate::prefs::set(
-            cx,
-            crate::prefs::ViewPreference::LessonView(Some(view.to_string())),
-        );
+        Self::show(LessonView::from(view.to_owned()), cx);
     }
 
     /// The lesson, while it is on screen.
     pub(crate) fn shown_lesson(&self, cx: &App) -> Option<Entity<Lesson>> {
         let view = Self::view(cx);
-        self.lesson
-            .clone()
-            .filter(|lesson| lesson.read(cx).course_id() == view)
+        self.lesson.clone().filter(
+            |lesson| matches!(&view, LessonView::Course(id) if id == lesson.read(cx).course_id()),
+        )
     }
 
     /// Make the lesson of the course chosen, as it is chosen.
     fn make_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(course) = course(&Self::view(cx)) else {
+        let LessonView::Course(id) = Self::view(cx) else {
+            return;
+        };
+        let Some(course) = course(&id) else {
             return;
         };
         let current = self
@@ -99,7 +100,7 @@ impl Lessons {
     }
 
     fn back(&mut self, cx: &mut Context<Self>) {
-        Self::open(COURSES, cx);
+        Self::show(LessonView::Courses, cx);
         self.lesson = None;
         self.child_subscription = None;
         self.load(cx);

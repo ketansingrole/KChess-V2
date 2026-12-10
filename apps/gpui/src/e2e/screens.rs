@@ -22,6 +22,8 @@ use kchess_contracts::types::Appearance;
 
 use super::SIZES;
 use crate::pages::Page;
+use crate::pages::PageExt as _;
+use crate::pages::settings::SectionExt as _;
 
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
@@ -279,7 +281,10 @@ fn settings_sections() {
         let profile = tempfile::tempdir().expect("a temporary profile");
         let (mut cx, window) = start(profile.path(), width, 880.);
         cx.update(|cx| crate::settings::change(cx, |s| s.frontend.appearance = Appearance::Dark));
-        for (section, label) in crate::pages::settings::Section::ALL.map(|s| (s, s.label())) {
+        for (section, label) in crate::pages::settings::Section::ALL
+            .iter()
+            .map(|&s| (s, s.label()))
+        {
             cx.update_window(window, |_, window, cx| {
                 crate::shell::open_settings(section, window, cx)
             })
@@ -1391,7 +1396,10 @@ fn tabs(out: &Path, appearance: Appearance, theme: Option<&'static str>) {
             shoot(&mut cx, format!("{name}--{}", slug(&tab)));
         }
     }
-    for (section, label) in crate::pages::settings::Section::ALL.map(|s| (s, s.label())) {
+    for (section, label) in crate::pages::settings::Section::ALL
+        .iter()
+        .map(|&s| (s, s.label()))
+    {
         cx.update_window(window, |_, window, cx| {
             crate::shell::open_settings(section, window, cx)
         })
@@ -1760,7 +1768,9 @@ fn repertoire_check() {
         cx.update_window(window, |_, window, cx| {
             crate::prefs::set(
                 cx,
-                crate::prefs::ViewPreference::RepertoireColor(Some("black".into())),
+                crate::prefs::ViewPreference::RepertoireColor(Some(
+                    kchess_contracts::types::ColorName::Black,
+                )),
             );
             kchess_ui_nav::link::follow(kchess_ui_nav::link::Link::TrainStudy(id), window, cx)
         })
@@ -1882,7 +1892,9 @@ fn repertoire_your_games() {
         cx.update_window(window, |_, window, cx| {
             crate::prefs::set(
                 cx,
-                crate::prefs::ViewPreference::RepertoireColor(Some("white".into())),
+                crate::prefs::ViewPreference::RepertoireColor(Some(
+                    kchess_contracts::types::ColorName::White,
+                )),
             );
             kchess_ui_nav::link::follow(kchess_ui_nav::link::Link::TrainStudy(id), window, cx)
         })
@@ -1974,7 +1986,9 @@ fn repertoire_from_games() {
         cx.update_window(window, |_, window, cx| {
             crate::prefs::set(
                 cx,
-                crate::prefs::ViewPreference::RepertoireColor(Some("white".into())),
+                crate::prefs::ViewPreference::RepertoireColor(Some(
+                    kchess_contracts::types::ColorName::White,
+                )),
             );
             kchess_ui_nav::link::follow(
                 kchess_ui_nav::link::Link::TrainStudy(String::new()),
@@ -2073,7 +2087,9 @@ fn repertoire_opponent() {
         cx.update_window(window, |_, window, cx| {
             crate::prefs::set(
                 cx,
-                crate::prefs::ViewPreference::RepertoireColor(Some("black".into())),
+                crate::prefs::ViewPreference::RepertoireColor(Some(
+                    kchess_contracts::types::ColorName::Black,
+                )),
             );
             kchess_ui_nav::link::follow(kchess_ui_nav::link::Link::TrainStudy(id), window, cx)
         })
@@ -2283,7 +2299,9 @@ fn your_endgames() {
         cx.update(|cx| {
             crate::prefs::set(
                 cx,
-                crate::prefs::ViewPreference::EndgameView(Some("yours".into())),
+                crate::prefs::ViewPreference::EndgameView(Some(
+                    kchess_contracts::types::EndgameView::Yours,
+                )),
             )
         });
         settle(&mut cx, window);

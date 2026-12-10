@@ -16,6 +16,7 @@ use shakmaty::{CastlingMode, Chess, Position};
 
 use super::{Harness, draw};
 use crate::pages::Page;
+use crate::pages::PageExt as _;
 use kchess_contracts::calls;
 
 /// xorshift64: the same games on every run.

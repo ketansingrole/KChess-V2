@@ -452,7 +452,7 @@ crates/kchess-domain/src/between.rs 25
 crates/kchess-domain/src/calendar.rs 18
 crates/kchess-domain/src/chesscom.rs 17
 crates/kchess-domain/src/coach.rs 48
-crates/kchess-domain/src/color.rs 7
+crates/kchess-domain/src/color.rs 6
 crates/kchess-domain/src/decode.rs 29
 crates/kchess-domain/src/editor.rs 47
 crates/kchess-domain/src/embedded.rs 5
@@ -623,7 +623,7 @@ crates/kchess-page-database/src/search.rs 28
 crates/kchess-page-database/src/tests.rs 24
 crates/kchess-page-database/src/tidy.rs 11
 crates/kchess-page-history/src/account_games.rs 21
-crates/kchess-page-history/src/lib.rs 67
+crates/kchess-page-history/src/lib.rs 65
 crates/kchess-page-history/src/lichess.rs 31
 crates/kchess-page-history/src/list.rs 21
 crates/kchess-page-history/src/replay.rs 14
@@ -655,7 +655,7 @@ crates/kchess-page-online/src/tests.rs 24
 crates/kchess-page-players/src/cards.rs 33
 crates/kchess-page-players/src/chesscom.rs 13
 crates/kchess-page-players/src/fide.rs 20
-crates/kchess-page-players/src/lib.rs 90
+crates/kchess-page-players/src/lib.rs 87
 crates/kchess-page-players/src/message.rs 6
 crates/kchess-page-players/src/notes.rs 7
 crates/kchess-page-players/src/rating_speeds.rs 34
@@ -666,15 +666,15 @@ crates/kchess-page-practice/src/coordinates.rs 47
 crates/kchess-page-practice/src/courses.rs 16
 crates/kchess-page-practice/src/endgame_board.rs 28
 crates/kchess-page-practice/src/endgame_drills.rs 30
-crates/kchess-page-practice/src/endgames.rs 43
+crates/kchess-page-practice/src/endgames.rs 41
 crates/kchess-page-practice/src/engine_move.rs 17
 crates/kchess-page-practice/src/guess.rs 71
 crates/kchess-page-practice/src/guess_db.rs 17
 crates/kchess-page-practice/src/guess_find.rs 17
 crates/kchess-page-practice/src/knight.rs 29
 crates/kchess-page-practice/src/lesson.rs 38
-crates/kchess-page-practice/src/lessons.rs 11
-crates/kchess-page-practice/src/lib.rs 39
+crates/kchess-page-practice/src/lessons.rs 10
+crates/kchess-page-practice/src/lib.rs 38
 crates/kchess-page-practice/src/mistakes.rs 54
 crates/kchess-page-practice/src/repertoire/check.rs 39
 crates/kchess-page-practice/src/repertoire/choices.rs 19
@@ -683,7 +683,7 @@ crates/kchess-page-practice/src/repertoire/drill.rs 26
 crates/kchess-page-practice/src/repertoire/lines.rs 12
 crates/kchess-page-practice/src/repertoire/make.rs 4
 crates/kchess-page-practice/src/repertoire/misses.rs 13
-crates/kchess-page-practice/src/repertoire/mod.rs 50
+crates/kchess-page-practice/src/repertoire/mod.rs 49
 crates/kchess-page-practice/src/repertoire/your_games.rs 16
 crates/kchess-page-practice/src/run.rs 33
 crates/kchess-page-practice/src/square_color.rs 14
@@ -693,7 +693,7 @@ crates/kchess-page-practice/src/under_board.rs 16
 crates/kchess-page-practice/src/visualise.rs 38
 crates/kchess-page-puzzles/src/daily.rs 20
 crates/kchess-page-puzzles/src/history.rs 39
-crates/kchess-page-puzzles/src/lib.rs 67
+crates/kchess-page-puzzles/src/lib.rs 65
 crates/kchess-page-puzzles/src/panel.rs 16
 crates/kchess-page-puzzles/src/race.rs 9
 crates/kchess-page-puzzles/src/rush.rs 38
@@ -754,7 +754,7 @@ crates/kchess-page-watch/src/broadcasts/tour.rs 17
 crates/kchess-page-watch/src/draw.rs 9
 crates/kchess-page-watch/src/feed.rs 23
 crates/kchess-page-watch/src/games.rs 80
-crates/kchess-page-watch/src/lib.rs 37
+crates/kchess-page-watch/src/lib.rs 36
 crates/kchess-page-watch/src/lists.rs 6
 crates/kchess-page-watch/src/live.rs 66
 crates/kchess-page-watch/src/page.rs 36
@@ -909,7 +909,7 @@ crates/kchess-ui-nav/src/link.rs 39
 crates/kchess-ui-nav/src/page.rs 96
 crates/kchess-ui-nav/src/part.rs 22
 crates/kchess-ui-nav/src/play_layout.rs 97
-crates/kchess-ui-nav/src/sections.rs 7
+crates/kchess-ui-nav/src/sections.rs 5
 crates/kchess-ui-nav/src/shell.rs 25
 crates/kchess-ui-nav/src/swipe.rs 22
 crates/kchess-ui-nav/src/testing.rs 7

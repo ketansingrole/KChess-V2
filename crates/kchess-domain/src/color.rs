@@ -27,13 +27,30 @@ pub fn from_name(name: &str) -> Option<Color> {
     }
 }
 
-/// A `Color` as the wire writes it, for its schema (`#[schemars(with = "ColorName")]` beside
-/// `#[serde(with = "by_name")]`): `"white"` or `"black"`.
-#[derive(serde::Serialize, schemars::JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum ColorName {
-    White,
-    Black,
+crate::union!(
+    /// A `Color` as the wire and a `by_name` field write it: `"white"` or `"black"`.
+    ColorName {
+        White = "white",
+        Black = "black",
+    }
+);
+
+impl From<ColorName> for Color {
+    fn from(name: ColorName) -> Color {
+        match name {
+            ColorName::White => Color::White,
+            ColorName::Black => Color::Black,
+        }
+    }
+}
+
+impl From<Color> for ColorName {
+    fn from(color: Color) -> ColorName {
+        match color {
+            Color::White => ColorName::White,
+            Color::Black => ColorName::Black,
+        }
+    }
 }
 
 /// `#[serde(with = "crate::color::by_name")]` for a `Color` field.

@@ -103,96 +103,49 @@ use kchess_ui_nav::page::{
 };
 use kchess_ui_nav::play_layout::tab_bar;
 
-/// Practice's tabs, in order.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[doc(hidden)]
-pub enum Tab {
-    Coordinates,
-    Colors,
-    Knight,
-    Visualise,
-    Lessons,
-    Endgames,
-    Openings,
-    Mistakes,
-    Guess,
-}
+pub use kchess_contracts::types::PracticeTab as Tab;
 
-impl PageTab for Tab {
-    const ALL: &'static [Tab] = &[
-        Tab::Coordinates,
-        Tab::Colors,
-        Tab::Knight,
-        Tab::Visualise,
-        Tab::Lessons,
-        Tab::Endgames,
-        Tab::Openings,
-        Tab::Mistakes,
-        Tab::Guess,
-    ];
-    const KEPT: fn(&ViewPreferences) -> Option<&String> = |prefs| prefs.practice_tab.as_ref();
-    const KEEP: fn(Option<String>) -> ViewPreference = ViewPreference::PracticeTab;
+impl PageTab<PracticePage> for Tab {
+    const ALL: &'static [Tab] = Tab::ALL;
+    const KEPT: fn(&ViewPreferences) -> Option<Tab> = |prefs| prefs.practice_tab;
+    const KEEP: fn(Option<Tab>) -> ViewPreference = ViewPreference::PracticeTab;
 
     fn info(self) -> TabInfo {
-        let (key, label, title, icon, keywords) = match self {
+        let (label, title, icon, keywords) = match self {
             Tab::Coordinates => (
-                "coordinates",
                 "Coordinates",
                 "Board coordinates",
                 "table-cell-center",
                 "squares names",
             ),
-            Tab::Colors => (
-                "colors",
-                "Square colours",
-                "Square colours",
-                "contrast",
-                "light dark",
-            ),
-            Tab::Knight => (
-                "knight",
-                "Knight paths",
-                "Knight paths",
-                "crown",
-                "knight tour",
-            ),
+            Tab::Colors => ("Square colours", "Square colours", "contrast", "light dark"),
+            Tab::Knight => ("Knight paths", "Knight paths", "crown", "knight tour"),
             Tab::Visualise => (
-                "visualise",
                 "Visualise",
                 "Visualise",
                 "eye",
                 "visualize blindfold calculate moves",
             ),
             Tab::Lessons => (
-                "lessons",
                 "Lessons",
                 "Lessons",
                 "book-open",
                 "learn basics rules pieces tactics fork pin skewer",
             ),
-            Tab::Endgames => (
-                "endgames",
-                "Endgames",
-                "Endgame drills",
-                "chess-king",
-                "mate technique",
-            ),
+            Tab::Endgames => ("Endgames", "Endgame drills", "chess-king", "mate technique"),
             Tab::Openings => (
-                "openings",
                 "Repertoire",
                 "Repertoire trainer",
                 "book-marked",
                 "opening drill study",
             ),
             Tab::Mistakes => (
-                "mistakes",
                 "Your mistakes",
                 "Your mistakes",
                 "book-alert",
                 "blunders review",
             ),
             Tab::Guess => (
-                "guess",
                 "Guess the move",
                 "Guess the move",
                 "target",
@@ -200,7 +153,6 @@ impl PageTab for Tab {
             ),
         };
         TabInfo {
-            key,
             label,
             title,
             icon,
@@ -558,7 +510,7 @@ impl PracticePage {
 impl Render for PracticePage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tab = Tab::stored(cx);
-        let tabs = tab_bar::<Tab>("practice-tabs", window, cx);
+        let tabs = tab_bar::<Tab, _>("practice-tabs", window, cx);
         let body = self.body(tab);
         v_flex()
             .size_full()

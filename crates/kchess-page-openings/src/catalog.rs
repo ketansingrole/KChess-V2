@@ -96,12 +96,12 @@ pub(super) fn first_move(node: &OpeningNode) -> Option<&str> {
         .or_else(|| node.children.iter().find_map(first_move))
 }
 
-pub(super) fn group_of(node: &OpeningNode) -> &'static str {
+pub(super) fn group_of(node: &OpeningNode) -> OpeningsGroup {
     let first = first_move(node);
     GROUPS
         .iter()
         .find(|(_, _, moves)| first.is_some_and(|first| moves.contains(&first)))
-        .map_or("other", |(key, _, _)| key)
+        .map_or(OpeningsGroup::Other, |(group, _, _)| *group)
 }
 
 pub(super) fn named(tree: &[OpeningNode]) -> Vec<(String, String, Vec<String>, String)> {

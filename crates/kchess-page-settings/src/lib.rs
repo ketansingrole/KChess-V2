@@ -77,7 +77,7 @@ use crate::widgets::columns;
 use kchess_ui::icon;
 
 // Its categories, as other pages open Settings at one (`kchess_ui_nav::sections`).
-pub use kchess_ui_nav::sections::{Section, SectionGroup};
+pub use kchess_ui_nav::sections::{Section, SectionExt, SectionGroup};
 
 /// The light and dark choice, as Settings and Quick Pick offer it: its name and icon.
 pub const APPEARANCES: [(Appearance, &str, &str); 3] = [
@@ -151,11 +151,8 @@ fn zoom_hint(cx: &App) -> String {
 /// The titles of a category's rows, as they are drawn (a test checks every drawn title is here,
 /// so a new row is found too): ⌘K finds the category by each, and opens it at that row.
 fn kept_section(cx: &App) -> Option<Section> {
-    let label = crate::prefs::get(cx).settings_section.clone()?;
-    SectionGroup::ALL
-        .into_iter()
-        .flat_map(SectionGroup::sections)
-        .find(|section| section.label() == label)
+    crate::prefs::get(cx)
+        .settings_section
         .filter(|section| *section != Section::Appearance)
 }
 
@@ -705,7 +702,7 @@ impl SettingsPage {
         self.section = section;
         crate::prefs::keep(
             cx,
-            crate::prefs::ViewPreference::SettingsSection(Some(section.label().to_string())),
+            crate::prefs::ViewPreference::SettingsSection(Some(section)),
         );
         self.reveal = None;
         self.scroll.set_offset(Point::default());

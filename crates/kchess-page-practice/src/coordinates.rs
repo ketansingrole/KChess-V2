@@ -257,7 +257,7 @@ impl Coordinates {
             flash: None,
             run_limited: false,
             board,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
             flash_timer: None,
             square_box,
             voice: Control::new(false, cx),

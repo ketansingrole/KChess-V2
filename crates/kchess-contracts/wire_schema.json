@@ -6539,6 +6539,14 @@
         "chapter"
       ]
     },
+    "AnalysisTool": {
+      "type": "string",
+      "enum": [
+        "moves",
+        "review",
+        "explorer"
+      ]
+    },
     "AnalysisUpdate": {
       "type": "object",
       "properties": {
@@ -8693,6 +8701,9 @@
         "won",
         "drawn"
       ]
+    },
+    "EndgameView": {
+      "type": "string"
     },
     "EndingRecord": {
       "type": "object",
@@ -10955,12 +10966,34 @@
         }
       }
     },
+    "HistoryFilter": {
+      "type": "string",
+      "enum": [
+        "All",
+        "Win",
+        "Loss",
+        "White",
+        "Black",
+        "Draw",
+        "Unfinished"
+      ]
+    },
     "HistoryKind": {
       "type": "string",
       "enum": [
         "computer",
         "board",
         "clock"
+      ]
+    },
+    "HistorySource": {
+      "type": "string",
+      "enum": [
+        "Computer",
+        "Board",
+        "Lichess",
+        "Bookmarks",
+        "Imported"
       ]
     },
     "HostAsk": {
@@ -11274,6 +11307,9 @@
         "seek"
       ]
     },
+    "LeaderboardCategory": {
+      "type": "string"
+    },
     "LeaderboardEntry": {
       "type": "object",
       "properties": {
@@ -11306,6 +11342,27 @@
         "rating",
         "progress"
       ]
+    },
+    "LeaderboardTitles": {
+      "type": "string",
+      "enum": [
+        "all",
+        "titled",
+        "GM",
+        "IM",
+        "FM",
+        "CM",
+        "NM",
+        "WGM",
+        "WIM",
+        "WFM",
+        "WCM",
+        "LM",
+        "BOT"
+      ]
+    },
+    "LessonView": {
+      "type": "string"
     },
     "Library": {
       "type": "object",
@@ -13366,6 +13423,15 @@
         "asWhite"
       ]
     },
+    "OpeningsGroup": {
+      "type": "string",
+      "enum": [
+        "e4",
+        "d4",
+        "flank",
+        "other"
+      ]
+    },
     "Opponent": {
       "type": "object",
       "properties": {
@@ -13409,6 +13475,31 @@
     },
     "OptionalAccount": {
       "type": "string"
+    },
+    "Page": {
+      "type": "string",
+      "enum": [
+        "Dashboard",
+        "Computer",
+        "Local",
+        "Puzzles",
+        "Practice",
+        "Openings",
+        "Books",
+        "Analysis",
+        "History",
+        "Studies",
+        "Database",
+        "Editor",
+        "Online",
+        "Tournaments",
+        "Watch",
+        "Insights",
+        "Friends",
+        "Players",
+        "Teams",
+        "Settings"
+      ]
     },
     "Perf": {
       "type": "string",
@@ -14129,6 +14220,20 @@
         "database"
       ]
     },
+    "PracticeTab": {
+      "type": "string",
+      "enum": [
+        "coordinates",
+        "colors",
+        "knight",
+        "visualise",
+        "lessons",
+        "endgames",
+        "openings",
+        "mistakes",
+        "guess"
+      ]
+    },
     "PresenceReport": {
       "type": "object",
       "properties": {
@@ -14651,6 +14756,16 @@
         }
       }
     },
+    "PuzzleHistoryFilter": {
+      "type": "string",
+      "enum": [
+        "all",
+        "practice",
+        "offline",
+        "rated",
+        "lichess"
+      ]
+    },
     "PuzzleId": {
       "type": "string"
     },
@@ -14967,6 +15082,16 @@
         "uci"
       ]
     },
+    "PuzzlesTab": {
+      "type": "string",
+      "enum": [
+        "train",
+        "daily",
+        "rush",
+        "stats",
+        "history"
+      ]
+    },
     "RacePlayer": {
       "type": "object",
       "properties": {
@@ -15055,6 +15180,9 @@
         "name"
       ]
     },
+    "RepertoireChapter": {
+      "type": "string"
+    },
     "RepertoireKey": {
       "type": "string"
     },
@@ -15084,6 +15212,9 @@
       "items": {
         "$ref": "#/$defs/RepertoireStep"
       }
+    },
+    "RepertoireStudy": {
+      "type": "string"
     },
     "Resumed": {
       "type": "object",
@@ -16087,6 +16218,25 @@
         "confirmEveryMove"
       ]
     },
+    "SettingsSection": {
+      "type": "string",
+      "enum": [
+        "Appearance",
+        "Themes",
+        "Sound",
+        "Notifications",
+        "Gameplay",
+        "Gestures",
+        "Voice input",
+        "Chess engine",
+        "Cloud evaluation",
+        "AI",
+        "Accounts",
+        "Online play",
+        "Storage",
+        "Updates"
+      ]
+    },
     "Setup": {
       "type": "object",
       "properties": {
@@ -16494,6 +16644,20 @@
         "games",
         "yours",
         "theirs"
+      ]
+    },
+    "StudiesSort": {
+      "type": "string",
+      "enum": [
+        "recent",
+        "name"
+      ]
+    },
+    "StudiesTab": {
+      "type": "string",
+      "enum": [
+        "device",
+        "lichess"
       ]
     },
     "Study": {
@@ -18791,9 +18955,13 @@
               "const": "kchess:last-page"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Page"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -18979,9 +19147,13 @@
               "const": "kchess:leaderboard-perf"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LeaderboardCategory"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -18998,9 +19170,13 @@
               "const": "kchess:leaderboard-title"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LeaderboardTitles"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19118,9 +19294,13 @@
               "const": "kchess:openings-group"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/OpeningsGroup"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19237,9 +19417,13 @@
               "const": "kchess:analysis-tool"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AnalysisTool"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19322,9 +19506,13 @@
               "const": "kchess:puzzle-tab"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PuzzlesTab"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19471,9 +19659,13 @@
               "const": "kchess:puzzle-history-filter"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PuzzleHistoryFilter"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19490,9 +19682,13 @@
               "const": "kchess:history-source"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HistorySource"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19509,9 +19705,13 @@
               "const": "kchess:history-filter"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HistoryFilter"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19528,9 +19728,13 @@
               "const": "kchess:settings-section"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SettingsSection"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19587,9 +19791,13 @@
               "const": "kchess:watch-tab"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/WatchTab"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19829,9 +20037,13 @@
               "const": "kchess:studies-tab"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/StudiesTab"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19848,9 +20060,13 @@
               "const": "kchess:studies-sort"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/StudiesSort"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19867,9 +20083,13 @@
               "const": "kchess:practice-tab"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PracticeTab"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19886,9 +20106,13 @@
               "const": "kchess:guess-side"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ColorName"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19905,9 +20129,13 @@
               "const": "kchess:endgame-view"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EndgameView"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19924,9 +20152,13 @@
               "const": "kchess:lesson-view"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LessonView"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -20126,9 +20358,13 @@
               "const": "kchess:repertoire-study"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RepertoireStudy"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -20168,9 +20404,13 @@
               "const": "kchess:repertoire-color"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ColorName"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -20187,9 +20427,13 @@
               "const": "kchess:repertoire-chapter"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RepertoireChapter"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -20250,9 +20494,13 @@
           ]
         },
         "kchess:last-page": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Page"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:online-account": {
@@ -20321,15 +20569,23 @@
           ]
         },
         "kchess:leaderboard-perf": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LeaderboardCategory"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:leaderboard-title": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LeaderboardTitles"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:players-recent": {
@@ -20369,9 +20625,13 @@
           ]
         },
         "kchess:openings-group": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpeningsGroup"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:recent-openings": {
@@ -20410,9 +20670,13 @@
           ]
         },
         "kchess:analysis-tool": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnalysisTool"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:analysis-lichess-engine": {
@@ -20443,9 +20707,13 @@
           ]
         },
         "kchess:puzzle-tab": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PuzzlesTab"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:puzzle-mode": {
@@ -20501,27 +20769,43 @@
           ]
         },
         "kchess:puzzle-history-filter": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PuzzleHistoryFilter"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:history-source": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HistorySource"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:history-filter": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HistoryFilter"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:settings-section": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SettingsSection"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:puzzle-history-unsolved": {
@@ -20539,9 +20823,13 @@
           "minimum": 0
         },
         "kchess:watch-tab": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WatchTab"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:watch-channel": {
@@ -20625,39 +20913,63 @@
           ]
         },
         "kchess:studies-tab": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StudiesTab"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:studies-sort": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StudiesSort"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:practice-tab": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PracticeTab"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:guess-side": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColorName"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:endgame-view": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EndgameView"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:lesson-view": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LessonView"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:knight-length": {
@@ -20727,9 +21039,13 @@
           }
         },
         "kchess:repertoire-study": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RepertoireStudy"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:repertoire-opening": {
@@ -20743,15 +21059,23 @@
           ]
         },
         "kchess:repertoire-color": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColorName"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:repertoire-chapter": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RepertoireChapter"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "anyKept": {
@@ -21254,6 +21578,17 @@
       "required": [
         "session",
         "phase"
+      ]
+    },
+    "WatchTab": {
+      "type": "string",
+      "enum": [
+        "tv",
+        "friends",
+        "streamers",
+        "simuls",
+        "boards",
+        "broadcasts"
       ]
     },
     "WatchTarget": {
@@ -23298,9 +23633,13 @@
             ]
           },
           "kchess:last-page": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Page"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:online-account": {
@@ -23369,15 +23708,23 @@
             ]
           },
           "kchess:leaderboard-perf": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LeaderboardCategory"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:leaderboard-title": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LeaderboardTitles"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:players-recent": {
@@ -23417,9 +23764,13 @@
             ]
           },
           "kchess:openings-group": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/OpeningsGroup"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:recent-openings": {
@@ -23458,9 +23809,13 @@
             ]
           },
           "kchess:analysis-tool": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AnalysisTool"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:analysis-lichess-engine": {
@@ -23491,9 +23846,13 @@
             ]
           },
           "kchess:puzzle-tab": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PuzzlesTab"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:puzzle-mode": {
@@ -23549,27 +23908,43 @@
             ]
           },
           "kchess:puzzle-history-filter": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PuzzleHistoryFilter"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:history-source": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/HistorySource"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:history-filter": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/HistoryFilter"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:settings-section": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SettingsSection"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:puzzle-history-unsolved": {
@@ -23587,9 +23962,13 @@
             "minimum": 0
           },
           "kchess:watch-tab": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WatchTab"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:watch-channel": {
@@ -23673,39 +24052,63 @@
             ]
           },
           "kchess:studies-tab": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StudiesTab"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:studies-sort": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StudiesSort"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:practice-tab": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PracticeTab"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:guess-side": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ColorName"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:endgame-view": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EndgameView"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:lesson-view": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LessonView"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:knight-length": {
@@ -23775,9 +24178,13 @@
             }
           },
           "kchess:repertoire-study": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RepertoireStudy"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:repertoire-opening": {
@@ -23791,15 +24198,23 @@
             ]
           },
           "kchess:repertoire-color": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ColorName"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:repertoire-chapter": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RepertoireChapter"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "anyKept": {
