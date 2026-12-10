@@ -711,7 +711,6 @@ impl WatchPage {
                 self.live.end(),
                 select,
                 widgets::TurnButton::Flip(flip),
-                cx,
             ))
             .when(frame.source == WatchSource::Game, |panel| {
                 panel.child(widgets::hint(

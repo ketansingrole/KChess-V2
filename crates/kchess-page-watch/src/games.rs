@@ -11,6 +11,7 @@ use kchess_contracts::types::{
 use kchess_domain::watch_chat::{self, WatchChat};
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 use kchess_ui_app::loading::Loading;
 use kchess_ui_app::log::ResultExt as _;
@@ -28,7 +29,7 @@ const MOST_STREAMED: usize = 300;
 const EARLY_KEPT: usize = 8;
 /// The narrowest board of the boards side by side.
 const BOARD_MIN: Pixels = px(220.);
-const BOARD_GAP: Pixels = px(12.);
+const BOARD_GAP: Pixels = kchess_ui::space::CARD_GAP;
 
 /// What the lists of live games hold.
 #[derive(Default)]
@@ -577,6 +578,7 @@ impl WatchPage {
         let game = game.to_string();
         Button::new(id)
             .small()
+            .size(kchess_ui::widgets::ICON_TARGET)
             .ghost()
             .icon(icon("layout-grid"))
             .accessibility_label(if on { "On the boards" } else { "Add to boards" })
@@ -620,8 +622,7 @@ impl WatchPage {
                         v_flex()
                             .flex_1()
                             .min_w_0()
-                            .text_size(font::LARGE)
-                            .font_weight(FontWeight::MEDIUM)
+                            .text_label()
                             .child(div().truncate().child(shown(&game.white)))
                             .child(div().truncate().child(shown(&game.black))),
                     )
@@ -671,8 +672,7 @@ impl WatchPage {
                                     name,
                                     palette.primary,
                                 )
-                                .text_size(font::LARGE)
-                                .font_weight(FontWeight::MEDIUM),
+                                .text_label(),
                             )
                             .child(widgets::caption("Playing now", palette)),
                     )
@@ -719,6 +719,7 @@ impl WatchPage {
                 Button::new(refresh.0)
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("refresh-cw"))
                     .accessibility_label(refresh.1)
                     .on_click(cx.listener(move |this, _, _, cx| on_refresh(this, cx))),
@@ -786,13 +787,7 @@ impl WatchPage {
                             .child(
                                 v_flex()
                                     .min_w_0()
-                                    .child(
-                                        div()
-                                            .text_size(font::LARGE)
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .truncate()
-                                            .child(shown),
-                                    )
+                                    .child(div().text_label().truncate().child(shown))
                                     .children(line.map(|line| {
                                         div()
                                             .text_size(font::SMALL)
@@ -1015,6 +1010,7 @@ impl WatchPage {
                 .child(
                     Button::new(("watch-board-remove", index))
                         .small()
+                        .size(kchess_ui::widgets::ICON_TARGET)
                         .ghost()
                         .icon(icon("x"))
                         .accessibility_label("Remove board")

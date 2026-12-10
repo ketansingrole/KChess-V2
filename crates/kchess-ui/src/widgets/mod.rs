@@ -18,6 +18,8 @@ pub const PLAYER_LINE: Pixels = px(36.);
 /// The gap between the player lines and the board.
 pub const STACK_GAP: Pixels = px(8.);
 
+pub const ICON_TARGET: Pixels = px(28.);
+
 /// What a button runs when it is clicked.
 pub type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 /// What opening a card does; shared by its picture and its name.

@@ -352,6 +352,7 @@ impl WatchPage {
             Button::new("broadcast-menu")
                 .ghost()
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("ellipsis"))
                 .accessibility_label("Broadcast")
                 .dropdown_menu(move |menu, _, _| {

@@ -163,19 +163,20 @@ the old one's status `Superseded by NNNN`.
 | [0153](0153-workflow-files-checked.md) | Every workflow and repository action is checked by xtask's tests before it reaches GitHub |
 | [0154](0154-xtask-program-cache.md) | CI's `changes` job and the release tag's jobs run xtask's program from a cache keyed by every source it is built from |
 | [0155](0155-executables-written-and-started-under-one-lock.md) | An executable is written and a child process started under one lock |
-| [0400](0400-updater-download-resumed-and-retried.md) | An update's small requests are tried three times, and its package is resumed byte for byte |
-| [0401](0401-updater-downloads-kept-and-held.md) | Update downloads are kept per version between starts, and held while another KChess may clean up |
-| [0402](0402-updater-downloads-private-and-signed.md) | An update is downloaded into a private folder and checked against signed checksums |
-| [0403](0403-online-chat-read-merges-with-stream.md) | A chat read's answer is merged with the lines the game stream brings, each line shown once |
-| [0404](0404-online-check-holds-seeks-and-openings.md) | While Lichess is asked for a game in progress, a seek is refused and a game asked for waits |
-| [0405](0405-players-account-scoped-reads.md) | Players shows only answers to its latest lookup, read as the online account |
-| [0406](0406-players-what-sites-withhold.md) | Players works around what Lichess and Chess.com do not give |
-| [0407](0407-antichess-ends-on-side-to-move.md) | Antichess ends only when the side to move has no pieces left, and that side wins |
-| [0408](0408-fen-problems-follow-chessops-and-stockfish.md) | A FEN is refused as chessops refuses it, and a standard position with more than 16 pieces a side is refused for Stockfish |
-| [0409](0409-pgn-empty-fen-and-clock-comments.md) | An empty FEN header means the usual start, and a clock comment is read as Lichess writes it |
-| [0410](0410-tablebase-covers.md) | A tablebase covers a position with at most its pieces and no castling rights, asked in one place |
-| [0411](0411-online-board-never-replaced.md) | A real-time game on the board, protected or being opened is never replaced by opening another |
-| [0412](0412-online-challenge-listing.md) | Challenges are listed in the background, one listing per account, and a retried listing starts afresh |
-| [0413](0413-online-recovery-check.md) | A check for games in progress takes the board only for a real-time Board API game, and every other real-time game locks engine help |
-| [0414](0414-online-session-end.md) | Ending an online session is one step under the state lock, and withdraws its own challenge by id |
-| [0415](0415-board-page-tests-scripted-or-real-core.md) | Board and page tests run over a scripted core on GPUI's clock, or a real core waited for in real time |
+| [0200](0200-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |
+| [0230](0230-updater-download-resumed-and-retried.md) | An update's small requests are tried three times, and its package is resumed byte for byte |
+| [0231](0231-updater-downloads-kept-and-held.md) | Update downloads are kept per version between starts, and held while another KChess may clean up |
+| [0232](0232-updater-downloads-private-and-signed.md) | An update is downloaded into a private folder and checked against signed checksums |
+| [0233](0233-online-chat-read-merges-with-stream.md) | A chat read's answer is merged with the lines the game stream brings, each line shown once |
+| [0234](0234-online-check-holds-seeks-and-openings.md) | While Lichess is asked for a game in progress, a seek is refused and a game asked for waits |
+| [0235](0235-players-account-scoped-reads.md) | Players shows only answers to its latest lookup, read as the online account |
+| [0236](0236-players-what-sites-withhold.md) | Players works around what Lichess and Chess.com do not give |
+| [0237](0237-antichess-ends-on-side-to-move.md) | Antichess ends only when the side to move has no pieces left, and that side wins |
+| [0238](0238-fen-problems-follow-chessops-and-stockfish.md) | A FEN is refused as chessops refuses it, and a standard position with more than 16 pieces a side is refused for Stockfish |
+| [0239](0239-pgn-empty-fen-and-clock-comments.md) | An empty FEN header means the usual start, and a clock comment is read as Lichess writes it |
+| [0240](0240-tablebase-covers.md) | A tablebase covers a position with at most its pieces and no castling rights, asked in one place |
+| [0241](0241-online-board-never-replaced.md) | A real-time game on the board, protected or being opened is never replaced by opening another |
+| [0242](0242-online-challenge-listing.md) | Challenges are listed in the background, one listing per account, and a retried listing starts afresh |
+| [0243](0243-online-recovery-check.md) | A check for games in progress takes the board only for a real-time Board API game, and every other real-time game locks engine help |
+| [0244](0244-online-session-end.md) | Ending an online session is one step under the state lock, and withdraws its own challenge by id |
+| [0245](0245-board-page-tests-scripted-or-real-core.md) | Board and page tests run over a scripted core on GPUI's clock, or a real core waited for in real time |
