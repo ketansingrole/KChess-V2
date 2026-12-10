@@ -239,14 +239,7 @@ pub(crate) fn level_choices(cx: &App) -> (Vec<String>, Vec<SharedString>) {
 }
 
 impl PageView for ComputerPage {
-    const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
-        page: kchess_ui_nav::page::Page::Computer,
-        label: kchess_ui::text::PAGE_COMPUTER,
-        short: kchess_ui::text::PAGE_COMPUTER_SHORT,
-        icon: "bot",
-        group: Some(kchess_ui_nav::page::NavGroup::Play),
-        keywords: "stockfish bot ai engine vs",
-    };
+    const PAGE: kchess_ui_nav::page::Page = kchess_ui_nav::page::Page::Computer;
 
     type Action = Action;
 

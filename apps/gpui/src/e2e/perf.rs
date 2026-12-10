@@ -96,9 +96,7 @@ fn timed_start(cx: TestAppContext, profile: tempfile::TempDir) -> (Harness, [f64
     cx.executor().allow_parking();
     let dir = profile.path().to_path_buf();
     cx.update(|cx| {
-        gpui_kit::init(cx);
-        crate::menu::init(cx);
-        crate::notifications::init(cx);
+        crate::startup::init(cx);
         cx.set_reduce_motion(true);
     });
     let started = Instant::now();
@@ -380,9 +378,7 @@ fn launched_window_ms(mut cx: TestAppContext) -> f64 {
     let profile = tempfile::tempdir().expect("a temporary profile");
     crate::profile::TEST_DATA_DIR.set(Some(profile.path().to_path_buf()));
     cx.update(|cx| {
-        gpui_kit::init(cx);
-        crate::menu::init(cx);
-        crate::notifications::init(cx);
+        crate::startup::init(cx);
     });
     let began = Instant::now();
     let never = cx.update(|cx| {
@@ -407,10 +403,7 @@ fn launched_ready_ms(cx: &mut TestAppContext) -> (Harness, f64) {
     crate::profile::TEST_DATA_DIR.set(Some(profile.path().to_path_buf()));
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_kit::init(cx);
-        crate::menu::init(cx);
-        crate::help::init(cx);
-        crate::notifications::init(cx);
+        crate::startup::init(cx);
         cx.set_reduce_motion(true);
         cx.set_global(kchess_ui_data::room::PinnedFreeSpace(super::ROOMY));
     });

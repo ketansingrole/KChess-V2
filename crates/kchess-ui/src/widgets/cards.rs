@@ -3,6 +3,7 @@
 use super::*;
 use crate::space;
 use crate::theme::font;
+use crate::theme::font::TextRole as _;
 use crate::theme::icon_size;
 
 /// A select's entry, known by its value: two entries may share a label (a study and an opening).
@@ -171,8 +172,7 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
                                 .flex_1()
                                 .min_w_0()
                                 .min_h(px(44.))
-                                .text_size(font::TITLE)
-                                .font_weight(FontWeight::MEDIUM)
+                                .text_title()
                                 .line_height(relative(1.4))
                                 // `-webkit-line-clamp: 2`: a longer name ends in "…".
                                 .line_clamp(2)

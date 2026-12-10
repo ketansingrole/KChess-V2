@@ -33,6 +33,7 @@ use crate::prefs::{ViewPreference, ViewPreferences};
 use crate::theme::Palette;
 use crate::widgets::Choice;
 use kchess_ui::icon;
+use kchess_ui::theme::font::TextRole as _;
 
 /// A grid estimate stops here, or after this long of the engine's search, and the next board's
 /// starts.
@@ -482,8 +483,7 @@ impl WatchPage {
             .child(
                 div()
                     .min_w(px(60.))
-                    .text_size(font::HEADING)
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_heading()
                     .text_color(if active { palette.text } else { palette.dimmed })
                     .child(score),
             )

@@ -1190,14 +1190,7 @@ impl kchess_ui_nav::page::PageAction for Action {
 }
 
 impl PageView for HomePage {
-    const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
-        page: Page::Dashboard,
-        label: kchess_ui::text::PAGE_HOME,
-        short: kchess_ui::text::PAGE_HOME,
-        icon: "house",
-        group: Some(kchess_ui_nav::page::NavGroup::Home),
-        keywords: "start overview",
-    };
+    const PAGE: Page = Page::Dashboard;
 
     type Action = Action;
 

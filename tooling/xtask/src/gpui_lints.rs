@@ -256,6 +256,9 @@ impl<'ast> Visit<'ast> for Lints {
     }
 
     fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
+        if let Some(lint) = color_or_shadow_call(call) {
+            self.report(call.span(), lint.name(), lint.message());
+        }
         // `widgets::trailing_icon(button, label, glyph)` names the button it is given.
         if let syn::Expr::Path(path) = &*call.func
             && path
@@ -281,6 +284,32 @@ impl<'ast> Visit<'ast> for Lints {
                 "a space written by hand: use the step of `kchess_ui::space` named for it, or a \
                  constant worked out from what it lines up with",
             );
+        }
+        let weighs_role = call.method == "font_weight" && chain_sets_role_size(&call.receiver);
+        let sizes_weighed = call.method == "text_size"
+            && call.args.first().is_some_and(is_role_size)
+            && chain_has(&call.receiver, "font_weight");
+        if weighs_role || sizes_weighed {
+            self.report(
+                call.method.span(),
+                "raw_text_role",
+                "a title, heading or figure given its own weight reads unlike the same role on \
+                 other pages: use `theme::font::TextRole` (`.text_title()`, `.text_heading()`, \
+                 `.text_display()`…)",
+            );
+        }
+        if call.method == "opacity" && call.args.first().is_some_and(is_partial_literal) {
+            self.report(
+                call.method.span(),
+                "raw_opacity",
+                "a strength written out drifts from the same state's on other pages: fade with \
+                 `theme::fade` (SUBDUED, DISABLED), a colour with a `theme::Tint` step, or name \
+                 the board's in `theme::chess::fade`",
+            );
+        }
+        if SHADOW_SIZES.contains(&call.method.to_string().as_str()) {
+            let lint = Theme::Shadow;
+            self.report(call.method.span(), lint.name(), lint.message());
         }
         if is_update(call)
             && let Some(syn::Expr::Closure(closure)) = call.args.iter().nth(1)
@@ -335,6 +364,19 @@ impl<'ast> Visit<'ast> for Lints {
         visit::visit_expr_method_call(self, call);
     }
 
+    fn visit_expr_struct(&mut self, written: &'ast syn::ExprStruct) {
+        if written
+            .path
+            .segments
+            .last()
+            .is_some_and(|last| last.ident == "BoxShadow")
+        {
+            let lint = Theme::Shadow;
+            self.report(written.span(), lint.name(), lint.message());
+        }
+        visit::visit_expr_struct(self, written);
+    }
+
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
         for expr in macro_exprs(mac) {
             self.visit_expr(&expr);
@@ -374,6 +416,127 @@ const SPACING: &[&str] = &[
     "p", "px", "py", "pt", "pb", "pl", "pr", "m", "mx", "my", "mt", "mb", "ml", "mr", "gap",
     "gap_x", "gap_y",
 ];
+
+fn is_partial_literal(expr: &syn::Expr) -> bool {
+    let syn::Expr::Lit(syn::ExprLit {
+        lit: syn::Lit::Float(value),
+        ..
+    }) = expr
+    else {
+        return false;
+    };
+    value
+        .base10_parse::<f32>()
+        .is_ok_and(|value| value > 0. && value < 1.)
+}
+
+const ROLE_SIZES: &[&str] = &["TITLE", "HEADING", "DISPLAY", "HERO", "GIANT"];
+
+fn is_role_size(expr: &syn::Expr) -> bool {
+    let syn::Expr::Path(size) = expr else {
+        return false;
+    };
+    let segments: Vec<String> = size
+        .path
+        .segments
+        .iter()
+        .map(|segment| segment.ident.to_string())
+        .collect();
+    matches!(segments.as_slice(), [.., module, step] if module == "font" && ROLE_SIZES.contains(&step.as_str()))
+}
+
+fn chain_has(expr: &syn::Expr, method: &str) -> bool {
+    let mut link = expr;
+    while let syn::Expr::MethodCall(call) = link {
+        if call.method == method {
+            return true;
+        }
+        link = &call.receiver;
+    }
+    false
+}
+
+fn chain_sets_role_size(expr: &syn::Expr) -> bool {
+    let mut link = expr;
+    while let syn::Expr::MethodCall(call) = link {
+        if call.method == "text_size" && call.args.first().is_some_and(is_role_size) {
+            return true;
+        }
+        link = &call.receiver;
+    }
+    false
+}
+
+const SHADOW_SIZES: &[&str] = &[
+    "shadow_2xs",
+    "shadow_xs",
+    "shadow_sm",
+    "shadow_md",
+    "shadow_lg",
+    "shadow_xl",
+    "shadow_2xl",
+];
+
+const COLOR_CALLS: &[&str] = &["rgb", "rgba", "hsla", "hsl", "from_rgba8"];
+
+const THEME_FILES: &[&str] = &[
+    "crates/kchess-ui/src/theme.rs",
+    "crates/kchess-ui/src/theme/",
+];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Theme {
+    Color,
+    Shadow,
+}
+
+impl Theme {
+    fn name(self) -> &'static str {
+        match self {
+            Theme::Color => "raw_color",
+            Theme::Shadow => "ad_hoc_shadow",
+        }
+    }
+
+    fn message(self) -> &'static str {
+        match self {
+            Theme::Color => {
+                "a colour written out stays the same in light, dark and High contrast: take a \
+                 role from `Palette`, a chess colour from `theme::chess`, or name it there"
+            }
+            Theme::Shadow => {
+                "a shadow written out or picked by size: lift the surface with \
+                 `.elevate(Elevation::Raised | Elevation::Overlay, palette)`, or draw an outline \
+                 with `theme::elevation::ring`"
+            }
+        }
+    }
+}
+
+fn color_or_shadow_call(call: &syn::ExprCall) -> Option<Theme> {
+    let syn::Expr::Path(function) = &*call.func else {
+        return None;
+    };
+    let segments = &function.path.segments;
+    let last = segments.last()?.ident.to_string();
+    let owner = segments
+        .iter()
+        .rev()
+        .nth(1)
+        .map(|segment| segment.ident.to_string());
+    let literal = |expr: Option<&syn::Expr>| matches!(expr, Some(syn::Expr::Lit(_)));
+    let plain = owner.is_none()
+        || owner
+            .as_deref()
+            .is_some_and(|owner| owner == "gpui_kit" || owner == "Hsla");
+    if COLOR_CALLS.contains(&last.as_str())
+        || (plain && call.args.is_empty() && (last == "white" || last == "black"))
+        || (last == "data_color" && literal(call.args.first()))
+    {
+        return Some(Theme::Color);
+    }
+    (last == "new" && owner.as_deref() == Some("BoxShadow")).then_some(Theme::Shadow)
+}
 
 fn is_literal_px(expr: &syn::Expr) -> bool {
     let is_number = |expr: &syn::Expr| match expr {
@@ -424,6 +587,11 @@ pub fn check(repo: &Path) -> Result {
     for (path, text) in files.iter().filter(|(path, _)| !is_test_file(path)) {
         let file = syn::parse_file(text).map_err(|cause| format!("{path}: {cause}"))?;
         let (mut findings, buttons) = read(&file, text);
+        if THEME_FILES.iter().any(|theme| path.contains(theme)) {
+            findings.retain(|finding| {
+                ![Theme::Color.name(), Theme::Shadow.name(), "raw_opacity"].contains(&finding.lint)
+            });
+        }
         if literal_text::migrated(path) {
             let lines: Vec<&str> = text.lines().collect();
             findings.extend(
@@ -532,6 +700,77 @@ fn row(glyph: Icon, size: Pixels) -> Div {
 }
 "#;
         assert_eq!(lints_of(text), [("raw_icon_size", 4), ("raw_icon_size", 5)]);
+    }
+
+    #[test]
+    fn a_colour_or_a_shadow_written_out_is_refused_and_one_from_the_theme_is_not() {
+        let text = r#"
+fn bar(palette: &Palette, hex: u32, unit: Pixels) -> Div {
+    div()
+        .bg(rgb(0x403d39))
+        .text_color(gpui_kit::hsla(0., 0., 0., 0.4))
+        .border_color(rgb(hex))
+        .bg(palette.elevated)
+        .shadow_md()
+        .elevate(Elevation::Overlay, palette)
+        .shadow(theme::elevation::ring(palette.text, px(2.)))
+        .shadow(vec![BoxShadow {
+            color: palette.text,
+            offset: point(px(0.), px(12.)),
+            blur_radius: px(32.),
+            spread_radius: px(0.),
+            inset: false,
+        }])
+        .bg(Hsla::white())
+        .bg(data_color(0xffffff))
+        .bg(data_color(look.light))
+        .bg(Hsla::transparent_black())
+        .child(board.white())
+        .bg(theme::chess::eval_black())
+}
+"#;
+        assert_eq!(
+            lints_of(text),
+            [
+                ("raw_color", 4),
+                ("raw_color", 5),
+                ("raw_color", 6),
+                ("ad_hoc_shadow", 8),
+                ("ad_hoc_shadow", 11),
+                ("raw_color", 18),
+                ("raw_color", 19)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_heading_given_its_own_weight_is_refused_and_one_taking_its_role_is_not() {
+        let text = r#"
+fn titles() -> Div {
+    div()
+        .child(div().text_size(font::TITLE).font_weight(FontWeight::MEDIUM))
+        .child(div().font_weight(FontWeight::BOLD).text_size(theme::font::HEADING))
+        .child(div().text_size(font::LARGE).font_weight(FontWeight::MEDIUM))
+        .child(div().text_title())
+        .child(div().text_size(font::DISPLAY))
+}
+"#;
+        assert_eq!(lints_of(text), [("raw_text_role", 4), ("raw_text_role", 5)]);
+    }
+
+    #[test]
+    fn a_strength_written_out_is_refused_and_a_named_one_is_not() {
+        let text = r#"
+fn faded(palette: &Palette, hidden: bool) -> Div {
+    div()
+        .opacity(0.6)
+        .bg(palette.text.opacity(0.25))
+        .opacity(theme::fade::DISABLED)
+        .hover(|row| row.opacity(1.))
+        .opacity(if hidden { 0. } else { 1. })
+}
+"#;
+        assert_eq!(lints_of(text), [("raw_opacity", 4), ("raw_opacity", 5)]);
     }
 
     /// The app keeps every rule: a finding fails here with its file and line.

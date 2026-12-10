@@ -16,7 +16,7 @@ use kchess_contracts::check::Moves;
 use kchess_contracts::types::{DescriptionBlock, OpeningDescription, PopularityMonth};
 use kchess_ui_app::prefs::ViewPreference;
 use kchess_ui_nav::link::Link;
-use kchess_ui_nav::page::{ActionInfo, NavGroup, Page, PageAction, PageInfo, PageView};
+use kchess_ui_nav::page::{ActionInfo, Page, PageAction, PageView};
 use std::collections::HashSet;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -487,14 +487,7 @@ impl PageAction for Action {
 }
 
 impl PageView for OpeningsPage {
-    const INFO: PageInfo = PageInfo {
-        page: Page::Openings,
-        label: kchess_ui::text::PAGE_OPENINGS,
-        short: kchess_ui::text::PAGE_OPENINGS,
-        icon: "book-database",
-        group: Some(NavGroup::Train),
-        keywords: "eco gambit defense variation explorer repertoire",
-    };
+    const PAGE: Page = Page::Openings;
 
     type Action = Action;
 

@@ -28,6 +28,8 @@ mod activity;
 mod settings_dialog;
 mod sidebar;
 
+use crate::theme::font::TextRole as _;
+use kchess_ui::theme::elevation::{Elevate as _, Elevation};
 pub(crate) use sidebar::ghost_sidebar;
 #[cfg(test)]
 pub(crate) use sidebar::nav_groups;
@@ -379,18 +381,16 @@ fn drop_zone(palette: &Palette) -> impl IntoElement {
                 .border_2()
                 .border_dashed()
                 .border_color(palette.primary)
-                .bg(crate::theme::tint(palette.primary, 4.))
+                .bg(crate::theme::tint(
+                    palette.primary,
+                    kchess_ui::theme::Tint::Wash,
+                ))
                 .items_center()
                 .justify_center()
                 .gap(space::S)
                 .text_color(palette.primary)
                 .child(icon("download").size(icon_size::HUGE))
-                .child(
-                    div()
-                        .text_size(font::TITLE)
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(text::DROP_TO_OPEN),
-                ),
+                .child(div().text_title().child(text::DROP_TO_OPEN)),
         )
         .invisible()
         .drag_over::<ExternalPaths>(|style, _, _, _| style.visible())
@@ -917,6 +917,7 @@ impl Workspace {
     fn swipe_edge(&self, cx: &App) -> Option<AnyElement> {
         let feedback = self.swipe_feedback?;
         let theme = cx.theme();
+        let palette = *cx.global::<Palette>();
         let back = feedback.direction < 0;
         let size = 44.;
         let offset = -size + (size + 16.) * feedback.progress;
@@ -942,8 +943,12 @@ impl Workspace {
                 } else {
                     theme.muted_foreground
                 })
-                .opacity(if feedback.blocked { 0.4 } else { 1. })
-                .shadow_md()
+                .opacity(if feedback.blocked {
+                    kchess_ui::theme::fade::DISABLED
+                } else {
+                    1.
+                })
+                .elevate(Elevation::Raised, &palette)
                 .child(
                     if back {
                         icon("chevron-left")

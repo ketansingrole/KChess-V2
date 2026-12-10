@@ -14,6 +14,7 @@ use crate::assets::icon;
 use crate::quick_pick;
 use crate::theme::{Palette, radii};
 use crate::widgets;
+use kchess_ui::theme::elevation::{Elevate as _, Elevation};
 
 impl Render for CommandPalette {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -92,13 +93,7 @@ impl Render for CommandPalette {
                 panel
                     .max_h(tall)
                     .occlude()
-                    .shadow(vec![BoxShadow {
-                        color: hsla(0., 0., 0., 0.35),
-                        offset: point(px(0.), px(18.)),
-                        blur_radius: px(40.),
-                        spread_radius: px(-12.),
-                        inset: false,
-                    }])
+                    .elevate(Elevation::Overlay, &palette)
                     // A press beside it closes it too, where nothing takes the focus (the
                     // title bar's empty sides); a press that does is left to `Blur`.
                     .on_mouse_down_out(cx.listener(|this, _, window, cx| {
@@ -149,7 +144,10 @@ impl CommandPalette {
             .rounded(radii::BOX)
             .text_size(font::BODY)
             .when(chosen, |row| {
-                row.bg(crate::theme::tint(palette.primary, 12.))
+                row.bg(crate::theme::tint(
+                    palette.primary,
+                    kchess_ui::theme::Tint::Faint,
+                ))
             })
             .cursor_pointer()
             .on_mouse_move(cx.listener(move |this, _, _, cx| {

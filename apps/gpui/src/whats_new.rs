@@ -25,6 +25,7 @@ use kchess_ui::space;
 
 use crate::assets::icon;
 use crate::theme::Palette;
+use crate::theme::font::TextRole as _;
 use crate::updates::parse_version;
 
 /// The notes, newest release first, with the unreleased section that `release-version` dates.
@@ -376,8 +377,7 @@ fn release_block(index: usize, release: &Release, palette: &Palette) -> impl Int
                 .gap(space::S)
                 .child(
                     div()
-                        .text_size(font::TITLE)
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_title()
                         .text_color(palette.highlighted)
                         .child(name),
                 )

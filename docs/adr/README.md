@@ -92,4 +92,36 @@ the old one's status `Superseded by NNNN`.
 | [0082](0082-privacy-permissions-policy-and-deleting-data.md) | Lichess permissions are asked when a feature needs them, the privacy policy is made from the core's sources, and Delete all data removes the profile and its keychain key |
 | [0083](0083-launch-window-before-the-core.md) | The window opens before the core, files are written off the main thread, and long lists draw only what shows |
 | [0084](0084-system-locale-formats-through-icu4x.md) | Dates, times, numbers and plural forms follow the system's region, through ICU4X |
-| [0087](0087-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
+| [0085](0085-colour-roles-elevation-and-text-roles.md) | Colours are roles, shadows are two elevation levels, and a heading takes its weight from its role, held by lints |
+| [0086](0086-page-names-fixed-registry-per-app.md) | Page names are fixed in the shell; what pages do is registered on each App |
+| [0087](0087-kchess-contracts-gamedb-wire-meanings.md) | The game database's wire types carry fixed units, orders and meanings of absence |
+| [0088](0088-lichess-sim-own-generators.md) | The Lichess simulation draws each request's and each actor's luck from a generator of its own |
+| [0089](0089-lichess-sim-arena-wall-clock.md) | The simulated arena's start is sent on the wall clock so it ends a minute after its pairing stops |
+| [0090](0090-lichess-sim-follows-lila.md) | The Lichess simulation reproduces lila's own rules where KChess depends on them |
+| [0091](0091-kchess-recognise-square-silhouettes.md) | A square is read as the silhouette of what differs from its own colour, compared with the bundled pieces drawn the same way |
+| [0092](0092-xtask-check-fast-selection.md) | `check-fast` tests every package a changed file can reach |
+| [0093](0093-xtask-tests-under-nextest.md) | Tests run under cargo-nextest, but the app's under `cargo test`, and no doctests run |
+| [0094](0094-xtask-app-tests-in-gpui-job.md) | The app's and its UI crates' tests run in CI's Linux `gpui` job, not in `check` |
+| [0095](0095-xtask-coverage-floors.md) | Tests run under coverage floors measured on Linux, which only ratchet up |
+| [0096](0096-xtask-clippy-runs.md) | Clippy runs twice: every target with the benchmarks, then the app as it ships |
+| [0097](0097-xtask-fuzz-targets-checked.md) | `check` compiles the fuzz targets on stable Cargo |
+| [0098](0098-xtask-gpui-libraries-first.md) | On Linux, `check` refuses at once when GPUI's system libraries are missing |
+| [0099](0099-xtask-ci-changes-scope.md) | CI runs its code jobs only for more than documents, and its packaging jobs only for what packaging reads |
+| [0120](0120-time-out-is-final.md) | A time-out in a computer game is final and cannot be taken back |
+| [0121](0121-gamedb-position-lookup-at-any-depth.md) | A database position lookup sums the opening tree and the position index, and replays games when filtered |
+| [0122](0122-gamedb-position-search-cache.md) | The games a position search found are kept for its pages, keyed by the search and the last finished import |
+| [0123](0123-gamedb-replay-reading.md) | A lookup's replay reads a few games by their index and many in file order, on every core, a batch at a time |
+| [0124](0124-earlier-database-import-deferred.md) | An earlier database that cannot be read defers its import to later starts, which add only what the profile lacks |
+| [0125](0125-earlier-database-logins-sealed-then-removed.md) | The earlier database's plaintext logins wait to be sealed, at most three starts, then are removed with secure_delete |
+| [0126](0126-earlier-release-import.md) | An earlier release's data is imported once into an empty profile, read as that release read it |
+| [0127](0127-online-challenges-kept-until-listed.md) | A challenge opened by its link or just received stays listed until Lichess lists or answers it |
+| [0128](0128-online-check-again-after-restart-or-connect.md) | A restarted core or a newly connected account checks for a live game afresh |
+| [0129](0129-online-engine-help-held-until-checked.md) | Engine help stays off while a Lichess game is live, sought or not yet known to be over |
+| [0130](0130-online-game-follows-lichess-cues.md) | The live game sounds, opens and warns as lichess.org does |
+| [0131](0131-online-latest-answer-wins.md) | The live game's state keeps only the latest answer to each kind of request |
+| [0132](0132-online-lost-connection-asked-once.md) | A game connection lost for good is put to the player in one dialog per loss |
+| [0133](0133-online-notice-after-update.md) | A notice from the live game is pushed once the current update is over |
+| [0134](0134-online-presence-poll.md) | Players' presence is polled every five seconds during a real-time game only |
+| [0135](0135-online-start-options-checked-as-core.md) | A game asked for is checked by the core's own validators before it is started |
+| [0136](0136-screenshot-tests-wait-on-app-state.md) | Screenshot tests advance the app's own clock and wait on its state before each picture |
+| [0139](0139-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |

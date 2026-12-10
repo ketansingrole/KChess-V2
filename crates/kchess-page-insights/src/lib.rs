@@ -28,7 +28,7 @@ use kchess_ui_board::game::variant_label;
 use kchess_ui_board::widgets::{self, Choice, KeyboardFocus as _, Pressable as _};
 use kchess_ui_data::game_db::GameDbHandle;
 use kchess_ui_nav::link::{Link, follow};
-use kchess_ui_nav::page::{NavGroup, Page, PageInfo, PageView};
+use kchess_ui_nav::page::{Page, PageView};
 use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, side_padding};
 
 mod draw;
@@ -65,14 +65,7 @@ impl Focusable for InsightsPage {
 }
 
 impl PageView for InsightsPage {
-    const INFO: PageInfo = PageInfo {
-        page: Page::Insights,
-        label: kchess_ui::text::PAGE_INSIGHTS,
-        short: kchess_ui::text::PAGE_INSIGHTS,
-        icon: "chart-pie",
-        group: Some(NavGroup::Lichess),
-        keywords: "stats openings performance",
-    };
+    const PAGE: Page = Page::Insights;
 
     type Action = std::convert::Infallible;
 

@@ -28,7 +28,7 @@ use kchess_ui_board::analysis;
 use kchess_ui_board::board::{BoardEvent, BoardState, ChessBoard, Circle, EditTool};
 use kchess_ui_board::game::{STANDARD_FEN, position_problem, setup_from_fen};
 use kchess_ui_nav::link::{Link, follow};
-use kchess_ui_nav::page::{ActionInfo, ActionRole, NavGroup, Page, PageAction, PageInfo, PageView};
+use kchess_ui_nav::page::{ActionInfo, ActionRole, Page, PageAction, PageView};
 use kchess_ui_nav::play_layout::PlayLayout;
 use shakmaty::{ByColor, ByRole, Color, RemainingChecks, Role};
 
@@ -648,14 +648,7 @@ impl PageAction for Action {
 }
 
 impl PageView for EditorPage {
-    const INFO: PageInfo = PageInfo {
-        page: Page::Editor,
-        label: kchess_ui::text::PAGE_EDITOR,
-        short: kchess_ui::text::PAGE_EDITOR,
-        icon: "pencil-ruler",
-        group: Some(NavGroup::Review),
-        keywords: "setup position fen",
-    };
+    const PAGE: Page = Page::Editor;
 
     type Action = Action;
 

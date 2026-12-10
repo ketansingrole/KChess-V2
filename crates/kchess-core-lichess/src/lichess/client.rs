@@ -397,8 +397,6 @@ impl<'c> Request<'c> {
         }
     }
 
-    /// The body as text: within the request deadline, unless it is `streamed` (a stream bounds
-    /// its own silence, or waits until the body ends).
     async fn body_text(
         &self,
         response: reqwest::Response,
@@ -406,11 +404,18 @@ impl<'c> Request<'c> {
         streamed: bool,
     ) -> Result<String> {
         let max = self.max_bytes.unwrap_or((MAX_BODY, LARGE_BODY));
-        let read = read_body(response, &self.cancel, max, limit);
         if streamed {
-            return read.await;
+            return read_body(response, &self.cancel, max, limit).await;
         }
-        match tokio::time::timeout(self.client.policy.timeout(), read).await {
+        let silence = self.client.policy.timeout();
+        let silent = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let body = until_silent(response, silence, Arc::clone(&silent));
+        let read = read_stream_body(body, &self.cancel, max, limit);
+        let answer = tokio::time::timeout(BODY_CEILING.max(silence), read).await;
+        match answer {
+            Ok(Err(_)) if silent.load(std::sync::atomic::Ordering::SeqCst) => {
+                Err(super::policy::timed_out())
+            }
             Ok(answer) => answer,
             Err(_) => Err(super::policy::timed_out()),
         }
@@ -723,18 +728,56 @@ const LARGE_BODY: &str = "Lichess sent an unexpectedly large response.";
 pub(crate) async fn read_body(
     response: reqwest::Response,
     cancel: &CancellationToken,
+    max: (usize, &'static str),
+    limit: Option<TextLimit<'_>>,
+) -> Result<String> {
+    let length = response.content_length();
+    let body =
+        futures_util::TryStreamExt::map_err(response.bytes_stream(), |cause| cause.to_string());
+    read_stream_body((length, body), cancel, max, limit).await
+}
+
+const BODY_CEILING: Duration = Duration::from_secs(5 * 60);
+
+type Measured<S> = (Option<u64>, S);
+
+fn until_silent(
+    response: reqwest::Response,
+    silence: Duration,
+    silent: Arc<std::sync::atomic::AtomicBool>,
+) -> Measured<impl futures_util::Stream<Item = std::result::Result<impl AsRef<[u8]>, String>> + Send>
+{
+    use futures_util::StreamExt as _;
+    let length = response.content_length();
+    let chunks = futures_util::stream::unfold(Some(response.bytes_stream()), move |body| {
+        let silent = Arc::clone(&silent);
+        async move {
+            let mut body = body?;
+            match tokio::time::timeout(silence, body.next()).await {
+                Err(_) => {
+                    silent.store(true, std::sync::atomic::Ordering::SeqCst);
+                    Some((Err("silent".to_string()), None))
+                }
+                Ok(None) => None,
+                Ok(Some(chunk)) => Some((chunk.map_err(|cause| cause.to_string()), Some(body))),
+            }
+        }
+    });
+    (length, chunks)
+}
+
+async fn read_stream_body<B: AsRef<[u8]>>(
+    (length, body): Measured<impl futures_util::Stream<Item = std::result::Result<B, String>>>,
+    cancel: &CancellationToken,
     (max, too_large): (usize, &'static str),
     limit: Option<TextLimit<'_>>,
 ) -> Result<String> {
-    if response
-        .content_length()
-        .is_some_and(|length| length > max as u64)
-    {
+    if length.is_some_and(|length| length > max as u64) {
         return Err(CoreError::new(too_large));
     }
     let mut text = String::new();
     let mut units = 0usize;
-    read_chunks(Box::pin(response.bytes_stream()), cancel, |chunk: &str| {
+    read_chunks(Box::pin(body), cancel, |chunk: &str| {
         if text.len() + chunk.len() > max {
             return Err(CoreError::new(too_large));
         }

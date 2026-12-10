@@ -833,14 +833,7 @@ fn shows_game(cx: &App) -> bool {
 }
 
 impl PageView for OnlinePage {
-    const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
-        page: Page::Online,
-        label: kchess_ui::text::PAGE_ONLINE,
-        short: kchess_ui::text::PAGE_ONLINE_SHORT,
-        icon: "globe",
-        group: Some(kchess_ui_nav::page::NavGroup::Lichess),
-        keywords: "lichess seek pairing",
-    };
+    const PAGE: Page = Page::Online;
 
     type Action = game::LiveAction;
 
@@ -1068,7 +1061,7 @@ fn time_grid(minutes_now: f64, palette: &Palette) -> Div {
                     palette.border
                 })
                 .bg(if chosen {
-                    crate::theme::tint(palette.primary, 12.)
+                    crate::theme::tint(palette.primary, kchess_ui::theme::Tint::Faint)
                 } else {
                     palette.bg
                 })

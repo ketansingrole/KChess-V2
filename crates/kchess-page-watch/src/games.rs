@@ -775,7 +775,9 @@ impl WatchPage {
                             .gap(space::M)
                             .p(space::S)
                             .rounded(radii::BOX)
-                            .when(disabled && watch.is_some(), |row| row.opacity(0.6))
+                            .when(disabled && watch.is_some(), |row| {
+                                row.opacity(kchess_ui::theme::fade::DISABLED)
+                            })
                             .when_some(watch.filter(|_| enabled), |row, watch| {
                                 row.cursor_pointer()
                                     .pressable(palette)

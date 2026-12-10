@@ -1,6 +1,7 @@
 use super::*;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 
 impl OpeningsPage {
@@ -684,8 +685,7 @@ fn detail_actions(
 fn section_title(title: &'static str, palette: &Palette) -> Div {
     div()
         .mb(space::S)
-        .text_size(font::TITLE)
-        .font_weight(FontWeight::SEMIBOLD)
+        .text_title()
         .text_color(palette.highlighted)
         .child(title)
 }

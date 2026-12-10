@@ -1,17 +1,3 @@
-//! Screenshots of every page at the minimum, a mid and the default window size, rendered offscreen
-//! by the platform's headless renderer with the app's own assets, for comparing layouts by eye.
-//! Each page is also drawn again after only the shell redrew, from its cached frame, and must look
-//! the same as when it was drawn afresh.
-//!
-//! `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens -- --ignored` writes
-//! `<dir>/<width>x<height>/<page>.png`, and in `<dir>/tabs-light` and `<dir>/tabs-dark` every tab
-//! of every page and every Settings section in a tall window, so a long page shows whole. It runs
-//! on every platform, with the renderer the app draws its windows with: Metal on macOS, wgpu on
-//! Vulkan on Linux, DirectX on Windows. None needs a GPU: Mesa's software Vulkan
-//! (`mesa-vulkan-drivers`) or Windows's WARP draws instead. It is not part of `check`; CI's `gpui` job takes `lessons` on each platform. `every_screen_with_content`, run on its
-//! own with `KCHESS_E2E_LICHESS=https://lichess.org`, seeds games and reads the real Lichess into
-//! `<dir>/content-light` and `-dark`.
-
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -47,15 +33,20 @@ fn every_page_at_every_size() {
 
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
-fn every_tab_in_both_appearances() {
+fn every_tab_in_every_appearance() {
     let out =
         kchess_host::env::var_os("KCHESS_SCREENSHOTS").expect("KCHESS_SCREENSHOTS names a folder");
     super::environment();
-    for (folder, appearance) in [
-        ("tabs-light", Appearance::Light),
-        ("tabs-dark", Appearance::Dark),
+    for (folder, appearance, theme) in [
+        ("tabs-light", Appearance::Light, None),
+        ("tabs-dark", Appearance::Dark, None),
+        (
+            "tabs-contrast",
+            Appearance::Light,
+            Some(kchess_ui::contrast::HIGH_CONTRAST_THEME),
+        ),
     ] {
-        tabs(&Path::new(&out).join(folder), appearance);
+        tabs(&Path::new(&out).join(folder), appearance, theme);
     }
 }
 
@@ -73,9 +64,6 @@ fn every_screen_with_content() {
     }
 }
 
-/// Following's timeline over the stand-in Lichess's players, wide and narrow, in both
-/// appearances: `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::the_timeline --
-/// --ignored` writes `<dir>/timeline/<appearance>-<width>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn the_timeline() {
@@ -103,7 +91,6 @@ fn the_timeline() {
             cx.foreground_executor()
                 .block_test(added)
                 .expect("the players are added");
-            // Synced, and then two of them finish a game: theirs are new.
             let synced = cx.update(|cx| {
                 cx.global::<crate::core::AppCore>()
                     .request(kchess_contracts::calls::SyncGames { username: None })
@@ -117,7 +104,6 @@ fn the_timeline() {
                 crate::shell::open(Page::Friends, window, cx)
             })
             .expect("the window");
-            // Lichess answers while the app runs, not while it sleeps.
             for _ in 0..10 {
                 settle(&mut cx, window);
             }
@@ -132,10 +118,6 @@ fn the_timeline() {
     }
 }
 
-/// The sidebar while Settings is open, in both appearances, open and as a rail, at the default
-/// window size and a short one that scrolls it: `KCHESS_SCREENSHOTS=<dir> cargo test -p
-/// kchess-gpui e2e::screens::settings_sidebar -- --ignored` writes
-/// `<dir>/settings-sidebar/<appearance>-<height>[-rail].png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn settings_sidebar() {
@@ -164,7 +146,6 @@ fn settings_sidebar() {
                     .expect("the screenshot saves");
             };
             shoot(&mut cx, "");
-            // The last category, from the palette: the sidebar scrolls to it.
             cx.update_window(window, |_, window, cx| {
                 crate::shell::open_settings(crate::pages::settings::Section::Updates, window, cx)
             })
@@ -180,9 +161,6 @@ fn settings_sidebar() {
     }
 }
 
-/// A row ⌘K opened Settings at, scrolled to and lit, in both appearances:
-/// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::settings_reveal -- --ignored`
-/// writes `<dir>/settings-reveal/<appearance>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn settings_reveal() {
@@ -200,7 +178,6 @@ fn settings_reveal() {
             crate::shell::open_settings_at(section, "Piece set", window, cx)
         })
         .expect("the window");
-        // Within the light's two seconds.
         settle(&mut cx, window);
         cx.capture_screenshot(window)
             .expect("a screenshot")
@@ -212,9 +189,6 @@ fn settings_reveal() {
     }
 }
 
-/// A setting just changed in Settings, in both appearances: the notice with its Undo, and the
-/// header's Restore defaults. `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui
-/// e2e::screens::settings_undo -- --ignored` writes `<dir>/settings-undo/<appearance>-<width>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn settings_undo() {
@@ -259,9 +233,6 @@ fn settings_undo() {
     }
 }
 
-/// Every Settings category, dark, wide and narrow: `KCHESS_SCREENSHOTS=<dir> cargo test -p
-/// kchess-gpui e2e::screens::settings_sections -- --ignored` writes
-/// `<dir>/settings/<width>-<category>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn settings_sections() {
@@ -291,9 +262,6 @@ fn settings_sections() {
     }
 }
 
-/// A Crazyhouse game over the board, with pieces in both pockets and one picked to drop, in
-/// both appearances: `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::crazyhouse
-/// -- --ignored` writes `<dir>/crazyhouse/<appearance>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn crazyhouse() {
@@ -325,8 +293,6 @@ fn crazyhouse() {
                 ] {
                     local.play(uci, cx);
                 }
-                // Black takes back with the knight: White holds two pawns, Black a pawn and a
-                // bishop.
                 local.play("b8c6", cx);
             });
         })
@@ -347,9 +313,6 @@ fn crazyhouse() {
     }
 }
 
-/// Moves written with figurines over the board and in Settings, in both appearances:
-/// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::figurines -- --ignored`
-/// writes `<dir>/figurines/<appearance>-<page>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn figurines() {
@@ -404,9 +367,6 @@ fn figurines() {
     }
 }
 
-/// A Crazyhouse game against the computer, named above the board, wide and at the narrowest
-/// window: `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::computer_variant --
-/// --ignored` writes `<dir>/computer-variant/<width>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn computer_variant() {
@@ -441,7 +401,6 @@ fn computer_variant() {
             .expect("a screenshot")
             .save(out.join(format!("{width}.png")))
             .expect("the screenshot saves");
-        // The game options open on the variant game, its FEN field under the variant.
         cx.update_window(window, |_, window, cx| {
             window.click(gpui_kit::ElementId::from("game-options"), cx);
         })
@@ -457,12 +416,6 @@ fn computer_variant() {
     }
 }
 
-/// Home as a new person, someone with games played here, someone with practice due, and a
-/// connected Lichess account with years of history, in both appearances, wide and narrow:
-/// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::home -- --ignored` writes
-/// `<dir>/home/<state>-<appearance>-<width>.png`; `KCHESS_HOME_STATES` and `KCHESS_HOME_SIZES`
-/// narrow it down, `KCHESS_HOME_RAIL=1` shoots it with the sidebar collapsed to its rail, and
-/// `KCHESS_HOME_TURN=1` with your move waiting in a correspondence game.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn home() {
@@ -536,10 +489,6 @@ fn home() {
     }
 }
 
-/// Players' search before anyone was looked up, with recent names, while a name is typed, after a
-/// name Lichess would refuse, and above a player, in both appearances, wide and narrow:
-/// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::players_search -- --ignored`
-/// writes `<dir>/players-search/<state>-<appearance>-<width>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn players_search() {
@@ -635,9 +584,6 @@ fn players_search() {
     }
 }
 
-/// Game history's Lichess tab searched for an opening, in both appearances, wide and narrow:
-/// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::lichess_history_search --
-/// --ignored` writes `<dir>/lichess-history/<state>-<appearance>-<width>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn lichess_history_search() {
@@ -679,7 +625,6 @@ fn lichess_history_search() {
     }
 }
 
-/// The window sizes Home is shot at: wide and narrow, or `KCHESS_HOME_SIZES` ("1920x1100,760x1400").
 fn home_sizes() -> Vec<(f32, f32)> {
     let sizes: Vec<(f32, f32)> = kchess_host::env::var("KCHESS_HOME_SIZES")
         .unwrap_or_default()
@@ -696,8 +641,6 @@ fn home_sizes() -> Vec<(f32, f32)> {
     }
 }
 
-/// A few finished games played here, and an unfinished one against the computer if `unfinished`.
-/// Practice due today: two repertoire lines answered wrong, and two endgame drills missed.
 fn seed_due(cx: &mut HeadlessAppContext) {
     use kchess_contracts::check::{RepertoireKey, RepertoireLine};
     let save = cx.update(|cx| {
@@ -823,9 +766,6 @@ fn seed_played(cx: &mut HeadlessAppContext, unfinished: bool) {
     });
 }
 
-/// The sidebar's account menu, open, in both appearances: with one account and with two, in the
-/// open sidebar and on its rail. `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui
-/// e2e::screens::account_menu -- --ignored` writes `<dir>/account-menu/<appearance>-<accounts>[-rail].png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn account_menu() {
@@ -853,7 +793,6 @@ fn account_menu() {
                     .expect("a screenshot")
                     .save(out.join(format!("{name}-{accounts}{suffix}.png")))
                     .expect("the screenshot saves");
-                // A second press closes it.
                 cx.update_window(window, |_, window, cx| window.click("account-menu", cx))
                     .expect("the window");
                 settle(cx, window);
@@ -870,9 +809,6 @@ fn account_menu() {
     }
 }
 
-/// The keyboard shortcuts dialog in both appearances, at the default and the smallest size:
-/// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::shortcuts -- --ignored`
-/// writes `<dir>/shortcuts/<appearance>-<width>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn shortcuts() {
@@ -902,9 +838,6 @@ fn shortcuts() {
     }
 }
 
-/// An over-the-board game's clocks in their last ten seconds, in both appearances:
-/// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::low_clock -- --ignored`
-/// writes `<dir>/low-clock/<appearance>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn low_clock() {
@@ -922,16 +855,7 @@ fn low_clock() {
             crate::shell::open(Page::Local, window, cx)
         })
         .expect("the window");
-        // The saved game is read first: a game played before that was replaced by it, and the
-        // pictures showed an empty board.
-        for _ in 0..100 {
-            if cx.update(|cx| {
-                crate::shell::view::<LocalPage>(cx).is_some_and(|local| local.read(cx).resumed())
-            }) {
-                break;
-            }
-            settle(&mut cx, window);
-        }
+        wait_until_the_saved_game_is_resumed(&mut cx, window);
         cx.update_window(window, |_, window, cx| {
             let local = crate::shell::view::<LocalPage>(cx).expect("the page");
             local.update(cx, |local, cx| {
@@ -958,11 +882,18 @@ fn low_clock() {
     }
 }
 
-/// Over the board in both of its modes, a game under way on the shared board, at every size, so
-/// switching between them can be compared by eye:
-/// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::over_the_board -- --ignored`
-/// writes `<dir>/over-the-board/<width>-<mode>.png`, and `<width>-review.png` a move back
-/// at the wider two.
+fn wait_until_the_saved_game_is_resumed(cx: &mut HeadlessAppContext, window: AnyWindowHandle) {
+    use crate::pages::local::LocalPage;
+    for _ in 0..100 {
+        if cx.update(|cx| {
+            crate::shell::view::<LocalPage>(cx).is_some_and(|local| local.read(cx).resumed())
+        }) {
+            break;
+        }
+        settle(cx, window);
+    }
+}
+
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn over_the_board() {
@@ -991,8 +922,6 @@ fn over_the_board() {
             });
         })
         .expect("the window");
-        // The new game starts once the page has its turn: moves played in the same update were
-        // played on the game it replaced.
         settle(&mut cx, window);
         cx.update(|cx| {
             let local = crate::shell::view::<LocalPage>(cx).expect("the page");
@@ -1012,8 +941,6 @@ fn over_the_board() {
                 .save(out.join(format!("{width}-{mode}.png")))
                 .expect("the screenshot saves");
         }
-        // A move back where the move list is beside the board: the turn line says so in its
-        // own place, the moves where they were.
         if width >= 1024. {
             cx.update_window(window, |_, window, cx| {
                 window.click(("local-mode", 0usize), cx);
@@ -1034,9 +961,6 @@ fn over_the_board() {
     }
 }
 
-/// The analysis board's import dialog at the default and the smallest size:
-/// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::import_dialog -- --ignored`
-/// writes `<dir>/import/<width>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn import_dialog() {
@@ -1071,9 +995,6 @@ fn import_dialog() {
     }
 }
 
-/// A PGN file dragged over Puzzles, in both appearances:
-/// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::drop_zone -- --ignored`
-/// writes `<dir>/drop/<appearance>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn drop_zone() {
@@ -1117,7 +1038,6 @@ fn drop_zone() {
     }
 }
 
-/// Connect the stand-in Lichess's showcase account as a person would, and sync its games.
 fn connect_showcase(
     cx: &mut HeadlessAppContext,
     window: AnyWindowHandle,
@@ -1127,7 +1047,6 @@ fn connect_showcase(
     connect_showcase_with(cx, window, profile, username, Vec::new());
 }
 
-/// `connect_showcase`, with `synced` among its games (`fake_lichess::set_up`).
 fn connect_showcase_with(
     cx: &mut HeadlessAppContext,
     window: AnyWindowHandle,
@@ -1139,7 +1058,6 @@ fn connect_showcase_with(
     session.lock().showcase = true;
     session.lock().synced = synced;
     let opened = profile.join("opened-urls.txt");
-    // The login pages opened so far: a second account's is the one opened after them.
     let logins = || -> Vec<String> {
         std::fs::read_to_string(&opened)
             .unwrap_or_default()
@@ -1148,16 +1066,15 @@ fn connect_showcase_with(
             .map(str::to_string)
             .collect()
     };
-    let earlier = logins().len();
+    let logins_before = logins().len();
     cx.update_window(window, |_, window, cx| {
         crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.connect(window, cx))
     })
     .expect("the window");
-    // Each wait fails the run rather than taking a picture of a showcase that never connected.
     let login = (0..400)
         .find_map(|_| {
             settle(cx, window);
-            logins().into_iter().nth(earlier)
+            logins().into_iter().nth(logins_before)
         })
         .expect("the login page opens");
     super::fake_lichess::return_from_login(&login, &code);
@@ -1172,7 +1089,6 @@ fn connect_showcase_with(
     assert!(connected, "{username} connects and syncs");
 }
 
-/// The Opera Game, a real game with a clear story for a review to tell.
 const OPERA: &str = "e2e4 e7e5 g1f3 d7d6 d2d4 c8g4 d4e5 g4f3 d1f3 d6e5 f1c4 g8f6 f3b3 d8e7 b1c3 c7c6 \
                      c1g5 b7b5 c3b5 c6b5 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 \
                      d7b8 d1d8";
@@ -1272,39 +1188,31 @@ fn content(out: &Path, appearance: Appearance) {
     crate::profile::TEST_DATA_DIR.set(None);
 }
 
-/// The app in a window of this size, over `profile`.
-/// Real text shaping, without the Mac platform that only the main thread may create.
 #[cfg(target_os = "macos")]
 fn text_system() -> Arc<dyn gpui_kit::PlatformTextSystem> {
     Arc::new(gpui_apple::AppleTextSystem::new())
 }
 
-/// Real text shaping, as the Linux app does it.
 #[cfg(target_os = "linux")]
 fn text_system() -> Arc<dyn gpui_kit::PlatformTextSystem> {
     Arc::new(gpui_wgpu::CosmicTextSystem::new("IBM Plex Sans"))
 }
 
-/// Real text shaping, as the Windows app does it.
 #[cfg(windows)]
 fn text_system() -> Arc<dyn gpui_kit::PlatformTextSystem> {
     gpui_windows::direct_write_text_system().expect("DirectWrite")
 }
 
-/// Metal on macOS.
 #[cfg(target_os = "macos")]
 fn renderer() -> gpui_kit::Result<Option<Box<dyn gpui_kit::PlatformHeadlessRenderer>>> {
     gpui_kit::platform::current_headless_renderer()
 }
 
-/// wgpu on Vulkan on Linux, Mesa's software Vulkan where there is no GPU.
 #[cfg(target_os = "linux")]
 fn renderer() -> gpui_kit::Result<Option<Box<dyn gpui_kit::PlatformHeadlessRenderer>>> {
     Ok(Some(Box::new(gpui_wgpu::WgpuHeadlessRenderer::new()?)))
 }
 
-/// The app's Direct3D 11 renderer drawing offscreen on Windows, WARP where there is no GPU: GPUI
-/// has no headless renderer for Windows, so vendor/gpui-pre-d3d11 adds it.
 #[cfg(windows)]
 fn renderer() -> gpui_kit::Result<Option<Box<dyn gpui_kit::PlatformHeadlessRenderer>>> {
     Ok(Some(gpui_windows::headless_renderer()?))
@@ -1317,11 +1225,7 @@ fn start(profile: &Path, width: f32, height: f32) -> (HeadlessAppContext, AnyWin
     let mut cx =
         HeadlessAppContext::with_platform(text_system(), Arc::new(crate::assets::Assets), renderer);
     cx.allow_parking();
-    cx.update(|cx| {
-        gpui_kit::init(cx);
-        crate::menu::init(cx);
-        crate::notifications::init(cx);
-    });
+    cx.update(crate::startup::init);
     cx.update(|cx| crate::core::start(profile.to_path_buf(), cx))
         .expect("the core opens the profile");
     cx.update(crate::startup::start);
@@ -1340,11 +1244,18 @@ fn start(profile: &Path, width: f32, height: f32) -> (HeadlessAppContext, AnyWin
     (cx, window)
 }
 
-fn tabs(out: &Path, appearance: Appearance) {
+fn tabs(out: &Path, appearance: Appearance, theme: Option<&'static str>) {
     std::fs::create_dir_all(out).expect("the screenshot folder");
     let profile = tempfile::tempdir().expect("a temporary profile");
     let (mut cx, window) = start(profile.path(), 1320., 1500.);
-    cx.update(|cx| crate::settings::change(cx, move |s| s.frontend.appearance = appearance));
+    cx.update(|cx| {
+        crate::settings::change(cx, move |s| {
+            s.frontend.appearance = appearance;
+            if let Some(theme) = theme {
+                s.frontend.light_theme = theme.into();
+            }
+        })
+    });
     settle(&mut cx, window);
     let shoot = |cx: &mut HeadlessAppContext, name: String| {
         settle(cx, window);
@@ -1413,10 +1324,7 @@ fn capture(out: &Path, width: f32, height: f32, differ: &mut Vec<String>) {
         image
             .save(out.join(format!("{name}.png")))
             .expect("the screenshot saves");
-        // Only the shell redraws: the page's last frame is reused, as on screen.
-        cx.update(crate::shell::notify_shell);
-        cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx))
-            .expect("the window");
+        redraw_only_the_shell(&mut cx, window);
         let reused = cx.capture_screenshot(window).expect("a screenshot");
         if reused.as_raw() != image.as_raw() {
             reused
@@ -1430,9 +1338,6 @@ fn capture(out: &Path, width: f32, height: f32, differ: &mut Vec<String>) {
     crate::profile::TEST_DATA_DIR.set(None);
 }
 
-/// The board's coordinates in each mode, on the pages with a board, at the smallest and the default
-/// window size: `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::board_coordinates
-/// -- --ignored` writes `<dir>/coordinates/<page>-<mode>-<width>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn board_coordinates() {
@@ -1466,7 +1371,12 @@ fn board_coordinates() {
     }
 }
 
-/// Let the core answer and animations end before a picture.
+fn redraw_only_the_shell(cx: &mut HeadlessAppContext, window: AnyWindowHandle) {
+    cx.update(crate::shell::notify_shell);
+    cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx))
+        .expect("the window");
+}
+
 fn settle(cx: &mut HeadlessAppContext, window: AnyWindowHandle) {
     for _ in 0..60 {
         std::thread::sleep(Duration::from_millis(5));
@@ -1477,9 +1387,6 @@ fn settle(cx: &mut HeadlessAppContext, window: AnyWindowHandle) {
         .expect("the window");
 }
 
-/// The move box saying it cannot play a typed move, under the Openings board, wide and at the
-/// minimum size: `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::move_box --
-/// --ignored` writes `<dir>/move-box/<width>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn move_box() {
@@ -1547,9 +1454,6 @@ fn move_box() {
     }
 }
 
-/// Voice turned on beside the move box, on a machine with no speech model (its error and Try
-/// again under the board), at the two wider sizes: `KCHESS_SCREENSHOTS=<dir> cargo test -p
-/// kchess-gpui e2e::screens::voice_on -- --ignored` writes `<dir>/voice/<width>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn voice_on() {
@@ -1584,10 +1488,6 @@ fn voice_on() {
     }
 }
 
-/// Every state of What's new, in both appearances: after an update, before installing (with and
-/// without what restarting would cost), the plain question once the notes are off, and the switch
-/// in Settings → Updates. `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui
-/// e2e::screens::whats_new -- --ignored` writes `<dir>/whats-new/<state>-<appearance>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn whats_new() {
@@ -1671,9 +1571,6 @@ fn whats_new() {
     }
 }
 
-/// Practice → Repertoire → Check against databases on a Sicilian repertoire, in both
-/// appearances: `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::repertoire_check
-/// -- --ignored` writes `<dir>/repertoire-check-<appearance>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn repertoire_check() {
@@ -1684,7 +1581,6 @@ fn repertoire_check() {
     let out = Path::new(&out).to_path_buf();
     std::fs::create_dir_all(&out).expect("the screenshot folder");
     super::environment();
-    // Each line with its games' results, White's wins, draws and Black's wins.
     let lines: [(&str, [usize; 3]); 8] = [
         (
             "1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6",
@@ -1775,10 +1671,6 @@ fn repertoire_check() {
     }
 }
 
-/// Practice → Repertoire → Check → Against your games on a White repertoire, in both
-/// appearances: `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui
-/// e2e::screens::repertoire_your_games -- --ignored` writes
-/// `<dir>/repertoire-your-games-<appearance>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn repertoire_your_games() {
@@ -1791,7 +1683,6 @@ fn repertoire_your_games() {
     std::fs::create_dir_all(&out).expect("the screenshot folder");
     super::environment();
     let initial = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-    // Your games with White: each line, its results and the day it was last played.
     let lines: [(&[&str], &[&str]); 6] = [
         (
             &["e2e4", "e7e5", "g1f3", "b8c6", "f1c4"],
@@ -1838,7 +1729,6 @@ fn repertoire_your_games() {
                     .expect("the game is saved");
             }
         }
-        // Your games follows the games once they have stopped changing.
         let started = std::time::Instant::now();
         while !cx.update(|cx| {
             cx.global::<kchess_ui_data::game_db::GameDbHandle>()
@@ -1894,11 +1784,6 @@ fn repertoire_your_games() {
     }
 }
 
-/// Practice → Repertoire with nothing to drill, then the repertoire From games → Your games as
-/// White makes from them, in both appearances: `KCHESS_SCREENSHOTS=<dir> cargo test -p
-/// kchess-gpui e2e::screens::repertoire_from_games -- --ignored` writes
-/// `<dir>/repertoire-from-games-empty-<appearance>.png` and
-/// `<dir>/repertoire-from-games-<appearance>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn repertoire_from_games() {
@@ -1911,7 +1796,6 @@ fn repertoire_from_games() {
     std::fs::create_dir_all(&out).expect("the screenshot folder");
     super::environment();
     let initial = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-    // Your games with White: each line and how many times it was played.
     let lines: [(&[&str], usize); 7] = [
         (&["e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6", "b5a4"], 4),
         (&["e2e4", "e7e5", "g1f3", "g8f6", "f3e5", "d7d6"], 2),
@@ -2005,10 +1889,6 @@ fn repertoire_from_games() {
     }
 }
 
-/// Practice → Repertoire → Check → Against Scouted_Player on a Black repertoire, their games
-/// downloaded from the stand-in Lichess, in both appearances: `KCHESS_SCREENSHOTS=<dir> cargo
-/// test -p kchess-gpui e2e::screens::repertoire_opponent -- --ignored` writes
-/// `<dir>/repertoire-opponent-<appearance>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn repertoire_opponent() {
@@ -2090,10 +1970,6 @@ fn repertoire_opponent() {
     }
 }
 
-/// Insights with the showcase account's games and a few endgames from set-up positions: won and
-/// drawn ones by their pieces, and the pawn structures each side had, in both appearances:
-/// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::insights_endgames -- --ignored`
-/// writes `<dir>/insights-endgames-<appearance>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn insights_endgames() {
@@ -2171,9 +2047,6 @@ fn insights_endgames() {
     }
 }
 
-/// Practice → Endgames with Your endgames, then its drills, in both appearances:
-/// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::your_endgames -- --ignored`
-/// writes `<dir>/your-endgames-card-<appearance>.png` and `<dir>/your-endgames-<appearance>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn your_endgames() {
@@ -2187,7 +2060,6 @@ fn your_endgames() {
     super::environment();
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../crates/kchess-core-store/src/tablebase/fixtures");
-    // Your games: each its start, its moves and with which side you played it.
     let games: [(&str, &[&str], &str); 4] = [
         (
             "8/8/8/8/8/8/1k6/R3K3 w - - 0 61",
@@ -2257,7 +2129,6 @@ fn your_endgames() {
         })
         .expect("the window");
         settle(&mut cx, window);
-        // Down to the drills, the page's last section.
         cx.update_window(window, |_, window, cx| {
             use gpui_kit::test::TestWindowExt as _;
             let by = gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(-3000.));
@@ -2283,9 +2154,6 @@ fn your_endgames() {
     }
 }
 
-/// An event's table, a ten-player round robin with its crosstable, in both appearances:
-/// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::event_table -- --ignored`
-/// writes `<dir>/event-table-<appearance>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn event_table() {
@@ -2308,7 +2176,6 @@ fn event_table() {
         ("Van Foreest, Jorden", 2680),
         ("Mendonca, Leon Luke", 2650),
     ];
-    // Each pair once, the result from their order and the round: a full table with a spread.
     let mut pgn = String::new();
     let mut round = 0;
     for (white, (w, we)) in PLAYERS.iter().enumerate() {
@@ -2387,10 +2254,6 @@ fn event_table() {
     }
 }
 
-/// Practice → Lessons in both appearances: the courses, a course's chapters, a walk with its marked
-/// squares, and a tactic's explanation with its arrows and its first exercise:
-/// `KCHESS_SCREENSHOTS=<dir> cargo test -p kchess-gpui e2e::screens::lessons -- --ignored`
-/// writes `<dir>/lessons-<appearance>/<view>.png`.
 #[test]
 #[ignore = "writes screenshots to KCHESS_SCREENSHOTS"]
 fn lessons() {
@@ -2441,7 +2304,6 @@ fn lessons() {
             "greek-gift",
         );
         shoot(&mut cx, &["lesson-next"], "greek-gift-exercise");
-        // An exercise played as Black: the board turns to Black's side.
         shoot(
             &mut cx,
             &[

@@ -126,7 +126,7 @@ impl RowMark {
             .m(-space::S)
             .p(space::S)
             .rounded(radii::BOX)
-            .bg(crate::theme::tint(primary, 12.))
+            .bg(crate::theme::tint(primary, kchess_ui::theme::Tint::Faint))
             .child(row)
             .child(probe);
         let Some(serial) = self.fade else {
@@ -135,7 +135,9 @@ impl RowMark {
         lit.with_animation(
             SharedString::from(format!("revealed-row-{serial}")),
             Animation::new(REVEAL_LIT + REVEAL_FADE).with_easing(reveal_faded),
-            move |lit, faded| lit.bg(crate::theme::tint(primary, 12. * (1. - faded))),
+            move |lit, faded| {
+                lit.bg(primary.opacity(kchess_ui::theme::Tint::Faint.share() * (1. - faded)))
+            },
         )
         .into_any_element()
     }
