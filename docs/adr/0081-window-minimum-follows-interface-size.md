@@ -1,6 +1,6 @@
 # 0081. The smallest window follows the interface size, and one size class lays out every page
 
-Status: Accepted, 2026-12-09.
+Status: Accepted, 2026-12-09. Its Linux consequence is superseded by 0210.
 
 ## Context
 KChess's window could not be made smaller than 640×620 points, whatever the interface size. At

@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 
 use crate::util::{Result, say};
 
-const SCENARIOS: [&str; 11] = [
+const SCENARIOS: [&str; 12] = [
     "home-idle",
     "local-clock",
     "board-animation",
@@ -31,6 +31,7 @@ const SCENARIOS: [&str; 11] = [
     "lichess-tv",
     "pages-tour",
     "local-move",
+    "window-resize",
 ];
 
 /// The figures compared, as the app reports them.
@@ -53,10 +54,11 @@ const METRICS: [&str; 16] = [
     "launch_ready_ms",
 ];
 
-const BUDGETS: [(&str, f64); 3] = [
+const BUDGETS: [(&str, f64); 4] = [
     ("launch_window_ms", 500.),
     ("launch_ready_ms", 2000.),
     ("input_to_frame_ms_p95", 50.),
+    ("page_open_ms_p95", 100.),
 ];
 
 struct Options {
@@ -163,15 +165,12 @@ pub fn run(args: &[String]) -> Result {
 }
 
 fn within_budgets(options: &Options, results: &[Value]) -> Result {
-    if !options.budgets {
-        return Ok(());
-    }
     let over = over_budget(options, results);
     if over.is_empty() {
         return Ok(());
     }
     Err(format!(
-        "{} is over its budgets:\n  {}",
+        "{} is over its budgets or under its smallest window:\n  {}",
         options.builds[0].0,
         over.join("\n  ")
     ))
@@ -180,8 +179,22 @@ fn within_budgets(options: &Options, results: &[Value]) -> Result {
 fn over_budget(options: &Options, results: &[Value]) -> Vec<String> {
     let label = &options.builds[0].0;
     let mut over = Vec::new();
+    for result in results.iter().filter(|r| r["build"] == label.as_str()) {
+        let report = &result["report"];
+        if report["window_min_held"] == false {
+            over.push(format!(
+                "{} run {}: asked for {} at {}%, the window's content was {} against its smallest {}",
+                report["scenario"].as_str().unwrap_or_default(),
+                result["run"],
+                report["window_asked"],
+                report["window_percent"],
+                report["window_content"],
+                report["window_smallest"]
+            ));
+        }
+    }
     for scenario in &options.scenarios {
-        for (metric, budget) in BUDGETS {
+        for (metric, budget) in BUDGETS.into_iter().filter(|_| options.budgets) {
             let figure = median(
                 results
                     .iter()
@@ -621,5 +634,32 @@ mod tests {
             ..options
         };
         assert!(within_budgets(&unasked, &[run(800., 9000., 70.)]).is_ok());
+    }
+
+    #[test]
+    fn a_window_smaller_than_its_interface_size_allows_fails_the_run() {
+        let options = Options {
+            scenarios: vec!["window-resize".into()],
+            budgets: false,
+            ..two_builds()
+        };
+        let run = |content: [f64; 2]| {
+            json!({
+                "build": "main", "run": 1,
+                "report": {"scenario": "window-resize", "window_percent": 200,
+                    "window_asked": [480., 360.], "window_content": content,
+                    "window_smallest": [1280., 1240.],
+                    "window_min_held": content[0] >= 1280. && content[1] >= 1240.}
+            })
+        };
+        assert!(within_budgets(&options, &[run([1280., 1240.])]).is_ok());
+        assert!(within_budgets(&options, &[run([480., 360.])]).is_err());
+        assert_eq!(
+            over_budget(&options, &[run([480., 360.])]),
+            [
+                "window-resize run 1: asked for [480.0,360.0] at 200%, the window's content was \
+              [480.0,360.0] against its smallest [1280.0,1240.0]"
+            ]
+        );
     }
 }

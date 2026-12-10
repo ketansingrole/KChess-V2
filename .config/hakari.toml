@@ -34,6 +34,7 @@ third-party = [
     { name = "gpui-pre-apple", path = "vendor/gpui-pre-apple" },
     { name = "gpui-pre-d3d11", path = "vendor/gpui-pre-d3d11" },
     { name = "gpui-pre-http-client" },
+    { name = "gpui-pre-linux", path = "vendor/gpui-pre-linux" },
     { name = "gpui-pre-macos", path = "vendor/gpui-pre-macos" },
     { name = "gpui-pre-platform" },
     { name = "gpui-pre-wgpu" },

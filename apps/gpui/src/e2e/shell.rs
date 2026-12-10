@@ -113,6 +113,93 @@ fn the_menu_button_lists_the_menus(cx: &mut gpui_kit::TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn alt_and_a_menus_letter_open_it_and_an_items_letter_chooses_it(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    let mut app = Harness::start(cx);
+    if !crate::primary_menu::SHOWN {
+        return;
+    }
+    app.press("alt-h");
+    app.wait_for("the Help menu", |window, _| {
+        window.try_find_by_label("Keyboard Shortcuts").is_some()
+            && window.try_find_by_label("Edit").is_none()
+    });
+    app.press("s");
+    app.wait_for("the shortcuts", |window, cx| {
+        use gpui_kit::component::WindowExt as _;
+        window.has_active_dialog(cx) && window.try_find_by_label("Keyboard Shortcuts").is_none()
+    });
+    app.press("escape");
+    app.press("f10");
+    app.press("v");
+    app.wait_for("View from the menus by its letter", |window, _| {
+        window.try_find_by_label("Zoom In").is_some()
+    });
+}
+
+#[gpui_kit::test]
+fn every_page_is_reached_from_the_sidebar_the_go_menu_and_quick_pick(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    use crate::pages::{Page, PageExt as _};
+    let mut app = Harness::start(cx);
+    let menus = crate::menu::menus(&crate::menu::MenuState::default());
+    let go: Vec<String> = menus
+        .iter()
+        .filter(|menu| menu.name == "Go")
+        .flat_map(|menu| &menu.items)
+        .filter_map(|item| match item {
+            gpui_kit::MenuItem::Action { name, .. } => Some(name.to_string()),
+            _ => None,
+        })
+        .collect();
+    let picked = app.with_window(|_, cx| crate::palette::place_labels(cx));
+    let shown_in_groups = crate::shell::nav_groups()
+        .iter()
+        .map(|(_, pages)| pages.len())
+        .sum::<usize>();
+    assert_eq!(
+        shown_in_groups + Page::MORE.len(),
+        Page::in_sidebar().count()
+    );
+    for page in Page::in_sidebar() {
+        let label = page.info().label;
+        assert!(
+            go.iter().any(|name| name == label),
+            "{label} in the Go menu"
+        );
+        assert!(
+            picked.iter().any(|place| place == label),
+            "{label} in Quick Pick: {picked:?}"
+        );
+        app.open(label);
+        app.wait_for(label, |_, cx| crate::shell::current_page(cx) == Some(page));
+    }
+}
+
+#[gpui_kit::test]
+fn more_keeps_its_pages_shown_once_opened_and_while_one_is_open(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    let more = crate::shell::nav_groups().len();
+    let teams = format!("{more}-5");
+    assert!(!app.shows(teams.clone()));
+    app.with_window(|window, cx| crate::shell::open(crate::pages::Page::Teams, window, cx));
+    assert!(app.shows(teams.clone()), "shown while its page is open");
+    app.open("Puzzles");
+    assert!(
+        !app.shows(teams.clone()),
+        "folded again once its page is left"
+    );
+    app.click(format!("{more}-0"));
+    assert!(app.shows(teams.clone()));
+    app.open("Puzzles");
+    assert!(app.shows(teams), "kept open as chosen");
+    let kept = app.with_window(|_, cx| crate::prefs::get(cx).sidebar_more);
+    assert_eq!(kept, Some(true));
+}
+
+#[gpui_kit::test]
 fn an_error_stays_and_is_kept_in_the_notification_centre(cx: &mut gpui_kit::TestAppContext) {
     let mut app = Harness::start(cx);
     app.with_window(|window, cx| {
