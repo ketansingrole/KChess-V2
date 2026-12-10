@@ -107,3 +107,21 @@ the old one's status `Superseded by NNNN`.
 | [0097](0097-xtask-fuzz-targets-checked.md) | `check` compiles the fuzz targets on stable Cargo |
 | [0098](0098-xtask-gpui-libraries-first.md) | On Linux, `check` refuses at once when GPUI's system libraries are missing |
 | [0099](0099-xtask-ci-changes-scope.md) | CI runs its code jobs only for more than documents, and its packaging jobs only for what packaging reads |
+| [0300](0300-gamedb-import-all-or-nothing.md) | A game database import leaves the database as it was when it fails or is cancelled |
+| [0301](0301-packed-pgn-reading.md) | Packed PGN files are read as one stream of PGN text, with archive limits set by what 7-Zip, zip and bzip2 tools write |
+| [0302](0302-what-a-game-adds-to-the-indexes.md) | The opening tree leaves out unfinished games, and the position index records each pawn structure of a game once |
+| [0303](0303-insights-grouping-hash-index.md) | Insights groups games in first-seen order through a hash index |
+| [0304](0304-insights-report-cache-key.md) | An Insights report is kept by its filter, tablebases and time zone, and its games are replayed off the database |
+| [0305](0305-insights-standard-leaves-out-variants.md) | Standard chess Insights leave out the games Lichess files under a variant |
+| [0306](0306-review-brilliant-moves.md) | A brilliant move is a deep, sound, accepted piece sacrifice in standard rules, shown only |
+| [0307](0307-review-end-check-skipped.md) | A review's analysis skips the game-end check when every position has a score |
+| [0308](0308-review-figures-match-v8.md) | Review figures are computed bit for bit as V8 computes them |
+| [0309](0309-review-follows-lichess.md) | A review judges moves by Lichess's curve, and reads Lichess's own analysis where it exists |
+| [0310](0310-xtask-sweep-superseded-units.md) | The build sweep deletes a compiled unit only when Cargo's own records say no current build may use it |
+| [0311](0311-move-tree-bounded-and-flat.md) | The analysis move tree is addressed by UCI paths, bounded, and never walked by recursion |
+| [0312](0312-tree-pgn-round-trip.md) | A move tree written as PGN reads back as the same tree |
+| [0313](0313-asc-pinned.md) | Workflows install asc only through the repository's action, at its pinned release |
+| [0314](0314-release-commit-builds.md) | A push to main of an untagged version is a release commit, and only its push builds with the release profile, thin LTO on macOS |
+| [0315](0315-rust-caches.md) | A job restores its Rust cache itself through the repository's action, keyed by the build, and only main saves one |
+| [0316](0316-workflow-files-checked.md) | Every workflow and repository action is checked by xtask's tests before it reaches GitHub |
+| [0317](0317-xtask-program-cache.md) | CI's `changes` job and the release tag's jobs run xtask's program from a cache keyed by every source it is built from |

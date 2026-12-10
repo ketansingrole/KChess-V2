@@ -1,9 +1,3 @@
-//! Game review: Lichess's winning chances, move labels and
-//! accuracy, plus turning synced Lichess games (SAN) into UCI lines.
-//!
-//! Results must be bit-for-bit what V8 computes, so `exp` is fdlibm's (which V8 uses for
-//! `Math.exp`) and rounding and ±0 follow JavaScript's `Math.round`, `Math.max` and `Math.min`.
-
 use std::ops::Range;
 
 use serde::Serialize;
@@ -18,10 +12,6 @@ use crate::records::review::{
 use crate::variant::Variant;
 use crate::{js, replay, rules};
 
-/* ── JavaScript arithmetic ── */
-
-/// `a * b + c` as V8's C++ computes it: clang contracts it into one fused multiply-add on
-/// arm64 builds, while x86-64 builds (no FMA in the baseline instruction set) round twice.
 #[inline]
 fn madd(a: f64, b: f64, c: f64) -> f64 {
     #[cfg(target_arch = "aarch64")]
@@ -34,10 +24,6 @@ fn madd(a: f64, b: f64, c: f64) -> f64 {
     }
 }
 
-/// V8's `Math.exp` (fdlibm `__ieee754_exp`, as in V8's `base/ieee754.cc`), including the
-/// multiply-adds its compiler fuses on arm64, so results match `Math.exp` to the bit
-/// (checked on every platform). The constants keep
-/// fdlibm's digits so they can be checked against the source.
 #[allow(
     clippy::excessive_precision,
     clippy::approx_constant,
@@ -132,7 +118,6 @@ pub(crate) fn js_exp(x: f64) -> f64 {
     }
 }
 
-/// `Math.sign` for a finite non-zero-or-zero number.
 fn js_sign(x: f64) -> f64 {
     if x > 0.0 {
         1.0
@@ -143,13 +128,10 @@ fn js_sign(x: f64) -> f64 {
     }
 }
 
-/* ── Scores ── */
-
 #[derive(Clone, Copy, Debug, Default)]
 struct Score {
     cp: Option<f64>,
     mate: Option<f64>,
-    /// The tablebases' verdict: a win or a loss as sure as a mate, its distance unknown.
     tablebase: bool,
 }
 
@@ -174,15 +156,12 @@ fn win_chances(score: Score, white_to_move: bool) -> f64 {
     raw_chances(clamp_cp(score.cp.unwrap_or(0.0)))
 }
 
-/// The winning chances, from -1 (lost) to 1 (won), of the side a score is given for: the curve the
-/// reviews judge moves by. A mate counts as a large lead, mated now (`mate` 0) as lost.
 pub(crate) fn winning_chances(cp: Option<f64>, mate: Option<f64>) -> f64 {
     let score = Score {
         cp,
         mate,
         tablebase: false,
     };
-    // Seen from the side the score is for, as if it were White to move.
     win_chances(score, true)
 }
 
@@ -206,13 +185,10 @@ fn judge(before: Score, after: Score, mover_white: bool) -> Option<Judgment> {
         .mate
         .filter(|&m| m != 0.0)
         .map(|m| pov(mover_white, m));
-    // A mate after the move is never 0 (that one is delivered), so its sign says who mates.
     let mated = |m: f64| m.is_sign_negative();
     let delivered = after.mate == Some(0.0);
     let cp_before = before.cp.map_or(0.0, |cp| pov(mover_white, clamp_cp(cp)));
     let cp_after = after.cp.map_or(0.0, |cp| pov(mover_white, clamp_cp(cp)));
-    // A tablebase win or loss is as sure as a mate: a mate that becomes one is not lost, and one
-    // that comes after it was already there.
     let sure_win = |score: Score, cp: f64| score.tablebase && cp >= MAX_CP;
     let sure_loss = |score: Score, cp: f64| score.tablebase && cp <= -MAX_CP;
     if !delivered {
@@ -269,8 +245,6 @@ fn mean(values: &[f64]) -> f64 {
 
 fn standard_deviation(values: &[f64]) -> f64 {
     let average = mean(values);
-    // Same order and arithmetic as collecting the squares into a Vec and taking their mean,
-    // without the allocation: this runs once per accuracy window of a review.
     let squares = values
         .iter()
         .fold(0.0, |sum, v| sum + (v - average) * (v - average));
@@ -284,26 +258,18 @@ fn harmonic_mean(values: &[f64]) -> f64 {
     values.len() as f64 / sum
 }
 
-/* ── A stored review ── */
-
-/// One scored position of a review, as the analysis reads it.
 struct Eval<'a> {
     score: Score,
-    /// The engine's move there.
     best: Option<&'a str>,
-    /// The line the engine expects after it.
     pv: Vec<&'a str>,
     depth: f64,
 }
 
-/// The parts of a `StoredReview` the analysis reads.
 struct Review<'a> {
     fen: &'a str,
-    /// The game's variant; none for one KChess does not play.
     variant: Option<Variant>,
     moves: Vec<&'a str>,
     lichess: bool,
-    /// Per position; none for one without a score.
     evals: Vec<Option<Eval<'a>>>,
     judgments: Option<&'a [Option<Judgment>]>,
     accuracy: [Option<f64>; 2],
@@ -349,34 +315,32 @@ impl<'a> Review<'a> {
     fn eval(&self, i: usize) -> Option<&Eval<'a>> {
         self.evals.get(i)?.as_ref()
     }
+
+    fn scores_every_position(&self) -> bool {
+        self.evals.len() >= self.moves.len() + 1 && self.evals.iter().all(Option::is_some)
+    }
 }
 
-/// A move's verdict in a game's analysis.
 #[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MoveVerdict {
     #[serde(with = "crate::color::by_name")]
     #[schemars(with = "crate::color::ColorName")]
     pub color: Color,
-    /// White's winning chances after the move, from -1 to 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chances: Option<f64>,
-    /// Lichess's label in a Lichess review, else one by the drop in the mover's winning chances.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub judgment: Option<Judgment>,
-    /// From 0 to 100.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub accuracy: Option<f64>,
 }
 
-/// A reviewed game's verdict on each move, and both sides' figures.
 #[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameAnalysis {
     pub moves: Vec<MoveVerdict>,
     pub white: ReviewSide,
     pub black: ReviewSide,
-    /// White's winning chances at the start, from -1 to 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub start_chances: Option<f64>,
 }
@@ -394,21 +358,15 @@ struct Analysis {
     moves: Vec<MoveVerdict>,
     sides: [ReviewSide; 2],
     start_chances: Option<f64>,
-    /// Per move: whether White played it, and its accuracy.
-    colors: Vec<bool>,
+    played_by_white: Vec<bool>,
     accuracies: Vec<Option<f64>>,
-    /// Per move, its weight in an accuracy figure; None unless every position has a score.
     weights: Option<Vec<f64>>,
 }
 
-/// A figure rounded as JavaScript rounds it.
 fn rounded(value: f64) -> Option<Number> {
     Number::from_f64(js::round(value))
 }
 
-/// The score of a position that ended the game (`end`, as `replay_turns_in` names it), with
-/// White to move when `white`: mate when it is checkmate, a won mate's sign when it is won (a
-/// variant's win), otherwise a draw.
 fn end_score(end: &str, white: bool) -> Score {
     match end {
         "checkmate" => Score {
@@ -429,7 +387,6 @@ fn end_score(end: &str, white: bool) -> Score {
     }
 }
 
-/// Each side's inaccuracies, mistakes and blunders, White's first.
 fn judgment_counts(moves: &[MoveVerdict]) -> [ReviewSide; 2] {
     let mut sides = [ReviewSide::default(), ReviewSide::default()];
     for verdict in moves {
@@ -444,13 +401,8 @@ fn judgment_counts(moves: &[MoveVerdict]) -> [ReviewSide; 2] {
     sides
 }
 
-/// A start that is not a legal position is refused once a score needs a side to move.
 fn analyse_moves(review: &Review) -> Result<Analysis, String> {
-    // Only each position's side to move and end matter here, not its FEN. The end check is
-    // skipped when every position already has a score: `eval_at` then never reads it, and the
-    // check would generate every legal move at every ply.
-    let needs_end =
-        review.evals.len() < review.moves.len() + 1 || review.evals.iter().any(Option::is_none);
+    let needs_end = !review.scores_every_position();
     let positions = review.variant.map_or_else(Vec::new, |variant| {
         replay::replay_turns_in(variant, review.fen, &review.moves, needs_end)
     });
@@ -473,7 +425,7 @@ fn analyse_moves(review: &Review) -> Result<Analysis, String> {
     let percent = |i: usize| eval_at(i).map(|s| 50.0 + 50.0 * win_chances(s, white_at(i)));
     let count = review.moves.len().min(positions.len().saturating_sub(1));
     let mut moves = Vec::with_capacity(count);
-    let mut colors = Vec::with_capacity(count);
+    let mut played_by_white = Vec::with_capacity(count);
     let mut accuracies: Vec<Option<f64>> = Vec::with_capacity(count);
     let mut losses: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
     for i in 0..count {
@@ -498,7 +450,7 @@ fn analyse_moves(review: &Review) -> Result<Analysis, String> {
                 pov(white, centipawns(b, white)) - pov(white, centipawns(a, white_at(i + 1)));
             losses[usize::from(!white)].push(js::max(0.0, loss));
         }
-        colors.push(white);
+        played_by_white.push(white);
         accuracies.push(accuracy);
         moves.push(MoveVerdict {
             color: if white { Color::White } else { Color::Black },
@@ -509,7 +461,7 @@ fn analyse_moves(review: &Review) -> Result<Analysis, String> {
     }
     let weights = volatility_weights(count, &percent);
     let computed = weights.as_deref().map_or([None, None], |weights| {
-        weighted_accuracy(&colors, &accuracies, weights, 0..count)
+        weighted_accuracy(&played_by_white, &accuracies, weights, 0..count)
     });
     let mut sides = judgment_counts(&moves);
     for (index, side) in sides.iter_mut().enumerate() {
@@ -527,14 +479,12 @@ fn analyse_moves(review: &Review) -> Result<Analysis, String> {
         moves,
         sides,
         start_chances: eval_at(0).map(|s| win_chances(s, white_at(0))),
-        colors,
+        played_by_white,
         accuracies,
         weights,
     })
 }
 
-/// Each move's weight in an accuracy figure: how much the winning chances swing around it.
-/// None unless every position has a score.
 fn volatility_weights(count: usize, percent: &dyn Fn(usize) -> Option<f64>) -> Option<Vec<f64>> {
     let mut wins = Vec::with_capacity(count + 1);
     for i in 0..=count {
@@ -555,10 +505,8 @@ fn volatility_weights(count: usize, percent: &dyn Fn(usize) -> Option<f64>) -> O
     Some(weights)
 }
 
-/// Both sides' accuracy over the moves in `range`: the mean of the weighted and the harmonic
-/// mean of their move accuracies.
 fn weighted_accuracy(
-    colors: &[bool],
+    played_by_white: &[bool],
     accuracies: &[Option<f64>],
     weights: &[f64],
     range: Range<usize>,
@@ -567,7 +515,7 @@ fn weighted_accuracy(
     for (index, white) in [true, false].into_iter().enumerate() {
         let mut scored: Vec<(f64, f64)> = Vec::new();
         for i in range.clone() {
-            if colors[i] != white {
+            if played_by_white[i] != white {
                 continue;
             }
             if let (Some(accuracy), Some(&weight)) = (accuracies[i], weights.get(i)) {
@@ -585,7 +533,6 @@ fn weighted_accuracy(
     result
 }
 
-/// Each move's verdict and both sides' figures; why not, for a review that cannot be analysed.
 pub fn analyse(review: &StoredReview) -> Result<GameAnalysis, String> {
     let analysis = analyse_moves(&Review::of(review))?;
     let [white, black] = analysis.sides;
@@ -597,11 +544,6 @@ pub fn analyse(review: &StoredReview) -> Result<GameAnalysis, String> {
     })
 }
 
-/// Where the middlegame and the endgame begin, in a simpler form of Lichess's division, in a game of `count` plies from `pos`, as ply
-/// indexes (`count` for a phase never reached): the middlegame once at most 10 queens, rooks,
-/// bishops and knights remain or either side has fewer than 4 pieces left on its back rank, the
-/// endgame once at most 6 remain. `next` gives ply `i`'s move in the position before it; None
-/// when a move it needs is not legal there.
 pub(crate) fn phase_starts(
     mut pos: VariantPosition,
     count: usize,
@@ -634,7 +576,6 @@ pub(crate) fn phase_starts(
     Some((middle, end))
 }
 
-/// One side's accuracy in each phase of the game it played moves in.
 #[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 pub struct PhaseAccuracy {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -645,7 +586,6 @@ pub struct PhaseAccuracy {
     pub endgame: Option<f64>,
 }
 
-/// Both sides' accuracy by phase of the game.
 #[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 pub struct ReviewPhases {
     pub white: PhaseAccuracy,
@@ -661,13 +601,10 @@ impl ReviewPhases {
     }
 }
 
-/// Each side's accuracy in the opening, middlegame and endgame, worked out like
-/// the game's, the phases divided by `phase_starts` (a simpler form of Lichess's division). None
-/// when the review cannot be analysed.
 pub fn phases(review: &StoredReview) -> Option<ReviewPhases> {
     let review = Review::of(review);
     let analysis = analyse_moves(&review).ok()?;
-    let count = analysis.colors.len();
+    let count = analysis.played_by_white.len();
     let start = rules::setup_start(review.variant?, review.fen)?;
     let (middle, end) = phase_starts(start, count, |pos, i| {
         rules::parse_uci(review.moves[i]).and_then(|u| rules::legal_move(pos, u))
@@ -675,7 +612,14 @@ pub fn phases(review: &StoredReview) -> Option<ReviewPhases> {
     let mut phases = ReviewPhases::default();
     if let Some(weights) = analysis.weights.as_deref() {
         let [opening, middlegame, endgame] = [0..middle, middle..end, end..count]
-            .map(|range| weighted_accuracy(&analysis.colors, &analysis.accuracies, weights, range));
+            .map(|range| {
+                weighted_accuracy(
+                    &analysis.played_by_white,
+                    &analysis.accuracies,
+                    weights,
+                    range,
+                )
+            });
         for (index, side) in [&mut phases.white, &mut phases.black]
             .into_iter()
             .enumerate()
@@ -708,7 +652,6 @@ impl From<Judgment> for Classification {
     }
 }
 
-/// Display classifications enrich review labels without changing Lichess judgments or practice.
 pub fn classifications(review: &StoredReview) -> Option<Vec<Option<Classification>>> {
     let review = Review::of(review);
     let analysis = analyse_moves(&review).ok()?;
@@ -730,7 +673,6 @@ pub fn classifications(review: &StoredReview) -> Option<Vec<Option<Classificatio
                             win_chances(before.score, white) - win_chances(after.score, !white),
                         );
                     if loss <= 2.0 && before.best == Some(text) {
-                        // Material does not measure a sacrifice in the variants (drops, explosions).
                         Some(
                             if review.variant.is_some_and(Variant::standard_rules)
                                 && sound_sacrifice(&pos, m, before, after)
@@ -755,9 +697,6 @@ pub fn classifications(review: &StoredReview) -> Option<Vec<Option<Classificatio
     Some(labels)
 }
 
-/// A deliberately conservative brilliant: a non-forced best move whose deep engine line
-/// accepts a piece sacrifice, retaining at least equality without an already won position.
-/// Require the reply AND our next move so ordinary defended-piece exchanges do not qualify.
 fn sound_sacrifice(pos: &VariantPosition, m: Move, before: &Eval, after: &Eval) -> bool {
     use shakmaty::Role;
     if before.depth < 18.0
@@ -804,7 +743,6 @@ fn sound_sacrifice(pos: &VariantPosition, m: Move, before: &Eval, after: &Eval) 
     material(&line) <= baseline - 2
 }
 
-/// What the game list shows for a review; why not, for one that cannot be analysed.
 pub fn summarize(review: &StoredReview) -> Result<ReviewSummary, String> {
     let analysis = analyse(review)?;
     Ok(ReviewSummary {
@@ -817,9 +755,6 @@ pub fn summarize(review: &StoredReview) -> Result<ReviewSummary, String> {
     })
 }
 
-/* ── Synced Lichess games ── */
-
-/// SAN moves played from `fen`, as UCI, as far as they are legal (standard rules).
 pub fn san_to_uci<S: AsRef<str>>(fen: &str, sans: &[S]) -> Vec<String> {
     let Some(mut pos) = rules::standard_from_fen(fen) else {
         return Vec::new();
@@ -837,7 +772,6 @@ pub fn san_to_uci<S: AsRef<str>>(fen: &str, sans: &[S]) -> Vec<String> {
 
 use crate::rules::INITIAL_FEN;
 
-/// The value of the first non-empty `[FEN "…"]` tag in a PGN.
 fn fen_tag(pgn: &str) -> Option<&str> {
     pgn.split("[FEN \"").skip(1).find_map(|after| {
         let (value, rest) = after.split_once('"')?;
@@ -845,8 +779,6 @@ fn fen_tag(pgn: &str) -> Option<&str> {
     })
 }
 
-/// A synced game's start position (initial FEN, else its PGN's FEN tag) and its
-/// SAN moves as UCI.
 pub fn lichess_line(
     moves: &str,
     pgn: Option<&str>,
@@ -864,8 +796,6 @@ pub fn lichess_line(
     (fen, uci)
 }
 
-/// `lichess_line` for a game of `variant`, played by its rules from its own start (Horde's,
-/// Racing Kings') unless a FEN is given. None for a start its rules refuse.
 pub fn lichess_line_in(
     variant: Variant,
     moves: &str,
@@ -889,11 +819,6 @@ pub fn lichess_line_in(
     Some((fen, uci))
 }
 
-/* ── Analysis written in a PGN ── */
-
-/// The score of the last `[%eval …]` in a comment, from White's side, as Lichess writes it in a
-/// PGN: pawns (`0.18`, `-1.5`), or a mate in so many moves (`#-3`), with the search's depth
-/// after a comma in some exports (`0.18,23`).
 pub(crate) fn comment_eval(comment: &str) -> Option<ReviewEval> {
     let mut found = None;
     let mut rest = comment;
@@ -912,7 +837,6 @@ pub(crate) fn comment_eval(comment: &str) -> Option<ReviewEval> {
                 mate: Some(mate as f64),
                 ..ReviewEval::default()
             }),
-            // `-0.0` is a score of 0: adding 0 turns its sign away.
             None => value
                 .parse::<f64>()
                 .ok()
@@ -929,10 +853,6 @@ pub(crate) fn comment_eval(comment: &str) -> Option<ReviewEval> {
     found
 }
 
-/// Lichess's analysis of a game as its PGN carries it, a `[%eval …]` after each move (Lichess's
-/// game exports write them when asked for evals), as a review of Lichess's (depth 0, as a synced
-/// game's is), labelled by `analyse` from the scores, since the PGN has no labels of Lichess's.
-/// None without an eval on any move, or from a start that is not a legal position.
 pub fn pgn_review(game: &Game) -> Option<StoredReview> {
     let fen = rules::make_setup_fen(&rules::parse_fen(
         crate::position::setup_fen(game).unwrap_or(INITIAL_FEN),
@@ -957,7 +877,6 @@ pub fn pgn_review(game: &Game) -> Option<StoredReview> {
     if evals.iter().all(Option::is_none) {
         return None;
     }
-    // Lichess scores the standard start as +0.15 when it works out accuracy.
     if fen == INITIAL_FEN {
         evals[0] = Some(ReviewEval {
             cp: Some(15.0),
@@ -988,7 +907,6 @@ pub(crate) mod tests {
 
     use serde_json::{Value, json};
 
-    /// A review from its JSON fields; a field left out is the default.
     pub(crate) fn stored(mut fields: Value) -> StoredReview {
         let defaults =
             json!({ "key": "k", "source": "local", "depth": 18, "complete": true, "updatedAt": 0 });
@@ -1002,7 +920,6 @@ pub(crate) mod tests {
         serde_json::from_value(fields).unwrap()
     }
 
-    /// The analysis serialises as the JSON the review page and the command line read.
     #[test]
     fn an_analysis_reads_as_its_json() {
         let review = stored(json!({
@@ -1012,7 +929,6 @@ pub(crate) mod tests {
         let analysis = analyse(&review).unwrap();
         assert_eq!(analysis.moves[0].color, Color::White);
         assert!(analysis.moves[0].chances.is_some());
-        // An unscored position after the move leaves its chances out.
         assert_eq!(analysis.moves[1].chances, None);
         let json = serde_json::to_value(&analysis).unwrap();
         assert_eq!(json["moves"][1]["color"], json!("black"));
@@ -1023,7 +939,6 @@ pub(crate) mod tests {
 
     #[test]
     fn reads_variant_lichess_lines() {
-        // Crazyhouse: a drop, read from the variant's start with its (empty) pockets.
         let (fen, moves) = lichess_line_in(
             Variant::Crazyhouse,
             "e4 d5 exd5 Qxd5 Nc3 Qa5 P@d4",
@@ -1037,14 +952,12 @@ pub(crate) mod tests {
         );
         assert_eq!(moves.last().map(String::as_str), Some("P@d4"));
         assert_eq!(moves.len(), 7);
-        // Horde starts from its own position, where White has no king.
         let (fen, moves) = lichess_line_in(Variant::Horde, "e5 f6", None, None).unwrap();
         assert!(
             fen.starts_with("rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/"),
             "{fen}"
         );
         assert_eq!(moves, ["e4e5", "f7f6"]);
-        // Standard rules would stop at the drop.
         assert_eq!(
             lichess_line("e4 d5 exd5 Qxd5 Nc3 Qa5 P@d4", None, None)
                 .1
@@ -1092,9 +1005,6 @@ pub(crate) mod tests {
         assert_eq!(classify(&missing), Some(vec![None]));
     }
 
-    /// The analysis board's reviews keep each position's depth as a float (`18.0`). Read back
-    /// as JSON, that depth was no whole number and counted as 0, so no move of a review made
-    /// here was ever brilliant.
     #[test]
     fn a_depth_kept_as_a_float_still_counts() {
         let mut review = stored(sacrifice_review());
@@ -1126,9 +1036,6 @@ pub(crate) mod tests {
         assert_eq!(classify(&trade), Some(vec![Some(Classification::Best)]));
     }
 
-    /// `Math.exp` of V8 on arm64, bit for bit, around every branch of the routine: tiny, small,
-    /// the two reduction ranges, k = 1, k below -1021, k = 1024, overflow, underflow, NaN and
-    /// infinities, each also one bit either side of its threshold.
     #[test]
     fn exp_matches_v8_bit_for_bit() {
         let table: &[(u64, u64)] = &[
@@ -1355,7 +1262,6 @@ pub(crate) mod tests {
             let (x, expected) = (f64::from_bits(x), f64::from_bits(expected));
             let got = js_exp(x);
             if expected.is_nan() {
-                // A NaN comes back quiet, whatever bits of its payload are set.
                 assert!(got.is_nan(), "exp({x:e}) should be NaN, got {got:e}");
                 assert_eq!(got.to_bits() >> 51 & 1, 1, "exp({x:e}) is a signalling NaN");
             } else {
@@ -1386,7 +1292,6 @@ pub(crate) mod tests {
     fn variant_lichess_lines_ignore_repeated_spaces() {
         let (_, moves) = lichess_line_in(Variant::Standard, "e4  e5   Nf3", None, None).unwrap();
         assert_eq!(moves, ["e2e4", "e7e5", "g1f3"]);
-        // A PGN's FEN tag gives the start, an empty PGN none.
         let tag = "[FEN \"8/8/8/8/8/8/8/K6k w - - 0 1\"]";
         let (fen, moves) = lichess_line_in(Variant::Standard, "Kb2", Some(tag), None).unwrap();
         assert_eq!(fen, "8/8/8/8/8/8/8/K6k w - - 0 1");
@@ -1395,8 +1300,6 @@ pub(crate) mod tests {
         assert_eq!(fen, INITIAL_FEN);
     }
 
-    /// Black, left with no pieces in Antichess, has won, and that counts as Black's mate in the
-    /// last position even though it carries no score.
     #[test]
     fn a_won_variant_ending_without_a_score_favours_the_winner() {
         let review = stored(json!({
@@ -1428,16 +1331,12 @@ pub(crate) mod tests {
 
     #[test]
     fn a_sacrifice_needs_a_choice_of_moves_and_a_reply_on_its_square() {
-        // Two legal moves, the bishop's and a pawn's: Qxb2 wins the bishop.
         let two = "4k3/8/8/8/8/2P5/5q2/B6K w - - 0 1";
         assert!(sacrifice_in(two, "a1b2", ["f2b2", "h1g1"]));
-        // The same bishop move is forced once the pawn is blocked: no choice, no brilliancy.
         let forced = "4k3/8/8/8/2p5/2P5/5q2/B6K w - - 0 1";
         assert!(!sacrifice_in(forced, "a1b2", ["f2b2", "h1g1"]));
-        // A reply that wins a rook elsewhere does not take the sacrificed piece.
         let elsewhere = "r3k3/8/8/R7/8/3B4/4K3/8 w - - 0 1";
         assert!(!sacrifice_in(elsewhere, "d3h7", ["a8a5", "e2e3"]));
-        // A bishop for a knight is an even trade, not a sacrifice.
         let trade = "4k3/5n2/8/8/8/8/8/2B3RK w - - 0 1";
         assert!(!sacrifice_in(trade, "c1g5", ["f7g5", "g1g5"]));
     }
@@ -1473,13 +1372,10 @@ pub(crate) mod tests {
         assert_eq!(judge(cp(0.0), cp(-60.0), true), Some(Judgment::Inaccuracy));
         assert_eq!(judge(cp(0.0), cp(-120.0), true), Some(Judgment::Mistake));
         assert_eq!(judge(cp(0.0), cp(-300.0), true), Some(Judgment::Blunder));
-        // The same for Black, whose losses are White's gains.
         assert_eq!(judge(cp(0.0), cp(60.0), false), Some(Judgment::Inaccuracy));
         assert_eq!(judge(cp(0.0), cp(-300.0), false), None);
     }
 
-    /// The bands of a mate walked into or missed include their lower edge (-999 and -700, 999
-    /// and 700 centipawns) in the milder label; a side already mated has no forced mate to miss.
     #[test]
     fn mate_judgments_start_their_bands_at_the_edge() {
         use Judgment::{Blunder, Mistake};
@@ -1500,9 +1396,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// The tablebases' verdicts: a won endgame let go is a blunder however it is reached, and a
-    /// mate the engine saw that becomes a tablebase win is no inaccuracy (nor a tablebase loss
-    /// that becomes the engine's mate).
     #[test]
     fn tablebase_verdicts_are_as_sure_as_mates() {
         use Judgment::Blunder;
@@ -1531,7 +1424,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// A review missing its last position's score still sees the mate the last move gave.
     #[test]
     fn a_mate_ending_a_review_counts_without_its_score() {
         let review = stored(json!({
@@ -1542,8 +1434,6 @@ pub(crate) mod tests {
         assert_eq!(analysis.moves[3].chances, Some(-1.0));
     }
 
-    /// A sacrifice is brilliant only from a deep enough search before the move as well as after,
-    /// and a mate found for the mover keeps it sound; a mate against them, or none, does not.
     #[test]
     fn brilliant_needs_both_depths_and_reads_a_mate_for_the_mover() {
         use Classification::{Best, Brilliant};
@@ -1576,8 +1466,6 @@ pub(crate) mod tests {
         assert_eq!(comment_eval("Blunder."), None);
     }
 
-    /// The evals of a game Lichess analysed, in its PGN, are a review of Lichess's, labelled from
-    /// the scores: the move that lets a mate in one in is a blunder. A game without evals has none.
     #[test]
     fn a_pgns_evals_are_a_lichess_review() {
         let game = crate::pgn::parse_pgn(
@@ -1610,7 +1498,6 @@ pub(crate) mod tests {
         let plain = crate::pgn::parse_pgn("1. e4 { [%clk 0:03:00] } 1... e5 *").remove(0);
         assert!(pgn_review(&plain).is_none());
 
-        // An empty `[FEN ""]` is the usual start: its evals once went unread.
         let empty =
             crate::pgn::parse_pgn("[FEN \"\"]\n\n1. e4 { [%eval 0.3] } 1... e5 *").remove(0);
         let review = pgn_review(&empty).expect("a review from the usual start");
