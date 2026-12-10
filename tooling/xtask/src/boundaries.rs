@@ -23,7 +23,6 @@ mod dates;
 mod doctests;
 mod documents;
 mod error_notices;
-mod http;
 mod look;
 mod messages;
 mod no_comments;

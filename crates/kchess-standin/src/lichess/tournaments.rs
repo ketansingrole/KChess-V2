@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::account::account;
 use super::studies::{STUDY, STUDY_CHAPTER, STUDY_PGN, VARIANT_STUDY};
-use super::{Handle, ndjson_lines, now_ms, pgn, reply, server};
+use super::{Handle, ndjson_lines, now_ms, pgn, reply};
 
 /// The other fixed public pages: bots online, arenas, studies, and games Lichess has not got.
 pub(super) fn public_events(request: &Request, out: &mut TcpStream) -> Option<std::io::Result<()>> {
@@ -63,9 +63,9 @@ pub(super) fn public_events(request: &Request, out: &mut TcpStream) -> Option<st
 }
 
 /// The username a test login belongs to (`lip_e2e_<code>`).
-fn login_owner(token: &str) -> Option<String> {
+fn login_owner(stand: &super::Stand, token: &str) -> Option<String> {
     let code = token.strip_prefix("lip_e2e_")?;
-    let sessions = kchess_host::lock(&server().sessions);
+    let sessions = kchess_host::lock(&stand.sessions);
     let owner = sessions.get(code)?.lock().username.clone();
     Some(owner)
 }
@@ -88,6 +88,7 @@ fn form_value(body: &str, name: &str) -> Option<String> {
 /// once unless `pairAt` says later), listed, cancelled, their clocks started and their games
 /// downloaded; and a game's clocks started with both players' logins. Each write is kept.
 pub(super) fn bulk_pairings(
+    stand: &super::Stand,
     out: &mut TcpStream,
     request: &Request,
     session: &Handle,
@@ -99,7 +100,7 @@ pub(super) fn bulk_pairings(
     {
         let players: Vec<String> = ["token1", "token2"]
             .iter()
-            .filter_map(|name| login_owner(&request.query(name)?))
+            .filter_map(|name| login_owner(stand, &request.query(name)?))
             .collect();
         session
             .lock()
@@ -115,8 +116,8 @@ pub(super) fn bulk_pairings(
         .filter_map(|pair| {
             let (white, black) = pair.split_once(':')?;
             Some((
-                login_owner(white).unwrap_or_default().to_lowercase(),
-                login_owner(black).unwrap_or_default().to_lowercase(),
+                login_owner(stand, white).unwrap_or_default().to_lowercase(),
+                login_owner(stand, black).unwrap_or_default().to_lowercase(),
             ))
         })
         .collect();

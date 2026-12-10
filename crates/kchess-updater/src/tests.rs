@@ -7,7 +7,7 @@ use super::{
     incoming, latest, offer, parse_version, replace_by, signed_alike, swap_file, tidy,
 };
 use sha2::{Digest, Sha256};
-use std::io::{Read as _, Write as _};
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 /// Held by tests that start processes and by those that check a lock is free once dropped: a
@@ -281,47 +281,19 @@ fn packages_are_named_as_the_release_names_them() {
     assert_eq!(kchess_delta::sums::digest_of(&sums, "missing.zip"), None);
 }
 
-/// Serve `files` (path → body) over HTTP on a local port until the test ends; the base URL.
-fn serve(files: Vec<(String, Vec<u8>)>) -> String {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let base = format!("http://{}", listener.local_addr().unwrap());
-    let files = std::sync::Arc::new(files);
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(mut stream) = stream else { continue };
-            let files = std::sync::Arc::clone(&files);
-            std::thread::spawn(move || {
-                let mut request = Vec::new();
-                let mut byte = [0u8; 1];
-                while !request.ends_with(b"\r\n\r\n") && stream.read(&mut byte).unwrap_or(0) == 1 {
-                    request.push(byte[0]);
-                }
-                let request = String::from_utf8_lossy(&request);
-                let path = request.split_whitespace().nth(1).unwrap_or("");
-                let found = files.iter().find(|(file, _)| file == path);
-                let (status, body) = match found {
-                    Some((_, body)) => ("200 OK", body.clone()),
-                    None => ("404 Not Found", Vec::new()),
-                };
-                let _ = write!(
-                    stream,
-                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                    body.len()
-                );
-                let _ = stream.write_all(&body);
-                // The client hangs up first, or the response can turn into a reset
-                // (`kchess_testkit::HANG_UP_WAIT`).
-                let _ = stream.set_read_timeout(Some(kchess_testkit::HANG_UP_WAIT));
-                let _ = std::io::copy(&mut stream, &mut std::io::sink());
-            });
-        }
-    });
-    base
+struct Feed {
+    server: kchess_testkit::Server,
+}
+
+impl Feed {
+    fn url(&self) -> String {
+        self.server.base().to_string()
+    }
 }
 
 /// A feed whose latest release is `version`, with `package` and `sums` (given the package's
 /// real digest); the feed's URL.
-fn feed(version: &str, package: &[u8], sums: impl Fn(&str, &str) -> String) -> String {
+fn feed(version: &str, package: &[u8], sums: impl Fn(&str, &str) -> String) -> Feed {
     feed_signed(version, package, sums, |_| None)
 }
 
@@ -331,7 +303,7 @@ fn feed_signed(
     package: &[u8],
     sums: impl Fn(&str, &str) -> String,
     sign: impl Fn(&[u8]) -> Option<String>,
-) -> String {
+) -> Feed {
     let name = asset_name(version, Package::AppImage).unwrap();
     let digest: String = Sha256::digest(package)
         .iter()
@@ -347,7 +319,17 @@ fn feed_signed(
     if let Some(signature) = &signature {
         files.push(("/SHA256SUMS.txt.sig".into(), signature.clone().into_bytes()));
     }
-    let assets = serve(files);
+    let files = std::sync::Arc::new(std::sync::Mutex::new(files));
+    let served = std::sync::Arc::clone(&files);
+    let server = kchess_testkit::Server::start(move |request, out| {
+        let files = served.lock().unwrap();
+        match files.iter().find(|(file, _)| file == request.path()) {
+            Some((_, body)) => kchess_testkit::respond(out, 200, "application/octet-stream", body),
+            None => kchess_testkit::respond(out, 404, "text/plain", b""),
+        }
+    })
+    .unwrap();
+    let assets = server.base().to_string();
     let mut listed = vec![
         serde_json::json!({ "name": name, "browser_download_url": format!("{assets}/{name}"), "size": package.len() }),
         serde_json::json!({ "name": "SHA256SUMS.txt", "browser_download_url": format!("{assets}/SHA256SUMS.txt") }),
@@ -360,10 +342,11 @@ fn feed_signed(
         "html_url": "https://example.invalid/release",
         "assets": listed,
     });
-    serve(vec![(
+    files.lock().unwrap().push((
         "/repos/ketansingrole/KChess-V2/releases/latest".into(),
         release.to_string().into_bytes(),
-    )])
+    ));
+    Feed { server }
 }
 
 /// Only the version being downloaded is kept, never one another KChess is downloading.
@@ -492,21 +475,21 @@ fn an_update_needs_checksums_signed_by_the_release_key() {
     let public = release_key.public_key().as_ref().to_vec();
     let sums = |digest: &str, name: &str| format!("{digest}  {name}\n");
 
-    let url = feed_signed("2026.11.0", &package, sums, |sums| {
+    let served = feed_signed("2026.11.0", &package, sums, |sums| {
         Some(base64(release_key.sign(sums).as_ref()))
     });
     let file = block_on(check_and_download_signed(
-        url,
+        served.url(),
         folder.join("ok"),
         Some(public.clone()),
     ))
     .unwrap();
     assert_eq!(std::fs::read(&file).unwrap(), package);
 
-    let url = feed("2026.11.0", &package, sums);
+    let served = feed("2026.11.0", &package, sums);
     assert_eq!(
         block_on(check_and_download_signed(
-            url,
+            served.url(),
             folder.join("unsigned"),
             Some(public.clone())
         )),
@@ -514,12 +497,12 @@ fn an_update_needs_checksums_signed_by_the_release_key() {
     );
 
     let other_key = key_pair();
-    let url = feed_signed("2026.11.0", &package, sums, |sums| {
+    let served = feed_signed("2026.11.0", &package, sums, |sums| {
         Some(base64(other_key.sign(sums).as_ref()))
     });
     assert_eq!(
         block_on(check_and_download_signed(
-            url,
+            served.url(),
             folder.join("forged"),
             Some(public.clone())
         )),
@@ -527,10 +510,10 @@ fn an_update_needs_checksums_signed_by_the_release_key() {
     );
     assert!(!folder.join("forged").exists(), "nothing downloaded");
 
-    let url = feed_signed("2026.11.0", &package, sums, |_| Some("not base64!".into()));
+    let served = feed_signed("2026.11.0", &package, sums, |_| Some("not base64!".into()));
     assert_eq!(
         block_on(check_and_download_signed(
-            url,
+            served.url(),
             folder.join("garbled"),
             Some(public)
         )),
