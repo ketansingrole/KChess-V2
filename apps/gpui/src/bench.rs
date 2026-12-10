@@ -165,17 +165,9 @@ pub(crate) fn start(window: AnyWindowHandle, cx: &mut App) {
         totals.cpu = cpu_time()
             .zip(cpu_before)
             .map(|(after, before)| after - before);
-        if scenario == Scenario::WindowResize && ply % 2 == 0 {
-            window
-                .update(cx, |_, window, cx| step(scenario, &mut ply, window, cx))
-                .ok();
-            timer(SETTLE).await;
-        }
         let mut report = totals.report(&name, started.elapsed());
         if scenario == Scenario::WindowResize {
-            let measured = window
-                .update(cx, |_, window, cx| window_report(window, cx))
-                .unwrap_or(Value::Null);
+            let measured = window_settled(window, ply, cx).await;
             if let (Value::Object(report), Value::Object(measured)) = (&mut report, measured) {
                 report.extend(measured);
             }
@@ -205,6 +197,20 @@ const WINDOW_PERCENT: u16 = 200;
 const TOO_SMALL: (f32, f32) = (480., 360.);
 const ROOMY: (f32, f32) = (1600., 1400.);
 const SETTLE: Duration = Duration::from_secs(2);
+
+async fn window_settled(window: AnyWindowHandle, mut ply: usize, cx: &mut AsyncApp) -> Value {
+    if ply.is_multiple_of(2) {
+        window
+            .update(cx, |_, window, cx| {
+                step(Scenario::WindowResize, &mut ply, window, cx);
+            })
+            .ok();
+        cx.background_executor().timer(SETTLE).await;
+    }
+    window
+        .update(cx, |_, window, cx| window_report(window, cx))
+        .unwrap_or(Value::Null)
+}
 
 fn window_report(window: &mut Window, cx: &mut App) -> Value {
     use kchess_ui_nav::interface_zoom::{SMALLEST_WINDOW_AT_100, percent, smallest_window};

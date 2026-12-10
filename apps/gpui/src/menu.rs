@@ -603,9 +603,17 @@ fn go_menu(state: &MenuState) -> Menu {
     )
 }
 
-#[derive(Clone, PartialEq, Debug, gpui_kit::Action)]
-#[action(namespace = kchess, no_json)]
-pub(crate) struct GoTo(pub(crate) crate::pages::Page);
+#[expect(
+    clippy::disallowed_types,
+    reason = "GPUI's Action derive writes every action's JSON form, even one built with no_json"
+)]
+mod go_to {
+    #[derive(Clone, PartialEq, Debug, gpui_kit::Action)]
+    #[action(namespace = kchess, no_json)]
+    pub(crate) struct GoTo(pub(crate) crate::pages::Page);
+}
+
+pub(crate) use go_to::GoTo;
 
 fn go_item(page: crate::pages::Page, state: &MenuState) -> MenuItem {
     MenuItem::Action {
