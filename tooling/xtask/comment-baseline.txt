@@ -677,7 +677,7 @@ crates/kchess-page-settings/src/lib.rs 98
 crates/kchess-page-settings/src/lichess_engines.rs 6
 crates/kchess-page-settings/src/lichess_prefs.rs 13
 crates/kchess-page-settings/src/rows.rs 48
-crates/kchess-page-settings/src/speech_model.rs 8
+crates/kchess-page-settings/src/speech_model.rs 7
 crates/kchess-page-settings/src/storage.rs 40
 crates/kchess-page-settings/src/tablebases.rs 10
 crates/kchess-page-settings/src/tests.rs 28

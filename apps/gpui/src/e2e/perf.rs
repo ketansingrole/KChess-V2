@@ -478,15 +478,65 @@ fn launch_and_a_move_on_this_platform(cx: &mut TestAppContext) {
     app.wait_for_moves(&[
         "e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7", "Re1", "b5",
     ]);
+    let switches: Vec<f64> = SWITCHES
+        .iter()
+        .cycle()
+        .take(SWITCHES.len() * 2)
+        .map(|page| open(&mut app, *page))
+        .collect();
     let report = json!({
         "platform": std::env::consts::OS,
         "launch_window_ms": window,
         "launch_ready_ms": ready,
         "input_to_frame_ms_p50": median(moves.clone()),
         "input_to_frame_ms_max": moves.iter().copied().fold(0., f64::max),
+        "page_switch_ms_p50": median(switches.clone()),
+        "page_switch_ms_max": switches.iter().copied().fold(0., f64::max),
     });
     println!("{report}");
     if let Some(out) = kchess_host::env::var("KCHESS_PERF_OUT") {
         std::fs::write(&out, report.to_string()).expect("the report is written");
     }
+    let over = over_ci_budgets(&report);
+    assert!(over.is_empty(), "over CI's budgets: {over:?}");
+}
+
+const SWITCHES: [Page; 5] = [
+    Page::Dashboard,
+    Page::Analysis,
+    Page::History,
+    Page::Openings,
+    Page::Local,
+];
+
+const CI_BUDGETS: [(&str, f64); 5] = [
+    ("launch_window_ms", 100.),
+    ("launch_ready_ms", 2_000.),
+    ("input_to_frame_ms_p50", 50.),
+    ("input_to_frame_ms_max", 200.),
+    ("page_switch_ms_p50", 150.),
+];
+
+fn over_ci_budgets(report: &serde_json::Value) -> Vec<String> {
+    CI_BUDGETS
+        .iter()
+        .filter_map(|(metric, budget)| {
+            let figure = report[metric].as_f64()?;
+            (figure > *budget).then(|| format!("{metric}: {figure:.0} ms, over {budget:.0} ms"))
+        })
+        .collect()
+}
+
+#[test]
+fn a_figure_over_its_ci_budget_is_named() {
+    let report = json!({
+        "launch_window_ms": 100.,
+        "launch_ready_ms": 2_500.,
+        "input_to_frame_ms_p50": 20.,
+        "page_switch_ms_p50": 30.,
+    });
+    assert_eq!(
+        over_ci_budgets(&report),
+        ["launch_ready_ms: 2500 ms, over 2000 ms"]
+    );
 }

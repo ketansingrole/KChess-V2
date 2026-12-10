@@ -111,7 +111,7 @@ impl Script {
     }
 
     /// The core sends `event`: the app's views hear it as they would the core's.
-    pub(crate) fn emit(&self, cx: &mut App, event: CoreEvent) {
+    pub fn emit(&self, cx: &mut App, event: CoreEvent) {
         let events = cx.global::<AppCore>().events.clone();
         events.update(cx, |_, cx| cx.emit(ClientEvent::Event(event)));
     }
