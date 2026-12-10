@@ -104,148 +104,7 @@ impl Page {
     ];
 
     pub const fn info(self) -> &'static PageInfo {
-        match self {
-            Page::Dashboard => &PageInfo {
-                label: "Home",
-                short: "Home",
-                icon: "house",
-                group: Some(NavGroup::Home),
-                keywords: "start overview",
-            },
-            Page::Computer => &PageInfo {
-                label: "Play with computer",
-                short: "Computer",
-                icon: "bot",
-                group: Some(NavGroup::Play),
-                keywords: "stockfish bot ai engine vs",
-            },
-            Page::Local => &PageInfo {
-                label: "Over the board",
-                short: "Over the board",
-                icon: "swords",
-                group: Some(NavGroup::Play),
-                keywords: "otb friend two players pass and play clock",
-            },
-            Page::Puzzles => &PageInfo {
-                label: "Puzzles",
-                short: "Puzzles",
-                icon: "puzzle",
-                group: Some(NavGroup::Train),
-                keywords: "",
-            },
-            Page::Practice => &PageInfo {
-                label: "Practice",
-                short: "Practice",
-                icon: "graduation-cap",
-                group: Some(NavGroup::Train),
-                keywords: "",
-            },
-            Page::Openings => &PageInfo {
-                label: "Openings",
-                short: "Openings",
-                icon: "book-database",
-                group: Some(NavGroup::Train),
-                keywords: "eco gambit defense variation explorer repertoire",
-            },
-            Page::Books => &PageInfo {
-                label: "Books",
-                short: "Books",
-                icon: "book-open",
-                group: Some(NavGroup::Train),
-                keywords: "pdf book diagram read study exercises",
-            },
-            Page::Analysis => &PageInfo {
-                label: "Analysis board",
-                short: "Analysis board",
-                icon: "microscope",
-                group: Some(NavGroup::Review),
-                keywords: "engine evaluate position fen pgn",
-            },
-            Page::History => &PageInfo {
-                label: "Your games",
-                short: "Your games",
-                icon: "history",
-                group: Some(NavGroup::Review),
-                keywords: "game history past games archive",
-            },
-            Page::Studies => &PageInfo {
-                label: "Studies",
-                short: "Studies",
-                icon: "library-big",
-                group: Some(NavGroup::Review),
-                keywords: "pgn chapters notes",
-            },
-            Page::Database => &PageInfo {
-                label: "Game database",
-                short: "Database",
-                icon: "database",
-                group: Some(NavGroup::Review),
-                keywords: "games search pgn import masters chessbase",
-            },
-            Page::Editor => &PageInfo {
-                label: "Board editor",
-                short: "Board editor",
-                icon: "pencil-ruler",
-                group: Some(NavGroup::Review),
-                keywords: "setup position fen",
-            },
-            Page::Online => &PageInfo {
-                label: "Play on Lichess",
-                short: "Play online",
-                icon: "globe",
-                group: Some(NavGroup::Lichess),
-                keywords: "lichess seek pairing",
-            },
-            Page::Tournaments => &PageInfo {
-                label: "Tournaments",
-                short: "Tournaments",
-                icon: "trophy",
-                group: Some(NavGroup::Lichess),
-                keywords: "",
-            },
-            Page::Watch => &PageInfo {
-                label: "Watch",
-                short: "Watch",
-                icon: "tv",
-                group: Some(NavGroup::Lichess),
-                keywords: "tv broadcast",
-            },
-            Page::Insights => &PageInfo {
-                label: "Insights",
-                short: "Insights",
-                icon: "chart-pie",
-                group: Some(NavGroup::Lichess),
-                keywords: "stats openings performance",
-            },
-            Page::Friends => &PageInfo {
-                label: "Following",
-                short: "Following",
-                icon: "users",
-                group: Some(NavGroup::Lichess),
-                keywords: "following players",
-            },
-            Page::Players => &PageInfo {
-                label: "Players",
-                short: "Players",
-                icon: "user-search",
-                group: Some(NavGroup::Lichess),
-                keywords: "lookup profile user",
-            },
-            Page::Teams => &PageInfo {
-                label: "Teams",
-                short: "Teams",
-                icon: "people-team",
-                group: Some(NavGroup::Lichess),
-                keywords: "team club members join",
-            },
-            Page::Settings => &PageInfo {
-                label: "Settings",
-                short: "Settings",
-                icon: "settings-2",
-                group: None,
-                keywords: "preferences options",
-            },
-        }
+        &PAGE_INFO[self as usize].1
     }
 
     /// Every page, in the sidebar's order.
@@ -280,12 +139,220 @@ impl Page {
     }
 }
 
+/// Each page's name and place, at its `Page`'s place.
+const PAGE_INFO: [(Page, PageInfo); 20] = [
+    (
+        Page::Dashboard,
+        PageInfo {
+            label: "Home",
+            short: "Home",
+            icon: "house",
+            group: Some(NavGroup::Home),
+            keywords: "start overview",
+        },
+    ),
+    (
+        Page::Computer,
+        PageInfo {
+            label: "Play with computer",
+            short: "Computer",
+            icon: "bot",
+            group: Some(NavGroup::Play),
+            keywords: "stockfish bot ai engine vs",
+        },
+    ),
+    (
+        Page::Local,
+        PageInfo {
+            label: "Over the board",
+            short: "Over the board",
+            icon: "swords",
+            group: Some(NavGroup::Play),
+            keywords: "otb friend two players pass and play clock",
+        },
+    ),
+    (
+        Page::Puzzles,
+        PageInfo {
+            label: "Puzzles",
+            short: "Puzzles",
+            icon: "puzzle",
+            group: Some(NavGroup::Train),
+            keywords: "",
+        },
+    ),
+    (
+        Page::Practice,
+        PageInfo {
+            label: "Practice",
+            short: "Practice",
+            icon: "graduation-cap",
+            group: Some(NavGroup::Train),
+            keywords: "",
+        },
+    ),
+    (
+        Page::Openings,
+        PageInfo {
+            label: "Openings",
+            short: "Openings",
+            icon: "book-database",
+            group: Some(NavGroup::Train),
+            keywords: "eco gambit defense variation explorer repertoire",
+        },
+    ),
+    (
+        Page::Books,
+        PageInfo {
+            label: "Books",
+            short: "Books",
+            icon: "book-open",
+            group: Some(NavGroup::Train),
+            keywords: "pdf book diagram read study exercises",
+        },
+    ),
+    (
+        Page::Analysis,
+        PageInfo {
+            label: "Analysis board",
+            short: "Analysis board",
+            icon: "microscope",
+            group: Some(NavGroup::Review),
+            keywords: "engine evaluate position fen pgn",
+        },
+    ),
+    (
+        Page::History,
+        PageInfo {
+            label: "Your games",
+            short: "Your games",
+            icon: "history",
+            group: Some(NavGroup::Review),
+            keywords: "game history past games archive",
+        },
+    ),
+    (
+        Page::Studies,
+        PageInfo {
+            label: "Studies",
+            short: "Studies",
+            icon: "library-big",
+            group: Some(NavGroup::Review),
+            keywords: "pgn chapters notes",
+        },
+    ),
+    (
+        Page::Database,
+        PageInfo {
+            label: "Game database",
+            short: "Database",
+            icon: "database",
+            group: Some(NavGroup::Review),
+            keywords: "games search pgn import masters chessbase",
+        },
+    ),
+    (
+        Page::Editor,
+        PageInfo {
+            label: "Board editor",
+            short: "Board editor",
+            icon: "pencil-ruler",
+            group: Some(NavGroup::Review),
+            keywords: "setup position fen",
+        },
+    ),
+    (
+        Page::Online,
+        PageInfo {
+            label: "Play on Lichess",
+            short: "Play online",
+            icon: "globe",
+            group: Some(NavGroup::Lichess),
+            keywords: "lichess seek pairing",
+        },
+    ),
+    (
+        Page::Tournaments,
+        PageInfo {
+            label: "Tournaments",
+            short: "Tournaments",
+            icon: "trophy",
+            group: Some(NavGroup::Lichess),
+            keywords: "",
+        },
+    ),
+    (
+        Page::Watch,
+        PageInfo {
+            label: "Watch",
+            short: "Watch",
+            icon: "tv",
+            group: Some(NavGroup::Lichess),
+            keywords: "tv broadcast",
+        },
+    ),
+    (
+        Page::Insights,
+        PageInfo {
+            label: "Insights",
+            short: "Insights",
+            icon: "chart-pie",
+            group: Some(NavGroup::Lichess),
+            keywords: "stats openings performance",
+        },
+    ),
+    (
+        Page::Friends,
+        PageInfo {
+            label: "Following",
+            short: "Following",
+            icon: "users",
+            group: Some(NavGroup::Lichess),
+            keywords: "following players",
+        },
+    ),
+    (
+        Page::Players,
+        PageInfo {
+            label: "Players",
+            short: "Players",
+            icon: "user-search",
+            group: Some(NavGroup::Lichess),
+            keywords: "lookup profile user",
+        },
+    ),
+    (
+        Page::Teams,
+        PageInfo {
+            label: "Teams",
+            short: "Teams",
+            icon: "people-team",
+            group: Some(NavGroup::Lichess),
+            keywords: "team club members join",
+        },
+    ),
+    (
+        Page::Settings,
+        PageInfo {
+            label: "Settings",
+            short: "Settings",
+            icon: "settings-2",
+            group: None,
+            keywords: "preferences options",
+        },
+    ),
+];
+
 const _: () = {
     let mut index = 0;
     while index < Page::ALL.len() {
         assert!(
             Page::ALL[index] as usize == index,
             "a page out of its place"
+        );
+        assert!(
+            PAGE_INFO[index].0 as usize == index,
+            "a page's name out of its place"
         );
         index += 1;
     }
