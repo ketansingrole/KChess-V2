@@ -320,6 +320,7 @@ pub fn row(cx: &App) -> widgets::DownloadRow {
                 Button::new("db-delete")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("trash-2"))
                     .accessibility_label("Delete the puzzles")
                     .on_click(act(|db, window, cx| db.ask_delete(window, cx))),

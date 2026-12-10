@@ -111,6 +111,7 @@ impl Render for Bell {
                 Button::new("notifications-button")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("bell"))
                     .accessibility_label(bell_label(unread))
                     .tooltip_with_action("Notifications", &crate::menu::ShowNotifications, None),
@@ -357,6 +358,7 @@ fn row(
                     )))
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("x"))
                     .accessibility_label("Dismiss")
                     .tooltip("Dismiss")

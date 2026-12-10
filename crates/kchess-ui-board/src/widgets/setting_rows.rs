@@ -79,6 +79,7 @@ pub fn view_toggles(cx: &App) -> impl IntoElement {
         |id: &'static str, glyph: gpui_kit::component::Icon, label: SharedString, on: bool| {
             Button::new(id)
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .when(on, |button| button.primary())
                 .when(!on, |button| button.ghost())
                 .icon(glyph)
@@ -181,6 +182,7 @@ pub fn setting_reset_button(
     Button::new(id)
         .ghost()
         .small()
+        .size(kchess_ui::widgets::ICON_TARGET)
         .icon(icon("rotate-ccw"))
         .tooltip(tooltip)
         .accessibility_label(label)

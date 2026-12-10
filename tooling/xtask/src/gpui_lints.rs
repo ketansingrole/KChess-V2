@@ -861,6 +861,20 @@ fn retry() -> Div {
     }
 
     #[test]
+    fn an_icon_only_small_button_is_refused_and_one_given_its_target_is_not() {
+        let text = r#"
+fn row() -> Div {
+    div()
+        .child(Button::new("flip").ghost().small().icon(icon("arrow-up-down")).accessibility_label("Flip"))
+        .child(Button::new("flip").small().size(widgets::ICON_TARGET).icon(icon("x")).accessibility_label("Close"))
+        .child(Button::new("save").small().icon(icon("save")).label("Save"))
+        .child(Button::new("big").icon(icon("x")).accessibility_label("Close"))
+}
+"#;
+        assert_eq!(lints_of(text), [("small_icon_button", 4)]);
+    }
+
+    #[test]
     fn a_label_given_its_own_weight_is_refused() {
         let text = r#"
 fn row() -> Div {

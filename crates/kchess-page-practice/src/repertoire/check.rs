@@ -344,6 +344,7 @@ pub(crate) fn add_button(id: (&'static str, usize), san: &str) -> Button {
     Button::new(id)
         .ghost()
         .small()
+        .size(kchess_ui::widgets::ICON_TARGET)
         .icon(icon("book-plus"))
         .tooltip(label.clone())
         .accessibility_label(label)

@@ -82,6 +82,7 @@ impl OpeningsPage {
                     Button::new(SharedString::from(format!("toggle-{name}")))
                         .ghost()
                         .small()
+                        .size(kchess_ui::widgets::ICON_TARGET)
                         .icon(if open {
                             icon("chevron-down")
                         } else {
@@ -624,6 +625,7 @@ fn detail_head(cx: &Context<OpeningsPage>) -> Div {
             Button::new("openings-flip")
                 .ghost()
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("arrow-up-down"))
                 .tooltip_with_action("Flip board", &kchess_ui_board::FlipBoard, None)
                 .accessibility_label("Flip board")

@@ -325,6 +325,7 @@ impl WatchPage {
                         Button::new("broadcast-player-back")
                             .ghost()
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("arrow-left"))
                             .accessibility_label("Players")
                             .on_click(cx.listener(|this, _, _, cx| {

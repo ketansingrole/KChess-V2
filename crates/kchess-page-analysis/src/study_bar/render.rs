@@ -182,6 +182,7 @@ fn study_menu(
     Button::new("study-actions")
         .ghost()
         .small()
+        .size(kchess_ui::widgets::ICON_TARGET)
         .icon(icon("ellipsis"))
         .accessibility_label("Study actions")
         .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
@@ -240,6 +241,7 @@ fn chapter_menu(
     Button::new("chapter-actions")
         .ghost()
         .small()
+        .size(kchess_ui::widgets::ICON_TARGET)
         .icon(icon("ellipsis"))
         .accessibility_label("Chapter actions")
         .dropdown_menu(move |menu, _, _| {

@@ -699,6 +699,7 @@ impl Lesson {
                         Button::new("lesson-back")
                             .ghost()
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("chevron-left"))
                             .accessibility_label("All courses")
                             .on_click(cx.listener(|this, _, _, cx| this.back(cx))),

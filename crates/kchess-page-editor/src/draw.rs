@@ -288,6 +288,7 @@ impl EditorPage {
                         Button::new("copy-fen")
                             .outline()
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("copy"))
                             .tooltip_with_action(
                                 "Copy FEN",

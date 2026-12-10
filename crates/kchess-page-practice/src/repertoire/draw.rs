@@ -361,6 +361,7 @@ pub(super) fn help_popover(drills_opening: bool) -> Popover {
             Button::new("repertoire-help-button")
                 .ghost()
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("circle-help"))
                 .accessibility_label("How replies are chosen"),
         )

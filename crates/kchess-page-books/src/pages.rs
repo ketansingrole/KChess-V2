@@ -378,6 +378,7 @@ impl BooksPage {
                     .child(
                         Button::new("books-previous-page")
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .ghost()
                             .icon(icon("chevron-left"))
                             .accessibility_label("Previous page")
@@ -398,6 +399,7 @@ impl BooksPage {
                     .child(
                         Button::new("books-next-page")
                             .small()
+                            .size(kchess_ui::widgets::ICON_TARGET)
                             .ghost()
                             .icon(icon("chevron-right"))
                             .accessibility_label("Next page")

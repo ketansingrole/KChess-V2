@@ -411,6 +411,7 @@ pub fn move_controls(
                     Button::new(id)
                         .ghost()
                         .small()
+                        .size(kchess_ui::widgets::ICON_TARGET)
                         .icon(glyph)
                         .tooltip(label)
                         .accessibility_label(label)
@@ -422,6 +423,7 @@ pub fn move_controls(
             Button::new("flip")
                 .ghost()
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("arrow-up-down"))
                 .map(|button| {
                     if keyed {

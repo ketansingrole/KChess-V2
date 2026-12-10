@@ -860,6 +860,7 @@ impl TeamsPage {
                 row.child(
                     Button::new(("teams-kick", index))
                         .small()
+                        .size(kchess_ui::widgets::ICON_TARGET)
                         .ghost()
                         .icon(icon("user-x"))
                         .accessibility_label(format!("Remove @{name}"))

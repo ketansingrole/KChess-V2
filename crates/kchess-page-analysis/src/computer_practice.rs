@@ -447,6 +447,7 @@ impl AnalysisPage {
                 Button::new("stop-computer-practice")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("x"))
                     .tooltip("Stop practice")
                     .accessibility_label("Stop practice")

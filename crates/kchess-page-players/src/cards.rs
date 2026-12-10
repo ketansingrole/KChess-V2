@@ -261,6 +261,7 @@ impl PlayersPage {
                 let page = cx.entity().downgrade();
                 Button::new("players-more")
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .ghost()
                     .icon(icon("ellipsis"))
                     .tooltip("More actions")

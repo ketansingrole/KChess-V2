@@ -40,6 +40,7 @@ pub(crate) const SIDEBAR_WIDTH: Pixels = px(256.);
 const SIDEBAR_EASE: Duration = kchess_ui::motion::MEDIUM;
 const SIDEBAR_RAIL: Pixels = px(64.);
 const TOP_BAR_ROOMY_FROM: Pixels = px(720.);
+const TOP_BAR_SIDE_MIN: Pixels = px(64.);
 
 pub(crate) fn top_bar_roomy(window: &Window) -> bool {
     window.viewport_size().width >= TOP_BAR_ROOMY_FROM
@@ -814,6 +815,7 @@ impl Workspace {
                 Button::new(id)
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon(glyph))
                     .disabled(!enabled)
                     .accessibility_label(label)
@@ -996,7 +998,7 @@ impl Workspace {
             .min_w_0()
             .items_center()
             .h_full()
-            // The search, up to 600px, centred between equal sides of at least 40px.
+            // The search, up to 600px, centred between equal sides at least two buttons wide.
             .px(if top_bar_roomy(window) {
                 space::XL
             } else {
@@ -1007,7 +1009,7 @@ impl Workspace {
                 h_flex()
                     .flex_1()
                     .flex_basis(px(0.))
-                    .min_w(px(40.))
+                    .min_w(TOP_BAR_SIDE_MIN)
                     .when(
                         cfg!(target_os = "macos") && !self.shown() && !self.full_screen,
                         |left| left.child(div().flex_none().w(spacer)),
@@ -1029,7 +1031,7 @@ impl Workspace {
         h_flex()
             .flex_1()
             .flex_basis(px(0.))
-            .min_w(px(40.))
+            .min_w(TOP_BAR_SIDE_MIN)
             .justify_end()
             .gap(space::S)
             .when(!crate::network::online(cx), |bar| {

@@ -168,6 +168,7 @@ impl AnalysisPage {
             Button::new(id)
                 .ghost()
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(match glyph {
                     "skip-back" => icon("skip-back"),
                     "chevron-left" => icon("chevron-left"),
@@ -202,6 +203,7 @@ impl AnalysisPage {
                 Button::new("analysis-flip")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("arrow-up-down"))
                     .tooltip_with_action("Flip board", &kchess_ui_board::FlipBoard, None)
                     .accessibility_label("Flip board")
@@ -219,6 +221,7 @@ impl AnalysisPage {
                 Button::new("analysis-import")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("import"))
                     .tooltip("Import a PGN or FEN")
                     .accessibility_label("Import")
@@ -228,6 +231,7 @@ impl AnalysisPage {
                 Button::new("analysis-more")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("ellipsis"))
                     .accessibility_label("More analysis actions")
                     .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {

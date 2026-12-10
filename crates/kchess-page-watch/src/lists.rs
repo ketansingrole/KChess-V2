@@ -22,6 +22,7 @@ impl WatchPage {
                 Button::new("watch-channels-refresh")
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("refresh-cw"))
                     .accessibility_label("Refresh channels")
                     .on_click(cx.listener(|this, _, _, cx| this.load_channels(cx))),

@@ -145,3 +145,87 @@ fn f6_moves_between_the_sidebar_and_the_page(cx: &mut gpui_kit::TestAppContext) 
     app.press("f6");
     assert!(page_has_keys(&mut app));
 }
+
+#[gpui_kit::test]
+fn tab_reaches_settings_at_the_foot_of_the_sidebar(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    let mut app = Harness::start(cx);
+    app.find("settings");
+    let reached = (0..80).any(|_| {
+        app.press("tab");
+        app.with_window(|window, _| {
+            window
+                .try_find("settings")
+                .and_then(|settings| settings.focused())
+                == Some(true)
+        })
+    });
+    assert!(
+        reached,
+        "Tab never reached Settings in the sidebar's footer"
+    );
+    app.press("enter");
+    app.find(super::SETTINGS_SHOWN);
+}
+
+#[gpui_kit::test]
+fn a_sidebar_row_opens_its_page_or_its_help_from_its_menu(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    let (group, row) = crate::shell::nav_groups()
+        .iter()
+        .enumerate()
+        .find_map(|(group, (_, pages))| {
+            Some((
+                group,
+                pages
+                    .iter()
+                    .position(|page| *page == crate::pages::Page::Computer)?,
+            ))
+        })
+        .expect("the computer's row");
+    app.right_click(format!("{group}-{row}"));
+    app.click_label("Help: Playing the computer");
+    app.wait_for("the computer's article", |window, _| {
+        use gpui_kit::test::TestWindowExt as _;
+        window
+            .try_find("help-article")
+            .is_some_and(|article| article.label() == Some("Playing the computer"))
+    });
+}
+
+#[gpui_kit::test]
+fn help_opens_at_the_shown_pages_article(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.open("Puzzles");
+    app.wait_for_page(crate::pages::Page::Puzzles);
+    app.with_window(|window, cx| window.dispatch_action(Box::new(crate::help::ShowHelp), cx));
+    app.wait_for("the puzzles article", |window, _| {
+        use gpui_kit::test::TestWindowExt as _;
+        window.try_find("help-article").is_some_and(|article| {
+            article.label() == Some("Puzzles: Train, Storm, Streak and Rush")
+        })
+    });
+}
+
+#[gpui_kit::test]
+fn a_problem_report_saves_what_happened_with_the_diagnostics(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.with_window(|window, cx| {
+        window.dispatch_action(Box::new(crate::report::ReportProblem), cx)
+    });
+    app.find("report");
+    app.fill_in_dialog("What happened", "The clock stopped after a premove");
+    app.click("report-save");
+    app.wait_for_save_dialog();
+    let folder = tempfile::tempdir().expect("a folder to save in");
+    let path = folder.path().join("report.json");
+    let chosen = path.clone();
+    app.cx.simulate_new_path_selection(move |_| Some(chosen));
+    app.find("report-saved");
+    app.find("report-open-issue");
+    let saved = std::fs::read_to_string(&path).expect("the saved report");
+    let report: serde_json::Value = serde_json::from_str(&saved).expect("JSON");
+    assert_eq!(report["problem"], "The clock stopped after a premove");
+    assert_eq!(report["client"], "gpui");
+    assert!(report["logs"].is_array());
+}

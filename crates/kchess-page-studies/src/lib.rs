@@ -587,6 +587,7 @@ impl StudiesPage {
         Button::new(SharedString::from(format!("study-menu-{id}")))
             .ghost()
             .small()
+            .size(kchess_ui::widgets::ICON_TARGET)
             .icon(icon("ellipsis-vertical"))
             .accessibility_label(format!("Actions for {name}"))
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {

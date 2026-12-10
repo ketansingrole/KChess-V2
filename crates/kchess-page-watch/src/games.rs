@@ -581,6 +581,7 @@ impl WatchPage {
         let game = game.to_string();
         Button::new(id)
             .small()
+            .size(kchess_ui::widgets::ICON_TARGET)
             .ghost()
             .icon(icon("layout-grid"))
             .accessibility_label(if on { "On the boards" } else { "Add to boards" })
@@ -721,6 +722,7 @@ impl WatchPage {
                 Button::new(refresh.0)
                     .ghost()
                     .small()
+                    .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("refresh-cw"))
                     .accessibility_label(refresh.1)
                     .on_click(cx.listener(move |this, _, _, cx| on_refresh(this, cx))),
@@ -1011,6 +1013,7 @@ impl WatchPage {
                 .child(
                     Button::new(("watch-board-remove", index))
                         .small()
+                        .size(kchess_ui::widgets::ICON_TARGET)
                         .ghost()
                         .icon(icon("x"))
                         .accessibility_label("Remove board")

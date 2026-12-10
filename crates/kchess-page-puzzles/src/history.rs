@@ -702,6 +702,7 @@ fn row_actions(index: usize, row: &Row, cx: &Context<PuzzleHistory>) -> Div {
             Button::new(("puzzle-analyse", index))
                 .ghost()
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("microscope"))
                 .tooltip("Analysis board")
                 .accessibility_label("Open on the analysis board")

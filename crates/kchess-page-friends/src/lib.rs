@@ -716,6 +716,7 @@ fn friend_actions(
             let (name, on) = (name.clone(), friend.game_alerts);
             Button::new(("friend-alerts", index))
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .ghost()
                 .icon(icon(if on { "bell-ring" } else { "bell" }))
                 .accessibility_label(if on {
@@ -754,6 +755,7 @@ fn friend_actions(
         .child(
             Button::new(("friend-more", index))
                 .small()
+                .size(kchess_ui::widgets::ICON_TARGET)
                 .ghost()
                 .icon(icon("ellipsis"))
                 .accessibility_label("More actions")
