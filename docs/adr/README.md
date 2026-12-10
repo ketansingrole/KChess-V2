@@ -93,4 +93,5 @@ the old one's status `Superseded by NNNN`.
 | [0083](0083-launch-window-before-the-core.md) | The window opens before the core, files are written off the main thread, and long lists draw only what shows |
 | [0084](0084-system-locale-formats-through-icu4x.md) | Dates, times, numbers and plural forms follow the system's region, through ICU4X |
 | [0085](0085-colour-roles-elevation-and-text-roles.md) | Colours are roles, shadows are two elevation levels, and a heading takes its weight from its role, held by lints |
-| [0086](0086-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |
+| [0086](0086-page-names-fixed-registry-per-app.md) | Page names are fixed in the shell; what pages do is registered on each App |
+| [0087](0087-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |

@@ -6,7 +6,6 @@ use std::net::TcpStream;
 use kchess_testkit::Request;
 use serde_json::{Value, json};
 
-use super::watch::sent;
 use super::{Handle, ndjson_lines, not_found, now_ms, pgn, reply};
 
 /// The broadcasts' fixed pages: the listing, its covers, a tournament, its rounds and boards.
@@ -144,7 +143,7 @@ pub const BROADCAST_CREATOR: &str = "kcCreator";
 /// The player of `BROADCAST_TOUR` found by their FIDE id.
 pub const BROADCAST_PLAYER: &str = "1503014";
 
-/// The public broadcast routes `serve` answers, each recorded (`watch_sent`), or None for
+/// The public broadcast routes `serve` answers, or None for
 /// another path.
 pub(super) fn broadcast_public(
     request: &Request,
@@ -226,7 +225,6 @@ pub(super) fn broadcast_public(
         ),
         _ => return None,
     };
-    sent(request);
     Some(answer)
 }
 

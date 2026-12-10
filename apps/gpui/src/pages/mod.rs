@@ -22,6 +22,7 @@ pub(crate) use kchess_page_teams as teams;
 pub(crate) use kchess_page_tournaments as tournaments;
 pub(crate) use kchess_page_watch as watch;
 
+use gpui_kit::App;
 pub(crate) use kchess_ui_nav::page::*;
 
 static REGISTRY: [Registered; 20] = PAGES;
@@ -61,8 +62,7 @@ const _: () = {
     }
 };
 
-/// Register the app's pages with the shell's (`kchess_ui_nav::page::set_registry`): before anything
-/// asks about a page, as the app starts and in tests.
-pub(crate) fn register_pages() {
-    set_registry(&REGISTRY);
+/// Register the app's pages with the shell's (`kchess_ui_nav::page::set_registry`).
+pub(crate) fn register_pages(cx: &mut App) {
+    set_registry(&REGISTRY, cx);
 }

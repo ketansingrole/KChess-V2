@@ -14,10 +14,7 @@ fn prepare(cx: &mut TestAppContext) -> tempfile::TempDir {
     crate::profile::TEST_DATA_DIR.set(Some(profile.path().to_path_buf()));
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_kit::init(cx);
-        crate::menu::init(cx);
-        crate::help::init(cx);
-        crate::notifications::init(cx);
+        crate::startup::init(cx);
         cx.set_reduce_motion(true);
     });
     profile

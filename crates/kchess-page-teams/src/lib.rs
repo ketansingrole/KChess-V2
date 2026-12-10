@@ -26,7 +26,7 @@ use crate::loading::Loading;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, TeamQuery, Username};
 use kchess_contracts::types::{LichessTeam, Reply, TeamList, TeamUpdate, TeamUpdatePage};
-use kchess_ui_nav::page::{NavGroup, Page, PageInfo, PageView};
+use kchess_ui_nav::page::{Page, PageView};
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -459,14 +459,7 @@ impl Render for TeamsPage {
 }
 
 impl PageView for TeamsPage {
-    const INFO: PageInfo = PageInfo {
-        page: Page::Teams,
-        label: "Teams",
-        short: "Teams",
-        icon: "people-team",
-        group: Some(NavGroup::Lichess),
-        keywords: "team club members join",
-    };
+    const PAGE: Page = Page::Teams;
 
     type Action = std::convert::Infallible;
 

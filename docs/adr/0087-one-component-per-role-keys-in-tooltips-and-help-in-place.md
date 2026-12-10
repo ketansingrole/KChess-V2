@@ -1,4 +1,4 @@
-# 0086. One component per role, keys where the control is, and help in place of a tour
+# 0087. One component per role, keys where the control is, and help in place of a tour
 
 Status: Accepted, 2026-12-10.
 
