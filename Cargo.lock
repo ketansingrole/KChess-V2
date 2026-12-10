@@ -4826,6 +4826,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.4.3",
  "http",
+ "hyper",
  "kchess-contracts",
  "kchess-delta",
  "kchess-domain",
@@ -4931,9 +4932,12 @@ name = "kchess-core-lichess"
 version = "2026.11.11"
 dependencies = [
  "base64 0.23.1",
+ "bytes",
  "flate2",
  "futures-util",
  "getrandom 0.4.3",
+ "h2",
+ "http",
  "kchess-contracts",
  "kchess-core-base",
  "kchess-core-lichess",

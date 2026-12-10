@@ -625,7 +625,7 @@ impl<'c> Request<'c> {
             .client
             .policy
             .metered(response.bytes_stream(), &self.auth.usage);
-        let idle = hold.is_some().then_some(self.client.stream_idle);
+        let idle = hold.is_export().then_some(self.client.stream_idle);
         let outcome = read_chunks(Box::pin(body), &self.cancel, idle, on_chunk).await;
         drop(hold);
         outcome

@@ -414,7 +414,10 @@ impl Lichess {
             };
             let revoked = tokio::time::timeout(
                 REVOKE_TIMEOUT,
-                self.client.delete("/api/token", &auth).send(),
+                self.client
+                    .delete("/api/token", &auth)
+                    .lane(Lane::Interactive)
+                    .send(),
             )
             .await;
             let failure = match revoked {
