@@ -34,15 +34,15 @@ reviews hold are cited from the published texts as their reviewers know them.
 | Motion and animation | 8.5 | 9.5 | 9.5 |
 | Visual design | 6.5 | 9.5 | 9.5 |
 | Consistency and design system | 7 | 8 | 9.5 |
-| Platform conventions | 6 | 9 | 9.5 |
+| Platform conventions | 6 | 9.5 | 9.5 |
 | Input and efficiency | 7.5 | 8.5 | 9.5 |
-| Layout and adaptivity | 7.5 | 9 | 9.5 |
-| Navigation and structure | 7.5 | 9 | 9.5 |
-| Feedback and status | 8 | 9 | 9.5 |
-| Error prevention and recovery | 7 | 9 | 9.5 |
+| Layout and adaptivity | 7.5 | 9.5 | 9.5 |
+| Navigation and structure | 7.5 | 9.5 | 9.5 |
+| Feedback and status | 8 | 9.5 | 9.5 |
+| Error prevention and recovery | 7 | 9.5 | 9.5 |
 | Onboarding and help | 6.5 | 8.5 | 9.5 |
-| Writing | 7 | 9 | 9.5 |
-| Perceived performance | 8 | 9 | 9.5 |
+| Writing | 7 | 9.5 | 9.5 |
+| Perceived performance | 8 | 9.5 | 9.5 |
 | Privacy and trust | 7.5 | 9.5 | 9.5 |
 | Localization | 2 | 4 | 9.5 |
 
@@ -118,16 +118,18 @@ theme. KChess's own 17 icons are filled outlines, as Fluent's are, and a 14 pt i
 - Show more, Show all and View all name one action; the gallery lacks dialogs, inputs and the
   tokens themselves.
 
-### Platform conventions (9)
+### Platform conventions (9.5)
 
 Windows and Linux have the menus as a top-bar button opened by F10, with About, File, Exit or
 Quit in their places; menus follow the window's state; dialog buttons take the platform's order
 and Return never confirms a destructive one; key names are written the platform's way; F11 is
 full screen and ⌘W closes Settings (ADR 0080). F1 opens KChess Help on Windows and Linux and ⌘?
-on macOS, with Ctrl+? listing the shortcuts as GNOME does (ADR 0104). What remains:
+on macOS, with Ctrl+? listing the shortcuts as GNOME does (ADR 0104). On Windows and Linux,
+Alt+F, E, V, G, W and H open each menu, every item underlines its access key and takes it, and
+on Windows Alt pressed alone opens the menu (ADR 0106). What remains:
 
-- Alt alone does not open the menu on Windows, and the menu's items have no access keys
-  (underlined letters), which Windows's guidelines ask for: GPUI Kit's popup menu has none.
+- A submenu's own row cannot underline its letter (GPUI Kit draws its label as plain text), and
+  buttons outside the menu have no access keys. Alt alone is tested headless, not on Windows.
 
 ### Input and efficiency (7.5)
 
@@ -137,41 +139,44 @@ on macOS, with Ctrl+? listing the shortcuts as GNOME does (ADR 0104). What remai
 - The sidebar's footer and Settings' categories are not in the Tab order; F6 between panes.
 - Icon-only buttons at the 24 px minimum; no grab cursor while dragging a piece.
 
-### Layout and adaptivity (9)
+### Layout and adaptivity (9.5)
 
 The smallest window is 640×620 of the app's pixels at every interface size, and the interface
 size is held to the largest step whose smallest window fits the display; one size class, measured
 from the page at Material's steps, lays out every page; History drops its secondary columns and
 Settings shows its list or one category when compact (ADR 0081). Linux's X11 and Wayland windows
-now take the new smallest size too, through a vendored backend (ADR 0102). What remains:
+now take the new smallest size too, through a vendored backend (ADR 0102), and CI's Linux job
+shrinks a real window at 200% under Xvfb and a window manager and fails unless it keeps that
+size, at which every page is checked for clipping (ADR 0108). What remains:
 
-- The minimum-size patches are tested headless only: resize a real window at 200% on macOS and
-  Windows; Linux has its smallest size from the patched backend but no real-window run either.
+- macOS's and Windows's smallest size is tested headless only, through the same call.
 
-### Navigation and structure (9)
+### Navigation and structure (9.5)
 
 The top bar names the page and tab with Back and Forward beside it, and every page has a level-1
-heading. What remains:
+heading. The sidebar shows 14 pages and More, which discloses five rarely used ones; every page
+is in the Go menu and Quick Pick, held by a test (ADR 0107). What remains:
 
-- Nineteen sidebar pages, seven under Lichess (Hick's law): group or merge them.
+- Which pages fold is a judgement: KChess has no usage figures to check it against.
 
-### Feedback and status (9)
+### Feedback and status (9.5)
 
 One Activity item in the top bar names what runs and how far, on every page: imports, the puzzle
-download, the endgame tablebases' download, reviews, syncing and Lichess waits; error notices stay
-until closed and are kept in the notification list. What remains:
+download, the endgame tablebases', the speech model's and Stockfish's downloads (one shared
+entity, each held by a test), reviews, syncing and Lichess waits; error notices stay until closed
+and are kept in the notification list. What remains:
 
-- The speech model's and Stockfish's downloads show their progress in Settings only.
+- Stockfish's download shows that it runs, not how far: the core reports no progress for it.
 
-### Error prevention and recovery (9)
+### Error prevention and recovery (9.5)
 
 File and download errors name their cause (`CoreError::caused_by`); a missing engine has one
 message with Download; errors link to Settings sections by their names; "Cancel this game link?"
-offers Keep link. What remains:
+offers Keep link. No message is a bare "Could not …": each says why and what to do, and
+`the_app_writes_one_way` refuses a new one, the core's included. What remains:
 
-- Eight core messages are still a bare "Could not …" with no cause or next step ("Could not
-  import the games.", "Could not reach Lichess"), and no test refuses a new one. How many of the
-  other 400 name a next step has not been counted again since the baseline.
+- A message with a reason need not name a next step: how many of the other 400 do has not been
+  counted again since the baseline.
 
 ### Onboarding and help (6.5)
 
@@ -181,26 +186,29 @@ offers Keep link. What remains:
   works without an account.
 - Storm, Streak, Rush, Arena, Swiss and centipawn are never explained.
 
-### Writing (9)
+### Writing (9.5)
 
 British spelling, straight apostrophes, › between Settings' sections, "Could not", no "Avg." and
-no Toggle in menus are held by `the_app_writes_one_way` (`tooling/xtask/src/wording.rs`). What
-remains:
+no Toggle in menus are held by `the_app_writes_one_way` (`tooling/xtask/src/wording.rs`), which
+now reads every file whole, the core's, macros and text across lines included, and refuses
+"Didn't". "Game history is full" names Your games, says the game was not
+saved and how to make room. What remains:
 
-- The core's messages are outside that test, and still use an old name ("Game history is full")
-  in places; the voice hints write "Didn't".
+- The test reads words and forms, not tone: a new message's plainness rests on review.
 
-### Perceived performance (9)
+### Perceived performance (9.5)
 
 The window now opens before the core, in its last place and theme, and fills in as the profile
 loads; exports write off the main thread; Database and Friends draw only the rows in view; a
 finished arena's results draw one page of 25 and a team's members one page of 20, each held by a
 test; `local-move` times a move to its frame; and launch has budgets (ADR 0083). What remains:
 
-- The budgets (500 ms to the window, 2 s to ready, 50 ms from a move to its frame) rest on the
-  M5's figures: run `cargo xtask bench --budgets` on a low-end Windows laptop and a Linux desktop
-  without a discrete GPU. CI times only the main thread's share, headless, on each platform
-  (`docs/benchmarks/platforms.md`).
+Launch, a move and a page switch have budgets on every CI runner, set from seven runs' figures,
+and a page has a 100 ms budget beside the launch's and the move's in `--budgets`; a Linux VM
+drawing in software came within all of them (ADR 0108). What remains:
+
+- No low-end Windows laptop has been measured, and CI times the main thread's share headless,
+  not real frames (`docs/benchmarks/platforms.md`).
 
 ### Privacy and trust (9.5)
 
@@ -243,4 +251,4 @@ What remains:
 | #975 | Accessibility, Motion, Platform, Input, Navigation, Feedback, Errors, Onboarding, Writing |
 | This pull request | Layout, Perceived performance, Privacy, Localization (the system's formats) |
 | Visual design (`wt/visual2`) | Visual design (colour roles, tint and fade steps, two elevation levels, heading roles and outlined icons, each held by a lint) |
-| `wt/nines` | Accessibility (the system's text size), Privacy (permissions end to end, erasing before quitting); Layout, Platform, Feedback and Perceived performance closer (Linux's smallest window, F1 for Help, tablebases in Activity, one page of results) |
+| `wt/nines` | Accessibility (the system's text size), Privacy (permissions end to end, erasing before quitting), Platform (access keys), Layout (a real window at 200%), Navigation (More), Feedback (every download in Activity), Errors and Writing (no bare "Could not", the core under the wording test), Perceived performance (budgets on CI) |
