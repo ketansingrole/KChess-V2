@@ -136,12 +136,12 @@ struct Open {
     detail: Option<TournamentDetail>,
     /// When `detail` arrived: the top game's clocks are as they were then.
     received: Instant,
-    error: Option<SharedString>,
+    error: Option<kchess_contracts::said::Said>,
     page: usize,
     epoch: Epoch,
     /// A finished arena's results, from the best down to the page shown.
     results: Option<Vec<TournamentStanding>>,
-    results_error: Option<SharedString>,
+    results_error: Option<kchess_contracts::said::Said>,
     results_reads: Epoch,
     /// A team battle's teams, best first.
     teams: Option<Vec<TeamStanding>>,
@@ -491,7 +491,7 @@ impl TournamentsPage {
                     }
                     Err(cause) => {
                         open.error =
-                            Some(kchess_ui_app::loading::failure("tournaments", &cause).into())
+                            Some(kchess_ui_app::loading::failed("tournaments", &cause))
                     }
                 }
                 this.show_featured(cx);
@@ -558,7 +558,7 @@ impl TournamentsPage {
                     Ok(results) => open.results = Some(results),
                     Err(cause) => {
                         open.results_error =
-                            Some(kchess_ui_app::loading::failure("tournaments", &cause).into())
+                            Some(kchess_ui_app::loading::failed("tournaments", &cause))
                     }
                 }
                 cx.notify();

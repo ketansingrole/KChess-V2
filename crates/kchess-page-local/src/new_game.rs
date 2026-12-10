@@ -142,7 +142,7 @@ fn own_start(current: &Setup) -> Option<String> {
 
 /// Why the FEN typed cannot start a game of `variant`; nothing for Chess960 (a number chooses
 /// its start) or an empty field (the usual start).
-fn fen_problem(variant: Variant, fen: &str) -> Option<&'static str> {
+fn fen_problem(variant: Variant, fen: &str) -> Option<String> {
     let text = fen.trim();
     if variant == Variant::Chess960 || text.is_empty() {
         return None;

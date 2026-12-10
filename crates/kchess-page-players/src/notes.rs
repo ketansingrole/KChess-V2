@@ -224,7 +224,6 @@ impl Render for NoteDialog {
             .child(widgets::dialog_footer(
                 self.saving
                     .error()
-                    .cloned()
                     .map(|error| ("players-note-error", error)),
                 None,
                 [

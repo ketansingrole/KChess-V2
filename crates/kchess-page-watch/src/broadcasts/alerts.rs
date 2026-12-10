@@ -78,7 +78,7 @@ impl WatchPage {
             if let Err(cause) = written.await {
                 // The page may have closed meanwhile.
                 this.update(cx, |this, cx| {
-                    this.broadcasts.alert_error = Some(crate::loading::failure("watch", &cause));
+                    this.broadcasts.alert_error = Some(crate::loading::failed("watch", &cause));
                     cx.notify();
                 })
                 .ok();

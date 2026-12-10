@@ -197,9 +197,11 @@ fn progress_of(event: &crate::core::CoreEvent) -> Option<model::Progress> {
 }
 
 /// Download and prepare the model ahead of use; every window hears how far.
-pub fn download_model(cx: &App) -> impl Future<Output = Result<(), String>> + 'static + use<> {
+pub fn download_model(
+    cx: &App,
+) -> impl Future<Output = Result<(), kchess_contracts::said::Said>> + 'static + use<> {
     let install = cx.global::<AppCore>().request(calls::VoiceModelInstall {});
-    async move { install.await.map(|_| ()).map_err(|cause| cause.message) }
+    async move { install.await.map(|_| ()).map_err(|cause| cause.said) }
 }
 
 /// The real words' average confidence: noise markers would sink a clearly heard command, and a

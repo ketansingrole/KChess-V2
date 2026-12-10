@@ -386,7 +386,7 @@ fn open_with(
         .answer::<calls::LichessStudies>(Reply::Done(Vec::new()));
     let library = Library {
         studies,
-        study_error: error.map(str::to_string),
+        study_error: error.map(kchess_contracts::said::Said::data),
         ..Default::default()
     };
     let board = app.with_window(|_, cx| {

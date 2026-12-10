@@ -69,7 +69,7 @@ impl StudyBar {
                 flushed.await?;
                 let answer = this
                     .update(cx, |_, cx| library.read(cx).command(command))
-                    .map_err(|_| text::analysis::THE_ANALYSIS_BOARD_CLOSED.to_string())?;
+                    .map_err(|_| kchess_contracts::said::Said::from(text::analysis::THE_ANALYSIS_BOARD_CLOSED))?;
                 answer.await
             }
             .await;
@@ -93,7 +93,7 @@ impl StudyBar {
                     cx.notify();
                 }
                 Err(cause) => match &dialog {
-                    Some(dialog) => dialog.update(cx, |dialog, cx| dialog.fail(cause, cx)),
+                    Some(dialog) => dialog.update(cx, |dialog, cx| dialog.fail(text::said(&cause), cx)),
                     None => {
                         this.chapter_error = Some(cause);
                         cx.notify();
@@ -228,7 +228,7 @@ impl StudyBar {
         cx.spawn_in(window, async move |this, cx| {
             if !closed.await {
                 this.update(cx, |this, cx| {
-                    this.chapter_error = analysis.read(cx).study_error().map(str::to_string);
+                    this.chapter_error = analysis.read(cx).study_failure();
                     cx.notify();
                 })
                 .ok();
@@ -258,13 +258,13 @@ impl StudyBar {
                     }
                     Ok(kchess_contracts::types::Reply::NeedsReconnect) => {
                         this.chapter_error = Some(
-                            text::analysis::connect_again_to_allow_study_access(&account),
+                            text::analysis::said::connect_again_to_allow_study_access(&account),
                         );
                         Some(chapter.clone())
                     }
                     Err(cause) => {
                         this.chapter_error =
-                            Some(kchess_ui_app::loading::failure("studies", &cause));
+                            Some(kchess_ui_app::loading::failed("studies", &cause));
                         Some(chapter.clone())
                     }
                 };
@@ -302,7 +302,7 @@ impl StudyBar {
         cx.spawn_in(window, async move |this, cx| {
             if !closed.await {
                 this.update(cx, |this, cx| {
-                    this.chapter_error = analysis.read(cx).study_error().map(str::to_string);
+                    this.chapter_error = analysis.read(cx).study_failure();
                     cx.notify();
                 })
                 .ok();
@@ -411,12 +411,15 @@ impl StudyBar {
                                     });
                                     if let Err(cause) = opened {
                                         kchess_ui_app::notifications::error(
-                                            None, cause, window, cx,
+                                            None,
+                                            text::said(&cause),
+                                            window,
+                                            cx,
                                         );
                                     }
                                 }
                                 Err(cause) => {
-                                    kchess_ui_app::notifications::error(None, cause, window, cx)
+                                    kchess_ui_app::notifications::error(None, text::said(&cause), window, cx)
                                 }
                             })
                             .ok();

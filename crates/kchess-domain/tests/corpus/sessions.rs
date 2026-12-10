@@ -313,7 +313,7 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
                     }
                 }
             }
-            let request = game.search_start(&host)?;
+            let request = game.search_start(&host).map_err(|e| e.english())?;
             let written = if request.is_some() {
                 vec!["thinking"]
             } else {
@@ -361,7 +361,9 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             {
                 host.now = reads.now();
             }
-            let effects = game.start(Some(setup), Some(clock), &host)?;
+            let effects = game
+                .start(Some(setup), Some(clock), &host)
+                .map_err(|e| e.english())?;
             let fields = [
                 "setup", "clock", "moves", "ply", "resigned", "flagged", "times",
             ];
@@ -426,7 +428,7 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
                 .is_none_or(|clock| clock.white.checked().is_ok() && clock.black.checked().is_ok())
                 && Board::new(setup.clone(), Vec::new()).is_ok();
             let at = if legal { reads.now() } else { 0.0 };
-            game.start(setup, clock, at)?;
+            game.start(setup, clock, at).map_err(|e| e.english())?;
             Ok((Value::Null, false))
         }),
         "localResign" => local_step(args, |game, inputs, _| {
@@ -542,7 +544,7 @@ fn epoch_arg(inputs: &[Value]) -> Result<u64, String> {
 fn computer_load(inputs: &[Value]) -> Result<ComputerGame, String> {
     let state: computer::State = arg(inputs, 0, "state")?;
     let runtime: computer::Runtime = arg(inputs, 1, "runtime")?;
-    ComputerGame::new(state, runtime)
+    ComputerGame::new(state, runtime).map_err(|e| e.english())
 }
 
 /// The fields a move, a flag (with the cancel it makes) or a cancel assigned, in order.
@@ -644,7 +646,7 @@ fn computer_view(inputs: &[Value], reads: &mut Reads) -> Result<Done, String> {
             }
             saved
         }
-        "archiveSnapshot" => to_value(&game.archive_snapshot()?),
+        "archiveSnapshot" => to_value(&game.archive_snapshot().map_err(|e| e.english())?),
         other => return Err(format!("unknown computer view {other}")),
     };
     Ok(Done {
@@ -656,7 +658,7 @@ fn computer_view(inputs: &[Value], reads: &mut Reads) -> Result<Done, String> {
 fn local_load(inputs: &[Value]) -> Result<LocalGame, String> {
     let state: local::State = arg(inputs, 0, "state")?;
     let runtime: local::Runtime = arg(inputs, 1, "runtime")?;
-    LocalGame::new(state, runtime)
+    LocalGame::new(state, runtime).map_err(|e| e.english())
 }
 
 /// The fields a board transition assigned, from what it changed.

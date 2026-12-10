@@ -22,6 +22,15 @@ macro_rules! messages {
             format($id, Some(&arguments([$((stringify!($arg), Argument::value($arg))),+])))
         })*
         pub const MESSAGES: &[(&str, &[&str])] = &[$(($id, &[$(stringify!($arg)),+])),*];
+
+        pub mod said {
+            #[allow(unused_imports)]
+            use super::*;
+            $(pub fn $name($($arg: $type),+) -> kchess_contracts::said::Said {
+                kchess_contracts::said::Said::of($id)
+                    $(.with(stringify!($arg), crate::text::kept_argument(Argument::value($arg))))+
+            })*
+        }
     };
 }
 
@@ -408,6 +417,14 @@ pub fn format(id: &str, args: Option<&FluentArgs>) -> String {
         Language::PseudoRightToLeft => {
             format!("{RIGHT_TO_LEFT_MARK}[{written}]{RIGHT_TO_LEFT_MARK}")
         }
+    }
+}
+
+pub fn kept_argument(value: FluentValue<'static>) -> kchess_contracts::said::Arg {
+    match value {
+        FluentValue::Number(number) => kchess_contracts::said::Arg::Number(number.value),
+        FluentValue::String(text) => kchess_contracts::said::Arg::Text(text.into_owned()),
+        _ => kchess_contracts::said::Arg::Text(String::new()),
     }
 }
 

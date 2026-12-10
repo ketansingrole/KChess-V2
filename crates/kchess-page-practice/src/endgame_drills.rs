@@ -213,7 +213,7 @@ impl EndgameDrills {
             Status {
                 over: false,
                 success: None,
-                title: String::new(),
+                title: kchess_domain::said::Said::data(String::new()),
                 detail: None,
                 turn: "",
                 fen: String::new(),
@@ -529,8 +529,8 @@ impl EndgameDrills {
                 } else {
                     icon("flag")
                 },
-                status.title.clone(),
-                status.detail.map(str::to_string),
+                text::said(&status.title),
+                status.detail.as_ref().map(text::said),
             )
         } else if thinking {
             (
@@ -543,8 +543,8 @@ impl EndgameDrills {
             (
                 Tone::Plain,
                 icon("mouse-pointer-click"),
-                status.title.clone(),
-                status.detail.map(str::to_string),
+                text::said(&status.title),
+                status.detail.as_ref().map(text::said),
             )
         }
     }

@@ -517,7 +517,7 @@ impl Mistakes {
                         palette,
                     )),
             )
-            .children(self.loading.error().cloned().map(|error| {
+            .children(self.loading.error().map(|error| {
                 div()
                     .text_size(font::LARGE)
                     .text_color(palette.error)
@@ -583,10 +583,10 @@ impl Mistakes {
     }
 
     /// The trainer's heading: the tactic practised, or all your mistakes.
-    fn heading(&self) -> &'static str {
-        self.tactic.map_or(
-            text::practice::PRACTICE_YOUR_MISTAKES.as_str(),
-            MissedTactic::label,
+    fn heading(&self) -> String {
+        self.tactic.map_or_else(
+            || text::practice::PRACTICE_YOUR_MISTAKES.to_string(),
+            |tactic| text::said(&tactic.label()),
         )
     }
 
@@ -801,7 +801,7 @@ impl Mistakes {
                         )
                     }),
             )
-            .children(self.loading.error().cloned().map(|error| {
+            .children(self.loading.error().map(|error| {
                 div()
                     .text_size(font::LARGE)
                     .text_color(palette.error)

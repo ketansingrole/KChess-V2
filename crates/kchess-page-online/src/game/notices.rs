@@ -78,7 +78,7 @@ impl OnlinePage {
         palette: &Palette,
     ) -> Vec<AnyElement> {
         let playing = online.phase == Phase::Playing;
-        let opponent = model.online_opponent.clone();
+        let opponent = text::said(&model.online_opponent);
         let now = crate::state::now();
         let seconds_until = |at: Option<f64>| at.map(|at| ((at - now) / 1000.).ceil().max(0.));
         let first_move_in = seconds_until(model.first_move_by).filter(|_| playing);
@@ -153,7 +153,7 @@ fn small(id: &'static str, label: &'static str, primary: bool, run: OnlineAction
 
 /// A draw or takeback offered, either way.
 fn offer_notices(model: &Model, palette: &Palette) -> Vec<AnyElement> {
-    let opponent = model.online_opponent.clone();
+    let opponent = text::said(&model.online_opponent);
     let mut notices = Vec::new();
     match model.draw_offer {
         Offer::Theirs => notices.push(

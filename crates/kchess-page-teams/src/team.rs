@@ -273,8 +273,8 @@ impl TeamsPage {
                     Ok(Reply::Done(_)) => this.joined(false, window, cx),
                     Ok(_) => {}
                     Err(cause) => {
-                        let error = crate::loading::failure("teams", &cause);
-                        this.open_join(team, account, Some(error.into()), window, cx);
+                        let error = crate::loading::failed("teams", &cause);
+                        this.open_join(team, account, Some(error), window, cx);
                     }
                 }
                 cx.notify();
@@ -290,7 +290,7 @@ impl TeamsPage {
         &mut self,
         team: LichessTeam,
         account: String,
-        error: Option<SharedString>,
+        error: Option<kchess_contracts::said::Said>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {

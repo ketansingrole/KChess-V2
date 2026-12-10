@@ -388,7 +388,7 @@ impl TeamBattleForm {
         let teams = match kchess_contracts::check::check::<TeamIds>(self.team_ids(cx).into()) {
             Ok(teams) => teams,
             Err(refusal) => {
-                self.saving.refuse(refusal);
+                self.saving.refuse(kchess_contracts::said::Said::data(refusal));
                 cx.notify();
                 return;
             }
@@ -454,7 +454,7 @@ impl Render for TeamBattleForm {
             .child(dialog_buttons(
                 "team-battle",
                 (text::tournaments::SAVE.as_str(), "check"),
-                self.saving.error().cloned(),
+                self.saving.error(),
                 self.saving.busy(),
                 false,
                 cx.listener(|this, _, window, cx| this.submit(window, cx)),
@@ -595,7 +595,7 @@ impl Render for NextRound {
             .child(dialog_buttons(
                 "next-round",
                 (text::tournaments::SCHEDULE.as_str(), "check"),
-                self.saving.error().cloned(),
+                self.saving.error(),
                 self.saving.busy(),
                 invalid,
                 cx.listener(|this, _, window, cx| this.submit(window, cx)),

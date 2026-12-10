@@ -54,7 +54,7 @@ pub struct StudyLibrary {
     /// copying each study's moves on every frame. Changed in place when nothing else holds it.
     items: Rc<Vec<Study>>,
     /// Why the last command failed, until one succeeds; or why the stored studies could not be read.
-    pub error: Option<String>,
+    pub error: Option<kchess_contracts::said::Said>,
     writes: Writer<Write>,
     reads: Reads,
 }
@@ -282,7 +282,7 @@ fn show_answers(
                             this.error = None;
                         }
                         Err(cause) => {
-                            this.error = Some(crate::loading::failure("studies", &cause));
+                            this.error = Some(crate::loading::failed("studies", &cause));
                             this.reload(cx);
                         }
                     }
@@ -362,10 +362,11 @@ impl StudyLibrary {
     pub fn command(
         &self,
         command: StudyCommand,
-    ) -> impl std::future::Future<Output = Result<StudyCommandResult, String>> + 'static + use<>
-    {
+    ) -> impl std::future::Future<Output = Result<StudyCommandResult, kchess_contracts::said::Said>>
+    + 'static
+    + use<> {
         let answer = self.command_answer(command);
-        async move { answer.await.map_err(|cause| cause.message) }
+        async move { answer.await.map_err(|cause| cause.said) }
     }
 
     /// `command`, with the core's error as it came: a stale chapter save is `ErrorKind::Conflict`.
@@ -469,7 +470,7 @@ pub fn ask_name(
                             });
                             window.close_dialog(cx);
                         }
-                        Err(cause) => dialog.update(cx, |dialog, cx| dialog.fail(cause, cx)),
+                        Err(cause) => dialog.update(cx, |dialog, cx| dialog.fail(kchess_ui::text::said(&cause), cx)),
                     })
                     .ok();
                 })
@@ -540,7 +541,10 @@ mod tests {
         let (refuse, saved) = (Arc::new(Mutex::new(true)), Arc::default());
         let library = refusing_library(&pool, &refuse, &saved);
         let save = library.command(chapter_save(Some("a"), Some("c"), "1. e4 *"));
-        assert_eq!(pool.run_until(save), Err("disk full".to_string()));
+        assert_eq!(
+            pool.run_until(save),
+            Err(kchess_contracts::said::Said::data("disk full"))
+        );
         // A read of the profile waits for the writes without retrying them.
         assert!(pool.run_until(library.writes.written()).is_err());
         let quit = pool.run_until(library.flushed());

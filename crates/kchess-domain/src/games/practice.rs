@@ -40,13 +40,13 @@ pub enum Rating {
 }
 
 impl Rating {
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> crate::said::Said {
         match self {
-            Rating::Best => "Best move",
-            Rating::Good => "Good move",
-            Rating::Inaccuracy => "Inaccuracy",
-            Rating::Mistake => "Mistake",
-            Rating::Blunder => "Blunder",
+            Rating::Best => crate::said::BEST_MOVE,
+            Rating::Good => crate::said::GOOD_MOVE,
+            Rating::Inaccuracy => crate::said::INACCURACY,
+            Rating::Mistake => crate::said::MISTAKE,
+            Rating::Blunder => crate::said::BLUNDER,
         }
     }
 
@@ -133,12 +133,12 @@ impl Practice {
     /// Practice from the position `moves` reach from `setup`, playing the side to move. Only
     /// positions played by standard rules (Chess960 included) are practised: the ratings are
     /// chess's. An illegal setup or move is refused.
-    pub fn new(setup: Setup, moves: Vec<String>, host: &Host) -> Result<Practice, String> {
+    pub fn new(setup: Setup, moves: Vec<String>, host: &Host) -> Result<Practice, crate::said::Said> {
         if !setup.variant.standard_rules() {
-            return Err("Only chess and Chess960 are practised".into());
+            return Err(crate::said::ONLY_CHESS_AND_CHESS960_ARE_PRACTISED);
         }
         if Board::new(setup.clone(), moves.clone())?.sans().len() != moves.len() {
-            return Err("A move in this line can't be played".into());
+            return Err(crate::said::A_MOVE_IN_THIS_LINE_CANT_BE_PLAYED);
         }
         let state = State {
             ply: moves.len(),
@@ -226,7 +226,7 @@ impl Practice {
 
     /// The search to send now, if one is due: the engine's reply on its turn, else a look at the
     /// player's position not yet looked at. None while one runs.
-    pub fn next(&mut self, host: &Host) -> Result<Option<Request>, String> {
+    pub fn next(&mut self, host: &Host) -> Result<Option<Request>, crate::said::Said> {
         if self.busy() || self.failed || self.game.over() || !host.ready || !host.allowed {
             return Ok(None);
         }

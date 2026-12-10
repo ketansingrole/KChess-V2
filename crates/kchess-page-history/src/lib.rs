@@ -246,16 +246,14 @@ fn time_label(control: &str) -> String {
 
 /// The line under the opponent: why the game ended, or the clock's summary.
 fn details(game: &PlayedGame) -> String {
+    let reason = || text::said(&kchess_domain::records::games::recorded(&game.reason));
     if game.source == HistoryKind::Clock {
-        return game
-            .clock_summary
-            .clone()
-            .unwrap_or_else(|| game.reason.clone());
+        return game.clock_summary.clone().unwrap_or_else(reason);
     }
     if !game.result.is_decided() && !game.finished {
         String::new()
     } else {
-        game.reason.as_str().to_string()
+        reason()
     }
 }
 
@@ -765,10 +763,11 @@ impl HistoryPage {
     /// Save the game as PGN where the player picks, or copy a clock session's summary.
     fn export(&mut self, game: &PlayedGame, window: &mut Window, cx: &mut Context<Self>) {
         if game.source == HistoryKind::Clock {
+            let reason = text::said(&kchess_domain::records::games::recorded(&game.reason));
             let summary = text::history::time_control(
                 game.white.as_str(),
                 game.black.as_str(),
-                game.reason.as_str(),
+                reason.as_str(),
                 game.clock_summary.as_deref().unwrap_or_default(),
                 game.time_control.as_str(),
             );

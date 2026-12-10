@@ -162,7 +162,7 @@ impl Render for InsightsPage {
             );
         let body: AnyElement = if offered == 0 {
             no_games(&palette)
-        } else if let Some(error) = self.loading.error().cloned() {
+        } else if let Some(error) = self.loading.error() {
             widgets::card(&palette)
                 .gap(space::M)
                 .child(

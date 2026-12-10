@@ -30,7 +30,7 @@ impl Render for StudyBar {
         let error = self
             .analysis
             .upgrade()
-            .and_then(|analysis| analysis.read(cx).study_error().map(str::to_string));
+            .and_then(|analysis| analysis.read(cx).study_error());
         let row = self.render_row(
             open.as_ref().map(|(study, _)| study),
             error.as_deref(),
@@ -42,8 +42,8 @@ impl Render for StudyBar {
             .child(row)
             .children(
                 self.chapter_error
-                    .clone()
-                    .map(|error| error_line(error, &palette)),
+                    .as_ref()
+                    .map(|error| error_line(text::said(error), &palette)),
             )
             .when(open.is_none() && error.is_some(), |bar| {
                 bar.child(error_line(error.clone().unwrap_or_default(), &palette))

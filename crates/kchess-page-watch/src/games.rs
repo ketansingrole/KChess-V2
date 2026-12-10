@@ -39,7 +39,7 @@ pub(crate) struct Games {
     pub(super) following: Vec<LiveGame>,
     following_session: Option<u64>,
     following_turn: Epoch,
-    pub(super) following_error: Option<SharedString>,
+    pub(super) following_error: Option<Said>,
     /// The games picked to watch side by side, in the order they were picked.
     pub(super) picked: Vec<String>,
     /// What the boards' stream knows of them.
@@ -49,7 +49,7 @@ pub(crate) struct Games {
     /// The boards' stream was asked for and has not answered: games picked meanwhile are added
     /// once it has.
     boards_starting: bool,
-    pub(super) boards_error: Option<SharedString>,
+    pub(super) boards_error: Option<Said>,
     board_previews: Previews,
     early: Vec<GamesUpdate>,
     /// The TV channel's other games.
@@ -186,7 +186,7 @@ impl WatchPage {
                     }
                     Err(cause) => {
                         this.games.following_error =
-                            Some(kchess_ui_app::loading::failure("watch", &cause).into())
+                            Some(kchess_ui_app::loading::failed("watch", &cause))
                     }
                 }
                 cx.notify();
@@ -213,11 +213,7 @@ impl WatchPage {
                 self.games.following_error = Some(
                     update
                         .error
-                        .map_or_else(
-                            || text::watch::THE_LIST_STOPPED_UPDATING.into(),
-                            |said| text::said(&said),
-                        )
-                        .into(),
+                        .unwrap_or_else(|| text::watch::THE_LIST_STOPPED_UPDATING.into()),
                 );
             }
         } else if Some(update.session) == self.games.boards_session {
@@ -237,11 +233,7 @@ impl WatchPage {
                 self.games.boards_error = Some(
                     update
                         .error
-                        .map_or_else(
-                            || text::watch::THE_BOARDS_STOPPED_UPDATING.into(),
-                            |said| text::said(&said),
-                        )
-                        .into(),
+                        .unwrap_or_else(|| text::watch::THE_BOARDS_STOPPED_UPDATING.into()),
                 );
             }
         } else {
@@ -352,7 +344,7 @@ impl WatchPage {
                     }
                     Err(cause) => {
                         this.games.boards_error =
-                            Some(kchess_ui_app::loading::failure("watch", &cause).into())
+                            Some(kchess_ui_app::loading::failed("watch", &cause))
                     }
                 }
                 cx.notify();
@@ -376,7 +368,7 @@ impl WatchPage {
                 }
                 if let Err(cause) = answer {
                     this.games.boards_error =
-                        Some(kchess_ui_app::loading::failure("watch", &cause).into());
+                        Some(kchess_ui_app::loading::failed("watch", &cause));
                     cx.notify();
                 }
             })
@@ -485,9 +477,9 @@ impl WatchPage {
                 }
                 match answer {
                     Ok(game) if game.ongoing => this.watch(Target::Game(game.game_id), cx),
-                    Ok(_) => this.error = Some(text::watch::is_not_playing_now(&name).into()),
+                    Ok(_) => this.error = Some(text::watch::said::is_not_playing_now(&name)),
                     Err(cause) => {
-                        this.error = Some(kchess_ui_app::loading::failure("watch", &cause).into())
+                        this.error = Some(kchess_ui_app::loading::failed("watch", &cause))
                     }
                 }
                 cx.notify();
@@ -742,7 +734,7 @@ impl WatchPage {
         let none = rows.is_empty() && !load.busy() && load.error().is_none();
         super::lists::list_card(palette)
             .child(header)
-            .children(load.error().cloned().map(|error| {
+            .children(load.error().map(|error| {
                 div()
                     .px(space::S)
                     .text_size(font::SMALL)
@@ -891,7 +883,7 @@ impl WatchPage {
         if self.tab != Tab::Tv || self.live.frame.is_none() {
             return None;
         }
-        if let Some(error) = self.games.more_load.error().cloned() {
+        if let Some(error) = self.games.more_load.error() {
             let channel = self.games.more_channel.clone().unwrap_or_default();
             return Some(
                 widgets::retry_line(
@@ -1063,7 +1055,7 @@ impl WatchPage {
         palette: &Palette,
     ) -> AnyElement {
         let mut body = v_flex().gap(space::M);
-        if let Some(error) = self.games.boards_error.clone() {
+        if let Some(error) = self.games.boards_error.as_ref().map(text::said) {
             body = body.child(
                 widgets::retry_line(
                     "watch-boards-retry",

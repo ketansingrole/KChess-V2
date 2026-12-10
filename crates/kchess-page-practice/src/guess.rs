@@ -950,7 +950,7 @@ impl GuessMoves {
     fn summary_banner(&self) -> widgets::StatusBanner {
         let judged: Vec<Judged> = self.guesses.iter().map(|guess| guess.judged).collect();
         let summary = guess::summarize(&judged);
-        widgets::StatusBanner::new(Tone::Win, icon("trophy"), summary.closeness.label().into())
+        widgets::StatusBanner::new(Tone::Win, icon("trophy"), text::said(&summary.closeness.label()).into())
             .detail(
                 if summary.flawed > 0 {
                     text::practice::guess_summary_flawed(
@@ -1005,8 +1005,8 @@ impl GuessMoves {
                 .flaw
                 .filter(|flaw| flaw.went_wrong())
                 .map(|flaw| match last.best.as_ref() {
-                    Some(best) => text::practice::by_todays_engines_best(flaw.label(), best),
-                    None => text::practice::by_todays_engines(flaw.label()),
+                    Some(best) => text::practice::by_todays_engines_best(&text::said(&flaw.label()), best),
+                    None => text::practice::by_todays_engines(&text::said(&flaw.label())),
                 });
         let played = format!(
             "{}{}",

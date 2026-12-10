@@ -39,7 +39,7 @@ impl WatchPage {
             cx.listener(move |this, _: &ClickEvent, _, cx| this.watch(target.clone(), cx))
         });
         // Try again goes beside what went wrong, as on every card that failed to load.
-        match (self.error.clone(), retry) {
+        match (self.error.as_ref().map(text::said), retry) {
             (Some(error), Some(retry)) => notices.push(
                 widgets::retry_line("watch-retry", error, palette.error, retry)
                     .id("watch-error")
@@ -137,8 +137,9 @@ impl WatchPage {
     fn tv_error(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         let message = self
             .error
-            .clone()
-            .or_else(|| self.channels_error.clone())
+            .as_ref()
+            .or(self.channels_error.as_ref())
+            .map(text::said)
             .unwrap_or_default();
         widgets::card(palette)
             .child(

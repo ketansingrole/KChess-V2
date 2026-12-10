@@ -684,7 +684,6 @@ impl PuzzleHistory {
         } else {
             self.loading
                 .error()
-                .cloned()
                 .filter(|_| has_account)
                 .map(|error| {
                     div()

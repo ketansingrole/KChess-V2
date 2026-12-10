@@ -169,7 +169,7 @@ pub(crate) fn card(
 
 /// A heading and its cards, row by row.
 pub(crate) fn group(
-    title: &'static str,
+    title: impl Into<SharedString>,
     cards: Vec<AnyElement>,
     columns: Columns,
     palette: &Palette,
@@ -224,7 +224,12 @@ pub(crate) fn course_groups(
                     .into_any_element()
                 })
                 .collect();
-            group(name, cards, columns, palette)
+            group(
+                text::said(&kchess_domain::training::lessons::group_title(name)),
+                cards,
+                columns,
+                palette,
+            )
         })
         .collect()
 }

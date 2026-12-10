@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::named::Named;
+use crate::said::Said;
 use crate::perf::Speed;
 use crate::records::challenge::OnlineOptions;
 use crate::variant::Variant;
@@ -85,7 +86,8 @@ pub struct Model {
     #[serde(with = "color::by_name")]
     #[schemars(with = "color::ColorName")]
     pub online_color: Color,
-    pub online_opponent: String,
+    #[serde(deserialize_with = "crate::said::or_text")]
+    pub online_opponent: Said,
     pub online_opponent_rating: Option<f64>,
     /// Our own rating in this game, as Lichess sent it with the players.
     #[serde(default)]
@@ -201,8 +203,8 @@ pub enum Effect {
     },
     Notify {
         kind: NotificationKind,
-        title: String,
-        body: String,
+        title: Said,
+        body: Said,
     },
     Moved {
         san: Option<String>,
@@ -435,12 +437,8 @@ impl<'a> Run<'a> {
         self.fx.push(Effect::Warn { message });
     }
 
-    pub(crate) fn notify(&mut self, kind: NotificationKind, title: &str, body: String) {
-        self.fx.push(Effect::Notify {
-            kind,
-            title: title.to_string(),
-            body,
-        });
+    pub(crate) fn notify(&mut self, kind: NotificationKind, title: Said, body: Said) {
+        self.fx.push(Effect::Notify { kind, title, body });
     }
 
     pub(crate) fn clock_pause(&mut self) {
@@ -573,7 +571,7 @@ impl Model {
             online_connection: None,
             online_moves: Vec::new(),
             online_color: Color::White,
-            online_opponent: "Opponent".into(),
+            online_opponent: crate::said::OPPONENT,
             online_opponent_rating: None,
             online_rating: None,
             online_status: None,

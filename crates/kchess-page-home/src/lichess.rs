@@ -566,7 +566,7 @@ impl LichessActivity {
                         ))
                     }),
             )
-            .children(self.games.error().cloned().map(|error| {
+            .children(self.games.error().map(|error| {
                 div()
                     .id("home-lichess-error")
                     .test_support()

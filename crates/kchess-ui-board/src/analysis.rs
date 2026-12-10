@@ -146,7 +146,7 @@ pub struct Shown {
 }
 
 /// Saving what the board has not saved yet: whether it was.
-pub type Saving = Pin<Box<dyn Future<Output = Result<(), String>>>>;
+pub type Saving = Pin<Box<dyn Future<Output = Result<(), kchess_contracts::said::Said>>>>;
 
 /// The analysis board as other pages reach it, answered by the app's analysis page.
 pub trait AnalysisBoard {

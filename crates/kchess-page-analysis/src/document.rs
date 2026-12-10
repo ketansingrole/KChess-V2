@@ -12,6 +12,7 @@ use kchess_domain::result::GameResult;
 use kchess_domain::variant::Setup;
 use kchess_ui::notice::Notice;
 use kchess_ui::notice::PushNotice as _;
+use kchess_contracts::said::Said;
 use kchess_ui::text;
 use shakmaty::Color;
 
@@ -43,8 +44,12 @@ impl AnalysisPage {
         !self.study.is_empty() && self.root.pgn_text() != self.study_pgn
     }
 
-    pub(crate) fn study_error(&self) -> Option<&str> {
-        self.study_error.as_deref()
+    pub(crate) fn study_failure(&self) -> Option<Said> {
+        self.study_error.clone()
+    }
+
+    pub(crate) fn study_error(&self) -> Option<String> {
+        self.study_error.as_ref().map(text::said)
     }
 
     /// The game's PGN headers (White, Black, Event, Date, Result).

@@ -196,7 +196,7 @@ impl OnlinePage {
                 false,
             ));
         }
-        card.children(link.request.error().cloned().map(|error| {
+        card.children(link.request.error().map(|error| {
             div()
                 .text_size(font::SMALL)
                 .text_color(palette.error)

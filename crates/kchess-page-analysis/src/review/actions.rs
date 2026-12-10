@@ -192,7 +192,7 @@ impl AnalysisPage {
                         .ok();
                     }
                     Err(cause) => {
-                        failure = Some(kchess_ui_app::loading::failure("review", &cause));
+                        failure = Some(kchess_ui_app::loading::failed("review", &cause));
                         break;
                     }
                 }

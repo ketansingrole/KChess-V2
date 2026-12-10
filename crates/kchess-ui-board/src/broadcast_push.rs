@@ -170,7 +170,7 @@ impl PushDialog {
                         window.push_notice(text::board::sent(games(pushed.games)), cx);
                     }
                     Ok(Reply::Done(pushed)) => {
-                        this.sending.show_error(text::board::sent_lichess_refused(
+                        this.sending.show_error(text::board::said::sent_lichess_refused(
                             games(pushed.games),
                             pushed.errors.join("; "),
                         ))
@@ -229,7 +229,6 @@ impl Render for PushDialog {
                 self.sending
                     .error()
                     .or(self.reading.error())
-                    .cloned()
                     .map(|error| ("broadcast-push-error", error)),
                 None,
                 [

@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::color::{self, Color};
+use crate::said::{self, Said};
 use crate::{position, rules};
 
 crate::union!(
@@ -56,9 +57,9 @@ pub struct Status {
     pub over: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub success: Option<bool>,
-    pub title: String,
+    pub title: Said,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub detail: Option<&'static str>,
+    pub detail: Option<Said>,
     pub turn: &'static str,
     pub fen: String,
 }
@@ -92,41 +93,40 @@ pub fn evaluate<S: AsRef<str>>(
             over: true,
             success: Some(won),
             title: if won {
-                "Checkmate — well done!".into()
+                said::CHECKMATE_WELL_DONE
             } else {
-                "You were checkmated".into()
+                said::YOU_WERE_CHECKMATED
             },
-            detail: (!won).then_some("Try the position again."),
+            detail: (!won).then_some(said::TRY_THE_POSITION_AGAIN),
             turn,
             fen: info.fen,
         });
     }
     let drawn = if info.stalemate {
-        Some("Stalemate")
+        Some("stalemate")
     } else if info.insufficient {
-        Some("Insufficient material")
+        Some("insufficient")
     } else if repeated {
-        Some("Threefold repetition")
+        Some("repetition")
     } else if info.halfmoves >= 100 {
-        Some("Fifty-move rule")
+        Some("fifty")
     } else {
         None
     };
     if let Some(drawn) = drawn {
         let success = goal == EndgameGoal::Draw;
-        let lower = drawn.to_lowercase();
         return Ok(Status {
             over: true,
             success: Some(success),
             title: if success {
-                format!("Draw held — {lower}")
+                said::draw_held_by(drawn)
             } else {
-                format!("Draw — {lower}")
+                said::drawn_by(drawn)
             },
             detail: Some(if success {
-                "That is the result to aim for here."
+                said::THAT_IS_THE_RESULT_TO_AIM_FOR
             } else {
-                "This position is winning; try again."
+                said::THIS_POSITION_IS_WINNING_TRY_AGAIN
             }),
             turn,
             fen: info.fen,
@@ -136,12 +136,9 @@ pub fn evaluate<S: AsRef<str>>(
         over: false,
         success: None,
         title: if info.check {
-            "Check!".into()
+            said::CHECK
         } else {
-            format!(
-                "{} to play",
-                if turn == "white" { "White" } else { "Black" }
-            )
+            said::side_to_play(turn)
         },
         detail: None,
         turn,
@@ -205,6 +202,6 @@ mod tests {
             EndgameGoal::Win,
         )
         .unwrap();
-        assert!(repeated.title.contains("repetition"));
+        assert!(repeated.title.english().contains("repetition"));
     }
 }

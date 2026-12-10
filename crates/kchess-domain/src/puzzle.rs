@@ -17,7 +17,8 @@ const MAX_THEMES: usize = 256;
 /// can offer some offline.
 const PER_OPENING: usize = 120;
 const MAX_OPENINGS: usize = 512;
-pub(crate) const OVERSIZED: &str = "Puzzle database contains an oversized CSV line.";
+pub(crate) const OVERSIZED: crate::said::Said =
+    crate::said::PUZZLE_DATABASE_CONTAINS_AN_OVERSIZED_LINE;
 
 /// A puzzle theme, as Lichess keys and names it.
 #[derive(Deserialize, Debug, Clone, schemars::JsonSchema)]
@@ -235,13 +236,13 @@ impl Sampler {
     /// One CSV line: `PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,
     /// OpeningTags`; the last two may be missing.
     #[cfg(test)]
-    pub(crate) fn add(&mut self, line: &str) -> Result<(), &'static str> {
+    pub(crate) fn add(&mut self, line: &str) -> Result<(), crate::said::Said> {
         self.add_bytes(line.as_bytes())
     }
 
     /// One line as raw bytes. Only cells whose text matters are decoded (invalid UTF-8 becoming
     /// U+FFFD). A kept row's id and themes are ASCII, so rows with other bytes there are rejected.
-    fn add_bytes(&mut self, line: &[u8]) -> Result<(), &'static str> {
+    fn add_bytes(&mut self, line: &[u8]) -> Result<(), crate::said::Said> {
         if line.len() > MAX_LINE && js::utf16_len(&String::from_utf8_lossy(line)) > MAX_LINE {
             return Err(OVERSIZED);
         }
@@ -382,7 +383,7 @@ impl Sampler {
     }
 
     /// Decompressed bytes as they arrive; lines may span chunks.
-    pub fn push(&mut self, chunk: &[u8]) -> Result<(), &'static str> {
+    pub fn push(&mut self, chunk: &[u8]) -> Result<(), crate::said::Said> {
         let mut start = 0;
         for end in memchr::memchr_iter(b'\n', chunk) {
             if self.tail.is_empty() {
@@ -404,7 +405,7 @@ impl Sampler {
     }
 
     /// The last line, which has no newline after it.
-    pub fn finish(&mut self) -> Result<(), &'static str> {
+    pub fn finish(&mut self) -> Result<(), crate::said::Said> {
         let line = std::mem::take(&mut self.tail);
         self.add_bytes(&line)
     }

@@ -46,7 +46,7 @@ impl WatchPage {
                     }
                     Err(cause) => {
                         this.channels_error =
-                            Some(kchess_ui_app::loading::failure("watch", &cause).into())
+                            Some(kchess_ui_app::loading::failed("watch", &cause))
                     }
                 }
                 cx.notify();
@@ -128,7 +128,7 @@ impl WatchPage {
                     Err(cause) => {
                         this.pending = None;
                         this.early.clear();
-                        this.error = Some(kchess_ui_app::loading::failure("watch", &cause).into());
+                        this.error = Some(kchess_ui_app::loading::failed("watch", &cause));
                         failed(this);
                     }
                 }
@@ -205,14 +205,14 @@ impl WatchPage {
                     self.live.freeze_clock();
                 }
                 if let Some(message) = state.message {
-                    self.error = Some(text::said(&message).into());
+                    self.error = Some(message);
                 }
                 self.failure = state.kind;
                 self.phase = Some(state.phase);
             }
             CoreEvent::WatchBroadcast(update) if Some(update.session) == self.round_session => {
                 if let Some(error) = self.broadcasts.update(&update) {
-                    self.error = Some(error.into());
+                    self.error = Some(error);
                 }
                 self.engine_games_changed(cx);
             }
@@ -251,7 +251,7 @@ impl WatchPage {
                         }
                         Err(cause) => {
                             this.presence_error =
-                                Some(kchess_ui_app::loading::failure("watch", &cause).into())
+                                Some(kchess_ui_app::loading::failed("watch", &cause))
                         }
                     }
                     cx.notify();

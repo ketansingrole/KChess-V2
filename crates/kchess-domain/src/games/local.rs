@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use shakmaty::Color;
 
+use crate::said;
 use super::archive::Snapshot;
 use super::session::LocalSession;
 use super::{Board, Clock, Clocking, Outcome, Setup, Times};
@@ -93,7 +94,7 @@ pub struct LocalGame {
 
 impl LocalGame {
     /// The game of a state and its runtime; an illegal setup is refused.
-    pub fn new(state: State, runtime: Runtime) -> Result<LocalGame, String> {
+    pub fn new(state: State, runtime: Runtime) -> Result<LocalGame, said::Said> {
         let board = Board::new(state.setup.clone(), state.moves.clone())?;
         Ok(LocalGame {
             state,
@@ -106,7 +107,7 @@ impl LocalGame {
     /// A game from a saved session, or a new one; a session on an illegal setup is refused. It
     /// goes on from its last legal move: the moves from one the rules refuse were kept, never
     /// played, and every move after them was refused too, so the game could not go on.
-    pub fn resume(saved: Option<Saved>, now: f64) -> Result<LocalGame, String> {
+    pub fn resume(saved: Option<Saved>, now: f64) -> Result<LocalGame, said::Said> {
         let mut state = State::from_saved(saved.unwrap_or_default());
         state.moves = Board::playable(state.setup.clone(), state.moves.clone())?
             .moves()
@@ -201,11 +202,11 @@ impl LocalGame {
         self.state.result = Some(match self.board.timeout_winner(turn) {
             Some(winner) => GameEnd {
                 winner: Some(winner),
-                reason: "Time out".into(),
+                reason: said::TIME_OUT,
             },
             None => GameEnd {
                 winner: None,
-                reason: "Time out, but mate was impossible".into(),
+                reason: said::TIME_OUT_MATE_IMPOSSIBLE,
             },
         });
         true
@@ -303,7 +304,7 @@ impl LocalGame {
         setup: Setup,
         clock: Option<LocalClock>,
         now: f64,
-    ) -> Result<(), String> {
+    ) -> Result<(), said::Said> {
         if let Some(clock) = clock {
             clock.white.checked()?;
             clock.black.checked()?;
@@ -327,13 +328,9 @@ impl LocalGame {
         if self.over() {
             return;
         }
-        let side = match color {
-            Color::White => "White",
-            Color::Black => "Black",
-        };
         self.state.result = Some(GameEnd {
             winner: Some(!color),
-            reason: format!("{side} resigned"),
+            reason: said::side_resigned(crate::color::name(color)),
         });
     }
 
@@ -343,7 +340,7 @@ impl LocalGame {
         }
         self.state.result = Some(GameEnd {
             winner: None,
-            reason: "Draw agreed".into(),
+            reason: said::DRAW_AGREED,
         });
     }
 
@@ -405,7 +402,7 @@ impl LocalGame {
             white: "White".into(),
             black: "Black".into(),
             result: GameResult::from(self.outcome()),
-            reason: result.map_or_else(|| "In progress".to_string(), |r| r.reason.clone()),
+            reason: result.map_or(said::IN_PROGRESS, |r| r.reason.clone()).english(),
             time_control,
             clock_summary: None,
         }

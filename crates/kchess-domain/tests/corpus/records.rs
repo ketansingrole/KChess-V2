@@ -140,8 +140,13 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             let draw = arg(args, 2)
                 .filter(|draw| !js::falsy(Some(draw)))
                 .map(|draw| js::to_string(Some(draw)));
-            serde_json::to_value(games::board_result(&pos, variant, draw.as_deref()))
-                .map_err(|e| e.to_string())
+            let draw = draw.map(|draw| games::recorded(&draw));
+            let end = games::board_result(&pos, variant, draw.as_ref());
+            let mut value = serde_json::to_value(&end).map_err(|e| e.to_string())?;
+            if let Some(end) = &end {
+                value["reason"] = serde_json::json!(end.reason.english());
+            }
+            Ok(value)
         }),
         "timeoutWinner" => setup_position(arg(args, 0)).map(|pos| {
             json!(games::timeout_winner(&pos, side(str_or_empty(args, 1))).map(color::name))

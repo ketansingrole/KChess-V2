@@ -45,7 +45,7 @@ impl StudyBar {
                         .update(cx, |input, cx| input.set_value(current, window, cx));
                     kchess_ui_app::notifications::error(
                         Some(text::analysis::COULD_NOT_RENAME_THE_STUDY.as_str()),
-                        cause,
+                        text::said(&cause),
                         window,
                         cx,
                     );
@@ -126,7 +126,7 @@ impl StudyBar {
                                     cx,
                                 );
                             }
-                            Err(cause) => dialog.update(cx, |dialog, cx| dialog.fail(cause, cx)),
+                            Err(cause) => dialog.update(cx, |dialog, cx| dialog.fail(text::said(&cause), cx)),
                         })
                         .ok();
                     })
@@ -155,7 +155,7 @@ impl StudyBar {
                             .title(text::analysis::SAVED_A_COPY),
                             cx,
                         ),
-                        Err(cause) => kchess_ui_app::notifications::error(None, cause, window, cx),
+                        Err(cause) => kchess_ui_app::notifications::error(None, text::said(&cause), window, cx),
                     }
                 })
                 .ok();
@@ -196,7 +196,7 @@ impl StudyBar {
                             result.removed
                         }
                         Err(cause) => {
-                            kchess_ui_app::notifications::error(None, cause, window, cx);
+                            kchess_ui_app::notifications::error(None, text::said(&cause), window, cx);
                             return;
                         }
                     };
@@ -272,7 +272,7 @@ fn restore(
                         analysis.relink(id, chapter, navigation, cx)
                     });
                 }
-                Err(cause) => kchess_ui_app::notifications::error(None, cause, window, cx),
+                Err(cause) => kchess_ui_app::notifications::error(None, text::said(&cause), window, cx),
             })
             .ok();
         })

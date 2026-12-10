@@ -333,20 +333,20 @@ pub struct SettingsPage {
     /// removed files back.
     size_reads: crate::loading::Epoch,
     leftovers_busy: bool,
-    leftovers_error: Option<SharedString>,
+    leftovers_error: Option<kchess_contracts::said::Said>,
     /// Storage: what clearing the scores and exporting diagnostics said.
     runs_note: Option<SharedString>,
     exports: data::Exports,
     voice_history: Option<Entity<voice_history::VoiceHistory>>,
     /// The offline speech model, and whether this page is downloading it.
     voice_model: Option<kchess_contracts::voice::Status>,
-    voice_model_error: Option<SharedString>,
+    voice_model_error: Option<kchess_contracts::said::Said>,
     voice_downloading: bool,
     /// The endgame tablebases, a download's progress and what went wrong.
     tablebases: Entity<kchess_ui_app::live::Live<kchess_contracts::calls::TablebaseStatus>>,
     tablebase_progress: Option<kchess_contracts::types::TablebaseProgress>,
     /// Why the last download or delete failed, until the next one.
-    tablebase_error: Option<SharedString>,
+    tablebase_error: Option<kchess_contracts::said::Said>,
     /// The reads of `engine`, in any order as `size_reads`. A read from before a new engine
     /// path was chosen showed the engine it replaced.
     engine_reads: crate::loading::Epoch,

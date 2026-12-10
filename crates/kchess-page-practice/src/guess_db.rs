@@ -42,7 +42,7 @@ pub(crate) struct DatabaseFinder {
     opening: Option<usize>,
     open_epoch: Epoch,
     /// Why the game picked could not be fetched.
-    open_error: Option<SharedString>,
+    open_error: Option<kchess_contracts::said::Said>,
     /// The list's scroll, kept to it rather than shared with the page's.
     scroll: widgets::NestedScroll,
     _subscriptions: Vec<Subscription>,
@@ -189,7 +189,7 @@ impl DatabaseFinder {
                     }
                     Err(cause) => {
                         this.open_error =
-                            Some(kchess_ui_app::loading::failure("guess", &cause).into())
+                            Some(kchess_ui_app::loading::failed("guess", &cause))
                     }
                 }
                 cx.notify();
@@ -235,7 +235,10 @@ impl Render for DatabaseFinder {
                     .max_w(px(320.))
                     .child(widgets::search_input(&self.player, text::practice::PLAYER).small()),
             );
-        let error = self.loading.error().or(self.open_error.as_ref()).cloned();
+        let error = self
+            .loading
+            .error()
+            .or_else(|| self.open_error.as_ref().map(|error| text::said(error).into()));
         // What the list holds right now: its games, or the line said in their place.
         let body: AnyElement = if let Some(error) = error {
             div()

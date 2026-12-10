@@ -68,7 +68,11 @@ pub enum Effect {
     Remove(String),
 }
 
-const STOPPED: &str = "Stopped before the game ended";
+pub(crate) const ENDINGS: [crate::said::Said; 1] = [crate::said::STOPPED_BEFORE_THE_GAME_ENDED];
+
+fn stopped() -> String {
+    crate::said::STOPPED_BEFORE_THE_GAME_ENDED.english()
+}
 
 /// A new identity, with the host's id and clock.
 fn new_identity(host: &Host) -> Identity {
@@ -113,7 +117,7 @@ impl State {
         self.had_play = true;
         let open = !snapshot.result.is_decided();
         let reason = if finished && open && snapshot.source != HistoryKind::Clock {
-            STOPPED.to_string()
+            stopped()
         } else {
             snapshot.reason.clone()
         };
@@ -143,7 +147,7 @@ impl State {
                 let open = !previous.result.is_decided();
                 let result = if open { latest.result } else { previous.result };
                 let reason = if !result.is_decided() && latest.source != HistoryKind::Clock {
-                    STOPPED.to_string()
+                    stopped()
                 } else if open {
                     latest.reason.clone()
                 } else {
@@ -255,6 +259,7 @@ mod tests {
     #[test]
     fn a_reset_closes_the_entry_with_the_games_result() {
         let moves = ["e2e4", "e7e5"];
+        let stopped = stopped();
         let cases = [
             // (source, stored result and reason, the game's, what is saved)
             (
@@ -273,7 +278,7 @@ mod tests {
                 HistoryKind::Computer,
                 ("*", "In progress"),
                 ("*", "In progress"),
-                ("*", STOPPED),
+                ("*", stopped.as_str()),
             ),
             (
                 HistoryKind::Clock,
@@ -302,7 +307,7 @@ mod tests {
         let saved = reset(stored(&latest, &["e2e4"], "*", "In progress"), &latest);
         assert_eq!(saved.moves, ["d2d4"]);
         assert_eq!(saved.white, "You");
-        assert_eq!(saved.reason, STOPPED);
+        assert_eq!(saved.reason, stopped());
         assert_eq!(saved.updated_at, 10.);
         assert!(saved.finished);
     }

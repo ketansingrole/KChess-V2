@@ -52,7 +52,7 @@ impl Validate for SessionKind {
 
 impl Validate for crate::types::SessionDocument {
     fn validate(value: Value) -> Result<Self, Refusal> {
-        serde_json::from_value(value).map_err(|_| SESSION_REFUSED.into())
+        serde_json::from_value(value).map_err(|_| SESSION_REFUSED.english())
     }
 }
 

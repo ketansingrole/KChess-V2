@@ -213,7 +213,7 @@ fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
 fn opponent_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
     let online = crate::state::handle(cx).read(cx);
     let model = online.model();
-    let name = model.online_opponent.clone();
+    let name = text::said(&model.online_opponent);
     let them = model.opponent_id.to_lowercase();
     let entry = online
         .presence

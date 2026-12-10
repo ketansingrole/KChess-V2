@@ -975,7 +975,7 @@ mod tests {
     fn an_opponent_move_without_a_san_still_says_it_is_your_move() {
         let mut model = playing();
         model.online_account = "Alice".into();
-        model.online_opponent = "Bob".into();
+        model.online_opponent = crate::said::Said::data("Bob");
         model.online_color = shakmaty::Color::White;
         model.online_moves = vec!["z9z9".into()];
         let result = model.event(
@@ -992,7 +992,9 @@ mod tests {
             .effects
             .into_iter()
             .filter_map(|effect| match effect {
-                Effect::Notify { title, body, .. } if title == "Bob moved" => Some(body),
+                Effect::Notify { title, body, .. } if title.english() == "Bob moved" => {
+                    Some(body.english())
+                }
                 _ => None,
             })
             .collect();

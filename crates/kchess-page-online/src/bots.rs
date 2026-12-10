@@ -68,7 +68,7 @@ impl OnlinePage {
         let mut card = widgets::card(palette)
             .gap(space::S)
             .child(widgets::heading(text::online::BOTS, palette));
-        if let Some(error) = bots.loading.error().cloned() {
+        if let Some(error) = bots.loading.error() {
             return card.child(widgets::retry_line(
                 "online-bots-retry",
                 error,

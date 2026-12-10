@@ -5,6 +5,8 @@
 use shakmaty::san::SanPlus;
 use shakmaty::{Chess, Color, Move, Piece, Position as _, Role, Square};
 
+use crate::said::{self, Said};
+
 /// The plies each level reads ahead, Level 1 first.
 pub const LEVEL_PLIES: [usize; 5] = [2, 3, 4, 6, 8];
 
@@ -36,44 +38,64 @@ const ROLES: [Role; 6] = [
     Role::King,
 ];
 
-fn role_name(role: Role) -> &'static str {
-    match role {
-        Role::Pawn => "pawn",
-        Role::Knight => "knight",
-        Role::Bishop => "bishop",
-        Role::Rook => "rook",
-        Role::Queen => "queen",
-        Role::King => "king",
-    }
+const PIECES: [[Said; 6]; 2] = [
+    [
+        said::PIECE_WHITE_PAWN,
+        said::PIECE_WHITE_KNIGHT,
+        said::PIECE_WHITE_BISHOP,
+        said::PIECE_WHITE_ROOK,
+        said::PIECE_WHITE_QUEEN,
+        said::PIECE_WHITE_KING,
+    ],
+    [
+        said::PIECE_BLACK_PAWN,
+        said::PIECE_BLACK_KNIGHT,
+        said::PIECE_BLACK_BISHOP,
+        said::PIECE_BLACK_ROOK,
+        said::PIECE_BLACK_QUEEN,
+        said::PIECE_BLACK_KING,
+    ],
+];
+
+const THE_PIECES: [[Said; 6]; 2] = [
+    [
+        said::THE_PIECE_WHITE_PAWN,
+        said::THE_PIECE_WHITE_KNIGHT,
+        said::THE_PIECE_WHITE_BISHOP,
+        said::THE_PIECE_WHITE_ROOK,
+        said::THE_PIECE_WHITE_QUEEN,
+        said::THE_PIECE_WHITE_KING,
+    ],
+    [
+        said::THE_PIECE_BLACK_PAWN,
+        said::THE_PIECE_BLACK_KNIGHT,
+        said::THE_PIECE_BLACK_BISHOP,
+        said::THE_PIECE_BLACK_ROOK,
+        said::THE_PIECE_BLACK_QUEEN,
+        said::THE_PIECE_BLACK_KING,
+    ],
+];
+
+fn named(names: &[[Said; 6]; 2], piece: Piece) -> Said {
+    let side = usize::from(piece.color == Color::Black);
+    names[side][usize::from(piece.role as u8) - 1].clone()
 }
 
-fn color_name(color: Color) -> &'static str {
-    match color {
-        Color::White => "White",
-        Color::Black => "Black",
-    }
-}
-
-/// What stands on a square, as a choice names it: "White knight", or "Empty".
-pub(crate) fn piece_name(piece: Option<Piece>) -> String {
+pub(crate) fn piece_name(piece: Option<Piece>) -> Said {
     match piece {
-        None => "Empty".to_string(),
-        Some(piece) => format!("{} {}", color_name(piece.color), role_name(piece.role)),
+        None => said::EMPTY_SQUARE,
+        Some(piece) => named(&PIECES, piece),
     }
 }
 
 impl Question {
     /// The question as it is asked.
-    pub fn prompt(self) -> String {
+    pub fn prompt(self) -> Said {
         match self {
-            Question::On(square) => format!("What is on {square}?"),
-            Question::Where(piece) => format!(
-                "Where is the {} {}?",
-                color_name(piece.color).to_lowercase(),
-                role_name(piece.role)
-            ),
+            Question::On(square) => said::what_is_on(square.to_string()),
+            Question::Where(piece) => said::where_is_piece(named(&THE_PIECES, piece)),
             Question::Attacks(color, square) => {
-                format!("Does {} attack {square}?", color_name(color))
+                said::does_side_attack(crate::color::name(color), square.to_string())
             }
         }
     }
@@ -99,12 +121,12 @@ impl Question {
 
 impl Answer {
     /// The answer as a choice or a verdict names it: "White knight", "e4", "Yes".
-    pub fn label(self) -> String {
+    pub fn label(self) -> Said {
         match self {
             Answer::Piece(piece) => piece_name(piece),
-            Answer::Square(square) => square.to_string(),
-            Answer::Yes(true) => "Yes".to_string(),
-            Answer::Yes(false) => "No".to_string(),
+            Answer::Square(square) => Said::data(square.to_string()),
+            Answer::Yes(true) => said::YES,
+            Answer::Yes(false) => said::NO,
         }
     }
 }

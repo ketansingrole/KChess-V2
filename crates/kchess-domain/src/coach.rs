@@ -11,6 +11,7 @@ use shakmaty::{Position, Role};
 
 use crate::records::review::StoredReview;
 use crate::rules;
+use crate::said::{self, Said};
 use crate::tactics::{self, LineFacts, MoveFacts, Tactic};
 
 /// The instructions every request carries.
@@ -233,70 +234,65 @@ pub fn named_moves<S: AsRef<str>>(reply: &str, fen: &str, lines: &[Vec<S>]) -> V
     named
 }
 
-fn tactic_words(tactic: &Tactic, missed: bool) -> String {
+fn tactic_words(tactic: &Tactic, missed: bool) -> Said {
+    let verb = if missed { "missed" } else { "allows" };
     match tactic {
-        Tactic::Fork { san, targets, .. } => {
-            let verb = if missed { "Missed" } else { "Allows" };
-            format!("{verb} {san}, forking {}.", targets.join(" and "))
-        }
+        Tactic::Fork { san, targets, .. } => said::coach_fork(
+            verb,
+            san.as_str(),
+            said::listed(targets.iter().map(|target| Said::data(target.clone()))),
+        ),
         Tactic::Pin {
             role,
             pinned,
             behind,
             ..
-        } => {
-            let verb = if missed { "Missed" } else { "Allows" };
-            format!("{verb} the {role}'s pin of {pinned} to {behind}.")
+        } => said::coach_pin(verb, *role, pinned.as_str(), behind.as_str()),
+        Tactic::Hanging { role, san, .. } if missed => {
+            said::coach_missed_winning_piece(san.as_str(), *role)
         }
-        Tactic::Hanging { role, san, .. } if missed => format!("Missed {san}, winning the {role}."),
-        Tactic::Hanging { role, san, .. } => format!("Loses the {role} to {san}."),
+        Tactic::Hanging { role, san, .. } => said::coach_loses_piece(*role, san.as_str()),
     }
 }
 
-fn points(material: i32) -> String {
-    let plural = if material == 1 { "" } else { "s" };
-    format!("{material} point{plural} of material")
-}
-
-/// What was wrong with a move, in one line, when the facts say; nothing otherwise.
-pub(crate) fn reason(facts: &MoveFacts) -> Option<String> {
+pub(crate) fn reason(facts: &MoveFacts) -> Option<Said> {
     if let Some(moves) = facts.mated_in {
-        return Some(format!("Allows mate in {moves}."));
+        return Some(said::coach_allows_mate_in(moves));
     }
     if let Some(moves) = facts.missed_mate {
-        return Some(format!("Missed mate in {moves}."));
+        return Some(said::coach_missed_mate_in(moves));
     }
     if let Some(line) = &facts.refutation {
         if line.ends_in_mate() {
-            return Some("Allows mate.".to_string());
+            return Some(said::COACH_ALLOWS_MATE);
         }
         if let Some(tactic) = line.tactics.first() {
             return Some(tactic_words(tactic, false));
         }
         if line.material > 0 {
-            return Some(format!("Loses {}.", points(line.material)));
+            return Some(said::coach_loses_material(line.material));
         }
     }
     let line = facts.better.as_ref()?;
     if line.ends_in_mate() {
-        return Some("Missed mate.".to_string());
+        return Some(said::COACH_MISSED_MATE);
     }
     if let Some(tactic) = line.tactics.first() {
         return Some(tactic_words(tactic, true));
     }
     let first = line.san.first()?;
-    (line.material > 0).then(|| format!("Missed {first}, winning {}.", points(line.material)))
+    (line.material > 0)
+        .then(|| said::coach_missed_winning_material(first.as_str(), line.material))
 }
 
-/// A puzzle's idea, named without giving its moves away.
-pub(crate) fn clue(line: &LineFacts) -> &'static str {
+pub(crate) fn clue(line: &LineFacts) -> Said {
     match line.tactics.first() {
-        Some(Tactic::Fork { .. }) => "Look for a fork.",
-        Some(Tactic::Pin { .. }) => "Look for a pin.",
-        Some(Tactic::Hanging { .. }) => "Something is undefended.",
-        None if line.ends_in_mate() => "There is a forced mate.",
-        None if line.material > 0 => "There is material to win.",
-        None => "Look for the most forcing move.",
+        Some(Tactic::Fork { .. }) => said::COACH_LOOK_FOR_A_FORK,
+        Some(Tactic::Pin { .. }) => said::COACH_LOOK_FOR_A_PIN,
+        Some(Tactic::Hanging { .. }) => said::COACH_SOMETHING_IS_UNDEFENDED,
+        None if line.ends_in_mate() => said::COACH_THERE_IS_A_FORCED_MATE,
+        None if line.material > 0 => said::COACH_THERE_IS_MATERIAL_TO_WIN,
+        None => said::COACH_LOOK_FOR_THE_MOST_FORCING_MOVE,
     }
 }
 
@@ -304,7 +300,7 @@ fn line_text(title: &str, line: &LineFacts) -> String {
     let tactics = line
         .tactics
         .iter()
-        .map(|tactic| tactic_words(tactic, false))
+        .map(|tactic| tactic_words(tactic, false).english())
         .collect::<Vec<_>>()
         .join(" ");
     let outcome = if line.ends_in_mate() {
@@ -364,7 +360,7 @@ pub fn move_brief<S: AsRef<str>, T: AsRef<str>>(
 /// A reviewed move: its free reason, and the request that explains it.
 #[derive(Serialize, Debug, Clone, PartialEq)]
 pub struct ReviewMoment {
-    pub reason: Option<String>,
+    pub reason: Option<Said>,
     pub request: MoveRequest,
 }
 
@@ -433,7 +429,7 @@ pub fn nudge_brief<S: AsRef<str>>(fen: &str, solution: &[S]) -> Option<Brief> {
     allowed.secret.insert(bare(line.san.first()?));
     let input = format!(
         "Position (FEN): {fen}\nThe idea: {}\nGive a hint towards this idea.",
-        clue(&line),
+        clue(&line).english(),
     );
     Some(Brief {
         instructions: NUDGE_INSTRUCTIONS,
@@ -481,8 +477,8 @@ pub fn wrong_brief<S: AsRef<str>, T: AsRef<str>>(
     } else if better.material > 0 {
         brief.input += &format!(
             "\nThe position offered {}, and the move played misses it. {}",
-            points(better.material),
-            clue(&better),
+            said::coach_points_of_material(better.material).english(),
+            clue(&better).english(),
         );
     }
     // A reply that achieves nothing is no reason, and the model would have to invent one.
@@ -505,7 +501,7 @@ pub fn wrong_brief<S: AsRef<str>, T: AsRef<str>>(
 
 /// The hint for a puzzle: the first tactic its solution plays, or none when the solution cannot
 /// be read from `fen`.
-pub fn puzzle_clue<S: AsRef<str>>(fen: &str, solution: &[S]) -> Option<&'static str> {
+pub fn puzzle_clue<S: AsRef<str>>(fen: &str, solution: &[S]) -> Option<Said> {
     crate::tactics::puzzle_facts(fen, solution).map(|line| clue(&line))
 }
 
@@ -609,7 +605,7 @@ mod tests {
         assert_eq!(moment.request.best[0], "b5c7");
         assert_eq!(moment.request.refutation[0], "e7d7");
         assert_eq!(
-            moment.reason.as_deref(),
+            moment.reason.map(|reason| reason.english()).as_deref(),
             Some("Missed Nc7, winning 5 points of material.")
         );
         assert!(review_moment(&review, 3).is_none());
@@ -625,7 +621,7 @@ mod tests {
         // Two moves in, the next move takes that pawn.
         let near = "7R/5Bp1/5b2/4p1kp/5p2/6P1/P2rrP1P/5RK1 w - - 2 2";
         let line = tactics::puzzle_facts(near, &MATE_LINE[2..]).unwrap();
-        assert_eq!(clue(&line), "There is a forced mate.");
+        assert_eq!(clue(&line), said::COACH_THERE_IS_A_FORCED_MATE);
         assert_eq!(line.material, 0);
 
         let input = solution_brief(MATE, &MATE_LINE).unwrap().input;

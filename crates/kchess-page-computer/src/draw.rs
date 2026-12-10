@@ -55,10 +55,10 @@ impl ComputerPage {
                 computer::Kind::Loss => (Tone::Loss, icon("flag")),
                 computer::Kind::Draw => (Tone::Plain, icon("handshake")),
             };
-            return widgets::StatusBanner::new(tone, glyph, result.title.into())
+            return widgets::StatusBanner::new(tone, glyph, text::said(&result.title).into())
                 .announce()
                 .enter()
-                .detail(SharedString::from(result.detail))
+                .detail(SharedString::from(text::said(&result.detail)))
                 .when_some(
                     self.can_review().then(|| {
                         Button::new("review-game")

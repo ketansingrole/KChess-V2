@@ -19,6 +19,7 @@ use kchess_contracts::types::AnalysisTool as Tool;
 use kchess_hack as _;
 use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
+use kchess_contracts::said::Said;
 use kchess_ui::text;
 use kchess_ui::theme::font;
 
@@ -264,7 +265,7 @@ pub struct AnalysisPage {
     /// The PGN last written to the open study, so opening one does not count as an edit.
     study_pgn: String,
     /// Why the study could not be saved (or a recovered session that differs from it).
-    study_error: Option<String>,
+    study_error: Option<Said>,
     study_save: kchess_ui_app::timer::Debounce,
     /// The chapter write not yet answered, and its number: the text counts as saved meanwhile,
     /// so a flush waits for it rather than for nothing.

@@ -36,16 +36,15 @@ impl Variant {
         crate::rules::make_fen(&crate::rules::default_position(self.rules()))
     }
 
-    /// Why a game of it ends when its own goal is reached; none for the variants that end only
-    /// as chess does.
-    pub(crate) const fn win_reason(self) -> Option<&'static str> {
+    pub(crate) const fn win_reason(self) -> Option<crate::said::Said> {
+        use crate::said;
         Some(match self {
-            Variant::KingOfTheHill => "King reached the centre",
-            Variant::ThreeCheck => "Third check",
-            Variant::Antichess => "Lost every piece",
-            Variant::Atomic => "King exploded",
-            Variant::Horde => "Horde captured",
-            Variant::RacingKings => "King reached the eighth rank",
+            Variant::KingOfTheHill => said::KING_REACHED_THE_CENTRE,
+            Variant::ThreeCheck => said::THIRD_CHECK,
+            Variant::Antichess => said::LOST_EVERY_PIECE,
+            Variant::Atomic => said::KING_EXPLODED,
+            Variant::Horde => said::HORDE_CAPTURED,
+            Variant::RacingKings => said::KING_REACHED_THE_EIGHTH_RANK,
             Variant::Standard | Variant::Chess960 | Variant::Crazyhouse => return None,
         })
     }
@@ -62,27 +61,6 @@ impl Variant {
             Variant::Horde => "Horde",
             Variant::RacingKings => "Racing Kings",
             Variant::Crazyhouse => "Crazyhouse",
-        }
-    }
-
-    /// Its rules in one line, for a variant picker.
-    pub const fn hint(self) -> &'static str {
-        match self {
-            Variant::Standard => "Normal chess.",
-            Variant::Chess960 => "Pieces on the back rank are shuffled; castling still works.",
-            Variant::KingOfTheHill => {
-                "Win by bringing your king to one of the four centre squares."
-            }
-            Variant::ThreeCheck => "Win by giving check three times.",
-            Variant::Antichess => "Captures are forced; lose all your pieces to win.",
-            Variant::Atomic => "Captures explode, removing every piece next to them except pawns.",
-            Variant::Horde => "White has 36 pawns and must checkmate; Black must capture them all.",
-            Variant::RacingKings => {
-                "No checks allowed; the first king to reach the eighth rank wins."
-            }
-            Variant::Crazyhouse => {
-                "Captured pieces change sides and can be dropped back onto the board."
-            }
         }
     }
 
@@ -276,7 +254,10 @@ mod tests {
         assert_eq!(Variant::from_lichess(Some("bughouse")), None);
         assert_eq!(Variant::Chess960.default_fen(), crate::rules::INITIAL_FEN);
         assert!(Variant::Crazyhouse.default_fen().contains("[]"));
-        assert_eq!(Variant::Horde.win_reason(), Some("Horde captured"));
+        assert_eq!(
+            Variant::Horde.win_reason(),
+            Some(crate::said::HORDE_CAPTURED)
+        );
         assert_eq!(Variant::Crazyhouse.win_reason(), None);
     }
 

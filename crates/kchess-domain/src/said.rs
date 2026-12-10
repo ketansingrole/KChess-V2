@@ -88,7 +88,7 @@ impl Said {
         args
     }
 
-    fn data_text(&self) -> Option<&str> {
+    pub fn data_text(&self) -> Option<&str> {
         match self.args.get("text") {
             Some(Arg::Text(text)) if self.is_data() => Some(text),
             _ => None,
@@ -97,6 +97,28 @@ impl Said {
 }
 
 const DATA_ID: &str = "said-data";
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum AsWritten {
+    Said(Said),
+    Text(String),
+}
+
+pub fn or_text<'de, D: serde::Deserializer<'de>>(read: D) -> Result<Said, D::Error> {
+    Ok(match AsWritten::deserialize(read)? {
+        AsWritten::Said(said) => said,
+        AsWritten::Text(text) => Said::data(text),
+    })
+}
+
+pub fn some_or_text<'de, D: serde::Deserializer<'de>>(read: D) -> Result<Option<Said>, D::Error> {
+    Ok(match Option::<AsWritten>::deserialize(read)? {
+        Some(AsWritten::Said(said)) => Some(said),
+        Some(AsWritten::Text(text)) if !text.is_empty() => Some(Said::data(text)),
+        _ => None,
+    })
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Written {

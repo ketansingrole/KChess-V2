@@ -91,7 +91,14 @@ impl PuzzlesPage {
         widgets::empty_state(
             icon("triangle-alert"),
             String::from(text::puzzles::COULD_NOT_GET_A_PUZZLE),
-            SharedString::from(self.session.state().train_error.clone()),
+            SharedString::from(
+                self.session
+                    .state()
+                    .train_error
+                    .as_ref()
+                    .map(text::said)
+                    .unwrap_or_default(),
+            ),
             palette,
         )
         .child(
@@ -379,7 +386,7 @@ impl PuzzlesPage {
             && self.session.state().last_report.is_none();
         let rating_text = self.session.state().last_report.as_ref().map(|report| {
             if let Some(failed) = &report.failed {
-                (failed.clone(), true)
+                (text::said(failed), true)
             } else if let Some(diff) = report.rating_diff {
                 let rating = self
                     .session

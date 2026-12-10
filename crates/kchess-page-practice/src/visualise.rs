@@ -435,7 +435,7 @@ impl Visualise {
                 .when(!shows_right, |button| button.outline())
                 .when(!yes_no, |button| button.w_full())
                 .when(yes_no, |button| button.flex_1())
-                .label(choice.label())
+                .label(text::said(&choice.label()))
                 .tooltip(SharedString::new_static(key.as_str()))
                 .disabled(answered.is_some())
                 .on_click(cx.listener(move |this, _, _, cx| this.answer(choice, cx)))
@@ -530,7 +530,7 @@ impl Visualise {
         palette: &Palette,
         cx: &mut Context<Self>,
     ) -> E {
-        let prompt = round.question.prompt();
+        let prompt = text::said(&round.question.prompt());
         panel = panel
             .child(run::hud(
                 &self.run.clock,
@@ -564,7 +564,7 @@ impl Visualise {
                         }),
                     )
                     .announce()
-                    .detail(round.answer.label().into()),
+                    .detail(text::said(&round.answer.label()).into()),
                 )
                 .child(
                     Button::new("visualise-next")

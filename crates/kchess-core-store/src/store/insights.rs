@@ -1002,7 +1002,9 @@ fn tactics_report(
         let analysed = match serde_json::from_str::<StoredReview>(&review)
             .map_err(|cause| cause.to_string())
             .and_then(|review| {
-                kchess_domain::review::analyse(&review).map(|analysis| (review, analysis))
+                kchess_domain::review::analyse(&review)
+                    .map(|analysis| (review, analysis))
+                    .map_err(|cause| cause.english())
             }) {
             Ok(analysed) => analysed,
             Err(cause) => {

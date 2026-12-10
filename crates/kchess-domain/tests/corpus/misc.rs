@@ -131,7 +131,7 @@ fn stored_session(kind: SessionKind, stored: &Value) -> Value {
 
 fn sent_session(kind: SessionKind, sent: Value) -> Out {
     let Value::Object(mut fields) = sent else {
-        return Err(SESSION_REFUSED.into());
+        return Err(SESSION_REFUSED.english());
     };
     let version = match kind {
         SessionKind::Analysis | SessionKind::Local => Some(1),
@@ -146,7 +146,7 @@ fn sent_session(kind: SessionKind, sent: Value) -> Out {
         fields.insert("version".into(), version.into());
     }
     match stored_session(kind, &Value::Object(fields)) {
-        Value::Null => Err(SESSION_REFUSED.into()),
+        Value::Null => Err(SESSION_REFUSED.english()),
         session => Ok(session),
     }
 }

@@ -249,7 +249,7 @@ fn game_export(online: &OnlineState) -> PlayedGame {
     let model = online.model();
     let setup = online.setup();
     let me = online.account().to_string();
-    let opponent = model.online_opponent.clone();
+    let opponent = model.online_opponent.english();
     let (white, black) = if online.color() == Color::White {
         (me, opponent)
     } else {
@@ -276,7 +276,8 @@ fn analyse(window: &mut Window, cx: &mut App) {
     let online = crate::state::handle(cx).read(cx);
     let model = online.model();
     let color = online.color();
-    let opponent = model.online_opponent.as_str();
+    let opponent = text::said(&model.online_opponent);
+    let opponent = opponent.as_str();
     let (white, black) = if color == Color::White {
         (text::online::YOU.as_str(), opponent)
     } else {

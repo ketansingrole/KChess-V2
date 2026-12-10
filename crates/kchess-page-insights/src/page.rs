@@ -274,8 +274,8 @@ impl InsightsPage {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn error(&self) -> Option<&str> {
-        self.loading.error().map(|error| error.as_ref())
+    pub fn error(&self) -> Option<String> {
+        self.loading.error().map(String::from)
     }
 
     #[cfg(any(test, feature = "test-support"))]

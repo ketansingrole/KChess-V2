@@ -269,7 +269,7 @@ impl Render for LichessDialog {
         let error = self
             .error
             .clone()
-            .or_else(|| self.months.error().cloned())
+            .or_else(|| self.months.error())
             .map(|error| ("lichess-error", error));
         v_flex()
             .gap(space::M)

@@ -271,7 +271,10 @@ impl SettingsPage {
             Kind::Leftovers.title(),
             format_bytes(bytes as f64),
         )
-        .error("storage-leftovers-error", self.leftovers_error.clone())
+        .error(
+            "storage-leftovers-error",
+            self.leftovers_error.as_ref().map(|error| text::said(error).into()),
+        )
         .action(
             Button::new("storage-leftovers-remove")
                 .outline()
@@ -310,7 +313,7 @@ impl SettingsPage {
                 this.leftovers_busy = false;
                 if let Err(cause) = removed {
                     this.leftovers_error =
-                        Some(kchess_ui_app::loading::failure("leftovers", &cause).into());
+                        Some(kchess_ui_app::loading::failed("leftovers", &cause));
                 }
                 this.refresh_free_space(cx);
                 cx.notify();

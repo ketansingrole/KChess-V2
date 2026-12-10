@@ -182,7 +182,7 @@ pub fn try_again_beside(id: impl Into<ElementId>) -> Button {
 /// else the card as `show` fills it.
 pub fn loaded_list<T>(
     card: Div,
-    (data, error): (Option<T>, Option<&SharedString>),
+    (data, error): (Option<T>, Option<SharedString>),
     (retry_id, retry): (
         &'static str,
         impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -193,7 +193,7 @@ pub fn loaded_list<T>(
     palette: &Palette,
 ) -> Div {
     match (data, error) {
-        (_, Some(error)) => card.child(retry_line(retry_id, error.clone(), palette.error, retry)),
+        (_, Some(error)) => card.child(retry_line(retry_id, error, palette.error, retry)),
         (None, None) => card.children(loading),
         (Some(data), None) if is_empty(&data) => card.child(hint(empty, palette)),
         (Some(data), None) => show(card, data),

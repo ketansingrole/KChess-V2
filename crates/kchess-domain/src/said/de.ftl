@@ -2,12 +2,16 @@
 # German, machine-drafted: a draft awaiting native review.
 
 said-data = { $text }
+core-a-blunder = Ein Patzer
+core-a-clock-is-0-to-180-minutes = Eine Uhr hat 0 bis 180 Minuten mit einem Inkrement von 0 bis 180 Sekunden.
 core-a-file-with-that-name-is-already = Eine Datei mit diesem Namen ist schon dort. Wähle einen anderen Namen.
 core-a-game-database-is-not-on-lichess = Eine Partiedatenbank liegt nicht auf Lichess.
 core-a-game-from-a-set-up-position = Eine Partie aus einer aufgebauten Stellung muss eine ungewertete Herausforderung an einen Spieler sein.
 core-a-game-link-has-no-opponent = Ein Partielink nennt keinen Gegner.
 core-a-games-moves-could-not-be-read = Die Züge einer Partie konnten nicht gelesen werden.
 core-a-kchess-core-is-already-running-for = Für dieses Profil läuft bereits ein KChess-Kern.
+core-a-mistake = Ein Fehler
+core-a-move-in-this-line-cant-be-played = Ein Zug in dieser Variante kann nicht gespielt werden
 core-a-move-is-already-being-sent = Ein Zug wird bereits gesendet.
 core-a-repertoire-line-must-be-its-uci = Eine Repertoire-Linie muss aus ihren UCI-Zügen bestehen.
 core-a-repertoires-name-must-be-1-to = Der Name eines Repertoires muss 1 bis 200 Zeichen lang sein.
@@ -18,6 +22,7 @@ core-a-study-chapter-holds-no-game = Ein Studienkapitel enthält keine Partie.
 core-a-study-must-keep-at-least-one = Eine Studie muss mindestens ein Kapitel behalten.
 core-a-tablebase-file-did-not-download-correctly = Eine Endspieldatenbank-Datei wurde nicht richtig heruntergeladen. Versuche es erneut.
 core-a-tablebase-probe-failed = Eine Abfrage der Endspieldatenbank ist fehlgeschlagen.
+core-aborted = Abgebrochen
 core-account-was-logged-out = Das Konto wurde abgemeldet.
 core-activity-correspondence-moves =
     Hat { $moves ->
@@ -95,10 +100,12 @@ core-activity-wins =
          [one] { $count } Sieg
         *[other] { $count } Siege
     }
+core-against-opponent-how = Gegen { $opponent } · { $how }.
 core-alpha-cephei = Alpha Cephei
 core-already-has = { $name } hat bereits { $wanted }.
 core-an-argument-of-could-not-be-written = Ein Argument von { $method } konnte nicht geschrieben werden.
 core-an-engine-search-is-already-active = Eine Engine-Suche läuft bereits.
+core-an-inaccuracy = Eine Ungenauigkeit
 core-analysis-is-unavailable-during-a-live-lichess = Analyse ist während einer laufenden Lichess-Partie nicht verfügbar.
 core-analysis-is-unavailable-until-your-lichess-game = Analyse ist nicht verfügbar, bis dein Lichess-Partiestatus bestätigt ist.
 core-analysis-is-unavailable-while-you-play-in = Analyse ist nicht verfügbar, während du in einer Lichess-Arena spielst.
@@ -118,6 +125,10 @@ core-band-similar = Ähnlich (±49)
 core-band-stronger = Stärker (+50 bis +199)
 core-band-under-20-moves = Unter 20 Züge
 core-band-weaker = Schwächer (−199 bis −50)
+core-best-move = Bester Zug
+core-blunder = Patzer
+core-bottom-player-ran-out-of-time = Unterer Spieler hat die Zeit überschritten
+core-brilliant-move = Brillanter Zug
 core-cancel-the-download-before-deleting-puzzles = Brich den Download ab, bevor du Taktikaufgaben löschst.
 core-cancel-the-import-into-this-database-first = Brich zuerst den Import in diese Datenbank ab.
 core-cancelled-2 = Abgebrochen.
@@ -134,7 +145,11 @@ core-chatgpt-sign-in-failed-try-again = Die ChatGPT-Anmeldung ist fehlgeschlagen
 core-chatgpt-sign-in-timed-out = Die ChatGPT-Anmeldung hat zu lange gedauert.
 core-chatgpt-sign-in-was-cancelled = Die ChatGPT-Anmeldung wurde abgebrochen.
 core-chatgpt-was-disconnected-during-the-sign-in = ChatGPT wurde während der Anmeldung getrennt.
+core-cheat-detected = Betrug erkannt
+core-check = Schach!
 core-checking-lichess-for-an-ongoing-game = Lichess wird nach einer laufenden Partie gefragt…
+core-checkmate = Schachmatt
+core-checkmate-well-done = Schachmatt – gut gemacht!
 core-chess-com-could-not-be-reached-try = Chess.com war nicht erreichbar. Versuche es später erneut.
 core-chess-com-sent-an-answer-kchess-cannot = Chess.com hat eine Antwort gesendet, die KChess nicht lesen kann.
 core-chess-com-sent-more-than-kchess-reads = Chess.com hat mehr gesendet, als KChess liest.
@@ -149,7 +164,69 @@ core-choose-the-games-or-a-search = Wähle die Partien oder eine Suche.
 core-choose-the-stockfish-executable-with-the-file = Wähle die ausführbare Stockfish-Datei mit der Dateiauswahl.
 core-choose-whose-games-to-explore = Wähle, wessen Partien du erkunden möchtest.
 core-choose-your-games-or-a-players-games = Wähle „Deine Partien“ oder die Partien eines Spielers.
+core-clock-session = Uhr-Sitzung
+core-close = Knapp daneben
 core-cloud-evaluation-is-off-turn-it-on = Die Cloud-Bewertung ist aus. Schalte sie zuerst unter Einstellungen › Cloud-Bewertung ein.
+core-coach-allows-mate = Erlaubt Matt.
+core-coach-allows-mate-in = Erlaubt Matt in { $moves }.
+core-coach-fork = { $verb ->
+        [missed] { $san } übersehen, eine Gabel auf { $targets }.
+       *[allows] Erlaubt { $san }, eine Gabel auf { $targets }.
+    }
+core-coach-look-for-a-fork = Suche nach einer Gabel.
+core-coach-look-for-a-pin = Suche nach einer Fesselung.
+core-coach-look-for-the-most-forcing-move = Suche nach dem forcierendsten Zug.
+core-coach-loses-material = Verliert { $points ->
+            [one] { $points } Materialpunkt
+           *[other] { $points } Materialpunkte
+        }.
+core-coach-loses-piece = Verliert { $role ->
+            [pawn] den Bauern
+            [knight] den Springer
+            [bishop] den Läufer
+            [rook] den Turm
+            [king] den König
+           *[queen] die Dame
+        } durch { $san }.
+core-coach-missed-mate = Matt übersehen.
+core-coach-missed-mate-in = Matt in { $moves } übersehen.
+core-coach-missed-winning-material = { $san } übersehen, das { $points ->
+            [one] { $points } Materialpunkt gewinnt
+           *[other] { $points } Materialpunkte gewinnt
+        }.
+core-coach-missed-winning-piece = { $san } übersehen, das { $role ->
+            [pawn] den Bauern
+            [knight] den Springer
+            [bishop] den Läufer
+            [rook] den Turm
+            [king] den König
+           *[queen] die Dame
+        } gewinnt.
+core-coach-pin = { $verb ->
+        [missed] Fesselung von { $pinned } an { $behind } durch { $role ->
+            [pawn] den Bauern
+            [knight] den Springer
+            [bishop] den Läufer
+            [rook] den Turm
+            [king] den König
+           *[queen] die Dame
+        } übersehen.
+       *[allows] Erlaubt die Fesselung von { $pinned } an { $behind } durch { $role ->
+            [pawn] den Bauern
+            [knight] den Springer
+            [bishop] den Läufer
+            [rook] den Turm
+            [king] den König
+           *[queen] die Dame
+        }.
+    }
+core-coach-points-of-material = { $points ->
+        [one] { $points } Materialpunkt
+       *[other] { $points } Materialpunkte
+    }
+core-coach-something-is-undefended = Etwas ist ungedeckt.
+core-coach-there-is-a-forced-mate = Es gibt ein erzwungenes Matt.
+core-coach-there-is-material-to-win = Es gibt Material zu gewinnen.
 core-comma-listed = { $what }, { $more }
 core-connect-a-lichess-account-in-settings-accounts = Verbinde ein Lichess-Konto unter Einstellungen › Konten, um den Eröffnungsexplorer zu nutzen.
 core-connect-in-kchess-to-pair-them = Verbinde @{ $name } in KChess, um sie zu paaren.
@@ -269,6 +346,11 @@ core-create-and-join-tournaments = Turniere zu erstellen und ihnen beizutreten
 core-custom-themes-could-not-be-read = Eigene Designs konnten nicht gelesen werden.
 core-database-worker-failed = Der Datenbank-Worker ist ausgefallen.
 core-decline-a-challenge-sent-to-you-instead = Lehne stattdessen eine an dich gesendete Herausforderung ab.
+core-did-not-start = Nicht begonnen
+core-does-side-attack = { $side ->
+        [white] Greift Weiß { $square } an?
+       *[black] Greift Schwarz { $square } an?
+    }
 core-download-cancelled = Download abgebrochen.
 core-download-the-study-again-before-deleting-its = Lade die Studie erneut herunter, bevor du ihre Kapitel auf Lichess löschst.
 core-draw =
@@ -278,9 +360,28 @@ core-draw =
          [time] Remis auf Zeit
         *[none] Remis
     }
+core-draw-agreed = Remis vereinbart
+core-draw-held-by = { $how ->
+        [stalemate] Remis gehalten – Patt
+        [insufficient] Remis gehalten – ungenügendes Material
+        [repetition] Remis gehalten – dreifache Stellungswiederholung
+       *[fifty] Remis gehalten – 50-Züge-Regel
+    }
+core-draw-offered = Remis angeboten
+core-draw-result = Remis
+core-drawn-by = { $how ->
+        [stalemate] Remis – Patt
+        [insufficient] Remis – ungenügendes Material
+        [repetition] Remis – dreifache Stellungswiederholung
+       *[fifty] Remis – 50-Züge-Regel
+    }
+core-dubious-move = Zweifelhafter Zug
+core-empty-square = Leer
 core-engine-assistance-is-unavailable-during-a-live = Engine-Hilfe ist während einer laufenden Lichess-Partie nicht verfügbar.
 core-engine-assistance-is-unavailable-until-your-lichess = Engine-Hilfe ist nicht verfügbar, bis dein Lichess-Partiestatus bestätigt ist.
 core-engine-assistance-is-unavailable-while-you-play = Engine-Hilfe ist nicht verfügbar, während du in einer Lichess-Arena spielst.
+core-engine-level-full-strength = { $name } · Volle Stärke
+core-engine-level-rated = { $name } · ~{ $elo }
 core-engine-pipes-are-unavailable = Die Engine-Verbindungen sind nicht verfügbar.
 core-engine-search-cancelled = Engine-Suche abgebrochen.
 core-engine-search-superseded = Engine-Suche durch eine neuere ersetzt.
@@ -290,6 +391,15 @@ core-explanations-are-unavailable-during-a-live-lichess = Erklärungen sind wäh
 core-explanations-are-unavailable-until-your-lichess-game = Erklärungen sind nicht verfügbar, bis dein Lichess-Partiestatus bestätigt ist.
 core-explanations-are-unavailable-while-you-play-in = Erklärungen sind nicht verfügbar, während du in einer Lichess-Arena spielst.
 core-fairy-stockfish-which-plays-this-variant-is = Fairy-Stockfish, das diese Variante spielt, fehlt.
+core-far-off = Weit daneben
+core-fen-board-empty = Das Brett ist leer
+core-fen-not-legal = Diese Stellung ist nicht regelgerecht
+core-fen-not-valid = Das ist keine gültige FEN
+core-fen-one-king-each = Jede Seite braucht genau einen König
+core-fen-pawns-on-back-rank = Bauern dürfen nicht auf der ersten oder letzten Reihe stehen
+core-fen-side-not-to-move-in-check = Die Seite, die nicht am Zug ist, steht im Schach
+core-fen-too-many-pieces = Jede Seite darf höchstens 16 Figuren haben
+core-fifty-move-rule = 50-Züge-Regel
 core-file-could-not-be-written = { $name } konnte nicht geschrieben werden: { $reason }
 core-file-problem = { $name }: { $problem }
 core-finish-the-game-on-the-board-before = Beende die Partie auf dem Brett, bevor du eine andere öffnest.
@@ -297,19 +407,29 @@ core-finish-the-game-on-the-board-before-2 = Beende die Partie auf dem Brett, be
 core-finish-the-live-game-on-the-board = Beende die laufende Partie auf dem Brett, bevor du eine andere öffnest.
 core-finish-your-game-before-watching-another = Beende deine Partie, bevor du einer anderen zuschaust.
 core-follow-and-block-players = Spielern zu folgen und sie zu blockieren
+core-forks-allowed = Zugelassene Gabeln
+core-forks-missed = Übersehene Gabeln
+core-free-pieces-missed = Übersehene freie Figuren
 core-game-aborted = Partie abgebrochen
 core-game-database-closed = Partiedatenbank geschlossen.
 core-game-database-stopped-retry-the-operation = Partiedatenbank angehalten. Versuche den Vorgang erneut.
 core-game-history-is-full-export-saved-games = Der Partieverlauf ist voll. Exportiere gespeicherte Partien, um Platz für neue zu schaffen.
 core-game-in-progress = Partie läuft
 core-game-over = Partie beendet
+core-game-started = Partie begonnen
 core-github = GitHub
 core-github-answered-stockfish-for-the-pinned = GitHub lieferte Stockfish { $tag } für das festgelegte { $tag2 }.
 core-githubs-list-of-engine-games-could-not = Die Liste der Engine-Partien auf GitHub konnte nicht gelesen werden.
+core-good-move = Guter Zug
 core-has-every-month = { $name } hat jeden Monat.
 core-has-no-games-that-match = { $username } hat keine passenden Partien.
+core-horde-captured = Horde geschlagen
 core-import-cancelled = Import abgebrochen.
+core-in-progress = Läuft
+core-inaccuracy = Ungenauigkeit
 core-insights-stopped = Einblicke angehalten.
+core-insufficient-material = Ungenügendes Material
+core-interesting-move = Interessanter Zug
 core-invalid-answer-of = Ungültige Antwort von { $method }.
 core-invalid-audio = Ungültige Audiodaten.
 core-invalid-chapter-starting-position = Ungültige Ausgangsstellung des Kapitels.
@@ -345,6 +465,16 @@ core-kchess-is-finishing-the-connection = KChess schließt die Verbindung ab und
 core-kchess-isnt-allowed-to-use-that-file = KChess darf diese Datei oder diesen Ordner nicht verwenden. Prüfe die Berechtigungen oder wähle einen anderen Ordner.
 core-kchesss-data-file-is-damaged = Die Datendatei von KChess ist beschädigt.
 core-kchesss-data-is-in-use-try-again = Die Daten von KChess werden gerade verwendet. Versuche es gleich noch einmal.
+core-king-exploded = König explodiert
+core-king-reached-the-centre = König hat das Zentrum erreicht
+core-king-reached-the-eighth-rank = König hat die achte Reihe erreicht
+core-left-the-game = Partie verlassen
+core-lessons-advanced-tactics = Fortgeschrittene Taktik
+core-lessons-checkmates = Mattbilder
+core-lessons-pawn-endgames = Bauernendspiele
+core-lessons-rook-endgames = Turmendspiele
+core-lessons-tactics = Taktik
+core-lessons-the-basics = Die Grundlagen
 core-lichess = Lichess
 core-lichess-added-no-chapters-a-study-holds = Lichess hat keine Kapitel hinzugefügt. Eine Studie enthält höchstens { $max_chapters } Kapitel.
 core-lichess-added-only-of-chapters-a-study = Lichess hat nur { $added } von { $games } Kapiteln hinzugefügt. Eine Studie enthält höchstens { $max_chapters } Kapitel.
@@ -356,6 +486,7 @@ core-lichess-could-not-read-that-game = Lichess konnte diese Partie nicht lesen.
 core-lichess-created-the-arena-but-sent-details = Lichess hat die Arena erstellt, aber Angaben gesendet, die KChess nicht lesen konnte.
 core-lichess-created-the-broadcast-but-sent-details = Lichess hat die Übertragung erstellt, aber Angaben gesendet, die KChess nicht lesen konnte.
 core-lichess-did-not = Lichess hat nicht: { $what }.
+core-lichess-did-not-accept-the-result = Lichess hat das Ergebnis nicht angenommen: verbinde dein Konto neu.
 core-lichess-did-not-create-the-study = Lichess hat die Studie nicht erstellt.
 core-lichess-did-not-send-the-broadcast = Lichess hat die Übertragung nicht gesendet.
 core-lichess-did-not-send-the-moves = Lichess hat die Züge nicht gesendet.
@@ -417,13 +548,18 @@ core-looking-for-an-opponent = Suche nach einem Gegner…
 core-looking-through-your-endgames-stopped = Die Durchsicht deiner Endspiele wurde angehalten.
 core-lost-connection-check-your-network = Verbindung zu Lichess verloren. Prüfe dein Netzwerk und öffne die Partie erneut.
 core-lost-connection-reconnect-to-recover = Verbindung zu Lichess verloren. Verbinde dich neu, um die Partie wiederherzustellen.
+core-lost-every-piece = Alle Figuren verloren
 core-making-the-repertoire-stopped = Das Erstellen des Repertoires wurde angehalten.
 core-manage-the-teams-you-lead = die Teams zu verwalten, die du leitest
 core-masters-games-are-standard-chess-only = Meisterpartien gibt es nur im Standardschach.
+core-mates-allowed = Zugelassene Matts
+core-mates-missed = Übersehene Matts
 core-missing-cloud-chapter-identity-download-the-study = Die Cloud-Kennung des Kapitels fehlt. Lade die Studie zuerst erneut herunter.
+core-mistake = Fehler
 core-name-the-new-chapter = Benenne das neue Kapitel.
 core-name-the-study = Benenne die Studie.
 core-name-the-study-and-use-up-to = Benenne die Studie und verwende bis zu 64 gültige Kapitel.
+core-no = Nein
 core-no-chess-com-player-is-called = Kein Chess.com-Spieler heißt { $name }.
 core-no-compatible-official-stockfish-download-was-found = Es wurde kein passender offizieller Stockfish-Download gefunden.
 core-no-databases-folder = Kein Datenbankordner.
@@ -437,6 +573,7 @@ core-no-kchess-core-runs-for-this-profile = Für dieses Profil läuft kein KChes
 core-no-kchess-window-can-answer-now = Kein KChess-Fenster kann gerade { $kind } beantworten.
 core-no-lichess-player-is-called = Kein Lichess-Spieler heißt { $username }.
 core-no-lichess-player-named = Kein Lichess-Spieler heißt „{ $player }“.
+core-no-moves-guessed = Keine Züge geraten
 core-no-pinned-stockfish-download-for-this-platform = Für diese Plattform ist kein festgelegter Stockfish-Download vorhanden.
 core-no-such-lichess-user = Kein solcher Lichess-Benutzer „{ $username }“.
 core-no-temporary-folder = Kein temporärer Ordner.
@@ -444,14 +581,33 @@ core-no-token = Kein Token: { $reason }
 core-none-of-these-games-could-be-merged = Keine dieser Partien konnte zusammengeführt werden.
 core-not-a-picture-on-lichess = Kein Bild auf Lichess.
 core-only-challenges-sent-to-you-can-be = Nur an dich gesendete Herausforderungen können angenommen werden.
+core-only-chess-and-chess960-are-practised = Geübt werden nur Schach und Chess960
 core-only-the-first-theme-files-are-read = Nur die ersten { $count } Design-Dateien werden gelesen.
 core-opening-game = Partie wird geöffnet…
 core-opening-popularity-could-not-be-loaded-check = Die Beliebtheit der Eröffnung konnte nicht geladen werden. Prüfe deine Verbindung.
 core-opening-popularity-could-not-be-read = Die Beliebtheit der Eröffnung konnte nicht gelesen werden.
 core-opening-popularity-returned-too-much-data = Die Abfrage der Eröffnungsbeliebtheit lieferte zu viele Daten.
+core-opponent = Gegner
 core-opponent-disconnected = Gegner hat die Verbindung verloren…
+core-opponent-moved = { $opponent } hat gezogen
+core-opponent-offers-a-draw = { $opponent } bietet Remis an.
 core-os-credential-encryption-is-unavailable = Die Verschlüsselung von Zugangsdaten durch das System ist nicht verfügbar.
 core-os-credential-storage-is-unavailable-unlock-the = Der Speicher für Zugangsdaten des Systems ist nicht verfügbar. Entsperre den Schlüsselbund und versuche es erneut.
+core-piece-black-bishop = Schwarzer Läufer
+core-piece-black-king = Schwarzer König
+core-piece-black-knight = Schwarzer Springer
+core-piece-black-pawn = Schwarzer Bauer
+core-piece-black-queen = Schwarze Dame
+core-piece-black-rook = Schwarzer Turm
+core-piece-white-bishop = Weißer Läufer
+core-piece-white-king = Weißer König
+core-piece-white-knight = Weißer Springer
+core-piece-white-pawn = Weißer Bauer
+core-piece-white-queen = Weiße Dame
+core-piece-white-rook = Weißer Turm
+core-pieces-left-hanging = Hängen gelassene Figuren
+core-pins-allowed = Zugelassene Fesselungen
+core-pins-missed = Übersehene Fesselungen
 core-port-is-busy-close-what-uses-it = Port { $first_port } ist belegt. Schließe, was ihn nutzt, und versuche es erneut.
 core-position-lookup-could-not-be-saved = Die Stellungsabfrage konnte nicht gespeichert werden.
 core-position-lookup-failed-check-your-connection-and = Die Stellungsabfrage ist fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.
@@ -462,6 +618,7 @@ core-position-lookup-was-cancelled = Die Stellungsabfrage wurde abgebrochen.
 core-position-lookups-are-unavailable-during-a-live = Stellungsabfragen sind während einer laufenden Lichess-Partie nicht verfügbar.
 core-position-lookups-are-unavailable-until-your-lichess = Stellungsabfragen sind nicht verfügbar, bis dein Lichess-Partiestatus bestätigt ist.
 core-position-lookups-are-unavailable-while-you-play = Stellungsabfragen sind nicht verfügbar, während du in einer Lichess-Arena spielst.
+core-puzzle-database-contains-an-oversized-line = Die Aufgabendatenbank enthält eine übergroße CSV-Zeile.
 core-puzzle-import-cancelled = Import der Taktikaufgaben abgebrochen.
 core-puzzle-service-closed = Der Taktikaufgaben-Dienst wurde geschlossen.
 core-puzzle-service-stopped-retry-the-operation = Der Taktikaufgaben-Dienst wurde angehalten. Versuche den Vorgang erneut.
@@ -475,16 +632,29 @@ core-reconnect-to-your-current-game-before-opening = Verbinde dich erneut mit de
 core-reconnect-your-lichess-account-to-use-this = Verbinde dein Lichess-Konto neu, um diese Engine zu verwenden.
 core-reconnecting = Verbindung wird wiederhergestellt…
 core-recovery-cancelled = Wiederherstellung abgebrochen.
+core-resignation = Aufgabe
 core-review-is-unavailable-during-a-live-lichess = Die Auswertung ist während einer laufenden Lichess-Partie nicht verfügbar.
 core-review-is-unavailable-until-your-lichess-game = Die Auswertung ist nicht verfügbar, bis dein Lichess-Partiestatus bestätigt ist.
 core-review-is-unavailable-while-you-play-in = Die Auswertung ist nicht verfügbar, während du in einer Lichess-Arena spielst.
 core-s-lichess-login-is-unavailable-reconnect-it = Die Lichess-Anmeldung von @{ $account } ist nicht verfügbar. Verbinde es neu unter Einstellungen › Konten.
+core-san-your-move = { $san }. Du bist am Zug.
 core-save-them-outside-kchesss-own-folder = Speichere sie außerhalb des eigenen Ordners von KChess.
 core-schedule-bulk-pairings = Massenpaarungen anzusetzen
 core-send-private-messages = private Nachrichten zu senden
 core-share-this-computers-engine-on-lichess = die Engine dieses Computers auf Lichess zu teilen
+core-side-resigned = { $side ->
+        [white] Weiß hat aufgegeben
+       *[black] Schwarz hat aufgegeben
+    }
+core-side-to-play = { $side ->
+        [white] Weiß am Zug
+       *[black] Schwarz am Zug
+    }
 core-signed-in-to = Bei { $service } angemeldet
+core-some-way-off = Ein Stück daneben
 core-speech-recognition-stopped-try-again = Die Spracherkennung wurde angehalten. Versuche es erneut.
+core-spot-on = Genau richtig
+core-stalemate = Patt
 core-stockfish = Stockfish
 core-stockfish-archive-contains-a-link = Das Stockfish-Archiv enthält einen Link.
 core-stockfish-archive-contains-an-unsupported-entry = Das Stockfish-Archiv enthält einen nicht unterstützten Eintrag.
@@ -501,8 +671,12 @@ core-stockfish-download-was-incomplete = Der Stockfish-Download war unvollständ
 core-stockfish-executable-was-missing-from-the-release = Die ausführbare Stockfish-Datei fehlte in der Version.
 core-stockfish-found-no-legal-move = Stockfish hat keinen zulässigen Zug gefunden.
 core-stockfish-is-being-updated-retry-shortly = Stockfish wird gerade aktualisiert. Versuche es gleich erneut.
+core-stockfish-level = Stockfish Stufe { $level }
+core-stockfish-ran-out-of-time = Stockfish hat die Zeit überschritten
 core-stockfish-stopped-unexpectedly-choose-another-engine-or = Stockfish wurde unerwartet beendet. Wähle eine andere Engine oder versuche es erneut.
 core-stockfish-timed-out-retry-or-choose-another = Stockfish hat zu lange gebraucht. Versuche es erneut oder wähle eine andere Engine.
+core-stockfish-won = Stockfish hat gewonnen
+core-stopped-before-the-game-ended = Vor Ende der Partie beendet
 core-sync-was-cancelled = Die Synchronisierung wurde abgebrochen.
 core-tablebases-cover-positions-with-up-to-seven = Endspieldatenbanken decken Stellungen mit bis zu sieben Steinen und ohne Rochaderechte ab.
 core-tablebases-cover-standard-chess-atomic-and-antichess = Endspieldatenbanken decken Standardschach, Atomic und Antichess ab.
@@ -531,6 +705,7 @@ core-that-game-is-not-in-this-database = Diese Partie ist nicht in dieser Datenb
 core-that-game-is-not-on-lichess = Diese Partie ist nicht auf Lichess.
 core-that-game-is-too-long-to-open = Diese Partie ist zu lang zum Öffnen.
 core-that-game-names-no-event = Diese Partie nennt kein Turnier.
+core-that-is-the-result-to-aim-for = Genau dieses Ergebnis ist hier das Ziel.
 core-that-line-is-not-legal = Diese Linie ist nicht zulässig.
 core-that-material-is-not-one-a-game = Dieses Material kann in keiner Partie vorkommen.
 core-that-name-is-not-in-this-database = Dieser Name ist nicht in dieser Datenbank.
@@ -629,6 +804,18 @@ core-the-old-profiles-games-are-not-a = Die Partien des alten Profils sind keine
 core-the-opening-description-could-not-be-read = Die Beschreibung der Eröffnung konnte nicht gelesen werden.
 core-the-opening-description-returned-too-much-data = Die Abfrage der Eröffnungsbeschreibung lieferte zu viele Daten.
 core-the-os-credential-key-could-not-be = Der Schlüssel für die Zugangsdaten im System konnte nicht gespeichert werden. Melde dich erneut an.
+core-the-piece-black-bishop = der schwarze Läufer
+core-the-piece-black-king = der schwarze König
+core-the-piece-black-knight = der schwarze Springer
+core-the-piece-black-pawn = der schwarze Bauer
+core-the-piece-black-queen = die schwarze Dame
+core-the-piece-black-rook = der schwarze Turm
+core-the-piece-white-bishop = der weiße Läufer
+core-the-piece-white-king = der weiße König
+core-the-piece-white-knight = der weiße Springer
+core-the-piece-white-pawn = der weiße Bauer
+core-the-piece-white-queen = die weiße Dame
+core-the-piece-white-rook = der weiße Turm
 core-the-players-games-could-not-be-read = Die Partien des Spielers konnten nicht gelesen werden. Versuche es erneut.
 core-the-profile-import-stopped = Der Profilimport wurde angehalten.
 core-the-profile-is-unavailable = Das Profil ist nicht verfügbar: { $reason }
@@ -639,11 +826,13 @@ core-the-puzzle-database-is-already-downloading = Die Taktikaufgaben-Datenbank w
 core-the-puzzle-database-isnt-downloaded-yet-download = Die Taktikaufgaben-Datenbank ist noch nicht heruntergeladen. Lade sie herunter, um offline zu trainieren.
 core-the-read-stopped = Das Lesen wurde angehalten.
 core-the-repertoire-check-stopped = Die Repertoireprüfung wurde angehalten.
+core-the-reviews-start-is-not-a-legal-position = Der Anfang der Analyse ist keine regelgerechte Stellung.
 core-the-saved-study-library-is-damaged-its = Die gespeicherte Studienbibliothek ist beschädigt. Ihre Daten wurden aufbewahrt; stelle eine Sicherung wieder her, bevor du Studien bearbeitest.
 core-the-search-failed = Die Suche ist fehlgeschlagen.
 core-the-search-stopped = Die Suche wurde angehalten.
 core-the-seek-ended-try-again = Die Suche wurde beendet. Suche erneut nach einer Partie.
 core-the-settings-are-not-an-object = Die Einstellungen sind kein Objekt.
+core-the-setup-is-not-a-legal-position = Die Ausgangsstellung ist nicht regelgerecht.
 core-the-socket-could-not-open = Der Socket konnte nicht geöffnet werden: { $reason }
 core-the-socket-folder-is-unavailable = Der Socket-Ordner ist nicht verfügbar: { $reason }
 core-the-stockfish-download-is-not-from-the = Der Stockfish-Download stammt nicht aus der offiziellen Veröffentlichung.
@@ -661,6 +850,7 @@ core-the-voice-model-took-too-long-to = Das Sprachmodell hat zu lange zum Laden 
 core-the-voice-model-was-deleted = Das Sprachmodell wurde gelöscht.
 core-these-boards-are-no-longer-being-watched = Diese Bretter werden nicht mehr beobachtet.
 core-these-games-are-too-many-for-one = Diese Partien sind zu viele für ein Kapitel.
+core-third-check = Drittes Schach
 core-this-account-was-removed-during-sync = Dieses Konto wurde während der Synchronisierung entfernt.
 core-this-account-was-saved-by-an-older = Dieses Konto wurde von einer älteren KChess-Version gespeichert. Verbinde dein Konto neu.
 core-this-account-was-saved-by-another-kchess = Dieses Konto wurde von einer anderen KChess-App gespeichert. Verbinde dein Konto neu.
@@ -674,16 +864,22 @@ core-this-game-is-no-longer-in-progress = Diese Partie läuft nicht mehr.
 core-this-game-is-open-on-another-device = Diese Partie ist auf einem anderen Gerät geöffnet. Verbinde dich neu, um sie hier zu spielen.
 core-this-game-was-continued-elsewhere-open-it = Diese Partie wurde anderswo fortgesetzt. Öffne sie erneut, um die neuesten Züge zu sehen.
 core-this-operation-was-aborted = Dieser Vorgang wurde abgebrochen
+core-this-position-is-winning-try-again = Diese Stellung ist gewonnen; versuche es noch einmal.
 core-this-profile-was-used-by-a-newer = Dieses Profil wurde von einer neueren KChess-Version verwendet. Aktualisiere KChess, um es zu öffnen.
 core-this-review-cannot-be-analysed = Diese Überprüfung kann nicht analysiert werden: { $reason }.
 core-this-round-is-no-longer-in-the = Diese Runde ist nicht mehr Teil der Übertragung.
 core-this-saved-data-is-damaged-or-from = Diese gespeicherten Daten sind beschädigt oder stammen von einer neueren KChess-Version. Sie wurden aufbewahrt; stelle eine Sicherung wieder her oder aktualisiere KChess, bevor du sie änderst.
+core-this-session-cannot-be-saved = Diese Sitzung kann nicht gespeichert werden.
 core-this-session-is-too-large-to-save = Diese Sitzung ist zu groß, um automatisch gespeichert zu werden. Exportiere eine PGN-Kopie.
 core-this-study-is-too-large-to-save = Diese Studie ist zu groß, um automatisch gespeichert zu werden. Exportiere eine PGN-Kopie.
 core-this-study-was-changed-in-another-kchess = Diese Studie wurde in einem anderen KChess-Fenster geändert. Lade sie neu, um die neueste Fassung zu sehen.
 core-this-tournament-has-no-games-yet = Dieses Turnier hat noch keine Partien.
 core-this-view-preference-is-too-large-to = Diese Ansichtseinstellung ist zu groß zum Speichern.
 core-those-games-can-no-longer-be-put = Diese Partien können nicht mehr zurückgelegt werden.
+core-threefold-repetition = Dreifache Stellungswiederholung
+core-time-out = Zeit abgelaufen
+core-time-out-mate-impossible = Zeit abgelaufen, aber Matt war unmöglich
+core-time-ran-out-mate-impossible = Die Zeit ist abgelaufen, aber Matt war unmöglich
 core-tokens-is-not-an-object = tokens ist kein Objekt
 core-too-many-broadcast-alerts = Zu viele Übertragungsbenachrichtigungen.
 core-too-many-broadcast-alerts-remove-one-first = Zu viele Übertragungsbenachrichtigungen. Entferne zuerst eine.
@@ -700,7 +896,25 @@ core-too-many-repertoire-notes-are-saved = Zu viele Repertoirenotizen sind gespe
 core-too-many-repertoires-are-scheduled = Zu viele Repertoires sind geplant.
 core-too-many-view-preferences-are-saved = Zu viele Ansichtseinstellungen sind gespeichert.
 core-took-too-long-to-load = { $what } hat zu lange zum Laden gebraucht.
+core-top-player-ran-out-of-time = Oberer Spieler hat die Zeit überschritten
+core-try-the-position-again = Versuche die Stellung noch einmal.
 core-turn-voice-input-off-to-delete-its = Schalte die Spracheingabe aus, um ihr Sprachmodell zu löschen.
+core-tv-antichess = Antischach
+core-tv-atomic = Atomschach
+core-tv-best = Bestbewertet
+core-tv-blitz = Blitz
+core-tv-bot = Bots
+core-tv-bullet = Bullet
+core-tv-chess960 = Chess960
+core-tv-classical = Klassisch
+core-tv-computer = Computer
+core-tv-crazyhouse = Crazyhouse
+core-tv-horde = Horde
+core-tv-king-of-the-hill = King of the Hill
+core-tv-racing-kings = Racing Kings
+core-tv-rapid = Schnellschach
+core-tv-three-check = Dreischach
+core-tv-ultra-bullet = UltraBullet
 core-unknown-core-method = Unbekannte Kernmethode { $method }.
 core-unreadable = unlesbar
 core-unreadable-tablebase-list-line = Unlesbare Zeile der Endspieldatenbank-Liste: { $line }
@@ -708,6 +922,7 @@ core-unsupported-stockfish-archive = Nicht unterstütztes Stockfish-Archiv.
 core-unsupported-value = Nicht unterstützter Wert { $other }.
 core-use-the-engines-registered-on-your-account = die auf deinem Konto registrierten Engines verwenden
 core-use-up-to-64-valid-chapters = Verwende bis zu 64 gültige Kapitel.
+core-variant-win = Sieg nach Variantenregel
 core-voice-input-is-closing = Die Spracheingabe wird beendet.
 core-voice-input-is-in-use-in-another = Die Spracheingabe wird in einem anderen KChess-Fenster verwendet.
 core-voice-input-isnt-available-in-this-build = Die Spracheingabe ist in dieser Version nicht verfügbar.
@@ -719,9 +934,16 @@ core-voice-model-is-unavailable = Das Sprachmodell ist nicht verfügbar.
 core-voice-model-preparation-stopped-unexpectedly = Die Vorbereitung des Sprachmodells wurde unerwartet beendet.
 core-voice-model-preparation-timed-out = Die Vorbereitung des Sprachmodells hat das Zeitlimit überschritten.
 core-voice-model-preparation-was-cancelled = Die Vorbereitung des Sprachmodells wurde abgebrochen.
+core-what-is-on = Was steht auf { $square }?
+core-where-is-piece = Wo steht { $piece }?
 core-with-reason = { $message } { $reason }
 core-withdraw-your-own-challenge-instead = Ziehe stattdessen deine eigene Herausforderung zurück.
 core-write-the-pieces-as-each-sides-like = Schreibe die Figuren als die jeder Seite, etwa Sd5 gegen e6.
+core-yes = Ja
+core-you-are-playing-as = Du spielst gegen { $opponent } mit { $side ->
+        [white] Weiß
+       *[black] Schwarz
+    }.
 core-you-can-close-this-tab = Du kannst diesen Browser-Tab schließen.
 core-you-can-close-this-tab-and-continue = Du kannst diesen Browser-Tab schließen und in KChess weitermachen.
 core-you-lost =
@@ -734,6 +956,10 @@ core-you-lost =
          [time] Du hast auf Zeit verloren
         *[none] Du hast verloren
     }
+core-you-lost-notice = Du hast verloren
+core-you-ran-out-of-time = Deine Zeit ist abgelaufen
+core-you-resigned = Du hast aufgegeben
+core-you-were-checkmated = Du wurdest mattgesetzt
 core-you-won =
     { $how ->
          [checkmate] Du hast durch Schachmatt gewonnen
@@ -744,6 +970,7 @@ core-you-won =
          [time] Du hast auf Zeit gewonnen
         *[none] Du hast gewonnen
     }
+core-you-won-notice = Du hast gewonnen
 core-your-account-was-not-connected = Dein { $service }-Konto wurde nicht verbunden. Kehre zu KChess zurück, um es erneut zu versuchen, sobald du bereit bist.
 core-your-games-cant-be-renamed = „Deine Partien“ kann nicht umbenannt werden.
 core-your-games-could-not-be-read-try = Deine Partien konnten nicht gelesen werden. Versuche es erneut.
@@ -752,4 +979,6 @@ core-your-games-follows-the-games-you-sync-2 = „Deine Partien“ folgt den Par
 core-your-games-holds-only-your-own-games = „Deine Partien“ enthält nur deine eigenen Partien.
 core-your-games-names-the-players-as-their = „Deine Partien“ benennt die Spieler so, wie ihre Konten es tun.
 core-your-games-stopped-it-is-written-again = „Deine Partien“ wurde angehalten. Es wird beim nächsten Mal erneut geschrieben.
+core-your-move-notice = Du bist am Zug.
 core-your-studies-are-too-large-to-download = Deine Studien sind zu groß, um sie auf einmal herunterzuladen.
+core-youre-offline-choose-downloaded = Du bist offline. Wähle „Heruntergeladen“, um Aufgaben auf diesem Gerät zu nutzen, oder verbinde dich für Online-Aufgaben neu.

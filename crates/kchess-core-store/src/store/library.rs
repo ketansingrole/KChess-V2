@@ -938,7 +938,7 @@ mod tests {
             result: local
                 .result
                 .map(|end| kchess_domain::records::games::GameEnd {
-                    reason: "r".repeat(90),
+                    reason: kchess_contracts::said::Said::data("r".repeat(90)),
                     ..end
                 }),
             ..match &continued {

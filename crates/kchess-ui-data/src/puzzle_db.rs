@@ -27,7 +27,7 @@ pub struct PuzzleDb {
     status: Entity<Live<calls::PuzzleDbStatus>>,
     progress: Option<PuzzleDbProgress>,
     /// Why the last download or delete failed, until the next one.
-    error: Option<String>,
+    error: Option<kchess_contracts::said::Said>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -112,7 +112,7 @@ impl PuzzleDb {
     }
 
     fn failed(&mut self, cause: &kchess_contracts::CoreError) {
-        self.error = Some(crate::loading::failure("puzzle-db", cause));
+        self.error = Some(crate::loading::failed("puzzle-db", cause));
     }
 
     fn install(&mut self, cx: &mut Context<Self>) {
@@ -197,9 +197,9 @@ impl PuzzleDb {
     /// The failure shown: the last download's or delete's, or else the last read's.
     fn shown_error(&self, cx: &App) -> Option<SharedString> {
         self.error
-            .clone()
-            .map(Into::into)
-            .or_else(|| self.status.read(cx).error().cloned())
+            .as_ref()
+            .map(|error| kchess_ui::text::said(error).into())
+            .or_else(|| self.status.read(cx).error())
     }
 
     /// How far the download has come, as a bar's share and in words.

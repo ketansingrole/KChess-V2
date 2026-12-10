@@ -12,7 +12,12 @@ pub(crate) type NextPuzzle = Box<dyn Fn(&mut Window, &mut App)>;
 /// The puzzle's idea, shown with the hint.
 fn clue(puzzle: &Puzzle) -> Option<AnyElement> {
     let clue = kchess_domain::coach::puzzle_clue(&puzzle.fen, &puzzle.solution)?;
-    Some(div().text_size(font::BODY).child(clue).into_any_element())
+    Some(
+        div()
+            .text_size(font::BODY)
+            .child(text::said(&clue))
+            .into_any_element(),
+    )
 }
 
 /// Whether a coach may speak: outside help on a puzzle that counts for a rating is cheating, so a

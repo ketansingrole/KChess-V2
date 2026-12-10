@@ -5,6 +5,7 @@
 use crate::loading::Loading;
 use futures::FutureExt as _;
 use kchess_contracts::calls;
+use kchess_contracts::said::Said;
 use kchess_contracts::check::LichessId;
 use kchess_contracts::types::{
     BroadcastGame, BroadcastSection, BroadcastSummary, BroadcastTourDetail, BroadcastUpdate,
@@ -204,7 +205,7 @@ pub(crate) struct Broadcasts {
     /// the bell was pressed, answered after it, once turned the alert back off.
     pub(super) alerts: Entity<Live<calls::BroadcastAlerts>>,
     /// Why the last change of an alert failed.
-    alert_error: Option<String>,
+    alert_error: Option<Said>,
     _alerts_seen: Subscription,
     round: String,
     round_select: Entity<SelectState<Vec<Choice>>>,
@@ -316,7 +317,7 @@ impl Broadcasts {
     }
 
     /// A round's update: new boards and moves; an error once it ends badly.
-    pub(crate) fn update(&mut self, update: &BroadcastUpdate) -> Option<String> {
+    pub(crate) fn update(&mut self, update: &BroadcastUpdate) -> Option<Said> {
         let ended = update.ended == Some(true);
         for game in &update.games {
             let id = game.id.clone();
@@ -350,7 +351,7 @@ impl Broadcasts {
         if ended {
             self.pause_clocks();
             self.ended = true;
-            return update.error.as_ref().map(text::said);
+            return update.error.clone();
         }
         None
     }

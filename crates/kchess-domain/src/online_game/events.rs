@@ -204,15 +204,19 @@ impl Run<'_> {
         }
         if notify && previous == GamePhase::Playing {
             let outcome = if *reason == GameStatus::Aborted {
-                "Game aborted"
+                said::GAME_ABORTED
             } else if winner.is_none() {
-                "Draw"
+                said::DRAW_RESULT
             } else if winner == Some(self.m.online_color) {
-                "You won"
+                said::YOU_WON_NOTICE
             } else {
-                "You lost"
+                said::YOU_LOST_NOTICE
             };
-            let body = format!("Against {} · {reason}.", self.m.online_opponent);
+            let how = reason
+                .known()
+                .and_then(GameStatus::label)
+                .unwrap_or_else(|| Said::data(reason.to_string()));
+            let body = said::against_opponent_how(&self.m.online_opponent, how);
             self.notify(NotificationKind::GameEvents, outcome, body);
         }
     }
@@ -230,22 +234,19 @@ impl Run<'_> {
         self.m.online_id = id;
         self.m.online_color = game.color.unwrap_or(Color::White);
         let opponent = game.opponent.clone().unwrap_or_default();
-        self.m.online_opponent = opponent.username.unwrap_or_else(|| "Opponent".into());
+        self.m.online_opponent = opponent
+            .username
+            .map_or(said::OPPONENT, Said::data);
         self.m.online_game_rated = game.rated.unwrap_or(false);
         self.m.opponent_id = opponent.id.unwrap_or_default();
         self.m.online_phase = GamePhase::Playing;
         self.m.online_status = Some(said::GAME_IN_PROGRESS);
         if !game.correspondence() {
-            let body = format!(
-                "You are playing {} as {}.",
-                self.m.online_opponent,
-                if color::name(self.m.online_color) == "white" {
-                    "White"
-                } else {
-                    "Black"
-                }
+            let body = said::you_are_playing_as(
+                &self.m.online_opponent,
+                color::name(self.m.online_color),
             );
-            self.notify(NotificationKind::GameEvents, "Game started", body);
+            self.notify(NotificationKind::GameEvents, said::GAME_STARTED, body);
         }
     }
 
@@ -351,11 +352,11 @@ impl Run<'_> {
             // A move by the other colour than ours is the opponent's.
             if crate::rules::fen_turn(&replayed.setup.fen) == self.m.online_color {
                 let body = match &san {
-                    Some(san) => format!("{san}. Your move."),
-                    None => "Your move.".to_string(),
+                    Some(san) => said::san_your_move(san),
+                    None => said::YOUR_MOVE_NOTICE,
                 };
-                let title = format!("{} moved", self.m.online_opponent);
-                self.notify(NotificationKind::OpponentMove, &title, body);
+                let title = said::opponent_moved(&self.m.online_opponent);
+                self.notify(NotificationKind::OpponentMove, title, body);
                 // A new move answers any takeback request.
                 self.m.takeback_offer = Offer::None;
             }
@@ -364,8 +365,8 @@ impl Run<'_> {
         let their_draw = state.draw(!white);
         let my_draw = state.draw(white);
         if their_draw && self.m.draw_offer != Offer::Theirs && !full {
-            let body = format!("{} offers a draw.", self.m.online_opponent);
-            self.notify(NotificationKind::GameEvents, "Draw offered", body);
+            let body = said::opponent_offers_a_draw(&self.m.online_opponent);
+            self.notify(NotificationKind::GameEvents, said::DRAW_OFFERED, body);
         }
         self.m.draw_offer = if their_draw {
             Offer::Theirs

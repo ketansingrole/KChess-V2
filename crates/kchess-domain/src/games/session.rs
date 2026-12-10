@@ -104,7 +104,7 @@ impl SessionDocument {
         }
     }
 
-    pub fn checked(self, kind: SessionKind) -> Result<SessionDocument, String> {
+    pub fn checked(self, kind: SessionKind) -> Result<SessionDocument, crate::said::Said> {
         let checked = match (kind, self) {
             (SessionKind::Analysis, Self::Analysis(session)) => {
                 session.checked().map(Self::Analysis)
@@ -121,7 +121,7 @@ impl SessionDocument {
             ) => kept_identity(identity).map(Self::Archive),
             _ => None,
         };
-        checked.ok_or_else(|| SESSION_REFUSED.to_string())
+        checked.ok_or(SESSION_REFUSED)
     }
 
     pub fn stored(&self) -> serde_json::Result<Value> {
@@ -143,7 +143,7 @@ impl SessionDocument {
     }
 }
 
-pub const SESSION_REFUSED: &str = "This session cannot be saved.";
+pub const SESSION_REFUSED: crate::said::Said = crate::said::THIS_SESSION_CANNOT_BE_SAVED;
 
 const ANALYSIS_VERSION: u8 = 1;
 const LOCAL_VERSION: u8 = 1;
@@ -218,7 +218,7 @@ impl LocalSession {
                 .filter(|clock| keepable(clock.white) && keepable(clock.black)),
             times: self.times.map(kept_times),
             result: self.result.map(|end| GameEnd {
-                reason: js::slice_utf16(&end.reason, RESULT_REASON_MAX).to_string(),
+                reason: kept_reason(end.reason),
                 winner: end.winner,
             }),
             setup: self.setup,
@@ -455,13 +455,24 @@ struct StoredResult {
     #[serde(default)]
     winner: Loose<String>,
     #[serde(default)]
-    reason: Loose<String>,
+    reason: Loose<Value>,
+}
+
+fn kept_reason(reason: crate::said::Said) -> crate::said::Said {
+    match reason.data_text() {
+        Some(text) => crate::said::Said::data(js::slice_utf16(text, RESULT_REASON_MAX)),
+        None => reason,
+    }
 }
 
 impl StoredResult {
     fn end(self) -> Option<GameEnd> {
+        let reason = match self.reason.0? {
+            Value::String(text) => crate::records::games::recorded(&text),
+            written => serde_json::from_value(written).ok()?,
+        };
         Some(GameEnd {
-            reason: self.reason.0?,
+            reason,
             winner: color_named(self.winner.0.as_deref()),
         })
     }
@@ -643,8 +654,9 @@ mod tests {
 
     const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-    fn sent(kind: SessionKind, sent: Value) -> Result<SessionDocument, String> {
-        let typed: SessionDocument = serde_json::from_value(sent).map_err(|e| e.to_string())?;
+    fn sent(kind: SessionKind, sent: Value) -> Result<SessionDocument, crate::said::Said> {
+        let typed: SessionDocument =
+            serde_json::from_value(sent).map_err(|e| crate::said::Said::data(e.to_string()))?;
         typed.checked(kind)
     }
 
@@ -712,7 +724,12 @@ mod tests {
             panic!("a local game");
         };
         assert!(local.clock.is_some());
-        assert_eq!(local.result.map(|end| end.reason.len()), Some(80));
+        assert_eq!(
+            local
+                .result
+                .and_then(|end| end.reason.data_text().map(str::len)),
+            Some(80)
+        );
         let mut timed = computer(&["e2e4", "e7e5"]);
         timed.ply = 9;
         timed.clock = Some(Clock {
@@ -751,7 +768,7 @@ mod tests {
 
     #[test]
     fn a_session_of_another_kind_cannot_be_saved() {
-        let refused = Err(SESSION_REFUSED.to_string());
+        let refused = Err(SESSION_REFUSED);
         let game = SessionDocument::Computer(computer(&[]));
         assert_eq!(game.clone().checked(SessionKind::Local), refused);
         assert_eq!(game.checked(SessionKind::ArchiveBoard), refused);
@@ -819,7 +836,8 @@ mod tests {
             ),
             Some(json!({
                 "setup": { "variant": "standard", "fen": START }, "moves": [], "clock": null,
-                "times": { "white": 0, "black": 0 }, "result": { "reason": "Agreed" },
+                "times": { "white": 0, "black": 0 },
+                "result": { "reason": { "id": "said-data", "args": { "text": "Agreed" } } },
             }))
         );
         assert_eq!(
@@ -880,7 +898,7 @@ mod tests {
         assert_eq!(kept.moves.len(), 5);
         assert_eq!(
             sent(SessionKind::Computer, session("standard", START)),
-            Err(SESSION_REFUSED.into())
+            Err(SESSION_REFUSED)
         );
     }
 

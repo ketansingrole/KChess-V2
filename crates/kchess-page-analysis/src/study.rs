@@ -56,7 +56,7 @@ impl AnalysisPage {
                         this.study.clear();
                         this.chapter.clear();
                         this.study_pgn.clear();
-                        this.study_error = Some(STALE_COPY.to_string());
+                        this.study_error = Some(STALE_COPY.into());
                     }
                     // The failure is the study's: shown while the board still holds it, and not on a
                     // game or study opened since.
@@ -64,7 +64,7 @@ impl AnalysisPage {
                         if this.study_pgn == text {
                             this.study_pgn = previous;
                         }
-                        this.study_error = Some(crate::loading::failure("study", &cause));
+                        this.study_error = Some(crate::loading::failed("study", &cause));
                     }
                     Err(_) => {}
                 }
@@ -80,14 +80,14 @@ impl AnalysisPage {
     pub(crate) fn flush_study(
         &mut self,
         cx: &mut Context<Self>,
-    ) -> impl Future<Output = Result<(), String>> + 'static + use<> {
+    ) -> impl Future<Output = Result<(), Said>> + 'static + use<> {
         // Nothing new to write: the write still on its way (an autosave) is what to wait for.
         let save = self
             .persist_study(cx)
             .or_else(|| self.study_writing.as_ref().map(|(_, save)| save.clone()));
         async move {
             match save {
-                Some(save) => save.await.map(|_| ()).map_err(|cause| cause.message),
+                Some(save) => save.await.map(|_| ()).map_err(|cause| cause.said),
                 None => Ok(()),
             }
         }
@@ -99,7 +99,7 @@ impl AnalysisPage {
         id: &str,
         chapter: Option<&str>,
         cx: &mut Context<Self>,
-    ) -> Result<(), String> {
+    ) -> Result<(), Said> {
         let library = cx.global::<StudyHandle>().0.clone();
         let opened = library.read(cx).study(id).and_then(|study| {
             chapter
@@ -128,7 +128,7 @@ impl AnalysisPage {
         &mut self,
         name: String,
         cx: &mut Context<Self>,
-    ) -> Task<Result<String, String>> {
+    ) -> Task<Result<String, Said>> {
         self.persist_study(cx);
         self.navigation += 1;
         let navigation = self.navigation;
@@ -161,7 +161,7 @@ impl AnalysisPage {
                     .study(&id)
                     .and_then(|study| Some(study.chapters.first()?.id.clone()));
                 let Some(chapter) = chapter else {
-                    return Err(text::analysis::THE_SAVED_STUDY_HAS_NO_CHAPTER.to_string());
+                    return Err(text::analysis::THE_SAVED_STUDY_HAS_NO_CHAPTER.into());
                 };
                 this.study = id.clone();
                 this.chapter = chapter;
@@ -171,7 +171,7 @@ impl AnalysisPage {
                 cx.notify();
                 Ok(id)
             })
-            .map_err(|_| text::analysis::THE_ANALYSIS_BOARD_CLOSED.to_string())?
+            .map_err(|_| Said::from(text::analysis::THE_ANALYSIS_BOARD_CLOSED))?
         })
     }
 

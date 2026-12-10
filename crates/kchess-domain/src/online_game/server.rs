@@ -290,14 +290,13 @@ pub struct Player {
 }
 
 impl Player {
-    /// How the board names the player: the account, Stockfish's level, or "Opponent".
-    pub(crate) fn shown_name(&self) -> String {
+    pub(crate) fn shown_name(&self) -> crate::said::Said {
         match (&self.name, self.ai_level) {
-            (Some(name), _) => name.clone(),
+            (Some(name), _) => crate::said::Said::data(name.clone()),
             (None, Some(level)) if level != 0.0 && !level.is_nan() => {
-                format!("Stockfish level {}", js::number_to_string(level))
+                crate::said::stockfish_level(js::number_to_string(level))
             }
-            _ => "Opponent".into(),
+            _ => crate::said::OPPONENT,
         }
     }
 }

@@ -39,7 +39,7 @@ pub(crate) struct GameFinder {
     epoch: Epoch,
     /// The row of the game being fetched.
     opening: Option<usize>,
-    error: Option<SharedString>,
+    error: Option<kchess_contracts::said::Said>,
     /// A game from your databases, shown when there is one.
     databases: Entity<DatabaseFinder>,
     _subscriptions: Vec<Subscription>,
@@ -145,7 +145,7 @@ impl GameFinder {
                     }
                     Err(cause) => {
                         this.player = None;
-                        this.error = Some(kchess_ui_app::loading::failure("guess", &cause).into());
+                        this.error = Some(kchess_ui_app::loading::failed("guess", &cause));
                     }
                 }
                 cx.notify();
@@ -186,7 +186,7 @@ impl GameFinder {
                 match answer {
                     Ok(pgn) => cx.emit(Found::Game { pgn, side }),
                     Err(cause) => {
-                        this.error = Some(kchess_ui_app::loading::failure("guess", &cause).into())
+                        this.error = Some(kchess_ui_app::loading::failed("guess", &cause))
                     }
                 }
                 cx.notify();
@@ -257,7 +257,8 @@ impl GameFinder {
             .child(widgets::heading(text::practice::A_PLAYERS_GAMES, palette))
             // Centred, as Players' and Following's searches are.
             .child(player_search::centred_search(search, None))
-            .children(self.error.clone().map(|error| {
+            .children(self.error.as_ref().map(|error| {
+                let error = SharedString::from(text::said(error));
                 div()
                     .id("guess-find-error")
                     .w_full()

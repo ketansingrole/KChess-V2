@@ -35,7 +35,7 @@ pub struct GameDb {
     status: Entity<Live<calls::GameDbStatus>>,
     progress: Option<GameDbProgress>,
     /// Why the last import, download or delete failed, until the next one.
-    error: Option<String>,
+    error: Option<kchess_contracts::said::Said>,
     /// Cancel was asked of the import under way: its refusal is no failure to show.
     cancelling: bool,
     _subscriptions: Vec<Subscription>,
@@ -177,9 +177,9 @@ impl GameDb {
     #[doc(hidden)]
     pub fn error(&self, cx: &App) -> Option<SharedString> {
         self.error
-            .clone()
-            .map(Into::into)
-            .or_else(|| self.status.read(cx).error().cloned())
+            .as_ref()
+            .map(|error| kchess_ui::text::said(error).into())
+            .or_else(|| self.status.read(cx).error())
     }
 
     /// An import's progress, whichever window started it.
@@ -209,7 +209,7 @@ impl GameDb {
     }
 
     fn failed(&mut self, cause: &kchess_contracts::CoreError) {
-        self.error = Some(crate::loading::failure("game-db", cause));
+        self.error = Some(crate::loading::failed("game-db", cause));
     }
 
     /// Imports the PGN file at `path` (`.pgn`, `.pgn.zst`, or a `.zip` or `.7z` of them) into a new

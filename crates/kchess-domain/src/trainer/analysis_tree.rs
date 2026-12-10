@@ -13,13 +13,13 @@ use crate::rules;
 use crate::variant::Variant;
 
 /// `MOVE_GLYPHS`, in table order: a move's glyph is the first of these its NAGs contain.
-const GLYPHS: [(f64, &str, &str); 6] = [
-    (1.0, "!", "Good move"),
-    (2.0, "?", "Mistake"),
-    (3.0, "!!", "Brilliant move"),
-    (4.0, "??", "Blunder"),
-    (5.0, "!?", "Interesting move"),
-    (6.0, "?!", "Dubious move"),
+const GLYPHS: [(f64, &str, crate::said::Said); 6] = [
+    (1.0, "!", crate::said::GOOD_MOVE),
+    (2.0, "?", crate::said::MISTAKE),
+    (3.0, "!!", crate::said::BRILLIANT_MOVE),
+    (4.0, "??", crate::said::BLUNDER),
+    (5.0, "!?", crate::said::INTERESTING_MOVE),
+    (6.0, "?!", crate::said::DUBIOUS_MOVE),
 ];
 
 /// A comment split into what a reader wrote and the commands PGN tools embed in it
@@ -155,7 +155,7 @@ pub fn with_comment_shapes(comment: &str, shapes: &[Shape]) -> String {
 pub struct Glyph {
     pub nag: f64,
     pub glyph: &'static str,
-    pub label: &'static str,
+    pub label: crate::said::Said,
 }
 
 /// The first table glyph whose NAG a move has.
@@ -163,7 +163,11 @@ pub fn move_glyph(nags: &[f64]) -> Option<Glyph> {
     GLYPHS
         .iter()
         .find(|(nag, _, _)| nags.contains(nag))
-        .map(|&(nag, glyph, label)| Glyph { nag, glyph, label })
+        .map(|(nag, glyph, label)| Glyph {
+            nag: *nag,
+            glyph,
+            label: label.clone(),
+        })
 }
 
 /// A move's NAG list with glyph `nag` set (the glyph first, the other NAGs kept), or none when

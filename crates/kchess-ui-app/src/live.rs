@@ -35,7 +35,7 @@ pub struct Live<C: CoreCall> {
     /// The log's scope for a failed read or write.
     area: &'static str,
     value: Option<C::Answer>,
-    error: Option<SharedString>,
+    error: Option<kchess_contracts::said::Said>,
     busy: bool,
     reads: Reads,
     /// The latest read's wait for its answer: replaced, the earlier read is dropped, and with
@@ -105,8 +105,8 @@ where
     }
 
     /// Why the latest read failed, until one succeeds.
-    pub fn error(&self) -> Option<&SharedString> {
-        self.error.as_ref()
+    pub fn error(&self) -> Option<SharedString> {
+        self.error.as_ref().map(|error| kchess_ui::text::said(error).into())
     }
 
     /// Whether a read is waiting for its answer.
@@ -147,7 +147,7 @@ where
                     self.value = Some(value);
                 }
             }
-            Err(cause) => self.error = Some(crate::loading::failure(self.area, &cause).into()),
+            Err(cause) => self.error = Some(crate::loading::failed(self.area, &cause)),
         }
         cx.notify();
     }

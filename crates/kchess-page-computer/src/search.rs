@@ -6,11 +6,15 @@ use kchess_ui::text;
 
 impl ComputerPage {
     /// Carry out what a transition asks, in order.
-    pub(crate) fn perform(&mut self, effects: Result<Vec<Effect>, String>, cx: &mut Context<Self>) {
+    pub(crate) fn perform(
+        &mut self,
+        effects: Result<Vec<Effect>, kchess_contracts::said::Said>,
+        cx: &mut Context<Self>,
+    ) {
         let effects = match effects {
             Ok(effects) => effects,
             Err(cause) => {
-                self.log_warn(&cause);
+                self.log_warn(&cause.english());
                 return;
             }
         };
@@ -76,7 +80,7 @@ impl ComputerPage {
         let request = match self.game.search_start(&host) {
             Ok(Some(request)) => request,
             Ok(None) => return,
-            Err(cause) => return self.log_warn(&cause),
+            Err(cause) => return self.log_warn(&cause.english()),
         };
         let opening = self.game.setup().is_standard_start()
             && self.out_of_games.is_none_or(|at| request.count < at);

@@ -105,7 +105,7 @@ impl Directory {
         self.reads.busy()
     }
 
-    pub(super) fn error(&self) -> Option<&SharedString> {
+    pub(super) fn error(&self) -> Option<SharedString> {
         self.reads.error()
     }
 
@@ -217,7 +217,7 @@ impl WatchPage {
                     Ok(Reply::NeedsReconnect) => directory.reads.show_reconnect(),
                     Err(cause) => directory
                         .reads
-                        .show_error(kchess_ui_app::loading::failure("watch", &cause)),
+                        .show_error(kchess_ui_app::loading::failed("watch", &cause)),
                 }
                 cx.notify();
             })
@@ -880,7 +880,6 @@ impl Render for EventDialog {
             .child(widgets::dialog_footer(
                 self.saving
                     .error()
-                    .cloned()
                     .map(|error| ("broadcast-event-error", error)),
                 None,
                 [
@@ -1158,7 +1157,6 @@ impl Render for RoundDialog {
             .child(widgets::dialog_footer(
                 self.saving
                     .error()
-                    .cloned()
                     .map(|error| ("broadcast-round-error", error)),
                 None,
                 [

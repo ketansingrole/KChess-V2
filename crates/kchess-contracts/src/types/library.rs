@@ -17,7 +17,7 @@ pub struct Library {
     pub repertoire_schedule: RepertoireSchedule,
     /// Why the studies could not be read (they are kept, and shown as none).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub study_error: Option<String>,
+    pub study_error: Option<crate::said::Said>,
 }
 
 /// A repertoire's misses cleared: every repertoire's misses left, and the cleared one's counts as

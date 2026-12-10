@@ -97,7 +97,7 @@ impl OnlinePage {
             .as_ref()
             .map(kchess_domain::rules::make_fen)
             .unwrap_or_default();
-        let opponent = model.online_opponent.clone();
+        let opponent = text::said(&model.online_opponent);
         let opponent_id = model.opponent_id.clone();
         let mut pockets = [
             crate::board::pocket(&self.board, Color::White, cx),
@@ -321,7 +321,7 @@ fn turn_line(online: &OnlineState, model: &Model, reviewing: bool) -> widgets::S
         widgets::StatusBanner::turn(if turn == online.color() {
             text::YOUR_MOVE.text()
         } else {
-            text::online::s_move(&model.online_opponent).into()
+            text::online::s_move(&text::said(&model.online_opponent)).into()
         })
     }
 }

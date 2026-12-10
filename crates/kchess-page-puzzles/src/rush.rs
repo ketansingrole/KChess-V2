@@ -89,7 +89,7 @@ pub(crate) struct PuzzleRush {
     choices: &'static [RushChoice],
     choice: RushChoice,
     pub(crate) stage: Stage,
-    error: Option<String>,
+    error: Option<kchess_contracts::said::Said>,
     ladder: Vec<Puzzle>,
     index: usize,
     state: RushState,
@@ -241,7 +241,7 @@ impl PuzzleRush {
                         return;
                     }
                     Err(cause) => {
-                        this.error = Some(kchess_ui_app::loading::failure("puzzle-rush", &cause));
+                        this.error = Some(kchess_ui_app::loading::failed("puzzle-rush", &cause));
                         this.stage = Stage::Menu;
                         cx.notify();
                         return;
@@ -456,7 +456,7 @@ impl PuzzleRush {
             "rush",
             move |this: &mut Self| this.records(kind),
             move |this, saved, cx| {
-                this.run_saved(generation, saved.map_err(|cause| cause.message), cx)
+                this.run_saved(generation, saved.map_err(|cause| cause.said), cx)
             },
             cx,
         );
@@ -469,7 +469,7 @@ impl PuzzleRush {
     fn run_saved(
         &mut self,
         generation: Turn,
-        saved: Result<RunSaved, String>,
+        saved: Result<RunSaved, kchess_contracts::said::Said>,
         cx: &mut Context<Self>,
     ) {
         if !self.generation.is_current(generation) {
@@ -727,7 +727,7 @@ impl PuzzleRush {
         } else if self.saved.is_some() {
             text::puzzles::SAVED_ON_THIS_COMPUTER.into()
         } else if let Some(error) = &self.error {
-            text::puzzles::not_saved(error)
+            text::puzzles::not_saved(&text::said(error))
         } else {
             text::puzzles::SAVING.into()
         };
@@ -845,11 +845,11 @@ impl PuzzleRush {
                             .unwrap_or_default(),
                     ),
             )
-            .children(self.error.clone().map(|error| {
+            .children(self.error.as_ref().map(|error| {
                 div()
                     .text_size(font::BODY)
                     .text_color(palette.error)
-                    .child(error)
+                    .child(text::said(error))
             }))
             .child(
                 h_flex().child(

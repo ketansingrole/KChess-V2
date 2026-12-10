@@ -102,7 +102,7 @@ impl TournamentsPage {
         let open = self.open.as_ref();
         let detail = open.and_then(|open| open.detail.clone());
         let Some(detail) = detail else {
-            let body = match open.and_then(|open| open.error.clone()) {
+            let body = match open.and_then(|open| open.error.as_ref().map(text::said)) {
                 Some(error) => div()
                     .text_size(font::BODY)
                     .text_color(palette.error)
@@ -323,7 +323,7 @@ impl TournamentsPage {
         let waiting = results && open.is_some_and(|open| open.results.is_none());
         let failed = open
             .filter(|_| results)
-            .and_then(|open| open.results_error.clone());
+            .and_then(|open| open.results_error.as_ref().map(text::said));
         let rows = standing_rows(shown, &me);
         widgets::card(palette)
             .gap(space::S)

@@ -33,7 +33,7 @@ impl JoinDialog {
         page: WeakEntity<TeamsPage>,
         account: String,
         team: LichessTeam,
-        error: Option<SharedString>,
+        error: Option<kchess_contracts::said::Said>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> JoinDialog {
@@ -148,7 +148,6 @@ impl Render for JoinDialog {
             .child(widgets::dialog_footer(
                 self.sending
                     .error()
-                    .cloned()
                     .map(|error| ("team-join-error", error)),
                 None,
                 buttons,
@@ -266,7 +265,6 @@ impl Render for MessageMembersDialog {
             .child(widgets::dialog_footer(
                 self.sending
                     .error()
-                    .cloned()
                     .map(|error| ("team-message-error", error)),
                 None,
                 buttons,

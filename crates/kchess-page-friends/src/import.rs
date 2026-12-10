@@ -59,7 +59,7 @@ impl ImportDialog {
 
     #[cfg(any(test, feature = "test-support"))]
     pub(super) fn error(&self) -> Option<String> {
-        self.loading.error().map(ToString::to_string)
+        self.loading.error().map(String::from)
     }
 
     #[cfg(any(test, feature = "test-support"))]

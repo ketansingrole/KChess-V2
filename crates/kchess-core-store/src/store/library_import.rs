@@ -237,7 +237,7 @@ pub fn library(host: &dyn Host, db: &Connection, now: f64) -> Result<Library> {
         Ok(studies) => (studies, None),
         Err(error) if error.kind == Some(kchess_contracts::ErrorKind::Damaged) => {
             host.log(Level::Warn, "library", &DAMAGED_STUDIES.to_string());
-            (Vec::new(), Some(error.message))
+            (Vec::new(), Some(error.said))
         }
         Err(error) => return Err(error),
     };

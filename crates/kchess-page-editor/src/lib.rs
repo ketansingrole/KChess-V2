@@ -338,7 +338,7 @@ impl EditorPage {
     fn problem(&self) -> Option<String> {
         let fen = self.fen();
         if self.variant.standard_rules() {
-            return position_problem(&fen).map(str::to_string);
+            return position_problem(&fen);
         }
         kchess_domain::rules::setup_start(self.variant, &fen)
             .is_none()

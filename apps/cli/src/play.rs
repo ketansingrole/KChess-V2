@@ -147,6 +147,7 @@ impl Session<'_> {
             ("White", white),
         ];
         kchess_domain::pgn::setup_pgn(setup.variant, &setup.fen, self.moves(), &headers)
+            .map_err(|refusal| refusal.english())
     }
 
     fn show(&self) {
@@ -269,7 +270,7 @@ impl Session<'_> {
             return Ok(());
         };
         game.set_color(color);
-        let effects = game.start(None, None, &host)?;
+        let effects = game.start(None, None, &host).map_err(|e| e.english())?;
         self.computer_effects(effects).await;
         self.persist().await;
         Ok(())
@@ -300,10 +301,11 @@ impl Session<'_> {
         match &mut self.game {
             Game::Local(game) => {
                 let clock = game.clock();
-                game.start(setup, clock, now)?;
+                game.start(setup, clock, now).map_err(|e| e.english())?;
             }
             Game::Computer(game) => {
-                game.start(Some(setup), None, &host)?;
+                game.start(Some(setup), None, &host)
+                    .map_err(|e| e.english())?;
             }
         }
         self.persist().await;
@@ -398,7 +400,7 @@ impl Session<'_> {
                         let Game::Computer(game) = &mut self.game else {
                             return Ok(false);
                         };
-                        game.start(None, None, &host)?
+                        game.start(None, None, &host).map_err(|e| e.english())?
                     }
                     _ => {
                         let (legal, effects) = game.play(&typed, &host);
@@ -430,7 +432,7 @@ impl Session<'_> {
                         return Ok(false);
                     };
                     let (setup, clock) = (game.state().setup.clone(), game.clock());
-                    game.start(setup, clock, now)?;
+                    game.start(setup, clock, now).map_err(|e| e.english())?;
                 }
                 _ => {
                     let (san, _) = game.play(&typed, now);
@@ -578,7 +580,7 @@ async fn computer_game(
         allowed: true,
         ready: true,
     };
-    Ok(Game::Computer(ComputerGame::resume(saved, &host)?))
+    Ok(Game::Computer(ComputerGame::resume(saved, &host).map_err(|e| e.english())?))
 }
 
 /// What a typed line asks of the game loop.
@@ -675,7 +677,7 @@ pub async fn interactive(
         Game::Local(LocalGame::resume(
             sessions.local.take().map(local::Saved::from),
             0.0,
-        )?)
+        ).map_err(|e| e.english())?)
     };
     let kind = if computer {
         HistoryKind::Computer

@@ -219,7 +219,7 @@ impl LocalPage {
                     )
                     .announce()
                     .enter()
-                    .detail(SharedString::from(result.reason.clone())),
+                    .detail(SharedString::from(text::said(&result.reason))),
                 )
             }
             None if !self.at_live() => Some(widgets::StatusBanner::reviewing(cx.listener(

@@ -27,6 +27,7 @@ use kchess_ui_board::{board, engine_view, game, live_game, notation, position_en
 use crate::loading::Epoch;
 use kchess_contracts::ErrorKind;
 use kchess_contracts::calls;
+use kchess_contracts::said::Said;
 use kchess_contracts::check::{Bounded, LichessId, PresenceUsers};
 use kchess_contracts::types::{TvChannel, UserPresence, WatchPhase, WatchPlayer, WatchTarget};
 use std::time::Duration;
@@ -137,9 +138,9 @@ pub struct WatchPage {
     phase: Option<WatchPhase>,
     /// The kind of failure the feed's last state reported.
     failure: Option<ErrorKind>,
-    error: Option<SharedString>,
+    error: Option<Said>,
     /// Why TV's channel list did not load, shown on the TV tab only.
-    channels_error: Option<SharedString>,
+    channels_error: Option<Said>,
     /// The channel list's reads, one each time the page shows: the core answers them on its own
     /// threads, so only the latest read's answer is shown. An earlier one's could come after it
     /// and list who was on each channel before.
@@ -159,7 +160,7 @@ pub struct WatchPage {
     games: games::Games,
     /// Followed players' presence by lowercase name.
     presence: std::collections::HashMap<String, UserPresence>,
-    presence_error: Option<SharedString>,
+    presence_error: Option<Said>,
     /// The presence reads: the core answers them on its own threads, in any order, so only the
     /// latest read's answers are shown. An earlier one's could come after it, and a player who
     /// had come online counted offline again.

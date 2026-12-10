@@ -15,7 +15,7 @@ impl LocalPage {
             white: text::local::BOTTOM_PLAYER.into(),
             black: text::local::TOP_PLAYER.into(),
             result: kchess_domain::result::GameResult::Unknown,
-            reason: self.clock.reason(),
+            reason: self.clock.reason().english(),
             time_control: self.clock.time_control(),
             clock_summary: Some(self.clock.summary()),
         }

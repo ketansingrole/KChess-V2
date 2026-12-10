@@ -84,7 +84,7 @@ impl std::fmt::Display for Turn {
 pub struct Loading {
     epoch: Epoch,
     busy: bool,
-    error: Option<SharedString>,
+    error: Option<kchess_contracts::said::Said>,
     /// The latest answer was `Reply::NeedsReconnect`: the page offers to reconnect the account.
     reconnect: bool,
 }
@@ -200,7 +200,7 @@ impl Loading {
 
     /// Nothing is asked because what would be asked is wrong (a name that cannot be one): earlier
     /// answers no longer count, and `message` is shown as the failure.
-    pub fn refuse(&mut self, message: impl Into<SharedString>) {
+    pub fn refuse(&mut self, message: impl Into<kchess_contracts::said::Said>) {
         self.stop();
         self.error = Some(message.into());
     }
@@ -212,7 +212,7 @@ impl Loading {
     }
 
     /// Show `message` in place of the failure's own (the logged one stays the core's).
-    pub fn show_error(&mut self, message: impl Into<SharedString>) {
+    pub fn show_error(&mut self, message: impl Into<kchess_contracts::said::Said>) {
         self.error = Some(message.into());
     }
 
@@ -252,7 +252,7 @@ impl Loading {
     /// The request failed: logged under `area`, and shown as its message.
     pub fn failed(&mut self, area: &str, cause: &CoreError) {
         crate::log::write(Level::Warn, area, &format!("{cause:#}"));
-        self.error = Some(cause.message.clone().into());
+        self.error = Some(cause.said.clone());
     }
 
     /// A request that followed from this one's answer (or an action on what it read) answered
@@ -271,16 +271,20 @@ impl Loading {
         self.reconnect
     }
 
-    pub fn error(&self) -> Option<&SharedString> {
-        self.error.as_ref()
+    pub fn error(&self) -> Option<SharedString> {
+        self.error.as_ref().map(|said| text::said(said).into())
     }
 }
 
 /// A failure the page shows outside a `Loading` (an action's, a stream's): logged under `area`,
 /// and its message to show.
 pub fn failure(area: &str, cause: &CoreError) -> String {
+    text::said(&failed(area, cause))
+}
+
+pub fn failed(area: &str, cause: &CoreError) -> kchess_contracts::said::Said {
     crate::log::write(Level::Warn, area, &format!("{cause:#}"));
-    cause.message.clone()
+    cause.said.clone()
 }
 
 /// Whether a call made as a Lichess account answered that the account must connect again, for

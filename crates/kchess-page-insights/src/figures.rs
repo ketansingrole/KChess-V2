@@ -147,7 +147,7 @@ pub(crate) fn result_parts(report: &InsightsReport) -> Vec<(text::Message, Rows)
                 .iter()
                 .map(|entry| {
                     (
-                        kchess_domain::records::games::status_label(&entry.status).to_string(),
+                        text::said(&kchess_domain::records::games::status_label(&entry.status)),
                         record(&entry.record),
                     )
                 })

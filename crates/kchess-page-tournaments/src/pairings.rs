@@ -685,7 +685,6 @@ impl BulkPairings {
                 self.acting
                     .error()
                     .or(self.loading.error())
-                    .cloned()
                     .map(|error| ("bulk-error", error)),
                 None,
                 [
@@ -757,7 +756,6 @@ impl BulkPairings {
         widgets::dialog_footer(
             self.acting
                 .error()
-                .cloned()
                 .map(|error| ("bulk-error", error)),
             None,
             [

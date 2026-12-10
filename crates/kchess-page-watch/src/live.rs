@@ -60,7 +60,7 @@ pub(crate) fn result_line(frame: &WatchFrame) -> String {
     let how = frame
         .status
         .as_ref()
-        .map(kchess_domain::records::games::status_label)
+        .map(|status| text::said(&kchess_domain::records::games::status_label(status)))
         .unwrap_or_default();
     match frame.winner {
         Some(winner) => {
@@ -97,7 +97,7 @@ pub(crate) fn info_line(
                 channels
                     .iter()
                     .find(|c| c.key == channel)
-                    .map(|c| c.label.clone())
+                    .map(|c| text::said(&c.label))
             })
     } else {
         // A game's variant comes as Lichess's key ("kingOfTheHill"): shown by its name.

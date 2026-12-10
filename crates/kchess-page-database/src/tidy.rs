@@ -103,7 +103,7 @@ pub(crate) struct NamesDialog {
     loading: Loading,
     /// A merge runs: nothing else is merged until it ends.
     merging: bool,
-    error: Option<SharedString>,
+    error: Option<kchess_contracts::said::Said>,
 }
 
 impl NamesDialog {
@@ -175,7 +175,7 @@ impl NamesDialog {
                                 false
                             }
                             Err(cause) => {
-                                this.error = Some(loading::failure("database", &cause).into());
+                                this.error = Some(loading::failed("database", &cause));
                                 true
                             }
                         };
@@ -302,7 +302,9 @@ impl Render for NamesDialog {
             .gap(space::M)
             .child(body)
             .child(widgets::dialog_footer(
-                self.error.clone().map(|error| ("names-error", error)),
+                self.error
+                    .as_ref()
+                    .map(|error| ("names-error", text::said(error).into())),
                 None,
                 [
                     Button::new("names-done")

@@ -131,7 +131,7 @@ impl SettingsPage {
         let serving = model.serving;
         let engines = model.engines.clone().unwrap_or_default();
         let reconnect = model.reconnect.clone();
-        let error = model.error.clone();
+        let error = model.error.as_ref().map(text::said);
         let loading = model.engines.is_none();
         let several = accounts.len() > 1;
         let mut rows = self.rows();

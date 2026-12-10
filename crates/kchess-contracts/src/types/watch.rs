@@ -189,7 +189,7 @@ pub struct WatchPlayer {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct TvChannel {
     pub key: String,
-    pub label: String,
+    pub label: crate::said::Said,
     /// Sent as `game_id`, unlike every other key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub game_id: Option<String>,

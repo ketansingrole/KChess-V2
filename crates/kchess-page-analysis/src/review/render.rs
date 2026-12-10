@@ -58,8 +58,8 @@ impl AnalysisPage {
             .children(
                 self.review
                     .practice_feedback
-                    .clone()
-                    .map(|text| review_note(text, false, palette)),
+                    .as_ref()
+                    .map(|said| review_note(text::said(said), false, palette)),
             )
             .when(self.practice.is_none(), |panel| panel.children(chart))
             // Not while the engine's status is still asked.
@@ -207,7 +207,9 @@ impl AnalysisPage {
         Some(
             v_flex()
                 .gap(space::S_NUDGE)
-                .children(reason.map(|reason| div().text_size(font::BODY).child(reason)))
+                .children(
+                    reason.map(|reason| div().text_size(font::BODY).child(text::said(&reason))),
+                )
                 .children(crate::ai::explain_block(
                     "review",
                     text::analysis::EXPLAIN.as_str(),

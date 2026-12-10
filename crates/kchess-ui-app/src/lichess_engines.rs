@@ -37,7 +37,7 @@ pub struct LichessEngines {
     /// An action runs.
     pub busy: bool,
     /// Why the list could not be read.
-    pub error: Option<SharedString>,
+    pub error: Option<kchess_contracts::said::Said>,
     reads: Epoch,
 }
 
@@ -115,7 +115,7 @@ impl LichessEngines {
                         }))
                     }
                     Ok(Reply::NeedsReconnect) => reconnect.push(account),
-                    Err(cause) => error = Some(crate::loading::failure("lichess-engines", &cause)),
+                    Err(cause) => error = Some(crate::loading::failed("lichess-engines", &cause)),
                 }
             }
             let serving = serving.await;
@@ -125,7 +125,7 @@ impl LichessEngines {
                 }
                 this.engines = Some(engines);
                 this.reconnect = reconnect;
-                this.error = error.map(SharedString::from);
+                this.error = error;
                 match serving {
                     Ok(serving) => this.serving = serving,
                     Err(cause) => {

@@ -179,7 +179,7 @@ fn save_then(
                 }
                 Err(cause) => kchess_ui_app::notifications::error(
                     Some(text::analysis::COULD_NOT_SAVE_THE_ANALYSIS.as_str()),
-                    cause,
+                    text::said(&cause),
                     window,
                     cx,
                 ),
@@ -467,7 +467,7 @@ fn open_library_study(id: String, window: &mut Window, cx: &mut App) {
             move |analysis, window, cx| match analysis.open_study(&id, None, cx) {
                 Ok(()) => true,
                 Err(cause) => {
-                    kchess_ui_app::notifications::error(None, cause, window, cx);
+                    kchess_ui_app::notifications::error(None, text::said(&cause), window, cx);
                     false
                 }
             },
@@ -504,7 +504,7 @@ fn open_study_line(
                     true
                 }
                 Err(cause) => {
-                    kchess_ui_app::notifications::error(None, cause, window, cx);
+                    kchess_ui_app::notifications::error(None, text::said(&cause), window, cx);
                     false
                 }
             },
@@ -526,7 +526,7 @@ fn new_study(name: String, window: &mut Window, cx: &mut App) {
                         &format!("Could not save study: {cause}"),
                     );
                     cx.update(|window, cx| {
-                        kchess_ui_app::notifications::error(None, cause, window, cx)
+                        kchess_ui_app::notifications::error(None, text::said(&cause), window, cx)
                     })
                     .ok();
                 }

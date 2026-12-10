@@ -338,7 +338,6 @@ impl CreateArena {
         kchess_ui_board::widgets::dialog_footer(
             self.creating
                 .error()
-                .cloned()
                 .map(|error| ("arena-error", error)),
             None,
             [

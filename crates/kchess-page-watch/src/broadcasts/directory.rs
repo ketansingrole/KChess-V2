@@ -98,13 +98,13 @@ impl WatchPage {
 
     /// Why the last round alert could not be set, until the next one is.
     fn alert_error(&self, palette: &Palette) -> Option<AnyElement> {
-        self.broadcasts.alert_error.clone().map(|error| {
+        self.broadcasts.alert_error.as_ref().map(|error| {
             div()
                 .id("broadcast-alert-error")
                 .test_support()
                 .text_size(font::BODY)
                 .text_color(palette.error)
-                .child(error)
+                .child(text::said(error))
                 .into_any_element()
         })
     }
@@ -152,8 +152,7 @@ impl WatchPage {
                 broadcasts
                     .directory
                     .error()
-                    .filter(|_| !searching && broadcasts.directory.filter != Filter::Top)
-                    .cloned(),
+                    .filter(|_| !searching && broadcasts.directory.filter != Filter::Top),
                 |body, error| {
                     let filter = broadcasts.directory.filter;
                     body.child(widgets::retry_line(
@@ -168,7 +167,7 @@ impl WatchPage {
                 !searching && broadcasts.directory.filter == Filter::Mine,
                 |body| body.children(self.mine_notice(cx, palette)),
             )
-            .children(broadcasts.searching.error().cloned().map(|error| {
+            .children(broadcasts.searching.error().map(|error| {
                 div()
                     .text_size(font::BODY)
                     .text_color(palette.error)
@@ -187,7 +186,7 @@ impl WatchPage {
                 |body| {
                     body.child(widgets::retry_line(
                         "broadcasts-retry",
-                        broadcasts.loading.error().cloned().unwrap_or_default(),
+                        broadcasts.loading.error().unwrap_or_default(),
                         palette.error,
                         cx.listener(|this, _, _, cx| this.broadcasts.load(cx)),
                     ))

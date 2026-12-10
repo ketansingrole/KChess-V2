@@ -378,7 +378,9 @@ impl StudiesPage {
                         });
                         then(result, window, cx);
                     }
-                    Err(cause) => kchess_ui_app::notifications::error(None, cause, window, cx),
+                    Err(cause) => {
+                        kchess_ui_app::notifications::error(None, text::said(&cause), window, cx)
+                    }
                 })
                 .ok();
             })
@@ -510,7 +512,7 @@ impl StudiesPage {
         cx.spawn_in(window, async move |this, cx| {
             let outcome: Result<(), String> = async {
                 if let Some(flushed) = flushed {
-                    flushed.await?;
+                    flushed.await.map_err(|cause| text::said(&cause))?;
                 }
                 let study = this
                     .update(cx, |_, cx| library.read(cx).study(&id).cloned())
@@ -539,7 +541,7 @@ impl StudiesPage {
                         })
                     })
                     .map_err(|_| text::studies::THE_PAGE_CLOSED.to_string())?;
-                let result = marked.await?;
+                let result = marked.await.map_err(|cause| text::said(&cause))?;
                 this.update(cx, |_, cx| {
                     library.update(cx, |library, cx| {
                         library.apply(&result);
@@ -785,7 +787,7 @@ impl StudiesPage {
         let library = Self::library(cx);
         let (items, error) = {
             let library = library.read(cx);
-            (library.shared_items(), library.error.clone())
+            (library.shared_items(), library.error.as_ref().map(text::said))
         };
         // Named and announced, so a screen reader reads why too.
         let error_line = error.clone().map(|error| {

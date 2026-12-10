@@ -431,7 +431,9 @@ impl PuzzleService {
                 crate::zst::decode(crate::zst::ChannelReader::new(receive), |chunk| {
                     sampler
                         .push(chunk)
-                        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+                        .map_err(|e| {
+                            std::io::Error::new(std::io::ErrorKind::InvalidData, e.english())
+                        })?;
                     count.store(sampler.count(), Ordering::Relaxed);
                     Ok(())
                 })
@@ -441,9 +443,7 @@ impl PuzzleService {
                         e,
                     )
                 })?;
-                sampler
-                    .finish()
-                    .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))?;
+                sampler.finish().map_err(CoreError::new)?;
                 let rows = sampler
                     .kept()
                     .into_iter()

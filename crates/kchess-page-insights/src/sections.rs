@@ -196,7 +196,7 @@ pub(crate) fn tactic_parts(
         .iter()
         .enumerate()
         .map(|(index, kind)| {
-            let label = kind.tactic.label();
+            let label = text::said(&kind.tactic.label());
             let times = match kind.moves {
                 1 => "once".to_string(),
                 moves => text::insights::times(moves),

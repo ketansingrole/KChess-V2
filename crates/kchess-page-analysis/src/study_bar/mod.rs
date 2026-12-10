@@ -14,6 +14,7 @@ use gpui_kit::component::select::{SelectEvent, SelectState};
 use gpui_kit::*;
 
 use crate::AnalysisPage;
+use kchess_contracts::said::Said;
 use crate::game::played::DatabaseGame;
 use crate::game_db::GameDbHandle;
 use crate::studies::{MAX_CHAPTERS, StudyHandle, chapter_items};
@@ -58,7 +59,7 @@ pub struct StudyBar {
     analysis: WeakEntity<AnalysisPage>,
     pub(crate) name: Entity<InputState>,
     chapters: Entity<SelectState<Vec<Choice>>>,
-    pub(crate) chapter_error: Option<String>,
+    pub(crate) chapter_error: Option<Said>,
     /// The study, chapter, name and chapter list the fields were last filled from.
     shown: (String, String, String, Vec<(String, String)>),
     _clock: Task<()>,

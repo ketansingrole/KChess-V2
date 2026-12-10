@@ -88,7 +88,7 @@ impl SettingsPage {
                     Ok(status) => this.tablebases_changed(status, cx),
                     Err(cause) => {
                         this.tablebase_error =
-                            Some(kchess_ui_app::loading::failure("tablebases", &cause).into());
+                            Some(kchess_ui_app::loading::failed("tablebases", &cause));
                         this.tablebases.update(cx, |status, cx| status.refresh(cx));
                     }
                 }
@@ -132,7 +132,7 @@ impl SettingsPage {
                     Ok(status) => this.tablebases_changed(status, cx),
                     Err(cause) => {
                         this.tablebase_error =
-                            Some(kchess_ui_app::loading::failure("tablebases", &cause).into())
+                            Some(kchess_ui_app::loading::failed("tablebases", &cause))
                     }
                 }
                 this.refresh_free_space(cx);
@@ -166,8 +166,9 @@ impl SettingsPage {
             .error(
                 "storage-tablebases-error",
                 self.tablebase_error
-                    .clone()
-                    .or_else(|| self.tablebases.read(cx).error().cloned()),
+                    .as_ref()
+                    .map(|error| text::said(error).into())
+                    .or_else(|| self.tablebases.read(cx).error()),
             )
         };
         let Some(status) = self.tablebase_status(cx).cloned() else {

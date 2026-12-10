@@ -97,7 +97,7 @@ impl AnalysisPage {
         let practice = match Practice::new(setup, moves, &host) {
             Ok(practice) => practice,
             Err(cause) => {
-                crate::log::write(Level::Warn, "practice", &cause);
+                crate::log::write(Level::Warn, "practice", &cause.english());
                 return;
             }
         };
@@ -252,7 +252,7 @@ impl AnalysisPage {
             Ok(Some(request)) => request,
             Ok(None) => return false,
             Err(cause) => {
-                crate::log::write(Level::Warn, "practice", &cause);
+                crate::log::write(Level::Warn, "practice", &cause.english());
                 return false;
             }
         };
@@ -400,7 +400,7 @@ impl AnalysisPage {
         let rated = SharedString::from(format!(
             "{san}{} {}",
             glyph_after(rating, glyph),
-            rating.label()
+            text::said(&rating.label())
         ));
         Some(
             h_flex()
@@ -458,7 +458,7 @@ impl AnalysisPage {
         let (status, color): (SharedString, Hsla) = if let Some(error) = &computer.error {
             (error.clone().into(), palette.error)
         } else if let Some(verdict) = practice.game().result() {
-            (SharedString::new_static(verdict.title), palette.text)
+            (text::said(&verdict.title).into(), palette.text)
         } else if practice.engine_turn() {
             (
                 text::analysis::THE_COMPUTER_IS_THINKING.text(),

@@ -91,7 +91,7 @@ impl Render for MessageDialog {
                 ))
             })
             .child(Textarea::new(&self.text).aria_label(text::players::MESSAGE))
-            .children(self.sending.error().cloned().map(|error| {
+            .children(self.sending.error().map(|error| {
                 div()
                     .text_size(font::BODY)
                     .text_color(palette.error)

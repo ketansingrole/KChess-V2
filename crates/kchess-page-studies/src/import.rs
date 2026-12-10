@@ -96,7 +96,7 @@ impl StudiesPage {
 pub(super) struct ImportStudy {
     name: Entity<InputState>,
     text: Entity<TextareaState>,
-    error: Option<SharedString>,
+    error: Option<kchess_contracts::said::Said>,
     /// The study is being saved: Import again would save it a second time.
     saving: bool,
     _subscription: Subscription,
@@ -214,8 +214,8 @@ impl Render for ImportStudy {
             .child(Textarea::new(&self.text).aria_label("PGN"))
             .child(widgets::dialog_footer(
                 self.error
-                    .clone()
-                    .map(|error| ("import-study-error", error)),
+                    .as_ref()
+                    .map(|error| ("import-study-error", text::said(error).into())),
                 None,
                 [
                     Button::new("import-cancel")

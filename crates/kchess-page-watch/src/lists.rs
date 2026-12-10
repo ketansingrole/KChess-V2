@@ -30,7 +30,8 @@ impl WatchPage {
             );
         let failed = self
             .channels_error
-            .clone()
+            .as_ref()
+            .map(text::said)
             .filter(|_| self.channels.is_empty());
         // Lichess's featured game heads the channels, as on its TV page.
         let featured = std::iter::once(TvChannel {
@@ -131,16 +132,16 @@ impl WatchPage {
                     .px(space::S)
                     .text_size(font::BODY)
                     .text_color(palette.error)
-                    .child(text::watch::could_not_refresh_followed_players(&error))
+                    .child(text::watch::could_not_refresh_followed_players(&text::said(&error)))
             }))
-            .children(self.games.following_error.clone().map(|error| {
+            .children(self.games.following_error.as_ref().map(|error| {
                 div()
                     .id("watch-following-error")
                     .test_support()
                     .px(space::S)
                     .text_size(font::BODY)
                     .text_color(palette.error)
-                    .child(error)
+                    .child(text::said(error))
             }))
             // Said only of players followed, and not while the refresh failed: unknown, not none.
             .when(
@@ -197,7 +198,7 @@ fn channel_row(
         .test_support()
         .role(Role::Button)
         .keyboard_focus(palette.primary)
-        .aria_label(channel.label.clone())
+        .aria_label(text::said(&channel.label))
         .aria_selected(chosen)
         .gap(space::M)
         .p(space::S)
@@ -230,7 +231,12 @@ fn channel_row(
         .child(
             v_flex()
                 .min_w_0()
-                .child(div().text_label().truncate().child(channel.label.clone()))
+                .child(
+                    div()
+                        .text_label()
+                        .truncate()
+                        .child(text::said(&channel.label)),
+                )
                 .child(
                     div()
                         .text_size(font::SMALL)

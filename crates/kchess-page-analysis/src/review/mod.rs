@@ -18,6 +18,7 @@ use std::rc::Rc;
 use shakmaty::Color;
 
 use crate::game::played::GameOrigin;
+use kchess_contracts::said::Said;
 pub(super) use chart::eval_chart;
 pub use kchess_ui_board::analysis::{Opening, classification_look, glyph_look};
 
@@ -104,7 +105,7 @@ pub(crate) struct ReviewState {
     saved_mistakes: String,
     /// Sides asked for that had nothing to add, by review.
     tried: HashSet<String>,
-    pub practice_feedback: Option<String>,
+    pub practice_feedback: Option<Said>,
     /// The positions in practice (`MistakeExercise`), as the core keeps them.
     pub mistakes: Vec<Drill>,
     /// The reads of `mistakes` and the writes whose answers carry the whole list: the core

@@ -174,7 +174,6 @@ impl PlayersPage {
                 self.profile_loading
                     .error()
                     .or(self.fide_loading.error())
-                    .cloned()
                     .map(|error| {
                         h_flex()
                             .justify_center()

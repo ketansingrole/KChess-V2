@@ -21,6 +21,12 @@ impl Side {
     }
 }
 
+pub(crate) const ENDINGS: [crate::said::Said; 3] = [
+    crate::said::TOP_PLAYER_RAN_OUT_OF_TIME,
+    crate::said::BOTTOM_PLAYER_RAN_OUT_OF_TIME,
+    crate::said::CLOCK_SESSION,
+];
+
 /// A value for each face.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Faces<T> {
@@ -210,12 +216,11 @@ impl OtbClock {
         self.moves.top + self.moves.bottom > 0 || self.flagged.is_some()
     }
 
-    /// How the session ended, for Game history.
-    pub fn reason(&self) -> String {
+    pub fn reason(&self) -> crate::said::Said {
         match self.flagged {
-            Some(Side::Top) => "Top player ran out of time".into(),
-            Some(Side::Bottom) => "Bottom player ran out of time".into(),
-            None => "Clock session".into(),
+            Some(Side::Top) => crate::said::TOP_PLAYER_RAN_OUT_OF_TIME,
+            Some(Side::Bottom) => crate::said::BOTTOM_PLAYER_RAN_OUT_OF_TIME,
+            None => crate::said::CLOCK_SESSION,
         }
     }
 
@@ -294,7 +299,7 @@ mod tests {
         assert_eq!(clock.flagged, Some(Side::Bottom));
         assert!(!clock.expire(61_000.));
         assert!(!clock.press(Side::Bottom, 62_000.));
-        assert_eq!(clock.reason(), "Bottom player ran out of time");
+        assert_eq!(clock.reason(), crate::said::BOTTOM_PLAYER_RAN_OUT_OF_TIME);
         clock.start(70_000.);
         assert_eq!(clock.flagged, None);
         assert_eq!(clock.running, Some(Side::Bottom));

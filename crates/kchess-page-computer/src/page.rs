@@ -228,7 +228,7 @@ pub(crate) fn level_choices(cx: &App) -> (Vec<EngineLevel>, Vec<SharedString>) {
         .clone();
     let labels = ids
         .iter()
-        .map(|id| SharedString::from(engine_levels::label(*id)))
+        .map(|id| SharedString::from(kchess_ui::text::said(&engine_levels::label(*id))))
         .collect();
     (ids, labels)
 }

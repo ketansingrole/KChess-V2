@@ -250,7 +250,7 @@ pub async fn tv_channels(lichess: &Lichess) -> CoreResult<Vec<TvChannel>> {
             });
             TvChannel {
                 key: (*key).to_owned(),
-                label: (*label).to_owned(),
+                label: label.clone(),
                 game_id,
                 player,
             }

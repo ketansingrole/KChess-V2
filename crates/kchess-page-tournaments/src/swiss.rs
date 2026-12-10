@@ -397,7 +397,7 @@ impl Render for SwissForm {
                 } else {
                     (text::tournaments::SAVE.as_str(), "check")
                 },
-                self.saving.error().cloned(),
+                self.saving.error(),
                 self.saving.busy(),
                 invalid,
                 cx.listener(|this, _, window, cx| this.submit(window, cx)),

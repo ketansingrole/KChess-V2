@@ -227,9 +227,7 @@ impl LibraryApi for Core {
         session: SessionDocument,
         based_on: Option<SessionBase>,
     ) -> Result<()> {
-        let session = session
-            .checked(kind)
-            .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))?;
+        let session = session.checked(kind).map_err(CoreError::new)?;
         let based_on = based_on.map(|base| base.session);
         self.database
             .write_async(move |ctx| {

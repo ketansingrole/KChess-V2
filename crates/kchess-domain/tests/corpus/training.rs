@@ -209,7 +209,7 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             .and_then(|id| to_value(EngineLevel::from_key(id).map(engine_levels::info))),
         "engineLevelLabel" => text_arg(args, 0, "id").and_then(|id| {
             EngineLevel::from_key(id)
-                .map(|level| Value::String(engine_levels::label(level)))
+                .map(|level| Value::String(engine_levels::label(level).english()))
                 .ok_or_else(|| format!("unknown engine level {id}"))
         }),
         "normalizeEngineLevels" => value_arg::<Vec<String>>(args, 0, "levels").and_then(|levels| {

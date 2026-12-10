@@ -337,7 +337,7 @@ impl OnlineState {
         match effect {
             Effect::Warn { message } => log(&format!("{message} {}", cause.unwrap_or_default())),
             Effect::Notify { kind, title, body } => {
-                crate::host::desktop(*kind, title, body, cx);
+                crate::host::desktop(*kind, &text::said(title), &text::said(body), cx);
             }
             Effect::Moved { san } => crate::sound::move_sound_in(
                 san.as_deref().unwrap_or_default(),
@@ -668,7 +668,7 @@ impl OnlineState {
             let mine = kchess_domain::color::name(self.model.online_color) == turn;
             if mine {
                 let left = self.clock_text(&turn);
-                let opponent = &self.model.online_opponent;
+                let opponent = &text::said(&self.model.online_opponent);
                 crate::host::desktop(
                     NotificationKind::LowTime,
                     text::online::LOW_ON_TIME.as_str(),

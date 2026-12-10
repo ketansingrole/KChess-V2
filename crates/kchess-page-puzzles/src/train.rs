@@ -100,7 +100,7 @@ impl PuzzlesPage {
                     &format!("{method} failed: {}", cause.message),
                 );
                 Failure {
-                    message: cause.message,
+                    message: cause.said,
                     kind: cause.kind,
                 }
             });

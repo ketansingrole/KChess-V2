@@ -283,7 +283,7 @@ impl StudiesPage {
                             ),
                         }
                     }
-                    Err(cause) => fail(cause, window, cx),
+                    Err(cause) => fail(text::said(&cause), window, cx),
                 })
                 .ok();
             })
@@ -674,7 +674,7 @@ impl StudiesPage {
         let (error, needs_reconnect, loading, items) =
             self.entry().map_or((None, false, false, None), |entry| {
                 (
-                    entry.loading.error().cloned(),
+                    entry.loading.error(),
                     entry.loading.needs_reconnect(),
                     entry.loading.busy(),
                     entry.items.clone(),

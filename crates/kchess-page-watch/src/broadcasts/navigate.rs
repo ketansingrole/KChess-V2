@@ -163,7 +163,7 @@ impl WatchPage {
                         }
                     }
                     Err(cause) => {
-                        this.error = Some(kchess_ui_app::loading::failure("watch", &cause).into())
+                        this.error = Some(kchess_ui_app::loading::failed("watch", &cause))
                     }
                 }
                 cx.notify();
