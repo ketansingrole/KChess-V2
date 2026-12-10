@@ -259,7 +259,7 @@ crates/kchess-core-lichess/src/lichess/online/session/start.rs 62
 crates/kchess-core-lichess/src/lichess/online/session/watchers.rs 8
 crates/kchess-core-lichess/src/lichess/online/state.rs 78
 crates/kchess-core-lichess/src/lichess/play.rs 15
-crates/kchess-core-lichess/src/lichess/policy.rs 98
+crates/kchess-core-lichess/src/lichess/policy.rs 95
 crates/kchess-core-lichess/src/lichess/puzzles.rs 41
 crates/kchess-core-lichess/src/lichess/reviews.rs 19
 crates/kchess-core-lichess/src/lichess/services.rs 30

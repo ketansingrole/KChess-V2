@@ -12,7 +12,7 @@
 //! of its [`Usage`], through its [`Meter`]. Traffic from an account whose epoch moved
 //! on (logout, removal, clearing) is not counted.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::time::Instant;
@@ -29,16 +29,14 @@ use kchess_contracts::error::{CoreError, ErrorKind, Result};
 
 /// A request may take this long to answer (its headers, and its body unless it is a stream).
 pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-const MAX_ACTIVE: usize = 2;
-/// The position lookups run side by side: the explorer answers each in a moment.
-const MAX_LOOKUPS: usize = 16;
+const ORDINARY_AT_ONCE: usize = 1;
+const ACTIONS_BESIDE: usize = 1;
+const LOOKUPS_AT_ONCE: usize = 1;
 const MAX_PICTURES: usize = 8;
 const MAX_WAITING: usize = 500;
 const DEFAULT_COOLDOWN: Duration = Duration::from_secs(60);
 const MAX_COOLDOWN: Duration = Duration::from_secs(300);
-const RESENDS: [Duration; EXTRA_SENDS] = [Duration::from_millis(200), Duration::from_secs(1)];
-const HEDGE_AFTER: Duration = Duration::from_secs(5);
-const EXTRA_SENDS: usize = 2;
+const RESENDS: [Duration; 2] = [Duration::from_millis(200), Duration::from_secs(1)];
 /// The shortest cooldown: `Retry-After: 0` must not let a refused burst repeat at once.
 const MIN_COOLDOWN: Duration = Duration::from_secs(1);
 
@@ -46,8 +44,8 @@ const MIN_COOLDOWN: Duration = Duration::from_secs(1);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[doc(hidden)]
 pub enum Lane {
-    /// A game action (move, resign, abort, takeback, draw, claim, berserk): it goes before the
-    /// rest, and waits out only a cooldown an action of its kind caused.
+    /// A game action (move, resign, abort, takeback, draw, claim, berserk) or a sign-out's revoke:
+    /// it goes beside the ordinary request, and waits out only a cooldown its kind caused.
     Interactive,
     /// An ordinary request, answered within the deadline.
     Background,
@@ -73,6 +71,14 @@ impl Lane {
     pub(crate) fn streamed(self) -> bool {
         matches!(self, Lane::Export | Lane::Feed | Lane::Live | Lane::Provide)
     }
+
+    fn keeps_its_place_while_read(self) -> bool {
+        matches!(self, Lane::Interactive | Lane::Background | Lane::Feed)
+    }
+
+    fn takes_a_place(self) -> bool {
+        !matches!(self, Lane::Live | Lane::Provide)
+    }
 }
 
 /// Who a request is counted against: the account (lowercase), the kind, and the account's epoch
@@ -95,8 +101,9 @@ struct Slot {
 impl Drop for Slot {
     fn drop(&mut self) {
         let mut lanes = lock(&self.policy.lanes);
-        if lanes.running.remove(&self.id) {
+        if let Some(ordinary) = lanes.running.remove(&self.id) {
             lanes.active -= 1;
+            lanes.ordinary_active -= usize::from(ordinary);
         } else if let Some(at) = lanes.waiting.iter().position(|waiter| waiter.id == self.id) {
             lanes.waiting.remove(at);
         }
@@ -113,9 +120,11 @@ struct Waiter {
 #[derive(Default)]
 struct Lanes {
     /// How many requests run at once.
-    max_active: usize,
+    max_ordinary: usize,
+    max_actions: usize,
     active: usize,
-    running: HashSet<u64>,
+    ordinary_active: usize,
+    running: HashMap<u64, bool>,
     waiting: Vec<Waiter>,
     next: u64,
     bulk_active: bool,
@@ -125,17 +134,32 @@ struct Lanes {
 /// Hands the freed slots to the highest-priority waiters (stable among equal priorities).
 fn pump(lanes: &mut Lanes) {
     lanes.waiting.sort_by_key(|a| std::cmp::Reverse(a.priority));
-    while lanes.active < lanes.max_active && !lanes.waiting.is_empty() {
-        let waiter = lanes.waiting.remove(0);
+    let mut next = 0;
+    while next < lanes.waiting.len() {
+        let ordinary = lanes.waiting[next].priority < ACTION;
+        let free = if ordinary {
+            lanes.ordinary_active < lanes.max_ordinary
+        } else {
+            lanes.active - lanes.ordinary_active < lanes.max_actions
+        };
+        if !free {
+            next += 1;
+            continue;
+        }
+        let waiter = lanes.waiting.remove(next);
         lanes.active += 1;
-        lanes.running.insert(waiter.id);
+        lanes.ordinary_active += usize::from(ordinary);
+        lanes.running.insert(waiter.id, ordinary);
         if waiter.start.send(()).is_err() {
             // The waiter gave up while it was being started: the slot is not used.
             lanes.running.remove(&waiter.id);
             lanes.active -= 1;
+            lanes.ordinary_active -= usize::from(ordinary);
         }
     }
 }
+
+const ACTION: u8 = 2;
 
 /// A place in the bulk lane's queue until it is answered.
 struct BulkWait<'a> {
@@ -180,12 +204,31 @@ impl Drop for BulkHold {
     }
 }
 
-/// A response the policy admitted. `hold` is present for a game export whose body is still
-/// to be read; dropping it (after the body is read, cancelled or failed) frees the lane.
 #[derive(Debug)]
 pub struct Admitted {
     pub response: reqwest::Response,
-    pub hold: Option<BulkHold>,
+    pub hold: Hold,
+}
+
+#[derive(Default)]
+pub struct Hold {
+    export: Option<BulkHold>,
+    place: Option<Slot>,
+}
+
+impl Hold {
+    pub(crate) fn is_export(&self) -> bool {
+        self.export.is_some()
+    }
+}
+
+impl std::fmt::Debug for Hold {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Hold")
+            .field("export", &self.export.is_some())
+            .field("place", &self.place.is_some())
+            .finish()
+    }
 }
 
 #[derive(Default)]
@@ -278,7 +321,7 @@ impl Policy {
             lifetime,
             timeout,
             false,
-            MAX_ACTIVE,
+            (ORDINARY_AT_ONCE, ACTIONS_BESIDE),
         )
     }
 
@@ -295,7 +338,7 @@ impl Policy {
             lifetime,
             REQUEST_TIMEOUT,
             false,
-            MAX_PICTURES,
+            (MAX_PICTURES, 0),
         )
     }
 
@@ -318,7 +361,7 @@ impl Policy {
             lifetime,
             timeout,
             true,
-            MAX_LOOKUPS,
+            (LOOKUPS_AT_ONCE, 0),
         )
     }
 
@@ -329,7 +372,7 @@ impl Policy {
         lifetime: CancellationToken,
         timeout: Duration,
         lookups: bool,
-        max_active: usize,
+        (max_ordinary, max_actions): (usize, usize),
     ) -> Arc<Policy> {
         Arc::new(Policy {
             host,
@@ -338,7 +381,8 @@ impl Policy {
             lifetime,
             timeout,
             lanes: Mutex::new(Lanes {
-                max_active,
+                max_ordinary,
+                max_actions,
                 ..Lanes::default()
             }),
             cooldown_until: Mutex::new(None),
@@ -440,23 +484,33 @@ impl Policy {
         } else {
             None
         };
-        let response = match self.admitted(request, lane, cancel).await {
-            Ok(response) => response,
+        let (response, place) = match self.admitted(request, lane, cancel).await {
+            Ok(admitted) => admitted,
             Err(cause) => {
                 drop(hold);
                 return Err(cause);
             }
         };
         self.record(usage, 1, 0);
+        let place = place.filter(|_| lane.keeps_its_place_while_read());
         if !response.status().is_success() {
             // A failed export does not keep the lane.
             drop(hold);
             return Ok(Admitted {
                 response,
-                hold: None,
+                hold: Hold {
+                    export: None,
+                    place,
+                },
             });
         }
-        Ok(Admitted { response, hold })
+        Ok(Admitted {
+            response,
+            hold: Hold {
+                export: hold,
+                place,
+            },
+        })
     }
 
     async fn admitted(
@@ -464,7 +518,7 @@ impl Policy {
         mut request: reqwest::Request,
         lane: Lane,
         cancel: &CancellationToken,
-    ) -> Result<reqwest::Response> {
+    ) -> Result<(reqwest::Response, Option<Slot>)> {
         let interactive = lane.interactive();
         if self.lookups
             && let Some(left) = self.cooldown_left(interactive)
@@ -472,7 +526,12 @@ impl Policy {
             return Err(rate_limited(left));
         }
         let url = request.url().to_string();
-        let _slot = self.admit(interactive, cancel).await?;
+        let slot = if lane.takes_a_place() {
+            Some(self.admit(interactive, cancel).await?)
+        } else {
+            self.cooled_down(interactive, cancel).await?;
+            None
+        };
         if lane == Lane::Live {
             request.headers_mut().insert(
                 reqwest::header::ACCEPT_ENCODING,
@@ -510,7 +569,7 @@ impl Policy {
                 ),
             );
         }
-        Ok(response)
+        Ok((response, slot))
     }
 
     async fn answered(
@@ -520,51 +579,43 @@ impl Policy {
         deadline: Duration,
         cancel: &CancellationToken,
     ) -> Result<reqwest::Response> {
-        use futures_util::StreamExt as _;
-        let spare = matches!(
-            *request.method(),
-            reqwest::Method::GET | reqwest::Method::HEAD
-        )
-        .then(|| request.try_clone())
-        .flatten()
-        .filter(|_| lane != Lane::Provide);
-        let mut attempts = futures_util::stream::FuturesUnordered::new();
-        attempts.push(self.http.execute(request));
-        let mut extra = 0;
-        let mut next_send = spare.as_ref().map(|_| Instant::now() + HEDGE_AFTER);
-        let ends = tokio::time::sleep(deadline);
-        tokio::pin!(ends);
-        loop {
-            tokio::select! {
-                _ = cancel.cancelled() => return Err(aborted()),
-                () = &mut ends => return Err(timed_out()),
-                () = tokio::time::sleep_until(next_send.unwrap_or_else(Instant::now)), if next_send.is_some() => {
-                    if let Some(again) = spare.as_ref().and_then(reqwest::Request::try_clone) {
-                        attempts.push(self.http.execute(again));
-                    }
-                    extra += 1;
-                    next_send = (extra < EXTRA_SENDS).then(|| Instant::now() + HEDGE_AFTER);
-                }
-                Some(answer) = attempts.next() => match answer {
+        let resendable = lane != Lane::Provide
+            && matches!(
+                *request.method(),
+                reqwest::Method::GET | reqwest::Method::HEAD
+            );
+        let attempts = async {
+            let mut request = request;
+            let mut waits = RESENDS.iter();
+            loop {
+                let again = resendable.then(|| request.try_clone()).flatten();
+                let cause = match self.http.execute(request).await {
                     Ok(response) => return Ok(response),
-                    Err(cause) => {
-                        let resend = RESENDS
-                            .get(extra)
-                            .filter(|_| spare.is_some() && cause.never_answered());
-                        self.host.log(
-                            Level::Warn,
-                            "request-policy",
-                            &format!("Lichess request failed: {}", with_sources(&cause.without_query())),
-                        );
-                        if attempts.is_empty() {
-                            let Some(wait) = resend else {
-                                return Err(CoreError::new("Could not reach Lichess").with_kind(ErrorKind::Offline));
-                            };
-                            next_send = Some(Instant::now() + *wait);
-                        }
-                    }
-                },
+                    Err(cause) => cause,
+                };
+                let never_answered = cause.never_answered();
+                self.host.log(
+                    Level::Warn,
+                    "request-policy",
+                    &format!(
+                        "Lichess request failed: {}",
+                        with_sources(&cause.without_query())
+                    ),
+                );
+                let wait = waits.next().filter(|_| never_answered);
+                let (Some(wait), Some(again)) = (wait, again) else {
+                    return Err(
+                        CoreError::new("Could not reach Lichess").with_kind(ErrorKind::Offline)
+                    );
+                };
+                tokio::time::sleep(*wait).await;
+                request = again;
             }
+        };
+        tokio::select! {
+            () = cancel.cancelled() => Err(aborted()),
+            () = tokio::time::sleep(deadline) => Err(timed_out()),
+            answer = attempts => answer,
         }
     }
 
@@ -587,20 +638,25 @@ impl Policy {
         interactive: bool,
         cancel: &CancellationToken,
     ) -> Result<Slot> {
-        let priority = if interactive { 2 } else { 1 };
+        let priority = if interactive { ACTION } else { 1 };
         loop {
-            if let Some(left) = self.cooldown_left(interactive) {
-                tokio::select! {
-                    () = tokio::time::sleep(left) => {}
-                    () = cancel.cancelled() => return Err(aborted()),
-                }
-            }
+            self.cooled_down(interactive, cancel).await?;
             let slot = self.acquire_slot(priority, cancel).await?;
             // A 429 that arrived while this waited for its lane starts another wait.
             if self.cooldown_left(interactive).is_none() {
                 return Ok(slot);
             }
         }
+    }
+
+    async fn cooled_down(&self, interactive: bool, cancel: &CancellationToken) -> Result<()> {
+        if let Some(left) = self.cooldown_left(interactive) {
+            tokio::select! {
+                () = tokio::time::sleep(left) => {}
+                () = cancel.cancelled() => return Err(aborted()),
+            }
+        }
+        Ok(())
     }
 
     async fn acquire_slot(
@@ -773,11 +829,7 @@ mod tests {
         sent_over_dead(0, broken, method).await
     }
 
-    async fn sent_over_dead(
-        dead: usize,
-        broken: usize,
-        method: reqwest::Method,
-    ) -> (bool, Vec<reqwest::Method>) {
+    fn breaking(dead: usize, broken: usize) -> (Arc<Policy>, Arc<Breaks>) {
         let transport = Arc::new(Breaks {
             broken: broken.into(),
             dead: dead.into(),
@@ -796,6 +848,15 @@ mod tests {
             http,
             CancellationToken::new(),
         );
+        (policy, transport)
+    }
+
+    async fn sent_over_dead(
+        dead: usize,
+        broken: usize,
+        method: reqwest::Method,
+    ) -> (bool, Vec<reqwest::Method>) {
+        let (policy, transport) = breaking(dead, broken);
         let request = policy
             .http()
             .request(method, "http://lichess.test/api/account")
@@ -823,17 +884,49 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_read_on_a_dead_connection_is_sent_again_beside_it() {
+    async fn a_read_lichess_is_slow_to_answer_is_never_sent_beside_itself() {
         let begun = Instant::now();
         assert_eq!(
             sent_over_dead(1, 0, reqwest::Method::GET).await,
-            (true, vec![reqwest::Method::GET; 2])
+            (false, vec![reqwest::Method::GET])
         );
-        assert_eq!(begun.elapsed(), HEDGE_AFTER);
-        assert_eq!(
-            sent_over_dead(1, 0, reqwest::Method::POST).await,
-            (false, vec![reqwest::Method::POST])
+        assert_eq!(begun.elapsed(), REQUEST_TIMEOUT);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_stream_lichess_has_not_answered_yet_holds_up_nothing() {
+        let (policy, transport) = breaking(1, 0);
+        let usage = policy.usage("alice", UsageKind::Other);
+        let ends = CancellationToken::new();
+        let stream = policy
+            .http()
+            .get("http://lichess.test/api/stream/event")
+            .build()
+            .unwrap();
+        let streaming = tokio::spawn({
+            let policy = Arc::clone(&policy);
+            let usage = usage.clone();
+            let ends = ends.clone();
+            async move { policy.send(stream, Lane::Live, &usage, &ends).await.is_ok() }
+        });
+        while lock(&transport.seen).is_empty() {
+            tokio::task::yield_now().await;
+        }
+        let read = policy
+            .http()
+            .get("http://lichess.test/api/account")
+            .build()
+            .unwrap();
+        let begun = Instant::now();
+        assert!(
+            policy
+                .send(read, Lane::Background, &usage, &CancellationToken::new())
+                .await
+                .is_ok()
         );
+        assert_eq!(begun.elapsed(), Duration::ZERO);
+        ends.cancel();
+        assert!(!streaming.await.unwrap());
     }
 
     #[tokio::test(start_paused = true)]
@@ -979,9 +1072,12 @@ mod tests {
     async fn a_dropped_wait_returns_a_slot_granted_to_it() {
         let policy = quiet_policy();
         let cancel = CancellationToken::new();
-        let first = policy.acquire_slot(0, &cancel).await.expect("first slot");
-        let second = policy.acquire_slot(0, &cancel).await.expect("second slot");
-        let mut third = Box::pin(policy.acquire_slot(0, &cancel));
+        let first = policy.acquire_slot(1, &cancel).await.expect("first slot");
+        let second = policy
+            .acquire_slot(ACTION, &cancel)
+            .await
+            .expect("second slot");
+        let mut third = Box::pin(policy.acquire_slot(1, &cancel));
         queue(&mut third).await;
         drop(first);
         assert_eq!(lock(&policy.lanes).running.len(), 2, "granted to the third");
@@ -1002,5 +1098,24 @@ mod tests {
         tokio::task::yield_now().await;
         assert_eq!(Arc::strong_count(&policy), 1, "nothing else keeps it");
         assert!(!lock(&policy.lanes).bulk_active, "the lane is free");
+    }
+
+    #[tokio::test]
+    async fn lichess_is_asked_one_thing_at_a_time_and_an_action_goes_beside_it() {
+        let policy = quiet_policy();
+        let cancel = CancellationToken::new();
+        let reading = policy.acquire_slot(1, &cancel).await.expect("a slot");
+        let mut next_read = Box::pin(policy.acquire_slot(1, &cancel));
+        queue(&mut next_read).await;
+        let moving = policy
+            .acquire_slot(ACTION, &cancel)
+            .await
+            .expect("a move goes beside the read");
+        let mut next_move = Box::pin(policy.acquire_slot(ACTION, &cancel));
+        queue(&mut next_move).await;
+        drop(moving);
+        next_move.await.expect("the next move");
+        drop(reading);
+        next_read.await.expect("the next read");
     }
 }
