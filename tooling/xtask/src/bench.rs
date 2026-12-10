@@ -381,15 +381,16 @@ fn lichess_script(scenario: &str) -> Option<kchess_standin::lichess::Script> {
 fn measure(binary: &Path, scenario: &str, seconds: u64, engine: &Path) -> Result<Value> {
     let profile = tempfile::tempdir().map_err(|e| format!("No temporary profile: {e}"))?;
     let out = profile.path().join("bench.json");
-    let lichess =
-        lichess_script(scenario).map(|script| kchess_standin::lichess::bench(script, &LINE));
-    let unanswered = kchess_standin::lichess::unknown();
+    let lichess = lichess_script(scenario)
+        .map(|script| kchess_standin::lichess::bench(script, &LINE))
+        .transpose()
+        .map_err(|e| format!("No port for the stand-in Lichess: {e}"))?;
     let app = |bench: &str| {
         let mut command = Command::new(binary);
-        if let Some(base) = &lichess {
+        if let Some(lichess) = &lichess {
             command
                 .env("KCHESS_STORE_DEBUG", "1")
-                .env("KCHESS_TEST_LICHESS_BASE", base);
+                .env("KCHESS_TEST_LICHESS_BASE", lichess.base());
         }
         command
             .env("KCHESS_USER_DATA_DIR", profile.path().join("profile"))
@@ -408,11 +409,9 @@ fn measure(binary: &Path, scenario: &str, seconds: u64, engine: &Path) -> Result
         binary,
         Duration::from_secs(seconds) + SLACK,
     )?;
-    if lichess.is_some() {
-        for path in kchess_standin::lichess::unknown() {
-            if !unanswered.contains(&path) {
-                say(&format!("  Lichess stand-in has no answer for {path}"));
-            }
+    if let Some(lichess) = &lichess {
+        for path in lichess.unknown() {
+            say(&format!("  Lichess stand-in has no answer for {path}"));
         }
     }
     let text = std::fs::read_to_string(&out).map_err(|e| {

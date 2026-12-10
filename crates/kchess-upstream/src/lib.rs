@@ -5,3 +5,4 @@ use kchess_hack as _;
 
 pub mod sources;
 pub mod stockfish;
+pub mod tablebases;
