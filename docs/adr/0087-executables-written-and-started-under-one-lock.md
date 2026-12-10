@@ -1,4 +1,4 @@
-# 0086. An executable is written and a child process started under one lock
+# 0087. An executable is written and a child process started under one lock
 
 Status: Accepted, 2026-12-10.
 

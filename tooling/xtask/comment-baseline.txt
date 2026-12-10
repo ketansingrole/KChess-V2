@@ -32,7 +32,7 @@ apps/gpui/src/e2e/lichess_play.rs 3
 apps/gpui/src/e2e/live_game.rs 8
 apps/gpui/src/e2e/local.rs 9
 apps/gpui/src/e2e/memory.rs 10
-apps/gpui/src/e2e/mod.rs 137
+apps/gpui/src/e2e/mod.rs 135
 apps/gpui/src/e2e/notification_centre.rs 3
 apps/gpui/src/e2e/online.rs 2
 apps/gpui/src/e2e/openings.rs 5
@@ -61,7 +61,7 @@ apps/gpui/src/notifications/centre.rs 19
 apps/gpui/src/notifications/mod.rs 91
 apps/gpui/src/notifications/move_reply.rs 25
 apps/gpui/src/notifications/windows_shortcuts.rs 13
-apps/gpui/src/pages/mod.rs 5
+apps/gpui/src/pages/mod.rs 4
 apps/gpui/src/palette/actions.rs 6
 apps/gpui/src/palette/command.rs 20
 apps/gpui/src/palette/made.rs 24
@@ -906,7 +906,7 @@ crates/kchess-ui-explorer/src/tests.rs 7
 crates/kchess-ui-nav/src/interface_zoom.rs 29
 crates/kchess-ui-nav/src/lib.rs 9
 crates/kchess-ui-nav/src/link.rs 39
-crates/kchess-ui-nav/src/page.rs 96
+crates/kchess-ui-nav/src/page.rs 94
 crates/kchess-ui-nav/src/part.rs 22
 crates/kchess-ui-nav/src/play_layout.rs 97
 crates/kchess-ui-nav/src/sections.rs 5

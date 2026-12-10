@@ -45,7 +45,7 @@ use shakmaty::Color;
 
 use crate::played::{PlayedGames, PlayedHandle};
 use kchess_ui::icon;
-use kchess_ui_nav::page::Page;
+use kchess_ui_nav::page::{Page, PageExt as _};
 use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, side_padding};
 use replay::GameReplay;
 
@@ -1069,14 +1069,7 @@ impl kchess_ui_nav::page::PageAction for Action {
 }
 
 impl PageView for HistoryPage {
-    const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
-        page: Page::History,
-        label: "Your games",
-        short: "Your games",
-        icon: "history",
-        group: Some(kchess_ui_nav::page::NavGroup::Review),
-        keywords: "game history past games archive",
-    };
+    const PAGE: Page = Page::History;
 
     type Action = Action;
 
@@ -1167,7 +1160,7 @@ impl PageView for HistoryPage {
                 "history",
                 "synced online played",
             ),
-            detail: Some(Self::INFO.label.into()),
+            detail: Some(Self::PAGE.info().label.into()),
             run: std::rc::Rc::new(open_lichess),
         }]
     }

@@ -32,7 +32,7 @@ pub(super) fn places(cx: &App) -> Vec<Command> {
                 .kind(Kind::Page)
                 .keywords(info.keywords)
                 .kbds(
-                    crate::pages::opened_by(page)
+                    crate::pages::opened_by(page, cx)
                         .and_then(|action| crate::menu::keys(action.as_ref(), cx)),
                 )
                 .hint(current(page, cx))

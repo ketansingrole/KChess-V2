@@ -94,7 +94,7 @@ pub fn show<V: PageView>(
     cx: &mut App,
     act: impl FnOnce(&mut V, &mut Window, &mut Context<V>),
 ) {
-    open(V::INFO.page, window, cx);
+    open(V::PAGE, window, cx);
     if let Some(page) = view::<V>(cx) {
         page.update(cx, |page, cx| act(page, window, cx));
     }
@@ -102,12 +102,12 @@ pub fn show<V: PageView>(
 
 /// Page `V`'s view, once it has been made.
 pub fn view<V: PageView>(cx: &App) -> Option<Entity<V>> {
-    shell(cx)?.view(V::INFO.page, cx)?.downcast().ok()
+    shell(cx)?.view(V::PAGE, cx)?.downcast().ok()
 }
 
 /// Page `V`'s view, made now (without showing it) if it has not been.
 pub fn made<V: PageView>(window: &mut Window, cx: &mut App) -> Option<Entity<V>> {
-    shell(cx)?.made(V::INFO.page, window, cx)?.downcast().ok()
+    shell(cx)?.made(V::PAGE, window, cx)?.downcast().ok()
 }
 
 /// Run `show`, which opens a page, for something asked when the keys were at `asked`, before an

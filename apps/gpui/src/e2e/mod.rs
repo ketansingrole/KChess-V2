@@ -240,10 +240,7 @@ impl Harness {
         cx.executor().allow_parking();
         let dir = profile.path().to_path_buf();
         cx.update(|cx| {
-            gpui_kit::init(cx);
-            crate::menu::init(cx);
-            crate::help::init(cx);
-            crate::notifications::init(cx);
+            crate::startup::init(cx);
             // Dialogs and popovers appear at rest: their entrance runs on the real clock, so a
             // click could otherwise land on a dialog still sliding in and be lost (seen once
             // dependencies were optimized and the tests outran the 250 ms slide).
@@ -810,9 +807,6 @@ impl Drop for Harness {
 /// (`kchess_host::env`, which the app and its embedded core read in place of the environment).
 fn environment() {
     use kchess_host::env::set;
-    // The pages, as the app registers them as it starts: the screenshots' apps, started without
-    // a `Harness`, panicked at their first page without them.
-    crate::pages::register_pages();
     static SET: OnceLock<()> = OnceLock::new();
     SET.get_or_init(|| {
         let engine = engine();

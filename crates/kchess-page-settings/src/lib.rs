@@ -1228,14 +1228,7 @@ impl Render for SettingsPage {
 }
 
 impl PageView for SettingsPage {
-    const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
-        page: kchess_ui_nav::page::Page::Settings,
-        label: "Settings",
-        short: "Settings",
-        icon: "settings-2",
-        group: None,
-        keywords: "preferences options",
-    };
+    const PAGE: kchess_ui_nav::page::Page = kchess_ui_nav::page::Page::Settings;
 
     type Action = std::convert::Infallible;
 

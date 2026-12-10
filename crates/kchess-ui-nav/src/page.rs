@@ -3,14 +3,13 @@
 //!
 //! Each page describes itself once, as a `PageView`: its name, icon and place in the sidebar, the
 //! words Quick Pick finds it by, its tabs and actions, and what it does as it is shown or left.
-//! The shell, Quick Pick and the menus reach every page through the registry the app sets
-//! (`set_registry`).
+//! How each page is named and where it sits in the sidebar is fixed here (`PageExt::info`); what a
+//! page does, the app hands the shell as it starts (`set_registry`).
 
 use kchess_ui_app::log::ResultExt as _;
 pub use kchess_ui_app::prefs::{ViewPreference, ViewPreferences};
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::OnceLock;
 
 use kchess_domain::named::WireKey;
 
@@ -44,9 +43,8 @@ impl NavGroup {
     }
 }
 
-/// How a page names itself.
+/// How a page is named and placed.
 pub struct PageInfo {
-    pub page: Page,
     /// Its full name: the window's title, the rail's tooltip, Quick Pick and screen readers.
     pub label: &'static str,
     /// Its name under its group's heading, where the heading already says the rest ("Computer"
@@ -59,8 +57,7 @@ pub struct PageInfo {
     pub keywords: &'static str,
 }
 
-/// A page as the registry the app sets knows it (the registry is indexed by it, in the sidebar's
-/// order).
+/// A page as the shell names and places it (`PAGE_INFO`), in the sidebar's order.
 pub trait PageExt: Sized {
     fn info(self) -> &'static PageInfo;
 
@@ -81,11 +78,11 @@ pub trait PageExt: Sized {
 
 impl PageExt for Page {
     fn info(self) -> &'static PageInfo {
-        &registry()[self as usize].info
+        &PAGE_INFO[self as usize].1
     }
 
     fn all() -> impl Iterator<Item = Page> {
-        registry().iter().map(|registered| registered.info.page)
+        Page::ALL.iter().copied()
     }
 
     fn in_sidebar() -> impl Iterator<Item = Page> {
@@ -103,6 +100,224 @@ impl PageExt for Page {
         }
     }
 }
+
+const PAGE_INFO: [(Page, PageInfo); 20] = [
+    (
+        Page::Dashboard,
+        PageInfo {
+            label: "Home",
+            short: "Home",
+            icon: "house",
+            group: Some(NavGroup::Home),
+            keywords: "start overview",
+        },
+    ),
+    (
+        Page::Computer,
+        PageInfo {
+            label: "Play with computer",
+            short: "Computer",
+            icon: "bot",
+            group: Some(NavGroup::Play),
+            keywords: "stockfish bot ai engine vs",
+        },
+    ),
+    (
+        Page::Local,
+        PageInfo {
+            label: "Over the board",
+            short: "Over the board",
+            icon: "swords",
+            group: Some(NavGroup::Play),
+            keywords: "otb friend two players pass and play clock",
+        },
+    ),
+    (
+        Page::Puzzles,
+        PageInfo {
+            label: "Puzzles",
+            short: "Puzzles",
+            icon: "puzzle",
+            group: Some(NavGroup::Train),
+            keywords: "",
+        },
+    ),
+    (
+        Page::Practice,
+        PageInfo {
+            label: "Practice",
+            short: "Practice",
+            icon: "graduation-cap",
+            group: Some(NavGroup::Train),
+            keywords: "",
+        },
+    ),
+    (
+        Page::Openings,
+        PageInfo {
+            label: "Openings",
+            short: "Openings",
+            icon: "book-database",
+            group: Some(NavGroup::Train),
+            keywords: "eco gambit defense variation explorer repertoire",
+        },
+    ),
+    (
+        Page::Books,
+        PageInfo {
+            label: "Books",
+            short: "Books",
+            icon: "book-open",
+            group: Some(NavGroup::Train),
+            keywords: "pdf book diagram read study exercises",
+        },
+    ),
+    (
+        Page::Analysis,
+        PageInfo {
+            label: "Analysis board",
+            short: "Analysis board",
+            icon: "microscope",
+            group: Some(NavGroup::Review),
+            keywords: "engine evaluate position fen pgn",
+        },
+    ),
+    (
+        Page::History,
+        PageInfo {
+            label: "Your games",
+            short: "Your games",
+            icon: "history",
+            group: Some(NavGroup::Review),
+            keywords: "game history past games archive",
+        },
+    ),
+    (
+        Page::Studies,
+        PageInfo {
+            label: "Studies",
+            short: "Studies",
+            icon: "library-big",
+            group: Some(NavGroup::Review),
+            keywords: "pgn chapters notes",
+        },
+    ),
+    (
+        Page::Database,
+        PageInfo {
+            label: "Game database",
+            short: "Database",
+            icon: "database",
+            group: Some(NavGroup::Review),
+            keywords: "games search pgn import masters chessbase",
+        },
+    ),
+    (
+        Page::Editor,
+        PageInfo {
+            label: "Board editor",
+            short: "Board editor",
+            icon: "pencil-ruler",
+            group: Some(NavGroup::Review),
+            keywords: "setup position fen",
+        },
+    ),
+    (
+        Page::Online,
+        PageInfo {
+            label: "Play on Lichess",
+            short: "Play online",
+            icon: "globe",
+            group: Some(NavGroup::Lichess),
+            keywords: "lichess seek pairing",
+        },
+    ),
+    (
+        Page::Tournaments,
+        PageInfo {
+            label: "Tournaments",
+            short: "Tournaments",
+            icon: "trophy",
+            group: Some(NavGroup::Lichess),
+            keywords: "",
+        },
+    ),
+    (
+        Page::Watch,
+        PageInfo {
+            label: "Watch",
+            short: "Watch",
+            icon: "tv",
+            group: Some(NavGroup::Lichess),
+            keywords: "tv broadcast",
+        },
+    ),
+    (
+        Page::Insights,
+        PageInfo {
+            label: "Insights",
+            short: "Insights",
+            icon: "chart-pie",
+            group: Some(NavGroup::Lichess),
+            keywords: "stats openings performance",
+        },
+    ),
+    (
+        Page::Friends,
+        PageInfo {
+            label: "Following",
+            short: "Following",
+            icon: "users",
+            group: Some(NavGroup::Lichess),
+            keywords: "following players",
+        },
+    ),
+    (
+        Page::Players,
+        PageInfo {
+            label: "Players",
+            short: "Players",
+            icon: "user-search",
+            group: Some(NavGroup::Lichess),
+            keywords: "lookup profile user",
+        },
+    ),
+    (
+        Page::Teams,
+        PageInfo {
+            label: "Teams",
+            short: "Teams",
+            icon: "people-team",
+            group: Some(NavGroup::Lichess),
+            keywords: "team club members join",
+        },
+    ),
+    (
+        Page::Settings,
+        PageInfo {
+            label: "Settings",
+            short: "Settings",
+            icon: "settings-2",
+            group: None,
+            keywords: "preferences options",
+        },
+    ),
+];
+
+const _: () = {
+    let mut index = 0;
+    while index < Page::ALL.len() {
+        assert!(
+            Page::ALL[index] as usize == index,
+            "a page out of its place"
+        );
+        assert!(
+            PAGE_INFO[index].0 as usize == index,
+            "a page's name out of its place"
+        );
+        index += 1;
+    }
+};
 
 /// What an action does besides its own entry: the app-wide key that runs it on its page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -179,7 +394,7 @@ pub struct PageCommand {
 
 /// A page as the shell drives it.
 pub trait PageView: Render + Focusable + Sized {
-    const INFO: PageInfo;
+    const PAGE: Page;
 
     /// Its actions' type; `Infallible` for a page without any.
     type Action: PageAction;
@@ -330,7 +545,7 @@ pub fn tab_places<V: PageView, T: PageTab<V>>(
                     info.icon,
                     info.keywords,
                 ),
-                detail: Some(V::INFO.label.into()),
+                detail: Some(V::PAGE.info().label.into()),
                 // Kept first, so a page made or shown now opens at it.
                 run: Rc::new(move |window, cx| {
                     tab.store(cx);
@@ -445,7 +660,7 @@ impl<V: PageView> AnyPage for Entity<V> {
 
 /// A page as the registry makes it (`register`).
 pub struct Registered {
-    info: PageInfo,
+    page: Page,
     create: fn(&mut Window, &mut App) -> Rc<dyn AnyPage>,
     places: fn(&App) -> Vec<PageCommand>,
     opened_by: fn() -> Option<Box<dyn gpui_kit::Action>>,
@@ -456,13 +671,13 @@ pub struct Registered {
 impl Registered {
     /// The page it makes.
     pub const fn page(&self) -> Page {
-        self.info.page
+        self.page
     }
 }
 
 pub const fn register<V: PageView>() -> Registered {
     Registered {
-        info: V::INFO,
+        page: V::PAGE,
         create: create::<V>,
         follow: follow_on::<V>,
         places: V::places,
@@ -489,7 +704,7 @@ pub(crate) fn follow(
     window: &mut Window,
     cx: &mut App,
 ) {
-    if let Some(registered) = registry().get(page as usize) {
+    if let Some(registered) = registry(cx).get(page as usize) {
         (registered.follow)(view, link, window, cx);
     }
 }
@@ -498,33 +713,34 @@ fn create<V: PageView>(window: &mut Window, cx: &mut App) -> Rc<dyn AnyPage> {
     Rc::new(cx.new(|cx| V::create(window, cx)))
 }
 
-/// The app's pages (`register`), each at its `Page`'s place: set once as the app starts, before
-/// anything asks about a page.
-static REGISTRY: OnceLock<&'static [Registered]> = OnceLock::new();
+/// The app's pages (`register`), each at its `Page`'s place.
+struct Registry(&'static [Registered]);
 
-/// Register the app's pages, `registry[page as usize]` being `page`'s; later calls change nothing.
-pub fn set_registry(registry: &'static [Registered]) {
-    let _ = REGISTRY.set(registry);
+impl Global for Registry {}
+
+/// Register the app's pages, `registry[page as usize]` being `page`'s.
+pub fn set_registry(registry: &'static [Registered], cx: &mut App) {
+    cx.set_global(Registry(registry));
 }
 
-fn registry() -> &'static [Registered] {
-    match REGISTRY.get() {
-        Some(registry) => registry,
+fn registry(cx: &App) -> &'static [Registered] {
+    match cx.try_global::<Registry>() {
+        Some(registry) => registry.0,
         None => panic!("the app registers its pages as it starts (`page::set_registry`)"),
     }
 }
 
 /// Quick Pick's places on every page.
 pub fn places(cx: &App) -> Vec<PageCommand> {
-    registry()
+    registry(cx)
         .iter()
         .flat_map(|registered| (registered.places)(cx))
         .collect()
 }
 
 /// The app-wide action that opens `page`, if one does.
-pub fn opened_by(page: Page) -> Option<Box<dyn gpui_kit::Action>> {
-    (registry()[page as usize].opened_by)()
+pub fn opened_by(page: Page, cx: &App) -> Option<Box<dyn gpui_kit::Action>> {
+    (registry(cx)[page as usize].opened_by)()
 }
 
 pub struct Pages {
@@ -536,7 +752,7 @@ pub struct Pages {
 
 impl Pages {
     pub fn new(window: &mut Window, cx: &mut App) -> Pages {
-        let home = (registry()[Page::Dashboard as usize].create)(window, cx);
+        let home = (registry(cx)[Page::Dashboard as usize].create)(window, cx);
         window.focus(&home.focus(cx), cx);
         Pages {
             current: Page::Dashboard,
@@ -552,7 +768,7 @@ impl Pages {
     fn made(&mut self, page: Page, window: &mut Window, cx: &mut App) -> Rc<dyn AnyPage> {
         self.views
             .entry(page)
-            .or_insert_with(|| (registry()[page as usize].create)(window, cx))
+            .or_insert_with(|| (registry(cx)[page as usize].create)(window, cx))
             .clone()
     }
 
@@ -600,7 +816,7 @@ impl Pages {
 
     /// Page `V`'s view, once it has been made.
     pub fn get<V: PageView>(&self) -> Option<Entity<V>> {
-        self.views.get(&V::INFO.page)?.view().downcast().ok()
+        self.views.get(&V::PAGE)?.view().downcast().ok()
     }
 
     /// `page`'s view, made now if it has not been.

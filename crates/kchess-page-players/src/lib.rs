@@ -1098,14 +1098,7 @@ impl kchess_ui_nav::page::PageAction for Action {
 }
 
 impl PageView for PlayersPage {
-    const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
-        page: kchess_ui_nav::page::Page::Players,
-        label: "Players",
-        short: "Players",
-        icon: "user-search",
-        group: Some(kchess_ui_nav::page::NavGroup::Lichess),
-        keywords: "lookup profile user",
-    };
+    const PAGE: kchess_ui_nav::page::Page = kchess_ui_nav::page::Page::Players;
 
     type Action = Action;
 
