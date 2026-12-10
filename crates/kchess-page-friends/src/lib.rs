@@ -22,7 +22,7 @@ use kchess_contracts::types::{
 use kchess_ui_app::loading::{Epoch, Loading};
 use kchess_ui_app::log::ResultExt as _;
 use kchess_ui_nav::link::{Link, follow};
-use kchess_ui_nav::page::{ActionInfo, NavGroup, Page, PageAction, PageInfo, PageView};
+use kchess_ui_nav::page::{ActionInfo, Page, PageAction, PageView};
 use std::collections::BTreeMap;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;

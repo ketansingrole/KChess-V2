@@ -98,8 +98,8 @@ use crate::game::surface::TakesKeys as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::{
-    ActionInfo, NavGroup, Page, PageAction, PageCommand, PageInfo, PageTab, PageView, TabInfo,
-    ViewPreference, ViewPreferences,
+    ActionInfo, Page, PageAction, PageCommand, PageTab, PageView, TabInfo, ViewPreference,
+    ViewPreferences,
 };
 use kchess_ui_nav::play_layout::tab_bar;
 

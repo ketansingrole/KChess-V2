@@ -25,7 +25,7 @@ use crate::loading::Loading;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, TeamQuery, Username};
 use kchess_contracts::types::{LichessTeam, Reply, TeamList, TeamUpdate, TeamUpdatePage};
-use kchess_ui_nav::page::{NavGroup, Page, PageInfo, PageView};
+use kchess_ui_nav::page::{Page, PageView};
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};

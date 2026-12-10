@@ -5,7 +5,7 @@ use gpui_kit::*;
 
 use super::AnalysisPage;
 use crate::study_bar::StudyAction;
-use kchess_ui_nav::page::{ActionInfo, ActionRole, NavGroup, Page, PageAction, PageInfo, PageView};
+use kchess_ui_nav::page::{ActionInfo, ActionRole, Page, PageAction, PageView};
 
 /// The board's own actions, as its menu and keys offer them, and the study bar's.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
