@@ -1,13 +1,3 @@
-//! View preferences: how each page was last left (tabs, filters, sort orders, toggles), kept by
-//! the core under one `kchess:` name each, so every frontend on the profile opens a page as it
-//! was left.
-//!
-//! `view_preferences!` declares each preference once: its field, its change's variant, its type
-//! and its stored name. That makes [`ViewPreferences`], every preference read (an unset one is
-//! `None`), and [`ViewPreference`], one preference set or forgotten. A stored value is decoded on
-//! its own: one this release cannot read (damaged, or written by another release) reads as unset,
-//! and the others still load.
-
 use super::*;
 
 macro_rules! view_preferences {
@@ -15,7 +5,6 @@ macro_rules! view_preferences {
         $(#[doc = $doc:literal])*
         $field:ident $variant:ident: $ty:ty = $key:literal;
     )*) => {
-        /// Every view preference, `None` where none is kept (the page's default applies).
         #[derive(Serialize, Debug, Clone, Default, PartialEq, schemars::JsonSchema)]
         pub struct ViewPreferences {
             $(
@@ -23,13 +12,10 @@ macro_rules! view_preferences {
                 #[serde(rename = $key, skip_serializing_if = "Option::is_none")]
                 pub $field: Option<$ty>,
             )*
-            /// Whether the profile keeps any preference at all, including ones this release does
-            /// not know or cannot read: a profile in use before.
             #[serde(rename = "anyKept", skip_serializing_if = "std::ops::Not::not")]
             pub any_kept: bool,
         }
 
-        /// One view preference set (`Some`) or forgotten (`None`), as `{ key, value }`.
         #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
         #[serde(tag = "key", content = "value")]
         pub enum ViewPreference {
@@ -40,12 +26,9 @@ macro_rules! view_preferences {
             )*
         }
 
-        /// Every preference's stored name.
         pub const VIEW_PREFERENCE_KEYS: &[&str] = &[$($key),*];
 
         impl ViewPreferences {
-            /// The preferences in `stored`, by stored name: a value that does not read as its
-            /// preference's type is left unset, and a name this release does not know is skipped.
             pub fn from_stored(stored: &serde_json::Map<String, Value>) -> ViewPreferences {
                 ViewPreferences {
                     $($field: stored
@@ -56,28 +39,24 @@ macro_rules! view_preferences {
                 }
             }
 
-            /// Each preference as a change that sets it as it is here (`None` where unset).
             pub fn each(&self) -> Vec<ViewPreference> {
                 vec![$(ViewPreference::$variant(self.$field.clone())),*]
             }
         }
 
         impl ViewPreference {
-            /// Its stored name.
             pub fn key(&self) -> &'static str {
                 match self {
                     $(ViewPreference::$variant(_) => $key,)*
                 }
             }
 
-            /// Whether it forgets the preference.
             pub fn is_forget(&self) -> bool {
                 match self {
                     $(ViewPreference::$variant(value) => value.is_none(),)*
                 }
             }
 
-            /// The same preference as `preferences` hold it.
             pub fn current(&self, preferences: &ViewPreferences) -> ViewPreference {
                 match self {
                     $(ViewPreference::$variant(_) => {
@@ -86,14 +65,12 @@ macro_rules! view_preferences {
                 }
             }
 
-            /// Set (or forget) it in `preferences`.
             pub fn apply(self, preferences: &mut ViewPreferences) {
                 match self {
                     $(ViewPreference::$variant(value) => preferences.$field = value,)*
                 }
             }
 
-            /// Its stored name and its value, `None` when it forgets the preference.
             pub fn stored(&self) -> (&'static str, Option<Value>) {
                 match self {
                     $(ViewPreference::$variant(value) => (
@@ -107,71 +84,53 @@ macro_rules! view_preferences {
 }
 
 view_preferences! {
-    // The shell.
     sidebar_open SidebarOpen: bool = "kchess:sidebar-open";
     sidebar_more SidebarMore: bool = "kchess:sidebar-more";
-    /// Whether KChess told the player it keeps running in the background once.
     background_told BackgroundTold: bool = "kchess:background-told";
-    /// Quick Pick's latest commands, by id, newest first.
     palette_recent PaletteRecent: Vec<String> = "kchess:palette-recent";
-    /// The interface size chosen, a percent; Auto when unset (an earlier release kept `"auto"`).
     interface_zoom InterfaceZoom: u16 = "kchess:interface-zoom";
-    /// The release whose notes were last shown.
     whats_new_seen WhatsNewSeen: String = "kchess:whats-new-seen";
     window_state WindowState: WindowState = "kchess:window-state";
     last_page LastPage: Page = "kchess:last-page";
     online_account OnlineAccount: String = "kchess:online-account";
 
-    // The opening explorer.
     explorer Explorer: ExplorerPreferences = "kchess:explorer";
 
-    // Books.
-    /// The book open, empty for the list.
     book_path BookPath: String = "kchess:book-path";
     book_page BookPage: usize = "kchess:book-page";
     books Books: Vec<OpenedBook> = "kchess:books";
-    /// The panes' shares, side by side and stacked.
     book_split BookSplit: Vec<f32> = "kchess:book-split";
     book_stack BookStack: Vec<f32> = "kchess:book-stack";
     book_engine BookEngine: bool = "kchess:book-engine";
 
-    // Players and online play.
     leaderboard_perf LeaderboardPerf: LeaderboardCategory = "kchess:leaderboard-perf";
     leaderboard_title LeaderboardTitle: LeaderboardTitles = "kchess:leaderboard-title";
     players_recent PlayersRecent: Vec<String> = "kchess:players-recent";
-    /// Players searches FIDE's rating lists rather than Lichess's players.
     players_fide PlayersFide: bool = "kchess:players-fide";
     chesscom_players_recent ChesscomPlayersRecent: Vec<String> = "kchess:chesscom-players-recent";
     chat_open ChatOpen: bool = "kchess:chat-open";
     chat_spectators ChatSpectators: bool = "kchess:chat-spectators";
 
-    // Openings.
     openings_group OpeningsGroup: OpeningsGroup = "kchess:openings-group";
     recent_openings RecentOpenings: Vec<OpeningChoice> = "kchess:recent-openings";
 
-    // Analysis.
     analysis_engine AnalysisEngine: bool = "kchess:analysis-engine";
     analysis_lines AnalysisLines: usize = "kchess:analysis-lines";
     analysis_infinite AnalysisInfinite: bool = "kchess:analysis-infinite";
     analysis_arrows AnalysisArrows: bool = "kchess:analysis-arrows";
     analysis_tool AnalysisTool: AnalysisTool = "kchess:analysis-tool";
-    /// The engine registered on Lichess the board analyses with; this computer's when unset.
     analysis_lichess_engine AnalysisLichessEngine: LichessEngineChoice =
         "kchess:analysis-lichess-engine";
-    /// The board's side in points; fitted to the page when unset.
     board_size BoardSize: f32 = "kchess:board-size";
 
-    // Database.
     database Database: DatabasePreferences = "kchess:database";
 
-    // Puzzles.
     puzzle_tab PuzzleTab: PuzzlesTab = "kchess:puzzle-tab";
     puzzle_mode PuzzleMode: PuzzleTrainMode = "kchess:puzzle-mode";
     puzzle_angle PuzzleAngle: String = "kchess:puzzle-angle";
     puzzle_difficulty PuzzleDifficulty: PuzzleDifficulty = "kchess:puzzle-difficulty";
     puzzle_color PuzzleColor: PuzzleColor = "kchess:puzzle-color";
     puzzle_account PuzzleAccount: String = "kchess:puzzle-account";
-    /// The opening an opening page asked for puzzles of.
     puzzle_opening PuzzleOpening: PuzzleOpening = "kchess:puzzle-opening";
     puzzle_history_filter PuzzleHistoryFilter: PuzzleHistoryFilter =
         "kchess:puzzle-history-filter";
@@ -181,7 +140,6 @@ view_preferences! {
     puzzle_history_unsolved PuzzleHistoryUnsolved: bool = "kchess:puzzle-history-unsolved";
     puzzle_dashboard_days PuzzleDashboardDays: u32 = "kchess:puzzle-dashboard-days";
 
-    // Watch and broadcasts.
     watch_tab WatchTab: WatchTab = "kchess:watch-tab";
     watch_channel WatchChannel: String = "kchess:watch-channel";
     broadcast_engine BroadcastEngine: bool = "kchess:broadcast-engine";
@@ -192,23 +150,18 @@ view_preferences! {
     broadcast_grid_evaluations BroadcastGridEvaluations: bool =
         "kchess:broadcast-grid-evaluations";
 
-    // Over the board.
     clock_layout ClockLayout: ClockLayout = "kchess:clock-layout";
     local_mode LocalMode: LocalMode = "kchess:local-mode";
     local_autoflip LocalAutoflip: bool = "kchess:local-autoflip";
     clock_rotation ClockRotation: ClockRotation = "kchess:clock-rotation";
 
-    // Studies.
     studies_tab StudiesTab: StudiesTab = "kchess:studies-tab";
     studies_sort StudiesSort: StudiesSort = "kchess:studies-sort";
 
-    // Practice.
     practice_tab PracticeTab: PracticeTab = "kchess:practice-tab";
     guess_side GuessSide: ColorName = "kchess:guess-side";
     endgame_view EndgameView: EndgameView = "kchess:endgame-view";
-    /// The course open on Practice → Lessons; its courses when unset.
     lesson_view LessonView: LessonView = "kchess:lesson-view";
-    /// The drills' lengths, in seconds.
     knight_length KnightLength: u32 = "kchess:knight-length";
     visualise_length VisualiseLength: u32 = "kchess:visualise-length";
     coordinates_length CoordinatesLength: u32 = "kchess:coordinates-length";
@@ -218,7 +171,6 @@ view_preferences! {
     coordinates_limited CoordinatesLimited: bool = "kchess:coordinates-limited";
     coordinates_files CoordinatesFiles: Vec<String> = "kchess:coordinates-files";
     coordinates_ranks CoordinatesRanks: Vec<String> = "kchess:coordinates-ranks";
-    /// The study drilled as a repertoire, or `repertoire_opening`.
     repertoire_study RepertoireStudy: RepertoireStudy = "kchess:repertoire-study";
     repertoire_opening RepertoireOpening: OpeningChoice = "kchess:repertoire-opening";
     repertoire_color RepertoireColor: ColorName = "kchess:repertoire-color";
@@ -470,7 +422,6 @@ named_or_id!(LessonView { Courses = "courses"; Course });
 named_or_id!(RepertoireStudy { Opening = "opening"; Study });
 named_or_id!(RepertoireChapter { All = "all"; Chapter });
 
-/// How the window was left: its normal bounds and its mode.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowState {
@@ -484,40 +435,31 @@ pub struct WindowState {
     pub full_screen: bool,
 }
 
-/// An opening chosen to drill or opened lately: its name and moves, kept by the Openings page and
-/// Practice's repertoire.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct OpeningChoice {
     pub name: String,
     pub moves: Vec<String>,
 }
 
-/// An opening chosen for puzzles: its theme key and name.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct PuzzleOpening {
     pub key: String,
     pub name: String,
 }
 
-/// A book opened before, and where it was left.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenedBook {
     pub path: String,
-    /// The page read, and how many it has.
     pub page: usize,
     #[serde(default)]
     pub pages: usize,
-    /// When it was last opened, in milliseconds since 1970.
     #[serde(default)]
     pub opened: f64,
-    /// The diagram last set up on the board: its page and its place there. Left out when there
-    /// is none: the core keeps no null in a preference.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diagram: Option<(usize, usize)>,
 }
 
-/// The Database page's choices; each is left out until chosen.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(default, rename_all = "camelCase")]
 pub struct DatabasePreferences {
@@ -534,8 +476,6 @@ pub struct DatabasePreferences {
 union!(#[doc = "Whether the over-the-board page shows the board or the clock alone."] LocalMode { Board = "board", Clock = "clock" });
 union!(#[doc = "How the clock alone is laid out."] ClockLayout { Horizontal = "horizontal", Vertical = "vertical" });
 
-/// How far each clock face is turned, in degrees, so a player across the table reads it the
-/// right way up.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Default, schemars::JsonSchema)]
 #[serde(default)]
 pub struct ClockRotation {
@@ -543,8 +483,6 @@ pub struct ClockRotation {
     pub bottom: f64,
 }
 
-/// The opening explorer's settings. A value no release writes reads as the default, so an old or
-/// damaged preference still loads.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ExplorerPreferences {
@@ -562,11 +500,8 @@ pub struct ExplorerPreferences {
     pub color: Color,
     pub since: String,
     pub follow: bool,
-    /// The game database looked up (its id), and whose games in it: a name, the side they had
-    /// (either when None), and the rating both players had at least (any when 0).
     pub database: String,
     pub db_player: String,
-    // Either side is left out: a view preference holds no nulls.
     #[serde(
         skip_serializing_if = "Option::is_none",
         serialize_with = "kchess_domain::color::option_by_name::serialize",
@@ -595,7 +530,6 @@ impl Default for ExplorerPreferences {
     }
 }
 
-/// The stored database, or Lichess's games for a name this release does not know.
 fn lenient_kind<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<PositionLookupKind, D::Error> {
@@ -603,7 +537,6 @@ fn lenient_kind<'de, D: serde::Deserializer<'de>>(
     Ok(PositionLookupKind::deserialize(value).unwrap_or(PositionLookupKind::Opening))
 }
 
-/// The stored speeds this release knows.
 fn known_speeds<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<Speed>, D::Error> {
     let value = Value::deserialize(deserializer)?;
     Ok(value
@@ -622,7 +555,6 @@ fn lenient_color<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Co
         .unwrap_or(Color::White))
 }
 
-/// The stored side, or either side for a value this release does not know.
 fn lenient_side<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Color>, D::Error> {
@@ -631,7 +563,6 @@ fn lenient_side<'de, D: serde::Deserializer<'de>>(
 }
 
 impl ExplorerPreferences {
-    /// The filters the chosen database takes; an unset one is left out.
     pub fn options(&self) -> LookupOptions {
         let since = (!self.since.is_empty()).then(|| self.since.clone());
         let kind = self.kind;
@@ -675,8 +606,6 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// Preferences as a profile keeps them today: every name the app writes, with the values it
-    /// writes, beside one this release does not know and ones it cannot read.
     const STORED: &str = r#"{
         "kchess:sidebar-open": false,
         "kchess:palette-recent": ["page:analysis", "page:puzzles"],
@@ -703,8 +632,6 @@ mod tests {
         "kchess:watch-tab": 7
     }"#;
 
-    /// Preferences saved by earlier releases still load, each by its own type; one this release
-    /// cannot read is left unset without losing the others.
     #[test]
     fn preferences_kept_today_load_by_their_types() {
         let read: ViewPreferences = serde_json::from_str(STORED).expect("the preferences");
@@ -716,7 +643,6 @@ mod tests {
         assert_eq!((window.width, window.maximized), (1320., true));
         let explorer = read.explorer.clone().expect("the explorer");
         assert_eq!(explorer.kind, PositionLookupKind::Masters);
-        // A speed this release does not know is dropped; the rest stay.
         assert_eq!(explorer.speeds, vec![Speed::Blitz]);
         assert_eq!(explorer.color, Color::Black);
         assert_eq!(
@@ -749,17 +675,13 @@ mod tests {
             "London System"
         );
         assert_eq!(read.coordinates_files, Some(vec!["a".into(), "h".into()]));
-        // Unreadable values read as unset.
         assert_eq!(read.knight_length, None);
         assert_eq!(read.watch_tab, None);
-        // Read again, nothing changes: what is kept is what was read.
         let again: ViewPreferences =
             serde_json::from_value(serde_json::to_value(&read).unwrap()).unwrap();
         assert_eq!(again, read);
     }
 
-    /// A profile keeping only preferences this release cannot read still counts as kept, as it
-    /// is sent and read back; an empty one does not.
     #[test]
     fn any_kept_preference_counts_even_unread() {
         let stored = json!({ "kchess:from-a-later-release": 1, "kchess:knight-length": "long" });
@@ -784,9 +706,6 @@ mod tests {
         assert_eq!(serde_json::to_value(&none).unwrap(), json!({}));
     }
 
-    /// The puzzle trainer's choice reads from the strings earlier releases kept; one it does not
-    /// know (an empty colour, a mode by another name) reads as unset, the page's default, and the
-    /// others still load.
     #[test]
     fn the_puzzle_choice_reads_from_its_old_strings() {
         let read: ViewPreferences = serde_json::from_value(json!({
@@ -821,7 +740,6 @@ mod tests {
         assert_eq!(unknown.puzzle_angle.as_deref(), Some("fork"));
     }
 
-    /// The interface size an earlier release kept as `"auto"` reads as unset, which is Auto.
     #[test]
     fn the_views_kept_by_earlier_releases_read_as_their_choices_and_write_back_unchanged() {
         let kept = json!({
@@ -916,7 +834,6 @@ mod tests {
         assert_eq!(read.interface_zoom, None);
     }
 
-    /// Every name is unique and one the core accepts.
     #[test]
     fn every_name_is_unique_and_well_formed() {
         let mut seen = std::collections::HashSet::new();
