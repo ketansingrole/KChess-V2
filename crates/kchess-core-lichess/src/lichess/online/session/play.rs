@@ -767,7 +767,7 @@ impl OnlineSession {
         self.st().lobby_account.clear();
         self.st().watched.clear();
         self.cancel();
-        self.stop_lobby();
+        self.sync_streams();
         if let Some(timer) = self.st().ongoing_timer.take() {
             timer.abort();
         }
