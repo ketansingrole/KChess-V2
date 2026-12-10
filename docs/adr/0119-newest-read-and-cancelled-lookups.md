@@ -9,6 +9,9 @@ A change whose answer carries the data too (a sync's) goes stale the same way on
 change is shown. Separately, on 2026-11-15 a cloud evaluation that the next position replaced kept
 running in the core, because the app's call ran detached on the core's runtime.
 
+A game database's position lookup may replay a million games, so a lookup the explorer replaces
+must stop in the core, not run to the end.
+
 ## Decision
 - `Reads` numbers each read and counts local changes: an answer to a read that is no longer the
   newest is dropped (`Answer::Superseded`), and one started before a local change is read again
@@ -24,3 +27,4 @@ made with `request` still run to the end when dropped.
 
 ## Where
 - `crates/kchess-ui-app/src/core.rs`: `Reads`, `Read`, `Edits`, `Answer`, `CoreBridge::lookup`, `AppCore::lookup`, `run_on`, `AbortOnDrop`, `tests::a_dropped_lookup_stops_its_work`
+- `crates/kchess-ui-explorer/src/lib.rs`: `PositionExplorer::lookup` (`lookup_task`, dropped when a newer lookup starts)

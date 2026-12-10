@@ -1,10 +1,3 @@
-//! Chess rules on top of shakmaty's move generation.
-//!
-//! Everything observable here (accepted FENs, UCI normalization, SAN spelling and suffixes, FEN
-//! output) keeps the semantics earlier releases had, so stored documents stay identical.
-//! Positions are always built in Chess960 castling mode, as castling is represented generically
-//! as king-takes-rook.
-
 use shakmaty::variant::{Variant, VariantPosition};
 use shakmaty::{
     Bitboard, Board, ByColor, ByRole, CastlingMode, CastlingSide, Color, EnPassantMode, File, Move,
@@ -17,7 +10,6 @@ use crate::js;
 
 pub const INITIAL_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-/// The first four FEN fields: what makes positions the same for repetition.
 pub(crate) fn repetition_key(fen: &str) -> &str {
     let mut seen = 0;
     for (index, byte) in fen.bytes().enumerate() {
@@ -31,18 +23,15 @@ pub(crate) fn repetition_key(fen: &str) -> &str {
     fen
 }
 
-/// The positions a game has reached, counted as repetition counts them (`repetition_key`).
 pub(crate) struct Repetitions(std::collections::HashMap<String, u32>);
 
 impl Repetitions {
-    /// The count of a game starting at `fen`, which counts once.
     pub(crate) fn starting_at(fen: &str) -> Repetitions {
         let mut repetitions = Repetitions(std::collections::HashMap::new());
         repetitions.reached(fen);
         repetitions
     }
 
-    /// `fen` is reached: whether it has now been on the board three times.
     pub(crate) fn reached(&mut self, fen: &str) -> bool {
         let count = self.0.entry(repetition_key(fen).to_string()).or_insert(0);
         *count += 1;
@@ -50,7 +39,6 @@ impl Repetitions {
     }
 }
 
-/// Half-moves since the game's start: 0 is White's first move still to play.
 pub fn ply_of<P: Position>(pos: &P) -> u32 {
     (pos.fullmoves().get() - 1) * 2 + u32::from(!pos.turn().is_white())
 }
@@ -59,7 +47,6 @@ fn is_square_text(file: u8, rank: u8) -> bool {
     (b'a'..=b'h').contains(&file) && (b'1'..=b'8').contains(&rank)
 }
 
-/// A move written square to square in UCI, lower case: `e2e4`, `e7e8q`.
 pub fn is_uci_text(token: &str) -> bool {
     match *token.as_bytes() {
         [f1, r1, f2, r2] => is_square_text(f1, r1) && is_square_text(f2, r2),
@@ -70,12 +57,10 @@ pub fn is_uci_text(token: &str) -> bool {
     }
 }
 
-/// A Crazyhouse drop in UCI: `P@e4`.
 pub fn is_drop_text(token: &str) -> bool {
     matches!(*token.as_bytes(), [role, b'@', file, rank] if b"PNBRQ".contains(&role) && is_square_text(file, rank))
 }
 
-/// The variant a PGN `Variant` header names.
 pub(crate) fn pgn_variant(name: Option<&str>) -> Option<Variant> {
     Some(match name.unwrap_or("chess").to_lowercase().as_str() {
         "chess" | "chess960" | "chess 960" | "standard" | "from position" | "classical"
@@ -93,8 +78,6 @@ pub(crate) fn pgn_variant(name: Option<&str>) -> Option<Variant> {
         _ => return None,
     })
 }
-
-/* ── FEN (`parseFen` / `makeFen`) ── */
 
 fn small_uint(s: &str) -> Option<u32> {
     (1..=4).contains(&s.len()).then_some(())?;
@@ -133,7 +116,6 @@ fn parse_board(part: &str) -> Option<(Board, Bitboard)> {
             let piece = char_to_piece(c)?;
             let square = Square::new((file + rank * 8) as u32);
             board.set_piece_at(square, piece);
-            // A promoted marker belongs to the piece before it.
             if chars.next_if_eq(&'~').is_some() {
                 promoted.add(square);
             }
@@ -220,7 +202,6 @@ fn parse_remaining_checks(part: &str) -> Option<ByColor<RemainingChecks>> {
     })
 }
 
-/// The side to move in a FEN: Black for `b`, otherwise White.
 pub fn fen_turn(fen: &str) -> Color {
     if fen.split_whitespace().nth(1) == Some("b") {
         Color::Black
@@ -229,7 +210,6 @@ pub fn fen_turn(fen: &str) -> Color {
     }
 }
 
-/// Lenient about missing fields, strict about everything present.
 pub fn parse_fen(fen: &str) -> Option<Setup> {
     let mut parts = split_fen(fen).into_iter();
     let board_part = parts.next().unwrap_or("");
@@ -295,7 +275,6 @@ pub fn parse_fen(fen: &str) -> Option<Setup> {
     Some(setup)
 }
 
-/// A FEN's fields, separated by runs of whitespace or `_`.
 pub(crate) fn split_fen(fen: &str) -> Vec<&str> {
     let mut parts = Vec::new();
     let mut start = 0;
@@ -314,7 +293,6 @@ pub(crate) fn split_fen(fen: &str) -> Vec<&str> {
     parts
 }
 
-/// Exactly two characters, lowercase file.
 pub(crate) fn parse_square(s: &str) -> Option<Square> {
     let b = s.as_bytes();
     if s.chars().count() != 2 || b.len() != 2 {
@@ -326,14 +304,12 @@ pub(crate) fn parse_square(s: &str) -> Option<Square> {
         .then(|| Square::from_coords(File::new(file.into()), Rank::new(rank.into())))
 }
 
-/// The position under the given rules, or None when not legal.
 pub(crate) fn setup_position(variant: Variant, setup: Setup) -> Option<VariantPosition> {
     let mut setup = setup;
     if variant != Variant::ThreeCheck {
         setup.remaining_checks = None;
     }
     if variant == Variant::Crazyhouse {
-        // Promoted markers are kept only on pieces that can have been promoted.
         let board = &setup.board;
         setup.promoted = setup.promoted
             & board.occupied()
@@ -346,7 +322,6 @@ pub(crate) fn setup_position(variant: Variant, setup: Setup) -> Option<VariantPo
     }
     VariantPosition::from_setup(variant, setup, CastlingMode::Chess960)
         .or_else(PositionError::ignore_invalid_castling_rights)
-        // An en passant square that no pawn could have just passed is silently dropped.
         .or_else(PositionError::ignore_invalid_ep_square)
         .or_else(PositionError::ignore_too_much_material)
         .or_else(PositionError::ignore_impossible_check)
@@ -354,24 +329,19 @@ pub(crate) fn setup_position(variant: Variant, setup: Setup) -> Option<VariantPo
         .filter(chessops_valid)
 }
 
-/// What chessops refuses in Racing Kings and shakmaty allows: a side in check, or a pawn. Every
-/// other rule chessops checks, shakmaty's own validation already refuses.
 fn chessops_valid(pos: &VariantPosition) -> bool {
     !matches!(pos, VariantPosition::RacingKings(_))
         || (!pos.is_check() && pos.board().by_role(Role::Pawn).is_empty())
 }
 
-/// A FEN text as a position of `variant`; none when it is not a legal one there.
 pub fn setup_start(variant: crate::variant::Variant, fen: &str) -> Option<VariantPosition> {
     setup_position(variant.rules(), parse_fen(fen)?)
 }
 
-/// A FEN's position under standard rules.
 pub fn standard_from_fen(fen: &str) -> Option<VariantPosition> {
     setup_position(Variant::Chess, parse_fen(fen)?)
 }
 
-/// The legal en passant square and at most 150 halfmoves.
 pub fn make_fen(pos: &VariantPosition) -> String {
     write_fen(&FenParts {
         board: pos.board(),
@@ -386,7 +356,6 @@ pub fn make_fen(pos: &VariantPosition) -> String {
     })
 }
 
-/// The FEN of a parsed, not yet validated, setup: everything as written.
 pub fn make_setup_fen(setup: &Setup) -> String {
     write_fen(&FenParts {
         board: &setup.board,
@@ -470,7 +439,6 @@ fn write_fen(parts: &FenParts) -> String {
         None => fen.push('-'),
     }
     if let Some(checks) = parts.remaining_checks {
-        // Formatting straight into the FEN avoids a temporary String on a path every move takes.
         let _ = write!(
             fen,
             " {}+{}",
@@ -484,9 +452,6 @@ fn write_fen(parts: &FenParts) -> String {
     fen
 }
 
-/* ── Moves (`parseUci`, `normalizeMove`, `isLegal`, SAN) ── */
-
-/// A move in KChess's form: castling is king-to-rook.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UciMove {
     Normal {
@@ -529,7 +494,6 @@ fn utf16_len_chars(chars: &[char]) -> usize {
     chars.iter().map(|c| c.len_utf16()).sum()
 }
 
-/// Where `dests` puts a legal move: castling lands on the rook.
 pub(crate) fn dest(m: &Move) -> Option<Square> {
     match *m {
         Move::Put { .. } => None,
@@ -559,9 +523,6 @@ fn backranks() -> Bitboard {
     Bitboard::from_rank(Rank::First) | Bitboard::from_rank(Rank::Eighth)
 }
 
-/// The legal moves that `dests` would list as reaching `to` with a piece of `role`:
-/// moves and drops onto `to`, plus castling with the rook on `to` for the king.
-/// Generating only these is much cheaper than every legal move.
 fn reaching(pos: &VariantPosition, role: Role, to: Square) -> MoveList {
     let mut moves = pos.san_candidates(role, to);
     if role == Role::King {
@@ -574,8 +535,6 @@ fn reaching(pos: &VariantPosition, role: Role, to: Square) -> MoveList {
     moves
 }
 
-/// The legal move `uci` names, or None when it is not legal. Castling may name the king's square or
-/// the rook's.
 pub fn legal_move(pos: &VariantPosition, uci: UciMove) -> Option<Move> {
     let (from, to, promotion) = match uci {
         UciMove::Drop { role, to } => return legal_drop(pos, role, to),
@@ -591,15 +550,14 @@ pub fn legal_move(pos: &VariantPosition, uci: UciMove) -> Option<Move> {
         return None;
     }
     let role = board.role_at(from).filter(|_| pos.us().contains(from))?;
-    // A king moving two files or onto its own piece castles.
     let delta = to as i32 - from as i32;
-    if role == Role::King && (delta.abs() == 2 || pos.us().contains(to)) {
+    let castles = role == Role::King && (delta.abs() == 2 || pos.us().contains(to));
+    if castles {
         let side = if delta > 0 {
             CastlingSide::KingSide
         } else {
             CastlingSide::QueenSide
         };
-        // The side to move has one king, so at most one castling move each way.
         return pos.castling_moves(side).into_iter().next();
     }
     pos.san_candidates(role, to)
@@ -607,7 +565,6 @@ pub fn legal_move(pos: &VariantPosition, uci: UciMove) -> Option<Move> {
         .find(|m| m.from() == Some(from) && m.promotion() == promotion)
 }
 
-/// A legal drop: in the pocket, no pawn on a back rank, an allowed square.
 fn legal_drop(pos: &VariantPosition, role: Role, to: Square) -> Option<Move> {
     pos.pockets()?;
     pos.san_candidates(role, to)
@@ -615,7 +572,6 @@ fn legal_drop(pos: &VariantPosition, role: Role, to: Square) -> Option<Move> {
         .find(|m| *m == Move::Put { role, to })
 }
 
-/// SAN without `+`/`#`; a pawn drop names its pawn (`P@e4`), as Lichess writes it.
 fn san_without_suffix(pos: &VariantPosition, m: &Move) -> String {
     let board = pos.board();
     if let Move::Put { role, to } = *m {
@@ -631,8 +587,8 @@ fn san_without_suffix(pos: &VariantPosition, m: &Move) -> String {
     let Some(role) = board.role_at(from) else {
         return "--".into();
     };
-    // A castle lands on the king's own rook.
-    if role == Role::King && board.by_color(pos.turn()).contains(to) {
+    let castles_onto_own_rook = role == Role::King && board.by_color(pos.turn()).contains(to);
+    if castles_onto_own_rook {
         return if to > from {
             "O-O".into()
         } else {
@@ -691,7 +647,6 @@ fn san_without_suffix(pos: &VariantPosition, m: &Move) -> String {
     san
 }
 
-/// Plays the move and returns its SAN with `+`/`#`.
 pub fn san_and_play(pos: &mut VariantPosition, m: Move) -> String {
     let mut san = san_without_suffix(pos, &m);
     pos.play_unchecked(m);
@@ -766,7 +721,7 @@ pub fn parse_san(pos: &VariantPosition, san: &str) -> Option<Move> {
             .any(|m| m.from() == Some(candidate) && dest(m) == Some(parsed.to))
         {
             if found.is_some() {
-                return None; // ambiguous
+                return None;
             }
             found = Some(candidate);
         }
@@ -777,7 +732,6 @@ pub fn parse_san(pos: &VariantPosition, san: &str) -> Option<Move> {
     })
 }
 
-/// `/^([pnbrqkPNBRQK])?@([a-h][1-8])[+#]?$/`
 fn parse_drop_san(pos: &VariantPosition, san: &str) -> Option<Move> {
     let body = san.strip_suffix(['+', '#']).unwrap_or(san);
     let (role, square) = body.split_once('@')?;
@@ -789,7 +743,6 @@ fn parse_drop_san(pos: &VariantPosition, san: &str) -> Option<Move> {
     legal_drop(pos, role, parse_square(square)?)
 }
 
-/// `/^([NBRQK])?([a-h])?([1-8])?[-x]?([a-h][1-8])(?:=?([nbrqkNBRQK]))?[+#]?$/`
 struct SanPattern {
     role: Role,
     file: Option<File>,
@@ -816,8 +769,6 @@ impl SanPattern {
         if role.is_some() {
             i += 1;
         }
-        // Optional disambiguation, then the destination: try the longest reading first,
-        // matching the regex's greedy-with-backtracking behaviour.
         let is_file = |c: u8| (b'a'..=b'h').contains(&c);
         let is_rank = |c: u8| (b'1'..=b'8').contains(&c);
         for take_file in [true, false] {
@@ -845,11 +796,10 @@ impl SanPattern {
                 } else {
                     None
                 };
-                if matches!(b.get(j), Some(b'-' | b'x')) {
-                    // `[-x]?` is optional; try with it consumed, then without.
-                    if let Some(p) = Self::tail(b, j + 1, role, file, rank) {
-                        return Some(p);
-                    }
+                if matches!(b.get(j), Some(b'-' | b'x'))
+                    && let Some(p) = Self::tail(b, j + 1, role, file, rank)
+                {
+                    return Some(p);
                 }
                 if let Some(p) = Self::tail(b, j, role, file, rank) {
                     return Some(p);
@@ -908,11 +858,8 @@ pub fn default_position(variant: Variant) -> VariantPosition {
     VariantPosition::new(variant)
 }
 
-/// The Chess960 starting position numbered `n` in the Scharnagl scheme (any whole number, taken
-/// modulo 960; 518 is the standard start). Castling rights use X-FEN letters so every engine and
-/// Lichess can read it.
-pub fn chess960_fen(n: i64) -> String {
-    let mut rest = n.rem_euclid(960) as usize;
+pub fn chess960_fen(scharnagl_number: i64) -> String {
+    let mut rest = scharnagl_number.rem_euclid(960) as usize;
     let mut rank: [Option<char>; 8] = [None; 8];
     let light = rest % 4;
     rest /= 4;
@@ -1000,12 +947,9 @@ mod drop_tests {
             .expect("a legal position")
     }
 
-    /// Drops are written as Lichess writes them, pawns included; `@e4` from older games still reads.
     #[test]
     fn a_drop_names_its_piece_and_either_pawn_form_reads() {
-        // 1. e4 d5 2. exd5 Qxd5: a pawn each in hand.
-        let start = crazyhouse("rnb1kbnr/ppp1pppp/8/3q4/8/8/PPPP1PPP/RNBQKBNR[Pp] w KQkq - 0 3");
-        // A knight each in hand instead.
+        let pawns = crazyhouse("rnb1kbnr/ppp1pppp/8/3q4/8/8/PPPP1PPP/RNBQKBNR[Pp] w KQkq - 0 3");
         let knights = crazyhouse("r1bqkbnr/pppppppp/8/8/8/8/PPPPPPPP/R1BQKBNR[Nn] w KQkq - 0 1");
         let pawn = Move::Put {
             role: Role::Pawn,
@@ -1015,10 +959,10 @@ mod drop_tests {
             role: Role::Knight,
             to: Square::E4,
         };
-        assert_eq!(san_and_play(&mut start.clone(), pawn), "P@e4");
+        assert_eq!(san_and_play(&mut pawns.clone(), pawn), "P@e4");
         assert_eq!(san_and_play(&mut knights.clone(), knight), "N@e4");
         for written in ["P@e4", "@e4", "p@e4"] {
-            assert_eq!(parse_san(&start, written), Some(pawn), "{written}");
+            assert_eq!(parse_san(&pawns, written), Some(pawn), "{written}");
         }
     }
 }
@@ -1029,7 +973,6 @@ mod fen_tests {
 
     const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-    /// A FEN's board is eight ranks of eight files; a `0` is no count of empty squares.
     #[test]
     fn a_board_is_eight_full_ranks() {
         assert!(parse_fen(START).is_some());
@@ -1038,7 +981,6 @@ mod fen_tests {
         assert!(parse_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP w KQkq - 0 1").is_none());
     }
 
-    /// A pocket is written in brackets or, as some sites write it, after a ninth `/`.
     #[test]
     fn a_pocket_reads_in_either_form() {
         let board = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
@@ -1052,7 +994,6 @@ mod fen_tests {
         }
     }
 
-    /// A square is a lowercase file `a`–`h` and a rank `1`–`8`.
     #[test]
     fn a_square_is_on_the_board() {
         assert_eq!(parse_square("a1"), Some(Square::A1));
@@ -1062,7 +1003,6 @@ mod fen_tests {
         }
     }
 
-    /// Only a piece that can have been promoted keeps its Crazyhouse `~` marker.
     #[test]
     fn only_promotable_pieces_keep_their_promoted_marker() {
         let fen = "k~7/8/8/8/8/8/P~7/Q~6K~[] w - - 0 1";
@@ -1072,7 +1012,6 @@ mod fen_tests {
         assert_eq!(make_fen(&pos), "k7/8/8/8/8/8/P7/Q6K w - - 0 1");
     }
 
-    /// Each variant's own rules for a playable position, as chessops checks them.
     #[test]
     fn each_variant_refuses_what_chessops_refuses() {
         use Variant::*;
@@ -1114,7 +1053,6 @@ mod fen_tests {
             (Horde, "rnbqkbnr/pppppppp/8/8/8/8/8/K7 w kq - 0 1", false),
             (Horde, "8/8/8/8/8/8/8/P7 w - - 0 1", false),
         ];
-        // A Crazyhouse game holds 64 pieces at most, on the board and in hand.
         let kings = "k7/8/8/8/8/8/8/K7";
         for (in_hand, valid) in [(62, true), (63, false)] {
             let fen = format!("{kings}[{}] w - - 0 1", "Q".repeat(in_hand));
@@ -1127,7 +1065,6 @@ mod fen_tests {
         }
     }
 
-    /// `K` and `Q` name the outermost rook, or the corner when there is none.
     #[test]
     fn castling_rights_name_the_outer_rooks() {
         let rights = |fen: &str| {
@@ -1145,7 +1082,6 @@ mod fen_tests {
         assert!(parse_fen("4k3/8/8/8/8/8/8/RR2K2R w KQB - 0 1").is_none());
     }
 
-    /// Three-check counts: checks remaining (`3+3`) or given (`+0+0`), three at most.
     #[test]
     fn reads_three_check_counts_either_way() {
         let read = |part: &str| {
@@ -1168,7 +1104,6 @@ mod fen_tests {
         legal_move(pos, parse_uci(text)?).map(|m| make_uci(&m))
     }
 
-    /// An en passant square is kept only behind a pawn that has just passed it.
     #[test]
     fn an_en_passant_square_needs_the_pawn_that_passed_it() {
         let ep = |fen: &str| {
@@ -1178,8 +1113,8 @@ mod fen_tests {
         };
         let after_e4 = "4k3/8/8/8/4P3/8/8/4K3 b - e3 0 1";
         assert_eq!(ep(after_e4), Some(Some(Square::E3)));
-        // White to move: e3 is not behind a black pawn that just moved.
-        assert_eq!(ep("4k3/8/8/8/4P3/8/8/4K3 w - e3 0 1"), Some(None));
+        let white_to_move = "4k3/8/8/8/4P3/8/8/4K3 w - e3 0 1";
+        assert_eq!(ep(white_to_move), Some(None));
         assert_eq!(ep("4k3/8/8/8/8/8/8/4K3 b - e3 0 1"), Some(None));
         assert_eq!(ep("4k3/8/8/8/4P3/8/4N3/4K3 b - e3 0 1"), Some(None));
         assert_eq!(ep("4k3/8/8/8/4p3/8/8/4K3 b - e3 0 1"), Some(None));
@@ -1188,7 +1123,6 @@ mod fen_tests {
         assert_eq!(ep("4k3/3n4/8/3p4/8/8/8/4K3 w - d6 0 1"), Some(None));
     }
 
-    /// Castling rights are written `KQkq` for the outermost rooks and by file otherwise.
     #[test]
     fn castling_rights_are_written_as_lichess_writes_them() {
         let written = |fen: &str| {
@@ -1202,7 +1136,6 @@ mod fen_tests {
         assert_eq!(written("4k3/8/8/8/8/8/8/4K3 w - - 0 1"), "-");
     }
 
-    /// A UCI move is four squares' characters, or five with a promotion, or a drop.
     #[test]
     fn reads_and_writes_uci_moves() {
         assert!(parse_uci("e2e4").is_some());
@@ -1212,7 +1145,6 @@ mod fen_tests {
             assert!(parse_uci(bad).is_none(), "{bad}");
         }
         let pos = chess("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
-        // Castling is written king to rook, either way it was given.
         assert_eq!(uci(&pos, "e1g1").as_deref(), Some("e1h1"));
         assert_eq!(uci(&pos, "e1c1").as_deref(), Some("e1a1"));
         assert_eq!(uci(&pos, "e1a1").as_deref(), Some("e1a1"));
@@ -1227,7 +1159,6 @@ mod fen_tests {
         );
     }
 
-    /// Promotion is required on the last rank, never to a pawn, and to a king only in Antichess.
     #[test]
     fn promotions_follow_each_variants_rules() {
         let pos = chess("4k3/P7/8/8/8/8/8/4K3 w - - 0 1");
@@ -1260,7 +1191,6 @@ mod fen_tests {
         );
     }
 
-    /// A king that stays where it is never castles, whichever rights remain.
     #[test]
     fn a_king_that_stays_put_does_not_castle() {
         let pos = chess("4k3/8/8/8/8/8/8/4K2R w K - 0 1");
@@ -1268,17 +1198,14 @@ mod fen_tests {
         assert_eq!(uci(&pos, "e1g1").as_deref(), Some("e1h1"));
     }
 
-    /// Of two pieces that reach one square, the move names the one it starts from.
     #[test]
     fn a_move_starts_from_the_piece_it_names() {
         let pos = chess("k7/8/8/8/8/8/8/1N2KN1N w - - 0 1");
         assert_eq!(uci(&pos, "b1d2").as_deref(), Some("b1d2"));
         assert_eq!(uci(&pos, "f1d2").as_deref(), Some("f1d2"));
-        // The knight on h1 cannot reach d2, though two others can.
         assert_eq!(uci(&pos, "h1d2"), None);
     }
 
-    /// Only a pawn is kept off the back ranks; any other piece is dropped there.
     #[test]
     fn a_knight_drops_on_the_back_rank() {
         let pos = setup_position(
@@ -1291,7 +1218,6 @@ mod fen_tests {
         assert!(parse_san(&pos, "N@a8").is_some());
     }
 
-    /// A drop needs the piece in the pocket, and a pawn is never dropped on a back rank.
     #[test]
     fn drops_need_the_piece_in_hand() {
         let pos = setup_position(
@@ -1312,7 +1238,6 @@ mod fen_tests {
         assert!(parse_san(&chess(START), "P@e4").is_none());
     }
 
-    /// SAN names the moving piece's file, rank or both when another could go there.
     #[test]
     fn san_disambiguates_only_when_another_piece_can_move_there() {
         let san = |fen: &str, text: &str| {
@@ -1329,8 +1254,8 @@ mod fen_tests {
         assert_eq!(san(rooks, "a5a3"), "R5a3");
         let queens = "k7/8/8/8/8/2Q1Q3/8/2Q1K3 w - - 0 1";
         assert_eq!(san(queens, "c3d2"), "Qc3d2");
-        // A pinned knight is no rival.
-        assert_eq!(san("4k3/4r3/8/8/8/8/4N3/1N2K3 w - - 0 1", "b1c3"), "Nc3");
+        let pinned_rival = "4k3/4r3/8/8/8/8/4N3/1N2K3 w - - 0 1";
+        assert_eq!(san(pinned_rival, "b1c3"), "Nc3");
         assert_eq!(san("4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1", "e1g1"), "O-O");
         assert_eq!(san("4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1", "e1c1"), "O-O-O");
         assert_eq!(san("4k3/8/8/8/8/8/8/4K3 w - - 0 1", "e1f1"), "Kf1");
@@ -1338,7 +1263,6 @@ mod fen_tests {
         assert_eq!(san("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "e5d6"), "exd6");
         assert_eq!(san("4k3/8/8/8/8/8/8/R3K3 w - - 0 1", "a1a8"), "Ra8+");
         assert_eq!(san("k7/8/1K6/8/8/8/8/7R w - - 0 1", "h1h8"), "Rh8#");
-        // Antichess has no royal king, and two of them can reach one square.
         let mut kings = setup_position(
             Variant::Antichess,
             parse_fen("8/7p/8/8/8/8/8/K1K5 w - - 0 1").unwrap(),
@@ -1348,7 +1272,6 @@ mod fen_tests {
         assert_eq!(san_and_play(&mut kings, m), "Kab2");
     }
 
-    /// SAN parsing finds the one piece that can make the move, in any spelling Lichess accepts.
     #[test]
     fn parses_san_to_the_one_legal_move() {
         let parsed = |fen: &str, text: &str| parse_san(&chess(fen), text).map(|m| make_uci(&m));
@@ -1382,14 +1305,15 @@ mod fen_tests {
         assert_eq!(parsed(START, "Nf3é"), None);
         assert_eq!(parsed(START, "Ni3"), None);
         assert_eq!(parsed(START, "Nf9"), None);
-        // A Chess960 king beside its rook castles by moving onto it.
-        let beside = setup_position(
+        let king_beside_rook = setup_position(
             Variant::Chess,
             parse_fen("4k3/8/8/8/8/8/8/5KR1 w G - 0 1").unwrap(),
         )
         .unwrap();
         assert_eq!(
-            parse_san(&beside, "Kg1").map(|m| make_uci(&m)).as_deref(),
+            parse_san(&king_beside_rook, "Kg1")
+                .map(|m| make_uci(&m))
+                .as_deref(),
             Some("f1g1")
         );
     }
