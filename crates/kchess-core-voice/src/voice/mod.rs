@@ -17,7 +17,8 @@ use std::time::Duration;
 
 use futures_util::FutureExt;
 use futures_util::future::{BoxFuture, Shared};
-use kchess_contracts::types::UsageKind;
+use kchess_contracts::CoreEvent;
+use kchess_contracts::types::{ProfileArea, ProfileChange, UsageKind};
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncWriteExt;
 use tokio_util::sync::CancellationToken;
@@ -96,9 +97,6 @@ pub enum Archive {
 #[doc(hidden)]
 pub use kchess_contracts::voice::{Phase, Progress, Status};
 
-/// Receives each progress report. It must not block: the preparation calls it on its own task.
-pub type Listener = Arc<dyn Fn(&Progress) + Send + Sync>;
-
 /// The voice folder of the profile whose data directory is `data_dir`, which the model cache
 /// prepares the model in.
 pub fn cache_dir(data_dir: &Path) -> PathBuf {
@@ -149,8 +147,6 @@ type Pending = Shared<BoxFuture<'static, Result<PathBuf>>>;
 struct State {
     pending: Option<Pending>,
     progress: Option<Progress>,
-    listeners: Vec<(u64, Listener)>,
-    next_listener: u64,
 }
 
 struct Inner {
@@ -224,31 +220,15 @@ impl VoiceModelCache {
     }
 
     /// The path of the verified model, preparing it first when needed. Concurrent callers share
-    /// one preparation; `listener` receives its progress until this call settles.
-    pub async fn ensure(&self, listener: Option<Listener>) -> Result<PathBuf> {
-        let (id, pending, replay) = {
+    /// one preparation, whose progress every client hears once (`voicemodel:progress`).
+    pub async fn ensure(&self) -> Result<PathBuf> {
+        let pending = {
             let mut state = self.lock();
-            let id = state.next_listener;
-            state.next_listener += 1;
-            let replay = state.progress.clone();
-            if let Some(listener) = &listener {
-                state.listeners.push((id, Arc::clone(listener)));
-            }
             if state.pending.is_none() && !self.inner.closing.is_cancelled() {
                 state.pending = Some(self.spawn_preparation());
             }
-            (id, state.pending.clone(), replay)
+            state.pending.clone()
         };
-        // Also when the call is cancelled or abandoned mid-preparation: its task is dropped at the
-        // await, and a listener left behind would repeat every later progress to every window.
-        let _forget = crate::tasks::on_drop(|| {
-            self.lock()
-                .listeners
-                .retain(|(listener, _)| *listener != id);
-        });
-        if let (Some(listener), Some(progress)) = (&listener, replay) {
-            listener(&progress);
-        }
         match pending {
             Some(pending) => pending.await,
             None => Err(CoreError::new(CLOSING_MESSAGE)),
@@ -340,9 +320,17 @@ impl VoiceModelCache {
 
     /// Forget the finished preparation so the next `status` or `ensure` starts from scratch.
     fn finish(&self) {
-        let mut state = self.lock();
-        state.pending = None;
-        state.progress = None;
+        {
+            let mut state = self.lock();
+            state.pending = None;
+            state.progress = None;
+        }
+        self.inner
+            .host
+            .emit(CoreEvent::ProfileChanged(ProfileChange {
+                areas: vec![ProfileArea::VoiceModel],
+                origin: crate::connection::NOBODY,
+            }));
     }
 
     /// `Some(progress)` while a preparation runs (the progress may not have been reported yet).
@@ -356,18 +344,10 @@ impl VoiceModelCache {
     }
 
     fn report(&self, progress: Progress) {
-        let listeners: Vec<Listener> = {
-            let mut state = self.lock();
-            state.progress = Some(progress.clone());
-            state
-                .listeners
-                .iter()
-                .map(|(_, listener)| Arc::clone(listener))
-                .collect()
-        };
-        for listener in listeners {
-            listener(&progress);
-        }
+        self.lock().progress = Some(progress.clone());
+        self.inner
+            .host
+            .emit(CoreEvent::VoiceModelProgress(progress));
     }
 
     fn debug(&self, message: &str) {

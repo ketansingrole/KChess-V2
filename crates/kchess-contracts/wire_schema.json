@@ -14276,6 +14276,7 @@
             "desktopSettings",
             "puzzles",
             "voiceHistory",
+            "voiceModel",
             "usage",
             "engine",
             "viewPreferences",

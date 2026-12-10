@@ -497,16 +497,27 @@ impl SettingsPage {
             cx.subscribe(
                 &cx.global::<crate::core::AppCore>().events.clone(),
                 |this, _, event: &crate::core::ClientEvent, cx| {
-                    if let crate::core::ClientEvent::Event(
-                        crate::core::CoreEvent::TablebaseProgress(progress),
-                    ) = event
-                    {
-                        this.tablebase_progress(progress, cx);
+                    use crate::core::{ClientEvent, CoreEvent};
+                    match event {
+                        ClientEvent::Event(CoreEvent::TablebaseProgress(progress)) => {
+                            this.tablebase_progress(progress, cx);
+                        }
+                        ClientEvent::Event(CoreEvent::VoiceModelProgress(progress)) => {
+                            this.voice_model_progress(progress, cx);
+                        }
+                        _ => {}
                     }
                 },
             ),
-            crate::core::profile_changes(cx, &[ProfileArea::VoiceHistory], move |cx| {
-                page.update(cx, |page, cx| page.voice_history_changed(cx))
+            crate::core::profile_changes(cx, &[ProfileArea::VoiceHistory], {
+                let page = page.clone();
+                move |cx| {
+                    page.update(cx, |page, cx| page.voice_history_changed(cx))
+                        .ok();
+                }
+            }),
+            crate::core::profile_changes(cx, &[ProfileArea::VoiceModel], move |cx| {
+                page.update(cx, |page, cx| page.voice_model_changed(cx))
                     .ok();
             }),
         ]

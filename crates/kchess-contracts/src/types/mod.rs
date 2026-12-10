@@ -232,6 +232,7 @@ pub enum ProfileArea {
     /// The local game databases (`gameDb*`).
     GameDb,
     VoiceHistory,
+    VoiceModel,
     Usage,
     Engine,
     ViewPreferences,

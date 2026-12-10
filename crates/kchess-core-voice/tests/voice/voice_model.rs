@@ -187,7 +187,7 @@ async fn checks_installation_without_downloading_and_rejects_a_damaged_cache() {
 
     assert_eq!(cache.status().await, idle(false, 0));
     assert_eq!(server.requests(), 0);
-    cache.ensure(None).await.expect("ensure");
+    cache.ensure().await.expect("ensure");
     assert_eq!(cache.status().await, idle(true, model_bytes()));
     assert_eq!(server.requests(), 1);
 
