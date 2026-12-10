@@ -9,11 +9,41 @@ on engine help: it says what help it lends (`online:assistance` reports, the `as
 call), and it keeps help locked as it starts, until a check for a game in progress answers. When
 a check fails, nothing else in the core asks again.
 
+The core holds that lock for every game an account may be playing, not only the one on the
+board. The Board API cannot play some real-time games (a bullet game on the website): they never
+open in KChess, yet once left help lent all game long. A check of Lichess's games can begin
+before a game started or finished and answer after; one from another window can answer after a
+newer one. A recovery can put a game on the board before every account was checked. An account
+in an arena that is not paused may be paired at any moment.
+
 ## Decision
 The online state keeps the help the core last reported (`OnlineState::assistance`), starting
 locked (`Assistance::Unverified`), and treats the core's lock as the one that counts, not its own
 phase. After a failed check it schedules its own retry, and the network's return or a page's
 Check again triggers one at once.
+
+- Real-time games played elsewhere (`State::elsewhere`) lock help as a game on the board does,
+  until they finish. Each carries the change (`State::elsewhere_changes`) that added it, counted
+  by what the game streams tell (`State::started_elsewhere`, `State::finished_elsewhere`) and by
+  each game a check adds. A check that began at change `began` (`State::found_elsewhere`) keeps
+  every game added since, never brings back one the streams said finished (`State::finished`,
+  the last `FINISHED_KEPT`), and with an account unchecked drops nothing. A game a check adds is
+  stamped as a change of its own, not with the check's start, so an older check answering later
+  without it keeps it.
+- When a recovery put a game on the board before every account was checked
+  (`State::accounts_unchecked`), help stays locked after the board's game ends, until a check of
+  every account answers (`OnlineSession::ongoing`, or a recovery that finds no game) or every
+  other account's watcher has opened (`State::others_watched`). An account whose stream
+  has opened once (`State::watch_established`) stays known through a later drop; one whose
+  stream Lichess refused for good, a login revoked (`State::watch_refused`), is unknown until it
+  is watched again.
+- Help stays locked until each arena an account is in, not paused, ends (`State::arenas`,
+  `OnlineSession::set_arenas`); only the newest reading begun is applied (`State::arenas_read`,
+  `State::arenas_applied`), and `State::arenas_expiry` ends the lock of the one that ends first.
+- Before each state is reported, the state hook (`StateHook`, `Inner::state_hook`) runs with
+  whether a live game or the startup check is in progress (`reports_live_game`) and whether
+  assistance is blocked: a live game stops the engines and the watch, and the engines' busy state
+  is refreshed.
 
 ## Consequences
 The app must never unlock help on its own reading of the game's phase alone. A change to the
@@ -22,3 +52,6 @@ check must keep a failed check retried by the app, or help stays locked for good
 ## Where
 - `crates/kchess-page-online/src/state/mod.rs`: `OnlineState::assistance`, `resume_quietly`, `init`
 - `crates/kchess-page-online/src/state/assistance.rs`: `OnlineState::pause`, `OnlineState::schedule_recheck`, `check_again`
+- `crates/kchess-core-lichess/src/lichess/online/state.rs`: `State::elsewhere`, `State::elsewhere_changes`, `State::finished`, `State::found_elsewhere`, `State::accounts_unchecked`, `State::watch_established`, `State::watch_refused`, `State::arenas`, `reports_live_game`, `StateHook`
+- `crates/kchess-core-lichess/src/lichess/online/session/watchers.rs`: `State::others_watched`
+- `crates/kchess-core-lichess/src/lichess/online/session/arenas.rs`: `OnlineSession::set_arenas`

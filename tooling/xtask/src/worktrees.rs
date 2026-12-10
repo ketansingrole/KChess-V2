@@ -1,64 +1,33 @@
-//! Deletes the build folders of the repository's other worktrees that nobody is building in.
-//!
-//! Every worktree builds into its own `target` (6–37 GB), and a worktree outlives its work: on
-//! 2026-11-11 about 45 of them filled a 926 GB disk to 1.2 GB free, and builds failed for want of
-//! space. The sweep of a build folder (`sweep.rs`) only ever saw its own checkout's.
-//!
-//! So every sweep also deletes another worktree's `target`
-//! - once its commit is on `origin/main` and it has not been built for [`MERGED_IDLE`], or
-//! - once it has not been built for [`IDLE`],
-//!
-//! and while the disk has less than [`LOW`] free, the least recently built of the rest until it
-//! has. It never deletes a build folder while a build holds Cargo's lock on it, nor anything but
-//! `target`: the worktree, its changes and its commits stay. A deleted build folder costs its worktree one full build.
-
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use crate::util::Result;
 
-/// How long a worktree whose commit is on `origin/main` keeps its build folder after its last
-/// build: long enough for a session that just started from main to build again.
 const MERGED_IDLE: Duration = Duration::from_secs(2 * 3600);
-/// How long any other worktree keeps its build folder after its last build.
 const IDLE: Duration = Duration::from_secs(3 * 24 * 3600);
-/// Below this much free space, idle build folders go, least recently built first.
 const LOW: u64 = 50_000_000_000;
-/// Below this much free space after that, a build is refused: one full build of the workspace
-/// writes about 15 GB.
 const TOO_LOW: u64 = 15_000_000_000;
-/// The variable that states the free space in bytes instead of asking the system, so a test of a
-/// sweep (`tests/commands.rs`) acts the same on any disk: with 15 GB or less free, the real
-/// measurement made every sweep refuse, whatever it swept.
 const FREE_SPACE_VAR: &str = "KCHESS_FREE_SPACE";
 
-/// A worktree of the repository, as `git worktree list --porcelain` lists it.
 #[derive(Debug, PartialEq)]
 struct Worktree {
     path: PathBuf,
     head: String,
 }
 
-/// Another worktree's build folder.
 #[derive(Debug)]
 struct Folder {
     target: PathBuf,
-    /// When a build last wrote to it.
     built: Option<SystemTime>,
-    /// Whether its worktree's commit is on `origin/main`.
     merged: bool,
 }
 
-/// Why a build folder goes even with space to spare.
 #[derive(Debug, PartialEq)]
 enum Why {
     Merged(Duration),
     Idle(Duration),
 }
 
-/// Deletes the build folders of the worktrees of the repository at `root`, other than `root`'s
-/// own, that are merged and idle, or long idle, then while space is low the least recently built
-/// of the rest: what to say about it. With `dry_run`, deletes nothing and says what would go.
 pub fn sweep(root: &Path, dry_run: bool) -> Vec<String> {
     sweep_at(root, SystemTime::now(), dry_run, free_space)
 }
@@ -70,7 +39,7 @@ fn sweep_at(
     free: impl Fn(&Path) -> Option<u64>,
 ) -> Vec<String> {
     let worktrees = match crate::util::git(root, &["worktree", "list", "--porcelain"], &[0]) {
-        Ok(text) => parse(&text),
+        Ok(text) => checked_out_worktrees(&text),
         Err(cause) => return vec![format!("Could not list the other worktrees: {cause}")],
     };
     let own = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
@@ -112,9 +81,6 @@ fn sweep_at(
     messages
 }
 
-/// Refuses to build while the disk has less than [`TOO_LOW`] `free`, after the sweep: a build
-/// that runs out of space fails halfway, in whatever step it was. Where the free space cannot be
-/// read, says nothing against it.
 pub fn enough_space(free: Option<u64>) -> Result {
     match free {
         Some(bytes) if bytes < TOO_LOW => Err(format!(
@@ -127,9 +93,7 @@ pub fn enough_space(free: Option<u64>) -> Result {
     }
 }
 
-/// The worktrees in `git worktree list --porcelain` output: those with a checkout, not the bare
-/// repository or ones whose folder is gone.
-fn parse(porcelain: &str) -> Vec<Worktree> {
+fn checked_out_worktrees(porcelain: &str) -> Vec<Worktree> {
     porcelain
         .split("\n\n")
         .filter_map(|block| {
@@ -152,11 +116,8 @@ fn parse(porcelain: &str) -> Vec<Worktree> {
         .collect()
 }
 
-/// `worktree`'s build folder, when it has one.
 fn folder(root: &Path, worktree: &Worktree) -> Option<Folder> {
     let target = worktree.path.join("target");
-    // A link to a build folder elsewhere is not this worktree's to empty: deleting through it
-    // emptied the folder it named, which other checkouts may build in.
     let is_folder = std::fs::symlink_metadata(&target).is_ok_and(|meta| meta.is_dir());
     if !is_folder {
         return None;
@@ -173,19 +134,14 @@ fn folder(root: &Path, worktree: &Worktree) -> Option<Folder> {
     })
 }
 
-/// When a build last wrote to `target`: the newest of the folders a build adds files to. Since
-/// Cargo 1.100 that is a profile folder (its programs), `build` and each package's folder in it
-/// (a unit's), and `incremental` and each crate's cache in it (a session's); before, `deps` and
-/// `.fingerprint` too.
 fn last_built(target: &Path) -> Option<SystemTime> {
-    written(target)
+    folders_a_build_writes(target)
         .iter()
         .filter_map(|folder| crate::util::modified(folder))
         .max()
 }
 
-/// The folders of `target` whose times [`last_built`] reads.
-fn written(target: &Path) -> Vec<PathBuf> {
+fn folders_a_build_writes(target: &Path) -> Vec<PathBuf> {
     let mut folders = vec![target.to_path_buf()];
     for profile in crate::sweep::profile_folders(target) {
         for parent in ["build", "incremental"] {
@@ -200,8 +156,6 @@ fn written(target: &Path) -> Vec<PathBuf> {
     folders
 }
 
-/// Why `folder` goes at `now` whatever the free space: merged and idle, or long idle. A folder
-/// whose last build cannot be told stays.
 fn why(folder: &Folder, now: SystemTime) -> Option<Why> {
     let idle = now.duration_since(folder.built?).unwrap_or_default();
     if folder.merged && idle >= MERGED_IDLE {
@@ -220,7 +174,6 @@ fn describe(why: &Why) -> String {
     }
 }
 
-/// `duration` in hours under two days, else in days.
 fn ago(duration: Duration) -> String {
     let hours = duration.as_secs() / 3600;
     if hours < 48 {
@@ -230,7 +183,6 @@ fn ago(duration: Duration) -> String {
     }
 }
 
-/// `folders`, the least recently built first; those whose last build cannot be told stay out.
 fn least_recent_first(folders: Vec<Folder>) -> Vec<Folder> {
     let mut known: Vec<Folder> = folders
         .into_iter()
@@ -240,12 +192,6 @@ fn least_recent_first(folders: Vec<Folder>) -> Vec<Folder> {
     known
 }
 
-/// Deletes the build folder `target` unless a build holds Cargo's lock on one of its profile
-/// folders: whether it went.
-///
-/// Its contents go while the locks are held, so no build starts in it meanwhile; the lock files
-/// themselves go after, since Windows deletes no file that is open. A build that starts in
-/// between finds an empty folder and builds it again.
 fn delete(target: &Path) -> bool {
     let profiles = crate::sweep::profile_folders(target);
     let mut locks = Vec::new();
@@ -264,7 +210,6 @@ fn delete(target: &Path) -> bool {
     std::fs::remove_dir_all(target).is_ok()
 }
 
-/// Deletes everything inside `folder` except the files in `kept` and the folders that hold them.
 fn remove_all_but(folder: &Path, kept: &[PathBuf]) {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return;
@@ -273,7 +218,6 @@ fn remove_all_but(folder: &Path, kept: &[PathBuf]) {
         if kept.contains(&path) {
             continue;
         }
-        // A link goes, never what it names: a linked profile folder was once emptied through it.
         if std::fs::symlink_metadata(&path).is_ok_and(|meta| meta.file_type().is_symlink()) {
             let _ = std::fs::remove_file(&path);
             continue;
@@ -288,20 +232,14 @@ fn remove_all_but(folder: &Path, kept: &[PathBuf]) {
     }
 }
 
-/// The bytes free for this user on the disk holding `path`: as [`FREE_SPACE_VAR`] states it,
-/// else as the system says ([`measured_free_space`]).
 pub fn free_space(path: &Path) -> Option<u64> {
     stated_free_space(std::env::var_os(FREE_SPACE_VAR)).or_else(|| measured_free_space(path))
 }
 
-/// The bytes free that [`FREE_SPACE_VAR`]'s `value` states: none when it is unset or not a whole
-/// number of bytes.
 fn stated_free_space(value: Option<std::ffi::OsString>) -> Option<u64> {
     value?.to_str()?.trim().parse().ok()
 }
 
-/// The bytes free for this user on the disk holding `path`, when the system says: `df` on Unix,
-/// .NET's `DriveInfo` through PowerShell on Windows.
 fn measured_free_space(path: &Path) -> Option<u64> {
     let mut command = if cfg!(windows) {
         let mut command = std::process::Command::new("powershell");
@@ -329,16 +267,12 @@ fn measured_free_space(path: &Path) -> Option<u64> {
     }
 }
 
-/// The drive letter of a Windows path, plain (`D:\a`) or verbatim (`\\?\D:\a`, as
-/// `canonicalize` gives it): all Windows PowerShell's `DriveInfo` takes, which refuses any longer
-/// path. `None` for a path on no drive letter, such as a network share.
 fn drive_letter(path: &str) -> Option<char> {
     let mut chars = path.strip_prefix(r"\\?\").unwrap_or(path).chars();
     let letter = chars.next().filter(char::is_ascii_alphabetic)?;
     (chars.next() == Some(':')).then_some(letter)
 }
 
-/// The bytes available in `df -Pk` output: its second line's fourth column, in kilobytes.
 fn df_available(text: &str) -> Option<u64> {
     let kilobytes: u64 = text
         .lines()
@@ -358,7 +292,6 @@ mod tests {
 
     const HOUR: Duration = Duration::from_secs(3600);
 
-    /// A repository with one commit on `origin/main`, and a worktree beside it at `head`.
     fn repo() -> (tempfile::TempDir, PathBuf, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("root");
@@ -400,7 +333,6 @@ mod tests {
         (dir, root, other)
     }
 
-    /// A build folder in `checkout` with one profile and one built file, as Cargo leaves it.
     fn built(checkout: &Path) -> PathBuf {
         let target = checkout.join("target");
         let profile = target.join("debug");
@@ -411,8 +343,6 @@ mod tests {
         target
     }
 
-    /// A build folder in `checkout` as Cargo 1.100 leaves it: no `deps`, one unit in a folder of
-    /// its own.
     fn built_nested(checkout: &Path) -> PathBuf {
         let target = checkout.join("target");
         let profile = target.join("debug");
@@ -451,8 +381,6 @@ mod tests {
         assert!(said[0].ends_with("its work is on main, not built for 3 h."));
     }
 
-    /// A worktree whose `target` links to a build folder elsewhere keeps it, whatever its age:
-    /// the sweep once followed the link and emptied the folder it named.
     #[cfg(unix)]
     #[test]
     fn a_linked_build_folder_is_never_followed() {
@@ -464,8 +392,6 @@ mod tests {
         assert!(shared.join("debug/deps/kchess-0123").is_file());
     }
 
-    /// A build folder whose profile links to one elsewhere goes, the link with it, but what the
-    /// link names stays: the sweep once emptied it through the link.
     #[cfg(unix)]
     #[test]
     fn a_linked_profile_folder_is_never_followed() {
@@ -518,9 +444,6 @@ mod tests {
         );
     }
 
-    /// A build folder of Cargo 1.100 has no `deps` (2026-11-20): its profiles are still found by
-    /// their locks, so one a build holds is never deleted, and its last build is read where 1.100
-    /// writes.
     #[test]
     fn a_build_folder_of_cargo_1_100_being_built_is_never_deleted() {
         let (_dir, root, other) = repo();
