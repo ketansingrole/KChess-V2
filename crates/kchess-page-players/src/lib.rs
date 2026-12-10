@@ -265,18 +265,18 @@ impl PlayersPage {
         }
     }
 
-    fn observe_prefs(cx: &mut Context<Self>) {
+    fn fide_search(cx: &mut Context<Self>) -> bool {
         kchess_ui_app::prefs::observe(cx, |prefs| {
             (
                 prefs.players_recent.clone(),
                 prefs.chesscom_players_recent.clone(),
             )
         });
+        kchess_ui_app::prefs::get(cx).players_fide == Some(true)
     }
 
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> PlayersPage {
-        Self::observe_prefs(cx);
-        let fide_search = kchess_ui_app::prefs::get(cx).players_fide == Some(true);
+        let fide_search = Self::fide_search(cx);
         let input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(if fide_search {
                 "FIDE player"
