@@ -109,6 +109,9 @@ impl Focusable for OpeningsPage {
 
 impl OpeningsPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> OpeningsPage {
+        crate::prefs::observe(cx, |prefs| {
+            (prefs.openings_group, prefs.recent_openings.clone())
+        });
         let search =
             cx.new(|cx| InputState::new(window, cx).placeholder("Search openings or ECO codes"));
         let (move_box, typed) = crate::game::surface::MoveBox::new(Self::typed_move, window, cx);
@@ -171,7 +174,7 @@ impl OpeningsPage {
             area: Measured::default(),
             line: None,
             board,
-            layout: PlayLayout::default(),
+            layout: PlayLayout::new(cx),
             orientation: Color::White,
             move_box,
             description: None,

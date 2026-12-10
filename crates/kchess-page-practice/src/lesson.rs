@@ -941,7 +941,7 @@ impl Render for Lesson {
         let (board_size, panel_height) =
             self.play
                 .layout
-                .board_and_panel_beside(beside, widgets::MOVE_BOX_ROW, window);
+                .board_and_panel_beside(beside, widgets::MOVE_BOX_ROW, window, cx);
         let voice = voice_bar(
             &self.play.voice,
             ("lesson-voice", "Say “E four”, “hint” or “next”"),

@@ -46,6 +46,7 @@ impl EventEmitter<Found> for GameFinder {}
 
 impl GameFinder {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> GameFinder {
+        kchess_ui_app::prefs::observe(cx, |prefs| prefs.players_recent.clone());
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("Lichess username"));
         let databases = cx.new(|cx| DatabaseFinder::new(window, cx));
         let mut subscriptions = vec![player_search::follow_name_field(

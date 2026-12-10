@@ -284,6 +284,7 @@ impl PositionExplorer {
     }
 
     pub fn new(layout: Layout, window: &mut Window, cx: &mut Context<Self>) -> PositionExplorer {
+        kchess_ui_app::prefs::observe(cx, |prefs| prefs.explorer.clone());
         let prefs = Self::prefs(cx);
         let player = cx.new(|cx| {
             InputState::new(window, cx)

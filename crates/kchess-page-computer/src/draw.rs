@@ -379,7 +379,7 @@ impl ComputerPage {
 impl Render for ComputerPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        let board_size = self.layout.board_size(window);
+        let board_size = self.layout.board_size(window, cx);
         let max_width = if crate::settings::frontend(cx).zen_mode {
             PANEL_ZEN
         } else {

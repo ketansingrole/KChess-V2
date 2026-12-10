@@ -400,6 +400,19 @@ impl Resumes for AnalysisPage {
 }
 
 impl AnalysisPage {
+    fn observe_prefs(cx: &mut Context<Self>) {
+        crate::prefs::observe(cx, |prefs| {
+            (
+                prefs.analysis_engine,
+                prefs.analysis_lines,
+                prefs.analysis_infinite,
+                prefs.analysis_arrows,
+                prefs.analysis_tool,
+                prefs.analysis_lichess_engine.clone(),
+            )
+        });
+    }
+
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> AnalysisPage {
         let (root, path, orientation) = (TreeNode::new(None), String::new(), Color::White);
         let page = cx.weak_entity();
@@ -433,6 +446,7 @@ impl AnalysisPage {
             window,
             cx,
         );
+        Self::observe_prefs(cx);
         let edits = edits::Edits::new(&root, &path);
         let mut page = AnalysisPage {
             root,
@@ -468,7 +482,7 @@ impl AnalysisPage {
             panel: Part::panel(|this, window, cx| this.render_panel(window, cx), cx),
             exporter: cx.new(|_| Exporter::default()),
             board,
-            layout: PlayLayout::default(),
+            layout: PlayLayout::new(cx),
             move_box,
             lines_choice,
             import,

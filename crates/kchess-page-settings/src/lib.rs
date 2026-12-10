@@ -700,7 +700,7 @@ impl SettingsPage {
             self.stop_mic_test(cx);
         }
         self.section = section;
-        crate::prefs::keep(
+        crate::prefs::set(
             cx,
             crate::prefs::ViewPreference::SettingsSection(Some(section)),
         );

@@ -132,6 +132,7 @@ fn ago(millis: f64) -> String {
 
 impl FriendsPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> FriendsPage {
+        kchess_ui_app::prefs::observe(cx, |prefs| prefs.players_recent.clone());
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("Lichess username"));
         let accounts = accounts::handle(cx);
         let subscriptions = vec![

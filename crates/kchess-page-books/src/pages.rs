@@ -42,7 +42,7 @@ pub(crate) enum Then {
 impl BooksPage {
     /// Close the book: the books opened are listed in its place.
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        crate::prefs::keep(cx, ViewPreference::BookPath(Some(String::new())));
+        crate::prefs::set(cx, ViewPreference::BookPath(Some(String::new())));
         self.book = None;
         self.page = 0;
         self.list.reset(0);
@@ -88,7 +88,7 @@ impl BooksPage {
                 match opened {
                     Ok(book) => {
                         let key = path.to_string_lossy().into_owned();
-                        crate::prefs::keep(cx, ViewPreference::BookPath(Some(key.clone())));
+                        crate::prefs::set(cx, ViewPreference::BookPath(Some(key.clone())));
                         let count = book.page_count();
                         let page = if page < count { page } else { 0 };
                         let mut books = listed(cx);
@@ -135,7 +135,7 @@ impl BooksPage {
                         this.problem = Some(problem.into());
                         // What became of its file, on its card.
                         if this.book.is_none() {
-                            crate::prefs::keep(cx, ViewPreference::BookPath(Some(String::new())));
+                            crate::prefs::set(cx, ViewPreference::BookPath(Some(String::new())));
                             this.forget_cover(&path.to_string_lossy(), window, cx);
                             this.cover_books(window, cx);
                         }

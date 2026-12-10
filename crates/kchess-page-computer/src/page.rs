@@ -125,7 +125,7 @@ impl ComputerPage {
             ),
             asked: None,
             flipped: false,
-            layout: PlayLayout::default(),
+            layout: PlayLayout::new(cx),
             exporter: cx.new(|_| Exporter::default()),
             focus: cx.focus_handle(),
             wheel: Default::default(),

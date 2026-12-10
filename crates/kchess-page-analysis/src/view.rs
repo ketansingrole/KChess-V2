@@ -561,7 +561,7 @@ impl AnalysisPage {
         let palette = *cx.global::<Palette>();
         let tool = crate::shown_tool(cx);
         let pause = Self::pause(cx);
-        let board_size = self.board_size(window);
+        let board_size = self.board_size(window, cx);
         let tool_body: AnyElement = match tool {
             Tool::Moves => self.render_moves_tool(&palette, cx),
             Tool::Review => self.render_review_tool(pause, &palette, cx),
@@ -605,12 +605,13 @@ impl AnalysisPage {
     }
 
     /// The board's size in the page, the eval bar beside it and the study bar above.
-    fn board_size(&self, window: &Window) -> Pixels {
+    fn board_size(&self, window: &Window, cx: &App) -> Pixels {
         self.layout.board_size_around(
             EVAL_BAR + EVAL_GAP,
             STUDY_BAR,
             MATERIAL_ROW + widgets::STACK_GAP * 2. + px(36.),
             window,
+            cx,
         )
     }
 }
@@ -693,7 +694,7 @@ impl Render for AnalysisPage {
             .map(result_of);
         // The column always keeps the eval bar's width beside the board.
         // The column holds the board and the move box under it.
-        let board_size = self.board_size(window);
+        let board_size = self.board_size(window, cx);
         let entry = widgets::move_entry(&self.move_box.input, true, &palette);
         let (voice, voice_line) = self.voice_bar(cx);
         // A Crazyhouse game's pockets: the far side's above the board, the near side's below.

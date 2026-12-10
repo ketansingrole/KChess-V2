@@ -577,7 +577,7 @@ fn board_of(fen: &str) -> Board {
 
 /// The board as a cached view (`Entity::cached`): its last frame is reused while only its parent
 /// redraws (a clock tick, an engine line) and drawn again when the board itself changes
-/// (`set_state`, a drag, an animation step) or the windows refresh (settings, preferences). It
+/// (`set_state`, a drag, an animation step) or the windows refresh (settings). It
 /// fills its slot's width and is square, as its own root is.
 pub fn cached(board: &Entity<ChessBoard>) -> AnyElement {
     let mut style = StyleRefinement::default();

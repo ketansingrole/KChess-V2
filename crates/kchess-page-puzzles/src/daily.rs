@@ -79,7 +79,7 @@ impl DailyPuzzle {
             _subscriptions: vec![cx.observe(&board, |_, _, cx| cx.notify())],
             board,
             themes,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>, cx),
             rollover: None,
         };
         daily.load(false, cx);
@@ -191,9 +191,9 @@ impl DailyPuzzle {
 impl Render for DailyPuzzle {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        let (board_size, panel_height) = self
-            .layout
-            .board_and_panel(self.board.read(cx).around(), window);
+        let (board_size, panel_height) =
+            self.layout
+                .board_and_panel(self.board.read(cx).around(), window, cx);
         let board_column = if self.puzzle.is_some() {
             div()
                 .w(board_size)

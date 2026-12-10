@@ -251,7 +251,7 @@ impl GuessMoves {
             engine_ready: None,
             error: None,
             board,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>, cx),
             move_box,
             voice: VoiceMoves::new(crate::voice::VoiceSource::Guess, cx),
             pgn,
@@ -1123,9 +1123,9 @@ impl GuessMoves {
             return div().into_any_element();
         };
         // The column holds the board and the move box's row.
-        let (board_size, panel_height) = self
-            .layout
-            .board_and_panel(widgets::STACK_GAP + widgets::PLAYER_LINE, window);
+        let (board_size, panel_height) =
+            self.layout
+                .board_and_panel(widgets::STACK_GAP + widgets::PLAYER_LINE, window, cx);
         let your_turn = self.your_turn();
         let finished = self.finished();
         let judged: Vec<Judged> = self.guesses.iter().map(|guess| guess.judged).collect();

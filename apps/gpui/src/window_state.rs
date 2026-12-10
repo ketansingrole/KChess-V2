@@ -161,7 +161,7 @@ pub(crate) fn track<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Sub
         *pending.borrow_mut() = Some(cx.spawn(async move |_, cx| {
             cx.background_executor().timer(SAVE_DELAY).await;
             cx.update(|cx| {
-                crate::prefs::keep(cx, ViewPreference::WindowState(Some(state)));
+                crate::prefs::set(cx, ViewPreference::WindowState(Some(state)));
                 crate::launch::remember(Some(state), cx);
             });
         }));

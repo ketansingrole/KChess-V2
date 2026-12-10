@@ -155,7 +155,7 @@ impl PuzzleRush {
             warned: false,
             generation: Epoch::default(),
             board,
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>),
+            layout: PlayLayout::under(tab_bar_height::<crate::Tab, _>, cx),
             timers: Vec::new(),
             stats,
             _subscriptions: subscriptions,
@@ -879,9 +879,9 @@ impl PuzzleRush {
         palette: &Palette,
     ) -> AnyElement {
         let config = self.config();
-        let (board_size, panel_height) = self
-            .layout
-            .board_and_panel(self.board.read(cx).around(), window);
+        let (board_size, panel_height) =
+            self.layout
+                .board_and_panel(self.board.read(cx).around(), window, cx);
         let board_column = div()
             .relative()
             .w(board_size)
