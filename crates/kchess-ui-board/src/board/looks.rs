@@ -76,7 +76,8 @@ pub(crate) fn paint_squares(
     corners: gpui_kit::Corners<gpui_kit::Pixels>,
     window: &mut gpui_kit::Window,
 ) {
-    use gpui_kit::{fill, point, px, rgb};
+    use gpui_kit::{fill, point, px};
+    use kchess_ui::theme::data_color;
     let side = bounds.size.width / 8.;
     let corners = gpui_kit::Corners {
         top_left: corners.top_left.min(side),
@@ -84,7 +85,7 @@ pub(crate) fn paint_squares(
         bottom_right: corners.bottom_right.min(side),
         bottom_left: corners.bottom_left.min(side),
     };
-    window.paint_quad(fill(bounds, rgb(light)).corner_radii(corners));
+    window.paint_quad(fill(bounds, data_color(light)).corner_radii(corners));
     let scale = window.scale_factor();
     let snap = |at: gpui_kit::Pixels| px((f32::from(at) * scale).round() / scale);
     let edge = |origin: gpui_kit::Pixels, extent: gpui_kit::Pixels, index: u32| {
@@ -100,7 +101,7 @@ pub(crate) fn paint_squares(
             edge(bounds.origin.y, bounds.size.height, row + 1),
         );
         let square = gpui_kit::Bounds::from_corners(point(left, top), point(right, bottom));
-        window.paint_quad(fill(square, rgb(dark)).corner_radii(rounded));
+        window.paint_quad(fill(square, data_color(dark)).corner_radii(rounded));
     }
 }
 
@@ -185,8 +186,6 @@ static LOOKS: LazyLock<Looks> = LazyLock::new(|| match serde_json::from_str(LOOK
 pub(crate) fn animation_ms(choice: &str) -> f64 {
     LOOKS.animation_ms.get(choice).copied().unwrap_or(250.)
 }
-
-pub const CURSOR_TONES: [u32; 2] = [0x000000, 0xffffff];
 
 /// Every board look, in the order Settings shows them.
 pub fn boards() -> &'static [BoardLook] {
@@ -414,7 +413,14 @@ mod tests {
                 f64::from(color & 0xff),
             )
         };
-        let tones = CURSOR_TONES.map(rgb);
+        let tones = kchess_ui::theme::chess::cursor().map(|tone| {
+            let tone = tone.to_rgb();
+            Rgb(
+                f64::from(tone.r) * 255.,
+                f64::from(tone.g) * 255.,
+                f64::from(tone.b) * 255.,
+            )
+        });
         for board in boards() {
             let mut squares: Vec<u32> = [&board.coord_white, &board.coord_black]
                 .iter()

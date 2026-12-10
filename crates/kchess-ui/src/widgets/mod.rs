@@ -32,15 +32,7 @@ pub trait KeyboardFocus: InteractiveElement {
         self.tab_index(0)
             // Runs before GPUI's own focus-on-press for this element, which then stands down.
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-            .focus_visible(move |style| {
-                style.shadow(vec![BoxShadow {
-                    color: ring,
-                    offset: point(px(0.), px(0.)),
-                    blur_radius: px(0.),
-                    spread_radius: px(2.),
-                    inset: false,
-                }])
-            })
+            .focus_visible(move |style| style.shadow(crate::theme::elevation::ring(ring, px(2.))))
     }
 }
 
@@ -101,15 +93,7 @@ pub trait Pressable: StatefulInteractiveElement + Sized {
     /// and then the muted text colour while pressed, so the picture itself keeps its colours.
     fn pressable_ring(self, palette: &Palette) -> Self {
         let ring = |color: Hsla| {
-            move |style: StyleRefinement| {
-                style.shadow(vec![BoxShadow {
-                    color,
-                    offset: point(px(0.), px(0.)),
-                    blur_radius: px(0.),
-                    spread_radius: px(3.),
-                    inset: false,
-                }])
-            }
+            move |style: StyleRefinement| style.shadow(crate::theme::elevation::ring(color, px(3.)))
         };
         let (hover, pressed) = (palette.border_accented, palette.text_muted);
         self.hover(ring(hover)).active(ring(pressed))

@@ -20,6 +20,7 @@ use crate::core::AppCore;
 use crate::theme::{Palette, radii};
 use crate::widgets::{self, Look};
 use kchess_ui::icon;
+use kchess_ui::theme::font::TextRole as _;
 
 /// Entries read, and shown at first and per Show more.
 const LIMIT: usize = 2000;
@@ -386,12 +387,7 @@ fn stat_tile(value: String, label: &'static str, palette: &Palette) -> Div {
         .py(space::S)
         .rounded(radii::BOX)
         .bg(palette.elevated)
-        .child(
-            div()
-                .text_size(font::HEADING)
-                .font_weight(FontWeight::MEDIUM)
-                .child(value),
-        )
+        .child(div().text_heading().child(value))
         .child(widgets::caption(label, palette))
 }
 

@@ -3,6 +3,7 @@
 use super::*;
 use kchess_ui::space;
 use kchess_ui::theme::font;
+use kchess_ui::theme::font::TextRole as _;
 
 /// The game's connection is gone for good: what happened, and the one action that helps. Asked
 /// over the game's page only, once per loss: when the loss arrives while the page is shown, or
@@ -120,12 +121,7 @@ fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
                     Some((current, _, _)) => h_flex()
                         .items_baseline()
                         .gap(space::XXS)
-                        .child(
-                            div()
-                                .text_size(font::HEADING)
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(format!("{}", current.round())),
-                        )
+                        .child(div().text_heading().child(format!("{}", current.round())))
                         .child(div().text_color(palette.text_muted).child("ms ping")),
                     None => h_flex()
                         .text_color(palette.text_muted)

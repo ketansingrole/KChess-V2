@@ -25,6 +25,7 @@ use crate::theme::{Palette, radii};
 use crate::widgets;
 use crate::widgets::Pressable as _;
 use kchess_ui::icon;
+use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_board::game_rows::{RowDetail, game_row};
 use kchess_ui_nav::link::Link;
 
@@ -503,9 +504,8 @@ impl LichessActivity {
                     .gap(space::S)
                     .child(
                         div()
-                            .text_size(font::DISPLAY)
+                            .text_display()
                             .line_height(px(36.))
-                            .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.highlighted)
                             .child(rating.map_or_else(|| "—".into(), |rating| format!("{rating}"))),
                     )

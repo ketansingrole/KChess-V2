@@ -11,7 +11,7 @@ use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, column_width, side_padding};
 
-use crate::theme::{Palette, radii, tint};
+use crate::theme::{Palette, Tint, radii, tint};
 use crate::widgets;
 use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
@@ -157,7 +157,7 @@ pub(crate) fn card(
                 .when(!complete, |badge| badge.text_color(palette.text_muted))
                 .when(complete, |badge| {
                     badge
-                        .bg(tint(palette.success, 18.))
+                        .bg(tint(palette.success, Tint::Light))
                         .text_color(palette.success)
                         .font_weight(FontWeight::MEDIUM)
                 })
