@@ -418,9 +418,8 @@ fn launched_ready_ms(cx: &mut TestAppContext) -> (Harness, f64) {
         cx.update(|cx| crate::core::layout(cx)),
         profile.path().to_path_buf(),
     );
-    let opening = cx.update(|cx| {
-        cx.background_spawn(async move { crate::core::open_profile(&layout, dir) })
-    });
+    let opening =
+        cx.update(|cx| cx.background_spawn(async move { crate::core::open_profile(&layout, dir) }));
     cx.update(|cx| {
         crate::launch::begin_with(
             crate::launch::Look::default(),

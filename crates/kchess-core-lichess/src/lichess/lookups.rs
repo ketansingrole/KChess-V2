@@ -1018,4 +1018,3 @@ fn decode_cached(raw: Option<&Value>) -> Option<Cached> {
             .is_none_or(|games| games.len() <= MAX_CACHED_GAMES);
     fits.then_some(cached)
 }
-

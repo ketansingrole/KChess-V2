@@ -472,8 +472,9 @@ enum Launched {
 /// bundle, so the service runs from the bundle itself.
 fn service_binary(bundled: &Path, runtime: Option<&Path>, sandboxed: bool) -> PathBuf {
     match runtime {
-        Some(runtime) if !sandboxed => crate::runtime::install(bundled, runtime)
-            .unwrap_or_else(|_| bundled.to_path_buf()),
+        Some(runtime) if !sandboxed => {
+            crate::runtime::install(bundled, runtime).unwrap_or_else(|_| bundled.to_path_buf())
+        }
         _ => bundled.to_path_buf(),
     }
 }

@@ -113,7 +113,9 @@ fn main() {
         cx.activate(true);
     });
     app.run(move |cx| {
-        cx.set_global(core::AppLayout(std::sync::Arc::new(kchess_client::Layout::current())));
+        cx.set_global(core::AppLayout(std::sync::Arc::new(
+            kchess_client::Layout::current(),
+        )));
         startup::init(cx);
         cx.set_global(kchess_ui::Logger(log::write));
         motion::init(cx);

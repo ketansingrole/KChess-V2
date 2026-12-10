@@ -242,7 +242,8 @@ impl Lichess {
             tv_line: Mutex::new(None),
         });
         let serving = Arc::clone(&stand);
-        let http = kchess_testkit::Server::start(move |request, out| serve(&serving, request, out))?;
+        let http =
+            kchess_testkit::Server::start(move |request, out| serve(&serving, request, out))?;
         Ok(Lichess { http, stand })
     }
 
@@ -271,7 +272,10 @@ impl Lichess {
 
     /// Every request so far the stand-in had no answer for.
     pub fn unknown(&self) -> Vec<String> {
-        kchess_host::lock(&self.stand.unknown).iter().cloned().collect()
+        kchess_host::lock(&self.stand.unknown)
+            .iter()
+            .cloned()
+            .collect()
     }
 }
 

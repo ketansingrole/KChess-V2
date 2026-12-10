@@ -13,4 +13,3 @@ pub fn client() -> reqwest::ClientBuilder {
     )]
     reqwest::Client::builder()
 }
-

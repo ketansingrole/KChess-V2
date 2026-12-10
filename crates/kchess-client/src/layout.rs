@@ -351,7 +351,9 @@ mod tests {
             ("KCHESS_UPDATE_FEED", "https://feed.example/"),
         ];
         assert_eq!(
-            layout(&environment, programs.path()).update_feed().as_deref(),
+            layout(&environment, programs.path())
+                .update_feed()
+                .as_deref(),
             Some("https://feed.example/")
         );
         let passed = layout(&environment, programs.path())

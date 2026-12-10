@@ -19,7 +19,6 @@ pub(crate) use kchess_upstream::sources;
 
 use sources::Source;
 
-
 /// The longest a request may take, connecting included.
 const MAX_SECONDS: u32 = 60;
 /// The longest a connection may take to open.

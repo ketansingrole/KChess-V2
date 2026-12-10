@@ -56,9 +56,8 @@ fn the_launch_window_becomes_the_workspace(cx: &mut TestAppContext) {
         cx.update(|cx| crate::core::layout(cx)),
         profile.path().to_path_buf(),
     );
-    let opening = cx.update(|cx| {
-        cx.background_spawn(async move { crate::core::open_profile(&layout, dir) })
-    });
+    let opening =
+        cx.update(|cx| cx.background_spawn(async move { crate::core::open_profile(&layout, dir) }));
     cx.update(|cx| crate::launch::begin_with(Look::default(), opening, cx, crate::startup::start));
     super::started(cx);
     let windows = cx.update(|cx| cx.windows());

@@ -1,10 +1,7 @@
 use std::ffi::OsString;
 
 pub fn var_os(name: &str) -> Option<OsString> {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the one read of the environment"
-    )]
+    #[expect(clippy::disallowed_methods, reason = "the one read of the environment")]
     std::env::var_os(name)
 }
 
