@@ -252,10 +252,14 @@ impl TeamsPage {
         }
         self.searched = text.clone();
         self.found_page = page;
-        let found = cx.global::<AppCore>().lookup(calls::SearchTeams {
-            text: (!text.is_empty()).then_some(TeamQuery(text)),
-            page: Some(Bounded(page as u64 + 1)),
-        });
+        let found = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::SearchTeams {
+                text: (!text.is_empty())
+                    .then(|| TeamQuery::new(text))
+                    .transpose()?,
+                page: Some(Bounded(page as u64 + 1)),
+            })
+        }));
         self.found_loading.load(
             cx,
             "teams",

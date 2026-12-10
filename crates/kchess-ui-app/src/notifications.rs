@@ -100,9 +100,11 @@ impl Live<calls::Notifications> {
         if !self.entries().iter().any(unread) {
             return;
         }
-        let call = calls::MarkNotificationsRead {
-            id: id.clone().map(NotificationId),
-        };
+        let call = id
+            .clone()
+            .map(NotificationId::new)
+            .transpose()
+            .map(|id| calls::MarkNotificationsRead { id });
         self.send(
             call,
             |entries| {
@@ -121,9 +123,11 @@ impl Live<calls::Notifications> {
         if !self.entries().iter().any(removed) {
             return;
         }
-        let call = calls::ClearNotifications {
-            id: id.clone().map(NotificationId),
-        };
+        let call = id
+            .clone()
+            .map(NotificationId::new)
+            .transpose()
+            .map(|id| calls::ClearNotifications { id });
         self.send(call, |entries| entries.retain(|entry| !removed(entry)), cx)
             .detach();
     }

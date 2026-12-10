@@ -11,7 +11,7 @@ pub type TeamListPage = Bounded<1, 1000>;
 /// Text to search teams for, trimmed: at most 100 characters, empty for the most popular teams.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct TeamQuery(pub String);
+pub struct TeamQuery(String);
 
 impl TryFrom<Value> for TeamQuery {
     type Error = Refusal;
@@ -31,9 +31,9 @@ impl TryFrom<Value> for TeamQuery {
 
 /// What a player tells the leaders of a team that reviews who joins, trimmed: 30 to 2,000
 /// characters, as Lichess asks.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct TeamJoinMessage(pub String);
+pub struct TeamJoinMessage(String);
 
 impl TryFrom<Value> for TeamJoinMessage {
     type Error = Refusal;
@@ -60,7 +60,7 @@ impl TryFrom<Value> for TeamJoinMessage {
 /// A team's entry password: at most 100 characters.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct TeamPassword(pub String);
+pub struct TeamPassword(String);
 
 impl TryFrom<Value> for TeamPassword {
     type Error = Refusal;
@@ -73,3 +73,5 @@ impl TryFrom<Value> for TeamPassword {
 }
 
 parsed!(TeamQuery, TeamJoinMessage, TeamPassword);
+
+text!(TeamQuery, TeamJoinMessage, TeamPassword);

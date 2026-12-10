@@ -10,7 +10,7 @@ const NOTIFICATION: &str = "Invalid notification.";
 /// A kept notification's id: 1 to 64 letters, digits and `-`.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct NotificationId(pub String);
+pub struct NotificationId(String);
 
 impl TryFrom<Value> for NotificationId {
     type Error = Refusal;
@@ -78,3 +78,5 @@ impl TryFrom<Value> for NotificationInput {
 parsed!(NotificationId);
 
 shaped!(NotificationInput);
+
+text!(NotificationId);

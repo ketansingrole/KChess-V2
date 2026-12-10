@@ -90,7 +90,85 @@ macro_rules! shaped {
     )*};
 }
 
-pub(crate) use {parsed, shaped};
+macro_rules! text {
+    ($($name:ident),* $(,)?) => {$(
+        impl $name {
+            pub fn new(text: impl Into<String>) -> Result<$name, $crate::error::CoreError> {
+                $name::try_from(serde_json::Value::String(text.into()))
+                    .map_err($crate::error::CoreError::new)
+            }
+
+            pub fn as_str(&self) -> &str {
+                &self.0
+            }
+
+            pub fn into_string(self) -> String {
+                self.0
+            }
+        }
+
+        impl std::ops::Deref for $name {
+            type Target = str;
+
+            fn deref(&self) -> &str {
+                &self.0
+            }
+        }
+
+        impl AsRef<str> for $name {
+            fn as_ref(&self) -> &str {
+                &self.0
+            }
+        }
+
+        impl std::fmt::Display for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str(&self.0)
+            }
+        }
+
+        impl From<$name> for String {
+            fn from(text: $name) -> String {
+                text.0
+            }
+        }
+    )*};
+}
+
+macro_rules! list {
+    ($($name:ident),* $(,)?) => {$(
+        impl $name {
+            pub fn new<T: Into<String>>(
+                items: impl IntoIterator<Item = T>,
+            ) -> Result<$name, $crate::error::CoreError> {
+                let items = items
+                    .into_iter()
+                    .map(|item| serde_json::Value::String(item.into()))
+                    .collect();
+                $name::try_from(serde_json::Value::Array(items))
+                    .map_err($crate::error::CoreError::new)
+            }
+
+            pub fn as_slice(&self) -> &[String] {
+                &self.0
+            }
+
+            pub fn into_vec(self) -> Vec<String> {
+                self.0
+            }
+        }
+
+        impl std::ops::Deref for $name {
+            type Target = [String];
+
+            fn deref(&self) -> &[String] {
+                &self.0
+            }
+        }
+    )*};
+}
+
+pub(crate) use {list, parsed, shaped, text};
 
 /* ── Decoding and the shared checks ── */
 

@@ -628,15 +628,17 @@ impl TournamentsPage {
         };
         let password = self.password.read(cx).value().trim().to_string();
         let chosen = self.open.as_ref().map_or(0, |open| open.battle_team);
-        let team = battle_team(&detail, chosen).map(TeamId);
+        let team = battle_team(&detail, chosen);
         let summary = &detail.summary;
-        let join = calls::JoinTournament {
-            system: summary.system,
-            id: TournamentId(summary.id.clone()),
-            account: Username(account),
-            password: (!password.is_empty()).then_some(TournamentPassword(password)),
-            team,
-        };
+        let join = calls::build(|| {
+            Ok(calls::JoinTournament {
+                system: summary.system,
+                id: TournamentId(summary.id.clone()),
+                account: Username(account),
+                password: (!password.is_empty()).then_some(TournamentPassword(password)),
+                team: team.map(TeamId::new).transpose()?,
+            })
+        });
         self.act(
             join,
             Some(if summary.system == TournamentSystem::Arena {

@@ -269,11 +269,13 @@ impl SwissForm {
                 .boxed_local(),
             Target::Team => cx
                 .global::<AppCore>()
-                .request(calls::CreateSwiss {
-                    account,
-                    team: TeamId(Self::chosen(&self.team, cx)),
-                    swiss,
-                })
+                .request(calls::build(|| {
+                    Ok(calls::CreateSwiss {
+                        account,
+                        team: TeamId::new(Self::chosen(&self.team, cx))?,
+                        swiss,
+                    })
+                }))
                 .boxed_local(),
         };
         form::settle_saved(

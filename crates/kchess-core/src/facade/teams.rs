@@ -29,20 +29,20 @@ impl TeamsApi for Core {
         text: Option<TeamQuery>,
         page: Option<TeamListPage>,
     ) -> Result<TeamList> {
-        let text = text.map(|text| text.0).unwrap_or_default();
+        let text = text.map(|text| text.into_string()).unwrap_or_default();
         teams::search_teams(self.services.lichess(), &text, page_of(page)).await
     }
 
     async fn team(&self, id: TeamId, account: OptionalAccount) -> Result<LichessTeam> {
-        teams::team(self.services.lichess(), &id.0, &account.0).await
+        teams::team(self.services.lichess(), id.as_str(), &account.0).await
     }
 
     async fn team_tournaments(&self, id: TeamId) -> Result<Vec<TournamentSummary>> {
-        teams::team_tournaments(self.services.lichess(), &id.0).await
+        teams::team_tournaments(self.services.lichess(), id.as_str()).await
     }
 
     async fn team_members(&self, id: TeamId, account: OptionalAccount) -> Result<Vec<TeamMember>> {
-        teams::team_members(self.services.lichess(), &id.0, &account.0).await
+        teams::team_members(self.services.lichess(), id.as_str(), &account.0).await
     }
 
     async fn join_team(
@@ -55,15 +55,15 @@ impl TeamsApi for Core {
         teams::join_team(
             self.services.lichess(),
             &account.0,
-            &id.0,
-            message.as_ref().map(|message| message.0.as_str()),
-            password.as_ref().map(|password| password.0.as_str()),
+            id.as_str(),
+            message.as_ref().map(|message| message.as_str()),
+            password.as_ref().map(|password| password.as_str()),
         )
         .await
     }
 
     async fn leave_team(&self, account: Username, id: TeamId) -> Result<Reply<bool>> {
-        teams::leave_team(self.services.lichess(), &account.0, &id.0).await
+        teams::leave_team(self.services.lichess(), &account.0, id.as_str()).await
     }
 
     async fn team_updates(
@@ -72,7 +72,7 @@ impl TeamsApi for Core {
         team: Option<TeamId>,
         page: Option<TeamListPage>,
     ) -> Result<Reply<TeamUpdatePage>> {
-        let team = team.as_ref().map(|team| team.0.as_str());
+        let team = team.as_ref().map(|team| team.as_str());
         teams::team_updates(self.services.lichess(), &account.0, team, page_of(page)).await
     }
 
@@ -81,7 +81,7 @@ impl TeamsApi for Core {
         account: Username,
         id: TeamId,
     ) -> Result<Reply<Vec<TeamJoinRequest>>> {
-        teams::team_requests(self.services.lichess(), &account.0, &id.0).await
+        teams::team_requests(self.services.lichess(), &account.0, id.as_str()).await
     }
 
     async fn answer_team_request(
@@ -92,7 +92,7 @@ impl TeamsApi for Core {
         accept: bool,
     ) -> Result<Reply<bool>> {
         let lichess = self.services.lichess();
-        teams::answer_team_request(lichess, &account.0, &id.0, &username.0, accept).await
+        teams::answer_team_request(lichess, &account.0, id.as_str(), &username.0, accept).await
     }
 
     async fn kick_team_member(
@@ -102,7 +102,7 @@ impl TeamsApi for Core {
         username: Username,
     ) -> Result<Reply<bool>> {
         let lichess = self.services.lichess();
-        teams::kick_team_member(lichess, &account.0, &id.0, &username.0).await
+        teams::kick_team_member(lichess, &account.0, id.as_str(), &username.0).await
     }
 
     async fn message_team(
@@ -111,6 +111,6 @@ impl TeamsApi for Core {
         id: TeamId,
         text: MessageText,
     ) -> Result<Reply<bool>> {
-        teams::message_team(self.services.lichess(), &account.0, &id.0, &text.0).await
+        teams::message_team(self.services.lichess(), &account.0, id.as_str(), &text.0).await
     }
 }

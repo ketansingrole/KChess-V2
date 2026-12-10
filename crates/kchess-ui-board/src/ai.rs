@@ -182,10 +182,11 @@ impl Ai {
     /// The model and effort every AI feature uses.
     pub fn choose(&mut self, model: Option<String>, effort: AiEffort, cx: &mut Context<Self>) {
         let turn = self.writes.start();
-        let saved = cx.global::<AppCore>().request(calls::AiSetOptions {
-            model: model.map(AiModelName),
-            effort,
-        });
+        let call = model
+            .map(AiModelName::new)
+            .transpose()
+            .map(|model| calls::AiSetOptions { model, effort });
+        let saved = cx.global::<AppCore>().request(call);
         cx.spawn(async move |this, cx| {
             let Some(status) = saved.await.warn_on_err() else {
                 return;

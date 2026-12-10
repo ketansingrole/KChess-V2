@@ -9,9 +9,9 @@ const MODEL: &str = "Invalid model.";
 const UNEXPLAINABLE: &str = "That position cannot be explained.";
 
 /// A model's slug: 1 to 100 bytes.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct AiModelName(pub String);
+pub struct AiModelName(String);
 
 impl TryFrom<Value> for AiModelName {
     type Error = Refusal;
@@ -48,3 +48,5 @@ impl TryFrom<Value> for AiRequest {
 
 parsed!(AiModelName);
 shaped!(AiRequest);
+
+text!(AiModelName);

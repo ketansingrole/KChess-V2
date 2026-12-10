@@ -359,7 +359,7 @@ impl LibraryApi for Core {
         let now = now_ms() as f64;
         self.database
             .write_async(move |ctx| {
-                notifications::mark_read(ctx.host, ctx.db, id.as_ref().map(|id| id.0.as_str()), now)
+                notifications::mark_read(ctx.host, ctx.db, id.as_ref().map(|id| id.as_str()), now)
             })
             .await
     }
@@ -371,7 +371,7 @@ impl LibraryApi for Core {
         let now = now_ms() as f64;
         self.database
             .write_async(move |ctx| {
-                notifications::clear(ctx.host, ctx.db, id.as_ref().map(|id| id.0.as_str()), now)
+                notifications::clear(ctx.host, ctx.db, id.as_ref().map(|id| id.as_str()), now)
             })
             .await
     }

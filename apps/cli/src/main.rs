@@ -570,7 +570,9 @@ fn notifications_change(
     };
     match words.get(1..).unwrap_or_default() {
         [] => Ok(Some((change, None))),
-        [id] => Ok(Some((change, Some(NotificationId(id.clone()))))),
+        [id] => NotificationId::new(id.clone())
+            .map(|id| Some((change, Some(id))))
+            .map_err(|refused| refused.to_string()),
         _ => Err("notifications takes one notification's id at most.".into()),
     }
 }

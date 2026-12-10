@@ -293,7 +293,7 @@ impl TournamentsApi for Core {
     ) -> Result<Reply<bool>> {
         let (id, name) = (id.0, account.0);
         let password = password.as_ref().map(|password| password.0.as_str());
-        let team = team.as_ref().map(|team| team.0.as_str());
+        let team = team.as_ref().map(|team| team.as_str());
         let lichess = self.services.lichess();
         // A logout or removal meanwhile ends the join's work: it keeps no stream open and
         // remembers no tournament for an account that is gone.
@@ -430,7 +430,16 @@ impl TournamentsApi for Core {
         leaders: LeaderCount,
     ) -> Result<Reply<bool>> {
         let lichess = self.services.lichess();
-        done(tournaments::update_team_battle(lichess, &account.0, &id.0, &teams.0, leaders.0).await)
+        done(
+            tournaments::update_team_battle(
+                lichess,
+                &account.0,
+                &id.0,
+                teams.as_slice(),
+                leaders.0,
+            )
+            .await,
+        )
     }
 
     async fn tournament_results(
@@ -461,7 +470,7 @@ impl TournamentsApi for Core {
         swiss: NewSwiss,
     ) -> Result<Reply<TournamentSummary>> {
         let lichess = self.services.lichess();
-        tournaments::create_swiss(lichess, &account.0, &team.0, &swiss).await
+        tournaments::create_swiss(lichess, &account.0, team.as_str(), &swiss).await
     }
 
     async fn update_swiss(

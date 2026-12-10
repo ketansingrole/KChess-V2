@@ -530,7 +530,7 @@ impl AiApi for Core {
     ) -> Result<AiConnection> {
         let _renewing = self.ai.refreshing.lock().await;
         let mut connection = self.ai_connection().await?;
-        let model = model.map(|AiModelName(model)| model);
+        let model = model.map(AiModelName::into_string);
         let effort = Some(effort);
         connection.effort_refused &= connection.model == model && connection.effort == effort;
         connection.model = model;

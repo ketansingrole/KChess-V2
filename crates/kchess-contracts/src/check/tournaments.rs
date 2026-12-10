@@ -32,9 +32,9 @@ pub type LeaderCount = Bounded<1, 100>;
 pub type RoundDate = Bounded<1, 9_007_199_254_740_991>;
 
 /// A Lichess team's id: letters, digits, `-` and `_`, at most 60 characters.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct TeamId(pub String);
+pub struct TeamId(String);
 
 fn team_id(text: &str) -> Result<(), Refusal> {
     let ok = (1..=60).contains(&text.len())
@@ -55,9 +55,9 @@ impl TryFrom<Value> for TeamId {
 }
 
 /// The teams of a team battle: 2 to 200 team ids, each once.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct TeamIds(pub Vec<String>);
+pub struct TeamIds(Vec<String>);
 
 impl TryFrom<Value> for TeamIds {
     type Error = Refusal;
@@ -182,3 +182,7 @@ impl TryFrom<Value> for NewSwiss {
 }
 
 parsed!(TeamId, TeamIds, NewSwiss);
+
+text!(TeamId);
+
+list!(TeamIds);
