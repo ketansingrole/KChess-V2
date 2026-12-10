@@ -27,3 +27,4 @@ not start with.
 - `tooling/xtask/src/check.rs`: `DENY_UNWRAP`
 - `tooling/xtask/src/check.rs`: `unwrap_free_roots`
 - `tooling/xtask/src/check.rs`: `every_crate_root_denies_unwrap_outside_tests`
+- `crates/kchess-page-home/src/lib.rs`: crate attributes
