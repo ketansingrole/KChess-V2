@@ -17,6 +17,12 @@ came, in English, whatever the language.
   expected …", "Invalid argument count for `method`") are entries with arguments; the expected
   form ("a name", "one of white, black", "at most 100 characters") is passed as text, because it
   describes the wire, not the player's choice.
+- **A refusal crosses serde as a `Said`.** Since an argument's check is its type's
+  `Deserialize`, a refusal leaves through `serde::de::Error::custom`, which carries only text.
+  `kchess_domain::said::refused` keeps the `Said` beside the error on the thread and the
+  contracts' decoder takes it back when the text matches, so a refusal deep in an argument keeps
+  its id ("`speeds[0]`: Invalid variant." is `check-refused-at` around `check-invalid-variant`).
+  A wire enum names its refusal by id (`refused crate::said::CHECK_INVALID_VARIANT`).
 - **Text from a library stays data.** A serde or decoder error is wrapped in `Said::data`
   (`check::serde_refusal` puts the path in front of it); the boundary test for data written in
   the core already refuses a literal or `format!` there.
