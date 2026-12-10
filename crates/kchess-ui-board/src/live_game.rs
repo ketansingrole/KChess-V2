@@ -9,6 +9,7 @@ use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Subscription};
 use kchess_contracts::{CoreError, ErrorKind};
+use kchess_ui::text;
 
 /// Why engine help is held back now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,10 +27,10 @@ pub enum Pause {
 impl Pause {
     pub fn text(self) -> &'static str {
         match self {
-            Pause::Checking => "Checking Lichess for a game in progress…",
-            Pause::Unverified => "Could not check Lichess for a game in progress",
-            Pause::LiveGame => "Paused during your Lichess game",
-            Pause::Arena => "Paused while you're in a Lichess arena",
+            Pause::Checking => text::board::CHECKING_LICHESS_FOR_A_GAME_IN.as_str(),
+            Pause::Unverified => text::board::COULD_NOT_CHECK_LICHESS_FOR_A.as_str(),
+            Pause::LiveGame => text::board::PAUSED_DURING_YOUR_LICHESS_GAME.as_str(),
+            Pause::Arena => text::board::PAUSED_WHILE_YOURE_IN_A_LICHESS.as_str(),
         }
     }
 }
@@ -77,7 +78,7 @@ pub fn check_again_button(id: &'static str) -> Button {
     Button::new(id)
         .link()
         .small()
-        .label("Check again")
+        .label(text::board::CHECK_AGAIN)
         .on_click(|_, _, cx| check_again(cx))
 }
 

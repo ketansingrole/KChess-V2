@@ -3,6 +3,7 @@
 
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::chess;
 
 /// A move's label as a badge over its square's top-right corner.
@@ -84,7 +85,7 @@ impl Arrow {
     /// The solution's next move, shown (the `green` brush).
     pub fn solution(from: Square, to: Square) -> Arrow {
         Arrow {
-            spoken: Some("Solution"),
+            spoken: Some(text::board::SOLUTION.as_str()),
             ..Arrow::brush("green", from, to)
         }
     }
@@ -92,7 +93,7 @@ impl Arrow {
     /// A move shown on request (the `blue` brush).
     pub fn hint(from: Square, to: Square) -> Arrow {
         Arrow {
-            spoken: Some("Hint"),
+            spoken: Some(text::board::HINT.as_str()),
             ..Arrow::brush("blue", from, to)
         }
     }

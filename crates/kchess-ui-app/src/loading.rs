@@ -7,6 +7,7 @@ use std::future::Future;
 use gpui_kit::*;
 use kchess_contracts::types::Reply;
 use kchess_contracts::{CoreError, Level};
+use kchess_ui::text;
 
 /// One request of a page's: its answer is the page's only while no later one was sent.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -24,7 +25,7 @@ pub struct Epoch {
 
 impl std::fmt::Debug for Epoch {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Epoch")
+        f.debug_struct(text::services::EPOCH.as_str())
             .field("turn", &self.turn)
             .field("held", &self.work.len())
             .finish()
@@ -90,7 +91,7 @@ pub struct Loading {
 
 impl std::fmt::Debug for Loading {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Loading")
+        f.debug_struct(text::services::LOADING.as_str())
             .field("epoch", &self.epoch)
             .field("busy", &self.busy)
             .field("error", &self.error)

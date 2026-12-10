@@ -3,6 +3,7 @@
 //! saves wait for a pause in editing and are written one at a time.
 
 use crate::log::ResultExt as _;
+use kchess_ui::text;
 use std::time::{Duration, Instant};
 
 use crate::core::{Answer, AppCore, ClientEvent, CoreEvent, Reads};
@@ -103,7 +104,7 @@ struct Save {
 }
 
 /// What the writer is called once it has stopped.
-const CLOSED: &str = "The settings writer stopped";
+const CLOSED: kchess_ui::text::Message = text::services::THE_SETTINGS_WRITER_STOPPED;
 
 /// Sent when the settings or themes change.
 pub struct SettingsChanged;
@@ -120,7 +121,7 @@ impl Global for SettingsHandle {}
 /// built from (`test-support`): their saves go nowhere.
 #[cfg(any(test, feature = "test-support"))]
 pub fn init_for_tests(cx: &mut App) -> Entity<AppSettings> {
-    let (writes, _) = Writer::queued(CLOSED);
+    let (writes, _) = Writer::queued(CLOSED.as_str());
     let stored = defaults();
     let entity = cx.new(|_| AppSettings {
         settings: stored.clone(),
@@ -170,7 +171,7 @@ pub fn init(settings: Settings, themes: Result<CustomThemeReport, CoreError>, cx
         failed: None,
         stored,
     };
-    let writes = Writer::start(saving, CLOSED, cx);
+    let writes = Writer::start(saving, CLOSED.as_str(), cx);
     let entity = cx.new(|_| AppSettings {
         stored: settings.clone(),
         queued: settings.clone(),
@@ -308,7 +309,7 @@ impl Store for Saving {
     /// (`AppSettings::flushed`), so there is nothing here to retry.
     async fn flush(&mut self, _retry: bool) -> Saved {
         match &self.failed {
-            Some((_, _, cause)) => Err(format!("Settings could not be saved: {cause}")),
+            Some((_, _, cause)) => Err(text::services::settings_could_not_be_saved(cause)),
             None => Ok(()),
         }
     }

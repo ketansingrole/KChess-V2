@@ -31,6 +31,7 @@ pub const CLOCKS: &[(&str, Option<(f64, f64)>)] = &[
 pub const STANDARD_FEN: &str = kchess_domain::rules::INITIAL_FEN;
 
 use kchess_domain::variant::{Setup, Variant};
+use kchess_ui::text;
 
 pub use kchess_domain::variant::{pgn_analysable, pgn_variant};
 
@@ -118,7 +119,7 @@ pub fn setup_problem(variant: Variant, fen: &str) -> Option<&'static str> {
     }
     kchess_domain::rules::setup_start(variant, fen)
         .is_none()
-        .then_some("That FEN is not a legal position")
+        .then_some(text::board::THAT_FEN_IS_NOT_A_LEGAL.as_str())
 }
 
 /// A position's setup for a game started from it: Chess960 when it can still castle with a king
@@ -169,7 +170,7 @@ pub fn variant_label(key: &str) -> &str {
 /// standard chess from another position; nothing for the ordinary game.
 pub fn setup_label(setup: &Setup) -> Option<&'static str> {
     if setup.variant == Variant::Standard {
-        (setup.fen != STANDARD_FEN).then_some("From position")
+        (setup.fen != STANDARD_FEN).then_some(text::board::FROM_POSITION.as_str())
     } else {
         Some(setup.variant.label())
     }

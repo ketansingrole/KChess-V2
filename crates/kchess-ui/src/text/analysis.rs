@@ -1,4 +1,4 @@
-use super::{Argument, Message, arguments, format};
+use super::{Argument, Count, Message, arguments, format};
 
 labels! {
     THE_ENGINE_STOPPED = "analysis-the-engine-stopped";
@@ -249,4 +249,5 @@ messages! {
     fn saved_to(name: impl Argument) = "analysis-saved-to";
     fn novelty(san: impl Argument) = "analysis-novelty";
     fn played_judged(judgment: impl Argument) = "analysis-played-judged";
+    fn judgment_summary(inaccuracies: Count, mistakes: Count, blunders: Count) = "analysis-judgment-summary";
 }

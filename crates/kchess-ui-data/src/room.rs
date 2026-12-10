@@ -4,6 +4,7 @@
 
 use gpui_kit::*;
 use kchess_contracts::calls;
+use kchess_ui::text;
 use kchess_ui_app::log::ResultExt as _;
 
 use crate::core::AppCore;
@@ -26,11 +27,10 @@ pub fn short_of_room(free: Option<u64>, takes: Option<u64>) -> Option<u64> {
 fn room_left(free: u64, takes: Option<u64>) -> String {
     let free = widgets::format_bytes(free as f64);
     match takes {
-        Some(takes) => format!(
-            "{free} is free. This could take about {}.",
-            widgets::format_bytes(takes as f64)
-        ),
-        None => format!("{free} is free."),
+        Some(takes) => {
+            text::data::is_free_this_could_take_about(&free, widgets::format_bytes(takes as f64))
+        }
+        None => text::data::is_free(&free),
     }
 }
 
@@ -65,7 +65,7 @@ pub fn with_room(
                     Some(free) => widgets::confirm_danger(
                         window,
                         cx,
-                        "Your disk is almost full",
+                        text::data::YOUR_DISK_IS_ALMOST_FULL,
                         room_left(free, takes),
                         go,
                         start,

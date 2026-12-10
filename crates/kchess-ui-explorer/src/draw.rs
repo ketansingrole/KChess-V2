@@ -3,6 +3,7 @@
 
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 
@@ -60,9 +61,8 @@ pub fn result_bar(entry: &LookupMove, min_label: u64, palette: &Palette) -> impl
     let looks = [chess::white_wins(), chess::draws(), chess::black_wins()];
     let first = counts.iter().position(|&part| part > 0);
     let last = counts.iter().rposition(|&part| part > 0);
-    let title = SharedString::from(format!(
-        "White {} · Draw {} · Black {}",
-        counts[0], counts[1], counts[2]
+    let title = SharedString::from(text::explorer::white_draw_black(
+        counts[0], counts[1], counts[2],
     ));
     h_flex()
         .id(SharedString::from(format!(
@@ -138,7 +138,7 @@ impl PositionExplorer {
                         .gap(space::XS)
                         .children(MIN_ELOS.map(|elo| {
                             let label = match elo {
-                                0 => "Any rating".to_string(),
+                                0 => text::explorer::ANY_RATING.to_string(),
                                 elo => format!("{elo}+"),
                             };
                             toggle(
@@ -178,15 +178,17 @@ impl PositionExplorer {
                         .child(
                             div()
                                 .text_color(palette.text_muted)
-                                .child("(none selected: all ratings)"),
+                                .child(text::explorer::NONE_SELECTED_ALL_RATINGS),
                         ),
                 )
             })
             .child(
-                h_flex().gap(space::S).child("Since").child(
-                    div()
-                        .w(px(96.))
-                        .child(Input::new(&self.since).xsmall().aria_label("Since")),
+                h_flex().gap(space::S).child(text::explorer::SINCE).child(
+                    div().w(px(96.)).child(
+                        Input::new(&self.since)
+                            .xsmall()
+                            .aria_label(text::explorer::SINCE),
+                    ),
                 ),
             )
     }
@@ -201,9 +203,11 @@ impl PositionExplorer {
             .flex_wrap()
             .gap(space::S)
             .child(
-                div()
-                    .w(px(144.))
-                    .child(Input::new(&self.player).xsmall().aria_label("Player")),
+                div().w(px(144.)).child(
+                    Input::new(&self.player)
+                        .xsmall()
+                        .aria_label(text::explorer::PLAYER),
+                ),
             )
             .children(
                 self.accounts
@@ -225,13 +229,13 @@ impl PositionExplorer {
                 vec![
                     Pill {
                         icon: None,
-                        label: "as White".into(),
+                        label: text::explorer::AS_WHITE.into(),
                         badge: None,
                         disabled: false,
                     },
                     Pill {
                         icon: None,
-                        label: "as Black".into(),
+                        label: text::explorer::AS_BLACK.into(),
                         badge: None,
                         disabled: false,
                     },
@@ -280,19 +284,24 @@ impl PositionExplorer {
                         .flex_wrap()
                         .gap(space::S)
                         .when(count > 1, |row| {
-                            row.child(div().w(px(160.)).child(
-                                Select::new(&self.databases).accessibility_label("Game database"),
-                            ))
+                            row.child(
+                                div().w(px(160.)).child(
+                                    Select::new(&self.databases)
+                                        .accessibility_label(text::PAGE_DATABASE),
+                                ),
+                            )
                         })
-                        .child(
-                            div()
-                                .w(px(144.))
-                                .child(Input::new(&self.db_player).aria_label("Player name")),
-                        )
+                        .child(div().w(px(144.)).child(
+                            Input::new(&self.db_player).aria_label(text::explorer::PLAYER_NAME),
+                        ))
                         .when(!prefs.db_player.trim().is_empty(), |row| {
                             row.child(widgets::pills(
                                 "explorer-db-side",
-                                vec![pill("either side"), pill("as White"), pill("as Black")],
+                                vec![
+                                    pill(text::explorer::EITHER_SIDE.as_str()),
+                                    pill(text::explorer::AS_WHITE.as_str()),
+                                    pill(text::explorer::AS_BLACK.as_str()),
+                                ],
                                 chosen,
                                 {
                                     let explorer = cx.entity().downgrade();
@@ -354,7 +363,7 @@ impl PositionExplorer {
                             .test_support()
                             .role(Role::Button)
                             .keyboard_focus(palette.primary)
-                            .aria_label(format!("Play {san}"))
+                            .aria_label(text::explorer::play(&san))
                             .w(px(56.))
                             .text_size(font::BODY)
                             .font_weight(FontWeight::MEDIUM)
@@ -379,10 +388,9 @@ impl PositionExplorer {
                         .child(result_bar(entry, 12, palette))
                     })
                     .when(tablebase, |row| {
-                        row.child(div().text_size(font::SMALL).child(format!(
-                            "{} for the current player",
-                            category(entry.category, true)
-                        )))
+                        row.child(div().text_size(font::SMALL).child(
+                            text::explorer::for_the_current_player(category(entry.category, true)),
+                        ))
                     })
             }))
             .into_any_element()
@@ -522,7 +530,11 @@ impl PositionExplorer {
             result.saved.kind,
             PositionLookupKind::Masters | PositionLookupKind::Database
         );
-        let title = if masters { "Top games" } else { "Recent games" };
+        let title = if masters {
+            text::explorer::TOP_GAMES
+        } else {
+            text::RECENT_GAMES
+        };
         Some(
             v_flex()
                 .gap(space::XXS)
@@ -555,7 +567,7 @@ impl PositionExplorer {
                         .test_support()
                         .role(Role::Button)
                         .keyboard_focus(palette.primary)
-                        .aria_label("Open game")
+                        .aria_label(text::explorer::OPEN_GAME)
                         .justify_between()
                         .gap(space::S)
                         .px(space::XS)
@@ -594,8 +606,8 @@ impl PositionExplorer {
                                     .ghost()
                                     .small()
                                     .icon(icon("target"))
-                                    .tooltip("Guess the moves")
-                                    .accessibility_label("Guess the moves")
+                                    .tooltip(text::explorer::GUESS_THE_MOVES)
+                                    .accessibility_label(text::explorer::GUESS_THE_MOVES)
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.guess_game(guessed.clone(), window, cx)
                                     })),
@@ -620,10 +632,9 @@ impl PositionExplorer {
             .position(|kind| *kind == prefs.kind)
             .unwrap_or_default();
         let about = if prefs.kind == PositionLookupKind::Database {
-            "From a game database on this computer. Statistics describe games, not move quality."
+            text::explorer::FROM_A_GAME_DATABASE_ON_THIS
         } else {
-            "Sends this position to Lichess; results seen once stay available offline. \
-             Statistics describe games, not move quality."
+            text::explorer::SENDS_THIS_POSITION_TO_LICHESS_RESULTS
         };
         let choose_kind = {
             let explorer = cx.entity().downgrade();
@@ -668,8 +679,8 @@ impl PositionExplorer {
                             .ghost()
                             .icon(icon("sliders-horizontal"))
                             .selected(self.show_filters)
-                            .tooltip("Explorer filters")
-                            .accessibility_label("Explorer filters")
+                            .tooltip(text::explorer::EXPLORER_FILTERS)
+                            .accessibility_label(text::explorer::EXPLORER_FILTERS)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.show_filters = !this.show_filters;
                                 cx.notify();
@@ -704,7 +715,7 @@ impl PositionExplorer {
                     .children(total.map(|total| {
                         div()
                             .text_color(palette.text_muted)
-                            .child(format!("· {} games", widgets::format_count(total as f64)))
+                            .child(text::explorer::games(widgets::format_count(total as f64)))
                     })),
             )
             .when(result.saved.kind == PositionLookupKind::Tablebase, |body| {
@@ -720,25 +731,27 @@ impl PositionExplorer {
                         .text_color(palette.text_muted)
                         .underline()
                         .tooltip(|window, cx| {
-                            Tooltip::new(
-                                "Plies to a pawn move or capture; not distance to mate. \
-                                 Cursed wins and blessed losses account for the fifty-move rule.",
-                            )
-                            .build(window, cx)
+                            Tooltip::new(text::explorer::PLIES_TO_A_PAWN_MOVE_OR.text())
+                                .build(window, cx)
                         })
-                        .child(format!("DTZ {dtz}")),
+                        .child(text::explorer::dtz(&dtz)),
                 )
             })
             .when(result.cached, |body| {
                 body.child(widgets::caption(
                     format!(
                         "{} · {fetched}",
-                        result.message.as_deref().unwrap_or("Saved lookup")
+                        result
+                            .message
+                            .as_deref()
+                            .unwrap_or(text::explorer::SAVED_LOOKUP.as_str())
                     ),
                     palette,
                 ))
             })
-            .when(empty, |body| body.child("No moves found for this position"))
+            .when(empty, |body| {
+                body.child(text::explorer::NO_MOVES_FOUND_FOR_THIS_POSITION)
+            })
             .child(self.render_moves(result, cx, palette))
             .children(self.render_games(result, cx, palette))
     }
@@ -755,7 +768,7 @@ impl PositionExplorer {
                     .min_h(px(24.))
                     .outline()
                     .icon(icon("search"))
-                    .label("Look up this position")
+                    .label(text::explorer::LOOK_UP_THIS_POSITION)
                     .loading(self.busy)
                     .disabled(disabled)
                     .on_click(
@@ -766,7 +779,7 @@ impl PositionExplorer {
             )
             .child(widgets::labelled_switch(
                 "explorer-follow",
-                "Follow moves",
+                text::explorer::FOLLOW_MOVES,
                 prefs.follow,
                 false,
                 {
@@ -802,7 +815,7 @@ impl PositionExplorer {
                 .gap(space::S)
                 .text_size(font::BODY)
                 .text_color(palette.text_muted)
-                .child("No Lichess account connected")
+                .child(text::explorer::NO_LICHESS_ACCOUNT_CONNECTED)
                 .child(widgets::connect_lichess("explorer-connect", cx).small())
                 .into_any_element();
         }
@@ -838,9 +851,9 @@ impl Render for PositionExplorer {
         let head = self.render_head(&prefs, kinds, cx, &palette);
         let status = if self.busy {
             Some(if prefs.kind == PositionLookupKind::Player {
-                "Indexing the player's games — this can take a while the first time…"
+                text::explorer::INDEXING_THE_PLAYERS_GAMES_THIS_CAN
             } else {
-                "Loading position lookup…"
+                text::explorer::LOADING_POSITION_LOOKUP
             })
         } else {
             None
@@ -868,7 +881,7 @@ impl Render for PositionExplorer {
             })
             .when(needs_player, |explorer| {
                 explorer.child(widgets::hint(
-                    "Enter a Lichess username to see the moves they played here",
+                    text::explorer::ENTER_A_LICHESS_USERNAME_TO_SEE,
                     &palette,
                 ))
             })

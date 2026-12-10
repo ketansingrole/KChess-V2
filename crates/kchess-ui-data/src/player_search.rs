@@ -11,6 +11,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{FideQuery, Username};
 use kchess_contracts::types::{FidePlayer, GameSite, PlayerSuggestion};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use kchess_ui_app::log::ResultExt as _;
@@ -514,7 +515,7 @@ fn name_sections(
                 hint: None,
             })
             .collect();
-        sections.push((Some("Players"), None, rows));
+        sections.push((Some(text::PAGE_PLAYERS.as_str()), None, rows));
     } else {
         let typed_lower = typed.to_lowercase();
         let starts = |name: &String| name.to_lowercase().starts_with(&typed_lower);
@@ -688,7 +689,7 @@ fn name_row<V: 'static>(
         .role(Role::ListBoxOption)
         .aria_label(match row.hint {
             Some(hint) => format!("{hint} {label}"),
-            None if row.online => format!("{label}, online"),
+            None if row.online => text::data::online(&label),
             None => label,
         })
         .aria_selected(selected)

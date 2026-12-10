@@ -2,6 +2,7 @@
 
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
@@ -86,14 +87,14 @@ pub fn clock(
 ) -> impl IntoElement + use<> {
     let low = low_time(&text);
     let owner = match side {
-        shakmaty::Color::White => "White",
-        shakmaty::Color::Black => "Black",
+        shakmaty::Color::White => text::SIDE_WHITE,
+        shakmaty::Color::Black => text::SIDE_BLACK,
     };
     div()
         .id(("clock", usize::from(side == shakmaty::Color::Black)))
         .test_support()
         .role(Role::Timer)
-        .aria_label(format!("{owner} clock, {}", spoken_time(&text)))
+        .aria_label(text::board::clock_2(owner, spoken_time(&text)))
         .min_w(px(72.))
         .px(space::S)
         .py(space::XS)

@@ -6,6 +6,7 @@
 use gpui_kit::{App, SharedString, Window};
 use kchess_ui::notice::Notice;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 
 /// The notices' id: one shows at a time.
 struct SettingNotice;
@@ -22,10 +23,11 @@ pub fn offer(
     cx: &mut App,
 ) {
     let note = Notice::new().title(title).id::<SettingNotice>();
-    let note = kchess_ui::widgets::action_notification(note, UNDO, "Undo", undo)
-        // Unlike a deletion's, a setting's Undo goes as other notices do: the setting itself
-        // stays where it can be changed back.
-        .autohide(true);
+    let note =
+        kchess_ui::widgets::action_notification(note, UNDO, text::services::UNDO.as_str(), undo)
+            // Unlike a deletion's, a setting's Undo goes as other notices do: the setting itself
+            // stays where it can be changed back.
+            .autohide(true);
     window.push_notice(note, cx);
 }
 

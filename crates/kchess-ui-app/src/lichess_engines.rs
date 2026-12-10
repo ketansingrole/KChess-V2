@@ -6,6 +6,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{LichessEngineId, LichessEngineName, Username};
 use kchess_contracts::types::{LichessEngine, LichessEngineChoice, ProfileArea, Reply};
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 
 use crate::loading::Epoch;
 
@@ -72,7 +73,7 @@ fn say(window: &mut Window, cx: &mut App, message: impl Into<SharedString>) {
 }
 
 fn reconnect_message(account: &str) -> String {
-    format!("Connect @{account} again to allow Lichess engines")
+    text::services::connect_again_to_allow_lichess_engines(account)
 }
 
 impl LichessEngines {

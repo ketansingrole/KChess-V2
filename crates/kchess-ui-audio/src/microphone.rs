@@ -8,6 +8,7 @@
 //! The app reads all of it through `host`, which a test answers in place of the machine
 //! (`Pinned`): Settings → Voice input showed another state on a Mac than on CI's runners, so a
 //! layout fault in one state passed CI.
+use kchess_ui::text;
 
 use gpui_kit::App;
 
@@ -179,8 +180,9 @@ fn status() -> Access {
     allow(dead_code, reason = "only Windows keeps these switches")
 )]
 fn windows_access(machine: Option<&str>, user: Option<&str>, desktop: Option<&str>) -> Access {
-    let denies =
-        |value: Option<&str>| value.is_some_and(|value| value.eq_ignore_ascii_case("Deny"));
+    let denies = |value: Option<&str>| {
+        value.is_some_and(|value| value.eq_ignore_ascii_case(text::audio::DENY.as_str()))
+    };
     if denies(machine) {
         Access::Restricted
     } else if denies(user) || denies(desktop) {
@@ -206,7 +208,7 @@ mod win {
             Err(error) if error.code().0 == NOT_FOUND => return Ok(None),
             Err(error) => return Err(error),
         };
-        match key.get_string("Value") {
+        match key.get_string(text::audio::VALUE) {
             Ok(value) => Ok(Some(value)),
             Err(error) if error.code().0 == NOT_FOUND => Ok(None),
             Err(error) => Err(error),

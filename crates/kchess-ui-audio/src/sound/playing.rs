@@ -13,6 +13,7 @@
 //! silent. So Pause is on, and pressing it (keyboard, flyout or speaker) makes KChess step aside,
 //! giving the media keys back to the app that had them.
 
+use kchess_ui::text;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -241,7 +242,7 @@ impl Session {
         };
         self.said(
             done,
-            "Windows' media controls refused KChess's playing state",
+            text::audio::WINDOWS_MEDIA_CONTROLS_REFUSED_KCHESSS_PLAYING,
         )
     }
 
@@ -274,7 +275,7 @@ impl Session {
         display.SetType(MediaPlaybackType::Music)?;
         display
             .MusicProperties()?
-            .SetTitle(&HSTRING::from("KChess"))?;
+            .SetTitle(&HSTRING::from(text::audio::KCHESS))?;
         display.Update()?;
         self.controls = Some((player, controls.clone()));
         Ok(controls)
@@ -298,7 +299,7 @@ impl Session {
         let known = playing.as_ref().copied().unwrap_or(false);
         self.said(
             playing.map(|_| ()),
-            "Windows' media sessions could not be read",
+            text::audio::WINDOWS_MEDIA_SESSIONS_COULD_NOT_BE,
         );
         known
     }

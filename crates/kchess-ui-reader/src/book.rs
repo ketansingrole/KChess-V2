@@ -1,3 +1,4 @@
+use kchess_ui::text;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -14,13 +15,13 @@ const AROUND_DIAGRAM: f32 = 0.12;
 
 pub fn open(path: &Path) -> Result<Book, String> {
     let size = std::fs::metadata(path)
-        .map_err(|error| format!("That file could not be read: {error}"))?
+        .map_err(|error| text::reader::that_file_could_not_be_read(&error))?
         .len();
     if size > MAX_BOOK_FILE {
-        return Err("That file is too large to open".into());
+        return Err(text::reader::THAT_FILE_IS_TOO_LARGE_TO.into());
     }
     let bytes =
-        std::fs::read(path).map_err(|error| format!("That file could not be read: {error}"))?;
+        std::fs::read(path).map_err(|error| text::reader::that_file_could_not_be_read(&error))?;
     Book::open(bytes).map_err(|refusal| refusal.to_string())
 }
 

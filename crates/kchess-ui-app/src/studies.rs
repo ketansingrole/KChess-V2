@@ -5,6 +5,7 @@
 
 use crate::log::ResultExt as _;
 use kchess_contracts::calls;
+use kchess_ui::text;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -18,7 +19,7 @@ use crate::core::{Answer, AppCore, Reads};
 use crate::quit::{BoxedSave, Saved};
 use crate::writer::{Store, Writer};
 
-const CLOSED: &str = "The study library is closed";
+const CLOSED: kchess_ui::text::Message = text::services::THE_STUDY_LIBRARY_IS_CLOSED;
 
 /// Studies a library may hold.
 pub const MAX_STUDIES: usize = 50;
@@ -77,7 +78,7 @@ pub fn init(library: &Library, cx: &mut App) {
         bases: Bases::new(),
         answers,
     };
-    let writes = Writer::start(saving, CLOSED, cx);
+    let writes = Writer::start(saving, CLOSED.as_str(), cx);
     let entity = cx.new(|_| StudyLibrary {
         items: Rc::new(items),
         error,
@@ -256,7 +257,7 @@ impl Store for Saving {
             }
         }
         match self.unsaved.values().next() {
-            Some((_, cause)) => Err(format!("A study could not be saved: {cause}")),
+            Some((_, cause)) => Err(text::services::a_study_could_not_be_saved(cause)),
             None => Ok(()),
         }
     }
@@ -515,7 +516,7 @@ mod tests {
             bases: Bases::new(),
             answers,
         };
-        let (writes, queue) = Writer::queued(CLOSED);
+        let (writes, queue) = Writer::queued(CLOSED.as_str());
         pool.spawner()
             .spawn_local(write_in_order(saving, queue))
             .unwrap();
@@ -600,7 +601,7 @@ mod tests {
     /// instead of letting it overwrite the other window's moves.
     #[test]
     fn a_reopened_chapter_takes_its_base_after_the_saves_queued_before() {
-        let (writes, mut queue) = Writer::queued(CLOSED);
+        let (writes, mut queue) = Writer::queued(CLOSED.as_str());
         let library = StudyLibrary {
             items: Rc::new(vec![study("a", "A", &[("c", "C", "1. d4 *")])]),
             error: None,

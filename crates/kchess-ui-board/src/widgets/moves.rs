@@ -4,6 +4,7 @@ use super::*;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use kchess_domain::variant::Setup;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 /// A move of a list: its number and whether Black plays it.
@@ -206,14 +207,14 @@ impl Game {
     fn menu(self: &std::rc::Rc<Self>, ply: usize, menu: PopupMenu) -> PopupMenu {
         let (copied, analysed) = (self.clone(), self.clone());
         menu.item(
-            PopupMenuItem::new("Copy FEN")
+            PopupMenuItem::new(text::board::COPY_FEN)
                 .icon(kchess_ui::icon("copy"))
                 .on_click(move |_, window, cx| {
                     crate::export::copy(copied.fen(ply), "FEN", window, cx)
                 }),
         )
         .item(
-            PopupMenuItem::new("Analyse from here")
+            PopupMenuItem::new(text::board::ANALYSE_FROM_HERE)
                 .icon(kchess_ui::icon("microscope"))
                 .on_click(move |_, window, cx| {
                     let Some(fen) = analysed.fen(ply) else {
@@ -375,24 +376,29 @@ pub fn move_controls(
     cx: &App,
 ) -> impl IntoElement {
     let (label, tooltip, click): (SharedString, SharedString, _) = match turn {
-        TurnButton::Flip(click) => ("Flip board".into(), crate::flip_label(cx).into(), click),
+        TurnButton::Flip(click) => (text::FLIP_BOARD.into(), crate::flip_label(cx).into(), click),
         TurnButton::Named(label, click) => (label.clone(), label, click),
     };
     let targets = [
-        ("skip-back", "Go to start", 0, ply == 0),
+        ("skip-back", text::board::GO_TO_START, 0, ply == 0),
         (
             "chevron-left",
-            "Previous move",
+            text::board::PREVIOUS_MOVE,
             ply.saturating_sub(1),
             ply == 0,
         ),
         (
             "chevron-right",
-            "Next move",
+            text::board::NEXT_MOVE,
             (ply + 1).min(count),
             ply == count,
         ),
-        ("skip-forward", "Go to last move", count, ply == count),
+        (
+            "skip-forward",
+            text::board::GO_TO_LAST_MOVE,
+            count,
+            ply == count,
+        ),
     ];
     let icons = [
         icon("skip-back"),
@@ -438,7 +444,7 @@ pub fn move_entry(input: &Entity<InputState>, enabled: bool, palette: &Palette) 
     text_entry(
         input,
         enabled,
-        "Enter a chess move in SAN or UCI",
+        text::board::ENTER_A_CHESS_MOVE_IN_SAN.as_str(),
         true,
         palette,
     )

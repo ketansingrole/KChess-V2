@@ -158,16 +158,13 @@ fn paint_judgment(window: &mut Window, center: Point<Pixels>, judgment: Judgment
 }
 
 fn summary(judgments: &[Option<Judgment>]) -> String {
-    let count = |kind: Judgment| judgments.iter().flatten().filter(|j| **j == kind).count();
-    let counted = |kind: Judgment, one: &str, many: &str| match count(kind) {
-        1 => format!("1 {one}"),
-        n => format!("{n} {many}"),
+    let count = |kind: Judgment| {
+        text::Count::from(judgments.iter().flatten().filter(|j| **j == kind).count())
     };
-    format!(
-        "{}, {}, {}",
-        counted(Judgment::Inaccuracy, "inaccuracy", "inaccuracies"),
-        counted(Judgment::Mistake, "mistake", "mistakes"),
-        counted(Judgment::Blunder, "blunder", "blunders"),
+    text::analysis::judgment_summary(
+        count(Judgment::Inaccuracy),
+        count(Judgment::Mistake),
+        count(Judgment::Blunder),
     )
 }
 

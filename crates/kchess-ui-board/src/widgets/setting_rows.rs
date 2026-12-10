@@ -2,6 +2,7 @@
 
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 /// A switch with its label beside it: the switch is a 24 px target (WCAG 2.5.8) named by the
@@ -75,8 +76,8 @@ pub fn view_toggles(cx: &App) -> impl IntoElement {
     let frontend = crate::settings::frontend(cx);
     let (blindfold, zen) = (frontend.blindfold, frontend.zen_mode);
     let zen_label: SharedString = match crate::keys(&crate::ToggleZen, cx) {
-        Some(key) => format!("Zen mode ({key})").into(),
-        None => "Zen mode".into(),
+        Some(key) => text::board::zen_mode(&key).into(),
+        None => text::board::ZEN_MODE_2.into(),
     };
     let toggle =
         |id: &'static str, glyph: gpui_kit::component::Icon, label: SharedString, on: bool| {
@@ -94,7 +95,7 @@ pub fn view_toggles(cx: &App) -> impl IntoElement {
             toggle(
                 "blindfold",
                 icon("eye-off"),
-                "Blindfold: hide the pieces".into(),
+                text::board::BLINDFOLD_HIDE_THE_PIECES.into(),
                 blindfold,
             )
             .on_click(|_, _, cx| {

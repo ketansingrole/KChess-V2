@@ -6,13 +6,11 @@ use super::{Finding, line, macro_exprs};
 
 pub(super) const LINT: &str = "literal_text";
 
-pub(crate) const MIGRATED: [&str; 25] = [
-    "crates/kchess-ui/src/widgets/",
+pub(crate) const MIGRATED: [&str; 31] = [
     "crates/kchess-page-home/src/",
     "apps/gpui/src/shell.rs",
     "apps/gpui/src/shell/sidebar.rs",
     "apps/gpui/src/shell/activity.rs",
-    "crates/kchess-ui-nav/src/page.rs",
     "crates/kchess-page-analysis/src/",
     "crates/kchess-page-computer/src/",
     "crates/kchess-page-local/src/",
@@ -32,6 +30,14 @@ pub(crate) const MIGRATED: [&str; 25] = [
     "crates/kchess-page-friends/src/",
     "crates/kchess-page-players/src/",
     "crates/kchess-page-teams/src/",
+    "crates/kchess-ui-board/src/",
+    "crates/kchess-ui-data/src/",
+    "crates/kchess-ui-explorer/src/",
+    "crates/kchess-ui-audio/src/",
+    "crates/kchess-ui-app/src/",
+    "crates/kchess-ui-nav/src/",
+    "crates/kchess-ui-reader/src/",
+    "crates/kchess-ui/src/",
 ];
 
 const SINKS: [&str; 15] = [
@@ -52,8 +58,12 @@ const SINKS: [&str; 15] = [
     "trailing_icon",
 ];
 
-const QUIET_MACROS: [&str; 22] = [
+const QUIET_MACROS: [&str; 26] = [
     "panic",
+    "eprintln",
+    "println",
+    "eprint",
+    "print",
     "unreachable",
     "todo",
     "unimplemented",
@@ -142,8 +152,12 @@ fn is_position(text: &str) -> bool {
     })
 }
 
+fn is_markup(text: &str) -> bool {
+    text.trim_start().starts_with('<') && text.trim_end().ends_with('>')
+}
+
 fn is_code_name(text: &str) -> bool {
-    if is_position(text) || is_pgn(text) {
+    if is_position(text) || is_pgn(text) || is_markup(text) {
         return true;
     }
     if text.contains(char::is_whitespace) {
@@ -294,7 +308,7 @@ impl<'ast> Visit<'ast> for LiteralText {
             .path
             .segments
             .iter()
-            .any(|segment| segment.ident == "log")
+            .any(|segment| segment.ident == "log" || segment.ident == "slow_calls")
         {
             return;
         }
@@ -419,6 +433,8 @@ fn act() {
     let real = name != "Anonymous";
     quick("showLegalMoves", "locate", "legal dots hints");
     Message::verbatim("1.c4 / 1.Nf3");
+    crate::slow_calls::call("the core closing (AppCore::close)");
+    let svg = format!("<svg width='{width}'><text>{value}</text></svg>");
     let game = Classic { players: "Anderssen–Kieseritzky", pgn: "[Event \"London\"]\n1. e4 *" };
     value.expect("The value is there");
     panic!("Never here");

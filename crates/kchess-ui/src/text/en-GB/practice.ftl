@@ -404,10 +404,10 @@ practice-draw-held-by-threefold-repetition = Draw held — threefold repetition
 practice-draw-held-by-the-fifty-move-rule = Draw held — fifty-move rule
 practice-guess-summary = { $points } of { $most } ({ $percent }%) · { $matched } of { $guesses } moves matched
 practice-guess-summary-flawed = { $points } of { $most } ({ $percent }%) · { $matched } of { $guesses } moves matched · better than the game { $better } of { $flawed } times it went wrong
-practice-by-todays-engines-best = { $flaw } by today’s engines, { $best } was best
+practice-by-todays-engines-best = { $flaw } by today's engines, { $best } was best
 practice-your-move = Your { $san }: { $grade } · { $points }
 practice-verdict-your-move = { $verdict }. Your { $san }: { $grade } · { $points }
-practice-by-todays-engines = { $flaw } by today’s engines
+practice-by-todays-engines = { $flaw } by today's engines
 practice-due-again = { $due } due again
 practice-moves-checked = { $count ->
     [one] { $count } move checked

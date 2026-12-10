@@ -10,6 +10,7 @@ use gpui_kit::*;
 use kchess_domain::variant::Variant;
 use kchess_ui::icon;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 use super::{CLOCKS, chess960, drawn};
@@ -42,7 +43,7 @@ pub fn chess960_number(fen: &str) -> Option<i64> {
 
 /// "Crazyhouse start": what an empty FEN field starts from.
 pub fn start_label(variant: Variant) -> String {
-    format!("{} start", variant.label())
+    text::board::start(variant.label())
 }
 
 /// `variants`' list, on the one at `row`.
@@ -96,8 +97,8 @@ pub fn draw_number(number: &Entity<InputState>, window: &mut Window, cx: &mut Ap
 /// The variant's list, with what is different about the variant chosen under it.
 pub fn variant_field(variant: &Choices, hint: Option<String>, palette: &Palette) -> Div {
     widgets::field(
-        "Variant",
-        Select::new(variant).accessibility_label("Choose a variant"),
+        text::board::VARIANT.as_str(),
+        Select::new(variant).accessibility_label(text::board::CHOOSE_A_VARIANT),
         None,
         palette,
     )
@@ -121,8 +122,8 @@ pub fn chess960_field(
         .gap(space::S)
         .child(
             widgets::field(
-                "Position number (0–959)",
-                Input::new(number).aria_label("Position number (0–959)"),
+                text::board::POSITION_NUMBER_0959.as_str(),
+                Input::new(number).aria_label(text::board::POSITION_NUMBER_0959),
                 problem,
                 palette,
             )
@@ -132,7 +133,7 @@ pub fn chess960_field(
             Button::new("random-960")
                 .outline()
                 .icon(icon("shuffle"))
-                .label("Random")
+                .label(text::board::RANDOM)
                 .on_click(on_random),
         )
 }
@@ -144,8 +145,8 @@ pub fn start_fen_field(
     palette: &Palette,
 ) -> Div {
     widgets::field(
-        "Start from a FEN (optional)",
-        Input::new(fen).aria_label("Start from a FEN (optional)"),
+        text::board::START_FROM_A_FEN_OPTIONAL.as_str(),
+        Input::new(fen).aria_label(text::board::START_FROM_A_FEN_OPTIONAL),
         problem,
         palette,
     )
@@ -164,7 +165,7 @@ pub fn actions(
         .child(
             Button::new(cancel)
                 .ghost()
-                .label("Cancel")
+                .label(text::CANCEL)
                 .on_click(|_, window, cx| window.close_dialog(cx)),
         )
         .child(

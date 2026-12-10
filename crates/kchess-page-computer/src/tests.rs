@@ -309,7 +309,7 @@ fn a_missing_engine_offers_to_download_stockfish_or_choose_one(cx: &mut gpui_kit
     let mut computer = open_with(cx, None, |script| {
         script.answer::<calls::EngineStatus>(engine_status(false));
     });
-    assert!(computer.shows_label(kchess_ui_nav::engine_setup::TITLE));
+    assert!(computer.shows_label(kchess_ui_nav::engine_setup::TITLE.as_str()));
     computer.click("engine-setup-choose");
     assert_eq!(
         *computer.shell.opened.borrow(),

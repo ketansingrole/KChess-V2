@@ -7,6 +7,7 @@ use gpui_kit::*;
 use kchess_contracts::types::{TournamentClock, TournamentStatus, TournamentSummary};
 use kchess_ui::icon;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -59,25 +60,25 @@ pub fn perf_icon(event: &TournamentSummary) -> Icon {
 /// "Hourly Blitz Arena, 3+0 rated, 120 players, running".
 pub fn describe(event: &TournamentSummary) -> String {
     let state = match event.status {
-        TournamentStatus::Finished => "finished".to_string(),
-        TournamentStatus::Started => "running".to_string(),
-        TournamentStatus::Created => format!(
-            "starts {}",
-            kchess_ui::dates::local_format(event.starts_at as f64, kchess_ui::locale::Form::Time)
-        ),
+        TournamentStatus::Finished => text::data::EVENT_FINISHED.to_string(),
+        TournamentStatus::Started => text::data::EVENT_RUNNING.to_string(),
+        TournamentStatus::Created => text::data::starts(kchess_ui::dates::local_format(
+            event.starts_at as f64,
+            kchess_ui::locale::Form::Time,
+        )),
     };
-    format!(
-        "{}, {} {}, {} players, {state}{}",
-        event.name,
-        control(&event.clock),
-        if event.rated { "rated" } else { "casual" },
-        event.nb_players.as_f64().unwrap_or_default(),
-        if event.playable {
-            ""
-        } else {
-            ", watch only in KChess"
-        }
-    )
+    let control = control(&event.clock);
+    let mode = if event.rated {
+        text::data::RATED_LOWER
+    } else {
+        text::data::CASUAL_LOWER
+    };
+    let players = text::Count::of(event.nb_players.as_f64().unwrap_or_default());
+    if event.playable {
+        text::data::event_summary(&event.name, &control, mode, players, &state)
+    } else {
+        text::data::event_summary_watch_only(&event.name, &control, mode, players, &state)
+    }
 }
 
 /// One event as a row that opens it: its icon, name, clock, start, and `detail` (a player's
@@ -94,7 +95,11 @@ pub fn event_row(
     let sub = format!(
         "{} {} · {start}",
         control(&event.clock),
-        if event.rated { "Rated" } else { "Casual" }
+        if event.rated {
+            text::data::RATED
+        } else {
+            text::data::CASUAL
+        }
     );
     h_flex()
         .id(id)

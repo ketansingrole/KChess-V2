@@ -3,6 +3,7 @@
 
 use super::*;
 use gpui_kit::component::WindowExt as _;
+use kchess_ui::text;
 
 /// "Lichess needs a new permission", `detail` saying what connecting @account again allows, and
 /// Reconnect (`id`), which connects an account. In a dialog (`in_dialog`), Reconnect closes it
@@ -15,7 +16,7 @@ pub fn reconnect_banner(
     StatusBanner::new(
         Tone::Alert,
         icon("key-round"),
-        SharedString::new_static("Lichess needs a new permission"),
+        text::board::LICHESS_NEEDS_A_NEW_PERMISSION.text(),
     )
     .detail(detail.into())
     .extra(
@@ -25,7 +26,7 @@ pub fn reconnect_banner(
                     .small()
                     .outline()
                     .icon(icon("log-in"))
-                    .label("Reconnect")
+                    .label(text::board::RECONNECT)
                     .on_click(move |_, window, cx| {
                         if in_dialog {
                             window.close_dialog(cx);

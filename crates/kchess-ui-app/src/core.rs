@@ -5,6 +5,7 @@
 //! its host requests (`apps/gpui/src/core.rs`).
 
 use crate::log::ResultExt as _;
+use kchess_ui::text;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -465,7 +466,7 @@ impl CoreBridge {
         let closed = self
             .runtime
             .block_on(async { tokio::time::timeout(deadline, closing).await })
-            .map_err(|_| format!("The core did not close within {} s", deadline.as_secs()))
+            .map_err(|_| text::services::the_core_did_not_close_within(deadline.as_secs()))
             .warn_on_err()
             .is_some();
         // The bridge's own work in tests ends, before the test's executor goes, whether or not
@@ -601,7 +602,7 @@ fn delayed<E: Send + 'static>(
 const CLOSE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(5);
 
 fn stopped() -> CoreError {
-    CoreError::new("The KChess core stopped")
+    CoreError::new(text::services::THE_KCHESS_CORE_STOPPED)
 }
 
 /// Stops a task when dropped.

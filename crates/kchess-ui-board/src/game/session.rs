@@ -11,6 +11,7 @@ use std::time::Duration;
 use gpui_kit::*;
 use kchess_contracts::types::{SessionDocument, SessionKind, Sessions};
 use kchess_contracts::{CoreError, Level, calls};
+use kchess_ui::text;
 
 use crate::core::AppCore;
 use crate::played::PlayedHandle;
@@ -47,9 +48,8 @@ pub(crate) fn resumed(
 ) -> Result<Sessions, String> {
     let mut sessions = Sessions::default();
     for (kind, read) in reads {
-        let session = read.map_err(|cause| {
-            format!("Your unfinished game could not be read: {}", cause.message)
-        })?;
+        let session =
+            read.map_err(|cause| text::board::your_unfinished_game_could_not_be(&cause.message))?;
         if let Some(session) = session {
             sessions.insert(kind, session);
         }
@@ -184,7 +184,7 @@ impl<V: Resumes> SessionSaver<V> {
             .read(cx)
             .error
             .as_ref()
-            .map(|cause| SharedString::from(format!("Automatic saving: {cause}")));
+            .map(|cause| SharedString::from(text::board::automatic_saving(cause)));
         self.failure()
             .map(|cause| SharedString::from(cause.to_string()))
             .into_iter()

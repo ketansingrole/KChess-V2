@@ -19,10 +19,6 @@ pub fn format_count(count: f64) -> String {
     crate::locale::count(count.max(0.).round() as u64)
 }
 
-pub fn format_counted(count: f64, one: &str, many: &str) -> String {
-    crate::locale::counted(count.max(0.).round() as u64, one, many)
-}
-
 /// A percentage, `percent` out of 100: whole, "42%", but to one decimal under 10%, "7.5%",
 /// where rounding would hide a small share.
 pub fn format_percent(percent: f64) -> String {

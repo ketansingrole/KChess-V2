@@ -229,16 +229,6 @@ pub fn decimal(value: f64, fraction_digits: u8) -> String {
     )
 }
 
-pub fn counted(count: u64, one: &str, other: &str) -> String {
-    let noun = match current().map(|formats| formats.text_plural(count)) {
-        Some(PluralCategory::One) => one,
-        Some(_) => other,
-        None if count == 1 => one,
-        None => other,
-    };
-    format!("{} {noun}", self::count(count))
-}
-
 pub fn from_posix(name: &str) -> Option<Locale> {
     let name = name.split(['.', '@']).next()?.trim();
     if name.is_empty() || name == "C" || name == "POSIX" {

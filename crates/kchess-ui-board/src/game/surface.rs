@@ -9,6 +9,7 @@
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use shakmaty::Color;
 use shakmaty::variant::VariantPosition;
@@ -149,7 +150,7 @@ impl MoveBox {
         window: &mut Window,
         cx: &mut Context<V>,
     ) -> (MoveBox, Subscription) {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Type a move"));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(text::board::TYPE_A_MOVE));
         let subscription = cx.subscribe_in(&input, window, move |this, _, event, window, cx| {
             if let InputEvent::PressEnter { .. } = event {
                 typed(this, window, cx);
@@ -191,7 +192,7 @@ impl MoveBox {
                     .update(cx, |input, cx| input.set_value("", window, cx));
             }
             None => {
-                self.message = Some(SharedString::new_static(REFUSED));
+                self.message = Some(REFUSED.text());
                 self.refusals += 1;
             }
         }
@@ -251,7 +252,7 @@ impl MoveBox {
 }
 
 /// What the move box says of a move it cannot play.
-const REFUSED: &str = "Enter a legal move, such as Nf3 or g1f3";
+const REFUSED: kchess_ui::text::Message = text::board::ENTER_A_LEGAL_MOVE_SUCH_AS;
 
 fn spoken_message(message: Option<&SharedString>, refusals: u64) -> SharedString {
     match message {
@@ -266,12 +267,12 @@ mod tests {
     #[test]
     fn each_refusal_is_new_text_to_speak() {
         use super::{REFUSED, spoken_message};
-        let refused = gpui_kit::SharedString::new_static(REFUSED);
+        let refused = REFUSED.text();
         let first = spoken_message(Some(&refused), 1);
         let second = spoken_message(Some(&refused), 2);
         assert_ne!(first, second);
-        assert_eq!(first.trim_end_matches('\u{200b}'), REFUSED);
-        assert_eq!(second, REFUSED);
+        assert_eq!(first.trim_end_matches('\u{200b}'), REFUSED.as_str());
+        assert_eq!(second, REFUSED.as_str());
         assert_eq!(spoken_message(None, 2), "");
     }
 }

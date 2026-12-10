@@ -24,6 +24,7 @@ use kchess_hack as _;
 
 // The app's services, the design system, the board and the layout, under the names this crate's
 // modules use.
+use kchess_ui::text;
 use kchess_ui::{dates, theme};
 use kchess_ui_app::{accounts, core, loading, log};
 use kchess_ui_board::{board, game, notation};
@@ -94,11 +95,11 @@ const MIN_ELOS: [u32; 5] = [0, 2000, 2200, 2400, 2600];
 
 fn kind_label(kind: PositionLookupKind) -> &'static str {
     match kind {
-        PositionLookupKind::Opening => "Lichess",
-        PositionLookupKind::Masters => "Masters",
-        PositionLookupKind::Player => "Player",
-        PositionLookupKind::Tablebase => "Tablebase",
-        PositionLookupKind::Database => "Database",
+        PositionLookupKind::Opening => text::NAV_LICHESS.as_str(),
+        PositionLookupKind::Masters => text::explorer::MASTERS.as_str(),
+        PositionLookupKind::Player => text::explorer::PLAYER.as_str(),
+        PositionLookupKind::Tablebase => text::explorer::TABLEBASE.as_str(),
+        PositionLookupKind::Database => text::PAGE_DATABASE_SHORT.as_str(),
     }
 }
 
@@ -132,7 +133,7 @@ fn looked_up_variant(kind: PositionLookupKind, variant: Option<Variant>) -> Opti
 /// A game database's results' heading: its name (or "Game database" when it is gone), and the
 /// player searched for.
 fn database_heading(name: Option<String>, player: &str) -> String {
-    let name = name.unwrap_or_else(|| "Game database".into());
+    let name = name.unwrap_or_else(|| text::PAGE_DATABASE.into());
     match player.trim() {
         "" => name,
         player => format!("{name} · {player}"),
@@ -287,17 +288,17 @@ impl PositionExplorer {
         let prefs = Self::prefs(cx);
         let player = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Lichess username")
+                .placeholder(text::explorer::LICHESS_USERNAME)
                 .default_value(prefs.player.clone())
         });
         let since = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("YYYY-MM")
+                .placeholder(text::explorer::YYYY_MM)
                 .default_value(prefs.since.clone())
         });
         let db_player = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Player")
+                .placeholder(text::explorer::PLAYER)
                 .default_value(prefs.db_player.clone())
         });
         let databases = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
@@ -623,7 +624,7 @@ impl PositionExplorer {
                             &format!("Lookup failed: {}", cause.message),
                         );
                         this.failure = Some(if cause.message.is_empty() {
-                            cause.with_message("Lookup failed.")
+                            cause.with_message(text::explorer::LOOKUP_FAILED)
                         } else {
                             cause
                         });
@@ -659,10 +660,10 @@ impl PositionExplorer {
                             game: GameDbGameId(game),
                         })
                         .boxed_local(),
-                    Err(_) => {
-                        futures::future::ready(Err(CoreError::new("That game is not listed.")))
-                            .boxed_local()
-                    }
+                    Err(_) => futures::future::ready(Err(CoreError::new(
+                        text::explorer::THAT_GAME_IS_NOT_LISTED,
+                    )))
+                    .boxed_local(),
                 }
             }
             _ => core
@@ -694,7 +695,7 @@ impl PositionExplorer {
                     Ok(pgn) => pgn,
                     Err(cause) => {
                         kchess_ui_app::notifications::error(
-                            Some("Could not open the game"),
+                            Some(text::explorer::COULD_NOT_OPEN_THE_GAME.as_str()),
                             kchess_ui_app::loading::failure("explorer", &cause),
                             window,
                             cx,
@@ -746,7 +747,7 @@ impl PositionExplorer {
                     cx,
                 ),
                 Err(cause) => kchess_ui_app::notifications::error(
-                    Some("Could not open the game"),
+                    Some(text::explorer::COULD_NOT_OPEN_THE_GAME.as_str()),
                     kchess_ui_app::loading::failure("explorer", &cause),
                     window,
                     cx,
@@ -796,19 +797,14 @@ impl PositionExplorer {
             return opening.clone();
         }
         match saved.kind {
-            PositionLookupKind::Tablebase => format!(
-                "Tablebase · {} for the side to move",
-                category(saved.category, false)
-            ),
-            PositionLookupKind::Masters => "Master games (over the board)".into(),
-            PositionLookupKind::Player => {
-                format!(
-                    "Games of {} as {}",
-                    prefs.player,
-                    kchess_domain::color::name(prefs.color)
-                )
+            PositionLookupKind::Tablebase => {
+                text::explorer::tablebase_for_the_side_to_move(category(saved.category, false))
             }
-            PositionLookupKind::Opening => "Lichess games".into(),
+            PositionLookupKind::Masters => text::explorer::MASTER_GAMES_OVER_THE_BOARD.into(),
+            PositionLookupKind::Player => {
+                text::explorer::games_of_as(&prefs.player, kchess_domain::color::name(prefs.color))
+            }
+            PositionLookupKind::Opening => text::explorer::LICHESS_GAMES.into(),
             PositionLookupKind::Database => {
                 let name = Self::database_name(&prefs.database, cx);
                 database_heading(name, &prefs.db_player)

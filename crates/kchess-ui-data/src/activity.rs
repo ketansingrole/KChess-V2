@@ -7,6 +7,7 @@ use gpui_kit::*;
 use kchess_contracts::types::{ActivityDay, ActivityItem, ActivityKind, TimelineEntry};
 use kchess_ui::locale::{self, Form};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -38,8 +39,8 @@ fn day_label(millis: f64, today: jiff::civil::Date) -> String {
     };
     let date = day.date();
     match today.since(date).map_or(-1, |span| span.get_days()) {
-        0 => "Today".to_string(),
-        1 => "Yesterday".to_string(),
+        0 => text::data::TODAY.to_string(),
+        1 => text::data::YESTERDAY.to_string(),
         2..=6 => locale::format(Form::Weekday, day.datetime()),
         _ if date.year() == today.year() => locale::format(Form::MonthDay, day.datetime()),
         _ => locale::format(Form::Date, day.datetime()),

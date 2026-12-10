@@ -13,6 +13,7 @@ use kchess_contracts::types::{MyBroadcastRound, Reply};
 use kchess_ui::icon;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use crate::core::AppCore;
 use crate::loading::Loading;
@@ -31,7 +32,7 @@ pub fn open(
     let dialog = cx.new(|cx| PushDialog::new(account, round, pgn, window, cx));
     widgets::open_dialog(window, cx, move |dialog_box, _, _| {
         dialog_box
-            .title("Send to a broadcast")
+            .title(text::board::SEND_TO_A_BROADCAST)
             .w(px(520.))
             .child(dialog.clone())
     });
@@ -161,17 +162,18 @@ impl PushDialog {
                 if !this.sending.settle_reply(turn, "watch", &answer) {
                     return;
                 }
-                let games = |count: u32| widgets::format_counted(count as f64, "game", "games");
+                let games = |count: u32| text::games_count(text::Count::of(count as f64));
                 match answer {
                     Ok(Reply::Done(pushed)) if pushed.errors.is_empty() => {
                         window.close_dialog(cx);
-                        window.push_notice(format!("{} sent", games(pushed.games)), cx);
+                        window.push_notice(text::board::sent(games(pushed.games)), cx);
                     }
-                    Ok(Reply::Done(pushed)) => this.sending.show_error(format!(
-                        "{} sent; Lichess refused: {}",
-                        games(pushed.games),
-                        pushed.errors.join("; ")
-                    )),
+                    Ok(Reply::Done(pushed)) => {
+                        this.sending.show_error(text::board::sent_lichess_refused(
+                            games(pushed.games),
+                            pushed.errors.join("; "),
+                        ))
+                    }
                     // Asked to reconnect, or failed: shown through `Loading`.
                     _ => {}
                 }
@@ -194,17 +196,19 @@ impl Render for PushDialog {
             .when(self.round.is_none(), |dialog| {
                 dialog.child(match &self.rounds {
                     _ if no_rounds => {
-                        widgets::hint("You run no broadcast round", &palette).into_any_element()
+                        widgets::hint(text::board::YOU_RUN_NO_BROADCAST_ROUND, &palette)
+                            .into_any_element()
                     }
                     Some(rounds) => widgets::field(
-                        "Round",
-                        Select::new(rounds).accessibility_label("Round"),
+                        text::board::ROUND.as_str(),
+                        Select::new(rounds).accessibility_label(text::board::ROUND),
                         None,
                         &palette,
                     )
                     .into_any_element(),
                     None if self.reading.busy() => {
-                        widgets::loading("Reading your rounds…", &palette).into_any_element()
+                        widgets::loading(text::board::READING_YOUR_ROUNDS, &palette)
+                            .into_any_element()
                     }
                     None => div().into_any_element(),
                 })
@@ -215,10 +219,7 @@ impl Render for PushDialog {
                 |dialog| {
                     dialog.child(widgets::reconnect_banner(
                         "broadcast-push-reconnect",
-                        format!(
-                            "Connect @{} again to allow running broadcasts",
-                            self.account
-                        ),
+                        text::board::connect_again_to_allow_running_broadcasts(&self.account),
                         true,
                     ))
                 },
@@ -233,13 +234,13 @@ impl Render for PushDialog {
                 [
                     Button::new("broadcast-push-cancel")
                         .ghost()
-                        .label("Cancel")
+                        .label(text::CANCEL)
                         .on_click(|_, window, cx| window.close_dialog(cx))
                         .into_any_element(),
                     Button::new("broadcast-push-send")
                         .primary()
                         .icon(icon("send"))
-                        .label("Send")
+                        .label(text::board::SEND)
                         .loading(self.sending.busy())
                         .disabled(empty || target.is_none())
                         .on_click(cx.listener(|this, _, window, cx| this.send(window, cx)))

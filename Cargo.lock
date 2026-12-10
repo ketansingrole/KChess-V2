@@ -5870,6 +5870,7 @@ dependencies = [
  "kchess-host",
  "kchess-recognise",
  "kchess-testkit",
+ "kchess-ui",
  "kchess-ui-board",
  "shakmaty",
  "tempfile",

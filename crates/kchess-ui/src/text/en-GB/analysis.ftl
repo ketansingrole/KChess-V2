@@ -319,3 +319,13 @@ analysis-played-judged = , { $judgment ->
     [blunder] a blunder
    *[other] { $judgment }
 }.
+analysis-judgment-summary = { $inaccuracies ->
+    [one] { $inaccuracies } inaccuracy
+   *[other] { $inaccuracies } inaccuracies
+}, { $mistakes ->
+    [one] { $mistakes } mistake
+   *[other] { $mistakes } mistakes
+}, { $blunders ->
+    [one] { $blunders } blunder
+   *[other] { $blunders } blunders
+}

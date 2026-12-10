@@ -79,12 +79,9 @@ fn nothing(_: usize, _: &mut Window, _: &mut App) {}
 
 fn tabs() -> Vec<(Option<gpui_kit::component::Icon>, SharedString)> {
     vec![
-        (Some(icon("swords")), SharedString::new_static("Games")),
-        (
-            Some(icon("trophy")),
-            SharedString::new_static("Tournaments"),
-        ),
-        (None, SharedString::new_static("Studies")),
+        (Some(icon("swords")), crate::text::ui::GAMES.text()),
+        (Some(icon("trophy")), crate::text::ui::TOURNAMENTS.text()),
+        (None, crate::text::ui::STUDIES.text()),
     ]
 }
 
@@ -96,10 +93,10 @@ fn pills() -> Vec<Pill> {
         disabled,
     };
     vec![
-        pill("All", None, false),
-        pill("Rated", Some("12"), false),
-        pill("Casual", None, false),
-        pill("Correspondence", None, true),
+        pill(crate::text::ui::ALL.as_str(), None, false),
+        pill(crate::text::ui::RATED.as_str(), Some("12"), false),
+        pill(crate::text::ui::CASUAL.as_str(), None, false),
+        pill(crate::text::ui::CORRESPONDENCE.as_str(), None, true),
     ]
 }
 
@@ -121,30 +118,42 @@ pub fn samples() -> Vec<Sample> {
 fn text_samples() -> Vec<Sample> {
     vec![
         Sample {
-            group: "Text",
-            name: "Heading and hint",
+            group: crate::text::ui::TEXT.as_str(),
+            name: crate::text::ui::HEADING_AND_HINT.as_str(),
             draw: |palette| {
                 v_flex()
                     .gap(space::XS)
-                    .child(widgets::heading("Recent games", palette))
+                    .child(widgets::heading(crate::text::ui::RECENT_GAMES, palette))
                     .child(widgets::hint(
-                        "Your last 20 games on this computer.",
+                        crate::text::ui::YOUR_LAST_20_GAMES_ON_THIS,
                         palette,
                     ))
                     .into_any_element()
             },
         },
         Sample {
-            group: "Text",
-            name: "Section title with a count",
+            group: crate::text::ui::TEXT.as_str(),
+            name: crate::text::ui::SECTION_TITLE_WITH_A_COUNT.as_str(),
             draw: |palette| {
-                widgets::section_title("Studies", Some("12".into()), palette).into_any_element()
+                widgets::section_title(
+                    crate::text::ui::STUDIES.as_str(),
+                    Some("12".into()),
+                    palette,
+                )
+                .into_any_element()
             },
         },
         Sample {
-            group: "Text",
-            name: "Dotted details",
-            draw: |_| widgets::dotted(["3+2", "Rated", "Blitz"]).into_any_element(),
+            group: crate::text::ui::TEXT.as_str(),
+            name: crate::text::ui::DOTTED_DETAILS.as_str(),
+            draw: |_| {
+                widgets::dotted([
+                    "3+2",
+                    crate::text::ui::RATED.as_str(),
+                    crate::text::ui::BLITZ.as_str(),
+                ])
+                .into_any_element()
+            },
         },
     ]
 }
@@ -153,17 +162,17 @@ fn text_samples() -> Vec<Sample> {
 fn badge_and_button_samples() -> Vec<Sample> {
     vec![
         Sample {
-            group: "Badges",
-            name: "Every look",
+            group: crate::text::ui::BADGES.as_str(),
+            name: crate::text::ui::EVERY_LOOK.as_str(),
             draw: |palette| {
                 let looks = [
-                    ("Won", Look::Success),
-                    ("Lost", Look::Error),
-                    ("Low time", Look::Warning),
-                    ("New", Look::Primary),
-                    ("Live", Look::Info),
-                    ("Casual", Look::NeutralSoft),
-                    ("Draft", Look::NeutralSubtle),
+                    (crate::text::ui::WON, Look::Success),
+                    (crate::text::ui::LOST, Look::Error),
+                    (crate::text::ui::LOW_TIME, Look::Warning),
+                    (crate::text::ui::NEW, Look::Primary),
+                    (crate::text::ui::LIVE, Look::Info),
+                    (crate::text::ui::CASUAL, Look::NeutralSoft),
+                    (crate::text::ui::DRAFT, Look::NeutralSubtle),
                 ];
                 h_flex()
                     .flex_wrap()
@@ -177,21 +186,29 @@ fn badge_and_button_samples() -> Vec<Sample> {
             },
         },
         Sample {
-            group: "Badges",
-            name: "With an icon",
+            group: crate::text::ui::BADGES.as_str(),
+            name: crate::text::ui::WITH_AN_ICON.as_str(),
             draw: |palette| {
-                widgets::icon_badge(icon("trophy"), "Arena", Look::Primary, palette)
-                    .into_any_element()
+                widgets::icon_badge(
+                    icon("trophy"),
+                    crate::text::ui::ARENA,
+                    Look::Primary,
+                    palette,
+                )
+                .into_any_element()
             },
         },
         Sample {
-            group: "Buttons",
-            name: "Try again and a text button",
+            group: crate::text::ui::BUTTONS.as_str(),
+            name: crate::text::ui::TRY_AGAIN_AND_A_TEXT_BUTTON.as_str(),
             draw: |_| {
                 h_flex()
                     .gap(space::S)
                     .child(widgets::try_again("gallery-try-again"))
-                    .child(widgets::text_button("gallery-text-button").label("Show all"))
+                    .child(
+                        widgets::text_button("gallery-text-button")
+                            .label(crate::text::ui::SHOW_ALL),
+                    )
                     .into_any_element()
             },
         },
@@ -202,39 +219,39 @@ fn badge_and_button_samples() -> Vec<Sample> {
 fn pill_samples() -> Vec<Sample> {
     vec![
         Sample {
-            group: "Pills",
-            name: "Tabs",
+            group: crate::text::ui::PILLS.as_str(),
+            name: crate::text::ui::TABS.as_str(),
             draw: |palette| {
                 widgets::pill_tabs("gallery-tabs", tabs(), 0, nothing, palette).into_any_element()
             },
         },
         Sample {
-            group: "Pills",
-            name: "A setting's choices",
+            group: crate::text::ui::PILLS.as_str(),
+            name: crate::text::ui::A_SETTINGS_CHOICES.as_str(),
             draw: |palette| {
                 widgets::setting_pills("gallery-setting", tabs(), 1, nothing, palette)
                     .into_any_element()
             },
         },
         Sample {
-            group: "Pills",
-            name: "Compact, with a count and a disabled choice",
+            group: crate::text::ui::PILLS.as_str(),
+            name: crate::text::ui::COMPACT_WITH_A_COUNT_AND_A.as_str(),
             draw: |palette| {
                 widgets::pills("gallery-pills", pills(), 1, nothing, true, palette)
                     .into_any_element()
             },
         },
         Sample {
-            group: "Pills",
-            name: "In a header",
+            group: crate::text::ui::PILLS.as_str(),
+            name: crate::text::ui::IN_A_HEADER.as_str(),
             draw: |palette| {
                 widgets::header_pills("gallery-header", pills(), 0, nothing, palette)
                     .into_any_element()
             },
         },
         Sample {
-            group: "Pills",
-            name: "Wrapping",
+            group: crate::text::ui::PILLS.as_str(),
+            name: crate::text::ui::WRAPPING.as_str(),
             draw: |palette| {
                 widgets::wrapping_pills("gallery-wrapping", pills(), 2, nothing, palette)
                     .into_any_element()
@@ -247,37 +264,40 @@ fn pill_samples() -> Vec<Sample> {
 fn status_samples() -> Vec<Sample> {
     vec![
         Sample {
-            group: "Status",
-            name: "Banners in every tone",
+            group: crate::text::ui::STATUS.as_str(),
+            name: crate::text::ui::BANNERS_IN_EVERY_TONE.as_str(),
             draw: |_| {
                 let banner = |tone, glyph, title: &'static str| {
                     StatusBanner::new(tone, icon(glyph), SharedString::new_static(title))
                 };
                 v_flex()
                     .gap(space::S)
-                    .child(StatusBanner::turn("White to move".into()))
+                    .child(StatusBanner::turn(crate::text::ui::WHITE_TO_MOVE.into()))
                     .child(
                         banner(Tone::Plain, "circle-dot", "Waiting for your opponent").busy(true),
                     )
                     .child(
                         banner(Tone::Win, "trophy", "You won")
-                            .detail("Checkmate · +8 rating".into()),
+                            .detail(crate::text::ui::CHECKMATE_8_RATING.into()),
                     )
-                    .child(banner(Tone::Loss, "flag", "You lost").detail("On time".into()))
+                    .child(
+                        banner(Tone::Loss, "flag", "You lost")
+                            .detail(crate::text::ui::ON_TIME.into()),
+                    )
                     .child(banner(Tone::Alert, "terminal", "Connection lost"))
                     .into_any_element()
             },
         },
         Sample {
-            group: "Status",
-            name: "Loading and a failure to retry",
+            group: crate::text::ui::STATUS.as_str(),
+            name: crate::text::ui::LOADING_AND_A_FAILURE_TO_RETRY.as_str(),
             draw: |palette| {
                 v_flex()
                     .gap(space::S)
-                    .child(widgets::loading("Loading games…", palette))
+                    .child(widgets::loading(crate::text::ui::LOADING_GAMES, palette))
                     .child(widgets::retry_line(
                         "gallery-retry",
-                        "The games could not be loaded.",
+                        crate::text::ui::THE_GAMES_COULD_NOT_BE_LOADED,
                         palette.error,
                         |_, _, _| {},
                     ))
@@ -285,15 +305,15 @@ fn status_samples() -> Vec<Sample> {
             },
         },
         Sample {
-            group: "Status",
-            name: "A card loading its rows",
+            group: crate::text::ui::STATUS.as_str(),
+            name: crate::text::ui::A_CARD_LOADING_ITS_ROWS.as_str(),
             draw: |palette| {
                 widgets::card(palette)
                     .gap(space::S)
-                    .child(widgets::heading("Recent games", palette))
+                    .child(widgets::heading(crate::text::ui::RECENT_GAMES, palette))
                     .child(widgets::loading_rows(
                         "gallery-loading-rows",
-                        "Loading games…",
+                        crate::text::ui::LOADING_GAMES,
                         3,
                         palette,
                     ))
@@ -301,11 +321,16 @@ fn status_samples() -> Vec<Sample> {
             },
         },
         Sample {
-            group: "Status",
-            name: "A page loading its cards",
+            group: crate::text::ui::STATUS.as_str(),
+            name: crate::text::ui::A_PAGE_LOADING_ITS_CARDS.as_str(),
             draw: |palette| {
-                widgets::loading_cards("gallery-loading-cards", "Loading insights…", 2, palette)
-                    .into_any_element()
+                widgets::loading_cards(
+                    "gallery-loading-cards",
+                    crate::text::ui::LOADING_INSIGHTS,
+                    2,
+                    palette,
+                )
+                .into_any_element()
             },
         },
     ]
@@ -315,8 +340,8 @@ fn status_samples() -> Vec<Sample> {
 fn surface_samples() -> Vec<Sample> {
     vec![
         Sample {
-            group: "Surfaces",
-            name: "Card and side panel",
+            group: crate::text::ui::SURFACES.as_str(),
+            name: crate::text::ui::CARD_AND_SIDE_PANEL.as_str(),
             draw: |palette| {
                 h_flex()
                     .gap(space::L)
@@ -324,35 +349,36 @@ fn surface_samples() -> Vec<Sample> {
                     .child(
                         widgets::card(palette)
                             .w(px(240.))
-                            .child(widgets::heading("A card", palette)),
+                            .child(widgets::heading(crate::text::ui::A_CARD, palette)),
                     )
                     .child(
                         widgets::side_panel(palette)
                             .w(px(240.))
-                            .child(widgets::heading("A side panel", palette))
-                            .child(widgets::hint("Its parts stack.", palette)),
+                            .child(widgets::heading(crate::text::ui::A_SIDE_PANEL, palette))
+                            .child(widgets::hint(crate::text::ui::ITS_PARTS_STACK, palette)),
                     )
                     .into_any_element()
             },
         },
         Sample {
-            group: "Surfaces",
-            name: "Empty state",
+            group: crate::text::ui::SURFACES.as_str(),
+            name: crate::text::ui::EMPTY_STATE.as_str(),
             draw: |palette| {
                 widgets::empty_state(
                     icon("book-open"),
-                    "No studies yet",
-                    "Import a PGN to start one.",
+                    crate::text::ui::NO_STUDIES_YET,
+                    crate::text::ui::IMPORT_A_PGN_TO_START_ONE,
                     palette,
                 )
                 .into_any_element()
             },
         },
         Sample {
-            group: "Results",
-            name: "A result row",
+            group: crate::text::ui::RESULTS.as_str(),
+            name: crate::text::ui::A_RESULT_ROW.as_str(),
             draw: |palette| {
-                widgets::result_row("As White", None, (12., 3., 5.), palette).into_any_element()
+                widgets::result_row(crate::text::ui::AS_WHITE, None, (12., 3., 5.), palette)
+                    .into_any_element()
             },
         },
     ]

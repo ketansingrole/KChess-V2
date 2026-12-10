@@ -5,6 +5,7 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::check::{SampleRate, VoiceAudio, VoiceGrammar};
+use kchess_ui::text;
 use kchess_ui_app::log::ResultExt as _;
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -364,7 +365,7 @@ impl Voice {
     /// The model (downloaded the first time), the microphone, then the recognizer loaded.
     fn open(&mut self, cx: &mut Context<Self>) {
         self.state = State::Loading;
-        self.preparing = "Preparing voice input…".into();
+        self.preparing = text::audio::PREPARING_VOICE_INPUT.into();
         cx.notify();
         let (progress, mut progress_updates) =
             futures::channel::mpsc::unbounded::<model::Progress>();
@@ -383,14 +384,17 @@ impl Voice {
                         this.update(&mut cx, |this, cx| {
                             this.preparing = match update.phase {
                                 model::Phase::Downloading => match update.total {
-                                    Some(total) if total > 0 => format!(
-                                        "Downloading voice model · {}%…",
-                                        (update.received * 100 / total).min(100)
-                                    ),
-                                    _ => "Downloading voice model · about 40 MB…".into(),
+                                    Some(total) if total > 0 => {
+                                        text::audio::downloading_voice_model(
+                                            (update.received * 100 / total).min(100),
+                                        )
+                                    }
+                                    _ => text::audio::DOWNLOADING_VOICE_MODEL_ABOUT_40_MB.into(),
                                 },
-                                model::Phase::Preparing => "Preparing voice model…".into(),
-                                model::Phase::Checking => "Loading voice model…".into(),
+                                model::Phase::Preparing => {
+                                    text::audio::PREPARING_VOICE_MODEL.into()
+                                }
+                                model::Phase::Checking => text::audio::LOADING_VOICE_MODEL.into(),
                             };
                             cx.notify();
                         })
@@ -414,8 +418,7 @@ impl Voice {
                         cx,
                     ),
                     None => this.fail(
-                        "The voice model could not download. Connect to the internet and try again."
-                            .into(),
+                        text::audio::THE_VOICE_MODEL_COULD_NOT_DOWNLOAD.into(),
                         ErrorKind::Model,
                         cx,
                     ),

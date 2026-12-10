@@ -8,6 +8,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::GameDbRow;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 use crate::theme::{Palette, radii};
@@ -126,5 +127,5 @@ pub fn row(
 
 /// What a screen reader calls game `game`: "White against Black, result".
 pub fn label(game: &GameDbRow) -> String {
-    format!("{} against {}, {}", game.white, game.black, game.result)
+    text::data::against(&game.white, &game.black, &game.result)
 }

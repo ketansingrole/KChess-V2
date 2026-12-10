@@ -8,6 +8,7 @@ use gpui_kit::component::{Disableable as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::icon;
+use kchess_ui::text;
 pub use kchess_ui::widgets::*;
 
 use crate::theme::{Palette, radii, tint};
@@ -30,7 +31,7 @@ pub use standings::*;
 /// the row.
 pub fn speed_label(speed: kchess_contracts::types::Speed) -> &'static str {
     match speed {
-        kchess_contracts::types::Speed::Correspondence => "Corr",
+        kchess_contracts::types::Speed::Correspondence => text::board::CORR.as_str(),
         speed => speed.label(),
     }
 }
@@ -42,7 +43,7 @@ pub fn connect_lichess(id: impl Into<ElementId>, cx: &App) -> Button {
     Button::new(id)
         .primary()
         .icon(icon("log-in"))
-        .label("Connect Lichess")
+        .label(text::CONNECT_LICHESS)
         .loading(busy)
         .disabled(busy)
         .on_click(|_, window, cx| {

@@ -2,12 +2,13 @@
 
 use gpui_kit::component::select::SelectState;
 use gpui_kit::{App, Entity, SharedString, Window};
+use kchess_ui::text;
 use kchess_ui::widgets::Choice;
 
 /// An account as a picker names it: `@name`, a Chess.com player's `@name · Chess.com`.
 pub fn account_label(account: &str) -> String {
     match kchess_domain::chesscom::username_of(account) {
-        Some(player) => format!("@{player} · Chess.com"),
+        Some(player) => text::services::chess_com(player),
         None => format!("@{account}"),
     }
 }

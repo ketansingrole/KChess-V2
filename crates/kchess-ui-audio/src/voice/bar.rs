@@ -7,6 +7,7 @@ use gpui_kit::component::{Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 use super::{ErrorKind, State};
@@ -45,18 +46,18 @@ fn status(bar: &Bar, cx: &App) -> Option<(SharedString, bool)> {
     let push = crate::settings::frontend(cx).voice_push_to_talk;
     let line: SharedString = match voice.state {
         State::Error => voice.error.as_ref().map_or_else(
-            || "Voice input unavailable".into(),
+            || text::audio::VOICE_INPUT_UNAVAILABLE.into(),
             |(text, _)| text.clone().into(),
         ),
-        _ if !voice.partial.is_empty() => format!("Hearing “{}”", voice.partial).into(),
+        _ if !voice.partial.is_empty() => text::audio::hearing(&voice.partial).into(),
         _ if bar.feedback.is_some() => bar.feedback.clone().unwrap_or_default(),
         _ if bar.heard.is_some() => {
-            format!("Heard “{}”", bar.heard.clone().unwrap_or_default()).into()
+            text::audio::heard(bar.heard.clone().unwrap_or_default()).into()
         }
         State::Loading => voice.preparing.clone().into(),
-        _ if !bar.active => "Ready for your next turn or run".into(),
-        _ if push => "Hold Space to speak".into(),
-        _ => format!("Listening · {}", bar.hint).into(),
+        _ if !bar.active => text::audio::READY_FOR_YOUR_NEXT_TURN_OR.into(),
+        _ if push => text::audio::HOLD_SPACE_TO_SPEAK.into(),
+        _ => text::audio::listening(&bar.hint).into(),
     };
     Some((line, voice.state == State::Error))
 }
@@ -107,7 +108,7 @@ fn recovery(id: &'static str, cx: &App) -> Vec<AnyElement> {
                 .small()
                 .outline()
                 .icon(icon("settings-2"))
-                .label("Privacy settings")
+                .label(text::audio::PRIVACY_SETTINGS)
                 .on_click(move |_, _, cx| cx.open_url(url))
                 .into_any_element(),
         );
@@ -117,7 +118,7 @@ fn recovery(id: &'static str, cx: &App) -> Vec<AnyElement> {
             .small()
             .outline()
             .icon(icon("rotate-cw"))
-            .label("Try again")
+            .label(text::TRY_AGAIN)
             .on_click(|_, _, cx| super::handle(cx).update(cx, |voice, cx| voice.retry(cx)))
             .into_any_element(),
     );
@@ -151,13 +152,13 @@ pub(crate) fn voice_bar(
             })
             // Named "Voice" on and off alike: dropped to its icon once on, the button shrank
             // 68 px away from the pointer that turned it on, and the next click missed it.
-            .label("Voice")
+            .label(text::audio::VOICE)
             .tooltip(if enabled {
-                "Turn off voice input"
+                text::audio::TURN_OFF_VOICE_INPUT
             } else {
-                "Voice input: speak your moves"
+                text::audio::VOICE_INPUT_SPEAK_YOUR_MOVES
             })
-            .accessibility_label("Voice input")
+            .accessibility_label(text::audio::VOICE_INPUT)
             .on_click(move |_, window, cx| toggle(!enabled, window, cx)),
     );
     h_flex()
@@ -221,7 +222,7 @@ pub(crate) fn voice_bar(
                             .on_mouse_up_out(MouseButton::Left, |_, _, cx| {
                                 super::handle(cx).update(cx, |voice, cx| voice.talk(false, cx))
                             })
-                            .child("Hold to speak"),
+                            .child(text::audio::HOLD_TO_SPEAK),
                     )
                 },
             )

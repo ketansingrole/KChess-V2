@@ -3,6 +3,7 @@
 
 use gpui_kit::component::Icon;
 use kchess_ui::icon;
+use kchess_ui::text;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Section {
@@ -44,11 +45,11 @@ impl SectionGroup {
 
     pub fn heading(self) -> &'static str {
         match self {
-            SectionGroup::Interface => "Interface",
-            SectionGroup::Play => "Play",
-            SectionGroup::Analysis => "Analysis",
-            SectionGroup::Lichess => "Lichess",
-            SectionGroup::System => "System",
+            SectionGroup::Interface => text::nav::INTERFACE.as_str(),
+            SectionGroup::Play => text::NAV_PLAY.as_str(),
+            SectionGroup::Analysis => text::nav::ANALYSIS.as_str(),
+            SectionGroup::Lichess => text::NAV_LICHESS.as_str(),
+            SectionGroup::System => text::nav::SYSTEM.as_str(),
         }
     }
 
@@ -95,20 +96,20 @@ impl Section {
     fn describe(self) -> (&'static str, &'static str, SectionGroup) {
         use SectionGroup as G;
         match self {
-            Section::Appearance => ("Appearance", "palette", G::Interface),
-            Section::Themes => ("Themes", "swatch-book", G::Interface),
-            Section::Sound => ("Sound", "volume-2", G::Interface),
-            Section::Notifications => ("Notifications", "bell", G::Interface),
-            Section::Gameplay => ("Gameplay", "chess-knight", G::Play),
-            Section::Gestures => ("Gestures", "hand", G::Play),
-            Section::Voice => ("Voice input", "mic", G::Play),
-            Section::Engine => ("Chess engine", "cpu", G::Analysis),
-            Section::Analysis => ("Cloud evaluation", "cloud", G::Analysis),
-            Section::Ai => ("AI", "lightbulb", G::Analysis),
-            Section::Accounts => ("Accounts", "user", G::Lichess),
-            Section::Online => ("Online play", "globe", G::Lichess),
-            Section::Storage => ("Storage", "hard-drive", G::System),
-            Section::Updates => ("Updates", "refresh-cw", G::System),
+            Section::Appearance => (text::nav::APPEARANCE.as_str(), "palette", G::Interface),
+            Section::Themes => (text::nav::THEMES.as_str(), "swatch-book", G::Interface),
+            Section::Sound => (text::nav::SOUND.as_str(), "volume-2", G::Interface),
+            Section::Notifications => (text::nav::NOTIFICATIONS.as_str(), "bell", G::Interface),
+            Section::Gameplay => (text::nav::GAMEPLAY.as_str(), "chess-knight", G::Play),
+            Section::Gestures => (text::nav::GESTURES.as_str(), "hand", G::Play),
+            Section::Voice => (text::nav::VOICE_INPUT.as_str(), "mic", G::Play),
+            Section::Engine => (text::nav::CHESS_ENGINE.as_str(), "cpu", G::Analysis),
+            Section::Analysis => (text::nav::CLOUD_EVALUATION.as_str(), "cloud", G::Analysis),
+            Section::Ai => (text::nav::AI.as_str(), "lightbulb", G::Analysis),
+            Section::Accounts => (text::nav::ACCOUNTS.as_str(), "user", G::Lichess),
+            Section::Online => (text::nav::ONLINE_PLAY.as_str(), "globe", G::Lichess),
+            Section::Storage => (text::nav::STORAGE.as_str(), "hard-drive", G::System),
+            Section::Updates => (text::nav::UPDATES.as_str(), "refresh-cw", G::System),
         }
     }
 }

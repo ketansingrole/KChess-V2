@@ -212,9 +212,40 @@ fn boilerplate(files: &[(String, String)]) -> Vec<String> {
     found
 }
 
+fn catalog_as_literals() -> Vec<(String, String)> {
+    let text = root().join("crates/kchess-ui/src/text");
+    let mut paths = vec![text.join("en-GB.ftl")];
+    let mut areas: Vec<_> = std::fs::read_dir(text.join("en-GB"))
+        .expect("the catalog's areas")
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.extension().is_some_and(|extension| extension == "ftl"))
+        .collect();
+    areas.sort();
+    paths.extend(areas);
+    paths
+        .into_iter()
+        .map(|path| {
+            let catalog = std::fs::read_to_string(&path).expect("a catalog file");
+            let quoted: Vec<String> = catalog
+                .lines()
+                .map(|line| {
+                    let value = line.split_once(" = ").map_or(line, |(_, value)| value);
+                    format!("\"{}\"", value.replace('"', ""))
+                })
+                .collect();
+            let shown = path
+                .strip_prefix(root())
+                .unwrap_or(&path)
+                .display()
+                .to_string();
+            (shown, quoted.join("\n"))
+        })
+        .collect()
+}
+
 #[test]
 fn the_app_shows_no_boilerplate() {
-    let mut files = Vec::new();
+    let mut files = catalog_as_literals();
     for dir in APP_SOURCES {
         sources_under(&root(), dir, &mut files).expect("the app's sources");
     }
@@ -252,13 +283,36 @@ const AMERICAN_SPELLINGS: [(&str, &str); 14] = [
 ];
 
 fn settings_section_labels(sections_rs: &str) -> Vec<String> {
+    let names = std::fs::read_to_string(root().join("crates/kchess-ui/src/text/nav.rs"))
+        .unwrap_or_default();
+    let catalog = std::fs::read_to_string(root().join("crates/kchess-ui/src/text/en-GB/nav.ftl"))
+        .unwrap_or_default();
+    let value_of = |name: &str| {
+        let id = names.lines().find_map(|line| {
+            let (constant, id) = line.trim().split_once(" = \"")?;
+            (constant == name).then(|| id.trim_end_matches("\";").to_string())
+        })?;
+        catalog.lines().find_map(|line| {
+            let (key, value) = line.split_once(" = ")?;
+            (key == id).then(|| value.to_string())
+        })
+    };
     sections_rs
         .lines()
         .filter_map(|line| {
-            let (_, after) = line.trim().split_once("=> (\"")?;
-            line.trim()
-                .starts_with("Section::")
-                .then(|| after.split('"').next().unwrap_or_default().to_string())
+            let line = line.trim();
+            if !line.starts_with("Section::") {
+                return None;
+            }
+            if let Some((_, after)) = line.split_once("=> (\"") {
+                return Some(after.split('"').next().unwrap_or_default().to_string());
+            }
+            let (_, after) = line.split_once("=> (text::nav::")?;
+            let name: String = after
+                .chars()
+                .take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == '_')
+                .collect();
+            value_of(&name)
         })
         .collect()
 }
@@ -359,7 +413,7 @@ fn sections_rs() -> String {
 
 #[test]
 fn the_app_writes_one_way() {
-    let mut files = Vec::new();
+    let mut files = catalog_as_literals();
     for dir in APP_SOURCES.iter().chain(&PLAYER_TEXT_BEYOND_THE_APP) {
         sources_under(&root(), dir, &mut files).expect("the sources");
     }

@@ -2,6 +2,7 @@
 //! the board and the lines under the score.
 
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 use std::rc::Rc;
@@ -45,25 +46,25 @@ pub fn result_score(result: GameResult) -> &'static str {
 
 pub fn eval_said(line: Option<&EngineLine>, result: Option<GameResult>) -> String {
     if let Some(result) = result {
-        return format!("Game over, {}", result_score(result));
+        return text::board::game_over(result_score(result));
     }
     let Some(line) = line else {
-        return "Waiting for the engine".into();
+        return text::board::WAITING_FOR_THE_ENGINE.into();
     };
     let score = format_eval(Some(line));
     if let Some(moves) = score.strip_prefix("#−") {
-        return format!("Black mates in {moves}");
+        return text::board::black_mates_in(moves);
     }
     if let Some(moves) = score.strip_prefix('#') {
-        return format!("White mates in {moves}");
+        return text::board::white_mates_in(moves);
     }
     let chances = winning_chances(Some(line));
     let leader = if chances > 0.05 {
-        "White is better"
+        text::board::WHITE_IS_BETTER
     } else if chances < -0.05 {
-        "Black is better"
+        text::board::BLACK_IS_BETTER
     } else {
-        "equal"
+        kchess_ui::text::Message::verbatim("equal")
     };
     format!("{score}, {leader}")
 }
@@ -84,7 +85,7 @@ pub fn eval_bar(
     let meter = div()
         .id("eval-bar")
         .role(Role::Meter)
-        .aria_label("Evaluation")
+        .aria_label(text::board::EVALUATION)
         .aria_value(eval_said(line, result))
         .aria_min_numeric_value(0.)
         .aria_max_numeric_value(100.)
@@ -315,7 +316,7 @@ impl LinesView {
                     .test_support()
                     .role(Role::Button)
                     .keyboard_focus(palette.primary)
-                    .aria_label(format!("Play line {}", format_eval(Some(line))))
+                    .aria_label(text::board::play_line(format_eval(Some(line))))
                     .w(px(55.))
                     .flex_none()
                     .h(TARGET)
@@ -414,7 +415,7 @@ fn pending_row(index: usize, palette: &Palette) -> AnyElement {
         .id(("pv-pending", index))
         .test_support()
         .role(Role::Status)
-        .aria_label("Line still calculating")
+        .aria_label(text::board::LINE_STILL_CALCULATING)
         .h(PV_ROW)
         .gap(space::S)
         .px(space::S)
@@ -495,7 +496,7 @@ impl RenderOnce for LinesView {
                                 div()
                                     .id("pv-preview")
                                     .test_support()
-                                    .aria_label(format!("Position after {played}"))
+                                    .aria_label(text::board::position_after(&played))
                                     .w(crate::board::PREVIEW_TIP + px(14.))
                                     .p(space::S_NUDGE)
                                     .bg(palette.elevated)
@@ -550,7 +551,7 @@ pub fn engine_head(head: EngineHead, palette: &Palette) -> Div {
                         // In line with the status under it, past the spinner's place.
                         .pl(SPINNER_SLOT + SPINNER_GAP)
                         .truncate()
-                        .child("Stockfish"),
+                        .child(text::board::STOCKFISH),
                 )
                 .child(
                     h_flex()

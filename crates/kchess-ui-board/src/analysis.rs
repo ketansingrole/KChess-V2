@@ -3,6 +3,7 @@
 //! asking first when that would replace unsaved analysis. Also what a page may ask of the board:
 //! what it shows, and to save the study it shows now.
 
+use kchess_ui::text;
 use kchess_ui::theme::chess;
 use std::future::Future;
 use std::pin::Pin;
@@ -20,13 +21,25 @@ use kchess_domain::links::GameLink;
 /// A move's classification as a review shows it: its name, its mark and its colour.
 pub fn classification_look(classification: &str, dark: bool) -> (&'static str, &'static str, Hsla) {
     match classification {
-        "brilliant" => ("Brilliant", "!!", chess::brilliant()),
-        "best" => ("Best", "★", chess::best()),
-        "excellent" => ("Excellent", "✓", chess::excellent()),
-        "good" => ("Good", "•", chess::good()),
-        "inaccuracy" => ("Inaccuracy", "?!", judgment_color("inaccuracy", dark)),
-        "mistake" => ("Mistake", "?", judgment_color("mistake", dark)),
-        _ => ("Blunder", "??", judgment_color("blunder", dark)),
+        "brilliant" => (text::board::BRILLIANT.as_str(), "!!", chess::brilliant()),
+        "best" => (text::board::BEST.as_str(), "★", chess::best()),
+        "excellent" => (text::board::EXCELLENT.as_str(), "✓", chess::excellent()),
+        "good" => (text::board::GOOD.as_str(), "•", chess::good()),
+        "inaccuracy" => (
+            text::board::INACCURACY.as_str(),
+            "?!",
+            judgment_color("inaccuracy", dark),
+        ),
+        "mistake" => (
+            text::board::MISTAKE.as_str(),
+            "?",
+            judgment_color("mistake", dark),
+        ),
+        _ => (
+            text::board::BLUNDER.as_str(),
+            "??",
+            judgment_color("blunder", dark),
+        ),
     }
 }
 
@@ -242,7 +255,7 @@ pub fn open_database_game(
                 cx,
             ),
             Err(cause) => kchess_ui_app::notifications::error(
-                Some("Could not open the game"),
+                Some(text::board::COULD_NOT_OPEN_THE_GAME.as_str()),
                 kchess_ui_app::loading::failure("database", &cause),
                 window,
                 cx,

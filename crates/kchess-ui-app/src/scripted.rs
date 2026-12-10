@@ -9,6 +9,7 @@
 //! one (`start`, or `kchess_ui_board::testing::Started::scripted`), says what calls answer
 //! (`Script::answer`, `on`, `fail`), drives the page, and reads what was asked (`calls`, `count`).
 
+use kchess_ui::text;
 use std::any::Any;
 use std::collections::HashMap;
 use std::future::Future;
@@ -148,7 +149,7 @@ impl Script {
                 Some(handler) => handler(call),
                 None => {
                     inner.unscripted.push(C::METHOD);
-                    Err(CoreError::new(format!("{} is not scripted", C::METHOD)))
+                    Err(CoreError::new(text::services::is_not_scripted(C::METHOD)))
                 }
             };
             let held = inner.holding.get_mut(C::METHOD).map(|held| {

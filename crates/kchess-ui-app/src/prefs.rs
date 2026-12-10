@@ -4,6 +4,7 @@
 //! is taken when it is reported (`profile:changed`), unless this app changed that preference since.
 
 use kchess_contracts::calls;
+use kchess_ui::text;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -157,7 +158,7 @@ where
             .ok()
             .and_then(|failed| failed.values().next().map(|(_, cause)| cause.clone()));
         match cause {
-            Some(cause) => Err(format!("A view preference could not be saved: {cause}")),
+            Some(cause) => Err(text::services::a_view_preference_could_not_be(&cause)),
             None => Ok(()),
         }
     }
@@ -207,7 +208,11 @@ pub fn start(values: Result<ViewPreferences, kchess_contracts::CoreError>, cx: &
             }
         },
     };
-    prefs.writes = Some(Writer::start(saving, "View preferences are closed", cx));
+    prefs.writes = Some(Writer::start(
+        saving,
+        text::services::VIEW_PREFERENCES_ARE_CLOSED.as_str(),
+        cx,
+    ));
     cx.set_global(prefs);
     crate::quit::on_quit(cx, |cx| {
         cx.try_global::<Preferences>().map(Preferences::flushed)
