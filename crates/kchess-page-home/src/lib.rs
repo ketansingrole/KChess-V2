@@ -1,9 +1,3 @@
-//! The Home page: where to start, the position you left, what practice is due today, the recent
-//! games played here, and connecting Lichess.
-//! It reads the unfinished computer game, what is due and the accounts again each time it is
-//! shown.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
@@ -15,8 +9,6 @@
     )
 )]
 
-// The app's services, the design system and the board, under the names this page's modules use.
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
@@ -58,55 +50,36 @@ use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::Page;
 use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, column_width, side_padding};
 
-// Its activity card is public for the end-to-end tests, which read it through
-// `HomePage::activity` (`test-support`), and reachable only with that feature.
 #[cfg_attr(
     not(feature = "test-support"),
     allow(unreachable_pub, reason = "public for the end-to-end tests")
 )]
 mod lichess;
 
-/// A game's variant by name, when it is not standard chess.
 fn variant_of(game: &PlayedGame) -> Option<String> {
     (game.setup.variant != Variant::Standard)
         .then(|| text::variant_named(game.setup.variant).as_str().to_string())
 }
 
-/// Recent games on Home.
 const RECENT: usize = 6;
-
 const PUZZLE_DATABASE_BYTES: f64 = 300. * 1024. * 1024.;
-/// A tile's narrowest width; two of them share a row when they fit, else one.
 const TILE: Pixels = px(200.);
 const TILE_HEIGHT: Pixels = px(56.);
-/// The board's side, and the smaller one beside its details in a narrow window.
 const BOARD: Pixels = px(300.);
 const BOARD_SMALL: Pixels = px(200.);
-/// The widest Home grows; past it, the page keeps to the middle.
 const CONTENT_MAX: Pixels = px(1280.);
-/// Gaps between the cards in a group, and between the board's card and the rest.
 const GAP: Pixels = kchess_ui::space::CARD_GAP;
 const COLUMN_GAP: Pixels = px(24.);
 
 pub struct HomePage {
-    /// The computer game left unfinished, and how Home names it.
     continue_game: Option<(Unfinished, ComputerSession)>,
-    /// The unfinished computer game as the profile keeps it, read again whenever it changes.
     continue_live: Entity<Live<calls::Session>>,
-    /// The position on the board, and what it was drawn from.
     board: Option<(String, Entity<ChessBoard>)>,
-    /// The last game's opening, by the game and its length, worked out once.
     last_opening: Option<((String, usize), Option<String>)>,
-    /// Your Lichess activity, once an account is connected (else a Chess.com player's), and the
-    /// account it shows.
     activity: Option<(String, Entity<lichess::LichessActivity>)>,
-    /// The newest played games (`RECENT`), as of a revision of the played games: Home drew them
-    /// by sorting every played game on every frame.
     recent: std::cell::RefCell<(Option<u64>, Vec<PlayedGame>)>,
-    /// What practice is due, as of the last read, and that read: the latest one alone counts.
     today: Today,
     today_read: loading::Epoch,
-    /// The page's content, as last laid out: it, not the window, decides what goes beside what.
     area: Measured,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -118,15 +91,11 @@ impl Focusable for HomePage {
     }
 }
 
-/// An unfinished computer game as Home names it: the opponent, and where the game stands.
 struct Unfinished {
-    /// "Stockfish · Club Player", and its strength, "~1600".
     opponent: (String, Option<String>),
-    /// "Move 3", "You play White", "Your move".
     state: Vec<String>,
 }
 
-/// The level, the move to play, your side and whose turn it is, as the game holds them.
 fn continue_line(session: &ComputerSession) -> Option<Unfinished> {
     let host = Host {
         now: 0.,
@@ -143,23 +112,13 @@ fn continue_line(session: &ComputerSession) -> Option<Unfinished> {
     } else {
         text::YOU_PLAY_WHITE
     };
-    // Whose move it is and the move number, from the position reached: a game started from a
-    // position (Black to move, or at move 30) does not count from the usual start. White moves
-    // on even plies when the position cannot be replayed.
-    let (to_move, number) = view::position_at(game.setup(), moves, moves.len()).map_or_else(
-        || {
-            let even = moves.len().is_multiple_of(2);
-            (Color::from_white(even), moves.len() / 2 + 1)
-        },
-        |reached| (reached.turn(), reached.fullmoves().get() as usize),
-    );
+    let (to_move, number) = turn_and_move_number_reached(game.setup(), moves);
     let level = kchess_domain::training::engine_levels::info(game.level());
     let name = level.label.as_str();
     let strength = Some(match level.elo {
         Some(elo) => format!("~{}", kchess_domain::js::number_to_string(elo)),
         None => text::FULL_STRENGTH.to_string(),
     });
-    // A variant is named first, as the game page names it.
     let variant = Some(game.setup().variant)
         .filter(|variant| *variant != kchess_domain::variant::Variant::Standard)
         .map(|variant| text::variant_named(variant).as_str().to_string());
@@ -181,26 +140,29 @@ fn continue_line(session: &ComputerSession) -> Option<Unfinished> {
     })
 }
 
-/// "Oct 22": the day a game started, in local time.
+fn turn_and_move_number_reached(setup: &Setup, moves: &[String]) -> (Color, usize) {
+    view::position_at(setup, moves, moves.len()).map_or_else(
+        || {
+            let white_on_even_plies = moves.len().is_multiple_of(2);
+            (Color::from_white(white_on_even_plies), moves.len() / 2 + 1)
+        },
+        |reached| (reached.turn(), reached.fullmoves().get() as usize),
+    )
+}
+
 fn short_date(millis: f64) -> String {
     crate::dates::local_format(millis, kchess_ui::locale::Form::MonthDay)
 }
 
-/// Home's buttons, as Quick Pick offers them; its Sync games is the app's own _Sync Lichess
-/// games_ there.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
-    /// The last game, open in Game history.
     Review,
 }
 
-/// Your newest `limit` saved games, newest first; the chess clock's are not games to show.
-/// Only those are copied: Home reads this on every render, and up to 500 games are saved.
 fn played_games(cx: &App, limit: usize) -> Vec<PlayedGame> {
     newest(cx.global::<PlayedHandle>().0.read(cx).games(), limit)
 }
 
-/// The newest `limit` of `games`, newest first, without the chess clock's sessions.
 fn newest(games: &[PlayedGame], limit: usize) -> Vec<PlayedGame> {
     let mut games: Vec<&PlayedGame> = games
         .iter()
@@ -210,8 +172,6 @@ fn newest(games: &[PlayedGame], limit: usize) -> Vec<PlayedGame> {
     games.into_iter().take(limit).cloned().collect()
 }
 
-/// The account whose activity Home shows: the one chosen to play online (`active`), else the
-/// first Chess.com player's games.
 fn shown_account(
     active: Option<String>,
     chesscom: &[kchess_contracts::types::ChesscomAccount],
@@ -223,16 +183,12 @@ fn shown_account(
     })
 }
 
-/// What the board's card says of its game: the opponent and their strength, the line under it,
-/// and the game it opens.
 type Shown = (
     Option<(String, Option<String>)>,
     Option<AnyElement>,
     Option<String>,
 );
 
-/// The board's game named beside it: the opponent, their strength muted after the name and
-/// dropping to the next line whole, then the line under them.
 fn about(
     title: Option<(String, Option<String>)>,
     detail: Option<AnyElement>,
@@ -241,7 +197,6 @@ fn about(
     v_flex()
         .min_w_0()
         .gap(space::XXS)
-        // The strength follows the name, muted, and drops to the next line whole.
         .children(title.map(|(name, strength)| {
             h_flex()
                 .flex_wrap()
@@ -272,10 +227,8 @@ fn about(
 impl HomePage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> HomePage {
         let played = cx.global::<PlayedHandle>().0.clone();
-        // The last game's opening shows only while opening names are.
         let settings = cx.global::<crate::settings::SettingsHandle>().0.clone();
-        // The account whose activity shows, as the accounts and the account chosen are now.
-        let now = |cx: &App| {
+        let account_now = |cx: &App| {
             let accounts = crate::accounts::handle(cx).read(cx);
             shown_account(accounts.active(cx), accounts.chesscom())
         };
@@ -302,33 +255,30 @@ impl HomePage {
                     home.sync_card(cx);
                     cx.notify();
                 }),
-                // The activity follows the accounts, and the one chosen to play online.
                 cx.observe_in(
                     &crate::accounts::handle(cx),
                     window,
                     move |home, _, window, cx| {
-                        home.follow_activity(now(cx), window, cx);
+                        home.follow_activity(account_now(cx), window, cx);
                         cx.notify();
                     },
                 ),
                 cx.observe_global_in::<kchess_ui_app::prefs::Preferences>(
                     window,
-                    move |home, window, cx| home.follow_activity(now(cx), window, cx),
+                    move |home, window, cx| home.follow_activity(account_now(cx), window, cx),
                 ),
                 cx.observe(&settings, |_, _, cx| cx.notify()),
-                // Another window started or ended a game against the computer.
                 cx.observe(&continue_live, |home, live, cx| {
                     home.adopt_continue(live, cx)
                 }),
             ],
         };
-        page.follow_activity(now(cx), window, cx);
+        page.follow_activity(account_now(cx), window, cx);
         page.sync_card(cx);
         page.refresh(cx);
         page
     }
 
-    /// Show `account`'s activity (`shown_account`), loading it when the account changed.
     fn follow_activity(
         &mut self,
         account: Option<String>,
@@ -358,7 +308,6 @@ impl HomePage {
         cx.notify();
     }
 
-    /// The board you left (or last played), what it is, and what to do with it.
     fn now_card(
         &self,
         latest: Option<&PlayedGame>,
@@ -367,11 +316,9 @@ impl HomePage {
         cx: &App,
     ) -> Div {
         let board = self.board.as_ref().map(|(_, board)| board.clone());
-        // What the board shows: its title, the line under it, and the game it opens.
         let (title, detail, opens) = match (&self.continue_game, latest) {
             (Some((game, _)), _) => (
                 Some(game.opponent.clone()),
-                // Beside the smaller board, a line each.
                 Some(if stacked {
                     v_flex().children(game.state.clone()).into_any_element()
                 } else {
@@ -379,8 +326,6 @@ impl HomePage {
                 }),
                 None,
             ),
-            // The last game, as its row in Recent games says it: who won, and against whom; and
-            // the opening it was.
             (None, Some(game)) => self.last_game(game, palette, cx),
             (None, None) => (None, None, None),
         };
@@ -403,7 +348,6 @@ impl HomePage {
             .size(side_length)
             .flex_none()
             .cursor_pointer()
-            // Its own corners, which the ring follows.
             .rounded(theme::radii::BOX)
             .pressable_ring(palette)
             .on_click(move |_, window, cx| match &board_game {
@@ -422,10 +366,8 @@ impl HomePage {
         });
         let has_about = title.is_some();
         let about = about(title, detail, palette);
-        // Side by side under the board; stacked beside the smaller one.
         let actions = if stacked {
             v_flex()
-                // A button's width, not the card's, in a wide window.
                 .w_full()
                 .max_w(px(320.))
                 .gap(space::S)
@@ -450,7 +392,6 @@ impl HomePage {
                             .min_w_0()
                             .self_stretch()
                             .gap(space::M)
-                            // With nothing to name, the action stands level with the board's middle.
                             .when(!has_about, |side| side.justify_center())
                             .when(has_about, |side| side.child(about).child(div().flex_1()))
                             .child(actions),
@@ -466,11 +407,7 @@ impl HomePage {
         }
     }
 
-    /// The last game, as its row in Recent games says it: who won, and against whom; and the
-    /// opening it was. With the game it opens.
     fn last_game(&self, game: &PlayedGame, palette: &Palette, cx: &App) -> Shown {
-        // A variant game is named by its variant, as its row is; a standard one by its
-        // opening, while opening names are shown.
         let opening = variant_of(game).or_else(|| {
             self.last_opening
                 .as_ref()
@@ -506,10 +443,6 @@ impl HomePage {
         )
     }
 
-    /// What the board's card shows, worked out when the unfinished game is read and when the
-    /// played games change, not while drawing: the board, with the game you left, else the last
-    /// one you finished (seen from your side), else the starting position; and the last game's
-    /// opening.
     fn sync_card(&mut self, cx: &mut Context<Self>) {
         let latest = self.with_recent(cx, |games| games.first().cloned());
         if let Some(game) = &latest {
@@ -540,7 +473,6 @@ impl HomePage {
         }
     }
 
-    /// The newest played games, worked out again only once the played games change.
     fn with_recent<R>(&self, cx: &App, read: impl FnOnce(&[PlayedGame]) -> R) -> R {
         let revision = cx.global::<PlayedHandle>().0.read(cx).revision();
         let mut kept = self.recent.borrow_mut();
@@ -550,7 +482,6 @@ impl HomePage {
         read(&kept.1)
     }
 
-    /// The game _Review_ opens: the last one, unless a computer game is left unfinished.
     fn reviewable(&self, cx: &App) -> Option<String> {
         if self.continue_game.is_some() {
             return None;
@@ -558,7 +489,6 @@ impl HomePage {
         self.with_recent(cx, |games| games.first().map(|game| game.id.clone()))
     }
 
-    /// Run an action as its button does, if it is still allowed.
     pub(crate) fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         if !self.actions(cx).contains(&action) {
             return;
@@ -572,21 +502,17 @@ impl HomePage {
         }
     }
 
-    /// The position on the board's card, as a FEN.
     #[cfg(any(test, feature = "test-support"))]
     pub fn board_fen(&self, cx: &App) -> Option<String> {
         let (_, board) = self.board.as_ref()?;
         Some(board.read(cx).state().fen.clone())
     }
 
-    /// The activity card shown, if any.
     #[cfg(any(test, feature = "test-support"))]
     pub fn activity(&self) -> Option<Entity<lichess::LichessActivity>> {
         self.activity.as_ref().map(|(_, view)| view.clone())
     }
 
-    /// Read the unfinished computer game (that session alone: the whole library replays every
-    /// played game) and the accounts again (the page was shown).
     pub(crate) fn refresh(&mut self, cx: &mut Context<Self>) {
         crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
         if let Some((account, activity)) = &self.activity {
@@ -597,9 +523,6 @@ impl HomePage {
         self.refresh_today(cx);
     }
 
-    /// Read what practice is due again: the library's repertoire schedule and mistakes, and the
-    /// endgame drills and puzzles missed; the repertoires' lines are worked out from their studies off the
-    /// main thread.
     fn refresh_today(&mut self, cx: &mut Context<Self>) {
         let turn = self.today_read.start();
         let core = cx.global::<AppCore>().clone();
@@ -652,13 +575,10 @@ impl HomePage {
         self.today_read.hold(task);
     }
 
-    /// Read the unfinished computer game again.
     fn refresh_continue(&mut self, cx: &mut Context<Self>) {
         self.continue_live.update(cx, |live, cx| live.refresh(cx));
     }
 
-    /// The unfinished game as last read: the card follows it. A failed read leaves the card as
-    /// it was (`Live` logs it); it is not the game being over.
     fn adopt_continue(&mut self, live: Entity<Live<calls::Session>>, cx: &mut Context<Self>) {
         let Some(session) = live.read(cx).value() else {
             return;
@@ -674,9 +594,6 @@ impl HomePage {
     }
 }
 
-/// Whether the board goes over the rest for a page `width` wide, and how many tiles share a
-/// row: the board's card beside two tiles abreast, else the board over tiles four, two or one
-/// abreast, as many as fit whole.
 fn arrangement(width: Pixels) -> (bool, usize) {
     let card = BOARD + px(34.);
     let stacked = width < card + COLUMN_GAP + TILE * 2. + GAP;
@@ -695,7 +612,6 @@ fn arrangement(width: Pixels) -> (bool, usize) {
     (stacked, per_row)
 }
 
-/// A place to start, beside the board.
 fn tile(
     id: &'static str,
     glyph: Icon,
@@ -741,7 +657,6 @@ impl Render for HomePage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let padding = side_padding(window);
-        // The probe fills the column, its padding included.
         let width = column_width(window, CONTENT_MAX, self.area.size().width - padding * 2.);
         let (stacked, per_row) = arrangement(width);
         let tiles = tiles(per_row, &palette);
@@ -756,8 +671,6 @@ impl Render for HomePage {
             recent_card(games, &palette)
         };
         let today = (!self.today.is_empty()).then(|| today_card(&self.today, &palette));
-        // A connected account's (or Chess.com player's) activity follows; until then, one line to
-        // connect it.
         let activity = self.activity.as_ref().map(|(_, view)| view.clone());
         let new_profile = !has_games && activity.is_none();
         let connect = (activity.is_none() && !new_profile).then(|| connect_card(cx, &palette));
@@ -769,8 +682,6 @@ impl Render for HomePage {
             .children(today)
             .when(has_games, |starts| starts.child(recent))
             .when(new_profile, |starts| starts.child(start_card(cx, &palette)));
-        // The connect card is one more card in the grid; a connected account's section, with its
-        // own heading, stands further off.
         let section_gap = match (connect.is_some(), stacked) {
             (true, true) => px(16.),
             (true, false) => px(24.),
@@ -807,7 +718,6 @@ impl Render for HomePage {
     }
 }
 
-/// The places to start, `per_row` abreast.
 fn tiles(per_row: usize, palette: &Palette) -> Div {
     let tiles = [
         tile(
@@ -851,10 +761,8 @@ fn tiles(per_row: usize, palette: &Palette) -> Div {
     v_flex().gap(GAP).children(rows)
 }
 
-/// What a row of Today's practice opens.
 type Opens = Box<dyn Fn(&mut Window, &mut App)>;
 
-/// A recent game's name for a screen reader: its players, and its variant when it has one.
 fn game_label(game: &PlayedGame) -> String {
     let names = text::game_players(&game.white, &game.black);
     match variant_of(game) {
@@ -863,7 +771,6 @@ fn game_label(game: &PlayedGame) -> String {
     }
 }
 
-/// What a recent game's row says of it: its variant when it has one, and its length.
 fn game_detail(game: &PlayedGame) -> String {
     let count = kchess_ui_board::game_rows::move_count(game.moves.len());
     match variant_of(game) {
@@ -872,8 +779,6 @@ fn game_detail(game: &PlayedGame) -> String {
     }
 }
 
-/// What practice is due today: each repertoire with lines due, the mistakes from your games, the
-/// endgames and the puzzles you missed, each opening that practice.
 fn today_card(today: &Today, palette: &Palette) -> Div {
     let row = |id: ElementId, label: String, count: String, open: Opens| {
         h_flex()
@@ -974,7 +879,6 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
         )
 }
 
-/// The last games played, each opening in Game history.
 fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
     widgets::card(palette)
         .flex_1()
@@ -1068,7 +972,6 @@ fn no_recent_games(palette: &Palette) -> Div {
         )
 }
 
-/// One line to connect a Lichess account, until one is.
 fn start_card(cx: &App, palette: &Palette) -> Div {
     let row = |glyph: &'static str, title: SharedString, line: SharedString, action: AnyElement| {
         h_flex()
@@ -1190,7 +1093,6 @@ impl PageView for HomePage {
         HomePage::new(window, cx)
     }
 
-    /// Home shows the unfinished game and accounts as they are now.
     fn shown(this: &Entity<Self>, _again: bool, _window: &mut Window, cx: &mut App) {
         this.update(cx, |home, cx| home.refresh(cx));
     }
@@ -1208,7 +1110,6 @@ impl PageView for HomePage {
     }
 }
 
-/// A list card's "Show all", its arrow trailing the label.
 pub(crate) fn view_all(id: impl Into<ElementId>) -> gpui_kit::component::button::Button {
     widgets::trailing_icon(widgets::text_button(id), text::SHOW_ALL, "arrow-right")
 }

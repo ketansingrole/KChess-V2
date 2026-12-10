@@ -47,3 +47,4 @@ hold for both Cargo layouts and a copied target folder.
 - `crates/kchess-testkit/src/build.rs`: `LOCKS`
 - `crates/kchess-testkit/src/build.rs`: `build_command`
 - `crates/kchess-testkit/src/build.rs`: `is_package_variable`
+- `apps/gpui/src/e2e/mod.rs`: `engine`

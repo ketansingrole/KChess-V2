@@ -1,11 +1,3 @@
-//! The core as hosts drive it: one asynchronous `call(method, args)` with JSON arguments
-//! and results, run by the `CoreApi` dispatch, and events through the host.
-//!
-//! `Core` owns one engine context (the host, the process registry, the engine budget and where
-//! engines are found) and the three engine services built on it: computer moves (`search`),
-//! analysis and game review. They share the one database (`store::Database`) and the battery
-//! reading the scheduler consults.
-
 use kchess_contracts::types::AlertOwner;
 use kchess_contracts::{CoreEvent, HostReply};
 use serde_json::Value;
@@ -46,7 +38,6 @@ use crate::usage::UsageBatch;
 use crate::voice::recognizer::VoiceRecognizer;
 use kchess_contracts::error::{CoreError, Result};
 
-/// A managed engine change that replaces or removes the downloaded executable.
 #[derive(Clone, Copy)]
 pub(crate) enum Mutation {
     Install,
@@ -56,102 +47,61 @@ pub(crate) enum Mutation {
 pub struct Core {
     pub(crate) host: Arc<dyn Host>,
     pub(crate) puzzles: PuzzleService,
-    /// The local game databases (`databases/*.kdb`).
     pub(crate) gamedb: GameDbService,
-    /// What the core asks of its host (secrets, browser, focus, power).
     pub(crate) capabilities: Arc<Capabilities>,
-    /// `kchess.db`, shared by the storage calls and the review queue.
     pub(crate) database: Arc<Database>,
-    /// The battery reading the engine scheduler consults.
     pub(crate) battery: Arc<Battery>,
     battery_started: AtomicBool,
-    /// The watch that tells the player when a broadcast round they are alerted to starts.
     pub(crate) broadcast_alerts: crate::lichess::watch::alerts::AlertWatch,
     pub(crate) following_alerts: crate::lichess::watch::following::FollowingWatch,
     pub(crate) ctx: EngineContext,
     pub(crate) search: Search,
     pub(crate) analysis: Analysis,
     pub(crate) reviews: Reviews,
-    /// Serves engines registered on Lichess from this computer.
     pub(crate) provider: crate::engine::provider::Provider,
-    /// Held while the provider's saved registration changes: each change reads the record,
-    /// waits on Lichess and saves it again, so two at once lost one's engine and secret.
     pub(crate) provider_edits: Arc<AsyncMutex<()>>,
-    /// ChatGPT plan usage.
     pub(crate) ai: Arc<crate::ai::Ai>,
-    /// The Lichess services (client, online session, spectator, explorer, cloud evaluation).
     pub(crate) services: Services,
-    /// Chess.com game sync.
     pub(crate) chesscom: crate::chesscom::Chesscom,
-    /// Offline speech recognition through the `kchess-voice` helper.
     pub(crate) voice: Arc<VoiceRecognizer>,
-    /// The client listening through `voice`: one microphone at a time. Held across each
-    /// recognizer call, so a change of owner and the session it starts or ends happen together.
     pub(crate) voice_owner: Arc<AsyncMutex<Option<u64>>>,
-    /// The offline speech model `voice` loads: downloaded and verified once per profile.
     pub(crate) voice_model: crate::voice::VoiceModelCache,
-    /// The offline endgame tablebases, which answer tablebase lookups they cover.
     pub(crate) tablebases: crate::tablebase::Tablebases,
-    /// Network accounting counters, batched before they reach the database.
     pub(crate) usage: Arc<UsageBatch>,
-    /// Where the puzzle database, the game archives and TCEC's games are downloaded from: their
-    /// sources, or the test origin's stand-ins (`downloads.rs`).
     pub(crate) downloads: crate::downloads::Downloads,
-    /// Managed engine installs and deletes in progress, by request id.
     installs: Mutex<HashMap<u64, CancellationToken>>,
-    /// Counts the changes to each tournament's memberships, each made in the write that makes
-    /// it: a lookup forgets, and a join remembers, only when none changed since it began.
     pub(crate) memberships: Arc<crate::facade::tournaments::MembershipChanges>,
-    /// Whether a live online game (or its recovery) blocks the engines, as of the last state.
     busy: Arc<AtomicBool>,
-    /// Set when `close` starts: later facade calls fail and events stop.
     pub(crate) closed: Arc<AtomicBool>,
-    /// The facade calls in flight; closing waits for them.
     pub(crate) tracker: TaskTracker,
-    /// The background work the core's calls and tasks spawned (`tasks::spawn`): closing stops it
-    /// and waits for it to end, before the database and the profile are let go.
     pub(crate) scope: crate::tasks::Scope,
-    /// The one-time import of an earlier release.
     pub(crate) migrated: OnceCell<()>,
-    /// Held by the import as it runs on its own task: an import started again after its caller
-    /// went away waits for the first to finish.
     pub(crate) migrating: Arc<tokio::sync::Mutex<()>>,
-    /// Taken by each call until its method has started: calls start in the order they came,
-    /// even those that waited for the import together (the lock is first come, first served).
     turns: AsyncMutex<()>,
-    /// The close in progress, shared by every `close` call.
     pub(crate) closing: OnceCell<()>,
-    /// Run by the close while it still holds the profile's lock (`Core::before_release`).
     pub(crate) before_release: Mutex<Vec<Box<dyn FnOnce() + Send>>>,
-    /// Ids for the managed engine requests the facade starts.
     pub(crate) requests: AtomicU64,
-    /// This core's claim on its profile directory, released when it closes.
     pub(crate) claim: ProfileClaim,
-    /// The profile directory (`Config::data_dir`).
     pub(crate) data_dir: PathBuf,
-    /// Its clients: the embedding app, or the shared service's connections.
     pub(crate) connections: Arc<Connections>,
-    /// The alert owner last reported (`alerts:owner`); `u64::MAX` none, `APP` at first.
     alert_owner: AtomicU64,
-    /// Held while the alert owner is reported, so a joining client's snapshot is not stale.
     alert_reports: Mutex<()>,
-    /// Held while settings are read, merged and written, so two windows' saves never interleave.
     pub(crate) settings_writes: AsyncMutex<()>,
 }
+
+const NO_ALERT_OWNER: u64 = u64::MAX;
 
 fn json<T: serde::Serialize>(value: T) -> Result<Value> {
     serde_json::to_value(value)
         .map_err(|e| CoreError::caused_by(kchess_contracts::said::COULD_NOT_SEND_THE_ANSWER, e))
 }
 
-/// Where a managed engine change works: a test's directory and release endpoint, or the core's.
 #[derive(Default)]
 pub(crate) struct LocationOverride {
     dir: Option<PathBuf>,
     release_url: Option<String>,
 }
 
-/// Runs a call of client `connection`; a panic in it is an error that names `method`.
 async fn caught_as<T>(
     connection: u64,
     method: &str,
@@ -175,7 +125,6 @@ fn engine_locations(config: &Config) -> EngineLocations {
     }
 }
 
-/// The engines the core runs, on one scheduler that consults the battery.
 struct Engines {
     battery: Arc<Battery>,
     ctx: EngineContext,
@@ -201,8 +150,6 @@ impl Engines {
         }
     }
 
-    /// What a live game stops before it is reported: the computer, the analysis, the review
-    /// engine and a search served for Lichess.
     fn game_stops(&self) -> Arc<dyn Fn() + Send + Sync> {
         let (search, analysis, reviews) = (
             self.search.clone(),
@@ -217,8 +164,6 @@ impl Engines {
     }
 }
 
-/// What the core asks of its host, with the profile's credentials when `config` uses them: the
-/// OS credential store, or a key file in the profile when `testing`.
 fn capabilities(
     config: &Config,
     testing: bool,
@@ -234,7 +179,6 @@ fn capabilities(
     )
 }
 
-/// The endgame tablebases in the profile, downloaded from where `downloads` says.
 fn tablebases(
     host: &Arc<dyn Host>,
     usage: &Arc<UsageBatch>,
@@ -250,7 +194,6 @@ fn tablebases(
     ))
 }
 
-/// Voice input, and the speech model it installs: the official one, or a test's.
 fn voice_services(
     host: &Arc<dyn Host>,
     usage: &Arc<UsageBatch>,
@@ -283,13 +226,11 @@ fn gated(host: Arc<dyn Host>, closed: &Arc<AtomicBool>, testing: bool) -> Arc<dy
 }
 
 impl Core {
-    /// Opens the core over `config`'s profile. Fails when a live core already owns that profile.
     pub fn open(config: Config, host: Arc<dyn Host>) -> Result<Core> {
         let scope = crate::tasks::Scope::default();
         scope.clone().enter(|| Core::opened(config, host, scope))
     }
 
-    /// `open`, in the core's own scope: what its services spawn as they start is the core's.
     fn opened(config: Config, host: Arc<dyn Host>, scope: crate::tasks::Scope) -> Result<Core> {
         let claim = ProfileClaim::claim(&config.data_dir)?;
         erase_if_asked(&claim, &*host, true);
@@ -396,19 +337,11 @@ impl Core {
         self.data_dir.clone()
     }
 
-    /// Run one method of `CoreApi`, or `host.reply` (a host's answer to a capability request).
-    /// Unknown methods and malformed arguments are errors.
     #[doc(hidden)]
     pub async fn call(&self, method: &str, args: Vec<Value>) -> Result<Value> {
         self.call_as(APP, method, args).await
     }
 
-    /// Run one method for client `connection` (`connect`): what it starts (an analysis, a watch,
-    /// voice input) is its own, and its events go to it.
-    ///
-    /// A method that panics fails like any other: its caller (a window, the command line, a
-    /// socket client whose call has no deadline) is answered rather than left waiting forever.
-    /// The panic hook has logged where.
     pub async fn call_as(&self, connection: u64, method: &str, args: Vec<Value>) -> Result<Value> {
         let recorded = crate::record::on().then(|| args.clone());
         let call = caught_as(connection, method, self.call_unscoped(method, args));
@@ -419,15 +352,12 @@ impl Core {
         answer
     }
 
-    /// A new client of this core (the shared service's socket connections); its connection id.
     pub fn connect(&self, info: ClientInfo) -> u64 {
         let id = self.connections.connect(info);
         self.report_alert_owner();
         id
     }
 
-    /// The frontend that embeds this core, with the host requests it can answer: the others are
-    /// refused rather than sent to it (an embedded command line has no window to focus).
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn embedded_by(&self, info: ClientInfo) {
@@ -435,44 +365,36 @@ impl Core {
         self.report_alert_owner();
     }
 
-    /// The shared service serves its own clients: the embedding app's connection goes.
     pub fn serve_connections(&self) {
         self.connections.without_app();
         self.report_alert_owner();
     }
 
-    /// A client went away: what it started stops.
     pub fn disconnect(&self, connection: u64) {
         self.end_connection(connection);
         self.connections.disconnect(connection);
         self.report_alert_owner();
     }
 
-    /// A client has no window open (`suspend`): what it started stops, and every other client's
-    /// work carries on.
     pub fn suspend_connection(&self, connection: u64) {
         self.end_connection(connection);
     }
 
-    /// A client's window gained or lost focus; the window focused last alerts the person.
     pub fn focus(&self, connection: u64, focused: bool) {
         self.connections.focus(connection, focused);
         self.report_alert_owner();
     }
 
-    /// Tells every client which window alerts now (`alerts:owner`), when that changed.
     fn report_alert_owner(&self) {
         let _reporting = crate::tasks::lock(&self.alert_reports);
         let owner = self.connections.alert_owner();
-        let encoded = owner.unwrap_or(u64::MAX);
+        let encoded = owner.unwrap_or(NO_ALERT_OWNER);
         if self.alert_owner.swap(encoded, Ordering::SeqCst) != encoded {
             self.host
                 .emit(CoreEvent::AlertsOwner(AlertOwner { connection: owner }));
         }
     }
 
-    /// Runs `join` with the current `alerts:owner` event while no change of owner is reported:
-    /// a client that joins queues it before it receives any event, so it misses no change.
     pub fn with_alert_owner<T>(&self, join: impl FnOnce(CoreEvent) -> T) -> T {
         let _reporting = crate::tasks::lock(&self.alert_reports);
         join(CoreEvent::AlertsOwner(AlertOwner {
@@ -480,12 +402,10 @@ impl Core {
         }))
     }
 
-    /// The clients connected now.
     pub fn connections(&self) -> &Connections {
         &self.connections
     }
 
-    /// Stops what `connection` started: its analysis, its watch, its voice input.
     fn end_connection(&self, connection: u64) {
         self.search.stop_connection(connection);
         self.analysis.forget(connection);
@@ -493,11 +413,8 @@ impl Core {
         self.release_voice(connection);
     }
 
-    /// A frontend's answer to the host request `id` (`host:request`).
     #[doc(hidden)]
     pub fn host_reply(&self, id: u64, reply: HostReply) -> Result<()> {
-        // The services were stopped and the profile released: a late reply must not restart
-        // them.
         self.refuse_closed()?;
         self.start();
         self.capabilities.reply(id, reply);
@@ -505,7 +422,6 @@ impl Core {
     }
 
     async fn call_unscoped(&self, method: &str, args: Vec<Value>) -> Result<Value> {
-        // How a socket client's `host_reply` crosses (`kchess-service`).
         if method == kchess_contracts::host::REPLY_METHOD {
             let id = args
                 .first()
@@ -515,27 +431,20 @@ impl Core {
                 .map_err(|_| CoreError::new(kchess_contracts::said::INVALID_HOST_REPLY))?;
             return self.host_reply(id, reply).map(|()| Value::Null);
         }
-        // Boxed: the method table is one large future, too big to lay out on a worker's stack.
         self.in_turn(Box::pin(kchess_contracts::core_api::dispatch(
             self, method, args,
         )))
         .await
     }
 
-    /// Runs `call`, a method's run on this core, in its turn: once the core is open and its
-    /// profile migrated, after the calls made before it took effect.
     async fn in_turn<T>(&self, mut call: Pin<Box<impl Future<Output = Result<T>>>>) -> Result<T> {
-        // Tracked before the closed check: closing waits for every call that got this far.
         let _in_flight = self.tracker.token();
         self.refuse_closed()?;
         let turn = self.turns.lock().await;
-        // An earlier release's profile is imported before anything reads the store.
         self.ensure_migrated().await?;
         if !self.closed.load(Ordering::SeqCst) {
             self.start();
         }
-        // The method takes effect up to its first wait (a write joins the store's queue, a stop
-        // stops) before the next call's turn.
         let first = std::future::poll_fn(|cx| Poll::Ready(call.as_mut().poll(cx))).await;
         drop(turn);
         match first {
@@ -544,7 +453,6 @@ impl Core {
         }
     }
 
-    /// Tests only: a call of client `connection` that panics, as a defect would.
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub async fn panic_for_tests(&self, connection: u64) -> Result<Value> {
@@ -554,36 +462,30 @@ impl Core {
         .await
     }
 
-    /// Tests only: a live online game blocks the engines, as `online:state` sets it.
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn set_engines_busy_for_tests(&self, online: bool) {
         self.busy.store(online, Ordering::SeqCst);
     }
 
-    /// Tests only: the automatic reviews look for work again.
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn reviews_changed_for_tests(&self) {
         self.reviews.reviews_changed();
     }
 
-    /// Tests only: the search threads the engines may use now.
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn engine_threads_for_tests(&self) -> usize {
         self.search.engine_threads()
     }
 
-    /// Tests only: whether an analysis is running.
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn analysis_running_for_tests(&self) -> bool {
         self.analysis.analysis_running()
     }
 
-    /// Tests only: installs (or deletes) the managed engine under request `id`, in `dir` and
-    /// from `release_url` when given.
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub async fn managed_engine_for_tests(
@@ -602,51 +504,42 @@ impl Core {
         self.managed_request(id, mutation, &location).await
     }
 
-    /// Tests only: installs the puzzle database from `url`.
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub async fn install_puzzles_for_tests(&self, url: &str) -> Result<Value> {
         json(self.puzzles.install(url.into()).await?)
     }
 
-    /// Tests only: asynchronous storage calls queue behind the returned guard until it drops, so
-    /// a test can observe work that is waiting for the database without depending on timing.
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub async fn hold_storage_for_tests(&self) -> Result<impl Drop + use<>> {
         self.database.hold_execution().await
     }
 
-    /// Tests only: once the "Your games" database follows the games as they are now, what its
-    /// keeper has done (`GameDbService::settle_own`).
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub async fn own_games_settled_for_tests(&self) -> crate::gamedb::own::Report {
         self.gamedb.settle_own().await
     }
 
-    /// Tests only: holds the "Your games" keeper's passes while they run (`own::Held`).
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn own_hold_for_tests(&self) -> &tokio::sync::watch::Sender<crate::gamedb::own::Held> {
         self.gamedb.own_hold()
     }
 
-    /// Tests only: the core's background work (`tasks::Scope`).
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn scope_for_tests(&self) -> &crate::tasks::Scope {
         &self.scope
     }
 
-    /// Tests only: the profile's database, to seed and read it with the store's typed calls.
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn database_for_tests(&self) -> &Arc<Database> {
         &self.database
     }
 
-    /// `The KChess core is closed.` once `close` has begun.
     fn refuse_closed(&self) -> Result<()> {
         if self.closed.load(Ordering::SeqCst) {
             return Err(CoreError::new(crate::facade::CLOSED));
@@ -654,21 +547,14 @@ impl Core {
         Ok(())
     }
 
-    /// Starts the background work once, on the first call (which is always in a runtime): the
-    /// battery refresh, the review queue, which looks for work as soon as it starts, and the
-    /// "Your games" database, which follows the player's games.
     fn start(&self) {
         if !self.battery_started.swap(true, Ordering::SeqCst) {
             self.battery.refresh();
             self.battery.start_refreshing();
             self.reviews.setup_reviews(Arc::new(self.review_bridge()));
-            // Serving engines registered on Lichess carries on where it was left.
             self.resume_serving();
-            // Help stays locked while an account is in an arena it joined before.
             self.sync_arenas_later();
-            // The game database service owns it: closing the core stops it and waits for it.
             self.gamedb.keep_own(Arc::clone(&self.database));
-            // On the tracker, so closing the core waits for it to stop.
             self.broadcast_alerts.start(
                 &self.tracker,
                 crate::lichess::watch::alerts::Watching {
@@ -707,15 +593,10 @@ impl Core {
             },
             search: self.search.clone(),
             analysis: self.analysis.clone(),
-            // Help blocked pauses the reviews too, until a check says no game is live: the flag the
-            // state hook keeps starts clear, and a start that never checked (a command line's
-            // first call) ran reviews while the account was playing on Lichess.
             online: self.engines_blocked(),
         }
     }
 
-    /// Whether a live game keeps every engine from helping: the flag the state hook keeps, or the
-    /// session's own check.
     pub(crate) fn engines_blocked(&self) -> Arc<dyn Fn() -> bool + Send + Sync> {
         let busy = Arc::clone(&self.busy);
         let session = self.services.online().clone();
@@ -729,8 +610,6 @@ impl Core {
             .unwrap_or_else(|| self.ctx.locations.managed_dir.clone())
     }
 
-    /// Installs or deletes the managed engine under a request id, so closing the core cancels it
-    /// (`cancel_installs`), and suspends the engines while the executable is replaced.
     pub(crate) async fn managed_request(
         &self,
         id: u64,
@@ -739,7 +618,6 @@ impl Core {
     ) -> Result<Value> {
         let cancel = CancellationToken::new();
         crate::tasks::lock(&self.installs).insert(id, cancel.clone());
-        // Forgotten however the request ends, a cancelled call included.
         let _forget = crate::tasks::on_drop(|| {
             crate::tasks::lock(&self.installs).remove(&id);
         });
@@ -766,7 +644,6 @@ impl Core {
         }
     }
 
-    /// Tests only: the host capabilities.
     pub fn capabilities(&self) -> Arc<Capabilities> {
         Arc::clone(&self.capabilities)
     }
