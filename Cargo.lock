@@ -11422,6 +11422,7 @@ dependencies = [
  "kchess-upstream",
  "kchess-voice",
  "lzma-rust2",
+ "notify",
  "proc-macro2",
  "quote",
  "ring",
