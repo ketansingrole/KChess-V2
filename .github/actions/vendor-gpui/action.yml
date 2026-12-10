@@ -49,12 +49,13 @@ runs:
       if: inputs.save != 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        # Since Cargo 1.100 every unit of a package is under `build/<package>`: the five vendored
+        # Since Cargo 1.100 every unit of a package is under `build/<package>`: the six vendored
         # packages whole (rust-cache keeps the registry's `gpui-pre-*` crates).
         path: |
           target/**/build/gpui-pre
           target/**/build/gpui-pre-apple
           target/**/build/gpui-pre-d3d11
+          target/**/build/gpui-pre-linux
           target/**/build/gpui-pre-macos
           target/**/build/gpui-pre-windows
         key: ${{ inputs.name }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('vendor/**', 'Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -69,6 +70,8 @@ runs:
         path: |
           target/**/build/gpui-pre
           target/**/build/gpui-pre-apple
+          target/**/build/gpui-pre-d3d11
+          target/**/build/gpui-pre-linux
           target/**/build/gpui-pre-macos
           target/**/build/gpui-pre-windows
         key: ${{ inputs.name }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('vendor/**', 'Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
