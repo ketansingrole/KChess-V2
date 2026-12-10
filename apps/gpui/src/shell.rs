@@ -369,6 +369,7 @@ struct SwipeFeedback {
 
 pub(crate) struct Workspace {
     sidebar_open: bool,
+    more_open: bool,
     narrow: bool,
     narrow_open: bool,
     sidebar_width_from: Pixels,
@@ -385,6 +386,7 @@ pub(crate) struct Workspace {
     swipe: crate::swipe::Swipe,
     swipe_feedback: Option<SwipeFeedback>,
     swipe_shift: f32,
+    alt_alone: crate::primary_menu::AltAlone,
     navigating: bool,
     palette: Entity<crate::palette::CommandPalette>,
     pages: Pages,
@@ -416,6 +418,7 @@ const PREWARM_AFTER: std::time::Duration = std::time::Duration::from_millis(1500
 
 impl Workspace {
     fn follow_shared(cx: &mut Context<Self>) -> Vec<Subscription> {
+        let downloads = kchess_ui_data::downloads::handle(cx);
         vec![
             cx.observe(
                 &cx.global::<crate::updates::UpdatesHandle>().0.clone(),
@@ -447,6 +450,7 @@ impl Workspace {
                 &cx.global::<crate::puzzle_db::PuzzleDbHandle>().0.clone(),
                 |this, _, cx| this.shared_changed(cx),
             ),
+            cx.observe(&downloads, |this, _, cx| this.shared_changed(cx)),
             cx.observe(&crate::voice::handle(cx), |this, _, cx| {
                 this.shared_changed(cx)
             }),
@@ -477,12 +481,20 @@ impl Workspace {
                     crate::motion::refresh(cx);
                     kchess_ui::locale::refresh();
                     kchess_ui::contrast::refresh(cx);
+                    kchess_ui::text_scale::refresh(cx);
                     this.follow_in_menus(window, cx);
                 }
             }),
             cx.observe_global_in::<kchess_ui::contrast::SystemContrast>(window, |_, window, cx| {
                 crate::theme::apply(window, cx);
             }),
+            cx.observe_global_in::<kchess_ui::text_scale::SystemTextScale>(
+                window,
+                |this, window, cx| {
+                    crate::interface_zoom::apply(window, cx);
+                    this.fit_window(window, cx);
+                },
+            ),
             cx.subscribe_in(settings, window, |_, _, _: &SettingsChanged, window, cx| {
                 crate::theme::apply(window, cx);
                 crate::motion::choose(crate::settings::frontend(cx).reduce_motion, cx);
@@ -530,6 +542,7 @@ impl Workspace {
         let sidebar_open = crate::prefs::get(cx).sidebar_open.unwrap_or(true);
         let mut workspace = Workspace {
             sidebar_open,
+            more_open: crate::prefs::get(cx).sidebar_more.unwrap_or(false),
             narrow: false,
             narrow_open: false,
             sidebar_width_from: sidebar_width(sidebar_open),
@@ -559,6 +572,7 @@ impl Workspace {
             swipe: crate::swipe::Swipe::default(),
             swipe_feedback: None,
             swipe_shift: 0.,
+            alt_alone: crate::primary_menu::AltAlone::default(),
             navigating: false,
             palette: crate::palette::init(window, cx),
             pages: Pages::new(window, cx),
@@ -1015,6 +1029,16 @@ impl Render for Workspace {
         h_flex()
             .size_full()
             .relative()
+            .capture_key_down(cx.listener(|this, _: &KeyDownEvent, _, _| this.alt_alone.key()))
+            .on_modifiers_changed(
+                cx.listener(|this, event: &ModifiersChangedEvent, window, cx| {
+                    if this.alt_alone.modifiers(event.modifiers)
+                        && crate::primary_menu::ALT_OPENS_MENU
+                    {
+                        crate::primary_menu::toggle(window, cx);
+                    }
+                }),
+            )
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .when(!zen, |shell| shell.child(self.sidebar_element(window, cx)))
