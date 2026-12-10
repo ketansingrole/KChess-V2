@@ -275,9 +275,8 @@ fn row(
     palette: &Palette,
     cx: &App,
 ) -> impl IntoElement {
-    let id = entry.id.clone();
     let open = entry.clone();
-    let actions = notification_actions(entry, bell.clone());
+    let end = row_end(entry, bell.clone(), palette);
     let when = crate::widgets::time_ago(entry.at, now);
     let hovered = cx.theme().accent;
     let detail = detail(&entry.body, expired);
@@ -346,52 +345,58 @@ fn row(
                         .child(when),
                 ),
         )
+        .child(end)
+}
+
+fn row_end(
+    entry: &NotificationEntry,
+    bell: WeakEntity<Bell>,
+    palette: &Palette,
+) -> impl IntoElement {
+    let id = entry.id.clone();
+    let actions = notification_actions(entry, bell);
+    h_flex()
+        .flex_none()
+        .gap(space::XS)
+        .when(!entry.read, |end| {
+            end.child(div().size(px(6.)).rounded_full().bg(palette.primary))
+        })
         .child(
-            h_flex()
-                .flex_none()
-                .gap(space::XS)
-                .when(!entry.read, |end| {
-                    end.child(div().size(px(6.)).rounded_full().bg(palette.primary))
-                })
-                .child(
-                    div()
-                        .id(SharedString::from(format!(
-                            "notification-actions-{}",
-                            entry.id
-                        )))
-                        .on_click(|_, _, cx| cx.stop_propagation())
-                        .child(
-                            Button::new(SharedString::from(format!(
-                                "notification-more-{}",
-                                entry.id
-                            )))
-                            .ghost()
-                            .small()
-                            .size(kchess_ui::widgets::ICON_TARGET)
-                            .icon(icon("ellipsis"))
-                            .accessibility_label("More actions")
-                            .tooltip("More actions")
-                            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
-                                actions(menu)
-                            }),
-                        ),
-                )
+            div()
+                .id(SharedString::from(format!(
+                    "notification-actions-{}",
+                    entry.id
+                )))
+                .on_click(|_, _, cx| cx.stop_propagation())
                 .child(
                     Button::new(SharedString::from(format!(
-                        "notification-dismiss-{}",
+                        "notification-more-{}",
                         entry.id
                     )))
                     .ghost()
                     .small()
                     .size(kchess_ui::widgets::ICON_TARGET)
-                    .icon(icon("x"))
-                    .accessibility_label("Dismiss")
-                    .tooltip("Dismiss")
-                    .on_click(move |_, _, cx| {
-                        cx.stop_propagation();
-                        clear(Some(id.clone()), cx)
-                    }),
+                    .icon(icon("ellipsis"))
+                    .accessibility_label("More actions")
+                    .tooltip("More actions")
+                    .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| actions(menu)),
                 ),
+        )
+        .child(
+            Button::new(SharedString::from(format!(
+                "notification-dismiss-{}",
+                entry.id
+            )))
+            .ghost()
+            .small()
+            .size(kchess_ui::widgets::ICON_TARGET)
+            .icon(icon("x"))
+            .accessibility_label("Dismiss")
+            .tooltip("Dismiss")
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                clear(Some(id.clone()), cx)
+            }),
         )
 }
 
