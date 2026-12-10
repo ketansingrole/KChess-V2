@@ -232,5 +232,4 @@ What remains:
 | --- | --- |
 | #967 | Consistency (one spacing scale, with a lint) |
 | #975 | Accessibility, Motion, Platform, Input, Navigation, Feedback, Errors, Onboarding, Writing |
-| This pull request | Layout, Perceived performance, Privacy |
-| Localization stage 1 (`wt/l10n`) | Localization (the system's formats) |
+| This pull request | Layout, Perceived performance, Privacy, Localization (the system's formats) |
