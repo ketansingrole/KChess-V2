@@ -163,6 +163,8 @@ the old one's status `Superseded by NNNN`.
 | [0153](0153-workflow-files-checked.md) | Every workflow and repository action is checked by xtask's tests before it reaches GitHub |
 | [0154](0154-xtask-program-cache.md) | CI's `changes` job and the release tag's jobs run xtask's program from a cache keyed by every source it is built from |
 | [0155](0155-executables-written-and-started-under-one-lock.md) | An executable is written and a child process started under one lock |
+| [0156](0156-core-caches-on-tokios-clock-not-moka.md) | The core's caches and shared runs are its own, on Tokio's clock, not moka |
+| [0157](0157-tests-pass-their-switches-in.md) | Tests pass their switches in; nothing sets a switch for the whole process |
 | [0175](0175-core-calls-take-turns.md) | Core calls start one at a time in the order they came, after the import, and a panic is an answer |
 | [0176](0176-core-clients-share-state-under-locks.md) | State several clients change is changed under one lock, and a client is asked only what it can answer |
 | [0177](0177-e2e-app-started-fresh-and-at-rest.md) | The app's end-to-end tests start it over a fresh profile, against stand-ins, roomy and without motion |
@@ -185,6 +187,29 @@ the old one's status `Superseded by NNNN`.
 | [0205](0205-core-messages-carry-ids.md) | Core messages carry ids the app words |
 | [0206](0206-domain-sentences-and-kept-failures-are-said.md) | kchess-domain's sentences and the pages' kept failures are `Said` |
 | [0207](0207-argument-check-refusals-are-said.md) | The contracts' argument-check refusals are `Said` |
+| [0210](0210-linux-window-keeps-its-smallest-size.md) | Linux's window keeps the smallest size too, through a vendored Linux backend |
+| [0211](0211-delete-all-data-erases-before-quitting.md) | Delete all data erases the profile before KChess quits |
+| [0212](0212-f1-opens-help.md) | F1 and ⌘? open KChess Help |
+| [0213](0213-auto-interface-size-follows-system-text-size.md) | Auto interface size follows the system's text size on Windows and Linux |
+| [0214](0214-menu-access-keys.md) | Menus have access keys on Windows and Linux: Alt and a letter, and Alt alone on Windows |
+| [0215](0215-sidebar-more.md) | Five rarely used pages fold under More in the sidebar; every page stays in the Go menu and Quick Pick |
+| [0216](0216-performance-budgets-and-the-real-window.md) | Launch, move and page-switch budgets held on every CI runner; a real window at 200% keeps its smallest size under Xvfb |
+| [0230](0230-updater-download-resumed-and-retried.md) | An update's small requests are tried three times, and its package is resumed byte for byte |
+| [0231](0231-updater-downloads-kept-and-held.md) | Update downloads are kept per version between starts, and held while another KChess may clean up |
+| [0232](0232-updater-downloads-private-and-signed.md) | An update is downloaded into a private folder and checked against signed checksums |
+| [0233](0233-online-chat-read-merges-with-stream.md) | A chat read's answer is merged with the lines the game stream brings, each line shown once |
+| [0234](0234-online-check-holds-seeks-and-openings.md) | While Lichess is asked for a game in progress, a seek is refused and a game asked for waits |
+| [0235](0235-players-account-scoped-reads.md) | Players shows only answers to its latest lookup, read as the online account |
+| [0236](0236-players-what-sites-withhold.md) | Players works around what Lichess and Chess.com do not give |
+| [0237](0237-antichess-ends-on-side-to-move.md) | Antichess ends only when the side to move has no pieces left, and that side wins |
+| [0238](0238-fen-problems-follow-chessops-and-stockfish.md) | A FEN is refused as chessops refuses it, and a standard position with more than 16 pieces a side is refused for Stockfish |
+| [0239](0239-pgn-empty-fen-and-clock-comments.md) | An empty FEN header means the usual start, and a clock comment is read as Lichess writes it |
+| [0240](0240-tablebase-covers.md) | A tablebase covers a position with at most its pieces and no castling rights, asked in one place |
+| [0241](0241-online-board-never-replaced.md) | A real-time game on the board, protected or being opened is never replaced by opening another |
+| [0242](0242-online-challenge-listing.md) | Challenges are listed in the background, one listing per account, and a retried listing starts afresh |
+| [0243](0243-online-recovery-check.md) | A check for games in progress takes the board only for a real-time Board API game, and every other real-time game locks engine help |
+| [0244](0244-online-session-end.md) | Ending an online session is one step under the state lock, and withdraws its own challenge by id |
+| [0245](0245-board-page-tests-scripted-or-real-core.md) | Board and page tests run over a scripted core on GPUI's clock, or a real core waited for in real time |
 | [0246](0246-online-core-engine-help-lock.md) | The core locks engine help while a Lichess game is on the board, played elsewhere or about to open, and reports each change at once |
 | [0247](0247-analysis-newest-request-wins.md) | An analysis ends with one final update, the newest request wins, and a late start or stop changes nothing |
 | [0248](0248-analysis-lichess-registered-engine.md) | Analysis by an engine registered on Lichess reads as this computer's engine's lines |
@@ -192,3 +217,5 @@ the old one's status `Superseded by NNNN`.
 | [0250](0250-player-search-pointer-and-layout.md) | A player search's list is drawn deferred and picks on mouse down, and a name link stops its click |
 | [0251](0251-view-preferences-read-one-by-one.md) | Each view preference is declared once and read on its own, so one unreadable value never loses the others |
 | [0252](0252-library-documents-read-as-written.md) | Library documents are read as the earlier release wrote them, and written back in the form they were read |
+| [0253](0253-contract-arguments-are-parsed-by-their-deserialize.md) | A contract argument is parsed by its type's `Deserialize`; there is no separate check |
+| [0254](0254-argument-fields-are-made-through-their-check.md) | An argument with fields is a checked newtype over a public fields type |

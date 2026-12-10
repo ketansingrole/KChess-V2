@@ -14,11 +14,11 @@ pub(crate) enum Target {
 }
 
 impl Target {
-    fn contract(&self) -> WatchTarget {
-        match self {
-            Target::Channel(channel) => WatchTarget::Channel(channel.clone()),
-            Target::Game(id) => WatchTarget::Game(id.clone()),
-        }
+    fn contract(&self) -> Result<WatchTarget, kchess_contracts::CoreError> {
+        WatchTarget::new(match self {
+            Target::Channel(channel) => WatchTargetFields::Channel(channel.clone()),
+            Target::Game(id) => WatchTargetFields::Game(id.clone()),
+        })
     }
 }
 
@@ -68,9 +68,11 @@ impl WatchPage {
         self.start_feed(
             Pending::Watch,
             move |core| {
-                core.request(calls::Watch {
-                    target: target.contract(),
-                })
+                core.request(calls::build(|| {
+                    Ok(calls::Watch {
+                        target: target.contract()?,
+                    })
+                }))
             },
             |this, session, cx| {
                 this.session = Some(session);
@@ -233,9 +235,11 @@ impl WatchPage {
         // Every chunk of one read is the same turn.
         let turn = self.presence_polls.start();
         for chunk in names.chunks(50) {
-            let presence = core.lookup(calls::Presence {
-                usernames: PresenceUsers(chunk.to_vec()),
-            });
+            let presence = core.lookup(calls::build(|| {
+                Ok(calls::Presence {
+                    usernames: PresenceUsers::new(chunk.to_vec())?,
+                })
+            }));
             let task = cx.spawn(async move |this, cx| {
                 let answer = presence.await;
                 this.update(cx, |this, cx| {
@@ -270,9 +274,11 @@ pub(crate) fn stop_watching(session: Option<u64>, cx: &mut App) {
     let Some(session) = session else {
         return;
     };
-    let stopping = cx.global::<AppCore>().request(calls::StopWatching {
-        session: Some(Bounded(session)),
-    });
+    let stopping = cx.global::<AppCore>().request(calls::build(|| {
+        Ok(calls::StopWatching {
+            session: Some(Bounded::new(session)?),
+        })
+    }));
     cx.background_spawn(async move {
         if let Err(cause) = stopping.await {
             crate::log::write(

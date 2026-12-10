@@ -342,7 +342,16 @@ pub fn follow(chosen: Option<Language>) -> bool {
     language() != before
 }
 
+static FIXED_SYSTEM_LANGUAGE: std::sync::OnceLock<Language> = std::sync::OnceLock::new();
+
+pub fn fix_system_language(language: Language) {
+    let _ = FIXED_SYSTEM_LANGUAGE.set(language);
+}
+
 pub fn system_language() -> Option<Language> {
+    if let Some(fixed) = FIXED_SYSTEM_LANGUAGE.get() {
+        return Some(*fixed);
+    }
     if let Some(chosen) = kchess_host::dev_override(LANGUAGE_VARIABLE) {
         return Language::of_tag(&chosen.to_string_lossy());
     }

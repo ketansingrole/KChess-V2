@@ -10,7 +10,10 @@
 //!   a number a frontend wrote from a float; beyond 2^53 it is a float, which they refuse.
 //! - A list read as a struct or a map is an object of its indices, never a struct by position.
 
+use std::cell::RefCell;
 use std::fmt;
+
+use crate::said::Said;
 
 use serde::de::{
     self, DeserializeOwned, DeserializeSeed, Deserializer, IntoDeserializer, MapAccess, SeqAccess,
@@ -41,10 +44,11 @@ pub(crate) enum Step {
 
 /// Why a value did not decode, and where. The path is empty when the value itself was rejected:
 /// a missing or unknown property is reported at the object that lacks or has it.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq)]
 pub(crate) struct Error {
     pub path: Vec<Step>,
     pub message: String,
+    pub refusal: Option<Said>,
 }
 
 impl Error {
@@ -59,15 +63,7 @@ impl Error {
             .collect()
     }
 
-    fn at(mut self, step: Step) -> Error {
-        self.path.insert(0, step);
-        self
-    }
-}
-
-impl fmt::Display for Error {
-    /// `speeds[0]: unknown variant …`, or only the message for the value itself.
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    pub(crate) fn path_text(&self) -> String {
         let mut path = String::new();
         for step in &self.path {
             match step {
@@ -79,6 +75,19 @@ impl fmt::Display for Error {
                 Step::Index(i) => path.push_str(&format!("[{i}]")),
             }
         }
+        path
+    }
+
+    fn at(mut self, step: Step) -> Error {
+        self.path.insert(0, step);
+        self
+    }
+}
+
+impl fmt::Display for Error {
+    /// `speeds[0]: unknown variant …`, or only the message for the value itself.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let path = self.path_text();
         if path.is_empty() {
             f.write_str(&self.message)
         } else {
@@ -89,11 +98,25 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+thread_local! {
+    static REFUSED: RefCell<Option<Said>> = const { RefCell::new(None) };
+}
+
+pub(crate) fn refused<E: de::Error>(refusal: Said) -> E {
+    REFUSED.with(|refused| *refused.borrow_mut() = Some(refusal.clone()));
+    E::custom(refusal)
+}
+
 impl de::Error for Error {
     fn custom<T: fmt::Display>(msg: T) -> Self {
+        let message = msg.to_string();
+        let refusal = REFUSED
+            .with(|refused| refused.borrow_mut().take())
+            .filter(|refusal| refusal.english() == message);
         Error {
             path: Vec::new(),
-            message: msg.to_string(),
+            message,
+            refusal,
         }
     }
 }
@@ -102,7 +125,7 @@ impl de::Error for Error {
 const SAFE: f64 = 9_007_199_254_740_991.0;
 
 /// A value as sent, and whether it is an argument itself (where `null` is one not given).
-struct Sent {
+pub(crate) struct Sent {
     value: Value,
     top: bool,
 }
@@ -231,9 +254,14 @@ impl<'de> Deserializer<'de> for Sent {
 
     fn deserialize_newtype_struct<V: Visitor<'de>>(
         self,
-        _name: &'static str,
+        name: &'static str,
         visitor: V,
     ) -> Result<V::Value, Error> {
+        if name == kchess_domain::decode::AS_SENT {
+            return visitor
+                .visit_newtype_struct(self.value)
+                .map_err(<Error as de::Error>::custom);
+        }
         visitor.visit_newtype_struct(self)
     }
 

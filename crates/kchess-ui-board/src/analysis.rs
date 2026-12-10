@@ -225,10 +225,12 @@ pub fn open_database_game(
     let turn = start_open(cx);
     let request = cx
         .global::<kchess_ui_app::core::AppCore>()
-        .lookup(calls::GameDbGame {
-            database: DatabaseId(database.clone()),
-            game: GameDbGameId(game),
-        });
+        .lookup(calls::build(|| {
+            Ok(calls::GameDbGame {
+                database: DatabaseId::new(database.clone())?,
+                game: GameDbGameId::new(game)?,
+            })
+        }));
     let origin = GameOrigin {
         white: Some(white),
         black: Some(black),

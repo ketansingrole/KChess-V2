@@ -101,9 +101,11 @@ impl PushDialog {
 
     fn read_rounds(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let turn = self.reading.start();
-        let read = cx.global::<AppCore>().lookup(calls::MyBroadcastRounds {
-            account: Username(self.account.clone()),
-        });
+        let read = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::MyBroadcastRounds {
+                account: Username::new(self.account.clone())?,
+            })
+        }));
         let task = cx.spawn_in(window, async move |this, cx| {
             let answer = read.await;
             this.update_in(cx, |this, window, cx| {
@@ -152,11 +154,13 @@ impl PushDialog {
         }
         let turn = self.sending.start();
         cx.notify();
-        let send = cx.global::<AppCore>().request(calls::PushBroadcastRound {
-            account: Username(self.account.clone()),
-            round_id: LichessId(round),
-            pgn: PgnText(pgn),
-        });
+        let send = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::PushBroadcastRound {
+                account: Username::new(self.account.clone())?,
+                round_id: LichessId::new(round)?,
+                pgn: PgnText::new(pgn)?,
+            })
+        }));
         cx.spawn_in(window, async move |this, cx| {
             let answer = send.await;
             this.update_in(cx, |this, window, cx| {

@@ -208,9 +208,11 @@ async fn send(
             .await
             .map(drop),
         Write::Remove(id) => {
-            core.request(calls::RemoveArchivedGame {
-                id: LibraryId(id.clone()),
-            })
+            core.request(calls::build(|| {
+                Ok(calls::RemoveArchivedGame {
+                    id: LibraryId::new(id.clone())?,
+                })
+            }))
             .await
         }
         Write::Session(kind, session) => {

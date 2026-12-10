@@ -4,7 +4,7 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::*;
-use kchess_contracts::voice::{Phase, Progress, Status};
+use kchess_contracts::voice::{Progress, Status};
 use kchess_ui::text;
 
 use super::{Section, SettingsPage};
@@ -17,16 +17,18 @@ const MODEL_TAKES: u64 = 250 * 1024 * 1024;
 impl SettingsPage {
     /// Whether the speech model is installed (`voiceModelStatus`).
     pub(super) fn refresh_voice_model(&mut self, cx: &mut Context<Self>) {
-        let status = kchess_ui_board::voice::model_status(cx);
+        let status = cx
+            .global::<crate::core::AppCore>()
+            .request(kchess_contracts::calls::VoiceModelStatus {});
         cx.spawn(async move |this, cx| {
             let status = status.await;
             this.update(cx, |this, cx| {
                 if !this.voice_downloading {
                     match status {
-                        Some(status) => this.voice_model = Some(status),
-                        None => {
+                        Ok(status) => this.voice_model = Some(status),
+                        Err(cause) => {
                             this.voice_model_error =
-                                Some(text::settings::COULD_NOT_CHECK_THE_VOICE_MODEL.into())
+                                Some(kchess_ui_app::loading::failed("speech-model", &cause))
                         }
                     }
                 }
@@ -80,6 +82,8 @@ impl SettingsPage {
             let outcome = download.await;
             this.update(cx, |this, cx| {
                 this.voice_downloading = false;
+                this.downloads
+                    .update(cx, |downloads, cx| downloads.speech_ended(cx));
                 if let Err(cause) = outcome {
                     crate::log::write(
                         kchess_contracts::Level::Warn,
@@ -148,12 +152,11 @@ impl SettingsPage {
             )
         };
         if busy {
-            let progress = status.and_then(|status| status.progress.as_ref());
-            let share = progress.and_then(|progress| {
-                let total = progress.total.filter(|total| *total > 0)?;
-                Some((progress.received as f64 / total as f64).min(1.) as f32)
-            });
-            return row(progress_text(progress)).progress(share);
+            let (share, line) = status
+                .and_then(|status| status.progress.as_ref())
+                .map(kchess_ui_data::downloads::speech_line)
+                .unwrap_or((None, "Checking the speech model…".to_string()));
+            return row(line).progress(share);
         }
         match status {
             None => row(text::settings::CHECKING_THE_SPEECH_MODEL.into()),
@@ -183,26 +186,5 @@ impl SettingsPage {
                     })),
             ),
         }
-    }
-}
-
-/// How far the model's download has come, in words.
-fn progress_text(progress: Option<&Progress>) -> String {
-    match progress {
-        None => text::settings::CHECKING_THE_SPEECH_MODEL.to_string(),
-        Some(progress) => match progress.phase {
-            Phase::Checking => text::settings::CHECKING_THE_SPEECH_MODEL.to_string(),
-            Phase::Preparing => text::settings::PREPARING_OFFLINE_SPEECH_RECOGNITION.to_string(),
-            Phase::Downloading => {
-                let received = widgets::format_bytes(progress.received as f64);
-                match progress.total {
-                    Some(total) => text::settings::downloading_of(
-                        &received,
-                        widgets::format_bytes(total as f64),
-                    ),
-                    None => text::settings::downloading(&received),
-                }
-            }
-        },
     }
 }

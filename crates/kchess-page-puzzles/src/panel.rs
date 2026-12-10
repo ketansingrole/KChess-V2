@@ -48,16 +48,17 @@ fn coach_block(
         solution.get(on_board.index()..)?.to_vec(),
     );
     let whole = (puzzle.fen.clone(), solution.clone());
-    let merged = |(fen, moves): &(String, Vec<String>), kind, played: Option<&str>| AiRequest {
-        kind,
-        fen: fen.clone(),
-        played: played.map(str::to_string),
-        moves: moves.clone(),
-        best: Vec::new(),
-        refutation: Vec::new(),
-        mate_before: None,
-        mate_after: None,
-    };
+    let merged =
+        |(fen, moves): &(String, Vec<String>), kind, played: Option<&str>| AiRequestFields {
+            kind,
+            fen: fen.clone(),
+            played: played.map(str::to_string),
+            moves: moves.clone(),
+            best: Vec::new(),
+            refutation: Vec::new(),
+            mate_before: None,
+            mate_after: None,
+        };
     let (id, label, request, on_answer): (_, _, _, Option<crate::ai::OnAnswer>) =
         if let (true, Some(wrong)) = (playing, shown.last_wrong()) {
             (

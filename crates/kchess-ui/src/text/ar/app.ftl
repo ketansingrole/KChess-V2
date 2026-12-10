@@ -302,3 +302,9 @@ app-kchess-on-the-diagnostics-file-saved =
     ملف التشخيص الذي حفظه «الإبلاغ عن مشكلة» مرفق.
 app-open-2 = فتح { $label }
 app-help-2 = المساعدة: { $title }
+app-more-pages = صفحات أخرى
+app-fewer-pages = صفحات أقل
+app-downloading-stockfish = جارٍ تنزيل Stockfish…
+app-the-menus-or-one-by-its-letter = القوائم، أو إحداها بحرفها
+app-endgame-tablebases-line = قواعد النهايات · { $line }
+app-speech-model-line = نموذج الكلام · { $line }

@@ -63,7 +63,7 @@ pub struct Pictures {
 
 fn unavailable(url: &Url, why: impl std::fmt::Display) -> CoreError {
     CoreError::wrap(
-        kchess_contracts::said::LICHESS_DIDNT_SEND_THIS_PICTURE,
+        kchess_contracts::said::LICHESS_DID_NOT_SEND_THIS_PICTURE,
         format_args!("{url}: {why}"),
     )
     .with_kind(ErrorKind::Unavailable)

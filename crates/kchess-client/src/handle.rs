@@ -146,7 +146,11 @@ impl CoreHandle {
             }
             Mode::Service { binary } => {
                 let profile = config.data_dir.clone();
-                let start = Start { binary, config };
+                let start = Start {
+                    binary,
+                    config,
+                    runtime: crate::discovery::runtime_dir(),
+                };
                 let (client, incoming) = connect_or_start(&profile, &hello, &start).await?;
                 let restart = reconnect.then(|| Restart {
                     profile,

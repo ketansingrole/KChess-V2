@@ -18946,6 +18946,25 @@
           "properties": {
             "key": {
               "type": "string",
+              "const": "kchess:sidebar-more"
+            },
+            "value": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "key",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
               "const": "kchess:background-told"
             },
             "value": {
@@ -20566,6 +20585,12 @@
       "type": "object",
       "properties": {
         "kchess:sidebar-open": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "kchess:sidebar-more": {
           "type": [
             "boolean",
             "null"
@@ -23719,6 +23744,12 @@
         "type": "object",
         "properties": {
           "kchess:sidebar-open": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "kchess:sidebar-more": {
             "type": [
               "boolean",
               "null"

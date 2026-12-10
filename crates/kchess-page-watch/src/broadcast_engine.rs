@@ -5,7 +5,7 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::types::{
-    AnalysisRequest, AnalysisUpdate, BroadcastGame, EngineLine, GameResult,
+    AnalysisRequestFields, AnalysisUpdate, BroadcastGame, EngineLine, GameResult,
 };
 use kchess_ui::space;
 use kchess_ui::text;
@@ -234,7 +234,10 @@ impl WatchPage {
 
     /// The search the broadcasts want now: the open board's, or the next grid board without an
     /// estimate for its position.
-    fn engine_request(&self, cx: &App) -> (Option<AnalysisRequest>, Option<(String, String)>) {
+    fn engine_request(
+        &self,
+        cx: &App,
+    ) -> (Option<AnalysisRequestFields>, Option<(String, String)>) {
         let broadcasts = &self.broadcasts;
         let visible = self.shown && self.tab == super::Tab::Broadcasts;
         if !visible || !broadcasts.engine.ready || !assistance(cx) {
@@ -250,7 +253,7 @@ impl WatchPage {
                 .as_ref()
                 .map(kchess_domain::rules::make_fen)
                 .unwrap_or_default();
-            let request = AnalysisRequest {
+            let request = AnalysisRequestFields {
                 fen,
                 lines: crate::prefs::get(cx)
                     .broadcast_engine_lines
@@ -287,7 +290,7 @@ impl WatchPage {
         let Some(game) = next else {
             return (None, None);
         };
-        let request = AnalysisRequest {
+        let request = AnalysisRequestFields {
             fen: game.fen.clone(),
             lines: 1,
             infinite: None,

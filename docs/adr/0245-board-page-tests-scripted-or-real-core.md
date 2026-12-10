@@ -1,0 +1,37 @@
+# 0245. Board and page tests run over a scripted core on GPUI's clock, or a real core waited for in real time
+
+Status: Accepted. Recorded from code comments, 2026-12-10.
+
+## Context
+The board's tests and the pages' tests need the app as a board page needs it: Settings, the
+accounts, the live Lichess game, the game databases, the theme and voice, and a window. A real
+core (feature `real-core`) answers on its own Tokio threads, so a test over it must let real time
+pass; a test that only moves GPUI's clock never sees its answers. A scripted core
+(`kchess_ui_app::scripted::Script`) answers on GPUI's executor when the test says, with no core
+built, so it is deterministic and needs no real time. The core reads the accounts itself as it
+starts, and that read replaces whatever a test set before it landed. The core's startup check for
+a Lichess game left running ends at once on a profile with no account, and engine help stays
+locked until it ends.
+
+## Decision
+`Started::scripted` and `Started::scripted_bare` start a scripted core that answers
+`resumeOnline` with no game and `assistanceStatus` with help allowed, as a fresh profile's core
+does; every other call fails until the test scripts it. `Started::new`, `Started::with_lichess`
+and `Started::bare` start a real core and allow the executor to park. `Started::wait_within` polls
+every 5 ms, sleeping that long in real time only over a real core (`answers_in_real_time`), and
+fails after its limit: 30 s for `wait_for`, as the app's end-to-end harness waits, and 10 s for
+`wait_for_engine_help`, so a board that never lifts the lock fails before the runner's timeout.
+`Started::with_account` waits for the core's own read of the accounts before setting its own.
+The `_bare` variants leave the app's live game to tell the pages what they know of it; the others
+stand in for it with `follow_assistance`.
+
+## Consequences
+A new wait in these tests goes through `wait_within`, so it advances GPUI's clock and, over a
+real core, real time. A test that sets state the core also loads must wait for the core's load
+first, or its state is replaced.
+
+## Where
+- `crates/kchess-ui-board/src/testing.rs`: `Started`, `Started::scripted`, `Started::scripted_bare`, `Started::scripted_core`, `Started::bare`, `Started::wait_for`, `Started::wait_within`, `Started::wait_for_engine_help`, `Started::with_account`
+- `crates/kchess-ui-app/src/scripted.rs`: `start`
+- `crates/kchess-ui-app/src/tests.rs`: `TestCore`, `start_core_delivering`
+- `apps/gpui/src/e2e/mod.rs`: `TIMEOUT`, `POLL`

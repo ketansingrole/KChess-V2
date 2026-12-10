@@ -36,6 +36,7 @@ pub mod quick_pick;
 pub mod relabel;
 pub mod space;
 pub mod text;
+pub mod text_scale;
 pub mod theme;
 pub mod widgets;
 

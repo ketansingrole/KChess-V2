@@ -117,9 +117,11 @@ impl PlayersPage {
         self.names.clear();
         let turn = self.fide_loading.start();
         cx.notify();
-        let player = cx
-            .global::<AppCore>()
-            .lookup(calls::FidePlayer { id: FideId(id) });
+        let player = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::FidePlayer {
+                id: FideId::new(id)?,
+            })
+        }));
         let task = cx.spawn_in(window, async move |this, cx| {
             let found = player.await;
             this.update_in(cx, |this, window, cx| {
@@ -150,9 +152,11 @@ impl PlayersPage {
         let turn = self.fide_loading.current();
         self.fide_history
             .update(cx, |history, cx| history.clear(cx));
-        let ratings = cx
-            .global::<AppCore>()
-            .lookup(calls::FideRatings { id: FideId(id) });
+        let ratings = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::FideRatings {
+                id: FideId::new(id)?,
+            })
+        }));
         let page = cx.entity().downgrade();
         let task = cx.spawn(async move |this, cx| {
             let answer = ratings.await;

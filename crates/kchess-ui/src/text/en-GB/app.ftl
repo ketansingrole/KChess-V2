@@ -383,3 +383,9 @@ app-kchess-on-the-diagnostics-file-saved =
 
 app-open-2 = Open { $label }
 app-help-2 = Help: { $title }
+app-more-pages = More pages
+app-fewer-pages = Fewer pages
+app-downloading-stockfish = Downloading Stockfish…
+app-the-menus-or-one-by-its-letter = The menus, or one by its letter
+app-endgame-tablebases-line = Endgame tablebases · { $line }
+app-speech-model-line = Speech model · { $line }

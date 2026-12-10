@@ -1,10 +1,5 @@
-//! Fetching an update: the release feed, the package (resumed where it stopped, its digest
-//! taken as it arrives), its checksums and their signature, each small request tried again a few
-//! times, into a private folder the downloads share.
-
 use super::*;
 
-/// An error and every cause under it, as one line.
 pub(crate) fn causes(error: &dyn std::error::Error) -> String {
     let mut line = error.to_string();
     let mut source = error.source();
@@ -15,8 +10,6 @@ pub(crate) fn causes(error: &dyn std::error::Error) -> String {
     line
 }
 
-/// `message` for the person; the request's own error for the log, which the message alone
-/// hides (a download that failed one run in forty left nothing to go on).
 pub(crate) fn failed(message: &'static str) -> impl FnOnce(reqwest::Error) -> String {
     move |error| {
         log::write(
@@ -28,7 +21,6 @@ pub(crate) fn failed(message: &'static str) -> impl FnOnce(reqwest::Error) -> St
     }
 }
 
-/// Run `work` on a Tokio runtime of its own, off the UI thread.
 pub fn on_runtime<T: Send + 'static>(
     work: impl Future<Output = T> + Send + 'static,
 ) -> futures::channel::oneshot::Receiver<T> {
@@ -48,27 +40,19 @@ pub(crate) fn http() -> Result<reqwest::Client, String> {
     kchess_host::http::client()
         .user_agent(kchess_contracts::USER_AGENT)
         .connect_timeout(Duration::from_secs(20))
-        // A server that stops sending ends the download instead of holding it forever.
         .read_timeout(IDLE)
-        // Byte-exact: the installer's size and progress are of the file as published.
         .no_gzip()
         .build()
         .map_err(|cause| cause.to_string())
 }
 
-/// How many times a small request (the check, the checksums, their signature) is made before
-/// it fails: a dropped connection or a busy server answers the next try, not six hours later.
 pub(crate) const TRIES: u32 = 3;
 
-/// One small request's answer, or why it failed: `Retry` for what a later try may not meet
-/// (no connection, a timeout, a server error, too many requests), `Fail` for the rest.
 pub(crate) enum Answer {
     Fail(String),
     Retry(String),
 }
 
-/// `request` until it answers, at most `TRIES` times, waiting as a resumed download does
-/// (`backoff`) between tries.
 pub(crate) async fn retried<T, F: Future<Output = Result<T, Answer>>>(
     what: &str,
     mut request: impl FnMut() -> F,
@@ -88,8 +72,6 @@ pub(crate) async fn retried<T, F: Future<Output = Result<T, Answer>>>(
     }
 }
 
-/// The answer to a small request as `Answer`: `failure` when there was none, `refused` for a
-/// failing status. A server error or `429` may pass; any other failing status will not.
 pub(crate) fn answered(
     response: Result<reqwest::Response, reqwest::Error>,
     failure: &'static str,
@@ -130,8 +112,6 @@ pub async fn latest(feed: String) -> Result<Release, String> {
     .await
 }
 
-/// The releases most recently published, newest first: enough to cover the updates a player
-/// skipped, whose notes the latest release leaves out.
 pub async fn recent(feed: String) -> Result<Vec<Release>, String> {
     let url = format!("{feed}/repos/{REPOSITORY}/releases?per_page={RECENT}");
     let client = http()?;
@@ -153,26 +133,17 @@ pub async fn recent(feed: String) -> Result<Vec<Release>, String> {
     .await
 }
 
-/// The releases `recent` asks for: about a month of them.
 pub(crate) const RECENT: usize = 10;
 
-/// How many times a download that stops part way picks up again before it fails.
 pub(crate) const RESUMES: u32 = 4;
-/// The wait before the first resume; each later one waits twice as long.
 pub(crate) const RESUME_AFTER: Duration = Duration::from_secs(2);
 
-/// The wait before try (or resume) `attempt`, counting from 1: `RESUME_AFTER`, doubled each time.
 pub(crate) fn backoff(attempt: u32) -> Duration {
     RESUME_AFTER * 2u32.pow(attempt.saturating_sub(1))
 }
 
-/// How often a download reports its progress: every this many bytes, and at its end. One report
-/// for every chunk the server sent was thousands of redraws of the window for one update.
 pub(crate) const PROGRESS_STEP: u64 = 1 << 20;
 
-/// A download so far, in its `.part` file: the digest of what it holds, and how much of how much.
-/// Written through a buffer on the download's own thread (`on_runtime`), not a thread hop for
-/// each chunk.
 pub(crate) struct Part {
     pub(crate) file: std::io::BufWriter<std::fs::File>,
     pub(crate) hasher: Sha256,
@@ -182,7 +153,6 @@ pub(crate) struct Part {
 }
 
 impl Part {
-    /// The part at `path`, carrying on from what an earlier download left in it.
     pub(crate) fn open(path: &Path, total: u64) -> std::io::Result<Part> {
         use std::io::{Read as _, Seek as _};
         let mut file = std::fs::File::options()
@@ -212,7 +182,6 @@ impl Part {
         })
     }
 
-    /// Start the file again from nothing: the server sent the whole package, not the rest.
     pub(crate) fn restart(&mut self) -> std::io::Result<()> {
         use std::io::{Seek as _, Write as _};
         self.file.flush()?;
@@ -231,7 +200,6 @@ impl Part {
         Ok(())
     }
 
-    /// Tell `progress` how far it is, once a step further on or at the end.
     pub(crate) fn report(
         &mut self,
         progress: &futures::channel::mpsc::UnboundedSender<(u64, u64)>,
@@ -242,27 +210,23 @@ impl Part {
         }
     }
 
-    /// The SHA-256 of everything written, once it is on disk.
     pub(crate) fn finish(&mut self) -> std::io::Result<String> {
         std::io::Write::flush(&mut self.file)?;
         Ok(kchess_delta::hex(&self.hasher.clone().finalize()))
     }
 }
 
-/// Why a download attempt ended early: for good, or with the connection, which may resume.
 pub(crate) enum Stop {
     Fail(String),
     Dropped(String),
 }
 
-/// `(first byte, whole length)` of a `Content-Range: bytes 100-199/1000` answer.
 pub(crate) fn content_range(value: &str) -> Option<(u64, Option<u64>)> {
     let (range, total) = value.trim().strip_prefix("bytes ")?.split_once('/')?;
     let first = range.split_once('-')?.0.trim().parse().ok()?;
     Some((first, total.trim().parse().ok()))
 }
 
-/// One request for what `part` still lacks of `url`, appended to it.
 pub(crate) async fn receive(
     client: &reqwest::Client,
     url: &str,
@@ -281,7 +245,6 @@ pub(crate) async fn receive(
         .map_err(Stop::Dropped)?;
     let status = response.status();
     if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
-        // What is here is not a beginning of this package: start it again.
         part.restart().map_err(io)?;
         return Err(Stop::Dropped("The download stopped".into()));
     }
@@ -325,15 +288,12 @@ pub(crate) async fn receive(
     Ok(())
 }
 
-/// Fetch the rest of `part` from `url`, resuming a dropped connection; the digest of the whole.
 pub(crate) async fn receive_all(
     client: &reqwest::Client,
     url: &str,
     part: &mut Part,
     progress: &futures::channel::mpsc::UnboundedSender<(u64, u64)>,
 ) -> Result<String, String> {
-    // A connection that drops part way carries on from the bytes already here, as long as the
-    // server can send the rest (`Range`); the update is never started over for one dropped link.
     let mut resumes = 0;
     loop {
         match receive(client, url, part, progress).await {
@@ -353,30 +313,19 @@ pub(crate) async fn receive_all(
     part.finish().map_err(|cause| cause.to_string())
 }
 
-/// Downloads kept from one start to the next, a folder for each version in the downloads root:
-/// a package already downloaded and checked is used again, and one cut short (KChess quit, the
-/// computer slept) carries on from its `.part`. Before, each start cleared the last one's
-/// download, so quitting before installing meant fetching the whole package again.
 pub(crate) const KEPT: &str = ".kept";
 
-/// Where `version`'s download is kept.
 pub fn kept_folder(root: &Path, version: &str) -> PathBuf {
     root.join(KEPT).join(version)
 }
 
-/// Held (shared) by each KChess whose staged update is the package in that kept folder.
 const STAGED: &str = ".staged";
 
-/// A checked download, and the hold on its folder (`hold_kept`) while it is offered.
 pub struct Downloaded {
     pub path: PathBuf,
     pub hold: Option<std::fs::File>,
 }
 
-/// Holds the kept download `folder` for as long as the answer lives, so another KChess's
-/// `prune_kept` leaves it: a newer download elsewhere removed a package this app still offered,
-/// and installing it failed. Taken before the download's own lock is let go, so no cleanup comes
-/// between the two.
 pub(crate) fn hold_kept(folder: &Path) -> Option<std::fs::File> {
     let hold = std::fs::File::options()
         .create(true)
@@ -388,8 +337,6 @@ pub(crate) fn hold_kept(folder: &Path) -> Option<std::fs::File> {
     Some(hold)
 }
 
-/// Remove the kept downloads `stale` names (by version), except one another KChess is still
-/// downloading into (its folder's lock is held) or offers as ready (`hold_kept`).
 pub fn prune_kept(root: &Path, stale: impl Fn(Option<Version>) -> bool) {
     let Ok(entries) = std::fs::read_dir(root.join(KEPT)) else {
         return;
@@ -412,7 +359,6 @@ pub fn prune_kept(root: &Path, stale: impl Fn(Option<Version>) -> bool) {
     }
 }
 
-/// A small release file's text (the checksums or their signature).
 pub(crate) async fn small_file(
     client: &reqwest::Client,
     release: &Release,
@@ -440,11 +386,6 @@ pub(crate) async fn small_file(
     .await
 }
 
-/// Download `asset` into `folder` (its version's kept folder) and check it against the
-/// release's digest; the downloaded file. `progress` hears the bytes received so far. The
-/// checksums must be signed by `key` when there is one (`update_key()`, the release key). The
-/// checksums sit in the same release as the packages, so on their own they only catch a broken
-/// download: the signature is what stops a replaced package.
 pub(crate) async fn download_signed(
     release: Release,
     asset: Asset,
@@ -476,8 +417,6 @@ pub(crate) async fn download_signed(
         .ok_or("The release lists no checksum for this package")?;
     let fail = |cause: std::io::Error| cause.to_string();
     std::fs::create_dir_all(&folder).map_err(fail)?;
-    // One download of a version at a time: another KChess downloading it is waited for, and its
-    // finished package is then used here too.
     let lock = std::fs::File::options()
         .create(true)
         .truncate(false)
@@ -511,7 +450,6 @@ pub(crate) async fn download_signed(
     let url = &asset.browser_download_url;
     let mut digest = receive_all(&client, url, &mut part, &progress).await;
     if carried > 0 && digest.as_ref().is_ok_and(|digest| *digest != expected) {
-        // What an earlier start left was not this package's beginning: fetch it all again.
         log("the kept part did not match; downloading it again");
         part.restart().map_err(fail)?;
         digest = receive_all(&client, url, &mut part, &progress).await;
@@ -533,8 +471,6 @@ pub(crate) async fn download_signed(
     })
 }
 
-/// Unpack a macOS update's zip into `folder` with `tools`' `ditto`; the `.app` it holds. The zip
-/// stays where it was kept, so a later start can unpack it again.
 #[allow(
     clippy::disallowed_methods,
     reason = "the updater's own thread runs it (`on_runtime`); allowed, not expected, since some platforms' builds have no such call"
@@ -561,9 +497,6 @@ pub(crate) fn unpack(tools: &Tools, archive: &Path, folder: &Path) -> Result<Pat
         .ok_or_else(|| "The update holds no app".into())
 }
 
-/// Download and check `asset` (of `package`) into its kept `folder`, and stage it: the new
-/// bundle unpacked into `work` on macOS, else the package itself. With the installation
-/// `install` known, the update must be signed as the running app is.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn fetch(
     release: Release,
@@ -577,7 +510,6 @@ pub(crate) async fn fetch(
 ) -> Result<Downloaded, String> {
     let tools = Tools::system();
     let file = download_signed(release, asset, folder, progress, key).await?;
-    // The bundle unpacked on macOS is this app's own: its download needs no hold.
     let staged = match package {
         Package::MacZip => Downloaded {
             path: unpack(&tools, &file.path, &work)?,
@@ -591,8 +523,6 @@ pub(crate) async fn fetch(
     Ok(staged)
 }
 
-/// The update patch from this installation's version `current` to `release`, when the release
-/// has one for the package this app updates from and it is the smaller download.
 pub(crate) fn patch_asset(release: &Release, package: Package, current: &str) -> Option<Asset> {
     let version = release.tag_name.trim_start_matches('v');
     let name = asset_name(version, package)?;
@@ -605,9 +535,6 @@ pub(crate) fn patch_asset(release: &Release, package: Package, current: &str) ->
         .cloned()
 }
 
-/// The update to `release` staged for `install`: by its patch when the release has one for
-/// `current`, by the whole package `asset` when it has none, or when this installation's files
-/// are not the ones the patch starts from (a file deleted or changed since it was installed).
 #[allow(clippy::too_many_arguments)]
 pub async fn fetch_update(
     release: Release,
@@ -654,18 +581,12 @@ pub async fn fetch_update(
     .await
 }
 
-/// `use_file` with the downloaded file, its folder still held: the patch is read after its
-/// download, and another KChess's cleanup once removed it in between, so the rebuild failed and
-/// the whole package was downloaded instead.
 pub(crate) fn while_held<T>(downloaded: Downloaded, use_file: impl FnOnce(&Path) -> T) -> T {
     let answer = use_file(&downloaded.path);
     drop(downloaded);
     answer
 }
 
-/// `fetch` by the update patch `delta` from `current`: download it into the kept `folder`,
-/// rebuild the new release from the installed files into `work`, and check what it made as a
-/// whole package's download is checked.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn fetch_patch(
     release: Release,
@@ -699,14 +620,11 @@ pub(crate) async fn fetch_patch(
     Ok(staged)
 }
 
-/// Where this identity's downloads go: a folder of this user's, never the shared temporary folder,
-/// where another user could replace a checked package before it is installed.
 pub fn downloads_root() -> Result<PathBuf, String> {
     let cache = dirs::cache_dir().ok_or("KChess has no folder to download updates to")?;
     downloads_in(&cache)
 }
 
-/// `kchess-update/PREFIX` in `cache`, each folder private to this user.
 pub(crate) fn downloads_in(cache: &Path) -> Result<PathBuf, String> {
     std::fs::create_dir_all(cache).map_err(|cause| cause.to_string())?;
     let parent = cache.join("kchess-update");
@@ -716,8 +634,6 @@ pub(crate) fn downloads_in(cache: &Path) -> Result<PathBuf, String> {
     Ok(root)
 }
 
-/// Make `dir` a folder only its owner can use, refusing a link or another user's folder (its
-/// owner must be `owner`'s).
 pub(crate) fn private_dir(dir: &Path, owner: &Path) -> Result<(), String> {
     let refused = || format!("The update folder {} is not private", dir.display());
     match std::fs::create_dir(dir) {
@@ -746,8 +662,6 @@ pub(crate) fn private_dir(dir: &Path, owner: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// This app's download folder in the root: kept from every other KChess (another profile, a
-/// development build) by a lock held while this app runs, and removed once it is not.
 pub struct Workspace {
     pub path: PathBuf,
     pub(crate) _held: std::fs::File,
@@ -756,7 +670,6 @@ pub struct Workspace {
 impl Workspace {
     pub fn open(root: &Path) -> Result<Self, String> {
         let fail = |cause: std::io::Error| cause.to_string();
-        // One app at a time clears stopped apps' folders and claims its own.
         let guard = std::fs::File::options()
             .create(true)
             .truncate(false)

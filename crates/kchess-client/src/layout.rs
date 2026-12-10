@@ -18,7 +18,7 @@ use crate::handle::Mode;
 pub const APP_NAME: &str = installed::PROFILE;
 
 /// How a variable of the environment is read.
-type Var = Box<dyn Fn(&str) -> Option<OsString>>;
+type Var = Box<dyn Fn(&str) -> Option<OsString> + Send + Sync>;
 
 /// What the layout is read from: the environment, the running executable's folder and this
 /// repository's `target` folder (development builds find what `cargo xtask` built there).
@@ -43,6 +43,33 @@ impl Layout {
             target: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target"),
             dev: kchess_host::dev_overrides(),
         }
+    }
+
+    pub fn with(self, name: &str, value: impl Into<OsString>) -> Layout {
+        self.overlaid(name, Some(value.into()))
+    }
+
+    pub fn without(self, name: &str) -> Layout {
+        self.overlaid(name, None)
+    }
+
+    fn overlaid(self, name: &str, value: Option<OsString>) -> Layout {
+        let (name, beneath) = (name.to_string(), self.var);
+        Layout {
+            var: Box::new(move |asked| {
+                if asked == name {
+                    value.clone()
+                } else {
+                    beneath(asked)
+                }
+            }),
+            ..self
+        }
+    }
+
+    pub fn update_feed(&self) -> Option<String> {
+        self.dev_path("KCHESS_UPDATE_FEED")
+            .map(|feed| feed.to_string_lossy().into_owned())
     }
 
     /// A variable; set but empty counts as unset.
@@ -313,6 +340,38 @@ mod tests {
         );
         assert_eq!(packaged.test, None);
         assert_eq!(overridden.service_binary(), Some(service));
+    }
+
+    #[test]
+    fn a_frontend_passes_its_own_switches_over_the_environments() {
+        let programs = tempfile::tempdir().expect("programs");
+        let environment = [
+            ("HOME", HOME),
+            ("KCHESS_CORE_MODE", "service"),
+            ("KCHESS_UPDATE_FEED", "https://feed.example/"),
+        ];
+        assert_eq!(
+            layout(&environment, programs.path())
+                .update_feed()
+                .as_deref(),
+            Some("https://feed.example/")
+        );
+        let passed = layout(&environment, programs.path())
+            .with("KCHESS_CORE_MODE", "embedded")
+            .with("KCHESS_STORE_DEBUG", "1")
+            .with("KCHESS_TEST_LICHESS_BASE", "http://127.0.0.1:7/")
+            .without("KCHESS_UPDATE_FEED");
+        assert_eq!(mode_name(passed.mode(false)), "embedded");
+        assert_eq!(passed.update_feed(), None);
+        assert_eq!(passed.home(), home());
+        assert_eq!(
+            passed
+                .config(Path::new("/profile"), false)
+                .test
+                .and_then(|test| test.lichess_origin)
+                .as_deref(),
+            Some("http://127.0.0.1:7")
+        );
     }
 
     fn mode_name(mode: Result<Mode, String>) -> String {

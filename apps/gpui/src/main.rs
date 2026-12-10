@@ -115,10 +115,14 @@ fn main() {
         cx.activate(true);
     });
     app.run(move |cx| {
+        cx.set_global(core::AppLayout(std::sync::Arc::new(
+            kchess_client::Layout::current(),
+        )));
         startup::init(cx);
         cx.set_global(kchess_ui::Logger(log::write));
         motion::init(cx);
         kchess_ui::contrast::init(cx);
+        kchess_ui::text_scale::init(cx);
         kchess_ui::locale::follow_system();
         kchess_ui::text::follow_environment();
         kchess_ui::direction::follow_language(cx);
@@ -182,6 +186,7 @@ fn start_models(profile: startup::Profile, cx: &mut App) {
     ai::init(cx);
     lichess_engines::init(cx);
     puzzle_db::init(cx);
+    kchess_ui_data::downloads::handle(cx);
     game_db::init(cx);
     updates::init(cx);
     sound::init(cx);

@@ -3,7 +3,6 @@ use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
-use tokio::time::Instant;
 
 use crate::time::now_ms;
 
@@ -11,7 +10,6 @@ mod sync;
 
 use serde::Deserialize;
 use serde_json::Value;
-use tokio::sync::OnceCell;
 use tokio_util::sync::CancellationToken;
 
 use super::client::{Auth, Lane, LichessClient, TokenSource};
@@ -272,8 +270,8 @@ pub struct Lichess {
     host: Arc<dyn Host>,
     login_epoch: AtomicU64,
     account_epochs: Mutex<HashMap<String, u64>>,
-    profiles: Mutex<HashMap<String, (Instant, Value)>>,
-    pending: Mutex<HashMap<String, Arc<OnceCell<CoreResult<Value>>>>>,
+    profiles: TtlCache<Value>,
+    pending: crate::tasks::SingleFlight<CoreResult<Value>>,
     last_following: Mutex<HashMap<String, Value>>,
     last_following_epoch: AtomicU64,
     syncs: crate::tasks::SingleFlight<CoreResult<usize>>,
@@ -281,6 +279,7 @@ pub struct Lichess {
 }
 
 use crate::tasks::lock;
+use kchess_core_base::cache::TtlCache;
 
 impl Lichess {
     pub fn new(
@@ -298,8 +297,8 @@ impl Lichess {
             host,
             login_epoch: AtomicU64::new(0),
             account_epochs: Mutex::new(HashMap::new()),
-            profiles: Mutex::new(HashMap::new()),
-            pending: Mutex::new(HashMap::new()),
+            profiles: TtlCache::new(PROFILE_TTL, PROFILE_CACHE_MAX),
+            pending: crate::tasks::SingleFlight::default(),
             last_following: Mutex::new(HashMap::new()),
             last_following_epoch: AtomicU64::new(0),
             syncs: crate::tasks::SingleFlight::default(),
@@ -418,7 +417,10 @@ impl Lichess {
             };
             let revoked = tokio::time::timeout(
                 REVOKE_TIMEOUT,
-                self.client.delete("/api/token", &auth).send(),
+                self.client
+                    .delete("/api/token", &auth)
+                    .lane(Lane::Interactive)
+                    .send(),
             )
             .await;
             let failure = match revoked {
@@ -452,14 +454,13 @@ impl Lichess {
         self.login_epoch.fetch_add(1, Ordering::SeqCst);
         let running = self.syncs.running();
         self.cancel_account_syncs(&running);
-        lock(&self.profiles).clear();
+        self.profiles.clear();
         lock(&self.last_following).clear();
     }
 
     pub fn forget_profile(&self, username: &str) {
-        let mut profiles = lock(&self.profiles);
-        profiles.remove(&profile_key(username, "profile"));
-        profiles.remove(&profile_key(username, "rating"));
+        self.profiles.remove(&profile_key(username, "profile"));
+        self.profiles.remove(&profile_key(username, "rating"));
     }
 
     pub(crate) async fn as_owner<T, F, Fut>(
@@ -586,32 +587,12 @@ impl Lichess {
             return Ok(value);
         }
         let epoch = self.account_epoch(account);
-        let pending_key = format!("{epoch}:{key}");
-        let cell = {
-            let mut pending = lock(&self.pending);
-            if pending.len() > 256 {
-                pending.retain(|_, cell| Arc::strong_count(cell) > 1);
-            }
-            Arc::clone(
-                pending
-                    .entry(pending_key.clone())
-                    .or_insert_with(|| Arc::new(OnceCell::new())),
+        self.pending
+            .run(
+                &format!("{epoch}:{key}"),
+                self.fetch_and_cache(key, account, epoch, load),
             )
-        };
-        let result = cell
-            .get_or_init(|| async { self.fetch_and_cache(key, account, epoch, load).await })
             .await
-            .clone();
-        if cell.get().is_some() {
-            let mut pending = lock(&self.pending);
-            if pending
-                .get(&pending_key)
-                .is_some_and(|entry| Arc::ptr_eq(entry, &cell))
-            {
-                pending.remove(&pending_key);
-            }
-        }
-        result
     }
 
     async fn fetch_and_cache<F, Fut>(
@@ -685,29 +666,11 @@ impl Lichess {
     }
 
     fn memory_value(&self, key: &str) -> Option<Value> {
-        let mut profiles = lock(&self.profiles);
-        let fresh = profiles
-            .get(key)
-            .filter(|(stored, _)| stored.elapsed() < PROFILE_TTL)
-            .map(|(_, value)| value.clone());
-        if fresh.is_none() {
-            profiles.remove(key);
-        }
-        fresh
+        self.profiles.get(key)
     }
 
     fn remember(&self, key: &str, value: &Value) {
-        let mut profiles = lock(&self.profiles);
-        if profiles.len() >= PROFILE_CACHE_MAX
-            && !profiles.contains_key(key)
-            && let Some(oldest) = profiles
-                .iter()
-                .min_by_key(|(_, (stored, _))| *stored)
-                .map(|(key, _)| key.clone())
-        {
-            profiles.remove(&oldest);
-        }
-        profiles.insert(key.to_string(), (Instant::now(), value.clone()));
+        self.profiles.insert(key.to_string(), value.clone());
     }
 
     pub async fn cached_profile(&self, username: &str) -> CoreResult<CachedProfile> {

@@ -79,7 +79,8 @@ pub struct ComputerSession {
 
 /// One session, of whichever kind: what a page saves and what `session` answers.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
-#[serde(untagged)]
+#[serde(untagged, remote = "Self")]
+#[schemars(rename = "SessionDocument")]
 pub enum SessionDocument {
     Analysis(AnalysisSession),
     Local(LocalSession),
@@ -144,6 +145,19 @@ impl SessionDocument {
 }
 
 pub const SESSION_REFUSED: crate::said::Said = crate::said::THIS_SESSION_CANNOT_BE_SAVED;
+
+impl Serialize for SessionDocument {
+    fn serialize<S: serde::Serializer>(&self, written: S) -> Result<S::Ok, S::Error> {
+        SessionDocument::serialize(self, written)
+    }
+}
+
+impl<'de> Deserialize<'de> for SessionDocument {
+    fn deserialize<D: serde::Deserializer<'de>>(sent: D) -> Result<Self, D::Error> {
+        let value = crate::decode::as_sent(sent)?;
+        SessionDocument::deserialize(value).map_err(|_| serde::de::Error::custom(SESSION_REFUSED))
+    }
+}
 
 const ANALYSIS_VERSION: u8 = 1;
 const LOCAL_VERSION: u8 = 1;

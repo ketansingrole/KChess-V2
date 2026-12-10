@@ -87,7 +87,7 @@ impl WatchPage {
         let Some(tour) = self.broadcasts.tour.as_ref() else {
             return;
         };
-        let id = LichessId(tour.id.clone());
+        let id = LichessId::new(tour.id.clone());
         let tabs = &mut self.broadcasts.tabs;
         tabs.tab = tab;
         tabs.player = None;
@@ -98,7 +98,7 @@ impl WatchPage {
                 cx,
                 "watch",
                 |this: &mut WatchPage| &mut this.broadcasts.tabs.reads,
-                core.lookup(calls::BroadcastPlayers { tour_id: id }),
+                core.lookup(id.map(|tour_id| calls::BroadcastPlayers { tour_id })),
                 |this, answer, _| {
                     if let Ok(players) = answer {
                         this.broadcasts.tabs.players = Some(players);
@@ -109,7 +109,7 @@ impl WatchPage {
                 cx,
                 "watch",
                 |this: &mut WatchPage| &mut this.broadcasts.tabs.reads,
-                core.lookup(calls::BroadcastTeams { tour_id: id }),
+                core.lookup(id.map(|tour_id| calls::BroadcastTeams { tour_id })),
                 |this, answer, _| {
                     if let Ok(teams) = answer {
                         this.broadcasts.tabs.teams = Some(teams);
@@ -125,10 +125,12 @@ impl WatchPage {
         let Some(tour) = self.broadcasts.tour.as_ref() else {
             return;
         };
-        let call = cx.global::<AppCore>().lookup(calls::BroadcastPlayerGames {
-            tour_id: LichessId(tour.id.clone()),
-            player: BroadcastPlayerId(player),
-        });
+        let call = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::BroadcastPlayerGames {
+                tour_id: LichessId::new(tour.id.clone())?,
+                player: BroadcastPlayerId::new(player)?,
+            })
+        }));
         self.broadcasts.tabs.reads.load(
             cx,
             "watch",

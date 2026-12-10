@@ -7,7 +7,7 @@ use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, GameDbGameId};
-use kchess_contracts::types::{GameDbQuery, GameDbRow};
+use kchess_contracts::types::{GameDbQuery, GameDbQueryFields, GameDbRow};
 use kchess_ui::direction::h_flex;
 use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
@@ -141,13 +141,17 @@ impl DatabaseFinder {
             cx.notify();
             return;
         };
-        let query = GameDbQuery {
+        let query = GameDbQueryFields {
             database,
             player: self.typed(cx),
             limit: LISTED,
-            ..GameDbQuery::default()
+            ..GameDbQueryFields::default()
         };
-        let request = cx.global::<AppCore>().lookup(calls::GameDbGames { query });
+        let request = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::GameDbGames {
+                query: GameDbQuery::new(query)?,
+            })
+        }));
         self.loading.load(
             cx,
             "guess",
@@ -167,10 +171,12 @@ impl DatabaseFinder {
             return;
         };
         let side = self.typed(cx).and_then(|typed| side_of(game, &typed));
-        let request = cx.global::<AppCore>().lookup(calls::GameDbGame {
-            database: DatabaseId(database),
-            game: GameDbGameId(game.id),
-        });
+        let request = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::GameDbGame {
+                database: DatabaseId::new(database)?,
+                game: GameDbGameId::new(game.id)?,
+            })
+        }));
         let epoch = self.open_epoch.start();
         self.opening = Some(index);
         self.open_error = None;

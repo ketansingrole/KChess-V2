@@ -150,7 +150,7 @@ impl ImportStudy {
         } else {
             given
         };
-        let answer = library.read(cx).command(StudyCommand::SaveChapters {
+        let answer = library.read(cx).command(StudyCommandFields::SaveChapters {
             name,
             chapters: chapters
                 .iter()

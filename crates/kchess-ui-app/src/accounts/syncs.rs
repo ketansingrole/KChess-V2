@@ -25,9 +25,11 @@ impl Accounts {
         let core = cx.global::<AppCore>().clone();
         let before: f64 = self.total_downloaded();
         let sent = self.reads.edits();
-        let synced = core.request(calls::SyncGames {
-            username: username.map(Username),
-        });
+        let synced = core.request(calls::build(|| {
+            Ok(calls::SyncGames {
+                username: username.map(Username::new).transpose()?,
+            })
+        }));
         cx.spawn_in(window, async move |this, cx| {
             let result = synced.await;
             let Ok(usage_read) = this.update(cx, |this, _| this.usage_reads.start()) else {

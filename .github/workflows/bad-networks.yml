@@ -1,0 +1,52 @@
+name: Bad networks
+# The Lichess client through an impairing proxy, in real time: 3G, hotel Wi-Fi that resets and
+# roams, a stream that dies silently, over HTTP/1.1 and HTTP/2
+# (crates/kchess-core-lichess/tests/lichess/lichess_bad_networks.rs). Each scenario fails past its
+# limit, so a change that brings back a freeze or a failed read shows up here by name, nightly.
+# The numbers and what they were before are in docs/benchmarks/2026-12-10-slow-networks.md.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bad-networks:
+    runs-on: ubuntu-latest
+    # The scenarios take about six minutes on top of the build; a hung read gives up after 90 s.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # CI's caches, read only: this workflow saves none of its own.
+      - uses: ./.github/actions/rust-cache
+        with:
+          shared-key: check
+          save-if: false
+      # One scenario at a time: they measure time, and share the request count they report.
+      - name: Scenarios
+        run: |
+          cargo test -p kchess-core-lichess --locked --test lichess bad_networks -- \
+            --ignored --nocapture --test-threads=1
+
+  # A scheduled run's failure opens an issue, and its next pass closes it (.github/actions/scheduled-report).
+  report:
+    needs: [bad-networks]
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    # Its slowest green run took a few seconds.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/scheduled-report
+        with:
+          name: Bad networks
+          failed: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}

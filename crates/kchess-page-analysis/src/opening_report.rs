@@ -67,9 +67,11 @@ impl OpeningReport {
             report: None,
             loading: crate::loading::Loading::default(),
         };
-        let request = cx
-            .global::<AppCore>()
-            .lookup(calls::GameDbOpeningReport { fen: Fen(fen) });
+        let request = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::GameDbOpeningReport {
+                fen: Fen::new(fen)?,
+            })
+        }));
         this.loading.load(
             cx,
             "analysis",

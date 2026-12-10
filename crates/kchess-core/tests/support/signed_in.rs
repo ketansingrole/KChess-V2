@@ -12,6 +12,8 @@ use serde_json::{Value, json};
 /// The login `Alice` has, as Lichess sees it in `Authorization`.
 pub const ALICE_LOGIN: &str = "Bearer lip_alice";
 
+pub type Browser = Box<dyn Fn(String) + Send + Sync>;
+
 #[derive(Default)]
 pub struct SignedIn {
     core: OnceLock<Weak<Core>>,
@@ -19,6 +21,7 @@ pub struct SignedIn {
     pub events: Mutex<Vec<(String, Value)>>,
     /// The network the core sends through: `None` for the real one.
     transport: Option<Arc<dyn Transport>>,
+    pub browser: Mutex<Option<Browser>>,
 }
 
 impl Host for SignedIn {
@@ -52,6 +55,14 @@ impl Host for SignedIn {
             // Sealing is the identity here, both ways.
             HostRequest::SecretsDecrypt(sealed) => HostReply::Value(json!(sealed)),
             HostRequest::SecretsEncrypt(plain) => HostReply::Value(json!(plain)),
+            HostRequest::SecretsAvailable => HostReply::Value(json!(true)),
+            HostRequest::OpenExternal(url) => match self.browser.lock().unwrap().as_ref() {
+                Some(browser) => {
+                    browser(url);
+                    HostReply::done()
+                }
+                None => HostReply::Error("Not in this test.".into()),
+            },
             _ => HostReply::Error("Not in this test.".into()),
         };
         tokio::spawn(async move {

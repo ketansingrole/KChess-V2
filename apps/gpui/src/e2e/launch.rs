@@ -3,17 +3,17 @@ use std::time::{Duration, Instant};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, TestAppContext};
 
-use super::{Harness, draw, environment};
+use super::{Harness, draw, stand_in, use_layout};
 use crate::launch::Look;
 
 const WINDOW_BUDGET: Duration = Duration::from_secs(1);
 
 fn prepare(cx: &mut TestAppContext) -> tempfile::TempDir {
-    environment();
     let profile = tempfile::tempdir().expect("a temporary profile");
     crate::profile::TEST_DATA_DIR.set(Some(profile.path().to_path_buf()));
     cx.executor().allow_parking();
     cx.update(|cx| {
+        use_layout(cx, stand_in());
         crate::startup::init(cx);
         cx.set_reduce_motion(true);
     });
@@ -52,9 +52,12 @@ fn the_window_is_drawn_before_the_core_has_started(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_launch_window_becomes_the_workspace(cx: &mut TestAppContext) {
     let profile = prepare(cx);
-    let dir = profile.path().to_path_buf();
+    let (layout, dir) = (
+        cx.update(|cx| crate::core::layout(cx)),
+        profile.path().to_path_buf(),
+    );
     let opening =
-        cx.update(|cx| cx.background_spawn(async move { crate::core::open_profile(dir) }));
+        cx.update(|cx| cx.background_spawn(async move { crate::core::open_profile(&layout, dir) }));
     cx.update(|cx| crate::launch::begin_with(Look::default(), opening, cx, crate::startup::start));
     super::started(cx);
     let windows = cx.update(|cx| cx.windows());

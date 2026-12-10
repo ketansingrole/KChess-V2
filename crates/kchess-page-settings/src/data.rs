@@ -350,11 +350,13 @@ impl SettingsPage {
             };
             let _ = flushed.await;
             let Ok(export) = this.update(cx, |_, cx| {
-                cx.global::<AppCore>().request(calls::SettingsExport {
-                    path: kchess_contracts::check::SettingsFilePath(
-                        path.to_string_lossy().into_owned(),
-                    ),
-                })
+                cx.global::<AppCore>().request(calls::build(|| {
+                    Ok(calls::SettingsExport {
+                        path: kchess_contracts::check::SettingsFilePath::new(
+                            path.to_string_lossy().into_owned(),
+                        )?,
+                    })
+                }))
             }) else {
                 return;
             };
@@ -400,9 +402,11 @@ impl SettingsPage {
                 return;
             };
             let Ok(import) = this.update(cx, |_, cx| {
-                cx.global::<AppCore>().request(calls::SettingsImport {
-                    path: kchess_contracts::check::SettingsFilePath(path),
-                })
+                cx.global::<AppCore>().request(calls::build(|| {
+                    Ok(calls::SettingsImport {
+                        path: kchess_contracts::check::SettingsFilePath::new(path)?,
+                    })
+                }))
             }) else {
                 return;
             };

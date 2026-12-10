@@ -1,0 +1,65 @@
+# 0157. Lichess is asked one thing at a time, and a dead HTTP/2 connection is found by a ping
+
+Status: Accepted, 2026-12-10.
+
+## Context
+Lichess's API documentation (the "Rate limiting" section of the introduction, `lichess-org/api`
+`doc/specs/lichess-api.yaml`) says: "Only make one request at a time." After a 429, "waiting one
+minute before retrying will be sufficient" in most cases. Its explorer and tablebase
+(`explorer.lichess.org`, `tablebase.lichess.org`) are part of the same API and state no rule of
+their own.
+
+KChess did not follow the first rule:
+
+- two ordinary requests ran at once, and each gave its place up when its headers arrived, so more
+  bodies could be downloading at the same time;
+- a read Lichess had not answered after 5 s was sent again beside itself, up to three copies at
+  once (added for bad networks the same day, PR #1011);
+- each lookup origin took sixteen requests at once.
+
+The second copy was also no fix on the real site. Lichess answers over HTTP/2, so every request
+shares one connection, and the copy went down the same dead connection as the request it
+replaced. A request that timed out left that connection in the pool, so after a silent drop
+(hotel Wi-Fi roaming, a captive portal) every later request failed after 30 s. On Linux this lasted
+until TCP gave up, and on macOS for minutes. The benchmark over HTTP/2
+(`docs/benchmarks/2026-12-10-slow-networks.md`) left reads unanswered for over a minute.
+
+## Decision
+- One ordinary request at a time on `lichess.org`, holding its place until its body has been read
+  (`ORDINARY_AT_ONCE`). One action the player is waiting on may go beside it (`ACTIONS_BESIDE`):
+  a game action (a move, resign, draw, takeback), so a slow read never costs a player their clock,
+  or the login revoked on sign-out, which otherwise gave up behind a slow read and left the token
+  valid. This is the one exception taken to the rule, on purpose.
+- Live streams (the event, game and seek streams, TV) and an engine provider's long poll take no
+  place: the Board API is built on a stream that stays open while moves are sent, and a stream
+  waiting for Lichess's headers, or a long poll waiting for work, must not hold up every other
+  request. They still wait out a 429's cooldown. An export takes a place until Lichess answers,
+  then streams beside the rest; exports still run one at a time (the bulk lane).
+- One lookup at a time on each of the explorer and the tablebase (`LOOKUPS_AT_ONCE`). The
+  explorer panel already drops a lookup its position has moved on from.
+- No request is sent beside itself. A read whose connection broke before any answer is sent again
+  after it failed, at most twice (`RESENDS`), within its deadline.
+- Every client pings an HTTP/2 connection that has been silent for 10 s while a request is open,
+  and drops it if the ping is not answered within 10 s (`kchess_host::http`). The request on it
+  fails as never answered and is sent again on a new connection. Lichess's streams send a
+  keep-alive every 7 s, so a healthy event stream is never pinged.
+- The 429 handling stays: a minute when Lichess names no wait, its `Retry-After` otherwise.
+
+## Consequences
+On a slow link, a large read (an opening tree, a long game list) now holds up the next one until
+its body is in. A dead HTTP/2 connection is found after at most 20 s, and usually after 10 s.
+
+A timeout inside HTTP/2 (its ping going unanswered) counts as a connection that died, so the read
+on it is sent again (`NetError::never_answered`); a timeout of the request's own still is not.
+
+Over HTTP/1.1, which Lichess only speaks behind a proxy that downgrades the connection, nothing
+pings: a read on a dead connection waits out its 30 s deadline, where the copy beside it used to
+answer after 5 s. Abandoning a read after a few seconds and sending it again would keep to one at
+a time, but would send Lichess every slow read twice; that was not taken.
+
+## Where
+- `crates/kchess-core-lichess/src/lichess/policy.rs`: `ORDINARY_AT_ONCE`, `ACTIONS_BESIDE`,
+  `LOOKUPS_AT_ONCE`, `Hold`, `answered`
+- `crates/kchess-host/src/http.rs`: `SILENT_CONNECTION_PINGED_AFTER`,
+  `UNANSWERED_PING_DROPS_CONNECTION_AFTER`
+- `crates/kchess-core-lichess/tests/lichess/lichess_bad_networks.rs`: the HTTP/2 scenarios

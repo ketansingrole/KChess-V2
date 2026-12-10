@@ -5,7 +5,7 @@
 //! (`kchess_domain::training::guess`); the other side's moves are played for you.
 
 use kchess_contracts::calls;
-use kchess_contracts::types::{AnalysisRequest, AnalysisUpdate, EngineLine};
+use kchess_contracts::types::{AnalysisRequestFields, AnalysisUpdate, EngineLine};
 use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -677,7 +677,7 @@ impl GuessMoves {
         let Some(position) = view::position_at(&game.setup, &history, history.len()) else {
             return;
         };
-        let request = AnalysisRequest {
+        let request = AnalysisRequestFields {
             fen: kchess_domain::rules::make_fen(&position),
             lines: if matches!(probe, Probe::Best(_)) {
                 LINES

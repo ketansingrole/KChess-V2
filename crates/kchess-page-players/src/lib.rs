@@ -1,12 +1,3 @@
-//! Players: look up any Lichess player — their profile, whether they are
-//! online, your record against them, their rating history, their record in a speed, and their
-//! recent games and tournaments — and follow, challenge, message or watch them. A Chess.com
-//! player is looked up too, with their rating, best rating and record in each speed (`chesscom`).
-//! Or look a player up on FIDE's rating lists, for their FIDE ratings and history (`fide`).
-//! Challenge opens Play on Lichess, Watch opens Watch and a tournament opens Tournaments, each
-//! through the shell (`kchess_ui_nav::link`), never naming the page.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
@@ -18,7 +9,6 @@
     )
 )]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
@@ -74,14 +64,12 @@ fn titles() -> impl Iterator<Item = LeaderboardTitles> {
         .filter(|title| !matches!(title, LeaderboardTitles::All | LeaderboardTitles::Titled))
 }
 
-/// Rating categories with a Lichess leaderboard: every one but correspondence.
 fn board_perfs() -> impl Iterator<Item = Perf> {
     Perf::ALL
         .into_iter()
         .filter(|perf| *perf != Perf::Speed(Speed::Correspondence))
 }
 
-/// The rating categories with their names, in `PERF_TYPES` order.
 fn perfs() -> impl Iterator<Item = (&'static str, &'static str)> {
     use kchess_domain::misc::constants::PERF_TYPES;
     use kchess_domain::records::ratings::perf_label;
@@ -90,7 +78,6 @@ fn perfs() -> impl Iterator<Item = (&'static str, &'static str)> {
         .map(|key| (*key, perf_label(key).unwrap_or(key)))
 }
 
-/// The rating category a key of `PERF_TYPES` (or of the leaderboard) names; blitz for any other.
 fn perf_type(key: &str) -> PerfType {
     PerfType::ALL
         .iter()
@@ -99,12 +86,10 @@ fn perf_type(key: &str) -> PerfType {
         .unwrap_or(PerfType::Blitz)
 }
 
-/// The speeds a player has games in, most played first.
 fn played_perfs(profile: &LichessUser) -> Vec<(&'static str, &'static str)> {
     profile.played(perfs())
 }
 
-/// "12 h" or "40 min" of play.
 fn hours(seconds: f64) -> String {
     let hours = seconds / 3600.;
     if hours >= 1. {
@@ -120,7 +105,6 @@ fn local_date(millis: f64) -> String {
         .unwrap_or_else(|| "?".into())
 }
 
-/// The open player's actions, as their buttons offer them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
     Follow,
@@ -129,7 +113,6 @@ pub enum Action {
     Watch,
 }
 
-/// Follow a player with the active account.
 fn follow(name: String, window: &mut Window, cx: &mut App) {
     kchess_ui_app::accounts::handle(cx).update(cx, |accounts, cx| {
         accounts.follow(name, window, cx, |_, _, _| {})
@@ -137,68 +120,42 @@ fn follow(name: String, window: &mut Window, cx: &mut App) {
 }
 
 pub struct PlayersPage {
-    /// Where players are looked up.
     site: GameSite,
-    /// The Chess.com player open, when `site` is Chess.com.
     chesscom: Option<kchess_contracts::types::ChesscomPlayer>,
-    /// The speed of the Chess.com player's record.
     chesscom_speed: kchess_contracts::types::ChesscomSpeed,
-    /// The scroll of the list inside it, kept to the list (`widgets::nested_scroll`).
     list_scroll: widgets::NestedScroll,
     input: Entity<InputState>,
     profile: Option<LichessUser>,
-    /// `UserPresence`, once known.
     status: Option<UserPresence>,
     perf: String,
     perf_select: Entity<SelectState<Vec<Choice>>>,
     stats: Option<PerfStats>,
-    /// `stats`' load, in the chosen speed.
     stats_loading: Loading,
-    /// `Crosstable` between the active account and the player.
     record: Option<Crosstable>,
-    /// What could not be read beside the profile, so "none" is not implied.
     extras_failed: Vec<text::Message>,
     games: Option<Vec<LichessGame>>,
     games_error: bool,
-    /// The tournaments they played and organised.
     events: tournaments::PlayerEvents,
     history: Entity<RatingSpeeds>,
-    /// `ActivityDay`s, once Lichess sent them.
     days: Option<Vec<ActivityDay>>,
     days_error: bool,
-    /// `LichessRelation` of the online account with the player; None without one to ask.
     relation: Option<LichessRelation>,
-    /// The online account `record` and `relation` were read as, so switching accounts reads them
-    /// again rather than showing another account's.
     extras_account: Option<String>,
-    /// Each read of `record` and `relation`; answers to an older one are dropped.
     account_epoch: Epoch,
-    /// The active account's private notes about the player; None until read.
     notes: Option<Vec<kchess_contracts::types::PlayerNote>>,
     notes_loading: Loading,
-    /// Lichess refused the notes for want of a permission.
-    /// The leaderboard shown while no player is open.
     board: Option<Vec<LeaderboardEntry>>,
-    /// Every category's top ten, shown instead while All categories is chosen.
     tops: Option<Vec<TopList>>,
-    /// `board`'s load.
     board_loading: Loading,
     board_perf: LeaderboardCategory,
     board_select: Entity<SelectState<Vec<Choice>>>,
     board_title: LeaderboardTitles,
     title_select: Entity<SelectState<Vec<Choice>>>,
-    /// The `board_loading` request whose titles `title_select` offers.
     title_choices_for: Option<Turn>,
-    /// `PlayerSuggestion`s for what is typed.
     names: NameMatches,
-    /// Each lookup of a player: the profile, and the requests that follow from it, which count
-    /// only while it is the latest.
     profile_loading: Loading,
-    /// The search looks in FIDE's rating lists rather than among Lichess's players.
     fide_search: bool,
-    /// The FIDE player open, in place of a Lichess one.
     fide: Option<FidePlayer>,
-    /// Each lookup of a FIDE player: the card, and their history after it.
     fide_loading: Loading,
     fide_history: Entity<RatingSpeeds>,
     focus: FocusHandle,
@@ -212,15 +169,12 @@ impl Focusable for PlayersPage {
 }
 
 impl PlayersPage {
-    /// Typing a name looks it up; Return picks the row chosen, or the name typed.
     fn name_field(&mut self, field: NameField, window: &mut Window, cx: &mut Context<Self>) {
         match field {
-            // The row chosen in the list under the field, or else the name typed.
             NameField::Entered(entered) if self.fide_search => self.enter_fide(entered, window, cx),
             NameField::Entered(Some(name)) => self.pick(name, window, cx),
             NameField::Entered(None) => self.lookup(None, window, cx),
             NameField::Changed => {
-                // A message about what was typed before goes with it.
                 self.profile_loading.clear_error();
                 self.fide_loading.clear_error();
                 if self.fide_search {
@@ -232,7 +186,6 @@ impl PlayersPage {
         }
     }
 
-    /// A speed chosen for the record.
     fn perf_chosen(
         &mut self,
         _: Entity<SelectState<Vec<Choice>>>,
@@ -251,7 +204,6 @@ impl PlayersPage {
         }
     }
 
-    /// A speed chosen for the leaderboard, kept for next time.
     fn board_chosen(
         &mut self,
         _: Entity<SelectState<Vec<Choice>>>,
@@ -389,7 +341,6 @@ impl PlayersPage {
         self
     }
 
-    /// The leaderboard of the chosen category, while no player is open.
     fn load_board(&mut self, cx: &mut Context<Self>) {
         self.board = None;
         self.tops = None;
@@ -421,7 +372,6 @@ impl PlayersPage {
         cx.notify();
     }
 
-    /// The leaderboard of one category, chosen from All categories.
     fn show_category(&mut self, perf: Perf, window: &mut Window, cx: &mut Context<Self>) {
         let category = LeaderboardCategory::Perf(perf);
         let chosen = SharedString::from(category.as_str());
@@ -433,20 +383,16 @@ impl PlayersPage {
         self.load_board(cx);
     }
 
-    /// Show only the leaderboard's players with `filter` (`all`, `titled` or one title).
     fn show_titles(&mut self, filter: LeaderboardTitles, cx: &mut Context<Self>) {
         if filter != self.board_title {
             self.board_title = filter;
             kchess_ui_app::prefs::set(cx, ViewPreference::LeaderboardTitle(Some(filter)));
-            // The chosen filter is offered even when the board has none of its players.
             self.title_choices_for = None;
             kchess_ui::with_window(cx, Self::sync_title_choices);
             cx.notify();
         }
     }
 
-    /// Offer the titles the loaded leaderboard has, each with how many of its players hold it:
-    /// as it comes, and as the filter changes.
     fn sync_title_choices(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(board) = &self.board else {
             return;
@@ -463,9 +409,7 @@ impl PlayersPage {
         });
     }
 
-    /// Players whose names start with what is typed, once typing settles.
     fn search_names(&mut self, cx: &mut Context<Self>) {
-        // Chess.com has no search to ask: only the names known here are offered.
         if self.site != GameSite::Lichess {
             self.names.forget();
             return;
@@ -480,8 +424,6 @@ impl PlayersPage {
         );
     }
 
-    /// A profile link opened elsewhere (`/players?name=`): look the Lichess player up, unless
-    /// shown.
     #[doc(hidden)]
     pub fn show_player(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.choose_fide(false, window, cx);
@@ -496,7 +438,6 @@ impl PlayersPage {
         self.lookup(Some(name), window, cx);
     }
 
-    /// A name offered under the field: looked up on the site chosen.
     fn pick_name(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
         if self.site == GameSite::Lichess {
             return self.show_player(&name, window, cx);
@@ -506,8 +447,6 @@ impl PlayersPage {
         self.lookup_chesscom(name, window, cx);
     }
 
-    /// Back from a player to the leaderboard: the profile, and any look-up still on its way, go,
-    /// and the field is emptied for the next name.
     fn show_leaderboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.profile_loading.stop();
         self.profile = None;
@@ -526,15 +465,12 @@ impl PlayersPage {
         kchess_ui_app::accounts::handle(cx).read(cx).active(cx)
     }
 
-    /// `lookup`: the profile first, then everything else about the player at once.
     fn lookup(&mut self, name: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         let name = name.unwrap_or_else(|| self.input.read(cx).value().trim().to_string());
         if self.site == GameSite::Chesscom {
             return self.lookup_chesscom(name, window, cx);
         }
         if !kchess_ui_board::game::is_username(&name) {
-            // This search replaces one still on its way: its answer would show that profile
-            // under this error and put its name back in the box over what was typed.
             self.profile_loading.refuse(if name.is_empty() {
                 text::players::ENTER_A_LICHESS_USERNAME
             } else {
@@ -544,7 +480,6 @@ impl PlayersPage {
             return;
         }
         let turn = self.profile_loading.start();
-        // A Lichess player replaces a FIDE one, and any look-up of one on its way.
         self.fide_loading.stop();
         self.fide = None;
         self.stats_loading.stop();
@@ -562,9 +497,11 @@ impl PlayersPage {
         self.names.clear();
         self.history.update(cx, |history, cx| history.clear(cx));
         cx.notify();
-        let profile = cx.global::<AppCore>().lookup(calls::Profile {
-            username: Username(name.clone()),
-        });
+        let profile = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::Profile {
+                username: Username::new(name.clone())?,
+            })
+        }));
         let task = cx.spawn_in(window, async move |this, cx| {
             let found = profile.await;
             this.update_in(cx, |this, window, cx| {
@@ -610,12 +547,13 @@ impl PlayersPage {
         self.load_days(&username, cx);
     }
 
-    /// What the player did lately on Lichess.
     fn load_days(&mut self, username: &str, cx: &mut Context<Self>) {
         let epoch = self.profile_loading.current();
-        let days = cx.global::<AppCore>().lookup(calls::Activity {
-            username: Username(username.to_string()),
-        });
+        let days = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::Activity {
+                username: Username::new(username.to_string())?,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let answer = days.await;
             this.update(cx, |this, cx| {
@@ -636,7 +574,6 @@ impl PlayersPage {
         self.profile_loading.hold(task);
     }
 
-    /// Block or unblock the player as the online account; blocking asks first.
     fn toggle_block(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(username), Some(relation)) = (self.username(), self.relation) else {
             return;
@@ -659,7 +596,6 @@ impl PlayersPage {
                     move |took, _, cx| {
                         if took {
                             page.update(cx, |page, cx| {
-                                // Another account or player since: its relation is read anew.
                                 if !page.account_epoch.is_current(account_epoch) {
                                     return;
                                 }
@@ -692,14 +628,15 @@ impl PlayersPage {
         );
     }
 
-    /// Your record against them, and whether they are online.
     fn load_extras(&mut self, username: &str, cx: &mut Context<Self>) {
         let epoch = self.profile_loading.current();
         let core = cx.global::<AppCore>().clone();
         self.load_account_extras(username, cx);
-        let presence = core.lookup(calls::Presence {
-            usernames: PresenceUsers(vec![username.to_string()]),
-        });
+        let presence = core.lookup(calls::build(|| {
+            Ok(calls::Presence {
+                usernames: PresenceUsers::new(vec![username.to_string()])?,
+            })
+        }));
         let key = username.to_lowercase();
         let task = cx.spawn(async move |this, cx| {
             let answer = presence.await;
@@ -721,8 +658,6 @@ impl PlayersPage {
         self.profile_loading.hold(task);
     }
 
-    /// The online account changed while a player is open: their record and relation were the
-    /// other account's, so read them again as this one.
     fn account_changed(&mut self, cx: &mut Context<Self>) {
         let Some(username) = self.username() else {
             return;
@@ -738,7 +673,6 @@ impl PlayersPage {
         }
     }
 
-    /// The online account's record against the player and how it stands with them on Lichess.
     fn load_account_extras(&mut self, username: &str, cx: &mut Context<Self>) {
         let account_epoch = self.account_epoch.start();
         self.record = None;
@@ -755,15 +689,16 @@ impl PlayersPage {
         else {
             return;
         };
-        // Kid mode on Lichess keeps no notes.
         if !kchess_ui_app::accounts::handle(cx).read(cx).kid_mode(cx) {
             self.load_notes(me.clone(), username, cx);
         }
         let core = cx.global::<AppCore>().clone();
-        let relation = core.lookup(calls::Relation {
-            account: Username(me.clone()),
-            username: Username(username.to_string()),
-        });
+        let relation = core.lookup(calls::build(|| {
+            Ok(calls::Relation {
+                account: Username::new(me.clone())?,
+                username: Username::new(username.to_string())?,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let answer = relation.await.warn_on_err();
             this.update(cx, |this, cx| {
@@ -777,10 +712,12 @@ impl PlayersPage {
             .ok();
         });
         self.account_epoch.hold(task);
-        let crosstable = core.lookup(calls::Crosstable {
-            a: Username(me),
-            b: Username(username.to_string()),
-        });
+        let crosstable = core.lookup(calls::build(|| {
+            Ok(calls::Crosstable {
+                a: Username::new(me)?,
+                b: Username::new(username.to_string())?,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let answer = crosstable.await;
             this.update(cx, |this, cx| {
@@ -801,16 +738,17 @@ impl PlayersPage {
         self.account_epoch.hold(task);
     }
 
-    /// Their record in the chosen speed.
     fn load_stats(&mut self, cx: &mut Context<Self>) {
         let Some(username) = self.username() else {
             return;
         };
         self.stats = None;
-        let stats = cx.global::<AppCore>().lookup(calls::PlayerPerf {
-            username: Username(username),
-            perf: perf_type(&self.perf),
-        });
+        let stats = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::PlayerPerf {
+                username: Username::new(username)?,
+                perf: perf_type(&self.perf),
+            })
+        }));
         self.stats_loading.load(
             cx,
             "players",
@@ -821,8 +759,6 @@ impl PlayersPage {
         cx.notify();
     }
 
-    /// Lichess's rating history (or one rebuilt from their recent
-    /// rated games when it sends none) and their recent games.
     fn load_activity(&mut self, cx: &mut Context<Self>) {
         let Some(username) = self.username() else {
             return;
@@ -831,10 +767,12 @@ impl PlayersPage {
         self.games = None;
         self.games_error = false;
         let core = cx.global::<AppCore>().clone();
-        let games = core.lookup(calls::RecentGames {
-            username: Username(username.clone()),
-            rated: None,
-        });
+        let games = core.lookup(calls::build(|| {
+            Ok(calls::RecentGames {
+                username: Username::new(username.clone())?,
+                rated: None,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let answer = games.await;
             this.update(cx, |this, cx| {
@@ -843,7 +781,6 @@ impl PlayersPage {
                 }
                 match answer {
                     Ok(games) => this.games = Some(games),
-                    // Lichess sometimes answers "not found" for every player's games.
                     Err(cause) => {
                         kchess_ui_app::loading::failure("players", &cause);
                         this.games_error = true;
@@ -854,18 +791,22 @@ impl PlayersPage {
             .ok();
         });
         self.profile_loading.hold(task);
-        let official = core.lookup(calls::RatingHistory {
-            username: Username(username.clone()),
-        });
+        let official = core.lookup(calls::build(|| {
+            Ok(calls::RatingHistory {
+                username: Username::new(username.clone())?,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let official = official.await.warn_on_err().unwrap_or_default();
             let rebuilt = if has_points(&official) {
                 None
             } else {
-                let rated = core.lookup(calls::RecentGames {
-                    username: Username(username),
-                    rated: Some(true),
-                });
+                let rated = core.lookup(calls::build(|| {
+                    Ok(calls::RecentGames {
+                        username: Username::new(username)?,
+                        rated: Some(true),
+                    })
+                }));
                 let rated = rated.await.warn_on_err().unwrap_or_default();
                 Some(kchess_domain::records::ratings::rating_series(
                     rated.iter().filter_map(LichessGame::rated_game),
@@ -886,7 +827,6 @@ impl PlayersPage {
         self.profile_loading.hold(task);
     }
 
-    /// Rated games on the profile but nothing to chart: Lichess withheld the data.
     fn withheld(&self, cx: &mut Context<Self>) -> Option<(SharedString, Retry)> {
         let played = self
             .profile
@@ -904,7 +844,6 @@ impl PlayersPage {
         })
     }
 
-    /// The player open on either site, as spelled there.
     fn shown_name(&self) -> Option<String> {
         self.username()
             .or_else(|| self.chesscom.as_ref().map(|player| player.username.clone()))
@@ -917,7 +856,6 @@ impl PlayersPage {
             .map(|profile| profile.username.clone())
     }
 
-    /// Run an action as its button does, if it is still allowed.
     pub(crate) fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         if !self.actions(cx).contains(&action) {
             return;
@@ -929,7 +867,6 @@ impl PlayersPage {
             Action::Follow => follow(username, window, cx),
             Action::Challenge => follow_link(Link::ChallengePlayer(username), window, cx),
             Action::Message => self.open_message(window, cx),
-            // Lichess finds the game they are playing.
             Action::Watch => follow_link(Link::WatchPlayer(username), window, cx),
         }
     }
@@ -961,7 +898,6 @@ impl PlayersPage {
     }
 }
 
-/// Whether a player with `title` passes the leaderboard's `filter`.
 fn title_shown(filter: LeaderboardTitles, title: Option<&str>) -> bool {
     match filter {
         LeaderboardTitles::All => true,
@@ -972,8 +908,6 @@ fn title_shown(filter: LeaderboardTitles, title: Option<&str>) -> bool {
     }
 }
 
-/// The leaderboard's title filters: everyone, the titled, and each title its players hold, with
-/// how many; `chosen` is kept even when none hold it.
 fn title_choices(board: &[LeaderboardEntry], chosen: LeaderboardTitles) -> Vec<Choice> {
     let held = |filter: LeaderboardTitles| {
         board
@@ -1032,7 +966,6 @@ impl Render for PlayersPage {
                     .child(events)
                     .child(days)
             } else {
-                // Record is a sidebar beside the profile and the games; activity runs under both.
                 v_flex()
                     .gap(space::L)
                     .child(
@@ -1157,7 +1090,6 @@ impl PageView for PlayersPage {
         }
         if !accounts.connected().is_empty() && not_me {
             actions.push(Action::Challenge);
-            // Kid mode on Lichess allows no messages.
             if !accounts.kid_mode(cx) {
                 actions.push(Action::Message);
             }
@@ -1173,7 +1105,6 @@ impl PageView for PlayersPage {
     }
 }
 
-/// A player's profile on Players.
 pub fn open_player(username: &str, window: &mut Window, cx: &mut App) {
     let username = username.to_string();
     kchess_ui_nav::shell::show::<PlayersPage>(window, cx, move |players, window, cx| {
@@ -1181,7 +1112,6 @@ pub fn open_player(username: &str, window: &mut Window, cx: &mut App) {
     });
 }
 
-/// A FIDE player's card on Players, by their FIDE id.
 pub fn open_fide_player(id: u64, window: &mut Window, cx: &mut App) {
     kchess_ui_nav::shell::show::<PlayersPage>(window, cx, move |players, window, cx| {
         players.show_fide(id, window, cx)

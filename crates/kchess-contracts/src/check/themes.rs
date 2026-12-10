@@ -1,6 +1,6 @@
 //! A custom theme file, checked as the core reads it from the profile's `themes` folder.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use kchess_domain::js;
 use kchess_domain::misc::patterns;
@@ -74,8 +74,10 @@ impl SentPalette {
 }
 
 /// A theme file: an id, a name (trimmed) and at least one palette of hex colors.
-impl Validate for AppTheme {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for ThemeFile {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentTheme = decode(value, |keys| match keys {
             [] => Some(crate::said::CHECK_A_THEME_FILE_MUST_BE_A_JSON_OBJECT),
             ["id"] => Some(crate::said::CHECK_A_THEME_NEEDS_AN_ID),
@@ -92,12 +94,24 @@ impl Validate for AppTheme {
         let dark = sent.dark.map(SentPalette::checked).transpose()?;
         let palette = Some(crate::said::CHECK_ADD_A_DARK_OR_LIGHT_PALETTE);
         ensure(light.is_some() || dark.is_some(), palette, "", String::new)?;
-        Ok(AppTheme {
+        Ok(ThemeFile(AppTheme {
             id: sent.id,
             name,
             light,
             dark,
             custom: None,
-        })
+        }))
     }
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct ThemeFile(AppTheme);
+
+impl ThemeFile {
+    pub fn into_theme(self) -> AppTheme {
+        self.0
+    }
+}
+
+parsed!(ThemeFile);

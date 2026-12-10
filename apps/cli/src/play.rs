@@ -6,7 +6,8 @@
 use kchess_contracts::calls::{self, CoreCall};
 use kchess_contracts::check::{ArchivedGame, LibraryId, Moves, SessionBase};
 use kchess_contracts::types::{
-    ComputerSession, EngineLevel, HistoryKind, PlayedGame, SessionDocument, SessionKind,
+    BestMoveOptions, ComputerSession, EngineLevel, HistoryKind, PlayedGame, SessionDocument,
+    SessionKind,
 };
 use std::time::{Duration, Instant};
 
@@ -197,8 +198,12 @@ impl Session<'_> {
                     .await;
                 }
                 Write::RemoveGame(id) => {
-                    self.save(calls::RemoveArchivedGame { id: LibraryId(id) })
-                        .await;
+                    self.save(calls::build(|| {
+                        Ok(calls::RemoveArchivedGame {
+                            id: LibraryId::new(id)?,
+                        })
+                    }))
+                    .await;
                 }
                 Write::SaveSession { kind, identity } => {
                     self.save_session(kind, SessionDocument::Archive(identity))
@@ -362,11 +367,13 @@ impl Session<'_> {
                     return;
                 }
             };
-            let search = self.core.request(calls::BestMove {
-                moves: Moves(request.moves.clone()),
-                level: request.level,
-                options: Some((&request.options).into()),
-            });
+            let search = self.core.request(calls::build(|| {
+                Ok(calls::BestMove {
+                    moves: Moves::new(request.moves.clone())?,
+                    level: request.level,
+                    options: Some(BestMoveOptions::new((&request.options).into())?),
+                })
+            }));
             let reply = search.await;
             let host = self.host();
             let Game::Computer(game) = &mut self.game else {

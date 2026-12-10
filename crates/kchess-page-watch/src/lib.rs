@@ -29,7 +29,9 @@ use kchess_contracts::ErrorKind;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, LichessId, PresenceUsers};
 use kchess_contracts::said::Said;
-use kchess_contracts::types::{TvChannel, UserPresence, WatchPhase, WatchPlayer, WatchTarget};
+use kchess_contracts::types::{
+    TvChannel, UserPresence, WatchPhase, WatchPlayer, WatchTarget, WatchTargetFields,
+};
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};

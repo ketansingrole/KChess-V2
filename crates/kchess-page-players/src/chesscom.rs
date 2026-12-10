@@ -4,7 +4,7 @@
 
 use super::cards::{detail_rows, player_heading};
 use super::*;
-use kchess_contracts::check::{ChesscomUsername, Validate as _};
+use kchess_contracts::check::{ChesscomUsername, check};
 use kchess_contracts::types::{ChesscomPlayer, ChesscomRating, ChesscomSpeed};
 use kchess_ui::space;
 use kchess_ui::text;
@@ -76,7 +76,7 @@ impl PlayersPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let username = match ChesscomUsername::validate(name.clone().into()) {
+        let username = match check::<ChesscomUsername>(name.clone().into()) {
             Ok(username) => username,
             Err(refusal) => {
                 self.profile_loading.refuse(if name.is_empty() {

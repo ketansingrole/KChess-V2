@@ -8,33 +8,33 @@ use kchess_domain::misc::constants::MAX_MOVES;
 use kchess_domain::misc::patterns;
 
 use super::*;
-use crate::types::StudySyncRequest;
+use crate::types::{StudySyncRequest, StudySyncRequestFields};
 
 /// A Lichess study's id, or empty for a new study (or a study's first chapter).
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct StudyId(pub String);
+pub struct StudyId(String);
 
-impl Validate for StudyId {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for StudyId {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         if matches!(&value, Value::String(text) if text.is_empty()) {
-            return Ok(StudyId::default());
+            return Ok(StudyId(String::new()));
         }
         check::<LichessId>(value).map(|LichessId(id)| StudyId(id))
     }
 }
 
 /// A chapter's name, trimmed: 1 to 100 characters.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct ChapterName(pub String);
+pub struct ChapterName(String);
 
-impl Validate for ChapterName {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for ChapterName {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, plain)?;
         let text = js::trim(&text);
         min_chars(text, 1, None, "")?;
@@ -65,14 +65,14 @@ pub(crate) fn move_list(moves: &[String]) -> Result<(), Refusal> {
 }
 
 /// A line of UCI moves.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct Moves(pub Vec<String>);
+pub struct Moves(Vec<String>);
 
-impl Validate for Moves {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for Moves {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let moves: Vec<String> = decode(value, move_list_messages)?;
         move_list(&moves)?;
         Ok(Moves(moves))
@@ -92,8 +92,10 @@ struct SentSync {
     pgn: Option<String>,
 }
 
-impl Validate for StudySyncRequest {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for StudySyncRequest {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         if !is_object(&value) {
             return Err(STUDY_SYNC);
         }
@@ -124,11 +126,19 @@ impl Validate for StudySyncRequest {
             "",
             String::new,
         )?;
-        Ok(StudySyncRequest {
+        Ok(StudySyncRequest(StudySyncRequestFields {
             account: account.to_owned(),
             study_id,
             baseline: sent.baseline.unwrap_or_default(),
             pgn: sent.pgn.unwrap_or_default(),
-        })
+        }))
     }
 }
+
+parsed!(StudyId, ChapterName, Moves, StudySyncRequest);
+
+text!(StudyId, ChapterName);
+
+value!(StudySyncRequest: StudySyncRequestFields);
+
+list!(Moves);

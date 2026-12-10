@@ -157,6 +157,8 @@ async fn pipe(
     let _ = reader.await;
 }
 
+const GIVEN_UP_AFTER: Duration = Duration::from_secs(90);
+
 static RECEIVED: AtomicUsize = AtomicUsize::new(0);
 
 async fn lichess() -> SocketAddr {
@@ -219,9 +221,80 @@ async fn answer_each(mut socket: TcpStream) {
     }
 }
 
+async fn lichess_over_http2() -> SocketAddr {
+    RECEIVED.store(0, Ordering::SeqCst);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        while let Ok((socket, _)) = listener.accept().await {
+            tokio::spawn(async move {
+                let Ok(mut connection) = h2::server::handshake(socket).await else {
+                    return;
+                };
+                while let Some(Ok((request, respond))) = connection.accept().await {
+                    tokio::spawn(answer_over_http2(request, respond));
+                }
+            });
+        }
+    });
+    address
+}
+
+async fn answer_over_http2(
+    request: http::Request<h2::RecvStream>,
+    mut respond: h2::server::SendResponse<bytes::Bytes>,
+) {
+    RECEIVED.fetch_add(1, Ordering::SeqCst);
+    let target = request.uri().to_string();
+    let head = |kind: &str| {
+        http::Response::builder()
+            .status(200)
+            .header("content-type", kind)
+            .body(())
+            .unwrap()
+    };
+    if target.contains("/api/stream/event") {
+        let Ok(mut stream) = respond.send_response(head("application/x-ndjson"), false) else {
+            return;
+        };
+        loop {
+            tokio::time::sleep(Duration::from_secs(6)).await;
+            if stream
+                .send_data(bytes::Bytes::from_static(b"\n"), false)
+                .is_err()
+            {
+                return;
+            }
+        }
+    }
+    let size = target
+        .split("kb=")
+        .nth(1)
+        .and_then(|kb| kb.parse::<usize>().ok())
+        .map_or(1_500, |kb| kb * 1024);
+    let body = format!(
+        "{{\"username\":\"alice\",\"padding\":\"{}\"}}",
+        "x".repeat(size.saturating_sub(40))
+    );
+    if let Ok(mut stream) = respond.send_response(head("application/json"), false) {
+        let _ = stream.send_data(body.into(), true);
+    }
+}
+
 fn app_client(origin: &str) -> LichessClient {
     let host = Arc::new(Recording::default());
     let policy = Policy::new(host.clone(), host, http_client(), CancellationToken::new());
+    LichessClient::with_base(origin, policy)
+}
+
+fn app_client_over_http2(origin: &str) -> LichessClient {
+    let host = Arc::new(Recording::default());
+    let http = kchess_core_lichess::lichess::client::http_client_builder()
+        .no_proxy()
+        .http2_prior_knowledge()
+        .build()
+        .unwrap();
+    let policy = Policy::new(host.clone(), host, http, CancellationToken::new());
     LichessClient::with_base(origin, policy)
 }
 
@@ -252,7 +325,9 @@ async fn poll(
         let outcomes = Arc::clone(&outcomes);
         asks.push(tokio::spawn(async move {
             let started = begun.elapsed();
-            let ok = read_account(&client, "/api/account").await;
+            let ok = tokio::time::timeout(GIVEN_UP_AFTER, read_account(&client, "/api/account"))
+                .await
+                .unwrap_or(false);
             outcomes.lock().unwrap().push(Outcome {
                 started,
                 took: begun.elapsed() - started,
@@ -270,7 +345,12 @@ async fn poll(
     outcomes
 }
 
-fn report(scenario: &str, outcomes: &[Outcome]) {
+struct Measured {
+    failed: usize,
+    frozen: Duration,
+}
+
+fn report(scenario: &str, outcomes: &[Outcome]) -> Measured {
     let mut took: Vec<Duration> = outcomes.iter().filter(|o| o.ok).map(|o| o.took).collect();
     took.sort();
     let at = |q: f64| {
@@ -298,6 +378,7 @@ fn report(scenario: &str, outcomes: &[Outcome]) {
         at(0.95).as_secs_f64(),
         frozen.as_secs_f64(),
     );
+    Measured { failed, frozen }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -312,7 +393,7 @@ async fn bad_networks_3g_polling() {
         async {},
     )
     .await;
-    report("3g: polling", &outcomes);
+    assert_eq!(report("3g: polling", &outcomes).failed, 0);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -323,6 +404,7 @@ async fn bad_networks_3g_large_answers() {
     for kb in [256, 1024, 1536, 2048] {
         let begun = Instant::now();
         let ok = read_account(&client, &format!("/api/big?kb={kb}")).await;
+        assert!(ok, "a {kb} KB answer was not read on 3G");
         eprintln!(
             "3g: one {kb:>4} KB answer          {}  in {:>6.2}s",
             if ok { "read  " } else { "FAILED" },
@@ -348,7 +430,7 @@ async fn bad_networks_hotel_flapping() {
         },
     )
     .await;
-    report("hotel: 3g, resets every 2.5 s", &outcomes);
+    assert_eq!(report("hotel: 3g, resets every 2.5 s", &outcomes).failed, 0);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -369,7 +451,13 @@ async fn bad_networks_hotel_roaming() {
         },
     )
     .await;
-    report("hotel: roam, 5 s outage", &outcomes);
+    let measured = report("hotel: roam, 5 s outage", &outcomes);
+    assert!(measured.failed <= 1, "{} failed", measured.failed);
+    assert!(
+        measured.frozen < Duration::from_secs(35),
+        "{:?}",
+        measured.frozen
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -386,12 +474,93 @@ async fn bad_networks_stalled_event_stream() {
     let ended = client
         .get("/api/stream/event", &auth)
         .lane(kchess_core_lichess::lichess::client::Lane::Live)
+        .kept_alive(kchess_core_lichess::lichess::stream::EVENTS_KEEP_ALIVE)
         .lines(|| {}, |_| Ok(()))
         .await;
     dropping.abort();
+    let noticed = begun.elapsed() - Duration::from_secs(10);
     eprintln!(
         "stream: dead after 10 s          noticed after {:>6.2}s ({})",
-        begun.elapsed().as_secs_f64() - 10.0,
+        noticed.as_secs_f64(),
         ended.err().map(|e| e.message).unwrap_or_default()
+    );
+    assert!(noticed < Duration::from_secs(25), "{noticed:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "a benchmark in real time"]
+async fn bad_networks_http2_hotel_roaming() {
+    let (origin, wire) = proxy(lichess_over_http2().await, CLEAN).await;
+    let client = Arc::new(app_client_over_http2(&origin));
+    let outcomes = poll(
+        client,
+        Duration::from_millis(500),
+        Duration::from_secs(60),
+        async move {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            wire.down.store(true, Ordering::SeqCst);
+            wire.drop_existing_silently();
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            wire.down.store(false, Ordering::SeqCst);
+        },
+    )
+    .await;
+    let measured = report("http/2 hotel: roam, 5 s", &outcomes);
+    assert_eq!(measured.failed, 0);
+    assert!(
+        measured.frozen < Duration::from_secs(25),
+        "{:?}",
+        measured.frozen
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "a benchmark in real time"]
+async fn bad_networks_http2_3g_polling() {
+    let (origin, _wire) = proxy(lichess_over_http2().await, THREE_G).await;
+    let client = Arc::new(app_client_over_http2(&origin));
+    let outcomes = poll(
+        client,
+        Duration::from_millis(500),
+        Duration::from_secs(20),
+        async {},
+    )
+    .await;
+    assert_eq!(report("http/2 3g: polling", &outcomes).failed, 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "a benchmark in real time"]
+async fn bad_networks_http2_stalled_event_stream() {
+    let (origin, wire) = proxy(lichess_over_http2().await, CLEAN).await;
+    let client = app_client_over_http2(&origin);
+    let auth = client.anonymous(UsageKind::Other);
+    let begun = Instant::now();
+    let dropping = tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(10)).await;
+        wire.drop_existing_silently();
+    });
+    let ended = client
+        .get("/api/stream/event", &auth)
+        .lane(kchess_core_lichess::lichess::client::Lane::Live)
+        .kept_alive(kchess_core_lichess::lichess::stream::EVENTS_KEEP_ALIVE)
+        .lines(|| {}, |_| Ok(()))
+        .await;
+    dropping.abort();
+    let noticed = begun.elapsed() - Duration::from_secs(10);
+    let again = Instant::now();
+    let reconnected = read_account(&client, "/api/account").await;
+    let next_read = again.elapsed();
+    eprintln!(
+        "http/2 stream: dead after 10 s   noticed after {:>6.2}s ({}), next read {} after {:>6.2}s",
+        noticed.as_secs_f64(),
+        ended.err().map(|e| e.message).unwrap_or_default(),
+        if reconnected { "answered" } else { "FAILED" },
+        next_read.as_secs_f64()
+    );
+    assert!(noticed < Duration::from_secs(25), "{noticed:?}");
+    assert!(
+        reconnected && next_read < Duration::from_secs(5),
+        "{next_read:?}"
     );
 }

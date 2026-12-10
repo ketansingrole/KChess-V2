@@ -29,9 +29,11 @@ impl RaceResults {
     }
 
     fn load(&mut self, cx: &mut Context<Self>) {
-        let race = cx.global::<AppCore>().request(calls::PuzzleRace {
-            id: RacerId(self.id.clone()),
-        });
+        let race = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::PuzzleRace {
+                id: RacerId::new(self.id.clone())?,
+            })
+        }));
         self.loading.load(
             cx,
             "puzzles",

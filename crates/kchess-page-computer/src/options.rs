@@ -211,10 +211,12 @@ impl GameOptions {
             self.rating = None;
             return;
         };
-        let report = cx.global::<AppCore>().request(calls::GameDbPlayer {
-            database: DatabaseId(sparring.database),
-            name: PlayerName(sparring.player),
-        });
+        let report = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::GameDbPlayer {
+                database: DatabaseId::new(sparring.database)?,
+                name: PlayerName::new(sparring.player)?,
+            })
+        }));
         self.rating = Some(cx.spawn_in(window, async move |this, cx| {
             let Some(report) = report.await.warn_on_err() else {
                 return;

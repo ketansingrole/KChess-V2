@@ -265,10 +265,12 @@ impl Live {
         if !real_player(white) || !real_player(black) {
             return;
         }
-        let call = cx.global::<AppCore>().request(calls::Crosstable {
-            a: Username(white.to_string()),
-            b: Username(black.to_string()),
-        });
+        let call = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::Crosstable {
+                a: Username::new(white.to_string())?,
+                b: Username::new(black.to_string())?,
+            })
+        }));
         cx.spawn(async move |this, cx| {
             // Optional context: the game is watchable without it.
             if let Some(table) = call.await.warn_on_err()

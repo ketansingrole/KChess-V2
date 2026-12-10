@@ -22,8 +22,8 @@ use crate::gamedb::player;
 /// The games an edit acts on: those listed, or those a search finds, never both or neither.
 fn selection(games: Option<GameDbGameIds>, search: Option<GameDbQuery>) -> Result<Selection> {
     match (games, search) {
-        (Some(games), None) => Ok(Selection::Games(games.0)),
-        (None, Some(search)) => Ok(Selection::Search(Box::new(search))),
+        (Some(games), None) => Ok(Selection::Games(games.into_inner())),
+        (None, Some(search)) => Ok(Selection::Search(Box::new(search.into_inner()))),
         _ => Err(CoreError::new(
             kchess_contracts::said::CHOOSE_THE_GAMES_OR_A_SEARCH,
         )),
@@ -44,10 +44,10 @@ impl GameDbApi for Core {
         let packing = path.packing();
         self.gamedb
             .import(
-                path.0,
+                path.into_string(),
                 packing,
-                into.map(|id| id.0),
-                name.map(|name| name.0),
+                into.map(|id| id.into_string()),
+                name.map(|name| name.into_string()),
                 DatabaseSource::Imported,
             )
             .await
@@ -59,7 +59,7 @@ impl GameDbApi for Core {
     }
 
     async fn game_db_delete(&self, database: DatabaseId) -> Result<GameDbStatus> {
-        self.gamedb.delete(&database.0).await
+        self.gamedb.delete(database.as_str()).await
     }
 
     async fn game_db_rename(
@@ -67,15 +67,17 @@ impl GameDbApi for Core {
         database: DatabaseId,
         name: DatabaseName,
     ) -> Result<GameDbStatus> {
-        self.gamedb.rename(&database.0, name.0).await
+        self.gamedb
+            .rename(database.as_str(), name.into_string())
+            .await
     }
 
     async fn game_db_games(&self, query: GameDbQuery) -> Result<GameDbPage> {
-        self.gamedb.games(query).await
+        self.gamedb.games(query.into_inner()).await
     }
 
     async fn game_db_game(&self, database: DatabaseId, game: GameDbGameId) -> Result<String> {
-        self.gamedb.game(&database.0, game.0).await
+        self.gamedb.game(database.as_str(), game.get()).await
     }
 
     async fn game_db_add_games(
@@ -85,15 +87,15 @@ impl GameDbApi for Core {
         name: Option<DatabaseName>,
     ) -> Result<GameDbSaved> {
         let into = match (into, name) {
-            (Some(into), None) => edit::Into::Existing(into.0),
-            (None, Some(name)) => edit::Into::New(name.0),
+            (Some(into), None) => edit::Into::Existing(into.into_string()),
+            (None, Some(name)) => edit::Into::New(name.into_string()),
             _ => {
                 return Err(CoreError::new(
                     kchess_contracts::said::CHOOSE_A_DATABASE_OR_NAME_A_NEW,
                 ));
             }
         };
-        self.gamedb.add_games(into, pgn.0).await
+        self.gamedb.add_games(into, pgn.into_string()).await
     }
 
     async fn game_db_replace_game(
@@ -102,7 +104,9 @@ impl GameDbApi for Core {
         game: GameDbGameId,
         pgn: PgnText,
     ) -> Result<GameDbSaved> {
-        self.gamedb.replace_game(&database.0, game.0, pgn.0).await
+        self.gamedb
+            .replace_game(database.as_str(), game.get(), pgn.into_string())
+            .await
     }
 
     async fn game_db_delete_games(
@@ -112,15 +116,15 @@ impl GameDbApi for Core {
         search: Option<GameDbQuery>,
     ) -> Result<u64> {
         let selection = selection(games, search)?;
-        self.gamedb.delete_games(&database.0, selection).await
+        self.gamedb.delete_games(database.as_str(), selection).await
     }
 
     async fn game_db_restore_deleted(&self, database: DatabaseId) -> Result<GameDbImported> {
-        self.gamedb.restore_deleted(&database.0).await
+        self.gamedb.restore_deleted(database.as_str()).await
     }
 
     async fn game_db_opening_report(&self, fen: Fen) -> Result<GameDbOpeningReport> {
-        self.gamedb.opening_report(fen.0).await
+        self.gamedb.opening_report(fen.into_string()).await
     }
 
     async fn game_db_event(
@@ -128,7 +132,9 @@ impl GameDbApi for Core {
         database: DatabaseId,
         game: GameDbGameId,
     ) -> Result<kchess_contracts::types::GameDbEventReport> {
-        self.gamedb.event_report(&database.0, game.0).await
+        self.gamedb
+            .event_report(database.as_str(), game.get())
+            .await
     }
 
     async fn game_db_player(
@@ -136,7 +142,9 @@ impl GameDbApi for Core {
         database: DatabaseId,
         name: PlayerName,
     ) -> Result<GameDbPlayerReport> {
-        self.gamedb.player_report(&database.0, name.0).await
+        self.gamedb
+            .player_report(database.as_str(), name.into_string())
+            .await
     }
 
     async fn game_db_insights(
@@ -145,22 +153,22 @@ impl GameDbApi for Core {
         filters: InsightsFilters,
     ) -> Result<InsightsReport> {
         self.gamedb
-            .insights(database.0, filters, self.tablebases.clone())
+            .insights(database.into_string(), filters, self.tablebases.clone())
             .await
     }
 
     async fn game_db_duplicates(&self, database: DatabaseId) -> Result<u64> {
-        self.gamedb.duplicates(&database.0).await
+        self.gamedb.duplicates(database.as_str()).await
     }
 
     async fn game_db_remove_duplicates(&self, database: DatabaseId) -> Result<u64> {
         self.gamedb
-            .delete_games(&database.0, edit::Selection::Duplicates)
+            .delete_games(database.as_str(), edit::Selection::Duplicates)
             .await
     }
 
     async fn game_db_name_groups(&self, database: DatabaseId) -> Result<Vec<GameDbNameGroup>> {
-        self.gamedb.name_groups(&database.0).await
+        self.gamedb.name_groups(database.as_str()).await
     }
 
     async fn game_db_merge_names(
@@ -169,7 +177,9 @@ impl GameDbApi for Core {
         into: PlayerName,
         names: PlayerNames,
     ) -> Result<u64> {
-        self.gamedb.merge_names(&database.0, into.0, names.0).await
+        self.gamedb
+            .merge_names(database.as_str(), into.into_string(), names.into_vec())
+            .await
     }
 
     async fn game_db_copy_games(
@@ -183,10 +193,10 @@ impl GameDbApi for Core {
         let selection = selection(games, search)?;
         self.gamedb
             .copy_games(
-                &database.0,
+                database.as_str(),
                 selection,
-                into.map(|id| id.0),
-                name.map(|name| name.0),
+                into.map(|id| id.into_string()),
+                name.map(|name| name.into_string()),
             )
             .await
     }
@@ -199,7 +209,9 @@ impl GameDbApi for Core {
         search: Option<GameDbQuery>,
     ) -> Result<u64> {
         let selection = selection(games, search)?;
-        self.gamedb.export(&database.0, selection, path.0).await
+        self.gamedb
+            .export(database.as_str(), selection, path.into_string())
+            .await
     }
 
     async fn game_db_merge_games(
@@ -211,13 +223,16 @@ impl GameDbApi for Core {
         name: Option<StudyName>,
     ) -> Result<GameDbMerged> {
         let selection = selection(games, search)?;
-        let into = study.map(|study| study.0);
+        let into = study.map(|study| study.into_string());
         if into.is_none() && name.is_none() {
             return Err(CoreError::new(
                 kchess_contracts::said::CHOOSE_A_STUDY_OR_NAME_A_NEW,
             ));
         }
-        let (merged, database_name) = self.gamedb.merge_games(&database.0, selection).await?;
+        let (merged, database_name) = self
+            .gamedb
+            .merge_games(database.as_str(), selection)
+            .await?;
         let pgn = merged
             .tree
             .to_pgn()
@@ -228,7 +243,7 @@ impl GameDbApi for Core {
                 kchess_contracts::said::THESE_GAMES_ARE_TOO_MANY_FOR_ONE,
             ));
         }
-        let name = name.map_or(database_name, |name| name.0);
+        let name = name.map_or(database_name, |name| name.into_string());
         let now = crate::time::now_ms() as f64;
         let (saved, study, chapter) = self
             .database
@@ -250,7 +265,7 @@ impl GameDbApi for Core {
         &self,
         steps: kchess_contracts::check::RepertoireSteps,
     ) -> Result<Vec<kchess_contracts::types::GameDbRepertoireCheck>> {
-        self.gamedb.repertoire(steps.0).await
+        self.gamedb.repertoire(steps.into_inner()).await
     }
 
     async fn game_db_repertoire_games(
@@ -262,7 +277,9 @@ impl GameDbApi for Core {
             .database
             .read_async(|ctx| crate::store::own_games::your_names(ctx.db))
             .await?;
-        self.gamedb.repertoire_games(steps.0, color.0, names).await
+        self.gamedb
+            .repertoire_games(steps.into_inner(), color.0, names)
+            .await
     }
 
     async fn game_db_repertoire_player(
@@ -272,7 +289,7 @@ impl GameDbApi for Core {
         database: DatabaseId,
     ) -> Result<kchess_contracts::types::GameDbRepertoireGames> {
         self.gamedb
-            .repertoire_player(steps.0, color.0, database.0)
+            .repertoire_player(steps.into_inner(), color.0, database.into_string())
             .await
     }
 
@@ -296,7 +313,7 @@ impl GameDbApi for Core {
             .read_async(|ctx| crate::store::own_games::your_names(ctx.db))
             .await?;
         self.gamedb
-            .repertoire_build(color.0, database.0, names)
+            .repertoire_build(color.0, database.into_string(), names)
             .await
     }
 
@@ -310,13 +327,13 @@ impl GameDbApi for Core {
         game: Option<GameDbGameId>,
     ) -> Result<GameDbNovelty> {
         let line = novelty::Line {
-            fen: fen.0,
-            moves: moves.0,
-            white: white.map(|name| name.0),
-            black: black.map(|name| name.0),
+            fen: fen.into_string(),
+            moves: moves.into_vec(),
+            white: white.map(|name| name.into_string()),
+            black: black.map(|name| name.into_string()),
             from: database
                 .zip(game)
-                .map(|(database, game)| (database.0, game.0)),
+                .map(|(database, game)| (database.into_string(), game.get())),
         };
         self.gamedb.novelty(line).await
     }
@@ -325,7 +342,7 @@ impl GameDbApi for Core {
         self.gamedb
             .master_install(
                 &self.downloads.broadcast_games,
-                months.map(|months| months.0),
+                months.map(|months| months.get()),
                 &*self.usage,
             )
             .await
@@ -346,7 +363,7 @@ impl GameDbApi for Core {
 
     async fn game_db_lichess_size(&self, month: LichessMonth) -> Result<Option<u64>> {
         self.gamedb
-            .lichess_size(&self.downloads.lichess_games, &month.0, &*self.usage)
+            .lichess_size(&self.downloads.lichess_games, month.as_str(), &*self.usage)
             .await
     }
 
@@ -364,18 +381,18 @@ impl GameDbApi for Core {
         name: Option<DatabaseName>,
     ) -> Result<GameDbImported> {
         let lichess = self.services.lichess();
-        let label = format!("lichess:broadcast:{}:{}", scope.as_str(), id.0);
+        let label = format!("lichess:broadcast:{}:{}", scope.as_str(), id.as_str());
         self.gamedb
             .tournament_install(
                 &label,
-                into.map(|id| id.0),
-                name.map(|name| name.0),
+                into.map(|id| id.into_string()),
+                name.map(|name| name.into_string()),
                 |mut sink| async move {
                     let cancel = sink.cancel();
                     crate::lichess::watch::broadcast_games(
                         lichess,
                         scope,
-                        &id.0,
+                        id.as_str(),
                         &cancel,
                         &mut |text| sink.pgn(text),
                     )
@@ -394,18 +411,18 @@ impl GameDbApi for Core {
         name: Option<DatabaseName>,
     ) -> Result<GameDbImported> {
         let lichess = self.services.lichess();
-        let label = format!("lichess:{}:{}", system.as_str(), id.0);
+        let label = format!("lichess:{}:{}", system.as_str(), id.as_str());
         self.gamedb
             .tournament_install(
                 &label,
-                into.map(|id| id.0),
-                name.map(|name| name.0),
+                into.map(|id| id.into_string()),
+                name.map(|name| name.into_string()),
                 |mut sink| async move {
                     let cancel = sink.cancel();
                     crate::lichess::tournaments::tournament_games(
                         lichess,
                         system,
-                        &id.0,
+                        id.as_str(),
                         &cancel,
                         &mut |text| sink.pgn(text),
                     )

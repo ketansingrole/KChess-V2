@@ -39,7 +39,7 @@ mod whats_new;
 
 use crate::pages::PageExt as _;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt as _};
@@ -98,10 +98,9 @@ impl Harness {
     }
 
     pub(crate) fn start_with(cx: &mut TestAppContext, prepare: impl FnOnce(&Path)) -> Harness {
-        environment();
         let profile = tempfile::tempdir().expect("a temporary profile");
         prepare(profile.path());
-        Self::boot(cx.clone(), profile, false)
+        Self::boot(cx.clone(), profile, stand_in(), false)
     }
 
     pub(crate) fn signed_in(
@@ -123,7 +122,7 @@ impl Harness {
         game: bool,
         prepare: impl FnOnce(&mut fake_lichess::Session),
     ) -> fake_lichess::Handle {
-        let (code, session) = fake_lichess::session(username, game);
+        let (code, session) = self.lichess().session(username, game);
         prepare(&mut session.lock());
         let opened = self
             .profile
@@ -169,9 +168,14 @@ impl Harness {
 
     pub(crate) fn restart(mut self) -> Harness {
         let profile = self.profile.take().expect("the profile");
+        let lichess = self.lichess();
         let cx = self.cx.new_app();
         drop(self);
-        Self::boot(cx, profile, true)
+        Self::boot(cx, profile, lichess, true)
+    }
+
+    pub(crate) fn lichess(&self) -> Arc<fake_lichess::Lichess> {
+        self.cx.read(stand_in_of)
     }
 
     pub(crate) fn restart_while_quitting(
@@ -185,11 +189,17 @@ impl Harness {
         self.restart()
     }
 
-    fn boot(mut cx: TestAppContext, profile: tempfile::TempDir, owns_app: bool) -> Harness {
+    fn boot(
+        mut cx: TestAppContext,
+        profile: tempfile::TempDir,
+        lichess: Arc<fake_lichess::Lichess>,
+        owns_app: bool,
+    ) -> Harness {
         crate::profile::TEST_DATA_DIR.set(Some(profile.path().to_path_buf()));
         cx.executor().allow_parking();
         let dir = profile.path().to_path_buf();
         cx.update(|cx| {
+            use_layout(cx, lichess);
             crate::startup::init(cx);
             cx.set_reduce_motion(true);
             cx.set_global(kchess_ui_data::room::PinnedFreeSpace(ROOMY));
@@ -405,7 +415,19 @@ impl Harness {
             use gpui_kit::component::WindowExt as _;
             !window.has_active_dialog(cx)
         });
-        let (group, row) = crate::shell::nav_groups()
+        let groups = crate::shell::nav_groups();
+        if let Some(row) = crate::pages::Page::MORE
+            .iter()
+            .position(|page| page.info().label.as_str() == label)
+        {
+            let more = groups.len();
+            if !self.shows(format!("{more}-{}", row + 1)) {
+                self.click(format!("{more}-0"));
+            }
+            self.click(format!("{more}-{}", row + 1));
+            return;
+        }
+        let (group, row) = groups
             .iter()
             .enumerate()
             .find_map(|(group, (_, pages))| {
@@ -692,29 +714,47 @@ impl Drop for Harness {
     }
 }
 
-fn environment() {
-    use kchess_host::env::set;
-    static SET: OnceLock<()> = OnceLock::new();
-    SET.get_or_init(|| {
-        let engine = engine();
-        fake_lichess::grant_every_scope(&kchess_core_lichess::lichess::oauth::every_scope());
-        let lichess =
-            kchess_host::env::var("KCHESS_E2E_LICHESS").unwrap_or_else(fake_lichess::base);
-        set("KCHESS_CORE_MODE", "embedded");
-        set(kchess_ui::text::LANGUAGE_VARIABLE, "en-GB");
-        set("KCHESS_ENGINE_PATH", &engine);
-        set("KCHESS_VARIANT_ENGINE_PATH", &engine);
-        set("KCHESS_STORE_DEBUG", "1");
-        set("KCHESS_TEST_LICHESS_BASE", lichess);
-        set("KCHESS_TEST_CHESSCOM_BASE", fake_chesscom::base());
-        set("KCHESS_TEST_VOICE_ARCHIVE", "/nonexistent/voice-model.zip");
-        set("KCHESS_TEST_VOICE_NAME", "no-model");
-        set("KCHESS_TEST_VOICE_SHA256", "0");
-        kchess_host::env::unset("KCHESS_UPDATE_FEED");
-    });
+pub(crate) struct StandIn(pub Arc<fake_lichess::Lichess>);
+
+impl gpui_kit::Global for StandIn {}
+
+pub(crate) fn stand_in() -> Arc<fake_lichess::Lichess> {
+    let scopes = kchess_core_lichess::lichess::oauth::every_scope();
+    Arc::new(fake_lichess::Lichess::start(&scopes).expect("a port for the stand-in Lichess"))
 }
 
-fn engine() -> PathBuf {
+pub(crate) fn stand_in_of(cx: &App) -> Arc<fake_lichess::Lichess> {
+    Arc::clone(&cx.global::<StandIn>().0)
+}
+
+pub(crate) fn use_layout(cx: &mut App, lichess: Arc<fake_lichess::Lichess>) {
+    let base = kchess_host::env::var("KCHESS_E2E_LICHESS").unwrap_or_else(|| lichess.base().into());
+    cx.set_global(crate::core::AppLayout(Arc::new(layout(&base))));
+    cx.set_global(StandIn(lichess));
+    kchess_ui::text::fix_system_language(kchess_ui::text::Language::English);
+}
+
+fn layout(lichess: &str) -> kchess_client::Layout {
+    let engine = engine();
+    kchess_client::Layout::current()
+        .with("KCHESS_CORE_MODE", "embedded")
+        .with("KCHESS_ENGINE_PATH", engine)
+        .with("KCHESS_VARIANT_ENGINE_PATH", engine)
+        .with("KCHESS_STORE_DEBUG", "1")
+        .with("KCHESS_TEST_LICHESS_BASE", lichess)
+        .with("KCHESS_TEST_CHESSCOM_BASE", fake_chesscom::base())
+        .with("KCHESS_TEST_VOICE_ARCHIVE", "/nonexistent/voice-model.zip")
+        .with("KCHESS_TEST_VOICE_NAME", "no-model")
+        .with("KCHESS_TEST_VOICE_SHA256", "0")
+        .without("KCHESS_UPDATE_FEED")
+}
+
+fn engine() -> &'static Path {
+    static ENGINE: OnceLock<PathBuf> = OnceLock::new();
+    ENGINE.get_or_init(copy_engine)
+}
+
+fn copy_engine() -> PathBuf {
     let fake = kchess_testkit::build::workspace_binary("kchess-core", "kchess-fake-uci")
         .expect("the scripted engine builds");
     let copy = fake

@@ -27,6 +27,8 @@ const BASE_URL: &str = kchess_core_base::sources::CHESSCOM.url;
 const MAX_RETRY_WAIT: Duration = Duration::from_secs(60);
 const RETRIES: usize = 2;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
+const BODY_CEILING: Duration = Duration::from_secs(10 * 60);
+const RESENDS: [Duration; 2] = [Duration::from_millis(200), Duration::from_secs(1)];
 const MAX_BODY: usize = 64 * 1024 * 1024;
 
 pub struct Chesscom {
@@ -49,6 +51,11 @@ struct Answer {
     last_modified: Option<String>,
     retry_after: Option<Duration>,
     body: Vec<u8>,
+}
+
+enum Unanswered {
+    Broken,
+    Failed(CoreError),
 }
 
 fn cancelled() -> CoreError {
@@ -145,8 +152,8 @@ impl Chesscom {
             kchess_host::http::client()
                 .user_agent(format!("{} (game sync)", kchess_contracts::USER_AGENT))
                 .connect_timeout(Duration::from_secs(15)),
-            Some(REQUEST_TIMEOUT),
             None,
+            Some(REQUEST_TIMEOUT),
             host.as_ref(),
         )
         .map_err(|cause| {
@@ -201,7 +208,9 @@ impl Chesscom {
         current: Current<'_>,
     ) -> Result<Answer> {
         let url = format!("{}{path}", self.base);
-        for attempt in 0..=RETRIES {
+        let mut throttled = 0;
+        let mut resends = RESENDS.iter();
+        loop {
             let answer = {
                 let _turn = self.turn.lock().await;
                 if !current() {
@@ -216,31 +225,55 @@ impl Chesscom {
                 }
                 tokio::select! {
                     () = self.overtaken(current) => return Err(cancelled()),
-                    answer = Self::read(request) => answer?,
+                    answer = Self::read(request) => answer,
                 }
             };
-            if answer.status != StatusCode::TOO_MANY_REQUESTS || attempt == RETRIES {
-                return Ok(answer);
-            }
-            let wait = answer
-                .retry_after
-                .unwrap_or(Duration::from_secs(5))
-                .min(MAX_RETRY_WAIT);
-            self.host.log(
-                Level::Info,
-                "chesscom",
-                &format!("Rate limited; trying again in {}s", wait.as_secs()),
-            );
+            let wait = match answer {
+                Ok(answer)
+                    if answer.status != StatusCode::TOO_MANY_REQUESTS || throttled == RETRIES =>
+                {
+                    return Ok(answer);
+                }
+                Ok(answer) => {
+                    throttled += 1;
+                    let wait = answer
+                        .retry_after
+                        .unwrap_or(Duration::from_secs(5))
+                        .min(MAX_RETRY_WAIT);
+                    self.host.log(
+                        Level::Info,
+                        "chesscom",
+                        &format!("Rate limited; trying again in {}s", wait.as_secs()),
+                    );
+                    wait
+                }
+                Err(Unanswered::Broken) => match resends.next() {
+                    Some(wait) => {
+                        self.host.log(
+                            Level::Info,
+                            "chesscom",
+                            "The connection broke before Chess.com answered; asking again",
+                        );
+                        *wait
+                    }
+                    None => return Err(unreachable()),
+                },
+                Err(Unanswered::Failed(cause)) => return Err(cause),
+            };
             tokio::select! {
                 () = self.overtaken(current) => return Err(cancelled()),
                 () = tokio::time::sleep(wait) => {}
             }
         }
-        Err(unreachable())
     }
 
-    async fn read(request: Builder) -> Result<Answer> {
-        let mut response = request.send().await.map_err(|_| unreachable())?;
+    async fn read(request: Builder) -> std::result::Result<Answer, Unanswered> {
+        let sent = tokio::time::timeout(REQUEST_TIMEOUT, request.send()).await;
+        let mut response = match sent {
+            Ok(Ok(response)) => response,
+            Ok(Err(cause)) if cause.never_answered() => return Err(Unanswered::Broken),
+            Ok(Err(_)) | Err(_) => return Err(Unanswered::Failed(unreachable())),
+        };
         let status = response.status();
         let header = |name| {
             response
@@ -254,11 +287,14 @@ impl Chesscom {
         } else {
             (header(ETAG), header(LAST_MODIFIED), None)
         };
-        let body = read_bounded(&mut response, MAX_BODY)
+        let body = tokio::time::timeout(BODY_CEILING, read_bounded(&mut response, MAX_BODY))
             .await
-            .map_err(|_| unreachable())?
+            .map_err(|_| Unanswered::Failed(unreachable()))?
+            .map_err(|_| Unanswered::Failed(unreachable()))?
             .ok_or_else(|| {
-                CoreError::new(kchess_contracts::said::CHESS_COM_SENT_MORE_THAN_KCHESS_READS)
+                Unanswered::Failed(CoreError::new(
+                    kchess_contracts::said::CHESS_COM_SENT_MORE_THAN_KCHESS_READS,
+                ))
             })?;
         Ok(Answer {
             status,
@@ -387,9 +423,7 @@ impl Chesscom {
             }
             result
         };
-        self.syncs
-            .run(&name.to_lowercase(), run, || Err(cancelled()))
-            .await
+        self.syncs.run(&name.to_lowercase(), run).await
     }
 
     async fn run(&self, name: &str, epoch: u64) -> Result<usize> {
@@ -591,5 +625,110 @@ impl Chesscom {
                 Ok(move |ctx: &StoreContext| store::save_archive(ctx.db, &archive))
             })
             .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kchess_core_base::host::{Config, CoreEvent};
+    use kchess_core_base::net::{Answer as Answered, NetError, Transport, answer};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct Flaky {
+        broken: AtomicUsize,
+        drip: Duration,
+        sent: AtomicUsize,
+    }
+
+    impl Transport for Flaky {
+        fn execute(&self, request: reqwest::Request) -> Answered {
+            self.sent.fetch_add(1, Ordering::SeqCst);
+            let broken = self
+                .broken
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                    left.checked_sub(1)
+                })
+                .is_ok();
+            let url = request.url().clone();
+            let body = if url.path().ends_with("/stats") {
+                "{}"
+            } else {
+                r#"{"username":"alice"}"#
+            };
+            let drip = self.drip;
+            let chunks = futures_util::stream::unfold(
+                body.as_bytes()
+                    .chunks(4)
+                    .map(<[u8]>::to_vec)
+                    .collect::<Vec<_>>()
+                    .into_iter(),
+                move |mut left| async move {
+                    let chunk = left.next()?;
+                    tokio::time::sleep(drip).await;
+                    Some((Ok::<_, std::io::Error>(chunk.into()), left))
+                },
+            );
+            Box::pin(async move {
+                if broken {
+                    return Err(NetError::Transport {
+                        timeout: false,
+                        message: "connection reset by peer".into(),
+                    });
+                }
+                answer(url, 200, &[("content-type", "application/json")], chunks)
+            })
+        }
+    }
+
+    struct Served(Arc<Flaky>);
+
+    impl Host for Served {
+        fn log(&self, _: Level, _: &str, _: &str) {}
+        fn emit(&self, _: CoreEvent) {}
+        fn transport(&self) -> Option<Arc<dyn Transport>> {
+            Some(Arc::clone(&self.0) as Arc<dyn Transport>)
+        }
+    }
+
+    async fn profile_over(broken: usize, drip: Duration) -> (Result<ChesscomPlayer>, usize) {
+        let flaky = Arc::new(Flaky {
+            broken: broken.into(),
+            drip,
+            sent: AtomicUsize::new(0),
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let host: Arc<dyn Host> = Arc::new(Served(Arc::clone(&flaky)));
+        let database = Arc::new(Database::new(
+            Config::new(dir.path().to_path_buf()),
+            Arc::clone(&host),
+        ));
+        let chesscom = Chesscom::new(
+            database,
+            host,
+            Some("http://chess.test".into()),
+            CancellationToken::new(),
+        )
+        .unwrap();
+        let profile = chesscom.profile("alice").await;
+        (profile, flaky.sent.load(Ordering::SeqCst))
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_read_is_asked_again_when_its_connection_breaks() {
+        let (profile, sent) = profile_over(2, Duration::ZERO).await;
+        assert_eq!(profile.unwrap().username, "alice");
+        assert_eq!(sent, 4);
+        let (profile, sent) = profile_over(3, Duration::ZERO).await;
+        assert!(profile.is_err());
+        assert_eq!(sent, 3);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_answer_still_arriving_is_read_past_the_deadline() {
+        let (profile, _) = profile_over(0, REQUEST_TIMEOUT / 2).await;
+        assert_eq!(profile.unwrap().username, "alice");
+        let (profile, _) = profile_over(0, REQUEST_TIMEOUT + Duration::from_secs(1)).await;
+        assert!(profile.is_err());
     }
 }

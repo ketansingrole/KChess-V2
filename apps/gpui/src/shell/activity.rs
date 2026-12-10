@@ -101,6 +101,9 @@ pub(crate) fn running(cx: &App) -> Vec<Activity> {
             });
         }
     }
+    if let Some(handle) = cx.try_global::<kchess_ui_data::downloads::DownloadsHandle>() {
+        list.extend(downloads(handle.0.read(cx)));
+    }
     if let Some(handle) = cx.try_global::<crate::reviews::ReviewHandle>() {
         let status = &handle.0.read(cx).status;
         if let Some(current) = &status.current {
@@ -230,6 +233,38 @@ fn panel(
                     &palette,
                 ))
         }))
+}
+
+pub(crate) fn downloads(downloads: &kchess_ui_data::downloads::Downloads) -> Vec<Activity> {
+    let mut list = Vec::new();
+    if let Some((share, line)) = downloads.tablebases_line() {
+        list.push(Activity {
+            id: "activity-tablebases",
+            icon: "chess-king",
+            label: text::app::endgame_tablebases_line(line),
+            share,
+            open: open_storage,
+        });
+    }
+    if let Some((share, line)) = downloads.speech_line() {
+        list.push(Activity {
+            id: "activity-speech",
+            icon: "mic",
+            label: text::app::speech_model_line(line),
+            share,
+            open: open_storage,
+        });
+    }
+    if downloads.stockfish() {
+        list.push(Activity {
+            id: "activity-stockfish",
+            icon: "cpu",
+            label: text::app::DOWNLOADING_STOCKFISH.to_string(),
+            share: None,
+            open: open_engine,
+        });
+    }
+    list
 }
 
 #[cfg(test)]

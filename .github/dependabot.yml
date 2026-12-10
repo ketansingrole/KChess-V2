@@ -50,9 +50,6 @@ updates:
       - { dependency-name: futures-sink, update-types: [version-update:semver-major, version-update:semver-minor] }
       - { dependency-name: futures-task, update-types: [version-update:semver-major, version-update:semver-minor] }
       - { dependency-name: hashbrown, update-types: [version-update:semver-major, version-update:semver-minor] }
-      - { dependency-name: hyper, update-types: [version-update:semver-major, version-update:semver-minor] }
-      - { dependency-name: hyper-rustls, update-types: [version-update:semver-major, version-update:semver-minor] }
-      - { dependency-name: hyper-util, update-types: [version-update:semver-major, version-update:semver-minor] }
       - { dependency-name: icu_provider, update-types: [version-update:semver-major, version-update:semver-minor] }
       - { dependency-name: indexmap, update-types: [version-update:semver-major, version-update:semver-minor] }
       - { dependency-name: libc, update-types: [version-update:semver-major, version-update:semver-minor] }

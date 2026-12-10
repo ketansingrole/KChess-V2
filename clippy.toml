@@ -9,10 +9,10 @@ too-many-lines-threshold = 100
 # must stay says why with `#[expect(clippy::disallowed_methods, reason = "…")]`. xtask, which
 # runs tools and reads Cargo's variables by design, has its own clippy.toml without them.
 disallowed-methods = [
-    # Tests set switches in memory, since setting the environment is `unsafe` (edition 2024):
-    # a read past `kchess_host::env` misses them, and a service it starts never gets them.
-    { path = "std::env::var", reason = "a test's override of the switch is missed", replacement = "kchess_host::env::var" },
-    { path = "std::env::var_os", reason = "a test's override of the switch is missed", replacement = "kchess_host::env::var_os" },
+    # The process's switches are read in one place, so every `KCHESS_*` a build honours is found
+    # there. A test never sets one: what it changes it passes in (`kchess_client::Layout::with`).
+    { path = "std::env::var", reason = "the switches are read through one place", replacement = "kchess_host::env::var" },
+    { path = "std::env::var_os", reason = "the switches are read through one place", replacement = "kchess_host::env::var_os" },
     # Waiting for another process blocks the thread it runs on for as long as that process takes.
     # In the app that must never be the main thread (`cargo xtask lints`, `blocking_in_render`): wait on a
     # background thread and name it in the `expect`'s reason; the core waits with tokio's process.
@@ -25,6 +25,12 @@ disallowed-methods = [
     { path = "std::thread::available_parallelism", reason = "misses KCHESS_CORES, which sizes work as a CI runner would", replacement = "kchess_host::env::cores" },
     # GPUI Kit's toast has no role and no live setting: a screen reader heard no notice.
     { path = "gpui_component::WindowExt::push_notification", reason = "a toast alone is silent to a screen reader", replacement = "kchess_ui::notice::PushNotice::push_notice" },
+    # reqwest takes its TLS from the process's rustls provider, which `kchess_host::http::client`
+    # installs: a client built any other way panics when it first needs TLS. Tests too.
+    { path = "reqwest::get", reason = "skips the TLS provider", replacement = "kchess_host::http::client" },
+    { path = "reqwest::Client::new", reason = "skips the TLS provider", replacement = "kchess_host::http::client" },
+    { path = "reqwest::Client::builder", reason = "skips the TLS provider", replacement = "kchess_host::http::client" },
+    { path = "reqwest::ClientBuilder::new", reason = "skips the TLS provider", replacement = "kchess_host::http::client" },
     # serde_json reads a reader a byte at a time: read it whole, then parse.
     { path = "serde_json::from_reader", reason = "parsing from a reader is many times slower than from a buffer", replacement = "serde_json::from_slice" },
 ]

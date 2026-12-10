@@ -17,6 +17,12 @@ use kchess_contracts::error::CoreError;
 pub(crate) const MAX_LINE_BYTES: usize = 2_000_000;
 /// The default idle deadline between chunks.
 pub const IDLE: Duration = Duration::from_secs(45);
+pub const EVENTS_KEEP_ALIVE: Duration = Duration::from_secs(7);
+pub const SEEK_KEEP_ALIVE: Duration = Duration::from_secs(10);
+
+pub fn stalled_after(keep_alive_every: Duration) -> Duration {
+    keep_alive_every * 3 + Duration::from_secs(1)
+}
 
 pub use kchess_core_base::retry::Backoff;
 
@@ -62,7 +68,9 @@ impl Followed {
     pub(crate) fn ended(self) -> kchess_contracts::error::Result<()> {
         match self {
             Followed::Ended => Ok(()),
-            Followed::Stalled => Err(CoreError::new(STALLED)),
+            Followed::Stalled => {
+                Err(CoreError::new(STALLED).with_kind(kchess_contracts::error::ErrorKind::TimedOut))
+            }
         }
     }
 }

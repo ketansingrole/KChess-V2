@@ -5,7 +5,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::*;
 use kchess_contracts::calls;
-use kchess_contracts::check::{GameId, Username};
+use kchess_contracts::check::{GameId, OnlineGameOptions, Username};
 use kchess_contracts::types::{ChallengeColor, GameLinks, OnlineOptions, Reply};
 use kchess_ui::direction::h_flex;
 use kchess_ui::notice::PushNotice as _;
@@ -61,9 +61,10 @@ impl OnlinePage {
         }
         let options = link_options(&crate::state::handle(cx).read(cx).form, account.clone());
         self.game_link.reconnect = None;
-        let request = cx
-            .global::<AppCore>()
-            .request(calls::CreateGameLink { options });
+        let core = cx.global::<AppCore>();
+        let request = OnlineGameOptions::new(options)
+            .map(|options| core.request(calls::CreateGameLink { options }));
+        let request = async move { request?.await };
         self.game_link.request.load(
             cx,
             "online-game",
@@ -84,10 +85,12 @@ impl OnlinePage {
             return;
         };
         self.game_link.reconnect = None;
-        let request = cx.global::<AppCore>().request(calls::CancelGameLink {
-            account: Username(account.clone()),
-            id: GameId(links.id),
-        });
+        let request = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::CancelGameLink {
+                account: Username::new(account.clone())?,
+                id: GameId::new(links.id)?,
+            })
+        }));
         self.game_link.request.load(
             cx,
             "online-game",

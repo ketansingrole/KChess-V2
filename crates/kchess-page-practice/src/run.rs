@@ -2,7 +2,7 @@
 //! the length of a run and its clock, a countdown that ends it or a stopwatch for untimed practice,
 //! and the best scores the core keeps for each drill (`kchess_ui_app::runs::Records`).
 
-use kchess_contracts::types::{RunInput, RunKind};
+use kchess_contracts::types::{RunInputFields, RunKind};
 use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -159,7 +159,7 @@ impl DrillRun {
     }
 
     /// Save a finished run, and keep whether it is a best.
-    pub(crate) fn save<V: Drill>(&mut self, run: RunInput, cx: &mut Context<V>) {
+    pub(crate) fn save<V: Drill>(&mut self, run: RunInputFields, cx: &mut Context<V>) {
         self.records.save(
             run,
             "practice",

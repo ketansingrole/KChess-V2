@@ -273,10 +273,12 @@ impl Exporter {
             };
             Err(cx
                 .global::<crate::core::AppCore>()
-                .request(calls::ImportGame {
-                    account: OptionalAccount(account),
-                    pgn: PgnText(pgn),
-                }))
+                .request(calls::build(|| {
+                    Ok(calls::ImportGame {
+                        account: OptionalAccount::new(account)?,
+                        pgn: PgnText::new(pgn)?,
+                    })
+                })))
         };
         self.uploading = true;
         cx.notify();

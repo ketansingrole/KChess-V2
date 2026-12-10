@@ -40,8 +40,9 @@ crates/
   kchess-voice/          The speech recognition helper (libvosk)
   kchess-delta/          What a release and an installed app agree on: versions, release notes,
                          asset and install names, the signed checksums and update patches
-  kchess-upstream/       What KChess fetches from others: every third-party address the core reaches
-                         and the Stockfish release it ships, which xtask checks against upstream
+  kchess-upstream/       What KChess fetches from others: every third-party address the core reaches,
+                         the Stockfish release it ships and the endgame tables it downloads, which
+                         xtask checks against upstream
   kchess-updater/        How the installed app updates itself, without its window: the release
                          feed, the package downloaded and checked, a patch rebuilt, the install
   kchess-host/           What the core and frontends read alike of their process: the `KCHESS_*`

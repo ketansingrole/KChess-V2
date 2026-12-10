@@ -13,10 +13,12 @@ impl PlayersPage {
     /// The active account's notes about the open player.
     pub(super) fn load_notes(&mut self, account: String, username: &str, cx: &mut Context<Self>) {
         self.notes = None;
-        let notes = cx.global::<AppCore>().lookup(calls::PlayerNotes {
-            account: Username(account),
-            username: Username(username.to_string()),
-        });
+        let notes = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::PlayerNotes {
+                account: Username::new(account)?,
+                username: Username::new(username.to_string())?,
+            })
+        }));
         self.notes_loading.load_reply(
             cx,
             "players",
@@ -179,11 +181,13 @@ impl NoteDialog {
         }
         let turn = self.saving.start();
         cx.notify();
-        let save = cx.global::<AppCore>().request(calls::AddPlayerNote {
-            account: Username(self.account.clone()),
-            username: Username(self.username.clone()),
-            text: NoteText(text.clone()),
-        });
+        let save = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::AddPlayerNote {
+                account: Username::new(self.account.clone())?,
+                username: Username::new(self.username.clone())?,
+                text: NoteText::new(text.clone())?,
+            })
+        }));
         cx.spawn_in(window, async move |this, cx| {
             let answer = save.await;
             this.update_in(cx, |this, window, cx| {

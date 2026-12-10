@@ -252,7 +252,12 @@ fn the_app_shows_no_boilerplate() {
     let found = boilerplate(&files);
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
-const PLAYER_TEXT_BEYOND_THE_APP: [&str; 10] = [
+const PLAYER_TEXT_BEYOND_THE_APP: [&str; 15] = [
+    "crates/kchess-client/src",
+    "crates/kchess-service/src",
+    "crates/kchess-updater/src",
+    "crates/kchess-readers/src",
+    "crates/kchess-books/src",
     "crates/kchess-contracts/src",
     "crates/kchess-domain/src",
     "crates/kchess-core/src",
@@ -332,71 +337,279 @@ fn without_placeholders(literal: &str) -> String {
         .collect()
 }
 
+struct Literal {
+    line: usize,
+    text: String,
+    core_error: bool,
+}
+
+#[derive(Default)]
+struct Literals {
+    found: Vec<Literal>,
+    consts: Vec<(String, usize, String)>,
+    core_error_consts: Vec<String>,
+}
+
+impl Literals {
+    fn push(&mut self, lit: &syn::LitStr, core_error: bool) {
+        self.found.push(Literal {
+            line: lit.span().start().line,
+            text: lit.value(),
+            core_error,
+        });
+    }
+
+    fn tokens(&mut self, tokens: proc_macro2::TokenStream) {
+        let mut attribute = false;
+        let mut path: Vec<String> = Vec::new();
+        for token in tokens {
+            let after_hash = std::mem::take(&mut attribute);
+            let called = path.ends_with(&["CoreError".to_string(), "new".to_string()]);
+            match &token {
+                proc_macro2::TokenTree::Ident(ident) => path.push(ident.to_string()),
+                proc_macro2::TokenTree::Punct(punct) if punct.as_char() == ':' => {}
+                _ => path.clear(),
+            }
+            match token {
+                proc_macro2::TokenTree::Punct(punct) if punct.as_char() == '#' => attribute = true,
+                proc_macro2::TokenTree::Group(group)
+                    if after_hash && group.delimiter() == proc_macro2::Delimiter::Bracket => {}
+                proc_macro2::TokenTree::Literal(literal) => {
+                    if let Ok(lit) = syn::parse_str::<syn::LitStr>(&literal.to_string()) {
+                        self.found.push(Literal {
+                            line: literal.span().start().line,
+                            text: lit.value(),
+                            core_error: false,
+                        });
+                    }
+                }
+                proc_macro2::TokenTree::Group(group) => {
+                    let before = self.found.len();
+                    self.tokens(group.stream());
+                    let first_is_text = matches!(
+                        group.stream().into_iter().next(),
+                        Some(proc_macro2::TokenTree::Literal(_))
+                    );
+                    if called
+                        && first_is_text
+                        && group.delimiter() == proc_macro2::Delimiter::Parenthesis
+                        && let Some(first) = self.found.get_mut(before)
+                    {
+                        first.core_error = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+fn is_core_error_new(func: &syn::Expr) -> bool {
+    let syn::Expr::Path(path) = func else {
+        return false;
+    };
+    let names: Vec<String> = path
+        .path
+        .segments
+        .iter()
+        .map(|segment| segment.ident.to_string())
+        .collect();
+    names.ends_with(&["CoreError".to_string(), "new".to_string()])
+}
+
+impl<'ast> syn::visit::Visit<'ast> for Literals {
+    fn visit_attribute(&mut self, _: &'ast syn::Attribute) {}
+
+    fn visit_item_mod(&mut self, item: &'ast syn::ItemMod) {
+        if !only_in_tests(&item.attrs) {
+            syn::visit::visit_item_mod(self, item);
+        }
+    }
+
+    fn visit_item_fn(&mut self, item: &'ast syn::ItemFn) {
+        if !only_in_tests(&item.attrs) {
+            syn::visit::visit_item_fn(self, item);
+        }
+    }
+
+    fn visit_lit_str(&mut self, lit: &'ast syn::LitStr) {
+        self.push(lit, false);
+    }
+
+    fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+        self.tokens(mac.tokens.clone());
+    }
+
+    fn visit_item_const(&mut self, item: &'ast syn::ItemConst) {
+        if let syn::Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Str(lit),
+            ..
+        }) = &*item.expr
+        {
+            self.consts
+                .push((item.ident.to_string(), lit.span().start().line, lit.value()));
+        }
+        syn::visit::visit_item_const(self, item);
+    }
+
+    fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
+        if is_core_error_new(&call.func) {
+            match call.args.first() {
+                Some(syn::Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(lit),
+                    ..
+                })) => {
+                    self.push(lit, true);
+                    for arg in call.args.iter().skip(1) {
+                        self.visit_expr(arg);
+                    }
+                    return;
+                }
+                Some(syn::Expr::Macro(mac)) => {
+                    let before = self.found.len();
+                    self.tokens(mac.mac.tokens.clone());
+                    if let Some(first) = self.found.get_mut(before) {
+                        first.core_error = true;
+                    }
+                    return;
+                }
+                Some(syn::Expr::Path(path)) => {
+                    if let Some(name) = path.path.get_ident() {
+                        self.core_error_consts.push(name.to_string());
+                    }
+                }
+                _ => {}
+            }
+        }
+        syn::visit::visit_expr_call(self, call);
+    }
+}
+
+fn string_literals(text: &str) -> std::result::Result<Vec<Literal>, String> {
+    let file = syn::parse_file(text).map_err(|cause| cause.to_string())?;
+    let mut literals = Literals::default();
+    syn::visit::Visit::visit_file(&mut literals, &file);
+    for (name, line, text) in std::mem::take(&mut literals.consts) {
+        if literals.core_error_consts.contains(&name)
+            && let Some(literal) = literals
+                .found
+                .iter_mut()
+                .find(|literal| literal.line == line && literal.text == text)
+        {
+            literal.core_error = true;
+        }
+    }
+    Ok(literals.found)
+}
+
+fn only_in_tests(attrs: &[syn::Attribute]) -> bool {
+    attrs.iter().any(|attr| {
+        attr.path().is_ident("cfg")
+            && attr
+                .parse_args::<syn::Ident>()
+                .is_ok_and(|cfg| cfg == "test")
+    })
+}
+
+fn bare_could_not(message: &str) -> bool {
+    let message = message.trim();
+    message.starts_with("Could not")
+        && ![": ", ". ", "; ", " because ", " \u{2014} "]
+            .iter()
+            .any(|clause| message.trim_end_matches('.').contains(clause))
+}
+
 fn inconsistent_wording(files: &[(String, String)], sections: &[String]) -> Vec<String> {
     let mut found = Vec::new();
     for (path, text) in files {
         if crate::boundaries::is_test_file(path) {
             continue;
         }
-        for (index, line) in crate::boundaries::shipped(text).lines().enumerate() {
-            let at = format!("{path}:{}", index + 1);
-            for literal in literals(line) {
-                if literal.contains('\u{2019}') {
-                    found.push(format!(
-                        "{at}: a curly apostrophe: KChess writes the straight one (')"
-                    ));
-                }
-                if literal.contains("ouldn't") {
-                    found.push(format!(
-                        "{at}: \"Couldn't\": KChess writes \"Could not\", as its other messages do"
-                    ));
-                }
-                if literal.contains("Settings \u{2192}") || literal.contains("Settings >") {
-                    found.push(format!(
-                        "{at}: a path in Settings is written with \u{203a}: \"Settings \u{203a} Accounts\""
-                    ));
-                }
-                for (_, path_rest) in literal
-                    .match_indices("Settings \u{203a} ")
-                    .map(|(start, _)| (start, &literal[start + "Settings \u{203a} ".len()..]))
-                {
-                    if !path_rest.starts_with('{')
-                        && !sections
-                            .iter()
-                            .any(|label| path_rest.starts_with(label.as_str()))
-                    {
-                        found.push(format!(
-                            "{at}: \"Settings \u{203a} {path_rest}\" names no section of Settings; \
-                             use one of {sections:?}"
-                        ));
-                    }
-                }
-                if let Some((_, instead)) = ONE_NAME_PER_ACTION
-                    .iter()
-                    .find(|(other, _)| *other == literal)
-                {
-                    found.push(format!(
-                        "{at}: \"{literal}\": KChess names this action \"{instead}\" everywhere"
-                    ));
-                }
-                if literal.contains("Avg.") {
-                    found.push(format!("{at}: \"Avg.\": spell out \"Average\""));
-                }
-                if reads_as_prose(literal) && !line.contains("#[doc") {
-                    for word in without_placeholders(literal)
-                        .split(|c: char| !c.is_ascii_alphabetic())
-                        .map(str::to_ascii_lowercase)
-                    {
-                        if let Some((american, british)) = AMERICAN_SPELLINGS
-                            .iter()
-                            .find(|(american, _)| *american == word)
-                        {
-                            found.push(format!(
-                                "{at}: \"{american}\": KChess spells it the British way, \"{british}\""
-                            ));
-                        }
-                    }
-                }
+        let literals = match string_literals(text) {
+            Ok(literals) => literals,
+            Err(cause) => {
+                found.push(format!("{path}: not readable as Rust ({cause})"));
+                continue;
+            }
+        };
+        for literal in literals {
+            let at = format!("{path}:{}", literal.line);
+            let literal_text = literal.text.as_str();
+            if literal.core_error && bare_could_not(literal_text) {
+                found.push(format!(
+                    "{at}: \"{literal_text}\" says what failed but not why or what to do: add the \
+                     cause or the next step (\"Could not reach Lichess. Check your connection, \
+                     then try again.\"), or build it with `CoreError::caused_by`"
+                ));
+            }
+            if let Some((_, instead)) = ONE_NAME_PER_ACTION
+                .iter()
+                .find(|(other, _)| *other == literal_text)
+            {
+                found.push(format!(
+                    "{at}: \"{literal_text}\": KChess names this action \"{instead}\" everywhere"
+                ));
+            }
+            for line in literal_text.lines() {
+                found.extend(wording_of(&at, line, sections));
+            }
+        }
+    }
+    found
+}
+
+fn wording_of(at: &str, literal: &str, sections: &[String]) -> Vec<String> {
+    let mut found = Vec::new();
+    if literal.contains('\u{2019}') {
+        found.push(format!(
+            "{at}: a curly apostrophe: KChess writes the straight one (')"
+        ));
+    }
+    if literal.contains("ouldn't") {
+        found.push(format!(
+            "{at}: \"Couldn't\": KChess writes \"Could not\", as its other messages do"
+        ));
+    }
+    if literal.contains("idn't") {
+        found.push(format!(
+            "{at}: \"Didn't\": KChess writes \"Did not\", as it writes \"Could not\""
+        ));
+    }
+    if literal.contains("Settings \u{2192}") || literal.contains("Settings >") {
+        found.push(format!(
+            "{at}: a path in Settings is written with \u{203a}: \"Settings \u{203a} Accounts\""
+        ));
+    }
+    for path_rest in literal
+        .match_indices("Settings \u{203a} ")
+        .map(|(start, _)| &literal[start + "Settings \u{203a} ".len()..])
+    {
+        if !path_rest.starts_with('{')
+            && !sections
+                .iter()
+                .any(|label| path_rest.starts_with(label.as_str()))
+        {
+            found.push(format!(
+                "{at}: \"Settings \u{203a} {path_rest}\" names no section of Settings; use one of \
+                 {sections:?}"
+            ));
+        }
+    }
+    if literal.contains("Avg.") {
+        found.push(format!("{at}: \"Avg.\": spell out \"Average\""));
+    }
+    if reads_as_prose(literal) {
+        for word in without_placeholders(literal)
+            .split(|c: char| !c.is_ascii_alphabetic())
+            .map(str::to_ascii_lowercase)
+        {
+            if let Some((american, british)) = AMERICAN_SPELLINGS
+                .iter()
+                .find(|(american, _)| *american == word)
+            {
+                found.push(format!(
+                    "{at}: \"{american}\": KChess spells it the British way, \"{british}\""
+                ));
             }
         }
     }
@@ -431,7 +644,7 @@ fn inconsistent_wording_is_found_in_text_but_not_in_tests() {
     let file = |text: &str| {
         (
             "crates/kchess-page-a/src/a.rs".to_string(),
-            text.to_string(),
+            format!("fn f() {{\n    {text}\n}}\n"),
         )
     };
     let lines = [
@@ -443,6 +656,10 @@ fn inconsistent_wording_is_found_in_text_but_not_in_tests() {
         "let a = \"Edit its colors here.\";",
         "button.label(\"View all\")",
         "button.label(\"Retry\")",
+        "let a = \"Did not catch that. Didn't you say?\";",
+        "let a = format!(\"Reconnect in \\\n Settings \u{2192} Accounts.\");",
+        "let a = CoreError::new(\"Could not reach Lichess.\");",
+        "let a = CoreError::new(format!(\"Could not read {name}.\"));",
     ];
     for line in lines {
         assert_eq!(
@@ -460,6 +677,9 @@ fn inconsistent_wording_is_found_in_text_but_not_in_tests() {
         "let a = format!(\"Find the move for {color}\");",
         "button.label(\"Show all\")",
         "button.label(\"More filters\")",
+        "let a = CoreError::new(\"Could not reach Lichess. Check your connection.\");",
+        "let a = CoreError::caused_by(\"Could not save the game.\", cause);",
+        "let a = CoreError::new(\"Could not read {name}: it is empty.\");",
     ];
     for line in fine {
         assert_eq!(
@@ -470,7 +690,13 @@ fn inconsistent_wording_is_found_in_text_but_not_in_tests() {
     }
     let test = (
         "crates/kchess-page-a/src/tests/a.rs".to_string(),
-        lines[1].to_string(),
+        file(lines[1]).1,
     );
     assert!(inconsistent_wording(&[test], &sections).is_empty());
+    let named = (
+        "crates/kchess-core/src/a.rs".to_string(),
+        "const WHY: &str = \"Could not save the game.\";\nfn f() { CoreError::new(WHY); }\n"
+            .to_string(),
+    );
+    assert_eq!(inconsistent_wording(&[named], &sections).len(), 1);
 }

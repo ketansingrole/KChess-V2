@@ -69,6 +69,18 @@ pub trait PageExt: Sized {
     /// The pages in the sidebar, in its order.
     fn in_sidebar() -> impl Iterator<Item = Page>;
 
+    const MORE: [Page; 5] = [
+        Page::Books,
+        Page::Editor,
+        Page::Insights,
+        Page::Players,
+        Page::Teams,
+    ];
+
+    fn under_more(self) -> bool;
+
+    fn in_sidebar_groups() -> impl Iterator<Item = Page>;
+
     /// The page `cargo xtask app --watch` was on before it restarted the app, from
     /// `KCHESS_PAGE_FILE`.
     fn remembered() -> Option<Page>;
@@ -89,6 +101,14 @@ impl PageExt for Page {
 
     fn in_sidebar() -> impl Iterator<Item = Page> {
         Page::all().filter(|page| page.info().group.is_some())
+    }
+
+    fn under_more(self) -> bool {
+        Page::MORE.contains(&self)
+    }
+
+    fn in_sidebar_groups() -> impl Iterator<Item = Page> {
+        Page::in_sidebar().filter(|page| !page.under_more())
     }
 
     fn remembered() -> Option<Page> {

@@ -1,5 +1,3 @@
-//! Cancelling, attaching to, resuming and listing the online session's games.
-
 use kchess_contracts::CoreEvent;
 use kchess_contracts::types::OnlinePhase;
 use serde_json::Value;
@@ -15,18 +13,10 @@ use crate::lichess::online::ongoing::{Checking, NowPlaying, PlayingGame, ongoing
 use crate::lichess::online::state::{Lane, OngoingGame, OnlineSession, Resumed};
 
 impl OnlineSession {
-    /* ── Sessions ─────────────────────────────────────────────────────── */
-
-    /// `cancel()` without the deferred lobby: the caller is about to claim the streams itself.
-    /// Ends every stream, moves the epoch, and reports what remains protected.
     pub(super) fn cancel_inner(&self) {
         self.end_session(true);
     }
 
-    /// `cancel_inner`, for a new seek or challenge: a check for a game in progress that has not
-    /// answered (or failed) is not reported as a game to reconnect to, which would replace the
-    /// seek the player just started. The seek's event stream announces any game in progress, and
-    /// assistance stays blocked until a check answers (`assistance_blocked`).
     pub(super) fn cancel_for_start(&self) {
         self.end_session(false);
     }
@@ -35,8 +25,6 @@ impl OnlineSession {
         self.end_session_if(report_unverified, |_| true);
     }
 
-    /// `end_session`, when `commit` (run first, under the same lock) says so: a recovery
-    /// applies what it found and checks that no game took the board meanwhile in one step.
     fn end_session_if(
         &self,
         report_unverified: bool,
@@ -88,14 +76,11 @@ impl OnlineSession {
                 .pending_challenge
                 .take()
                 .map(|id| (id, st.current_account.clone()));
-            // It may have been accepted already, with the stream that would say so ended here:
-            // its game is on until Lichess confirms the withdrawal (`cancel_challenge`).
             if let Some((id, _)) = &cancel_pending {
                 st.started_elsewhere(id);
             }
             (phase_report, cancel_pending)
         };
-        // The accounts the ended streams covered are watched until a new stream covers them.
         self.sync_streams();
         if let Some((session, account, game, phase, message)) = phase_report {
             self.emit_state(
@@ -107,12 +92,9 @@ impl OnlineSession {
                 message.as_ref(),
             );
         } else {
-            // Nothing left to report, but the live game is gone: the engines may work again.
             self.refresh_assistance();
         }
         if let Some((id, account)) = cancel_pending {
-            // The ended session's own challenge, by its id: a session started meanwhile (its
-            // challenge has another id) still has it withdrawn, or it could be accepted.
             let this = self.clone();
             crate::tasks::spawn(async move {
                 match this.login(&account).await {
@@ -128,14 +110,11 @@ impl OnlineSession {
         true
     }
 
-    /// `cancel()`: end the session's streams and its pending challenge. The idle lobby stream
-    /// resumes afterwards, so challenges keep arriving.
     pub fn cancel(&self) {
         self.cancel_inner();
         self.schedule_lobby();
     }
 
-    /// Start the lobby once the current call has finished.
     pub(super) fn schedule_lobby(&self) {
         match tokio::runtime::Handle::try_current() {
             Ok(handle) => {
@@ -146,7 +125,6 @@ impl OnlineSession {
         }
     }
 
-    /// Open a known game of `account` on the board: its event stream, then its game stream.
     #[doc(hidden)]
     pub async fn attach(&self, account: &str, id: &str) -> CoreResult<()> {
         let generation = {
@@ -154,10 +132,6 @@ impl OnlineSession {
             if st.is_live(id) {
                 return Ok(());
             }
-            // This game is being opened already: a second opening would cancel the first, and its
-            // caller would hear the game failed though it comes to the board (2026-12-03: an
-            // accepted challenge's game, opened by the accept and by the event stream's
-            // `gameStart`, answered "Attachment cancelled.").
             if st.attaching_game == id {
                 return Ok(());
             }
@@ -195,12 +169,9 @@ impl OnlineSession {
         let Some(auth) = auth else {
             return Err(crate::lichess::accounts::login_unavailable(account));
         };
-        // Another caller may have attached this game while credentials were loading.
         if self.st().is_live(id) {
             return Ok(());
         }
-        // A real-time game took the board meanwhile (another account's started as a challenge
-        // was being accepted): it stays, with its clock running.
         if self.st().realtime_live() {
             return Err(CoreError::new(
                 kchess_contracts::said::FINISH_THE_GAME_ON_THE_BOARD_BEFORE,
@@ -219,7 +190,6 @@ impl OnlineSession {
         Ok(())
     }
 
-    /// Reattach to a real-time game in progress on any connected account (`resume`).
     pub async fn resume(&self) -> CoreResult<Option<Resumed>> {
         let attempt = {
             let mut st = self.st();
@@ -269,8 +239,6 @@ impl OnlineSession {
                     } else {
                         protected_account
                     };
-                    // Only a refused login asks to reconnect: a 403 for another reason did,
-                    // and reconnecting changed nothing.
                     let phase = if checking.auth_required || cause.kind == Some(ErrorKind::Login) {
                         OnlinePhase::AuthRequired
                     } else {
@@ -376,7 +344,6 @@ impl OnlineSession {
             ));
         }
         let watched = accounts.clone();
-        // A protected game's account is checked first.
         let protected_account = {
             let st = self.st();
             if st.protected_game.is_empty() {
@@ -399,15 +366,12 @@ impl OnlineSession {
                 .await
             {
                 Ok(Some(found)) => {
-                    // Each account's games are followed from now on, so one started after this
-                    // check is seen too; the board's account has its own stream already.
                     self.watch(watched);
                     return Ok(Some(found));
                 }
                 Ok(None) => {}
                 Err(cause) => return Err(cause),
             }
-            // The per-account outcome is folded below through `first_error`.
             if let Some(error) = checking.error.take() {
                 first_error.get_or_insert(error);
             }
@@ -422,16 +386,9 @@ impl OnlineSession {
         }
         let elsewhere = std::mem::take(&mut checking.elsewhere);
         let committed = self.end_session_if(true, |st| {
-            // A game that took the board meanwhile (a seek's, from its event stream) is newer
-            // than this check: it stays. Checked apart from the end, the end cancelled its
-            // streams and lent help while it was played.
             if attempt != st.resume_attempt {
                 return false;
             }
-            // Every account was checked: this is what is played elsewhere now, and a finish
-            // missed while the stream was down no longer keeps assistance locked. Kept before
-            // the flags clear and the session ends (which reports the lock): kept after, help
-            // was lent meanwhile during a game recovery had just found.
             st.found_elsewhere(elsewhere, checking.began, true);
             st.recovery_unverified = false;
             st.accounts_unchecked = false;
@@ -453,9 +410,6 @@ impl OnlineSession {
         Ok(None)
     }
 
-    /// One account of a recovery check. A failure of an account other than the protected one is
-    /// recorded in `checking.error` and the next account is tried; the protected account's failure
-    /// (and a cancellation) ends the recovery.
     async fn resume_account(
         &self,
         attempt: u64,
@@ -485,9 +439,6 @@ impl OnlineSession {
         }
     }
 
-    /// Whether `account` plays a real-time game the board can take, and if so takes it: the old
-    /// session ends and the game starts on this account. The account's other real-time games
-    /// join `checking.elsewhere`.
     async fn check_account(
         &self,
         attempt: u64,
@@ -528,16 +479,11 @@ impl OnlineSession {
                 kchess_contracts::said::LICHESS_RETURNED_AN_INVALID_ONGOING_GAME_RESPONSE,
             ));
         };
-        // Correspondence games last for days: they open only when the player picks one. A
-        // game the Board API cannot play stays where it was started.
         let id = now_playing
             .iter()
             .find(|playing| !playing.game.correspondence() && playing.game.board_compatible())
             .and_then(PlayingGame::id)
             .map(str::to_string);
-        // The other real-time games lock assistance until they end, whatever this check
-        // finds for the board: those the Board API cannot play, and any beside the one the
-        // board takes.
         checking.elsewhere.extend(
             now_playing
                 .iter()
@@ -555,13 +501,9 @@ impl OnlineSession {
             return Ok(None);
         };
         {
-            // The accounts not checked yet keep the games they were known to play.
             let found = checking.elsewhere.clone();
             self.st().found_elsewhere(found, checking.began, false);
         }
-        // Still unverified as the old session ends, so help stays locked until the game is
-        // on the board: verified first, the end of the old session lent it in between.
-        // Ended as a start does, it is not reported as a game to reconnect to.
         self.cancel_for_start();
         {
             let mut st = self.st();
@@ -586,11 +528,9 @@ impl OnlineSession {
         }))
     }
 
-    /// Every game the connected accounts are playing, most urgent first (`ongoing`).
     pub async fn ongoing(&self) -> CoreResult<Vec<OngoingGame>> {
         let accounts: Vec<String> = self.inner.lichess.connected_accounts().await?;
         let watched = accounts.clone();
-        // An account without an open event stream hears of no challenge: list them instead.
         let challenges_wanted = self
             .inner
             .lichess
@@ -600,8 +540,6 @@ impl OnlineSession {
             .unwrap_or(false);
         let mut games = Vec::new();
         let mut first_error: Option<CoreError> = None;
-        // What every account plays elsewhere, which also settles a game whose finish went
-        // unheard (its account's stream was replaced by another's).
         let began = self.st().elsewhere_changes;
         let mut elsewhere = std::collections::BTreeSet::new();
         let mut complete = true;
@@ -619,16 +557,12 @@ impl OnlineSession {
                     .query(&[("nb", "50")])
                     .read_json()
                     .await?;
-                // Read as no games, it once let a check settle the games played elsewhere and
-                // lend help in the middle of one; recovery refuses it too.
                 let Some(NowPlaying { now_playing }) = playing.0 else {
                     return Err(CoreError::new(
                         kchess_contracts::said::LICHESS_RETURNED_AN_INVALID_ONGOING_GAME_RESPONSE,
                     ));
                 };
                 for game in &now_playing {
-                    // Every real-time game locks assistance until it ends: one the board holds
-                    // is left to the board below.
                     if !game.game.correspondence()
                         && let Some(id) = game.id()
                     {
@@ -656,15 +590,12 @@ impl OnlineSession {
         }
         {
             let mut st = self.st();
-            // The board's own game ends with the board; another account's beside it does not.
             elsewhere.retain(|id| !st.concerns(id));
             st.found_elsewhere(elsewhere, began, complete);
             if complete {
                 st.accounts_unchecked = false;
             }
         }
-        // Followed from now on; a watcher that gave up (offline for long) or was refused is
-        // tried again.
         self.watch(watched);
         self.refresh_assistance();
         if let Some(error) = first_error.filter(|_| games.is_empty()) {
@@ -674,7 +605,6 @@ impl OnlineSession {
         Ok(games)
     }
 
-    /// Open one of `ongoing()`'s games; a live real-time game on the board is never replaced.
     pub async fn open(&self, account: &str, id: &str) -> CoreResult<()> {
         {
             let st = self.st();
@@ -686,8 +616,6 @@ impl OnlineSession {
                     kchess_contracts::said::FINISH_THE_LIVE_GAME_ON_THE_BOARD,
                 ));
             }
-            // A real-time game left by a dropped connection stays protected until it is verified
-            // over; attaching another would replace its protection with the other game's.
             if !st.protected_game.is_empty()
                 && st.protected_game != id
                 && st.protected_game != st.live_id()
@@ -700,27 +628,16 @@ impl OnlineSession {
         self.attach(account, id).await
     }
 
-    /// Whether `account`'s event stream is open (the idle lobby or a game's), so it keeps the
-    /// inbox current by itself.
     fn has_event_stream(&self, account: &str) -> bool {
         let st = self.st();
         st.serves_lobby(account)
             || (st.controller.is_some() && st.current_account.eq_ignore_ascii_case(account))
     }
 
-    /// Bring `account`'s challenges in the inbox up to date from `GET /api/challenge`; a failure
-    /// leaves them as they were.
-    /// List `account`'s challenges in the background: the games answer without waiting for it
-    /// (Lichess can take a request's whole deadline, 30 s, to list them), and what it finds reaches
-    /// the app as events (`ChallengeReceived`, the inbox's `ChallengesUpdate`). One listing an
-    /// account at a time; asked again while one runs, that one answers. While the account's event
-    /// stream is open, a listing that failed for now is asked again (`RETRY`): it is what drops
-    /// the challenges withdrawn or answered while the stream was down.
     pub(super) fn list_challenges_later(&self, account: &str, auth: Auth) {
         if !crate::tasks::lock(&self.inner.listing_challenges).insert(account.to_string()) {
             return;
         }
-        // Before the request goes: what the stream says from now on is newer than this listing.
         self.inner.challenges.listing_started(account);
         let this = self.clone();
         let account = account.to_string();
@@ -734,9 +651,6 @@ impl OnlineSession {
                 .run(
                     |cause: &CoreError| cause.is_transient() && this.has_event_stream(&account),
                     || {
-                        // A listing asked again tells what Lichess holds from now: what the
-                        // stream said before it is older (a challenge it replayed as open, then
-                        // withdrawn with its answer lost, stayed in the inbox for good).
                         if std::mem::replace(&mut listed_before, true) {
                             this.inner.challenges.listing_started(&account);
                         }
@@ -747,7 +661,6 @@ impl OnlineSession {
         });
     }
 
-    /// One listing of `account`'s challenges: the failure of the request, if it failed.
     async fn sync_challenges(&self, account: &str, auth: &Auth) -> CoreResult<()> {
         let listed = self
             .inner

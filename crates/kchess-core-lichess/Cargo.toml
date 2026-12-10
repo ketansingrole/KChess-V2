@@ -47,6 +47,10 @@ tokio = { version = "1", features = ["test-util"] }
 kchess-core-testkit = { workspace = true, features = ["lichess"] }
 # A gzip-compressed answer, as Lichess sends one (`tests/lichess/lichess_policy.rs`).
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# A Lichess that answers over HTTP/2, as lichess.org does (`tests/lichess/lichess_bad_networks.rs`).
+h2 = "0.4"
+http = "1"
+bytes = "1"
 
 [lints]
 workspace = true

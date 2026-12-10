@@ -316,7 +316,7 @@ impl TournamentsPage {
         let me = Self::account(cx).unwrap_or_default().to_lowercase();
         let shown: &[kchess_contracts::types::TournamentStanding] = if results {
             open.and_then(|open| open.results.as_deref())
-                .map_or(&[], |rows| rows.get((page - 1) * per_page..).unwrap_or(&[]))
+                .map_or(&[], |rows| one_page(rows, page, per_page))
         } else {
             &detail.standing
         };
@@ -815,4 +815,10 @@ fn podium_place(
                 .font_weight(FontWeight::MEDIUM),
         )
         .child(widgets::caption(line, palette))
+}
+
+fn one_page<T>(rows: &[T], page: usize, per_page: usize) -> &[T] {
+    let start = (page - 1) * per_page;
+    rows.get(start..rows.len().min(start + per_page))
+        .unwrap_or(&[])
 }

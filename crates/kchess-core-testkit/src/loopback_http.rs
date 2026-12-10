@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kchess_core_base::loopback::close_after_client;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, watch};
 
@@ -121,96 +121,22 @@ async fn serve_boxed(handler: Handler) -> Fixture {
     let seen = Arc::new(watch::Sender::new(Vec::new()));
     let handler: Arc<Mutex<Handler>> = Arc::new(Mutex::new(handler));
     let seen_for_task = Arc::clone(&seen);
-    tokio::spawn(async move {
-        loop {
-            let Ok((socket, _)) = listener.accept().await else {
-                return;
-            };
-            let handler = Arc::clone(&handler);
-            let seen = Arc::clone(&seen_for_task);
-            tokio::spawn(async move {
-                let _ = handle(socket, handler, seen).await;
-            });
-        }
+    let answer: kchess_testkit::loopback::Answer = Arc::new(move |request, socket| {
+        let (handler, seen) = (Arc::clone(&handler), Arc::clone(&seen_for_task));
+        Box::pin(async move {
+            let _ = handle(socket, request, handler, seen).await;
+        })
     });
+    tokio::spawn(kchess_testkit::loopback::accept(listener, answer));
     Fixture { base, seen }
-}
-
-async fn read_request(socket: &mut TcpStream) -> std::io::Result<Option<Request>> {
-    let mut buffer = Vec::new();
-    let mut chunk = [0u8; 1024];
-    let head_end = loop {
-        if let Some(at) = buffer.windows(4).position(|window| window == b"\r\n\r\n") {
-            break at;
-        }
-        let read = socket.read(&mut chunk).await?;
-        if read == 0 {
-            return Ok(None);
-        }
-        buffer.extend_from_slice(&chunk[..read]);
-    };
-    let Some(mut request) = Request::from_head(&String::from_utf8_lossy(&buffer[..head_end]))
-    else {
-        return Ok(None);
-    };
-    let mut body = buffer[head_end + 4..].to_vec();
-    // A body streamed up as it is made (an engine provider's analysis): chunks until the empty one.
-    if request
-        .header("transfer-encoding")
-        .is_some_and(|coding| coding.eq_ignore_ascii_case("chunked"))
-    {
-        request.body = read_chunked(socket, body).await?;
-        return Ok(Some(request));
-    }
-    let length = request.content_length();
-    while body.len() < length {
-        let read = socket.read(&mut chunk).await?;
-        if read == 0 {
-            break;
-        }
-        body.extend_from_slice(&chunk[..read]);
-    }
-    body.truncate(length);
-    request.body = String::from_utf8_lossy(&body).into_owned();
-    Ok(Some(request))
-}
-
-/// A chunked body, its chunks joined, read until the final empty chunk.
-async fn read_chunked(socket: &mut TcpStream, mut pending: Vec<u8>) -> std::io::Result<String> {
-    let mut body = Vec::new();
-    let mut chunk = [0u8; 1024];
-    loop {
-        // One chunk: its size line, its bytes and their CRLF.
-        if let Some(line_end) = pending.windows(2).position(|window| window == b"\r\n") {
-            let size =
-                usize::from_str_radix(String::from_utf8_lossy(&pending[..line_end]).trim(), 16)
-                    .unwrap_or(0);
-            if size == 0 {
-                return Ok(String::from_utf8_lossy(&body).into_owned());
-            }
-            let end = line_end + 2 + size + 2;
-            if pending.len() >= end {
-                body.extend_from_slice(&pending[line_end + 2..line_end + 2 + size]);
-                pending.drain(..end);
-                continue;
-            }
-        }
-        let read = socket.read(&mut chunk).await?;
-        if read == 0 {
-            return Ok(String::from_utf8_lossy(&body).into_owned());
-        }
-        pending.extend_from_slice(&chunk[..read]);
-    }
 }
 
 async fn handle(
     mut socket: TcpStream,
+    request: Request,
     handler: Arc<Mutex<Handler>>,
     seen: Arc<watch::Sender<Vec<Request>>>,
 ) -> std::io::Result<()> {
-    let Some(request) = read_request(&mut socket).await? else {
-        return Ok(());
-    };
     // Recorded once the handler has run, still under its lock: a test that waited for a request
     // sees what its handler did (a stream's sender stored) and the requests in handled order.
     // Recorded before, a test on a multi-thread runtime read the sender before it was stored

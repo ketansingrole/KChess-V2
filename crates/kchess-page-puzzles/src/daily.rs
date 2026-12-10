@@ -123,9 +123,11 @@ impl DailyPuzzle {
         self.error = None;
         self.puzzle = None;
         cx.notify();
-        let puzzle = cx.global::<AppCore>().lookup(calls::PuzzleById {
-            id: kchess_contracts::check::PuzzleId(id),
-        });
+        let puzzle = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::PuzzleById {
+                id: kchess_contracts::check::PuzzleId::new(id)?,
+            })
+        }));
         self.fetch(puzzle, String::new(), cx);
     }
 

@@ -46,16 +46,20 @@ impl WatchPage {
             cx.background_executor().timer(delay).await;
             let answer = match &creator {
                 Some(name) => core
-                    .request(calls::UserBroadcasts {
-                        username: Username(name.clone()),
-                        page: Some(kchess_contracts::check::Bounded(u64::from(page))),
-                    })
+                    .request(calls::build(|| {
+                        Ok(calls::UserBroadcasts {
+                            username: Username::new(name.clone())?,
+                            page: Some(kchess_contracts::check::Bounded::new(u64::from(page))?),
+                        })
+                    }))
                     .await
                     .map(|page| (page.items.clone(), Some(page))),
                 None => core
-                    .request(calls::Broadcasts {
-                        query: Some(BroadcastQuery(query)),
-                    })
+                    .request(calls::build(|| {
+                        Ok(calls::Broadcasts {
+                            query: Some(BroadcastQuery::new(query)?),
+                        })
+                    }))
                     .await
                     .map(|found| (found, None)),
             };
@@ -116,9 +120,11 @@ impl WatchPage {
         self.stop(cx);
         self.check_owner(cx);
         let epoch = self.epoch.current();
-        let call = cx
-            .global::<AppCore>()
-            .lookup(calls::BroadcastTour { id: LichessId(id) });
+        let call = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::BroadcastTour {
+                id: LichessId::new(id)?,
+            })
+        }));
         let task = cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
             this.update_in(cx, |this, window, cx| {
@@ -200,22 +206,26 @@ impl WatchPage {
             (
                 tour.map(|tour| tour.id.clone()).unwrap_or_default(),
                 tour.and_then(|tour| tour.group.as_ref())
-                    .map(|group| LichessId(group.id.clone())),
+                    .map(|group| group.id.clone()),
             )
         });
         self.start_feed(
             Pending::Round,
             move |core| match whole {
                 Some((tour, group)) => core
-                    .request(calls::WatchBroadcastTour {
-                        tour_id: LichessId(tour),
-                        group_id: group,
-                    })
+                    .request(calls::build(|| {
+                        Ok(calls::WatchBroadcastTour {
+                            tour_id: LichessId::new(tour)?,
+                            group_id: group.map(LichessId::new).transpose()?,
+                        })
+                    }))
                     .boxed_local(),
                 None => core
-                    .request(calls::WatchBroadcast {
-                        round_id: LichessId(round),
-                    })
+                    .request(calls::build(|| {
+                        Ok(calls::WatchBroadcast {
+                            round_id: LichessId::new(round)?,
+                        })
+                    }))
                     .boxed_local(),
             },
             |this, session, cx| {

@@ -289,9 +289,11 @@ fn open_exported_at(
     cx: &mut App,
 ) {
     let turn = start_open(cx);
-    let export = cx.global::<AppCore>().lookup(calls::ExportGame {
-        id: GameId(id.to_string()),
-    });
+    let export = cx.global::<AppCore>().lookup(calls::build(|| {
+        Ok(calls::ExportGame {
+            id: GameId::new(id.to_string())?,
+        })
+    }));
     let opening = Opening {
         ply,
         orientation: Some(orientation),
@@ -316,10 +318,12 @@ fn open_exported_at(
 /// shows it.
 pub fn open_study(study: &str, chapter: &str, window: &mut Window, cx: &mut App) {
     let turn = start_open(cx);
-    let fetch = cx.global::<AppCore>().lookup(calls::LichessStudyChapter {
-        id: LichessId(study.to_string()),
-        chapter: StudyId(chapter.to_string()),
-    });
+    let fetch = cx.global::<AppCore>().lookup(calls::build(|| {
+        Ok(calls::LichessStudyChapter {
+            id: LichessId::new(study.to_string())?,
+            chapter: StudyId::new(chapter.to_string())?,
+        })
+    }));
     let task = window.spawn(cx, async move |cx| {
         let pgn = match fetch.await {
             Ok(found) => Some(found.pgn),
@@ -399,9 +403,11 @@ fn show_fetched(pgn: String, opening: Opening, window: &mut Window, cx: &mut App
 /// Chess.com player yet, a way to add one).
 pub fn open_synced(id: &str, window: &mut Window, cx: &mut App) {
     let turn = start_open(cx);
-    let read = cx.global::<AppCore>().lookup(calls::SyncedGame {
-        id: GameId(id.to_string()),
-    });
+    let read = cx.global::<AppCore>().lookup(calls::build(|| {
+        Ok(calls::SyncedGame {
+            id: GameId::new(id.to_string())?,
+        })
+    }));
     let task = window.spawn(cx, async move |cx| {
         let read = read.await;
         cx.update(|window, cx| match read {

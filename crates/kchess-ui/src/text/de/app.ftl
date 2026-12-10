@@ -302,3 +302,9 @@ app-kchess-on-the-diagnostics-file-saved =
     Die von „Ein Problem melden“ gespeicherte Diagnosedatei ist angehängt.
 app-open-2 = { $label } öffnen
 app-help-2 = Hilfe: { $title }
+app-more-pages = Weitere Seiten
+app-fewer-pages = Weniger Seiten
+app-downloading-stockfish = Stockfish wird heruntergeladen…
+app-the-menus-or-one-by-its-letter = Die Menüs oder eines über seinen Buchstaben
+app-endgame-tablebases-line = Endspieldatenbanken · { $line }
+app-speech-model-line = Sprachmodell · { $line }

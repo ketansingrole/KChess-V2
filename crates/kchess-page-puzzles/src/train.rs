@@ -123,13 +123,13 @@ type Sent = std::pin::Pin<
 
 /// The session's value as the contract's type of it, read by the contract's own check as the
 /// core reads what is sent to it (a whole rating written `1500.0` is the integer 1500).
-pub(super) fn as_contract<T: kchess_contracts::check::Validate>(
+pub(super) fn as_contract<T: serde::de::DeserializeOwned>(
     value: &impl serde::Serialize,
 ) -> Result<T, kchess_contracts::CoreError> {
     let value = serde_json::to_value(value).map_err(|cause| {
         kchess_contracts::CoreError::wrap(text::puzzles::COULD_NOT_READ_THE_PUZZLE_SESSION, cause)
     })?;
-    T::validate(value).map_err(kchess_contracts::CoreError::new)
+    kchess_contracts::check::check(value).map_err(kchess_contracts::CoreError::new)
 }
 
 /// A call sent, its answer as the session reads it.

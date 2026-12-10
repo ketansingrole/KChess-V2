@@ -7,9 +7,9 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{Textarea, TextareaState};
 use kchess_contracts::check::Username;
 use kchess_contracts::types::{
-    BroadcastForm, BroadcastInfo, BroadcastPage, BroadcastRoundForm, BroadcastRoundRef,
-    BroadcastScope, BroadcastSource, BroadcastSourceKind, BroadcastVisibility, MyBroadcastRound,
-    Reply,
+    BroadcastForm, BroadcastFormFields, BroadcastInfo, BroadcastPage, BroadcastRoundForm,
+    BroadcastRoundFormFields, BroadcastRoundRef, BroadcastScope, BroadcastSource,
+    BroadcastSourceKind, BroadcastVisibility, MyBroadcastRound, Reply,
 };
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
@@ -155,13 +155,17 @@ impl WatchPage {
             return;
         };
         let core = cx.global::<AppCore>().clone();
-        let own = core.lookup(calls::UserBroadcasts {
-            username: Username(account.clone()),
-            page: Some(kchess_contracts::check::Bounded(u64::from(page))),
-        });
-        let rounds = core.request(calls::MyBroadcastRounds {
-            account: Username(account.clone()),
-        });
+        let own = core.lookup(calls::build(|| {
+            Ok(calls::UserBroadcasts {
+                username: Username::new(account.clone())?,
+                page: Some(kchess_contracts::check::Bounded::new(u64::from(page))?),
+            })
+        }));
+        let rounds = core.request(calls::build(|| {
+            Ok(calls::MyBroadcastRounds {
+                account: Username::new(account.clone())?,
+            })
+        }));
         let call = async move { own.await.map(|own| (own, rounds)) };
         self.broadcasts.directory.reads.load(
             cx,
@@ -527,10 +531,12 @@ impl WatchPage {
             text::watch::every_game_of_is_removed_from(&name),
             text::watch::RESET,
             move |window, cx| {
-                let reset = cx.global::<AppCore>().request(calls::ResetBroadcastRound {
-                    account: Username(account.clone()),
-                    round_id: LichessId(round.clone()),
-                });
+                let reset = cx.global::<AppCore>().request(calls::build(|| {
+                    Ok(calls::ResetBroadcastRound {
+                        account: Username::new(account.clone())?,
+                        round_id: LichessId::new(round.clone())?,
+                    })
+                }));
                 let (page, tour, round) = (page.clone(), tour.clone(), round.clone());
                 let account = account.clone();
                 window
@@ -743,14 +749,14 @@ impl EventDialog {
             .find(|visibility| visibility.as_str() == chosen.as_ref())
     }
 
-    fn form(&self, cx: &App) -> Option<BroadcastForm> {
+    fn form(&self, cx: &App) -> Option<BroadcastFormFields> {
         let kept = self
             .editing
             .as_ref()
             .map(|tour| tour.info.clone())
             .unwrap_or_default();
         let description = self.description.read(cx).value().trim().to_string();
-        Some(BroadcastForm {
+        Some(BroadcastFormFields {
             name: text(&self.name, cx)?,
             info: BroadcastInfo {
                 format: text(&self.format, cx),
@@ -777,20 +783,27 @@ impl EventDialog {
         let turn = self.saving.start();
         cx.notify();
         let core = cx.global::<AppCore>().clone();
-        let account = Username(self.account.clone());
+        let account = Username::new(self.account.clone());
         let editing = self.editing.as_ref().map(|tour| tour.id.clone());
         let save = async move {
             match editing {
                 Some(id) => core
-                    .request(calls::UpdateBroadcast {
-                        account,
-                        tour_id: LichessId(id.clone()),
-                        form,
-                    })
+                    .request(calls::build(|| {
+                        Ok(calls::UpdateBroadcast {
+                            account: account?,
+                            tour_id: LichessId::new(id.clone())?,
+                            form: BroadcastForm::new(form)?,
+                        })
+                    }))
                     .await
                     .map(|reply| reply.map(|_| id)),
                 None => core
-                    .request(calls::CreateBroadcast { account, form })
+                    .request(calls::build(|| {
+                        Ok(calls::CreateBroadcast {
+                            account: account?,
+                            form: BroadcastForm::new(form)?,
+                        })
+                    }))
                     .await
                     .map(|reply| reply.map(|tour| tour.id)),
             }
@@ -1029,7 +1042,7 @@ impl RoundDialog {
             .then_some(text::watch::UP_TO_3600_SECONDS.as_str())
     }
 
-    fn form(&self, cx: &App) -> Option<BroadcastRoundForm> {
+    fn form(&self, cx: &App) -> Option<BroadcastRoundFormFields> {
         if self.start_problem(cx).is_some() || self.delay_problem(cx).is_some() {
             return None;
         }
@@ -1037,7 +1050,7 @@ impl RoundDialog {
             kind,
             value: self.value.read(cx).value().trim().to_string(),
         });
-        Some(BroadcastRoundForm {
+        Some(BroadcastRoundFormFields {
             name: text(&self.name, cx)?,
             source,
             starts_at: text(&self.starts, cx)
@@ -1057,21 +1070,25 @@ impl RoundDialog {
         let turn = self.saving.start();
         cx.notify();
         let core = cx.global::<AppCore>().clone();
-        let account = Username(self.account.clone());
+        let account = Username::new(self.account.clone());
         let save = match &self.editing {
             Some(editing) => core
-                .request(calls::UpdateBroadcastRound {
-                    account,
-                    round_id: LichessId(editing.id.clone()),
-                    round,
-                })
+                .request(calls::build(|| {
+                    Ok(calls::UpdateBroadcastRound {
+                        account: account?,
+                        round_id: LichessId::new(editing.id.clone())?,
+                        round: BroadcastRoundForm::new(round)?,
+                    })
+                }))
                 .boxed_local(),
             None => core
-                .request(calls::CreateBroadcastRound {
-                    account,
-                    tour_id: LichessId(self.tour.clone()),
-                    round,
-                })
+                .request(calls::build(|| {
+                    Ok(calls::CreateBroadcastRound {
+                        account: account?,
+                        tour_id: LichessId::new(self.tour.clone())?,
+                        round: BroadcastRoundForm::new(round)?,
+                    })
+                }))
                 .boxed_local(),
         };
         let tour = self.tour.clone();

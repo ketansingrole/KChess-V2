@@ -17,15 +17,16 @@ leave the machine or depend on the machine running it:
   letting it go (quit waits for it only so long); a relaunched app would be a new process.
 - `#[gpui_kit::test]` drains the shared scheduler after the test, which runs the tasks of an app
   a test restarted, so that app must stay alive until the test's thread ends.
-- The environment switches are process-wide (`kchess_host::env`) and every test shares them.
+- Tests run side by side in one process, so a switch set for the process would be every test's
+  (0157).
 
 ## Decision
-`environment` sets the switches once per process: the scripted engine (`kchess-fake-uci` in
+`use_layout` gives each app its own `Layout` of switches: the scripted engine (`kchess-fake-uci` in
 `search` mode, chosen by the copy's name `engine-search`, always answering `e2e4`) for both the
 engine and the variant engine, never a Fairy-Stockfish this checkout built; `KCHESS_STORE_DEBUG`,
 so credentials live in a key file in the profile rather than the OS store and the test Lichess
-origin is honoured; the stand-in Lichess (`fake_lichess`, which answers only a test that signed
-in) and the stand-in Chess.com (where only `e2e…` players exist); a voice model that cannot be
+origin is honoured; a stand-in Lichess of the test's own (`fake_lichess`, which answers only a test that
+signed in, kept over a restart) and the stand-in Chess.com (where only `e2e…` players exist); a voice model that cannot be
 had, so voice fails at once; and no update feed, so Settings → Updates shows one state everywhere.
 `Harness::boot` gives each test its own profile, lets the executor park while the core answers,
 turns motion off, pins free space to `ROOMY` (1 TiB) unless a test pins less, retries opening the
@@ -36,11 +37,11 @@ thread ends.
 
 ## Consequences
 A test that needs less room or motion sets it itself after start. A new online
-service needs a stand-in and a switch here before a test can reach it. `KEPT_APPS` keeps every
+service needs a stand-in and a switch in `layout` before a test can reach it. `KEPT_APPS` keeps every
 restarted app alive for the rest of the test thread.
 
 ## Where
-- `apps/gpui/src/e2e/mod.rs`: `environment`
+- `apps/gpui/src/e2e/mod.rs`: `use_layout`, `layout`
 - `apps/gpui/src/e2e/mod.rs`: `engine`
 - `apps/gpui/src/e2e/mod.rs`: `Harness::boot`
 - `apps/gpui/src/e2e/mod.rs`: `ROOMY`

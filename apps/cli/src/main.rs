@@ -24,7 +24,8 @@ mod wait;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Fen, GameId, LichessId, NotificationId, StudyId};
 use kchess_contracts::types::{
-    AnalysisReason, AnalysisRequest, LookupOptions, PositionLookupKind, WatchPhase, WatchTarget,
+    AnalysisReason, AnalysisRequest, AnalysisRequestFields, LookupOptions, LookupOptionsFields,
+    PositionLookupKind, WatchPhase, WatchTarget, WatchTargetFields,
 };
 use kchess_domain::variant::Variant;
 use std::path::PathBuf;
@@ -416,11 +417,13 @@ async fn with_core(
                 let (kind, fen, options) = explore_request(rest)?;
                 core.request(calls::ResumeOnline {}).await?;
                 let lookup = core
-                    .request(calls::PositionLookup {
-                        kind,
-                        fen: Fen(fen),
-                        options: Some(options),
-                    })
+                    .request(calls::build(|| {
+                        Ok(calls::PositionLookup {
+                            kind,
+                            fen: Fen::new(fen)?,
+                            options: Some(LookupOptions::new(options)?),
+                        })
+                    }))
                     .await?;
                 print_json(&lookup);
             }
@@ -505,18 +508,24 @@ async fn watch(
     let target = watch_target(rest)?;
     core.request(calls::ResumeOnline {}).await?;
     let session = match target {
-        Watched::Feed(target) => core.request(calls::Watch { target }).await?,
+        Watched::Feed(target) => {
+            core.request(WatchTarget::new(target).map(|target| calls::Watch { target }))
+                .await?
+        }
         Watched::Round(round) => {
-            let round_id = LichessId(round);
-            core.request(calls::WatchBroadcast { round_id }).await?
+            core.request(LichessId::new(round).map(|round_id| calls::WatchBroadcast { round_id }))
+                .await?
         }
         Watched::Tour(id) => {
-            let id = LichessId(id);
-            let tour = core.request(calls::BroadcastTour { id }).await?;
+            let tour = core
+                .request(LichessId::new(id).map(|id| calls::BroadcastTour { id }))
+                .await?;
             let round = kchess_games::broadcast::opening_round(&tour)
                 .ok_or("That broadcast has no rounds yet.")?;
-            let round_id = LichessId(round.id.clone());
-            core.request(calls::WatchBroadcast { round_id }).await?
+            core.request(
+                LichessId::new(round.id.clone()).map(|round_id| calls::WatchBroadcast { round_id }),
+            )
+            .await?
         }
     };
     let watched = watch_frames(events, session).await;
@@ -533,16 +542,20 @@ async fn linked_pgn(core: &CoreClient, link: &str) -> Result<String, String> {
     use kchess_domain::links::{game_link, study_link};
     if let Some(game) = game_link(link) {
         Ok(core
-            .request(calls::ExportGame {
-                id: GameId(game.id),
-            })
+            .request(calls::build(|| {
+                Ok(calls::ExportGame {
+                    id: GameId::new(game.id)?,
+                })
+            }))
             .await?)
     } else if let Some((study, chapter)) = study_link(link) {
         let chapter = core
-            .request(calls::LichessStudyChapter {
-                id: LichessId(study),
-                chapter: StudyId(chapter),
-            })
+            .request(calls::build(|| {
+                Ok(calls::LichessStudyChapter {
+                    id: LichessId::new(study)?,
+                    chapter: StudyId::new(chapter)?,
+                })
+            }))
             .await?;
         Ok(chapter.pgn)
     } else {
@@ -572,7 +585,9 @@ fn notifications_change(
     };
     match words.get(1..).unwrap_or_default() {
         [] => Ok(Some((change, None))),
-        [id] => Ok(Some((change, Some(NotificationId(id.clone()))))),
+        [id] => NotificationId::new(id.clone())
+            .map(|id| Some((change, Some(id))))
+            .map_err(|refused| refused.to_string()),
         _ => Err("notifications takes one notification's id at most.".into()),
     }
 }
@@ -581,7 +596,7 @@ fn notifications_change(
 #[derive(Debug, PartialEq)]
 enum Watched {
     /// A TV channel or a game.
-    Feed(WatchTarget),
+    Feed(WatchTargetFields),
     /// A broadcast round, by id.
     Round(String),
     /// A broadcast tournament, at its live round.
@@ -598,7 +613,9 @@ fn watch_target(words: &[String]) -> Result<Watched, String> {
         .iter()
         .find(|(channel, _)| channel.eq_ignore_ascii_case(word))
     {
-        return Ok(Watched::Feed(WatchTarget::Channel((*channel).to_owned())));
+        return Ok(Watched::Feed(WatchTargetFields::Channel(
+            (*channel).to_owned(),
+        )));
     }
     match broadcast_link(word) {
         Some(BroadcastLink::Tour(tour)) => return Ok(Watched::Tour(tour)),
@@ -611,7 +628,7 @@ fn watch_target(words: &[String]) -> Result<Watched, String> {
         format!("https://lichess.org/{word}")
     };
     game_link(&link)
-        .map(|game| Watched::Feed(WatchTarget::Game(game.id)))
+        .map(|game| Watched::Feed(WatchTargetFields::Game(game.id)))
         .ok_or_else(|| {
             format!(
                 "watch takes a TV channel ({}), or a Lichess game or broadcast link.",
@@ -698,6 +715,11 @@ async fn small_file(path: &str, too_large: &str) -> Result<String, String> {
 /// reads them in that variant, which Fairy-Stockfish analyses. `command` names the command in its
 /// errors.
 fn analysis_request(command: &str, words: &[String]) -> Result<AnalysisRequest, String> {
+    let request = analysis_fields(command, words)?;
+    AnalysisRequest::new(request).map_err(|refused| refused.message)
+}
+
+fn analysis_fields(command: &str, words: &[String]) -> Result<AnalysisRequestFields, String> {
     let (variant, words) = match words {
         [flag, name, rest @ ..] if flag == "--variant" => {
             (play::local_variant(std::slice::from_ref(name))?, rest)
@@ -727,7 +749,7 @@ fn variant_analysis_request(
     command: &str,
     variant: Variant,
     text: &str,
-) -> Result<AnalysisRequest, String> {
+) -> Result<AnalysisRequestFields, String> {
     use kchess_domain::rules;
     let text = text.trim();
     let fen = match text {
@@ -735,7 +757,7 @@ fn variant_analysis_request(
         "startpos" => Some(variant.default_fen()),
         text => rules::setup_start(variant, text).map(|position| rules::make_fen(&position)),
     };
-    let request = |fen: String| AnalysisRequest {
+    let request = |fen: String| AnalysisRequestFields {
         variant: Some(variant),
         ..three_lines(fen)
     };
@@ -756,7 +778,7 @@ fn variant_analysis_request(
         moves.push(next.uci.clone());
         node = next;
     }
-    Ok(AnalysisRequest {
+    Ok(AnalysisRequestFields {
         root_fen: Some(tree.fen.clone()),
         moves: Some(moves),
         ..request(node.fen.clone())
@@ -764,7 +786,10 @@ fn variant_analysis_request(
 }
 
 /// A standard (or Chess960) position, or the one a game's moves reach.
-fn standard_analysis_request(command: &str, words: &[String]) -> Result<AnalysisRequest, String> {
+fn standard_analysis_request(
+    command: &str,
+    words: &[String],
+) -> Result<AnalysisRequestFields, String> {
     if let Ok(fen) = analysis_fen(words) {
         return Ok(three_lines(fen));
     }
@@ -778,7 +803,7 @@ fn standard_analysis_request(command: &str, words: &[String]) -> Result<Analysis
         .pop()
         .map(|position| position.fen)
         .ok_or("Not a legal position.")?;
-    Ok(AnalysisRequest {
+    Ok(AnalysisRequestFields {
         root_fen: Some(line.fen),
         moves: Some(line.moves),
         ..three_lines(fen)
@@ -786,8 +811,8 @@ fn standard_analysis_request(command: &str, words: &[String]) -> Result<Analysis
 }
 
 /// The best three lines of a position, without its history.
-fn three_lines(fen: String) -> AnalysisRequest {
-    AnalysisRequest {
+fn three_lines(fen: String) -> AnalysisRequestFields {
+    AnalysisRequestFields {
         fen,
         lines: 3,
         infinite: None,
@@ -816,7 +841,7 @@ fn analysis_fen(words: &[String]) -> Result<String, String> {
 /// `opening`: the named opening a position or line reaches, from the openings the app names, as
 /// Lichess does (the last named position on the way). Offline: no core is needed.
 fn opening_name(words: &[String]) -> Result<OpeningOutput, String> {
-    let request = analysis_request("opening", words)?;
+    let request = analysis_fields("opening", words)?;
     if request.variant.is_some() {
         return Err("Opening names are for standard chess only.".into());
     }
@@ -862,7 +887,7 @@ struct PositionOutput {
 /// The position a FEN or line reaches: whose turn, check and how the game stands, and every legal
 /// move in SAN.
 fn position_info(words: &[String]) -> Result<PositionOutput, String> {
-    let request = analysis_request("position", words)?;
+    let request = analysis_fields("position", words)?;
     let variant = request.variant.unwrap_or_default();
     let position = kchess_domain::rules::setup_start(variant, &request.fen);
     let info = position.as_ref().map(kchess_domain::position::info);
@@ -887,7 +912,7 @@ fn position_info(words: &[String]) -> Result<PositionOutput, String> {
 /// `database` is followed by a game database's id (`gameDbStatus`).
 fn explore_request(
     words: &[String],
-) -> Result<(PositionLookupKind, String, LookupOptions), String> {
+) -> Result<(PositionLookupKind, String, LookupOptionsFields), String> {
     // A player's games need the player, which `explore` does not take.
     let named = words
         .first()
@@ -901,14 +926,14 @@ fn explore_request(
         }
         _ => (None, words),
     };
-    let request = analysis_request("explore", words)?;
+    let request = analysis_fields("explore", words)?;
     if database.is_some() {
         if request.variant.is_some() {
             return Err("Game databases are standard chess only.".into());
         }
-        let options = LookupOptions {
+        let options = LookupOptionsFields {
             database,
-            ..LookupOptions::default()
+            ..LookupOptionsFields::default()
         };
         return Ok((PositionLookupKind::Database, request.fen, options));
     }
@@ -916,18 +941,18 @@ fn explore_request(
     if let Some(variant) = request.variant {
         return match named {
             None | Some(PositionLookupKind::Opening) => {
-                let options = LookupOptions {
+                let options = LookupOptionsFields {
                     variant: Some(variant),
-                    ..LookupOptions::default()
+                    ..LookupOptionsFields::default()
                 };
                 Ok((PositionLookupKind::Opening, fen, options))
             }
             Some(PositionLookupKind::Tablebase)
                 if matches!(variant, Variant::Atomic | Variant::Antichess) =>
             {
-                let options = LookupOptions {
+                let options = LookupOptionsFields {
                     variant: Some(variant),
-                    ..LookupOptions::default()
+                    ..LookupOptionsFields::default()
                 };
                 Ok((PositionLookupKind::Tablebase, fen, options))
             }
@@ -947,7 +972,7 @@ fn explore_request(
             PositionLookupKind::Masters
         }
     });
-    Ok((kind, fen, LookupOptions::default()))
+    Ok((kind, fen, LookupOptionsFields::default()))
 }
 
 fn main() -> ExitCode {
@@ -1011,7 +1036,7 @@ mod tests {
     #[test]
     fn analyze_reads_a_variant_by_its_own_rules() {
         // A drop in Crazyhouse, which standard chess cannot read.
-        let request = analysis_request(
+        let request = analysis_fields(
             "analyze",
             &strings(&[
                 "--variant",
@@ -1038,7 +1063,7 @@ mod tests {
             Some("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[] w KQkq - 0 1")
         );
         // A PGN names its own variant: the Atomic capture explodes.
-        let request = analysis_request(
+        let request = analysis_fields(
             "analyze",
             &strings(&["[Variant \"Atomic\"]", "1.", "e4", "d5", "2.", "exd5"]),
         )
@@ -1049,22 +1074,22 @@ mod tests {
             "rnbqkbnr/ppp1pppp/8/8/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2"
         );
         let start =
-            analysis_request("analyze", &strings(&["--variant", "horde", "startpos"])).unwrap();
+            analysis_fields("analyze", &strings(&["--variant", "horde", "startpos"])).unwrap();
         assert_eq!(start.variant, Some(Variant::Horde));
         assert!(start.fen.contains("PPPPPPPP/PPPPPPPP"));
         assert!(
-            analysis_request("analyze", &strings(&["--variant", "bughouse", "startpos"])).is_err()
+            analysis_fields("analyze", &strings(&["--variant", "bughouse", "startpos"])).is_err()
         );
         // Standard chess and Chess960 stay with Stockfish.
         let request =
-            analysis_request("analyze", &strings(&["--variant", "chess960", "e4"])).unwrap();
+            analysis_fields("analyze", &strings(&["--variant", "chess960", "e4"])).unwrap();
         assert_eq!(request.variant, None);
     }
 
     #[test]
     fn analyze_reads_moves_and_keeps_their_history() {
         let request =
-            analysis_request("analyze", &strings(&["1.", "e4", "e5", "2.", "Nf3"])).unwrap();
+            analysis_fields("analyze", &strings(&["1.", "e4", "e5", "2.", "Nf3"])).unwrap();
         assert_eq!(
             request.fen,
             "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"
@@ -1075,15 +1100,15 @@ mod tests {
             Some("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
         );
         assert_eq!(
-            analysis_request("analyze", &strings(&["e4", "Ke7"])).unwrap_err(),
+            analysis_fields("analyze", &strings(&["e4", "Ke7"])).unwrap_err(),
             "Move 1 (Ke7) is not legal there."
         );
         assert_eq!(
-            analysis_request("analyze", &[]).unwrap_err(),
+            analysis_fields("analyze", &[]).unwrap_err(),
             "analyze requires a FEN or moves."
         );
         // A FEN still goes as it is, without a history.
-        let start = analysis_request("analyze", &strings(&["startpos"])).unwrap();
+        let start = analysis_fields("analyze", &strings(&["startpos"])).unwrap();
         assert_eq!(start.moves, None);
     }
 }

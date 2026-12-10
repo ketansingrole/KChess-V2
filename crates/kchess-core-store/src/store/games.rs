@@ -642,7 +642,7 @@ pub fn write_api_cache(db: &Connection, key: &str, value: &Value) -> Result<()> 
 /// A Lichess username as the accounts keep it (trimmed), or why it is not one.
 fn username(name: &str) -> Result<String> {
     check::<Username>(Value::String(name.to_owned()))
-        .map(|Username(name)| name)
+        .map(Username::into_string)
         .map_err(CoreError::new)
 }
 

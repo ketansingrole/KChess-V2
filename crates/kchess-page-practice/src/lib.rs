@@ -93,7 +93,7 @@ pub use {
 
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
-use kchess_contracts::types::{InsightsQuery, MissedTactic};
+use kchess_contracts::types::{InsightsQueryFields, MissedTactic};
 
 use crate::game::surface::TakesKeys as _;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -393,7 +393,7 @@ impl PracticePage {
     /// Practice → Your mistakes, on the drills of `tactic` alone from `query`'s reviewed games.
     pub(crate) fn practise_tactic(
         &mut self,
-        query: InsightsQuery,
+        query: InsightsQueryFields,
         tactic: MissedTactic,
         window: &mut Window,
         cx: &mut Context<Self>,

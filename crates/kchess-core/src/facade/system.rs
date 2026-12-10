@@ -92,7 +92,11 @@ impl SystemApi for Core {
                 ),
             );
         }
-        self.capabilities.forget_credentials().await
+        self.capabilities.forget_credentials().await?;
+        self.database.close_async().await;
+        self.gamedb.close().await;
+        crate::core::erase_keeping_the_mark(&self.claim, &*self.host);
+        Ok(())
     }
 
     async fn custom_themes(&self) -> Result<CustomThemeReport> {

@@ -82,10 +82,12 @@ impl Repertoire {
             .unwrap_or(0.)
             + 1.;
         table.insert(fen.clone(), serde_json::Number::from(count as u64));
-        let saved = cx.global::<AppCore>().request(calls::RecordRepertoireMiss {
-            key: RepertoireKey(key),
-            fen: Position(fen),
-        });
+        let saved = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::RecordRepertoireMiss {
+                key: RepertoireKey::new(key)?,
+                fen: Position::new(fen)?,
+            })
+        }));
         self.keep_misses(saved, text::practice::SAVING_A_REPERTOIRE_MISS.as_str(), cx);
     }
 
@@ -103,11 +105,11 @@ impl Repertoire {
         self.misses.0.retain(|(table, _)| *table != key);
         let turn = self.misses_read.start();
         cx.notify();
-        let cleared = cx
-            .global::<AppCore>()
-            .request(calls::ClearRepertoireMisses {
-                key: RepertoireKey(key.clone()),
-            });
+        let cleared = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::ClearRepertoireMisses {
+                key: RepertoireKey::new(key.clone())?,
+            })
+        }));
         let window_handle = window.window_handle();
         cx.spawn(async move |this, cx| {
             let cleared = match cleared.await {
@@ -164,12 +166,12 @@ impl Repertoire {
                 move |_, cx| {
                     let (key, forgotten) = (key.clone(), forgotten.clone());
                     page.update(cx, |page, cx| {
-                        let saved =
-                            cx.global::<AppCore>()
-                                .request(calls::RestoreRepertoireMisses {
-                                    key: RepertoireKey(key),
-                                    misses: MissCounts(forgotten),
-                                });
+                        let saved = cx.global::<AppCore>().request(calls::build(|| {
+                            Ok(calls::RestoreRepertoireMisses {
+                                key: RepertoireKey::new(key)?,
+                                misses: MissCounts::new(forgotten)?,
+                            })
+                        }));
                         page.keep_misses(
                             saved,
                             text::practice::RESTORING_REPERTOIRE_MISSES.as_str(),

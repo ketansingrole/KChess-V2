@@ -99,9 +99,11 @@ impl Accounts {
         for username in usernames {
             self.details_asked.insert(username.to_lowercase());
             let kid_write = self.kid_write(&username);
-            let kid = cx.global::<AppCore>().lookup(calls::AccountKid {
-                account: Username(username.clone()),
-            });
+            let kid = cx.global::<AppCore>().lookup(calls::build(|| {
+                Ok(calls::AccountKid {
+                    account: Username::new(username.clone())?,
+                })
+            }));
             let task = cx.spawn(async move |this, cx| {
                 let mut details = AccountDetails {
                     kid: done(kid.await),
@@ -135,9 +137,11 @@ impl Accounts {
         }
         self.busy = true;
         cx.notify();
-        let prefs = cx.global::<AppCore>().request(calls::AccountPreferences {
-            account: Username(username.clone()),
-        });
+        let prefs = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::AccountPreferences {
+                account: Username::new(username.clone())?,
+            })
+        }));
         cx.spawn_in(window, async move |this, cx| {
             let answer = prefs.await;
             this.update_in(cx, |this, window, cx| {
@@ -168,10 +172,12 @@ impl Accounts {
     ) {
         let key = username.to_lowercase();
         let write = self.kid_writes.entry(key.clone()).or_default().start();
-        let set = cx.global::<AppCore>().request(calls::SetAccountKid {
-            account: Username(username.clone()),
-            on,
-        });
+        let set = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::SetAccountKid {
+                account: Username::new(username.clone())?,
+                on,
+            })
+        }));
         cx.spawn_in(window, async move |this, cx| {
             let answer = set.await;
             this.update_in(cx, |this, window, cx| {

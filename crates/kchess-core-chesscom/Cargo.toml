@@ -31,6 +31,8 @@ kchess-core-base = { workspace = true, features = ["test-support"] }
 # The scripted loopback HTTP server (`loopback_http`).
 kchess-core-testkit.workspace = true
 tempfile = "3"
+# A body that arrives slowly, as a simulated network sends it (`chesscom.rs`'s tests).
+futures-util = "0.3"
 
 [lints]
 workspace = true

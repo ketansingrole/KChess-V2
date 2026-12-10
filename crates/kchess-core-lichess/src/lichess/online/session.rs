@@ -223,6 +223,9 @@ impl OnlineSession {
         if let Some(form) = &request.form {
             built = built.form(form);
         }
+        if let Some(every) = request.keep_alive {
+            built = built.kept_alive(every);
+        }
         built.lines(on_open, on_line).await
     }
 
@@ -313,6 +316,8 @@ impl OnlineSession {
         options: &Listen,
     ) {
         let mut failures: u32 = 0;
+        let mut refusals: u32 = 0;
+        let mut heard_at = tokio::time::Instant::now();
         let mut superseded: u32 = 0;
         self.listen_state(options, cancel, OnlinePhase::Connecting, None);
         while !cancel.is_cancelled() {
@@ -323,6 +328,7 @@ impl OnlineSession {
                 malformed,
             } = self.read_once(request, cancel, emit, options).await;
             let ended_cleanly = outcome.is_ok();
+            let network = outcome.as_ref().is_err_and(CoreError::is_transient);
             if let Err(cause) = outcome
                 && self.stream_failed(options, cancel, &cause)
             {
@@ -367,12 +373,15 @@ impl OnlineSession {
                 self.listen_failed(options, cancel, OnlinePhase::Disconnected, &cause);
                 return;
             }
-            failures = if received && !malformed {
-                1
+            if received && !malformed {
+                failures = 1;
+                refusals = 0;
+                heard_at = tokio::time::Instant::now();
             } else {
-                failures + 1
-            };
-            if failures > MAX_RECONNECTS {
+                failures += 1;
+                refusals += u32::from(!network);
+            }
+            if refusals > MAX_RECONNECTS || heard_at.elapsed() > RETRY.budget {
                 self.log(
                     Level::Warn,
                     format!(
@@ -390,10 +399,29 @@ impl OnlineSession {
                 Some(&said::CONNECTION_INTERRUPTED_RECONNECTING),
             );
             // Backing off ends early when the session is cancelled; the loop then exits.
-            tokio::select! {
-                _ = cancel.cancelled() => {}
-                _ = tokio::time::sleep(self.inner.backoff.after(failures)) => {}
+            self.reconnect_wait(failures, network, cancel).await;
+        }
+    }
+
+    async fn reconnect_wait(&self, failures: u32, network: bool, cancel: &CancellationToken) {
+        let connectivity = self.inner.host.connectivity();
+        if let Some(connectivity) = &connectivity {
+            connectivity.watch(Arc::clone(&self.inner.host));
+        }
+        let returned = connectivity
+            .as_ref()
+            .filter(|_| network)
+            .map(|connectivity| connectivity.back_online());
+        let back_online = async move {
+            match returned {
+                Some(returned) => returned.await,
+                None => std::future::pending().await,
             }
+        };
+        tokio::select! {
+            _ = cancel.cancelled() => {}
+            _ = tokio::time::sleep(self.inner.backoff.after(failures)) => {}
+            () = back_online => {}
         }
     }
 
@@ -526,6 +554,7 @@ impl OnlineSession {
 
     fn events_request(auth: &Auth) -> StreamRequest {
         StreamRequest::get("/api/stream/event", auth)
+            .kept_alive(crate::lichess::stream::EVENTS_KEEP_ALIVE)
     }
 
     /// The event stream of the account being played: challenges go to the inbox,

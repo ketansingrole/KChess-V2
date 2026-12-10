@@ -100,10 +100,12 @@ impl PlayerReport {
             loading: Loading::default(),
             chart,
         };
-        let request = cx.global::<AppCore>().lookup(calls::GameDbPlayer {
-            database: DatabaseId(database),
-            name: PlayerName(name),
-        });
+        let request = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::GameDbPlayer {
+                database: DatabaseId::new(database)?,
+                name: PlayerName::new(name)?,
+            })
+        }));
         this.loading.load(
             cx,
             "database",

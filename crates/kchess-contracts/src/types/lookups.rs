@@ -2,7 +2,7 @@
 
 use super::*;
 
-wire_enum!(#[doc = "`opening` is the Lichess games database, `masters` over-the-board master games, `player` one player's games, `database` a game database on this computer (`gameDbImport`)."] PositionLookupKind, POSITION_LOOKUP_KINDS {
+wire_enum!(#[doc = "`opening` is the Lichess games database, `masters` over-the-board master games, `player` one player's games, `database` a game database on this computer (`gameDbImport`)."] PositionLookupKind, POSITION_LOOKUP_KINDS refused {
     Opening = "opening",
     Masters = "masters",
     Player = "player",
@@ -71,9 +71,10 @@ impl TablebaseCategory {
 }
 
 /// Filters of the opening explorer; each database uses the ones it understands.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct LookupOptions {
+#[schemars(rename = "LookupOptions")]
+pub struct LookupOptionsFields {
     /// Lichess and player databases.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speeds: Option<Vec<Speed>>,
@@ -110,6 +111,10 @@ pub struct LookupOptions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variant: Option<Variant>,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct LookupOptions(pub(crate) LookupOptionsFields);
 
 /// A game the explorer lists as notable for the position.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]

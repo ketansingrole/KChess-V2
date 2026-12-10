@@ -194,7 +194,7 @@ impl AnalysisPage {
         analysed.0.moves.get(index)?.judgment?;
         let moment = kchess_domain::coach::review_moment(&review, index)?;
         let (reason, moment) = (moment.reason, moment.request);
-        let request = kchess_contracts::types::AiRequest {
+        let request = kchess_contracts::types::AiRequestFields {
             kind: kchess_contracts::types::AiKind::Move,
             fen: moment.fen,
             played: Some(moment.played),

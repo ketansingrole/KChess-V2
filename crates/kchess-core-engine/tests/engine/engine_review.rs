@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use kchess_core_engine::engine::review::{
-    Pause, ReviewRequest, ReviewStore, Reviews, StoredReview,
+    Pause, ReviewRequest, ReviewRequestFields, ReviewStore, Reviews, StoredReview,
 };
 use kchess_core_engine::engine::scheduler::Scheduler;
 use support::reviews::{GameRow, ReviewDb, ScriptedHost, settings};
@@ -58,14 +58,16 @@ fn moves(list: &[&str]) -> Vec<String> {
     list.iter().map(|mv| (*mv).to_string()).collect()
 }
 
-fn request(list: &[&str]) -> ReviewRequest {
-    ReviewRequest {
+fn asked(list: &[&str], change: impl FnOnce(&mut ReviewRequestFields)) -> ReviewRequest {
+    let mut fields = ReviewRequestFields {
         fen: START.to_string(),
         moves: moves(list),
         game_id: None,
         account: None,
         variant: None,
-    }
+    };
+    change(&mut fields);
+    ReviewRequest::new(fields).expect("a review the core takes")
 }
 
 /// The key the store and the queue give a review of these moves.
@@ -93,8 +95,9 @@ async fn a_cached_lichess_review_is_linked_to_the_requesting_game() {
         variant: None,
         rest: kchess_domain::records::review::Unread::default(),
     });
-    let mut asking = request(&["e2e4", "e7e5"]);
-    asking.game_id = Some("Game0002".into());
+    let asking = asked(&["e2e4", "e7e5"], |asking| {
+        asking.game_id = Some("Game0002".into());
+    });
     let stored = rig
         .reviews
         .request_review(asking)
@@ -116,8 +119,7 @@ async fn identical_queued_searches_keep_an_association_for_each_game() {
     *rig.host.busy.lock().expect("busy") = Some(Pause::Online);
     let key = key_of(START, &SCHOLARS);
     for game in ["Game0001", "Game0002"] {
-        let mut asking = request(&SCHOLARS);
-        asking.game_id = Some(game.into());
+        let asking = asked(&SCHOLARS, |asking| asking.game_id = Some(game.into()));
         rig.reviews
             .request_review(asking)
             .await
@@ -131,9 +133,10 @@ async fn identical_queued_searches_keep_an_association_for_each_game() {
 #[tokio::test]
 async fn a_request_for_an_account_that_is_gone_stores_nothing() {
     let rig = rig("review", "gone", false, "off", true);
-    let mut asking = request(&SCHOLARS);
-    asking.account = Some("gone".into());
-    asking.game_id = Some("g9".into());
+    let asking = asked(&SCHOLARS, |asking| {
+        asking.account = Some("gone".into());
+        asking.game_id = Some("Game0009".into());
+    });
     assert!(
         rig.reviews
             .request_review(asking)

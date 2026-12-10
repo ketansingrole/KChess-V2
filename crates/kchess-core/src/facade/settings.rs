@@ -59,7 +59,7 @@ impl SettingsApi for Core {
         .map_err(|cause| {
             CoreError::caused_by(kchess_contracts::said::COULD_NOT_WRITE_THE_SETTINGS, cause)
         })?;
-        std::fs::write(&path.0, text).map_err(|cause| {
+        std::fs::write(path.as_str(), text).map_err(|cause| {
             CoreError::caused_by(
                 kchess_contracts::said::COULD_NOT_SAVE_THE_SETTINGS_THERE,
                 cause,
@@ -68,7 +68,7 @@ impl SettingsApi for Core {
     }
 
     async fn settings_import(&self, path: SettingsFilePath) -> Result<Settings> {
-        let mut restored = read_backup(std::path::Path::new(&path.0))?;
+        let mut restored = read_backup(std::path::Path::new(path.as_str()))?;
         let _writing = self.settings_writes.lock().await;
         let current = self.get_settings().await?;
         restored.core.engine_path = current.core.engine_path;

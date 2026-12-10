@@ -94,9 +94,11 @@ impl LichessEngines {
             .map(|account| {
                 (
                     account.clone(),
-                    core.lookup(calls::LichessEngines {
-                        account: Username(account.clone()),
-                    }),
+                    core.lookup(calls::build(|| {
+                        Ok(calls::LichessEngines {
+                            account: Username::new(account.clone())?,
+                        })
+                    })),
                 )
             })
             .collect();
@@ -179,9 +181,11 @@ impl LichessEngines {
     pub fn register(&mut self, account: String, window: &mut Window, cx: &mut Context<Self>) {
         let request = cx
             .global::<crate::core::AppCore>()
-            .request(calls::RegisterLichessEngine {
-                account: Username(account.clone()),
-            });
+            .request(calls::build(|| {
+                Ok(calls::RegisterLichessEngine {
+                    account: Username::new(account.clone())?,
+                })
+            }));
         self.act(account, request, |_, _, _| {}, window, cx);
     }
 
@@ -194,11 +198,13 @@ impl LichessEngines {
     ) {
         let request = cx
             .global::<crate::core::AppCore>()
-            .request(calls::RenameLichessEngine {
-                account: Username(registered.account.clone()),
-                id: LichessEngineId(registered.engine.id.clone()),
-                name: LichessEngineName(name),
-            });
+            .request(calls::build(|| {
+                Ok(calls::RenameLichessEngine {
+                    account: Username::new(registered.account.clone())?,
+                    id: LichessEngineId::new(registered.engine.id.clone())?,
+                    name: LichessEngineName::new(name)?,
+                })
+            }));
         self.act(
             registered.account.clone(),
             request,
@@ -211,10 +217,12 @@ impl LichessEngines {
     pub fn delete(&mut self, registered: &Registered, window: &mut Window, cx: &mut Context<Self>) {
         let request = cx
             .global::<crate::core::AppCore>()
-            .request(calls::DeleteLichessEngine {
-                account: Username(registered.account.clone()),
-                id: LichessEngineId(registered.engine.id.clone()),
-            });
+            .request(calls::build(|| {
+                Ok(calls::DeleteLichessEngine {
+                    account: Username::new(registered.account.clone())?,
+                    id: LichessEngineId::new(registered.engine.id.clone())?,
+                })
+            }));
         self.act(
             registered.account.clone(),
             request,

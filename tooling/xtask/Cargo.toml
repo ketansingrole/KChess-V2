@@ -18,7 +18,8 @@ kchess-standin.workspace = true
 kchess-testkit.workspace = true
 # The libvosk file the speech helper loads (`voice`).
 kchess-voice.workspace = true
-# The core's third-party addresses and the Stockfish it ships, checked against upstream
+# The core's third-party addresses, the Stockfish it ships and the endgame tables it pins, checked
+# against upstream
 # (`source-check`, `pins --check`).
 kchess-upstream.workspace = true
 serde_json = { workspace = true }

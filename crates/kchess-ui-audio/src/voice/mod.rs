@@ -14,7 +14,9 @@ use futures::future::Shared;
 use futures::{FutureExt as _, StreamExt as _};
 use gpui_kit::*;
 use kchess_contracts::check::VoiceId;
-use kchess_contracts::types::{VoiceAttemptInput, VoiceUpdate, VoiceWord};
+use kchess_contracts::types::{
+    VoiceAttemptInput, VoiceAttemptInputFields, VoiceUpdate, VoiceUpdateFields, VoiceWord,
+};
 pub use kchess_contracts::types::{VoiceOutcome, VoiceSource};
 use kchess_contracts::voice as model;
 
@@ -546,18 +548,22 @@ impl Voice {
                         rate,
                         epoch,
                     } => (
-                        core.request(calls::VoiceStart {
-                            grammar: VoiceGrammar(grammar),
-                            sample_rate: SampleRate(rate),
-                        })
+                        core.request(calls::build(|| {
+                            Ok(calls::VoiceStart {
+                                grammar: VoiceGrammar::new(grammar)?,
+                                sample_rate: SampleRate::new(rate)?,
+                            })
+                        }))
                         .map(|started| started.map(|()| None))
                         .boxed_local(),
                         Some(epoch),
                     ),
                     Request::Accept { audio, epoch } => (
-                        core.request(calls::VoiceAccept {
-                            audio: VoiceAudio(audio),
-                        })
+                        core.request(calls::build(|| {
+                            Ok(calls::VoiceAccept {
+                                audio: VoiceAudio::new(audio)?,
+                            })
+                        }))
                         .map(|heard| heard.map(Some))
                         .boxed_local(),
                         Some(epoch),
@@ -714,7 +720,7 @@ pub fn log(attempt: &Attempt, retry: Option<Entry>, cx: &App) -> Option<Entry> {
         return None;
     }
     let heard = attempt.heard;
-    let mut record = VoiceAttemptInput {
+    let mut record = VoiceAttemptInputFields {
         source: attempt.source,
         heard: heard.raw.chars().take(200).collect(),
         confidence: (heard.confidence.clamp(0., 1.) * 1000.).round() / 1000.,
@@ -749,7 +755,11 @@ pub fn log(attempt: &Attempt, retry: Option<Entry>, cx: &App) -> Option<Entry> {
             }
             // The history is a study aid; a lost entry never disturbs play.
             match core
-                .request(calls::SaveVoiceAttempt { attempt: record })
+                .request(calls::build(|| {
+                    Ok(calls::SaveVoiceAttempt {
+                        attempt: VoiceAttemptInput::new(record)?,
+                    })
+                }))
                 .await
             {
                 Ok(id) => Some(id),
@@ -772,16 +782,18 @@ pub fn log(attempt: &Attempt, retry: Option<Entry>, cx: &App) -> Option<Entry> {
 }
 
 /// A saved phrase's new outcome or meant move.
-pub(crate) fn amend(entry: Entry, update: VoiceUpdate, cx: &App) {
+pub(crate) fn amend(entry: Entry, update: VoiceUpdateFields, cx: &App) {
     let core = cx.global::<AppCore>().clone();
     cx.foreground_executor()
         .spawn(async move {
             let Some(id) = entry.await else { return };
             if let Err(cause) = core
-                .request(calls::UpdateVoiceAttempt {
-                    id: VoiceId(id),
-                    update,
-                })
+                .request(calls::build(|| {
+                    Ok(calls::UpdateVoiceAttempt {
+                        id: VoiceId::new(id)?,
+                        update: VoiceUpdate::new(update)?,
+                    })
+                }))
                 .await
             {
                 crate::log::write(

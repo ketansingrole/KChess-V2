@@ -10,7 +10,7 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::*;
-use kchess_contracts::types::{GameSite, PlayerGames, Speed};
+use kchess_contracts::types::{GameSite, PlayerGames, PlayerGamesFields, Speed};
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::direction::h_flex;
 use kchess_ui::relabel::Placeholder as _;
@@ -290,8 +290,8 @@ impl PlayerDialog {
         cx.notify();
     }
 
-    fn request(&self, cx: &App) -> PlayerGames {
-        PlayerGames {
+    fn request(&self, cx: &App) -> PlayerGamesFields {
+        PlayerGamesFields {
             site: self.site,
             username: self.username.read(cx).value().trim().to_string(),
             months: self.months,
@@ -309,7 +309,7 @@ impl PlayerDialog {
     /// Starts the download, once the request is one the core takes, and closes the dialog: its
     /// progress shows on the page.
     fn download(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let request = match kchess_contracts::check::player_games(&self.request(cx)) {
+        let request = match PlayerGames::new(self.request(cx)).map_err(|refusal| refusal.said) {
             Ok(request) => request,
             Err(refusal) => {
                 self.error = Some(refusal);

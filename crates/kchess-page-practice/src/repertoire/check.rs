@@ -207,7 +207,7 @@ impl RepertoireCheck {
         };
         let request = cx
             .global::<AppCore>()
-            .lookup(calls::GameDbRepertoire { steps: sent });
+            .lookup(sent.map(|steps| calls::GameDbRepertoire { steps }));
         this.loading.load(
             cx,
             "database",
@@ -345,8 +345,8 @@ pub(crate) fn add_button(id: (&'static str, usize), san: &str) -> Button {
 }
 
 /// The steps as a check sends them: each position and the repertoire's moves there.
-pub(crate) fn sent(steps: &[Step]) -> RepertoireSteps {
-    RepertoireSteps(
+pub(crate) fn sent(steps: &[Step]) -> Result<RepertoireSteps, kchess_contracts::CoreError> {
+    RepertoireSteps::new(
         steps
             .iter()
             .map(|step| RepertoireStep {

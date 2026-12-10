@@ -13,7 +13,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{ActivityMax, Username};
 use kchess_contracts::types::{
     Puzzle, PuzzleActivityEntry, PuzzleAttempt, PuzzleProgress, PuzzleProgressQuery,
-    PuzzleWrongMove, Reply,
+    PuzzleProgressQueryFields, PuzzleWrongMove, Reply,
 };
 use kchess_ui::direction::h_flex;
 use kchess_ui::locale::Form;
@@ -277,9 +277,11 @@ impl PuzzleHistory {
     pub(crate) fn shown(&mut self, account: String, cx: &mut Context<Self>) {
         let today = crate::dates::today_iso();
         let read = self.progress_reads.start();
-        let progress = cx.global::<AppCore>().lookup(calls::PuzzleProgress {
-            query: PuzzleProgressQuery { today, limit: 200 },
-        });
+        let progress = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::PuzzleProgress {
+                query: PuzzleProgressQuery::new(PuzzleProgressQueryFields { today, limit: 200 })?,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             // A failure leaves the totals as they were, logged, and the page shown.
             let progress = progress.await.warn_on_err();
@@ -315,10 +317,12 @@ impl PuzzleHistory {
         if !force && self.loaded == who {
             return;
         }
-        let activity = cx.global::<AppCore>().lookup(calls::PuzzleActivity {
-            account: Username(who.clone()),
-            max: ActivityMax(100),
-        });
+        let activity = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::PuzzleActivity {
+                account: Username::new(who.clone())?,
+                max: ActivityMax::new(100)?,
+            })
+        }));
         self.loading.load_reply(
             cx,
             "puzzles",

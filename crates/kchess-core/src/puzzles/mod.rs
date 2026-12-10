@@ -23,7 +23,7 @@ use crate::usage::Meter;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{
     LocalLadderQuery, LocalPuzzleQuery, Puzzle, PuzzleAttemptInput, PuzzleCard, PuzzleDbStatus,
-    PuzzleProgress, PuzzleProgressQuery,
+    PuzzleProgress, PuzzleProgressQuery, PuzzleProgressQueryFields,
 };
 use kchess_domain::puzzle::{Random, Sampler};
 
@@ -269,8 +269,8 @@ impl PuzzleService {
             .inner
             .with_db(move |db| {
                 attempts::record(db, &attempt, crate::time::now_ms())?;
-                let query = PuzzleProgressQuery {
-                    today: attempt.day,
+                let query = PuzzleProgressQueryFields {
+                    today: attempt.day.clone(),
                     limit: attempts::RECENT,
                 };
                 attempts::progress(db, &query)
@@ -649,12 +649,15 @@ mod tests {
         assert_eq!(usage[0]["bytes"], done["received"]);
 
         let forks = puzzles
-            .query(LocalPuzzleQuery {
-                theme: Some("fork".into()),
-                min_rating: None,
-                max_rating: Some(1600),
-                count: 10,
-            })
+            .query(
+                LocalPuzzleQuery::new(kchess_contracts::types::LocalPuzzleQueryFields {
+                    theme: Some("fork".into()),
+                    min_rating: None,
+                    max_rating: Some(1600),
+                    count: 10,
+                })
+                .unwrap(),
+            )
             .await
             .unwrap();
         assert_eq!(forks.len(), 1);
@@ -662,11 +665,14 @@ mod tests {
         assert_eq!(forks[0].last_move.as_deref(), Some("e2e4"));
         assert_eq!(forks[0].solution, ["e7e5", "g1f3"]);
         let ladder = puzzles
-            .ladder(LocalLadderQuery {
-                from: 1000,
-                to: 2000,
-                count: 3,
-            })
+            .ladder(
+                LocalLadderQuery::new(kchess_contracts::types::LocalLadderQueryFields {
+                    from: 1000,
+                    to: 2000,
+                    count: 3,
+                })
+                .unwrap(),
+            )
             .await
             .unwrap();
         assert_eq!(ladder.len(), 3);

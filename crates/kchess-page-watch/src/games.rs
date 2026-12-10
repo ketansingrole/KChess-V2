@@ -166,9 +166,11 @@ impl WatchPage {
             return;
         }
         let turn = self.games.following_turn.start();
-        let asked = cx.global::<AppCore>().request(calls::WatchPlayersGames {
-            usernames: StreamUsers(names),
-        });
+        let asked = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::WatchPlayersGames {
+                usernames: StreamUsers::new(names)?,
+            })
+        }));
         cx.spawn(async move |this, cx| {
             let answer = asked.await;
             this.update(cx, |this, cx| {
@@ -312,9 +314,11 @@ impl WatchPage {
         let ids = self.games.picked.clone();
         let turn = self.games.boards_turn.start();
         self.games.boards_starting = true;
-        let asked = cx.global::<AppCore>().request(calls::WatchGames {
-            ids: GameIds(ids.clone()),
-        });
+        let asked = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::WatchGames {
+                ids: GameIds::new(ids.clone())?,
+            })
+        }));
         cx.spawn(async move |this, cx| {
             let answer = asked.await;
             this.update(cx, |this, cx| {
@@ -356,10 +360,12 @@ impl WatchPage {
 
     fn add_to_boards(&mut self, session: u64, ids: Vec<String>, cx: &mut Context<Self>) {
         let turn = self.games.boards_turn.current();
-        let added = cx.global::<AppCore>().request(calls::AddWatchedGames {
-            session: Bounded(session),
-            ids: GameIds(ids),
-        });
+        let added = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::AddWatchedGames {
+                session: Bounded::new(session)?,
+                ids: GameIds::new(ids)?,
+            })
+        }));
         cx.spawn(async move |this, cx| {
             let answer = added.await;
             this.update(cx, |this, cx| {
@@ -399,9 +405,11 @@ impl WatchPage {
             self.games.more_load.stop();
             return;
         }
-        let request = cx.global::<AppCore>().lookup(calls::TvChannelGames {
-            channel: TvChannelKey(channel.to_string()),
-        });
+        let request = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::TvChannelGames {
+                channel: TvChannelKey::new(channel.to_string())?,
+            })
+        }));
         self.games.more_load.load(
             cx,
             "watch",
@@ -465,9 +473,11 @@ impl WatchPage {
         self.error = None;
         let turn = self.games.player_lookup.start();
         let name = name.to_string();
-        let found = cx.global::<AppCore>().lookup(calls::CurrentGame {
-            username: Username(name.clone()),
-        });
+        let found = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::CurrentGame {
+                username: Username::new(name.clone())?,
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let answer = found.await;
             this.update(cx, |this, cx| {
@@ -524,9 +534,11 @@ impl WatchPage {
     }
 
     fn request_chat(&mut self, read: watch_chat::Read, cx: &mut Context<Self>) {
-        let answer = cx.global::<AppCore>().request(calls::GameChat {
-            id: GameId(read.game.clone()),
-        });
+        let answer = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::GameChat {
+                id: GameId::new(read.game.clone())?,
+            })
+        }));
         cx.spawn(async move |this, cx| {
             // The chat is beside the game: a failed read keeps what was shown.
             let lines = answer.await.warn_on_err();
@@ -1098,9 +1110,11 @@ pub(crate) fn stop_games(session: Option<u64>, cx: &mut App) {
     let Some(session) = session else {
         return;
     };
-    let stopping = cx.global::<AppCore>().request(calls::StopGames {
-        session: Bounded(session),
-    });
+    let stopping = cx.global::<AppCore>().request(calls::build(|| {
+        Ok(calls::StopGames {
+            session: Bounded::new(session)?,
+        })
+    }));
     cx.background_spawn(async move {
         if let Err(cause) = stopping.await {
             crate::log::write(

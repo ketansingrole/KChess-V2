@@ -358,6 +358,7 @@ impl OnlineSession {
             query: Vec::new(),
             auth,
             form: Some(form),
+            keep_alive: Some(crate::lichess::stream::SEEK_KEEP_ALIVE),
         };
         let emit_self = self.clone();
         let emit: Emitter = Arc::new(move |event| {

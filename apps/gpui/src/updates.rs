@@ -150,8 +150,8 @@ pub(crate) fn init(cx: &mut App) {
         }
     }
     let failed = last_install_error(install.as_ref(), root.as_deref());
-    let feed = kchess_host::dev_override("KCHESS_UPDATE_FEED")
-        .map(|feed| feed.to_string_lossy().into_owned())
+    let feed = crate::core::layout(cx)
+        .update_feed()
         .filter(|_| !store)
         .or_else(|| install.is_some().then(|| FEED.to_string()));
     let workspace = feed.as_ref().and_then(|_| {
@@ -350,7 +350,7 @@ impl Updates {
         // Kept in the notification centre once per version: found again on the next start,
         // it stays as it was, read or not.
         crate::notifications::centre::record(
-            kchess_contracts::types::NotificationInput {
+            kchess_contracts::types::NotificationInputFields {
                 title: text::app::kchess_is_available(&version),
                 link: kchess_contracts::types::NotificationLink::Update {
                     version: version.clone(),

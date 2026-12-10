@@ -146,10 +146,12 @@ impl EventTable {
             report: None,
             loading: Loading::default(),
         };
-        let request = cx.global::<AppCore>().lookup(calls::GameDbEvent {
-            database: DatabaseId(database),
-            game: GameDbGameId(game),
-        });
+        let request = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::GameDbEvent {
+                database: DatabaseId::new(database)?,
+                game: GameDbGameId::new(game)?,
+            })
+        }));
         this.loading.load(
             cx,
             "database",

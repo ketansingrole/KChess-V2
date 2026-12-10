@@ -59,7 +59,12 @@ fn main() -> std::process::ExitCode {
             return std::process::ExitCode::from(2);
         }
     }
-    let (profile, config, idle) = match serve_arguments(args) {
+    let Serve {
+        profile,
+        config,
+        idle,
+        runtime: runtime_dir,
+    } = match serve_arguments(args) {
         Ok(arguments) => arguments,
         Err(wrong) => {
             report_not_started(&StartReport::failed(
@@ -76,7 +81,9 @@ fn main() -> std::process::ExitCode {
             ));
         }
     };
-    kchess_service::runtime::remove_other_releases();
+    if let Some(root) = runtime_dir.or_else(kchess_service::discovery::runtime_dir) {
+        kchess_service::runtime::remove_other_releases(&root);
+    }
     let options = ServeOptions {
         config: Config {
             data_dir: profile,
@@ -94,10 +101,15 @@ fn main() -> std::process::ExitCode {
     }
 }
 
-fn serve_arguments(
-    mut args: impl Iterator<Item = String>,
-) -> Result<(PathBuf, Config, Duration), String> {
-    let (mut profile, mut config, mut idle) = (None, Config::default(), IDLE);
+struct Serve {
+    profile: PathBuf,
+    config: Config,
+    idle: Duration,
+    runtime: Option<PathBuf>,
+}
+
+fn serve_arguments(mut args: impl Iterator<Item = String>) -> Result<Serve, String> {
+    let (mut profile, mut config, mut idle, mut runtime) = (None, Config::default(), IDLE, None);
     while let Some(flag) = args.next() {
         let value = args.next();
         match (flag.as_str(), value) {
@@ -106,6 +118,7 @@ fn serve_arguments(
                 config = serde_json::from_str(&json)
                     .map_err(|error| format!("invalid --config: {error}"))?;
             }
+            ("--runtime", Some(path)) => runtime = Some(PathBuf::from(path)),
             ("--idle-ms", Some(ms)) => {
                 let ms = ms
                     .parse::<u64>()
@@ -116,7 +129,12 @@ fn serve_arguments(
         }
     }
     let profile = profile.ok_or("--profile is required")?;
-    Ok((profile, config, idle))
+    Ok(Serve {
+        profile,
+        config,
+        idle,
+        runtime,
+    })
 }
 
 fn report(started: &StartReport) {

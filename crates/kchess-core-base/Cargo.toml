@@ -24,6 +24,9 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"
 # streams opt out (`no_gzip`).
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream", "json", "form", "http2", "gzip"] }
 futures-util = "0.3"
+# Whether a timeout was HTTP/2's ping finding a dead connection (`NetError::never_answered`;
+# already in Cargo.lock through reqwest).
+hyper = { version = "1", default-features = false }
 # The answers a simulated network makes (`net::answer`), as reqwest reads them (already in
 # Cargo.lock through reqwest).
 http = "1"

@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 use super::feed::{Players, RawPlayer, fen_ply, player_of, playing, position_key, uci_or_none};
 use super::{
     BroadcastGame, BroadcastUpdate, LineUpTiming, MAX_PGN, PAST_GAMES, TvGame, TvMoves, TvPastGame,
-    WatchFrame, WatchSink, WatchState, WatchTarget, broadcast_game, display_fen,
+    WatchFrame, WatchSink, WatchState, WatchTarget, WatchTargetFields, broadcast_game, display_fen,
     parse_game_details, parse_tv_game, tv_moves, tv_moves_since,
 };
 use crate::host::Level;
@@ -374,16 +374,16 @@ impl Spectator {
         crate::tasks::spawn(async move {
             inner.report(session, &token, WatchPhase::Connecting, None);
             let followed = async {
-                match &target {
-                    WatchTarget::Channel(channel) => inner
+                match &*target {
+                    WatchTargetFields::Channel(channel) => inner
                         .follow_tv(channel, session, &token)
                         .await
                         .map(|()| false),
-                    WatchTarget::Game(id) => inner.follow_game(id, session, &token).await,
+                    WatchTargetFields::Game(id) => inner.follow_game(id, session, &token).await,
                 }
             };
-            let label = match &target {
-                WatchTarget::Channel(channel) | WatchTarget::Game(channel) => channel,
+            let label = match &*target {
+                WatchTargetFields::Channel(channel) | WatchTargetFields::Game(channel) => channel,
             };
             let what = format!("Watch failed: {label}");
             match inner.outcome(&token, &what, followed).await {

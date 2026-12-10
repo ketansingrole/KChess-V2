@@ -106,8 +106,8 @@ fn write_look(profile: &Path, look: &Look) -> std::io::Result<()> {
 pub(crate) fn begin(data_dir: PathBuf, cx: &mut App) {
     let look = read_look(&data_dir);
     let opening = {
-        let dir = data_dir.clone();
-        cx.background_spawn(async move { crate::core::open_profile(dir) })
+        let (layout, dir) = (crate::core::layout(cx), data_dir.clone());
+        cx.background_spawn(async move { crate::core::open_profile(&layout, dir) })
     };
     begin_with(look, opening, cx, move |cx| {
         crate::core_ready(&data_dir, cx)

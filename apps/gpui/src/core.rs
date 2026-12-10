@@ -17,6 +17,14 @@ pub(crate) struct TestSwitchesGlobal(pub Arc<TestSwitches>);
 
 impl Global for TestSwitchesGlobal {}
 
+pub(crate) struct AppLayout(pub Arc<Layout>);
+
+impl Global for AppLayout {}
+
+pub(crate) fn layout(cx: &App) -> Arc<Layout> {
+    Arc::clone(&cx.global::<AppLayout>().0)
+}
+
 /// The test switches the app was started with, when it was.
 pub(crate) fn test_switches(cx: &App) -> Option<&TestSwitches> {
     cx.try_global::<TestSwitchesGlobal>().map(|test| &*test.0)
@@ -136,8 +144,7 @@ pub(crate) struct Opened {
     test: Option<Arc<TestSwitches>>,
 }
 
-pub(crate) fn open_profile(data_dir: PathBuf) -> Result<Opened, String> {
-    let layout = Layout::current();
+pub(crate) fn open_profile(layout: &Layout, data_dir: PathBuf) -> Result<Opened, String> {
     let config = layout.config(&data_dir, true);
     let test = config.test.clone().map(Arc::new);
     let mode = mode(
@@ -158,7 +165,7 @@ pub(crate) fn open_profile(data_dir: PathBuf) -> Result<Opened, String> {
 
 #[cfg(test)]
 pub(crate) fn start(data_dir: PathBuf, cx: &mut App) -> Result<(), String> {
-    install(open_profile(data_dir)?, cx);
+    install(open_profile(&layout(cx), data_dir)?, cx);
     Ok(())
 }
 

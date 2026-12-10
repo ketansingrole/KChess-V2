@@ -2,7 +2,7 @@
 //! downloaded once into the profile's `tablebases` folder (`tablebaseInstall`) and probed there,
 //! so a tablebase lookup of such a position needs no connection (`positionLookup`).
 //!
-//! The files come from Lichess's mirror of the tables. `files.txt` pins each one's name, size and
+//! The files come from Lichess's mirror of the tables. `kchess_upstream::tablebases` pins each one's name, size and
 //! SHA-256 as the mirror lists them (`sha256`, `bytes.tsv`), so a file is kept only when it
 //! matches: it is written as `<name>.part`, checked, then renamed. A file of the right size on
 //! disk was checked when it arrived, so a download stopped part way goes on from the files it
@@ -40,7 +40,7 @@ use kchess_core_base::meter::Meter;
 pub mod slips;
 
 /// Every table of up to five pieces: `<name> <bytes> <sha256>` a line.
-pub const FILES: &str = include_str!("files.txt");
+pub use kchess_upstream::tablebases::FILES;
 /// The most pieces the tables cover.
 pub const PIECES: u32 = 5;
 /// The files downloaded at once.
@@ -79,7 +79,7 @@ impl TableFile {
     }
 }
 
-/// The files `text` lists (`files.txt`'s lines). A line that is not a plain file name, a size and
+/// The files `text` lists (`FILES`' lines). A line that is not a plain file name, a size and
 /// a SHA-256 is refused, so no listed name can reach outside the folder.
 pub fn parse_files(text: &str) -> Result<Vec<TableFile>> {
     let refused = |line: &str| {

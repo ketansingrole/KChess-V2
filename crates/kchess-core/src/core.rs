@@ -656,8 +656,16 @@ impl Core {
 }
 
 pub(crate) fn erase_if_asked(claim: &ProfileClaim, host: &dyn Host, last_try: bool) {
+    log_erased(claim.erase_if_asked(last_try), host);
+}
+
+pub(crate) fn erase_keeping_the_mark(claim: &ProfileClaim, host: &dyn Host) {
+    log_erased(claim.erase_keeping_the_mark(), host);
+}
+
+fn log_erased(erased: crate::profile_lock::Erased, host: &dyn Host) {
     use crate::profile_lock::Erased;
-    match claim.erase_if_asked(last_try) {
+    match erased {
         Erased::NotAsked => {}
         Erased::All => host.log(Level::Info, "privacy", "Deleted all of KChess's data"),
         Erased::AllBut(left) => host.log(

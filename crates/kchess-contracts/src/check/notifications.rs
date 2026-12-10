@@ -1,19 +1,21 @@
 //! The arguments of the notification centre's methods.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use super::*;
-use crate::types::{NotificationInput, NotificationLink};
+use crate::types::{NotificationInput, NotificationInputFields, NotificationLink};
 
 const NOTIFICATION: crate::said::Said = crate::said::CHECK_INVALID_NOTIFICATION;
 
 /// A kept notification's id: 1 to 64 letters, digits and `-`.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct NotificationId(pub String);
+pub struct NotificationId(String);
 
-impl Validate for NotificationId {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for NotificationId {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let id: String = decode(value, |_| Some(NOTIFICATION))?;
         ensure(identifier(&id), Some(NOTIFICATION), "", String::new)?;
         Ok(NotificationId(id))
@@ -38,9 +40,11 @@ fn link_id(text: &str, empty: bool) -> Result<(), Refusal> {
     )
 }
 
-impl Validate for NotificationInput {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        let input: NotificationInput = decode(value, |_| Some(NOTIFICATION))?;
+impl TryFrom<Value> for NotificationInput {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
+        let input: NotificationInputFields = decode(value, |_| Some(NOTIFICATION))?;
         min_chars(input.title.trim(), 1, Some(NOTIFICATION), "title")?;
         max_chars(&input.title, 200, None, "title")?;
         max_chars(&input.body, 500, None, "body")?;
@@ -63,6 +67,12 @@ impl Validate for NotificationInput {
             NotificationLink::Update { version } => link_id(version, false)?,
             NotificationLink::Watch { game } => link_id(game, false)?,
         }
-        Ok(input)
+        Ok(NotificationInput(input))
     }
 }
+
+parsed!(NotificationId, NotificationInput);
+
+text!(NotificationId);
+
+value!(NotificationInput: NotificationInputFields);

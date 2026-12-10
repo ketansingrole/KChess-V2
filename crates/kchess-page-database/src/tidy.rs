@@ -25,9 +25,11 @@ use crate::widgets::{self, Pill};
 
 /// Counts the copies in `info`'s database, then asks before removing them.
 pub(crate) fn remove_duplicates(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
-    let count = cx.global::<AppCore>().request(calls::GameDbDuplicates {
-        database: DatabaseId(info.id.clone()),
-    });
+    let count = cx.global::<AppCore>().request(calls::build(|| {
+        Ok(calls::GameDbDuplicates {
+            database: DatabaseId::new(info.id.clone())?,
+        })
+    }));
     window
         .spawn(cx, async move |cx| {
             let count = count.await;
@@ -116,9 +118,11 @@ impl NamesDialog {
             merging: false,
             error: None,
         };
-        let groups = cx.global::<AppCore>().lookup(calls::GameDbNameGroups {
-            database: DatabaseId(dialog.database.clone()),
-        });
+        let groups = cx.global::<AppCore>().lookup(calls::build(|| {
+            Ok(calls::GameDbNameGroups {
+                database: DatabaseId::new(dialog.database.clone())?,
+            })
+        }));
         dialog.loading.load(
             cx,
             "database",
@@ -160,11 +164,13 @@ impl NamesDialog {
         cx.spawn(async move |this, cx| {
             for (kept, gone) in merges {
                 let merged = core
-                    .request(calls::GameDbMergeNames {
-                        database: DatabaseId(database.clone()),
-                        into: PlayerName(kept.clone()),
-                        names: PlayerNames(gone),
-                    })
+                    .request(calls::build(|| {
+                        Ok(calls::GameDbMergeNames {
+                            database: DatabaseId::new(database.clone())?,
+                            into: PlayerName::new(kept.clone())?,
+                            names: PlayerNames::new(gone)?,
+                        })
+                    }))
                     .await;
                 let failed = this
                     .update(cx, |this, cx| {

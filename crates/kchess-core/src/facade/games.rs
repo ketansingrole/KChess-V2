@@ -17,7 +17,7 @@ use kchess_contracts::error::{CoreError, Result};
 
 impl GamesApi for Core {
     async fn sync_games(&self, username: Option<Username>) -> Result<AppData> {
-        let username = username.map(|name| name.0);
+        let username = username.map(|name| name.into_string());
         self.services
             .lichess()
             .sync_games(username.as_deref())
@@ -89,32 +89,38 @@ impl GamesApi for Core {
 
     async fn game_rating_history(&self, account: GameAccount) -> Result<Vec<RatingSeries>> {
         self.database
-            .read_async(move |ctx| games::rating_history(ctx.db, &account.0))
+            .read_async(move |ctx| games::rating_history(ctx.db, account.as_str()))
             .await
     }
 
     async fn game_pgn(&self, account: GameAccount, id: GameId) -> Result<Option<String>> {
         self.database
-            .read_async(move |ctx| games::game_pgn(ctx.db, &account.0, &id.0))
+            .read_async(move |ctx| games::game_pgn(ctx.db, account.as_str(), id.as_str()))
             .await
     }
 
     async fn synced_game(&self, id: GameId) -> Result<Option<LichessGame>> {
         self.database
-            .read_async(move |ctx| games::synced_game(ctx.db, &id.0))
+            .read_async(move |ctx| games::synced_game(ctx.db, id.as_str()))
             .await
     }
 
     async fn cached_profile(&self, username: Username) -> Result<CachedProfile> {
-        self.services.lichess().cached_profile(&username.0).await
+        self.services
+            .lichess()
+            .cached_profile(username.as_str())
+            .await
     }
 
     async fn profile(&self, username: Username) -> Result<LichessUser> {
-        self.services.lichess().profile(&username.0).await
+        self.services.lichess().profile(username.as_str()).await
     }
 
     async fn rating_history(&self, username: Username) -> Result<Vec<RatingSeries>> {
-        self.services.lichess().rating_history(&username.0).await
+        self.services
+            .lichess()
+            .rating_history(username.as_str())
+            .await
     }
 
     async fn connect_lichess(&self) -> Result<ConnectedLichess> {
@@ -138,7 +144,7 @@ impl GamesApi for Core {
     }
 
     async fn stay_connected(&self, account: OptionalAccount) -> Result<()> {
-        let wanted = account.0;
+        let wanted = account.into_string();
         let connected = self.is_connected(&wanted).await?;
         self.services
             .online()
@@ -147,7 +153,7 @@ impl GamesApi for Core {
     }
 
     async fn clear_account_data(&self, username: Username) -> Result<AppData> {
-        let account = username.0;
+        let account = username.into_string();
         let lichess = self.services.lichess();
         lichess.cancel_account_syncs(std::slice::from_ref(&account));
         self.reviews
@@ -166,7 +172,7 @@ impl GamesApi for Core {
     }
 
     async fn add_friends(&self, usernames: FriendList) -> Result<AppData> {
-        let names = usernames.0;
+        let names = usernames.into_vec();
         let list = names.clone();
         let data = self
             .database
@@ -178,7 +184,7 @@ impl GamesApi for Core {
 
     async fn set_game_alerts(&self, username: Username, on: bool) -> Result<AppData> {
         self.database
-            .write_async(move |ctx| games::set_game_alerts(ctx.db, &username.0, on))
+            .write_async(move |ctx| games::set_game_alerts(ctx.db, username.as_str(), on))
             .await
     }
 }

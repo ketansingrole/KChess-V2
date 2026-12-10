@@ -105,6 +105,21 @@ impl ProfileClaim {
         if !marker.exists() {
             return Erased::NotAsked;
         }
+        let erased = self.erase_all_but_the_claim();
+        if erased == Erased::All || last_try {
+            let _ = std::fs::remove_file(&marker);
+        }
+        erased
+    }
+
+    pub fn erase_keeping_the_mark(&self) -> Erased {
+        if !self.path.join(DELETE_ALL_DATA).exists() {
+            return Erased::NotAsked;
+        }
+        self.erase_all_but_the_claim()
+    }
+
+    fn erase_all_but_the_claim(&self) -> Erased {
         let mut left = Vec::new();
         if let Ok(entries) = std::fs::read_dir(&self.path) {
             for entry in entries.flatten() {
@@ -122,9 +137,6 @@ impl ProfileClaim {
                     left.push(name);
                 }
             }
-        }
-        if left.is_empty() || last_try {
-            let _ = std::fs::remove_file(&marker);
         }
         if left.is_empty() {
             Erased::All
@@ -179,6 +191,23 @@ mod tests {
         assert_eq!(claim.erase_if_asked(false), Erased::NotAsked);
         claim.release();
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn erasing_while_running_keeps_the_mark_for_the_close_to_finish() {
+        let dir = tempfile::tempdir().expect("a folder");
+        std::fs::write(dir.path().join("kchess.db"), b"games").unwrap();
+        let claim = ProfileClaim::claim(dir.path()).unwrap();
+        assert_eq!(claim.erase_keeping_the_mark(), Erased::NotAsked);
+        assert!(dir.path().join("kchess.db").exists());
+        claim.ask_to_erase().unwrap();
+        assert_eq!(claim.erase_keeping_the_mark(), Erased::All);
+        assert!(!dir.path().join("kchess.db").exists());
+        std::fs::write(dir.path().join("kchess.db"), b"written before quitting").unwrap();
+        assert_eq!(claim.erase_if_asked(false), Erased::All);
+        assert!(!dir.path().join("kchess.db").exists());
+        assert_eq!(claim.erase_if_asked(false), Erased::NotAsked);
+        claim.release();
     }
 
     /// A claim whose lock a panicking holder poisoned is still released: the profile opens again.

@@ -104,24 +104,28 @@ pub(crate) fn take(tag: &str, cx: &mut App) -> Option<Reply> {
 /// The moves played so far in `reply`'s game, while it is still at the reply's position on your
 /// move: the turn its confirmation is for. The error names why it is not.
 pub(crate) fn turn(reply: &Reply, cx: &mut App) -> gpui_kit::Task<Result<u32, String>> {
-    let call = cx.global::<AppCore>().request(calls::CorrespondenceTurn {
-        account: Username(reply.account.clone()),
-        id: GameId(reply.id.clone()),
-        fen: FullFen(reply.fen.clone()),
-    });
+    let call = cx.global::<AppCore>().request(calls::build(|| {
+        Ok(calls::CorrespondenceTurn {
+            account: Username::new(reply.account.clone())?,
+            id: GameId::new(reply.id.clone())?,
+            fen: FullFen::new(reply.fen.clone())?,
+        })
+    }));
     cx.background_executor()
         .spawn(async move { call.await.map_err(|cause| cause.message) })
 }
 
 /// Send `reply`; the answer is the core's, an error naming why it was not played.
 pub(crate) fn send(reply: &Reply, cx: &mut App) -> gpui_kit::Task<Result<(), String>> {
-    let call = cx.global::<AppCore>().request(calls::PlayCorrespondence {
-        account: Username(reply.account.clone()),
-        id: GameId(reply.id.clone()),
-        fen: FullFen(reply.fen.clone()),
-        plies: reply.plies,
-        r#move: Uci(reply.uci.clone()),
-    });
+    let call = cx.global::<AppCore>().request(calls::build(|| {
+        Ok(calls::PlayCorrespondence {
+            account: Username::new(reply.account.clone())?,
+            id: GameId::new(reply.id.clone())?,
+            fen: FullFen::new(reply.fen.clone())?,
+            plies: reply.plies,
+            r#move: Uci::new(reply.uci.clone())?,
+        })
+    }));
     cx.background_executor()
         .spawn(async move { call.await.map_err(|cause| cause.message) })
 }

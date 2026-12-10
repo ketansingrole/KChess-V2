@@ -44,9 +44,10 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSDateFormatter", "NSFormatter", "NSLocale", "NSString"] }
 
 # The system's reduced-motion and high-contrast settings (`SystemParametersInfoW`), and its
-# regional format and short time (`GetUserDefaultLocaleName`, `GetLocaleInfoEx`).
+# regional format and short time (`GetUserDefaultLocaleName`, `GetLocaleInfoEx`), and its text size
+# (`TextScaleFactor` in the registry).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_System_Registry", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 # Headless windows and app contexts for the tests (`#[gpui_kit::test]`).

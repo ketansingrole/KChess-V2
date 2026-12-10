@@ -78,9 +78,11 @@ impl OnlineState {
                 .map(|entry| entry.account.clone());
             let account = participant.unwrap_or(if wanted { active } else { String::new() });
             if let Err(cause) = core
-                .request(calls::StayConnected {
-                    account: OptionalAccount(account.clone()),
-                })
+                .request(calls::build(|| {
+                    Ok(calls::StayConnected {
+                        account: OptionalAccount::new(account.clone())?,
+                    })
+                }))
                 .await
             {
                 log(&format!("staying connected failed: {cause:#}"));
@@ -190,9 +192,11 @@ impl OnlineState {
             self.prepare_for_game(&challenge.account, &id);
         }
         let opponent = challenge.opponent.name.clone();
-        let call = cx.global::<AppCore>().request(calls::AcceptChallenge {
-            id: GameId(id.clone()),
-        });
+        let call = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::AcceptChallenge {
+                id: GameId::new(id.clone())?,
+            })
+        }));
         let done = self.challenge_act(id.clone(), call, cx);
         cx.spawn(async move |this, cx| {
             let done = done.await;
@@ -228,18 +232,22 @@ impl OnlineState {
         cx: &mut Context<Self>,
     ) {
         let id = challenge.id.clone();
-        let call = cx.global::<AppCore>().request(calls::DeclineChallenge {
-            id: GameId(id.clone()),
-            reason,
-        });
+        let call = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::DeclineChallenge {
+                id: GameId::new(id.clone())?,
+                reason,
+            })
+        }));
         self.challenge_act(id, call, cx).detach();
     }
 
     pub(crate) fn withdraw(&mut self, challenge: &ChallengeInfo, cx: &mut Context<Self>) {
         let id = challenge.id.clone();
-        let call = cx.global::<AppCore>().request(calls::CancelChallenge {
-            id: GameId(id.clone()),
-        });
+        let call = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::CancelChallenge {
+                id: GameId::new(id.clone())?,
+            })
+        }));
         self.challenge_act(id, call, cx).detach();
     }
 

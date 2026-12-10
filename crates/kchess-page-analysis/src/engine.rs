@@ -6,7 +6,9 @@ use super::*;
 use crate::prefs::ViewPreference;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, Position};
-use kchess_contracts::types::{AnalysisReason, AnalysisRequest, EngineLine, LichessEngineChoice};
+use kchess_contracts::types::{
+    AnalysisReason, AnalysisRequestFields, EngineLine, LichessEngineChoice,
+};
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -175,7 +177,7 @@ impl AnalysisPage {
             cx.notify();
             return;
         }
-        let asked = AnalysisRequest {
+        let asked = AnalysisRequestFields {
             fen: fen.clone(),
             lines: lines.clamp(1, 5) as u32,
             infinite: Some(infinite),
@@ -278,10 +280,12 @@ impl AnalysisPage {
             })
             .ok();
             let answer = core
-                .lookup(calls::CloudEval {
-                    fen: Position(fen),
-                    lines: Bounded(lines as u64),
-                })
+                .lookup(calls::build(|| {
+                    Ok(calls::CloudEval {
+                        fen: Position::new(fen)?,
+                        lines: Bounded::new(lines as u64)?,
+                    })
+                }))
                 .await;
             this.update(cx, |this, cx| {
                 this.cloud_busy = false;

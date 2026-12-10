@@ -260,20 +260,28 @@ impl PuzzleStats {
         let days = crate::prefs::get(cx).puzzle_dashboard_days.unwrap_or(30);
         let core = cx.global::<AppCore>().clone();
         let calls = (
-            core.lookup(calls::Profile {
-                username: Username(who.clone()),
-            }),
-            core.lookup(calls::RatingHistory {
-                username: Username(who.clone()),
-            }),
-            core.lookup(calls::PuzzleDashboard {
-                account: Username(who.clone()),
-                days: Days(days),
-            }),
-            core.lookup(calls::StormDashboard {
-                username: Username(who.clone()),
-                days: Days(30),
-            }),
+            core.lookup(calls::build(|| {
+                Ok(calls::Profile {
+                    username: Username::new(who.clone())?,
+                })
+            })),
+            core.lookup(calls::build(|| {
+                Ok(calls::RatingHistory {
+                    username: Username::new(who.clone())?,
+                })
+            })),
+            core.lookup(calls::build(|| {
+                Ok(calls::PuzzleDashboard {
+                    account: Username::new(who.clone())?,
+                    days: Days::new(days)?,
+                })
+            })),
+            core.lookup(calls::build(|| {
+                Ok(calls::StormDashboard {
+                    username: Username::new(who.clone())?,
+                    days: Days::new(30)?,
+                })
+            })),
         );
         let task = cx.spawn(async move |this, cx| {
             let (profile, history, dashboard, storm) =

@@ -375,6 +375,7 @@ pub struct Start {
     pub binary: PathBuf,
     /// The core's configuration; the profile is the one connected to.
     pub config: Config,
+    pub runtime: Option<PathBuf>,
 }
 
 /// Connects to the profile's core, starting it when none runs (`docs/shared-core.md`, "Start"):
@@ -502,18 +503,24 @@ enum Launched {
 /// The program to start: this release's runtime copy, except in the App Sandbox. There a copy the
 /// app wrote is quarantined and refused, and the App Store quits KChess before it replaces the
 /// bundle, so the service runs from the bundle itself.
-fn service_binary(bundled: &Path, sandboxed: bool) -> PathBuf {
-    if sandboxed {
-        return bundled.to_path_buf();
+fn service_binary(bundled: &Path, runtime: Option<&Path>, sandboxed: bool) -> PathBuf {
+    match runtime {
+        Some(runtime) if !sandboxed => {
+            crate::runtime::install(bundled, runtime).unwrap_or_else(|_| bundled.to_path_buf())
+        }
+        _ => bundled.to_path_buf(),
     }
-    crate::runtime::install(bundled).unwrap_or_else(|_| bundled.to_path_buf())
 }
 
 /// Starts the service for `profile` from this release's runtime copy, detached from this app:
 /// closing the window that started it does not stop it. Of two started at once, the second waits
 /// on `core.start.lock`, then reports the first already running and exits.
 fn launch(profile: &Path, start: &Start) -> Result<oneshot::Receiver<Launched>, ConnectError> {
-    let binary = service_binary(&start.binary, kchess_host::app_store());
+    let binary = service_binary(
+        &start.binary,
+        start.runtime.as_deref(),
+        kchess_host::app_store(),
+    );
     let config = serde_json::to_string(&start.config).map_err(|error| {
         ConnectError::Failed(kchess_contracts::said::Said::data(error.to_string()))
     })?;
@@ -527,7 +534,9 @@ fn launch(profile: &Path, start: &Start) -> Result<oneshot::Receiver<Launched>, 
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null());
-    kchess_host::env::forward(&mut command);
+    if let Some(runtime) = &start.runtime {
+        command.arg("--runtime").arg(runtime);
+    }
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -582,7 +591,25 @@ mod tests {
     fn the_sandbox_starts_the_service_from_the_bundle() {
         // A copy the sandboxed app wrote was quarantined: "Operation not permitted" on start.
         let bundled = Path::new("/Applications/KChess.app/Contents/MacOS/kchess-service");
-        assert_eq!(service_binary(bundled, true), bundled);
+        let runtime = tempfile::tempdir().expect("runtime");
+        assert_eq!(service_binary(bundled, Some(runtime.path()), true), bundled);
+    }
+
+    #[test]
+    fn the_service_runs_from_its_copy_in_the_runtime_folder_it_is_given() {
+        let source = tempfile::tempdir().expect("source");
+        let runtime = tempfile::tempdir().expect("runtime");
+        let bundled = source.path().join("kchess-service");
+        std::fs::write(&bundled, b"the service").expect("bundled");
+        let copy = service_binary(&bundled, Some(runtime.path()), false);
+        assert_eq!(
+            copy,
+            runtime
+                .path()
+                .join(crate::protocol::release())
+                .join("kchess-service")
+        );
+        assert_eq!(service_binary(&bundled, None, false), bundled);
     }
 
     /// A call was sent only once its future was first polled, on whatever worker picked it up,

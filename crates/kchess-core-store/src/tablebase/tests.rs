@@ -5,7 +5,7 @@ use super::*;
 use crate::test_host::TestHost;
 use crate::usage::Unmetered;
 
-/// The tables of the fixtures, as `files.txt` lists them.
+/// The tables of the fixtures, as `FILES` lists them.
 fn fixture_files() -> Vec<TableFile> {
     parse_files(FILES)
         .unwrap()

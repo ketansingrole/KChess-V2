@@ -240,7 +240,7 @@ impl GameDbService {
             ));
         };
         let names = match info.player {
-            Some(player) => vec![player.username],
+            Some(player) => vec![player.username.clone()],
             None if database == own::OWN_ID => names,
             None => {
                 return Err(CoreError::new(

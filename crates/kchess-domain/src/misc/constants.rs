@@ -11,7 +11,7 @@ crate::wire_enum!(
 );
 crate::wire_enum!(
     /// Built-in engine strength, from beginner to max.
-    EngineLevel, ENGINE_LEVELS {
+    EngineLevel, ENGINE_LEVELS refused "Invalid engine level." {
         Beginner = "beginner",
         Novice = "novice",
         Casual = "casual",
@@ -28,7 +28,7 @@ crate::wire_enum!(
 );
 crate::wire_enum!(
     /// The unfinished game or analysis a page keeps to resume, and the played game a board shows.
-    SessionKind, SESSION_KINDS {
+    SessionKind, SESSION_KINDS refused {
         Analysis = "analysis",
         Local = "local",
         Computer = "computer",
@@ -110,7 +110,7 @@ crate::union!(
 );
 crate::union!(
     /// Tournament pairing system.
-    TournamentSystem {
+    TournamentSystem refused "Invalid tournament." {
         Arena = "arena",
         Swiss = "swiss",
     }

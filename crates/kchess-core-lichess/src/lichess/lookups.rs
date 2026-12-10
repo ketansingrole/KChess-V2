@@ -6,21 +6,18 @@
 //! is trusted: a move that is not legal from its position fails the lookup.
 
 use kchess_domain::variant::Variant;
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
-use tokio::time::Instant;
 
 use kchess_contracts::check::EXPLORER_RATINGS;
 use kchess_contracts::types::{
-    CloudEval, CloudLine, ExplorerGame, LookupMove, LookupOptions, PositionLookup,
+    CloudEval, CloudLine, ExplorerGame, LookupMove, LookupOptionsFields, PositionLookup,
     PositionLookupKind as Kind, SavedLookup as Cached, Speed, TablebaseCategory, UsageKind,
 };
 
 use futures_util::future::BoxFuture;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 use super::client::{Auth, Lane, LichessClient, Request};
@@ -56,61 +53,31 @@ const CONNECT_EXPLORER: kchess_contracts::said::Said =
 
 /// The cloud evaluation cache: ten minutes per entry, the 500 most recently used kept. A position
 /// Lichess has no evaluation for is remembered as `None`, so it is not asked again soon.
-#[derive(Default)]
-pub struct CloudCache {
-    entries: Mutex<HashMap<String, CloudEntry>>,
-}
+pub struct CloudCache(TtlCache<Option<CloudEval>>);
 
-struct CloudEntry {
-    value: Option<CloudEval>,
-    stored: Instant,
-    used: Instant,
+impl Default for CloudCache {
+    fn default() -> CloudCache {
+        CloudCache(TtlCache::new(CLOUD_TTL, CLOUD_MAX))
+    }
 }
 
 impl CloudCache {
     fn get(&self, key: &str) -> Option<Option<CloudEval>> {
-        let mut entries = lock(&self.entries);
-        let fresh = entries
-            .get(key)
-            .is_some_and(|entry| entry.stored.elapsed() < CLOUD_TTL);
-        if !fresh {
-            entries.remove(key);
-            return None;
-        }
-        let entry = entries.get_mut(key)?;
-        entry.used = Instant::now();
-        Some(entry.value.clone())
+        self.0.get(key)
     }
 
     fn set(&self, key: String, value: Option<CloudEval>) {
-        let mut entries = lock(&self.entries);
-        if entries.len() >= CLOUD_MAX
-            && !entries.contains_key(&key)
-            && let Some(oldest) = entries
-                .iter()
-                .min_by_key(|(_, entry)| entry.used)
-                .map(|(key, _)| key.clone())
-        {
-            entries.remove(&oldest);
-        }
-        let now = Instant::now();
-        entries.insert(
-            key,
-            CloudEntry {
-                value,
-                stored: now,
-                used: now,
-            },
-        );
+        self.0.insert(key, value);
     }
 
     /// Forgets every cached evaluation (`lichess.reset`, when the core closes).
     pub(crate) fn clear(&self) {
-        lock(&self.entries).clear();
+        self.0.clear();
     }
 }
 
-use crate::tasks::lock;
+use crate::tasks::{Busy, SingleFlight};
+use kchess_core_base::cache::TtlCache;
 
 /// Lichess's cloud evaluation, for positions someone analysed deeply on
 /// Lichess before. Lines are kept only as far as they are legal from the position; unknown
@@ -273,8 +240,6 @@ impl Default for Endpoints {
     }
 }
 
-type Pending = watch::Receiver<Option<Result<PositionLookup, CoreError>>>;
-
 /// The position explorer: deduplicated and bounded lookups with validated legal moves, stale
 /// recovery when a refresh fails, and the master game PGNs.
 pub struct PositionLookups {
@@ -286,25 +251,13 @@ pub struct PositionLookups {
     tablebase: LichessClient,
     cache: Arc<dyn LookupCache>,
     now: Clock,
-    pending: Mutex<HashMap<String, Pending>>,
+    pending: SingleFlight<CoreResult<PositionLookup>>,
     /// The login the explorer is asked with; None sends no login (tests).
     login: Option<Arc<dyn ExplorerLogin>>,
     /// The core's: closing stops login, HTTP, cache waits and deduplicated callers.
     lifetime: CancellationToken,
     /// How long a lookup's answer may take (the player database's stream excepted).
     timeout: Duration,
-}
-
-/// Removing a pending lookup must also happen when its caller is cancelled or dropped.
-struct PendingLookup<'a> {
-    pending: &'a Mutex<HashMap<String, Pending>>,
-    key: String,
-}
-
-impl Drop for PendingLookup<'_> {
-    fn drop(&mut self) {
-        lock(self.pending).remove(&self.key);
-    }
 }
 
 /// The login the opening explorer and master games are asked with: the account the explorer is set
@@ -343,7 +296,7 @@ impl PositionLookups {
             wikibooks: endpoints.wikibooks,
             cache,
             now,
-            pending: Mutex::new(HashMap::new()),
+            pending: SingleFlight::default(),
             login: None,
             lifetime,
             timeout,
@@ -391,7 +344,7 @@ impl PositionLookups {
         &self,
         kind: Kind,
         fen: &str,
-        options: Option<&LookupOptions>,
+        options: Option<&LookupOptionsFields>,
     ) -> CoreResult<PositionLookup> {
         self.until_closed(self.lookup_inner(kind, fen, options))
             .await
@@ -401,9 +354,9 @@ impl PositionLookups {
         &self,
         kind: Kind,
         fen: &str,
-        options: Option<&LookupOptions>,
+        options: Option<&LookupOptionsFields>,
     ) -> CoreResult<PositionLookup> {
-        let options = normalize_options(kind, options.unwrap_or(&LookupOptions::default()))?;
+        let options = normalize_options(kind, options.unwrap_or(&LookupOptionsFields::default()))?;
         let variant = options.variant.unwrap_or_default();
         if !is_legal_position(variant, fen) {
             return Err(CoreError::new(
@@ -449,48 +402,23 @@ impl PositionLookups {
                 message: None,
             });
         }
-        // A lookup of the same position under way is waited for. Its caller may go before it
-        // ends (another window's Explorer moved on, cancelling it): the next waiter takes the
-        // lookup over, where it once failed as cancelled though it still wanted the answer.
-        let send = loop {
-            let admitted = {
-                let mut pending = lock(&self.pending);
-                if let Some(known) = pending.get(&key).cloned() {
-                    Err(known)
-                } else {
-                    if pending.len() >= PENDING_MAX {
-                        return Err(CoreError::new(
-                            kchess_contracts::said::TOO_MANY_POSITION_LOOKUPS_ARE_PENDING_TRY,
-                        ));
-                    }
-                    let (send, receive) = watch::channel(None);
-                    pending.insert(key.clone(), receive);
-                    Ok(send)
-                }
-            };
-            match admitted {
-                Ok(send) => break send,
-                Err(known) => {
-                    if let Some(result) = wait_for(known).await {
-                        return result;
-                    }
-                }
-            }
-        };
-        let _pending = PendingLookup {
-            pending: &self.pending,
-            key: key.clone(),
-        };
-        let result = self.load(kind, fen, &options, &key, saved.as_ref()).await;
-        let _ = send.send(Some(result.clone()));
-        result
+        self.pending
+            .run_within(
+                &key,
+                PENDING_MAX,
+                self.load(kind, fen, &options, &key, saved.as_ref()),
+            )
+            .await
+            .map_err(|Busy| {
+                CoreError::new(kchess_contracts::said::TOO_MANY_POSITION_LOOKUPS_ARE_PENDING_TRY)
+            })?
     }
 
     async fn load(
         &self,
         kind: Kind,
         fen: &str,
-        options: &LookupOptions,
+        options: &LookupOptionsFields,
         key: &str,
         saved: Option<&Cached>,
     ) -> CoreResult<PositionLookup> {
@@ -555,7 +483,7 @@ impl PositionLookups {
     }
 
     /// The query of a lookup, with the filters the database understands.
-    fn query(kind: Kind, fen: &str, options: &LookupOptions) -> Vec<(&'static str, String)> {
+    fn query(kind: Kind, fen: &str, options: &LookupOptionsFields) -> Vec<(&'static str, String)> {
         let mut query = Pairs::default();
         {
             query.append_pair("fen", fen);
@@ -611,7 +539,12 @@ impl PositionLookups {
     }
 
     /// Requests a lookup and reads its body, bounded by the kind's size limit.
-    async fn fetch(&self, kind: Kind, fen: &str, options: &LookupOptions) -> CoreResult<String> {
+    async fn fetch(
+        &self,
+        kind: Kind,
+        fen: &str,
+        options: &LookupOptionsFields,
+    ) -> CoreResult<String> {
         let query = PositionLookups::query(kind, fen, options);
         let failed = |cause: CoreError| lookup_error(cause, kind, options);
         let request = match kind {
@@ -680,7 +613,7 @@ fn master_game_error(cause: CoreError) -> CoreError {
 
 /// What a person is told when a lookup fails: never Lichess's status, and a refused login asks to
 /// connect an account only for the explorer, which needs one.
-fn lookup_error(cause: CoreError, kind: Kind, options: &LookupOptions) -> CoreError {
+fn lookup_error(cause: CoreError, kind: Kind, options: &LookupOptionsFields) -> CoreError {
     const OFFLINE: kchess_contracts::said::Said =
         kchess_contracts::said::POSITION_LOOKUP_FAILED_CHECK_YOUR_CONNECTION_AND;
     match cause.kind {
@@ -756,7 +689,7 @@ fn tablebase_path(variant: Variant) -> &'static str {
 }
 
 /// The filters each database understands, in a fixed order; standard chess has no variant.
-fn normalize_options(kind: Kind, options: &LookupOptions) -> CoreResult<LookupOptions> {
+fn normalize_options(kind: Kind, options: &LookupOptionsFields) -> CoreResult<LookupOptionsFields> {
     let variant = options
         .variant
         .filter(|variant| *variant != Variant::Standard);
@@ -772,19 +705,19 @@ fn normalize_options(kind: Kind, options: &LookupOptions) -> CoreResult<LookupOp
                 kchess_contracts::said::TABLEBASES_COVER_STANDARD_CHESS_ATOMIC_AND_ANTICHESS,
             ))
         }
-        Kind::Tablebase => Ok(LookupOptions {
+        Kind::Tablebase => Ok(LookupOptionsFields {
             variant,
-            ..LookupOptions::default()
+            ..LookupOptionsFields::default()
         }),
-        Kind::Masters => Ok(LookupOptions {
+        Kind::Masters => Ok(LookupOptionsFields {
             since: options
                 .since
                 .as_ref()
                 .filter(|since| !since.is_empty())
                 .map(|since| since.chars().take(4).collect()),
-            ..LookupOptions::default()
+            ..LookupOptionsFields::default()
         }),
-        Kind::Opening => Ok(LookupOptions {
+        Kind::Opening => Ok(LookupOptionsFields {
             speeds: Some(
                 options
                     .speeds
@@ -808,7 +741,7 @@ fn normalize_options(kind: Kind, options: &LookupOptions) -> CoreResult<LookupOp
                 }),
             since: options.since.clone(),
             variant,
-            ..LookupOptions::default()
+            ..LookupOptionsFields::default()
         }),
         Kind::Player => {
             let Some(player) = options.player.clone().filter(|p| !p.is_empty()) else {
@@ -816,7 +749,7 @@ fn normalize_options(kind: Kind, options: &LookupOptions) -> CoreResult<LookupOp
                     kchess_contracts::said::CHOOSE_WHOSE_GAMES_TO_EXPLORE,
                 ));
             };
-            Ok(LookupOptions {
+            Ok(LookupOptionsFields {
                 player: Some(player),
                 color: Some(options.color.unwrap_or(Color::White)),
                 speeds: options
@@ -827,14 +760,14 @@ fn normalize_options(kind: Kind, options: &LookupOptions) -> CoreResult<LookupOp
                 modes: options.modes.clone().filter(|modes| !modes.is_empty()),
                 since: options.since.clone(),
                 variant,
-                ..LookupOptions::default()
+                ..LookupOptionsFields::default()
             })
         }
     }
 }
 
 /// The normalized filters as JSON, with keys in the order the cache keys were written.
-fn filters_json(kind: Kind, options: &LookupOptions) -> String {
+fn filters_json(kind: Kind, options: &LookupOptionsFields) -> String {
     let mut fields: Vec<String> = Vec::new();
     let text = |key: &str, value: Value| format!("{}:{}", json!(key), value);
     match kind {
@@ -1118,16 +1051,4 @@ fn decode_cached(raw: Option<&Value>) -> Option<Cached> {
             .as_ref()
             .is_none_or(|games| games.len() <= MAX_CACHED_GAMES);
     fits.then_some(cached)
-}
-
-/// Waits for a lookup another caller started. A lookup abandoned before it answers reports so.
-/// The answer of the lookup `receiver` waits for; `None` when it ended without one (its caller
-/// went away).
-async fn wait_for(mut receiver: Pending) -> Option<CoreResult<PositionLookup>> {
-    loop {
-        if let Some(result) = receiver.borrow().clone() {
-            return Some(result);
-        }
-        receiver.changed().await.ok()?;
-    }
 }

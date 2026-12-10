@@ -603,3 +603,132 @@ async fn accepts_a_challenge_as_its_account_and_opens_the_game_at_once() {
 }
 
 /* ── Recovery, ownership and duplicate scenarios ─────────── */
+
+struct Outage {
+    down: AtomicBool,
+    streams: Mutex<Vec<Duration>>,
+    began: tokio::time::Instant,
+}
+
+impl kchess_core_base::net::Transport for Outage {
+    fn execute(&self, request: reqwest::Request) -> kchess_core_base::net::Answer {
+        let url = request.url().clone();
+        if url.path() == "/api/stream/event" {
+            self.streams.lock().unwrap().push(self.began.elapsed());
+        }
+        if self.down.load(Ordering::SeqCst) {
+            return Box::pin(async {
+                Err(kchess_core_base::net::NetError::Transport {
+                    timeout: false,
+                    message: "network is unreachable".into(),
+                })
+            });
+        }
+        let json = [("content-type", "application/json")];
+        let answered = match url.path() {
+            "/api/account/playing" => kchess_core_base::net::answer(
+                url,
+                200,
+                &json,
+                futures_util::stream::iter([Ok(json!({ "nowPlaying": [] }).to_string().into())]),
+            ),
+            "/api/challenge" => kchess_core_base::net::answer(
+                url,
+                200,
+                &json,
+                futures_util::stream::iter([Ok(json!({ "in": [], "out": [] }).to_string().into())]),
+            ),
+            _ => kchess_core_base::net::answer(
+                url,
+                200,
+                &[],
+                futures_util::StreamExt::chain(
+                    futures_util::stream::iter([Ok("\n".into())]),
+                    futures_util::stream::pending(),
+                ),
+            ),
+        };
+        Box::pin(async move { answered })
+    }
+}
+
+fn lobby_phases(host: &Recording) -> Vec<Value> {
+    host.events
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(name, _)| name == "online:lobby")
+        .map(|(_, payload)| payload["phase"].clone())
+        .collect()
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_event_stream_rides_out_a_long_outage_and_reconnects_once_the_network_returns() {
+    static ROUTE: AtomicBool = AtomicBool::new(true);
+    let connectivity =
+        kchess_core_base::connectivity::Connectivity::looking_with(|| ROUTE.load(Ordering::SeqCst));
+    let outage = Arc::new(Outage {
+        down: AtomicBool::new(false),
+        streams: Mutex::default(),
+        began: tokio::time::Instant::now(),
+    });
+    let host = Arc::new(Recording::default());
+    *host.connectivity.lock().unwrap() = Some(Arc::clone(&connectivity));
+    let (_, store, tokens) = rig(&[("Alice", true)]);
+    let http = kchess_core_base::net::Http::build(
+        kchess_core_lichess::lichess::client::http_client_builder(),
+        None,
+        None,
+        Some(Arc::clone(&outage) as Arc<dyn kchess_core_base::net::Transport>),
+    )
+    .unwrap();
+    let policy = Policy::with_timeout(
+        Arc::clone(&host) as Arc<dyn Host>,
+        Arc::clone(&host) as Arc<dyn kchess_core_store::usage::Meter>,
+        http,
+        CancellationToken::new(),
+        Duration::from_secs(5),
+    );
+    let lichess = Arc::new(Lichess::new(
+        LichessClient::with_base("http://lichess.test", policy),
+        capabilities_for(&host),
+        store as Arc<dyn kchess_core_lichess::lichess::accounts::LichessStore>,
+        tokens as Arc<dyn TokenSource>,
+        Arc::clone(&host) as Arc<dyn Host>,
+    ));
+    let online = OnlineSession::with_backoff(lichess, Backoff::default());
+    online.resume().await.unwrap();
+    online.stay_connected("Alice");
+    until("the lobby connects", || {
+        lobby_phases(&host).last() == Some(&json!("connected"))
+    })
+    .await;
+    outage.down.store(true, Ordering::SeqCst);
+    ROUTE.store(false, Ordering::SeqCst);
+    connectivity.unreached();
+    let failing = outage.streams.lock().unwrap().len();
+    tokio::time::sleep(Duration::from_secs(2 * 60)).await;
+    assert!(
+        outage.streams.lock().unwrap().len() > failing + 6,
+        "the stream stopped trying"
+    );
+    assert!(
+        !lobby_phases(&host).contains(&json!("disconnected")),
+        "{:?}",
+        lobby_phases(&host)
+    );
+    let back = outage.began.elapsed();
+    outage.down.store(false, Ordering::SeqCst);
+    ROUTE.store(true, Ordering::SeqCst);
+    connectivity.answered();
+    until("the lobby connects again", || {
+        lobby_phases(&host).last() == Some(&json!("connected"))
+    })
+    .await;
+    assert!(
+        outage.began.elapsed() - back < Duration::from_secs(2),
+        "reconnected {:?} after the network returned",
+        outage.began.elapsed() - back
+    );
+    online.close();
+}

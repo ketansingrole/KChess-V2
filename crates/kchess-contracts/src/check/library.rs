@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use kchess_domain::color::{self, Color};
-use kchess_domain::games::session::SESSION_REFUSED;
 use kchess_domain::library::MAX_CHAPTERS;
 use kchess_domain::misc::MAX_DOCUMENT;
 use kchess_domain::misc::patterns;
@@ -13,15 +12,13 @@ use kchess_domain::training::repetition;
 
 use super::*;
 use crate::types::{
-    ChapterInput, Keyed, MissedTactic, RemoteStudy, SESSION_KINDS, SessionKind, StudyChapter,
-    StudyCommand,
+    ChapterInput, Keyed, RemoteStudy, StudyChapter, StudyCommand, StudyCommandFields,
 };
-use kchess_domain::tactics::MISSED_TACTICS;
 
 /* ── Single values ── */
 
 /// A side of the board, as `"white"` or `"black"`.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct Side(
     #[serde(with = "kchess_domain::color::by_name")]
@@ -29,8 +26,10 @@ pub struct Side(
     pub Color,
 );
 
-impl Validate for Side {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for Side {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let name: String = picked(value, &["white", "black"], None)?;
         color::from_name(&name)
             .map(Side)
@@ -38,27 +37,9 @@ impl Validate for Side {
     }
 }
 
-impl Validate for MissedTactic {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        picked(value, MISSED_TACTICS, None)
-    }
-}
-
-impl Validate for SessionKind {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        picked(value, SESSION_KINDS, None)
-    }
-}
-
-impl Validate for crate::types::SessionDocument {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        serde_json::from_value(value).map_err(|_| SESSION_REFUSED)
-    }
-}
-
 /// The session a save replaces, as the frontend last read or saved it (`session`, null when the
 /// profile had none): the core refuses a save over a session changed elsewhere since.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct SessionBase {
     pub session: Option<crate::types::SessionDocument>,
 }
@@ -72,21 +53,23 @@ impl SessionBase {
     }
 }
 
-impl Validate for SessionBase {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for SessionBase {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         ensure(is_object(&value), None, "", || "an object".into())?;
         let session = match value.get("session") {
             None | Some(Value::Null) => None,
-            Some(session) => Some(Validate::validate(session.clone())?),
+            Some(session) => Some(check(session.clone())?),
         };
         Ok(SessionBase { session })
     }
 }
 
 /// A played game to save: an object, whose fields the core checks.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct ArchivedGame(pub Value);
+pub struct ArchivedGame(Value);
 
 impl ArchivedGame {
     /// A played game, to send.
@@ -95,8 +78,10 @@ impl ArchivedGame {
     }
 }
 
-impl Validate for ArchivedGame {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for ArchivedGame {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         if !is_object(&value) {
             return Err(crate::said::CHECK_THIS_GAME_CANNOT_BE_SAVED);
         }
@@ -105,14 +90,14 @@ impl Validate for ArchivedGame {
 }
 
 /// A repertoire's key (`studyId:color`): 1 to 200 characters.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct RepertoireKey(pub String);
+pub struct RepertoireKey(String);
 
-impl Validate for RepertoireKey {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for RepertoireKey {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let key: String = decode(value, plain)?;
         min_chars(&key, 1, None, "")?;
         max_chars(&key, 200, None, "")?;
@@ -121,14 +106,14 @@ impl Validate for RepertoireKey {
 }
 
 /// A repertoire line: its UCI moves, as the spaced-repetition schedule names lines.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct RepertoireLine(pub String);
+pub struct RepertoireLine(String);
 
-impl Validate for RepertoireLine {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for RepertoireLine {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let line: String = decode(value, plain)?;
         if !repetition::valid_line(&line) {
             return Err(crate::said::CHECK_A_REPERTOIRE_LINE_MUST_BE_ITS_UCI_MOVES);
@@ -138,12 +123,14 @@ impl Validate for RepertoireLine {
 }
 
 /// A repertoire's missed positions to put back (Undo): how often each was missed.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct MissCounts(pub Keyed<f64>);
+pub struct MissCounts(Keyed<f64>);
 
-impl Validate for MissCounts {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for MissCounts {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         ensure(is_object(&value), None, "", || "an object".into())?;
         const COUNT: crate::said::Said = crate::said::CHECK_A_MISS_COUNT_MUST_BE_A_POSITIVE_NUMBER;
         let counts: Keyed<f64> = decode(value, |_| Some(COUNT))?;
@@ -160,8 +147,10 @@ impl Validate for MissCounts {
 }
 
 /// A view preference set or forgotten: one this release names, with a value of its type or null.
-impl Validate for crate::types::ViewPreference {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for crate::types::ViewPreference {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         // Read by serde_json itself, where a null value is the preference forgotten.
         let named = value
             .get("key")
@@ -174,7 +163,7 @@ impl Validate for crate::types::ViewPreference {
             String::new,
         )?;
         crate::types::ViewPreference::deserialize(value)
-            .map_err(|error| serde_refusal("value", error))
+            .map_err(|error| crate::check::serde_refusal("value", error))
     }
 }
 
@@ -195,12 +184,14 @@ fn study_pgn(pgn: &str, path: &str) -> Result<(), Refusal> {
 }
 
 /// A study's or a chapter's name to give: 1 to 120 characters, trimmed, as a chapter keeps it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct StudyName(pub String);
+pub struct StudyName(String);
 
-impl Validate for StudyName {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for StudyName {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, plain)?;
         let text = js::trim(&text);
         min_chars(text, 1, None, "")?;
@@ -212,12 +203,14 @@ impl Validate for StudyName {
 /// A study chapter's PGN, as large as a chapter may be (`MAX_DOCUMENT`): what a save is based
 /// on. It was a game's `PgnText`, capped at 500,000 characters, so every save of a larger chapter
 /// was refused, and the editor tried it again for ever.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct ChapterPgn(pub String);
+pub struct ChapterPgn(String);
 
-impl Validate for ChapterPgn {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for ChapterPgn {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         // A game's PGN checks but its size: some text, not all blank.
         let text: String = decode(value, plain)?;
         min_chars(&text, 1, None, "")?;
@@ -349,13 +342,13 @@ struct SentStudy {
 }
 
 /// Undo's restore of a removed chapter, at the index it had.
-fn restore_chapter(value: Value) -> Result<StudyCommand, Refusal> {
+fn restore_chapter(value: Value) -> Result<StudyCommandFields, Refusal> {
     let sent: SentRestoreChapter = decode(value, plain)?;
     local_id(&sent.id, "id")?;
     local_id(&sent.chapter.id, "chapter.id")?;
     study_name(&sent.chapter.name, "chapter.name")?;
     study_pgn(&sent.chapter.pgn, "chapter.pgn")?;
-    Ok(StudyCommand::RestoreChapter {
+    Ok(StudyCommandFields::RestoreChapter {
         id: sent.id,
         chapter: sent.chapter,
         index: sent.index,
@@ -363,11 +356,11 @@ fn restore_chapter(value: Value) -> Result<StudyCommand, Refusal> {
 }
 
 /// Moving a chapter to another index of its study.
-fn move_chapter(value: Value) -> Result<StudyCommand, Refusal> {
+fn move_chapter(value: Value) -> Result<StudyCommandFields, Refusal> {
     let sent: SentMoveChapter = decode(value, plain)?;
     local_id(&sent.id, "id")?;
     local_id(&sent.chapter_id, "chapterId")?;
-    Ok(StudyCommand::MoveChapter {
+    Ok(StudyCommandFields::MoveChapter {
         id: sent.id,
         chapter_id: sent.chapter_id,
         index: sent.index,
@@ -375,7 +368,7 @@ fn move_chapter(value: Value) -> Result<StudyCommand, Refusal> {
 }
 
 /// Marking a study a copy of a Lichess study, as downloaded (`baseline`).
-fn mark_cloud(value: Value) -> Result<StudyCommand, Refusal> {
+fn mark_cloud(value: Value) -> Result<StudyCommandFields, Refusal> {
     let sent: SentMarkCloud = decode(value, plain)?;
     local_id(&sent.id, "id")?;
     study_account(&sent.account)?;
@@ -385,7 +378,7 @@ fn mark_cloud(value: Value) -> Result<StudyCommand, Refusal> {
     for chapter in &sent.chapters {
         local_id(chapter, "chapters")?;
     }
-    Ok(StudyCommand::MarkCloud {
+    Ok(StudyCommandFields::MarkCloud {
         id: sent.id,
         account: sent.account,
         remote_id: sent.remote_id,
@@ -395,7 +388,7 @@ fn mark_cloud(value: Value) -> Result<StudyCommand, Refusal> {
 }
 
 /// Keeping a Lichess study as a local one.
-fn offline(value: Value) -> Result<StudyCommand, Refusal> {
+fn offline(value: Value) -> Result<StudyCommandFields, Refusal> {
     let sent: SentOffline = decode(value, plain)?;
     study_account(&sent.account)?;
     study_lichess_id(&sent.remote.id, "remote.id")?;
@@ -407,7 +400,7 @@ fn offline(value: Value) -> Result<StudyCommand, Refusal> {
     {
         return Err(crate::said::CHECK_MODIFIED_MUST_BE_A_TIME_IN_MILLISECONDS);
     }
-    Ok(StudyCommand::Offline {
+    Ok(StudyCommandFields::Offline {
         account: sent.account,
         remote: sent.remote,
         chapters: sent.chapters,
@@ -417,8 +410,10 @@ fn offline(value: Value) -> Result<StudyCommand, Refusal> {
 
 /// One study command, chosen by its `op`, with the fields that command takes (others are
 /// dropped). A study to restore is passed on as it is; the core checks it.
-impl Validate for StudyCommand {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for StudyCommand {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         if !is_object(&value) {
             let error = decode::<SentSave>(value, plain).err();
             return Err(error.unwrap_or(crate::said::CHECK_INVALID_TYPE_EXPECTED_AN_OBJECT));
@@ -426,13 +421,13 @@ impl Validate for StudyCommand {
         // Commands newer than the recorded ones (Undo's restore, moving a chapter): told apart
         // before them, so their answers (an unknown command lists theirs) stay as recorded.
         match value.get("op").and_then(Value::as_str) {
-            Some("restoreChapter") => return restore_chapter(value),
-            Some("moveChapter") => return move_chapter(value),
+            Some("restoreChapter") => return restore_chapter(value).map(StudyCommand),
+            Some("moveChapter") => return move_chapter(value).map(StudyCommand),
             _ => {}
         }
         let op: StudyOp = decoder::decode_property(value.get("op").cloned())
-            .map_err(|error| serde_refusal("op", error))?;
-        Ok(match op {
+            .map_err(|error| crate::check::serde_refusal("op", error))?;
+        Ok(StudyCommand(match op {
             StudyOp::Save => {
                 let sent: SentSave = decode(value, plain)?;
                 study_name(&sent.name, "name")?;
@@ -440,7 +435,7 @@ impl Validate for StudyCommand {
                 for id in sent.id.iter().chain(&sent.chapter_id) {
                     local_id(id, "id")?;
                 }
-                StudyCommand::Save {
+                StudyCommandFields::Save {
                     name: sent.name,
                     pgn: sent.pgn,
                     id: sent.id,
@@ -454,7 +449,7 @@ impl Validate for StudyCommand {
                 if let Some(id) = &sent.id {
                     local_id(id, "id")?;
                 }
-                StudyCommand::SaveChapters {
+                StudyCommandFields::SaveChapters {
                     name: sent.name,
                     chapters: sent.chapters,
                     id: sent.id,
@@ -466,8 +461,8 @@ impl Validate for StudyCommand {
                 study_name(&sent.name, "name")?;
                 let SentNamed { id, name } = sent;
                 match op {
-                    StudyOp::AddChapter => StudyCommand::AddChapter { id, name },
-                    _ => StudyCommand::Rename { id, name },
+                    StudyOp::AddChapter => StudyCommandFields::AddChapter { id, name },
+                    _ => StudyCommandFields::Rename { id, name },
                 }
             }
             StudyOp::RenameChapter => {
@@ -475,7 +470,7 @@ impl Validate for StudyCommand {
                 local_id(&sent.id, "id")?;
                 local_id(&sent.chapter_id, "chapterId")?;
                 study_name(&sent.name, "name")?;
-                StudyCommand::RenameChapter {
+                StudyCommandFields::RenameChapter {
                     id: sent.id,
                     chapter_id: sent.chapter_id,
                     name: sent.name,
@@ -487,8 +482,10 @@ impl Validate for StudyCommand {
                 local_id(&sent.chapter_id, "chapterId")?;
                 let SentChapter { id, chapter_id } = sent;
                 match op {
-                    StudyOp::DuplicateChapter => StudyCommand::DuplicateChapter { id, chapter_id },
-                    _ => StudyCommand::RemoveChapter { id, chapter_id },
+                    StudyOp::DuplicateChapter => {
+                        StudyCommandFields::DuplicateChapter { id, chapter_id }
+                    }
+                    _ => StudyCommandFields::RemoveChapter { id, chapter_id },
                 }
             }
             StudyOp::MarkCloud => mark_cloud(value)?,
@@ -497,8 +494,8 @@ impl Validate for StudyCommand {
                 let SentStudy { id } = decode(value, plain)?;
                 local_id(&id, "id")?;
                 match op {
-                    StudyOp::Remove => StudyCommand::Remove { id },
-                    _ => StudyCommand::Duplicate { id },
+                    StudyOp::Remove => StudyCommandFields::Remove { id },
+                    _ => StudyCommandFields::Duplicate { id },
                 }
             }
             // Read as a stored study is: every chapter's PGN valid, a broken cloud link dropped.
@@ -508,8 +505,29 @@ impl Validate for StudyCommand {
                     .ok_or(crate::said::CHECK_MISSING_FIELD_STUDY)?;
                 let study = kchess_domain::library::decode_study(study)
                     .ok_or(crate::said::CHECK_THAT_STUDY_CANNOT_BE_RESTORED)?;
-                StudyCommand::Restore { study }
+                StudyCommandFields::Restore { study }
             }
-        })
+        }))
     }
 }
+
+parsed!(
+    Side,
+    SessionBase,
+    ArchivedGame,
+    RepertoireKey,
+    RepertoireLine,
+    MissCounts,
+    StudyName,
+    ChapterPgn,
+    StudyCommand
+);
+shaped!(crate::types::ViewPreference);
+
+text!(RepertoireKey, RepertoireLine, StudyName, ChapterPgn);
+
+value!(
+    ArchivedGame: Value,
+    MissCounts: Keyed<f64>,
+    StudyCommand: StudyCommandFields
+);

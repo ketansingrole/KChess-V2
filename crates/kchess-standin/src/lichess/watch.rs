@@ -7,7 +7,7 @@ use kchess_testkit::Request;
 use serde_json::{Value, json};
 
 use super::account::account;
-use super::bench::{BENCH_USERNAME, TV_LINE, tv_line};
+use super::bench::{BENCH_USERNAME, tv_line};
 use super::{ndjson_lines, reply, stream};
 
 /// The games Lichess TV features on its Rapid and Atomic channels.
@@ -70,7 +70,11 @@ fn watched_players(id: &str) -> Option<(&'static str, &'static str)> {
 }
 
 /// Watch's public reads; `None` for any other request.
-pub(super) fn watching(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
+pub(super) fn watching(
+    stand: &super::Stand,
+    out: &mut TcpStream,
+    request: &Request,
+) -> Option<std::io::Result<()>> {
     let path = request.path();
     let method = request.method.as_str();
     // A player's game: the one they are playing, or the last they played.
@@ -100,7 +104,7 @@ pub(super) fn watching(out: &mut TcpStream, request: &Request) -> Option<std::io
     // While the benchmark's TV plays, its game's spectators say nothing.
     if method == "GET"
         && path == format!("/api/game/{TV_FEATURED}/chat")
-        && kchess_host::lock(&TV_LINE).is_some()
+        && kchess_host::lock(&stand.tv_line).is_some()
     {
         return Some(reply(out, &json!({ "lines": [] })));
     }
@@ -221,7 +225,11 @@ fn watched_lists(out: &mut TcpStream, request: &Request) -> Option<std::io::Resu
 }
 
 /// TV's feeds and the featured games' exports.
-pub(super) fn tv(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
+pub(super) fn tv(
+    stand: &super::Stand,
+    out: &mut TcpStream,
+    request: &Request,
+) -> Option<std::io::Result<()>> {
     let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     let games = [
         (
@@ -281,7 +289,7 @@ pub(super) fn tv(out: &mut TcpStream, request: &Request) -> Option<std::io::Resu
     {
         // The benchmark's TV plays its line on every channel, Top rated (`best`, which the Watch
         // page opens first and the tests leave failing) among them.
-        if let Some(line) = *kchess_host::lock(&TV_LINE) {
+        if let Some(line) = *kchess_host::lock(&stand.tv_line) {
             let id = games
                 .iter()
                 .find(|game| game.0 == channel)

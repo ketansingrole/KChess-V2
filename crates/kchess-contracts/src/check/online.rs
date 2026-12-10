@@ -11,9 +11,8 @@ use kchess_domain::variant::{VARIANTS, Variant};
 
 use super::*;
 use crate::types::{
-    BulkClock, BulkPair, BulkRule, CHALLENGE_COLORS, CHAT_ROOMS, ChallengeColor, ChatRoom,
-    DECLINE_REASONS, DeclineReason, NewArena, NewBulkPairing, ONLINE_ACTIONS, OnlineAction,
-    OnlineOptions, TournamentSystem, WatchTarget,
+    BulkClock, BulkPair, BulkRule, CHALLENGE_COLORS, ChallengeColor, NewArena, NewArenaFields,
+    NewBulkPairing, NewBulkPairingFields, OnlineOptions, WatchTarget, WatchTargetFields,
 };
 
 /// Some text, every rejection of it `msg`.
@@ -32,9 +31,9 @@ fn one_of_numbers(n: f64, options: &[f64], msg: Msg, path: &str) -> Result<(), R
 macro_rules! text_newtype {
     ($(#[$meta:meta])* $name:ident) => {
         $(#[$meta])*
-        #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
+        #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
         #[serde(transparent)]
-        pub struct $name(pub String);
+        pub struct $name(String);
     };
 }
 
@@ -48,6 +47,7 @@ text_newtype!(
 );
 text_newtype!(
     /// A tournament's entry code; empty is none.
+    #[derive(Default)]
     TournamentPassword
 );
 text_newtype!(
@@ -63,8 +63,10 @@ text_newtype!(
     VoiceAudio
 );
 
-impl Validate for FullFen {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for FullFen {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: crate::said::Said = crate::said::CHECK_INVALID_POSITION;
         let text = text_or(value, INVALID)?;
         fen(&text, Some(INVALID), Some(INVALID), "")?;
@@ -72,8 +74,10 @@ impl Validate for FullFen {
     }
 }
 
-impl Validate for TournamentId {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for TournamentId {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: crate::said::Said = crate::said::CHECK_INVALID_TOURNAMENT;
         let text = text_or(value, INVALID)?;
         matches(&text, patterns::lichess_id, Some(INVALID), "", "")?;
@@ -81,8 +85,10 @@ impl Validate for TournamentId {
     }
 }
 
-impl Validate for TournamentPassword {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for TournamentPassword {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: crate::said::Said = crate::said::CHECK_INVALID_PASSWORD;
         let text = text_or(value, INVALID)?;
         max_chars(&text, 100, Some(INVALID), "")?;
@@ -90,8 +96,10 @@ impl Validate for TournamentPassword {
     }
 }
 
-impl Validate for ChatText {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for ChatText {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text = text_or(value, crate::said::CHECK_INVALID_MESSAGE)?;
         let text = js::trim(&text);
         min_chars(text, 1, Some(crate::said::CHECK_TYPE_A_MESSAGE_FIRST), "")?;
@@ -101,8 +109,10 @@ impl Validate for ChatText {
     }
 }
 
-impl Validate for BroadcastQuery {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for BroadcastQuery {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, plain)?;
         let text = js::trim(&text);
         max_chars(text, 100, None, "")?;
@@ -110,8 +120,10 @@ impl Validate for BroadcastQuery {
     }
 }
 
-impl Validate for VoiceAudio {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for VoiceAudio {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: crate::said::Said = crate::said::CHECK_INVALID_AUDIO;
         let audio = text_or(value, INVALID)?;
         let base64 = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=');
@@ -128,12 +140,14 @@ impl Validate for VoiceAudio {
 }
 
 /// Users whose presence is asked: trimmed Lichess usernames, at most 50.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct PresenceUsers(pub Vec<String>);
+pub struct PresenceUsers(Vec<String>);
 
-impl Validate for PresenceUsers {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for PresenceUsers {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: crate::said::Said = crate::said::CHECK_INVALID_USERS;
         let names: Vec<String> = decode(value, |keys| match keys {
             [] => Some(INVALID),
@@ -150,12 +164,14 @@ impl Validate for PresenceUsers {
 
 /// Players whose games against each other are streamed: 1 to 300 trimmed Lichess usernames, as
 /// Lichess's stream of users' games takes.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct StreamUsers(pub Vec<String>);
+pub struct StreamUsers(Vec<String>);
 
-impl Validate for StreamUsers {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for StreamUsers {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: crate::said::Said = crate::said::CHECK_INVALID_USERS;
         let names: Vec<String> = decode(value, |keys| match keys {
             [] => Some(INVALID),
@@ -171,12 +187,14 @@ impl Validate for StreamUsers {
 }
 
 /// One of the TV channels KChess lists, by its key.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct TvChannelKey(pub String);
+pub struct TvChannelKey(String);
 
-impl Validate for TvChannelKey {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for TvChannelKey {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: crate::said::Said = crate::said::CHECK_INVALID_TV_CHANNEL;
         let key = text_or(value, INVALID)?;
         let channels: Vec<&str> = TV_CHANNELS.iter().map(|(key, _)| *key).collect();
@@ -187,14 +205,16 @@ impl Validate for TvChannelKey {
 
 /// The phrases speech recognition listens for: 1 to 4,096 of at most 200 characters, as the
 /// `kchess-voice` helper accepts.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct VoiceGrammar(pub Vec<String>);
+pub struct VoiceGrammar(Vec<String>);
 
-impl Validate for VoiceGrammar {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for VoiceGrammar {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: crate::said::Said = crate::said::CHECK_INVALID_VOICE_GRAMMAR;
-        let phrases: Vec<String> = decode(value, plain).map_err(|_| INVALID)?;
+        let phrases: Vec<String> = decode(value, plain).map_err(|_| INVALID.to_owned())?;
         within(phrases.len(), 1, 4096, Some(INVALID), "")?;
         for phrase in &phrases {
             max_chars(phrase, 200, Some(INVALID), "")?;
@@ -204,14 +224,16 @@ impl Validate for VoiceGrammar {
 }
 
 /// The microphone's sample rate in Hz: 8,000 to 192,000.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct SampleRate(pub f64);
+pub struct SampleRate(f64);
 
-impl Validate for SampleRate {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for SampleRate {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: crate::said::Said = crate::said::CHECK_INVALID_SAMPLE_RATE;
-        let rate: f64 = decode(value, plain).map_err(|_| INVALID)?;
+        let rate: f64 = decode(value, plain).map_err(|_| INVALID.to_owned())?;
         ensure(rate.is_finite(), Some(INVALID), "", || {
             "a finite number".into()
         })?;
@@ -226,47 +248,12 @@ pub type WatchSession = Bounded<1, 4_294_967_295>;
 /// A tournament's leaderboard page: 1 to 200.
 pub type StandingPage = Bounded<1, 200>;
 
-impl Validate for OnlineAction {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        picked(
-            value,
-            ONLINE_ACTIONS,
-            Some(crate::said::CHECK_INVALID_GAME_ACTION),
-        )
-    }
-}
+impl TryFrom<Value> for WatchTarget {
+    type Error = Refusal;
 
-impl Validate for ChatRoom {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        picked(
-            value,
-            CHAT_ROOMS,
-            Some(crate::said::CHECK_INVALID_CHAT_ROOM),
-        )
-    }
-}
-
-impl Validate for DeclineReason {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        picked(
-            value,
-            DECLINE_REASONS,
-            Some(crate::said::CHECK_INVALID_REASON),
-        )
-    }
-}
-
-impl Validate for TournamentSystem {
-    fn validate(value: Value) -> Result<Self, Refusal> {
-        let systems: Vec<&str> = TournamentSystem::ALL.iter().map(|s| s.as_str()).collect();
-        picked(value, &systems, Some(crate::said::CHECK_INVALID_TOURNAMENT))
-    }
-}
-
-impl Validate for WatchTarget {
     /// A TV channel KChess lists, Lichess's featured one, or else a game id; anything else is no
     /// game to watch.
-    fn validate(value: Value) -> Result<Self, Refusal> {
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let mut channels: Vec<&str> = TV_CHANNELS.iter().map(|(key, _)| *key).collect();
         channels.push(crate::types::FEATURED_CHANNEL);
         watch_target(value, &channels)
@@ -282,7 +269,7 @@ pub fn watch_target(value: Value, channels: &[&str]) -> Result<WatchTarget, Refu
     if let Some(channel) = value.get("channel").and_then(Value::as_str)
         && channels.contains(&channel)
     {
-        return Ok(WatchTarget::Channel(channel.to_owned()));
+        return Ok(WatchTarget(WatchTargetFields::Channel(channel.to_owned())));
     }
     match value.get("gameId").and_then(Value::as_str) {
         Some(id) => {
@@ -293,7 +280,7 @@ pub fn watch_target(value: Value, channels: &[&str]) -> Result<WatchTarget, Refu
                 "",
                 "",
             )?;
-            Ok(WatchTarget::Game(id.to_owned()))
+            Ok(WatchTarget(WatchTargetFields::Game(id.to_owned())))
         }
         None => Err(invalid()),
     }
@@ -316,8 +303,10 @@ struct SentOnlineOptions {
     ai_level: Option<u64>,
 }
 
-impl Validate for OnlineOptions {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for OnlineGameOptions {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentOnlineOptions = decode(value, |keys| match keys {
             [] => Some(crate::said::CHECK_INVALID_GAME_OPTIONS),
             ["minutes"] => Some(crate::said::CHECK_INVALID_TIME_CONTROL),
@@ -397,7 +386,7 @@ impl Validate for OnlineOptions {
         // Both within 180: whole minutes and seconds.
         let small =
             |n: u64| u32::try_from(n).map_err(|error| crate::said::Said::data(error.to_string()));
-        Ok(OnlineOptions {
+        Ok(OnlineGameOptions(OnlineOptions {
             minutes: small(sent.minutes)?,
             increment: small(sent.increment)?,
             days: sent.days.map(small).transpose()?,
@@ -408,7 +397,27 @@ impl Validate for OnlineOptions {
             target,
             account,
             ai_level: sent.ai_level.map(|level| level as u8),
-        })
+        }))
+    }
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct OnlineGameOptions(OnlineOptions);
+
+impl OnlineGameOptions {
+    pub fn new(options: OnlineOptions) -> Result<OnlineGameOptions, CoreError> {
+        let sent = serde_json::to_value(options)
+            .map_err(|cause| CoreError::wrap(crate::said::COULD_NOT_CHECK_THE_GAME, cause))?;
+        OnlineGameOptions::try_from(sent).map_err(CoreError::new)
+    }
+
+    pub fn options(&self) -> &OnlineOptions {
+        &self.0
+    }
+
+    pub fn into_options(self) -> OnlineOptions {
+        self.0
     }
 }
 
@@ -429,8 +438,10 @@ struct SentArena {
     description: Option<String>,
 }
 
-impl Validate for NewArena {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for NewArena {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentArena = decode(value, |keys| match keys {
             ["clockTime"] => Some(crate::said::CHECK_INVALID_CLOCK),
             ["clockIncrement"] => Some(crate::said::CHECK_INVALID_INCREMENT),
@@ -483,7 +494,7 @@ impl Validate for NewArena {
         if let Some(description) = &sent.description {
             max_chars(description, 2000, None, "description")?;
         }
-        Ok(NewArena {
+        Ok(NewArena(NewArenaFields {
             name,
             clock_time: sent.clock_time,
             clock_increment: sent.clock_increment,
@@ -495,7 +506,7 @@ impl Validate for NewArena {
             rated: sent.rated,
             password: sent.password,
             description: sent.description,
-        })
+        }))
     }
 }
 
@@ -517,8 +528,10 @@ struct SentBulkPairing {
     rules: Vec<BulkRule>,
 }
 
-impl Validate for NewBulkPairing {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for NewBulkPairing {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentBulkPairing = decode(value, |keys| match keys {
             ["pairs", ..] => Some(crate::said::CHECK_INVALID_PAIRINGS),
             ["clock", ..] => Some(crate::said::CHECK_INVALID_CLOCK),
@@ -582,7 +595,7 @@ impl Validate for NewBulkPairing {
         )?;
         let variant = Variant::from_key(&sent.variant).ok_or(crate::said::CHECK_INVALID_VARIANT)?;
         if let Some(fen) = &sent.fen {
-            Fen::validate(Value::String(fen.clone()))?;
+            Fen::try_from(Value::String(fen.clone()))?;
         }
         for time in [sent.pair_at, sent.start_clocks_at].into_iter().flatten() {
             ensure(time >= 0, None, "pairAt", || {
@@ -600,7 +613,7 @@ impl Validate for NewBulkPairing {
         }
         let mut rules = sent.rules;
         rules.dedup();
-        Ok(NewBulkPairing {
+        Ok(NewBulkPairing(NewBulkPairingFields {
             pairs,
             clock: sent.clock,
             days: sent.days,
@@ -611,6 +624,45 @@ impl Validate for NewBulkPairing {
             start_clocks_at: sent.start_clocks_at,
             message: sent.message,
             rules,
-        })
+        }))
     }
 }
+
+parsed!(
+    FullFen,
+    TournamentId,
+    TournamentPassword,
+    ChatText,
+    BroadcastQuery,
+    VoiceAudio,
+    PresenceUsers,
+    StreamUsers,
+    TvChannelKey,
+    VoiceGrammar,
+    SampleRate,
+    WatchTarget,
+    OnlineGameOptions,
+    NewArena,
+    NewBulkPairing
+);
+
+text!(TvChannelKey);
+
+list!(PresenceUsers, StreamUsers, VoiceGrammar);
+
+text!(
+    FullFen,
+    TournamentId,
+    TournamentPassword,
+    ChatText,
+    BroadcastQuery,
+    VoiceAudio
+);
+
+number!(SampleRate: f64);
+
+value!(
+    NewArena: NewArenaFields,
+    NewBulkPairing: NewBulkPairingFields,
+    WatchTarget: WatchTargetFields
+);

@@ -10,7 +10,7 @@ use kchess_contracts::types::{
     ClearedMisses, Drill, InsightsQuery, JoinedTournament, Library, MissedTactic, MistakeGame,
     MistakesAdded, NotificationEntry, NotificationInput, PlayedGame, RepertoireMisses,
     RepertoireSchedule, Reply, SessionDocument, SessionKind, Study, StudyCloud, StudyCommand,
-    StudyCommandResult, ViewPreference, ViewPreferences,
+    StudyCommandFields, StudyCommandResult, ViewPreference, ViewPreferences,
 };
 
 use crate::core::Core;
@@ -66,8 +66,8 @@ impl LibraryApi for Core {
         let (incremental, now) = (incremental == Some(true), now_ms() as f64);
         self.database
             .write_async(move |ctx| {
-                let based_on = based_on.as_ref().map(|pgn| pgn.0.as_str());
-                library::run_study_command(ctx.db, command, now, incremental, based_on)
+                let based_on = based_on.as_ref().map(|pgn| pgn.as_str());
+                library::run_study_command(ctx.db, command.into_inner(), now, incremental, based_on)
             })
             .await
     }
@@ -77,7 +77,7 @@ impl LibraryApi for Core {
         id: LibraryId,
         chapter: LibraryId,
     ) -> Result<Reply<StudyCommandResult>> {
-        let wanted = id.0.clone();
+        let wanted = id.as_str().to_owned();
         let study = self
             .database
             .write_async(move |ctx| {
@@ -89,7 +89,7 @@ impl LibraryApi for Core {
         let index = study
             .chapters
             .iter()
-            .position(|entry| entry.id == chapter.0)
+            .position(|entry| entry.id == chapter.as_str())
             .ok_or_else(|| CoreError::new(kchess_contracts::said::THAT_CHAPTER_NO_LONGER_EXISTS))?;
         if study.chapters.len() == 1 {
             return Err(CoreError::new(
@@ -108,7 +108,7 @@ impl LibraryApi for Core {
         let remaining: Vec<String> = study
             .chapters
             .iter()
-            .filter(|entry| entry.id != chapter.0)
+            .filter(|entry| entry.id != chapter.as_str())
             .map(|entry| entry.id.clone())
             .collect();
         // The study as it was asked of Lichess: changed since (another window downloaded it
@@ -123,7 +123,7 @@ impl LibraryApi for Core {
         let result = self
             .database
             .write_async(move |ctx| {
-                let now_held = stored_study(ctx.db, &id.0)?;
+                let now_held = stored_study(ctx.db, id.as_str())?;
                 let unchanged = now_held.is_some_and(|study| {
                     study
                         .chapters
@@ -141,9 +141,9 @@ impl LibraryApi for Core {
                 }
                 let removed = library::run_study_command(
                     ctx.db,
-                    StudyCommand::RemoveChapter {
-                        id: id.0.clone(),
-                        chapter_id: chapter.0,
+                    StudyCommandFields::RemoveChapter {
+                        id: id.as_str().to_owned(),
+                        chapter_id: chapter.into_string(),
                     },
                     now,
                     false,
@@ -152,8 +152,8 @@ impl LibraryApi for Core {
                 // Linked again to the study as Lichess now holds it, so it keeps uploading.
                 let mut linked = library::run_study_command(
                     ctx.db,
-                    StudyCommand::MarkCloud {
-                        id: id.0,
+                    StudyCommandFields::MarkCloud {
+                        id: id.into_string(),
                         account: cloud.account,
                         remote_id: cloud.id,
                         baseline,
@@ -171,7 +171,7 @@ impl LibraryApi for Core {
     }
 
     async fn save_archived_game(&self, game: ArchivedGame) -> Result<()> {
-        let game = kchess_domain::library::decode_archived_game(&game.0)
+        let game = kchess_domain::library::decode_archived_game(game.get())
             .ok_or_else(|| CoreError::new(kchess_contracts::said::THIS_GAME_CANNOT_BE_SAVED))?;
         self.database
             .write_async(move |ctx| library::write_game(ctx.db, &game))
@@ -180,7 +180,7 @@ impl LibraryApi for Core {
 
     async fn remove_archived_game(&self, id: LibraryId) -> Result<()> {
         self.database
-            .write_async(move |ctx| library::remove_archived_game(ctx.db, &id.0))
+            .write_async(move |ctx| library::remove_archived_game(ctx.db, id.as_str()))
             .await
     }
 
@@ -192,7 +192,7 @@ impl LibraryApi for Core {
         let (color, now) = (color.map(|side| side.0), now_ms() as f64);
         self.database
             .write_async(move |ctx| {
-                library::add_mistakes(ctx.host, ctx.db, &review_key.0, color, now)
+                library::add_mistakes(ctx.host, ctx.db, review_key.as_str(), color, now)
             })
             .await
     }
@@ -211,7 +211,7 @@ impl LibraryApi for Core {
     async fn answer_mistake(&self, id: LibraryId, solved: bool) -> Result<Vec<Drill>> {
         let now = now_ms() as f64;
         self.database
-            .write_async(move |ctx| library::answer_mistake(ctx.db, &id.0, solved, now))
+            .write_async(move |ctx| library::answer_mistake(ctx.db, id.as_str(), solved, now))
             .await
     }
 
@@ -289,14 +289,16 @@ impl LibraryApi for Core {
     ) -> Result<RepertoireMisses> {
         self.database
             .write_async(move |ctx| {
-                library::record_repertoire_miss(ctx.host, ctx.db, &key.0, &fen.0)
+                library::record_repertoire_miss(ctx.host, ctx.db, key.as_str(), fen.as_str())
             })
             .await
     }
 
     async fn clear_repertoire_misses(&self, key: RepertoireKey) -> Result<ClearedMisses> {
         self.database
-            .write_async(move |ctx| library::clear_repertoire_misses(ctx.host, ctx.db, &key.0))
+            .write_async(move |ctx| {
+                library::clear_repertoire_misses(ctx.host, ctx.db, key.as_str())
+            })
             .await
     }
 
@@ -307,7 +309,7 @@ impl LibraryApi for Core {
     ) -> Result<RepertoireMisses> {
         self.database
             .write_async(move |ctx| {
-                library::restore_repertoire_misses(ctx.host, ctx.db, &key.0, &misses.0)
+                library::restore_repertoire_misses(ctx.host, ctx.db, key.as_str(), misses.get())
             })
             .await
     }
@@ -321,7 +323,14 @@ impl LibraryApi for Core {
         let now = now_ms() as f64;
         self.database
             .write_async(move |ctx| {
-                library::review_repertoire_line(ctx.host, ctx.db, &key.0, &line.0, correct, now)
+                library::review_repertoire_line(
+                    ctx.host,
+                    ctx.db,
+                    key.as_str(),
+                    line.as_str(),
+                    correct,
+                    now,
+                )
             })
             .await
     }
@@ -360,7 +369,7 @@ impl LibraryApi for Core {
         let now = now_ms() as f64;
         self.database
             .write_async(move |ctx| {
-                notifications::mark_read(ctx.host, ctx.db, id.as_ref().map(|id| id.0.as_str()), now)
+                notifications::mark_read(ctx.host, ctx.db, id.as_ref().map(|id| id.as_str()), now)
             })
             .await
     }
@@ -372,7 +381,7 @@ impl LibraryApi for Core {
         let now = now_ms() as f64;
         self.database
             .write_async(move |ctx| {
-                notifications::clear(ctx.host, ctx.db, id.as_ref().map(|id| id.0.as_str()), now)
+                notifications::clear(ctx.host, ctx.db, id.as_ref().map(|id| id.as_str()), now)
             })
             .await
     }

@@ -42,5 +42,5 @@ editor-board-cleared = Board cleared
 editor-to-move = { $color } to move
 editor-board-flipped = Board flipped
 editor-cant-analyse-yet = Can't analyse yet: { $problem }
-editor-didnt-catch-that-try-white-knight = Didn't catch that. Try “white knight F three”.
+editor-didnt-catch-that-try-white-knight = Did not catch that. Try “white knight F three”.
 editor-heard-try-white-knight-f-three = Heard “{ $text }”. Try “white knight F three”, “remove E four” or “clear board”.

@@ -241,41 +241,56 @@ impl<T> Default for SingleFlight<T> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Busy;
+
 impl<T: Clone> SingleFlight<T> {
-    /// `run`'s result, or that of the run of `key` already going; `cancelled` when that one was
-    /// dropped before it answered.
-    pub async fn run(
+    pub async fn run(&self, key: &str, run: impl Future<Output = T>) -> T {
+        let Ok(result) = self
+            .admitted(key, |_| Ok::<(), std::convert::Infallible>(()), run)
+            .await;
+        result
+    }
+
+    pub async fn run_within(
         &self,
         key: &str,
+        limit: usize,
         run: impl Future<Output = T>,
-        cancelled: impl Fn() -> T,
-    ) -> T {
-        let generation = self.next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let (send, receive) = tokio::sync::watch::channel(None);
-        // Looked up and added under one lock: two callers that each found no run going both
-        // started one.
-        let joined = {
-            let mut runs = lock(&self.runs);
-            match runs.get(key) {
-                Some((_, outcome)) => Some(outcome.clone()),
-                None => {
-                    runs.insert(key.to_string(), (generation, receive));
-                    None
+    ) -> Result<T, Busy> {
+        self.admitted(
+            key,
+            |running| if running < limit { Ok(()) } else { Err(Busy) },
+            run,
+        )
+        .await
+    }
+
+    async fn admitted<E>(
+        &self,
+        key: &str,
+        admit: impl Fn(usize) -> Result<(), E>,
+        run: impl Future<Output = T>,
+    ) -> Result<T, E> {
+        let (generation, send) = loop {
+            let joined = {
+                let mut runs = lock(&self.runs);
+                match runs.get(key) {
+                    Some((_, outcome)) => outcome.clone(),
+                    None => {
+                        admit(runs.len())?;
+                        let generation =
+                            self.next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        let (send, receive) = tokio::sync::watch::channel(None);
+                        runs.insert(key.to_string(), (generation, receive));
+                        break (generation, send);
+                    }
                 }
+            };
+            if let Some(result) = answer(joined).await {
+                return Ok(result);
             }
         };
-        if let Some(mut outcome) = joined {
-            loop {
-                if let Some(result) = outcome.borrow().clone() {
-                    return result;
-                }
-                if outcome.changed().await.is_err() {
-                    return cancelled();
-                }
-            }
-        }
-        // Forgotten however the run ends: a cancelled call once left its entry behind, and every
-        // later run of its key joined it and failed at once.
         let forget = on_drop(|| {
             let mut runs = lock(&self.runs);
             if runs
@@ -288,7 +303,7 @@ impl<T: Clone> SingleFlight<T> {
         let result = run.await;
         drop(forget);
         let _ = send.send(Some(result.clone()));
-        result
+        Ok(result)
     }
 
     /// Later runs of `key` start afresh.
@@ -302,8 +317,100 @@ impl<T: Clone> SingleFlight<T> {
     }
 }
 
+async fn answer<T: Clone>(mut outcome: Answer<T>) -> Option<T> {
+    loop {
+        if let Some(result) = outcome.borrow().clone() {
+            return Some(result);
+        }
+        outcome.changed().await.ok()?;
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::{Busy, SingleFlight};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[tokio::test]
+    async fn runs_of_one_key_at_once_share_one_answer() {
+        let flight = Arc::new(SingleFlight::<usize>::default());
+        let started = Arc::new(AtomicUsize::new(0));
+        let (open, gate) = tokio::sync::watch::channel(false);
+        let run = |flight: Arc<SingleFlight<usize>>| {
+            let (started, mut gate) = (Arc::clone(&started), gate.clone());
+            tokio::spawn(async move {
+                flight
+                    .run("key", async move {
+                        let _ = gate.wait_for(|open| *open).await;
+                        started.fetch_add(1, Ordering::SeqCst) + 7
+                    })
+                    .await
+            })
+        };
+        let first = run(Arc::clone(&flight));
+        while flight.running().is_empty() {
+            tokio::task::yield_now().await;
+        }
+        let second = run(Arc::clone(&flight));
+        tokio::task::yield_now().await;
+        let _ = open.send(true);
+        assert_eq!(first.await.unwrap(), 7);
+        assert_eq!(second.await.unwrap(), 7);
+        assert_eq!(started.load(Ordering::SeqCst), 1);
+        assert!(flight.running().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_waiter_takes_over_a_run_whose_caller_went_away() {
+        let flight = Arc::new(SingleFlight::<&str>::default());
+        let leader = tokio::spawn({
+            let flight = Arc::clone(&flight);
+            async move { flight.run("key", std::future::pending()).await }
+        });
+        while flight.running().is_empty() {
+            tokio::task::yield_now().await;
+        }
+        let waiter = tokio::spawn({
+            let flight = Arc::clone(&flight);
+            async move { flight.run("key", async { "its own" }).await }
+        });
+        tokio::task::yield_now().await;
+        leader.abort();
+        assert_eq!(waiter.await.unwrap(), "its own");
+        assert!(flight.running().is_empty());
+        assert_eq!(flight.run("key", async { "afresh" }).await, "afresh");
+    }
+
+    #[tokio::test]
+    async fn a_bounded_flight_refuses_a_new_key_past_its_limit_but_joins_a_running_one() {
+        let flight = Arc::new(SingleFlight::<u8>::default());
+        let (open, gate) = tokio::sync::watch::channel(false);
+        let held = tokio::spawn({
+            let (flight, mut gate) = (Arc::clone(&flight), gate.clone());
+            async move {
+                flight
+                    .run_within("held", 1, async move {
+                        let _ = gate.wait_for(|open| *open).await;
+                        1
+                    })
+                    .await
+            }
+        });
+        while flight.running().is_empty() {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(flight.run_within("other", 1, async { 2 }).await, Err(Busy));
+        let joined = tokio::spawn({
+            let flight = Arc::clone(&flight);
+            async move { flight.run_within("held", 1, async { 3 }).await }
+        });
+        tokio::task::yield_now().await;
+        let _ = open.send(true);
+        assert_eq!(held.await.unwrap(), Ok(1));
+        assert_eq!(joined.await.unwrap(), Ok(1));
+        assert_eq!(flight.run_within("other", 1, async { 2 }).await, Ok(2));
+    }
 
     /// A Windows checkout ends lines with "\r\n": a search for "\n#[cfg(test)]\nmod tests"
     /// never found the test module there, so its tests' spawns counted as the core's

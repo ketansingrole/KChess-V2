@@ -93,7 +93,7 @@ pub struct CustomThemeReport {
 }
 
 /// Preferences consumed by headless services.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CoreSettings {
     pub engine_path: String,
@@ -203,7 +203,7 @@ pub struct FrontendPreferences {
 }
 
 /// Every setting: the core's preferences and the desktop's.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     #[serde(flatten)]

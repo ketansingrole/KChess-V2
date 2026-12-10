@@ -92,11 +92,7 @@ impl Lichess {
             }
             result
         };
-        self.syncs
-            .run(&row.username.to_lowercase(), run, || {
-                Err(CoreError::new(kchess_contracts::said::SYNC_WAS_CANCELLED))
-            })
-            .await
+        self.syncs.run(&row.username.to_lowercase(), run).await
     }
 
     /// `row` as read under the account's `epoch`.

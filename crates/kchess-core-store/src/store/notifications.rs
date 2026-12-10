@@ -94,6 +94,7 @@ pub fn record(
     id: String,
     now: f64,
 ) -> Result<Vec<NotificationEntry>> {
+    let input = input.into_inner();
     change(host, db, now, |entries| {
         if let Some(key) = &input.key
             && let Some(at) = entries.iter().position(|e| e.key.as_ref() == Some(key))
@@ -162,10 +163,11 @@ mod tests {
     const NOW: f64 = 1_800_000_000_000.;
 
     fn input(title: &str) -> NotificationInput {
-        NotificationInput {
+        NotificationInput::new(kchess_contracts::types::NotificationInputFields {
             title: title.into(),
-            ..NotificationInput::default()
-        }
+            ..kchess_contracts::types::NotificationInputFields::default()
+        })
+        .expect("a notification")
     }
 
     #[test]

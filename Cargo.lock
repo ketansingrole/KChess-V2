@@ -3318,8 +3318,6 @@ dependencies = [
 [[package]]
 name = "gpui-pre-linux"
 version = "0.3.16"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "19d6edadbc622a7421c08ba17b2b75a6dcc8a31947f9ec34dca5aeb96ce8d662"
 dependencies = [
  "accesskit 0.25.2",
  "accesskit_unix 0.24.1",
@@ -4878,6 +4876,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.4.3",
  "http",
+ "hyper",
  "kchess-contracts",
  "kchess-delta",
  "kchess-domain",
@@ -4903,6 +4902,7 @@ dependencies = [
 name = "kchess-core-chesscom"
 version = "2026.11.11"
 dependencies = [
+ "futures-util",
  "kchess-contracts",
  "kchess-core-base",
  "kchess-core-store",
@@ -4984,9 +4984,12 @@ name = "kchess-core-lichess"
 version = "2026.11.11"
 dependencies = [
  "base64 0.23.1",
+ "bytes",
  "flate2",
  "futures-util",
  "getrandom 0.4.3",
+ "h2",
+ "http",
  "kchess-contracts",
  "kchess-core-base",
  "kchess-core-lichess",
@@ -5019,6 +5022,7 @@ dependencies = [
  "kchess-domain",
  "kchess-hack",
  "kchess-testkit",
+ "kchess-upstream",
  "rusqlite",
  "serde",
  "serde_json",
@@ -5213,9 +5217,6 @@ dependencies = [
  "futures-util",
  "getrandom 0.4.3",
  "hashbrown 0.17.2",
- "hyper",
- "hyper-rustls",
- "hyper-util",
  "icu_locale_core",
  "icu_provider",
  "indexmap",
@@ -5709,6 +5710,7 @@ dependencies = [
  "kchess-host",
  "serde_json",
  "sha2 0.11.3",
+ "tokio",
 ]
 
 [[package]]
@@ -5796,7 +5798,6 @@ dependencies = [
  "kchess-domain",
  "kchess-games",
  "kchess-hack",
- "kchess-testkit",
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-audio",

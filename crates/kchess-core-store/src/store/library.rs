@@ -3,9 +3,9 @@
 //! document in `kchess.db`. The decoders and semantic validation are `kchess_domain`'s.
 
 use kchess_contracts::types::{
-    BroadcastAlert, ClearedMisses, Drill, InsightsQuery, JoinedTournament, Judgment, Keyed,
+    BroadcastAlert, ClearedMisses, Drill, InsightsQueryFields, JoinedTournament, Judgment, Keyed,
     MissedTactic, MistakeGame, MistakesAdded, Named, PlayedGame, RepertoireMisses,
-    RepertoireSchedule, SessionDocument, SessionKind, StoredReview, StudyCommand,
+    RepertoireSchedule, SessionDocument, SessionKind, StoredReview, StudyCommandFields,
     StudyCommandResult, TournamentSystem,
 };
 use kchess_domain::color::Color;
@@ -33,7 +33,7 @@ pub(crate) const BROADCAST_ALERTS: &str = "broadcasts:alerts";
 pub(crate) const SCHEDULE: &str = "repertoire:schedule";
 
 const GAMES_FULL: kchess_contracts::said::Said =
-    kchess_contracts::said::GAME_HISTORY_IS_FULL_EXPORT_SAVED_GAMES;
+    kchess_contracts::said::THIS_GAME_WAS_NOT_SAVED_YOUR_GAMES_HAS_NO_ROOM;
 
 /// The unfinished session of a page, or null: a page resuming its session reads that alone, as
 /// the library replays every played game.
@@ -49,7 +49,7 @@ pub fn session(
 /// changed since is refused rather than lost. `incremental` names a save of one chapter's moves.
 pub fn run_study_command(
     db: &Connection,
-    mut command: StudyCommand,
+    mut command: StudyCommandFields,
     now: f64,
     incremental: bool,
     based_on: Option<&str>,
@@ -57,7 +57,7 @@ pub fn run_study_command(
     if let Some(based_on) = based_on {
         let stored = check_based_on(db, &command, based_on)?;
         // A content save changes the chapter's moves only, never the study's name.
-        if let (Some(stored), StudyCommand::Save { name, .. }) = (stored, &mut command) {
+        if let (Some(stored), StudyCommandFields::Save { name, .. }) = (stored, &mut command) {
             *name = stored;
         }
     }
@@ -238,7 +238,7 @@ pub(crate) const TACTIC_DRILLS: usize = 30;
 pub fn practise_tactic(
     host: &dyn Host,
     db: &Connection,
-    query: &InsightsQuery,
+    query: &InsightsQueryFields,
     tactic: MissedTactic,
     now: f64,
 ) -> Result<MistakesAdded> {
@@ -758,14 +758,49 @@ mod tests {
 
     use crate::test_host::QUIET;
 
+    #[test]
+    fn a_game_past_a_full_your_games_is_refused_with_how_to_make_room() {
+        let db = Connection::open_in_memory().expect("database");
+        crate::store::migrations::migrate(&db).expect("schema");
+        let game = |n: usize| {
+            kchess_domain::library::decode_archived_game(&json!({
+                "id": format!("game-{n}"), "source": "computer", "startedAt": n,
+                "updatedAt": n, "white": "You", "black": "Stockfish", "result": "*",
+                "reason": "Unfinished", "timeControl": "-", "finished": false,
+                "setup": { "variant": "standard",
+                    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" },
+                "moves": ["e2e4"],
+            }))
+            .expect("a played game")
+        };
+        for n in 0..MAX_ARCHIVED_GAMES {
+            write_game(&db, &game(n)).expect("room for it");
+        }
+        let refused =
+            write_game(&db, &game(MAX_ARCHIVED_GAMES)).expect_err("Your games has no room left");
+        assert!(
+            refused.message.contains("was not saved"),
+            "{}",
+            refused.message
+        );
+        assert!(
+            refused.message.contains("delete them in Your games"),
+            "{}",
+            refused.message
+        );
+        write_game(&db, &game(0)).expect("replacing a kept game needs no room");
+    }
+
     // The store's calls with what the window sends and reads: JSON in, JSON out.
 
     fn json_of<T: serde::Serialize>(value: T) -> Value {
         serde_json::to_value(value).expect("json")
     }
 
-    fn typed(command: &Value) -> StudyCommand {
-        serde_json::from_value(command.clone()).expect("study command")
+    fn typed(command: &Value) -> StudyCommandFields {
+        serde_json::from_value::<kchess_contracts::types::StudyCommand>(command.clone())
+            .expect("study command")
+            .into_inner()
     }
 
     fn study_command(

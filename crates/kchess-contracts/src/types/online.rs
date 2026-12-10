@@ -2,7 +2,7 @@
 
 use super::*;
 
-wire_enum!(#[doc = "Reasons Lichess accepts when declining a challenge (it translates them for the challenger)."] DeclineReason, DECLINE_REASONS {
+wire_enum!(#[doc = "Reasons Lichess accepts when declining a challenge (it translates them for the challenger)."] DeclineReason, DECLINE_REASONS refused "Invalid reason." {
     Generic = "generic",
     Later = "later",
     TooFast = "tooFast",

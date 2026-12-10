@@ -1,7 +1,7 @@
 //! The arguments of Lichess teams: a search, a page of a list, and what joining sends. (A team's
 //! id is `TeamId`, in `tournaments`.)
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use super::*;
 
@@ -9,14 +9,14 @@ use super::*;
 pub type TeamListPage = Bounded<1, 1000>;
 
 /// Text to search teams for, trimmed: at most 100 characters, empty for the most popular teams.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct TeamQuery(pub String);
+pub struct TeamQuery(String);
 
-impl Validate for TeamQuery {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for TeamQuery {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some(crate::said::CHECK_INVALID_SEARCH))?;
         let text = js::trim(&text);
         max_chars(
@@ -31,14 +31,14 @@ impl Validate for TeamQuery {
 
 /// What a player tells the leaders of a team that reviews who joins, trimmed: 30 to 2,000
 /// characters, as Lichess asks.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct TeamJoinMessage(pub String);
+pub struct TeamJoinMessage(String);
 
-impl Validate for TeamJoinMessage {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for TeamJoinMessage {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some(crate::said::CHECK_INVALID_MESSAGE))?;
         let text = js::trim(&text);
         min_chars(
@@ -58,16 +58,20 @@ impl Validate for TeamJoinMessage {
 }
 
 /// A team's entry password: at most 100 characters.
-#[derive(
-    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
-)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct TeamPassword(pub String);
+pub struct TeamPassword(String);
 
-impl Validate for TeamPassword {
-    fn validate(value: Value) -> Result<Self, Refusal> {
+impl TryFrom<Value> for TeamPassword {
+    type Error = Refusal;
+
+    fn try_from(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some(crate::said::CHECK_INVALID_PASSWORD))?;
         max_chars(&text, 100, Some(crate::said::CHECK_INVALID_PASSWORD), "")?;
         Ok(TeamPassword(text))
     }
 }
+
+parsed!(TeamQuery, TeamJoinMessage, TeamPassword);
+
+text!(TeamQuery, TeamJoinMessage, TeamPassword);

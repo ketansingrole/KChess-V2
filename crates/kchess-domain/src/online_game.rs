@@ -1,8 +1,3 @@
-//! How a Lichess game on the board changes with each server event, connection report and network
-//! reply. The host keeps the `Model` and executes the effects; every decision lives here,
-//! including which call to make and how its reply lands. Each transition takes the context the
-//! host read at that moment (`Ctx`).
-
 pub mod connection;
 pub(crate) mod events;
 pub mod model;
@@ -19,8 +14,6 @@ use model::{
 use server::ServerEvent;
 
 impl Model {
-    /// The live position, the SAN history, the moves this side made, whether it is a
-    /// correspondence game, and the rematch's options.
     pub fn view(&self) -> View {
         let replayed = self.replayed();
         View {
@@ -32,21 +25,18 @@ impl Model {
         }
     }
 
-    /// A server event of the game stream.
     pub fn event(&mut self, event: &ServerEvent, ctx: &Ctx) -> Outcome {
         let mut run = Run::new(self, ctx);
         run.read_event(event);
         run.done()
     }
 
-    /// The stream connected, failed or ended.
     pub fn connection(&mut self, report: &OnlineConnection, ctx: &Ctx) -> Outcome {
         let mut run = Run::new(self, ctx);
         run.read_connection(report);
         run.done()
     }
 
-    /// Lichess is being asked for a game in progress, until `checked` gives its answer.
     pub fn checking(&mut self, ctx: &Ctx) -> Outcome {
         let mut run = Run::new(self, ctx);
         run.m.checking = true;
@@ -54,9 +44,6 @@ impl Model {
         run.done()
     }
 
-    /// Lichess answered the check for a game in progress: the game the core put back on the
-    /// board, none, or a failure (`Reply::Resumed` or `Reply::Failed`). Its own state ends, and a
-    /// game asked for meanwhile is opened now: the call to make, if any.
     pub fn checked(&mut self, reply: Reply, ctx: &Ctx) -> Outcome {
         let run = Run::new(self, ctx);
         run.m.checking = false;
@@ -75,8 +62,6 @@ impl Model {
                 {
                     connection.phase = OnlinePhase::Disconnected;
                 }
-                // A seek made once the core reported the check over, before this answer came,
-                // stays: the page went back to its form while Lichess held the seek.
                 if !matches!(run.m.online_phase, GamePhase::Playing | GamePhase::Seeking) {
                     run.m.online_phase = GamePhase::Idle;
                 }
@@ -88,8 +73,6 @@ impl Model {
         }
     }
 
-    /// Starts a network-backed operation: the state changes it makes before the call, the call,
-    /// and what the driver must hand back to `settle`.
     pub fn begin(&mut self, op: Op, ctx: &Ctx) -> Outcome {
         let run = Run::new(self, ctx);
         match op {
@@ -103,7 +86,6 @@ impl Model {
         }
     }
 
-    /// The core's reply to a call `begin` made.
     pub fn settle(&mut self, pending: &Pending, reply: Reply, ctx: &Ctx) -> Outcome {
         let run = Run::new(self, ctx);
         let ok = reply != Reply::Failed;
@@ -137,7 +119,7 @@ impl Model {
                 epoch,
                 sent,
             } => {
-                let current = same_request(&run, *generation, id, *epoch);
+                let current = reply_still_applies(&run, *generation, id, *epoch);
                 settle_move(run, *sent, ok, current)
             }
             Pending::Action {
@@ -146,7 +128,7 @@ impl Model {
                 epoch,
                 action,
             } => {
-                let current = same_request(&run, *generation, id, *epoch);
+                let current = reply_still_applies(&run, *generation, id, *epoch);
                 settle_action(run, *action, ok, current)
             }
             Pending::Chat { id, heard } => settle_chat(run, id, heard, reply),
@@ -154,14 +136,9 @@ impl Model {
     }
 }
 
-/// A seek or challenge. A game being played, a seek in progress, or Lichess
-/// still being asked for a game in progress refuses it: the seek cut that check short, and its
-/// end put the state back to idle while Lichess held the seek.
 fn start(mut run: Run, options: OnlineOptions) -> Outcome {
     let phase = run.m.online_phase;
-    // What `checking` (and the core's report of the check) leaves; a report left over once the
-    // phase moved on (a finished game, idle) does not hold seeks back.
-    let checking = phase == GamePhase::Disconnected
+    let check_in_progress = phase == GamePhase::Disconnected
         && run
             .m
             .online_connection
@@ -170,15 +147,13 @@ fn start(mut run: Run, options: OnlineOptions) -> Outcome {
     let refused = (phase == GamePhase::Disconnected && !run.m.online_id.is_empty())
         || (phase == GamePhase::Playing && !run.m.correspondence())
         || phase == GamePhase::Seeking
-        || checking;
+        || check_in_progress;
     if refused {
         return run.answer(false);
     }
     let generation = run.next_generation();
     let correspondence = options.days.is_some();
-    // A real-time seek from a correspondence game being played: the game it leaves, to go back to
-    // if the seek fails.
-    let left = (phase == GamePhase::Playing).then(|| Left {
+    let game_to_return_to = (phase == GamePhase::Playing).then(|| Left {
         id: run.m.online_id.clone(),
         account: run.m.online_account.clone(),
     });
@@ -195,12 +170,11 @@ fn start(mut run: Run, options: OnlineOptions) -> Outcome {
         generation,
         correspondence,
         previous: phase,
-        left,
+        left: game_to_return_to,
     };
     run.call(Call::StartOnline(options), pending)
 }
 
-/// Cancel the seek, and leave a game that is not being played.
 fn stop(mut run: Run) -> Outcome {
     run.next_generation();
     if !matches!(
@@ -213,17 +187,12 @@ fn stop(mut run: Run) -> Outcome {
     run.call(Call::CancelOnline, Pending::Stop)
 }
 
-/// Ask Lichess for the game in progress.
 fn reconnect(mut run: Run) -> Outcome {
     let generation = run.next_generation();
     run.checking();
     run.call(Call::ResumeOnline, Pending::Reconnect { generation })
 }
 
-/// Open one of the account's games on the board. While the app's own check for a game in
-/// progress is out, it waits for the check's answer (`checked`): in the core a check cancels a game
-/// being opened, and an opening cancels the check, whose failure then put the page back to its
-/// form. A link followed as signing in checked showed the form, not its game.
 fn open(mut run: Run, account: String, id: String) -> Outcome {
     if run.m.checking {
         run.m.opening = Some(Left { id, account });
@@ -244,7 +213,6 @@ fn open(mut run: Run, account: String, id: String) -> Outcome {
     )
 }
 
-/// A move on the board. It is sent once; a failed reply is never retried.
 fn move_uci(run: Run, uci: String) -> Outcome {
     if run.m.online_id.is_empty() || run.m.online_phase != GamePhase::Playing {
         return run.done();
@@ -259,7 +227,6 @@ fn move_uci(run: Run, uci: String) -> Outcome {
     run.call(Call::PlayOnline { id, uci }, pending)
 }
 
-/// Resign, offer or answer a draw or takeback, claim, berserk.
 fn act(run: Run, action: OnlineAction) -> Outcome {
     if run.m.online_id.is_empty() {
         return run.done();
@@ -274,7 +241,6 @@ fn act(run: Run, action: OnlineAction) -> Outcome {
     run.call(Call::OnlineAction { id, action }, pending)
 }
 
-/// The chat so far. A courtesy: a failure leaves the game running.
 fn chat(run: Run, id: String) -> Outcome {
     if !run.ctx.chat_enabled {
         return run.done();
@@ -286,10 +252,7 @@ fn chat(run: Run, id: String) -> Outcome {
     run.call(Call::OnlineChat { id }, pending)
 }
 
-/// Whether a reply to a move or action still applies: the same request, game and epoch, and the
-/// game not over. A late reply once it finished turned the result back into "The move could not
-/// be confirmed", or showed a draw or takeback offer on a finished game.
-fn same_request(run: &Run, generation: f64, id: &str, epoch: f64) -> bool {
+fn reply_still_applies(run: &Run, generation: f64, id: &str, epoch: f64) -> bool {
     generation == run.m.generation
         && run.m.online_phase != GamePhase::Finished
         && id == run.m.online_id
@@ -311,7 +274,6 @@ fn settle_start(
         }
         if !correspondence && run.m.online_phase == GamePhase::Seeking {
             run.m.online_phase = match previous {
-                // Back to the correspondence game the seek left, which went on meanwhile.
                 GamePhase::Playing if left.is_some() => GamePhase::Playing,
                 GamePhase::Finished => GamePhase::Finished,
                 _ => GamePhase::Idle,
@@ -384,7 +346,6 @@ fn settle_move(mut run: Run, sent: f64, ok: bool, current: bool) -> Outcome {
         }
         return run.done();
     }
-    // The server may have accepted the move before the reply was lost. Never replay it.
     run.warn("[onlineGame] request failed:");
     if !current {
         return run.done();
@@ -421,11 +382,6 @@ fn settle_action(mut run: Run, action: OnlineAction, ok: bool, current: bool) ->
     run.done()
 }
 
-/// Lichess's chat replaces the lines shown, room by room, but for those the stream brought after it
-/// was asked for (`heard` before): Lichess may have answered before they were said. It may also have
-/// answered after lines the stream has yet to bring: those are shown now, and not again when the
-/// stream brings them (`Model::chat_ahead`). A room the answer lacks (the spectators' when Lichess
-/// could not tell them) keeps the lines shown.
 fn settle_chat(mut run: Run, id: &str, heard: &ChatHeard, reply: Reply) -> Outcome {
     let answer = match reply {
         Reply::Failed => {
@@ -460,9 +416,6 @@ fn settle_chat(mut run: Run, id: &str, heard: &ChatHeard, reply: Reply) -> Outco
             let since = run.m.chat_heard.of(room).saturating_sub(heard.of(room));
             let since = usize::try_from(since).unwrap_or(usize::MAX);
             let newer = &shown[shown.len().saturating_sub(since)..];
-            // The answer holds the first `had` newer lines, ending at `end`: those Lichess had said
-            // when it answered. The rest came after it; the answer's lines past `end`, before it,
-            // are on their way on the stream.
             let (had, end) = (0..=newer.len().min(lines.len()))
                 .rev()
                 .find_map(|count| {
@@ -481,8 +434,6 @@ fn settle_chat(mut run: Run, id: &str, heard: &ChatHeard, reply: Reply) -> Outco
                     }
                 })
                 .unwrap_or((0, lines.len()));
-            // With no line heard since it was asked for, the lines past the last one the stream
-            // brought are on their way; with none heard in this game yet, any of them may be.
             let end = match (newer.is_empty(), run.m.chat_heard.last(room)) {
                 (true, Some(last)) => lines
                     .iter()
@@ -542,9 +493,6 @@ mod tests {
         assert!(result.call.is_none());
     }
 
-    /// Lichess is still asked for a game in progress (after signing in): a seek begun then cut
-    /// the check short, and the check's end put the state back to idle while Lichess held the
-    /// seek. Once Lichess has answered, a seek goes out.
     #[test]
     fn a_seek_waits_for_the_check_for_a_game_in_progress() {
         let mut model = Model::idle();
@@ -573,10 +521,6 @@ mod tests {
         }
     }
 
-    /// A game asked for (a link) while signing in's check for a game in progress is out: opened
-    /// at once, the core's check cancelled its opening, or its opening cancelled the check and
-    /// the check's failure put the page back to its form (Linux stress, 2026-12-06). It is opened
-    /// once the check answers, whatever the answer.
     #[test]
     fn a_game_asked_for_during_the_check_opens_once_it_answers() {
         for answer in [Reply::Resumed(None), Reply::Failed] {
@@ -588,7 +532,6 @@ mod tests {
                 "{answer:?}: nothing goes out during the check"
             );
             assert!(!asked.rethrow);
-            // The core reports the check over before it answers.
             model.connection(
                 &serde_json::from_value(json!({
                     "session": 0, "account": "Alice", "gameId": "", "lane": "game",
@@ -611,7 +554,6 @@ mod tests {
             assert_eq!(model.online_id, "Corr1234", "{answer:?}");
             assert_eq!(model.online_phase, GamePhase::Disconnected, "{answer:?}");
             assert!(model.opening.is_none());
-            // The next check's answer is about that check alone.
             assert!(
                 model
                     .checked(Reply::Resumed(None), &ctx(0.0))
@@ -621,8 +563,6 @@ mod tests {
         }
     }
 
-    /// A check that found a real-time game put it on the board: the game asked for meanwhile is
-    /// still asked for, and the core's refusal leaves the found game where it is.
     #[test]
     fn a_game_asked_for_during_a_check_that_found_one_leaves_the_found_game() {
         let mut model = Model::idle();
@@ -658,7 +598,6 @@ mod tests {
         assert_eq!(model.online_phase, GamePhase::Idle);
     }
 
-    /// A draw offer answered after the game ended showed "offered a draw" on the finished game.
     #[test]
     fn a_late_offer_reply_leaves_a_finished_game_alone() {
         let mut model = playing();
@@ -668,8 +607,6 @@ mod tests {
         assert_eq!(model.draw_offer, Offer::None);
     }
 
-    /// A takeback asked for is ours, unless it answers theirs, which it accepts; declining
-    /// clears theirs.
     #[test]
     fn a_takeback_reply_sets_the_offer() {
         for (action, before, after) in [
@@ -688,7 +625,6 @@ mod tests {
         }
     }
 
-    /// The players' chat comes from Lichess; the spectators' lines already shown are kept.
     #[test]
     fn a_chat_reply_replaces_the_players_lines_and_keeps_the_spectators() {
         let line = |text: &str, room: ChatRoom| ChatEntry {
@@ -717,8 +653,6 @@ mod tests {
         );
     }
 
-    /// Lichess sends no chat again when a game's stream comes back: the lines said while it was
-    /// down were missing from the panel, whose chat was read only on the game's first `gameFull`.
     #[test]
     fn every_full_game_reads_the_chat_again() {
         let mut model = Model::idle();
@@ -742,8 +676,6 @@ mod tests {
         );
     }
 
-    /// A chat read's answer may predate lines the stream brought after it was asked for: they
-    /// were wiped from the panel. Those the answer already has are not shown twice.
     #[test]
     fn a_chat_reply_keeps_the_lines_heard_after_it_was_asked_for() {
         let said = |user: &str, text: &str| {
@@ -762,7 +694,6 @@ mod tests {
         let begun = model.begin(Op::Chat("AbCd1234".into()), &ctx(1.0));
         model.event(&said("Alice", "hello"), &ctx(2.0));
         model.event(&said("Bob", "good luck"), &ctx(3.0));
-        // Lichess answered once it had "hello", before "good luck".
         let reply = Reply::Chat(vec![line("Bob", "hi"), line("Alice", "hello")]);
         model.settle(&begun.pending.unwrap(), reply, &ctx(4.0));
         assert_eq!(
@@ -775,8 +706,6 @@ mod tests {
         );
     }
 
-    /// Lichess never sends again the spectators' lines a dropped stream missed: a chat read brings
-    /// them, and keeps those heard after it was asked for, each once.
     #[test]
     fn a_chat_reply_brings_the_spectators_lines_the_stream_missed() {
         let said = |text: &str| {
@@ -792,7 +721,6 @@ mod tests {
         };
         let mut model = playing();
         model.event(&said("first"), &ctx(0.0));
-        // "missed" was said while the stream was down.
         let begun = model.begin(Op::Chat("AbCd1234".into()), &ctx(1.0));
         model.event(&said("after"), &ctx(2.0));
         let reply = Reply::Chat(vec![line("first"), line("missed")]);
@@ -800,9 +728,6 @@ mod tests {
         assert_eq!(model.chat, [line("first"), line("missed"), line("after")]);
     }
 
-    /// A chat read's answer may hold lines the stream has yet to bring: the stream brought each
-    /// again later, and the panel showed it twice. Whether or not lines came on the stream while
-    /// the read was out.
     #[test]
     fn a_chat_reply_ahead_of_the_stream_shows_each_line_once() {
         let said = |text: &str| {
@@ -823,7 +748,6 @@ mod tests {
             if heard_meanwhile {
                 model.event(&said("b"), &ctx(2.0));
             }
-            // Lichess answered once "b" and "c" were said, before the stream brought "c".
             let reply = Reply::Chat(vec![line("a"), line("b"), line("c")]);
             model.settle(&begun.pending.unwrap(), reply, &ctx(3.0));
             if !heard_meanwhile {
@@ -839,9 +763,6 @@ mod tests {
         }
     }
 
-    /// Before the stream brought any line of a game, a read's answer may hold lines it has yet to
-    /// bring: a bot's greeting, said as the game began, showed twice. The answer's older lines,
-    /// said before the stream connected, never come, and hold nothing up.
     #[test]
     fn a_first_chat_reply_shows_each_line_the_stream_brings_once() {
         let said = |text: &str| {
@@ -864,8 +785,6 @@ mod tests {
         assert_eq!(model.chat, [line("earlier"), line("hello"), line("next")]);
     }
 
-    /// The chat kept 300 lines in all: over a busy correspondence game the spectators' lines
-    /// pushed the players' out. Each room keeps its own.
     #[test]
     fn a_busy_spectators_room_keeps_the_players_lines() {
         let said = |room: &str, text: String| {
@@ -884,8 +803,6 @@ mod tests {
         assert_eq!(model.chat.len(), 1 + events::CHAT_KEPT);
     }
 
-    /// A move whose reply failed after the game ended turned the result into "The move could not
-    /// be confirmed. Reconnect…".
     #[test]
     fn a_late_failed_move_leaves_a_finished_game_alone() {
         let mut model = playing();
@@ -895,8 +812,6 @@ mod tests {
         assert_eq!(model.online_phase, GamePhase::Finished);
     }
 
-    /// A real-time seek from a correspondence game cleared that game from the board; when the
-    /// seek failed, the board went idle and the game was gone from it.
     #[test]
     fn a_failed_seek_goes_back_to_the_correspondence_game() {
         let mut model = playing();
@@ -937,8 +852,6 @@ mod tests {
         assert!(again.call.is_none());
     }
 
-    /// A 5+5 game: neither clock runs until both sides have moved, as on Lichess. A clock that
-    /// ran from the start snapped back to 5:00 when the first move arrived.
     #[test]
     fn the_clocks_start_once_both_sides_have_moved() {
         let mut model = playing();
@@ -969,8 +882,6 @@ mod tests {
         assert_eq!(ticking_after("e2e4 e7e5"), Some("white"));
     }
 
-    /// An opponent's move that cannot be replayed has no SAN: the notice said
-    /// "undefined. Your move.".
     #[test]
     fn an_opponent_move_without_a_san_still_says_it_is_your_move() {
         let mut model = playing();

@@ -80,11 +80,13 @@ impl Repertoire {
                 };
                 let fen = root.node_at(&path).fen.clone();
                 let found = core
-                    .request(calls::PositionLookup {
-                        kind: PositionLookupKind::Opening,
-                        fen: Fen(fen.clone()),
-                        options: Some(LookupOptions::default()),
-                    })
+                    .request(calls::build(|| {
+                        Ok(calls::PositionLookup {
+                            kind: PositionLookupKind::Opening,
+                            fen: Fen::new(fen.clone())?,
+                            options: Some(LookupOptions::default()),
+                        })
+                    }))
                     .await;
                 let moves = match found {
                     Ok(found) => found.saved.moves,
@@ -535,11 +537,13 @@ impl Repertoire {
         }
         self.schedule = schedule;
         let turn = self.misses_read.start();
-        let saved = cx.global::<AppCore>().request(calls::ReviewRepertoireLine {
-            key: RepertoireKey(key),
-            line: RepertoireLine(line),
-            correct,
-        });
+        let saved = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::ReviewRepertoireLine {
+                key: RepertoireKey::new(key)?,
+                line: RepertoireLine::new(line)?,
+                correct,
+            })
+        }));
         cx.spawn(async move |this, cx| match saved.await {
             Ok(schedule) => {
                 this.update(cx, |this, cx| {

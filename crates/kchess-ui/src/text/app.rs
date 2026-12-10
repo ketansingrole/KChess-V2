@@ -246,6 +246,10 @@ labels! {
     WINDOWS = "app-windows";
     LINUX = "app-linux";
     A_PROBLEM_IN_KCHESS = "app-a-problem-in-kchess";
+    MORE_PAGES = "app-more-pages";
+    FEWER_PAGES = "app-fewer-pages";
+    DOWNLOADING_STOCKFISH = "app-downloading-stockfish";
+    THE_MENUS_OR_ONE_BY_ITS_LETTER = "app-the-menus-or-one-by-its-letter";
 }
 
 messages! {
@@ -300,4 +304,6 @@ messages! {
     fn kchess_on_the_diagnostics_file_saved(problem: impl Argument, current_version: impl Argument, platform_name: impl Argument, arch: impl Argument) = "app-kchess-on-the-diagnostics-file-saved";
     fn open_2(label: impl Argument) = "app-open-2";
     fn help_2(title: impl Argument) = "app-help-2";
+    fn endgame_tablebases_line(line: impl Argument) = "app-endgame-tablebases-line";
+    fn speech_model_line(line: impl Argument) = "app-speech-model-line";
 }

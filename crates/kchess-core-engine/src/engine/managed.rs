@@ -297,7 +297,12 @@ async fn delete(location: &ManagedLocation) -> Result<()> {
         }
     })
     .await
-    .map_err(|_| CoreError::new(kchess_contracts::said::COULD_NOT_DELETE_THE_STOCKFISH_FOLDER))?
+    .map_err(|cause| {
+        CoreError::new(
+            kchess_contracts::said::COULD_NOT_DELETE_THE_STOCKFISH_FOLDER_STOPPED_PARTWAY,
+        )
+        .with_cause(cause)
+    })?
 }
 
 /// Install the latest official native build, verified against the digest GitHub publishes.
@@ -353,8 +358,9 @@ async fn install(
     }
     let dir = location.dir.clone();
     let cancel = &location.cancel;
-    let client = download::client(host, None).map_err(|_| {
-        CoreError::new(kchess_contracts::said::COULD_NOT_START_THE_STOCKFISH_DOWNLOAD)
+    let client = download::client(host, None).map_err(|cause| {
+        CoreError::new(kchess_contracts::said::COULD_NOT_START_THE_STOCKFISH_DOWNLOAD_NO_CONNECTION)
+            .with_cause(cause)
     })?;
 
     let release = fetch_release(
@@ -579,8 +585,11 @@ async fn publish(
     };
     let committed = renamed
         .await
-        .map_err(|_| {
-            CoreError::new(kchess_contracts::said::COULD_NOT_REPLACE_THE_STOCKFISH_EXECUTABLE)
+        .map_err(|cause| {
+            CoreError::new(
+                kchess_contracts::said::COULD_NOT_REPLACE_THE_STOCKFISH_EXECUTABLE_STOPPED_PARTWAY,
+            )
+            .with_cause(cause)
         })
         .and_then(|renamed| renamed);
     if let Err(error) = committed {

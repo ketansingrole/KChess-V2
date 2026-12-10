@@ -23,6 +23,7 @@ said! {
     const CHECK_CHOOSE_A_PGN_PGN_ZST_PGN_BZ2_ZIP = "check-choose-a-pgn-pgn-zst-pgn-bz2-zip";
     const CHECK_CHOOSE_AT_LEAST_ONE_PLAYER = "check-choose-at-least-one-player";
     const CHECK_COLOURS_MUST_BE_HEX_LIKE_1A2B3C = "check-colours-must-be-hex-like-1a2b3c";
+    const CHECK_COULD_NOT_CHECK_THE_ARGUMENT = "check-could-not-check-the-argument";
     const CHECK_EACH_PLAYER_PLAYS_ONE_GAME = "check-each-player-plays-one-game";
     const CHECK_EACH_SIDE_CAN_HAVE_AT_MOST_16_PIECES = "check-each-side-can-have-at-most-16-pieces";
     const CHECK_ENTER_A_VALID_CHESS_COM_USERNAME = "check-enter-a-valid-chess-com-username";
@@ -288,6 +289,7 @@ said! {
     const CONNECTION_INTERRUPTED_RECONNECTING = "core-connection-interrupted-reconnecting";
     const CORE_CLOSED = "core-core-closed";
     const COULD_NOT_ANSWER_THE_CORE = "core-could-not-answer-the-core";
+    const COULD_NOT_CHECK_THE_GAME = "core-could-not-check-the-game";
     const COULD_NOT_CHECK_THE_VOICE_MODEL = "core-could-not-check-the-voice-model";
     const COULD_NOT_COPY_THE_GAMES = "core-could-not-copy-the-games";
     const COULD_NOT_CREATE_A_STAGING_FOLDER = "core-could-not-create-a-staging-folder";
@@ -300,6 +302,7 @@ said! {
     const COULD_NOT_CREATE_THE_VOICE_FOLDER = "core-could-not-create-the-voice-folder";
     const COULD_NOT_DELETE_KCHESSS_DATA = "core-could-not-delete-kchesss-data";
     const COULD_NOT_DELETE_THE_STOCKFISH_FOLDER = "core-could-not-delete-the-stockfish-folder";
+    const COULD_NOT_DELETE_THE_STOCKFISH_FOLDER_STOPPED_PARTWAY = "core-could-not-delete-the-stockfish-folder-stopped";
     const COULD_NOT_DELETE_THE_TABLEBASES = "core-could-not-delete-the-tablebases";
     const COULD_NOT_DELETE_THE_VOICE_MODEL = "core-could-not-delete-the-voice-model";
     const COULD_NOT_EXTRACT_THE_STOCKFISH_ARCHIVE = "core-could-not-extract-the-stockfish-archive";
@@ -315,6 +318,7 @@ said! {
     const COULD_NOT_OPEN_THE_THEMES_FOLDER = "core-could-not-open-the-themes-folder";
     const COULD_NOT_PUBLISH_THE_VOICE_MODEL = "core-could-not-publish-the-voice-model";
     const COULD_NOT_REACH_LICHESS = "core-could-not-reach-lichess";
+    const COULD_NOT_REACH_LICHESS_CHECK_YOUR_CONNECTION = "core-could-not-reach-lichess-check-your-connection";
     const COULD_NOT_READ_A_LICHESS_GAME = "core-could-not-read-a-lichess-game";
     const COULD_NOT_READ_OR_SAVE_THE_CREDENTIAL = "core-could-not-read-or-save-the-credential";
     const COULD_NOT_READ_THAT_FILE = "core-could-not-read-that-file";
@@ -333,6 +337,7 @@ said! {
     const COULD_NOT_REFRESH_SHOWING_THE_SAVED_LOOKUP = "core-could-not-refresh-showing-the-saved-lookup";
     const COULD_NOT_REMOVE_KCHESSS_KEY_FROM_THE = "core-could-not-remove-kchesss-key-from-the";
     const COULD_NOT_REPLACE_THE_STOCKFISH_EXECUTABLE = "core-could-not-replace-the-stockfish-executable";
+    const COULD_NOT_REPLACE_THE_STOCKFISH_EXECUTABLE_STOPPED_PARTWAY = "core-could-not-replace-the-stockfish-executable-stopped";
     const COULD_NOT_REPLACE_THE_VOICE_MODEL = "core-could-not-replace-the-voice-model";
     const COULD_NOT_REPLAY_YOUR_GAMES_FOR_INSIGHTS = "core-could-not-replay-your-games-for-insights";
     const COULD_NOT_SAVE_A_TABLEBASE_FILE = "core-could-not-save-a-tablebase-file";
@@ -358,11 +363,13 @@ said! {
     const COULD_NOT_STAGE_THE_STOCKFISH_VERSION = "core-could-not-stage-the-stockfish-version";
     const COULD_NOT_STAGE_THE_VOICE_MODEL = "core-could-not-stage-the-voice-model";
     const COULD_NOT_START_A_CONNECTION = "core-could-not-start-a-connection";
+    const COULD_NOT_START_THE_CHATGPT_SIGN_IN_COULD_NOT_LISTEN = "core-could-not-start-the-chatgpt-sign-in-could-not-listen";
     const COULD_NOT_START_THE_DOWNLOAD = "core-could-not-start-the-download";
     const COULD_NOT_START_THE_ENGINE = "core-could-not-start-the-engine";
     const COULD_NOT_START_THE_IMPORT = "core-could-not-start-the-import";
     const COULD_NOT_START_THE_LICHESS_SIGN_IN = "core-could-not-start-the-lichess-sign-in";
     const COULD_NOT_START_THE_STOCKFISH_DOWNLOAD = "core-could-not-start-the-stockfish-download";
+    const COULD_NOT_START_THE_STOCKFISH_DOWNLOAD_NO_CONNECTION = "core-could-not-start-the-stockfish-download-no-connection";
     const COULD_NOT_UNPACK_THE_VOICE_MODEL = "core-could-not-unpack-the-voice-model";
     const COULD_NOT_WRITE_THE_GAMES = "core-could-not-write-the-games";
     const COULD_NOT_WRITE_THE_OPENING_TREE = "core-could-not-write-the-opening-tree";
@@ -473,9 +480,11 @@ said! {
     const LICHESS_CREATED_THE_ARENA_BUT_SENT_DETAILS = "core-lichess-created-the-arena-but-sent-details";
     const LICHESS_CREATED_THE_BROADCAST_BUT_SENT_DETAILS = "core-lichess-created-the-broadcast-but-sent-details";
     const LICHESS_DID_NOT_ACCEPT_THE_RESULT = "core-lichess-did-not-accept-the-result";
+    const LICHESS_DID_NOT_ANSWER_IN_TIME_TRY_AGAIN = "core-lichess-did-not-answer-in-time-try-again";
     const LICHESS_DID_NOT_CREATE_THE_STUDY = "core-lichess-did-not-create-the-study";
     const LICHESS_DID_NOT_SEND_THE_BROADCAST = "core-lichess-did-not-send-the-broadcast";
     const LICHESS_DID_NOT_SEND_THE_MOVES = "core-lichess-did-not-send-the-moves";
+    const LICHESS_DID_NOT_SEND_THIS_PICTURE = "core-lichess-did-not-send-this-picture";
     const LICHESS_DIDNT_ANSWER_IN_TIME = "core-lichess-didnt-answer-in-time";
     const LICHESS_DIDNT_SEND_THIS_PICTURE = "core-lichess-didnt-send-this-picture";
     const LICHESS_HAS_NO_CORRESPONDENCE_LEADERBOARD = "core-lichess-has-no-correspondence-leaderboard";
@@ -801,6 +810,7 @@ said! {
     const THIS_GAME_IS_NO_LONGER_IN_PROGRESS = "core-this-game-is-no-longer-in-progress";
     const THIS_GAME_IS_OPEN_ON_ANOTHER_DEVICE = "core-this-game-is-open-on-another-device";
     const THIS_GAME_WAS_CONTINUED_ELSEWHERE_OPEN_IT = "core-this-game-was-continued-elsewhere-open-it";
+    const THIS_GAME_WAS_NOT_SAVED_YOUR_GAMES_HAS_NO_ROOM = "core-this-game-was-not-saved-your-games-has-no-room";
     const THIS_OPERATION_WAS_ABORTED = "core-this-operation-was-aborted";
     const THIS_POSITION_IS_WINNING_TRY_AGAIN = "core-this-position-is-winning-try-again";
     const THIS_PROFILE_WAS_USED_BY_A_NEWER = "core-this-profile-was-used-by-a-newer";
@@ -888,6 +898,7 @@ said! {
     fn check_invalid_argument_count(method) = "check-invalid-argument-count";
     fn check_invalid_value(expected) = "check-invalid-value";
     fn check_invalid_value_at(path, expected) = "check-invalid-value-at";
+    fn check_refused_at(path, refusal) = "check-refused-at";
     fn a_saved_game_was_played_as_which(color) = "core-a-saved-game-was-played-as-which";
     fn activity_correspondence_moves(moves, games) = "core-activity-correspondence-moves";
     fn activity_created_study(name) = "core-activity-created-study";

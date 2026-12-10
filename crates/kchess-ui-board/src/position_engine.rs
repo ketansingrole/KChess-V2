@@ -7,7 +7,7 @@
 //! search of the window has started changes nothing (`docs/shared-core.md`, Analysis).
 
 use kchess_contracts::calls;
-use kchess_contracts::types::{AnalysisRequest, AnalysisUpdate, EngineLine};
+use kchess_contracts::types::{AnalysisRequest, AnalysisRequestFields, AnalysisUpdate, EngineLine};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -27,7 +27,7 @@ pub(crate) fn next_client() -> u64 {
 }
 
 /// The context an update must carry to belong to a request.
-fn context_of(request: &AnalysisRequest) -> String {
+fn context_of(request: &AnalysisRequestFields) -> String {
     let root = request.root_fen.as_deref().unwrap_or(&request.fen);
     analysis_context(root, request.moves.as_deref().unwrap_or_default())
 }
@@ -46,10 +46,12 @@ pub(crate) fn stop_analysis(
     let Some(client) = client else {
         return Task::ready(());
     };
-    let stop = cx.global::<AppCore>().request(calls::StopAnalysis {
-        kill: release.then_some(true),
-        client: Some(kchess_contracts::check::Bounded(client)),
-    });
+    let stop = cx.global::<AppCore>().request(calls::build(|| {
+        Ok(calls::StopAnalysis {
+            kill: release.then_some(true),
+            client: Some(kchess_contracts::check::Bounded::new(client)?),
+        })
+    }));
     cx.background_executor().spawn(async move {
         if let Err(cause) = stop.await {
             crate::log::write(
@@ -70,7 +72,7 @@ pub(crate) fn start_error(cause: CoreError) -> Option<kchess_contracts::said::Sa
 #[derive(Default)]
 pub struct PositionEngine {
     /// The search asked for, or none.
-    wanted: Option<AnalysisRequest>,
+    wanted: Option<AnalysisRequestFields>,
     context: String,
     client_id: u64,
     /// The client id of the last search sent to the core, which a stop names.
@@ -88,7 +90,7 @@ impl PositionEngine {
     /// changes nothing. `engine` finds this engine in its owner.
     pub fn search<V: 'static>(
         &mut self,
-        request: Option<AnalysisRequest>,
+        request: Option<AnalysisRequestFields>,
         engine: fn(&mut V) -> &mut PositionEngine,
         cx: &mut Context<V>,
     ) {
@@ -110,7 +112,7 @@ impl PositionEngine {
     /// Search `request` (or nothing) from the start, even when it is the search running.
     pub fn restart<V: 'static>(
         &mut self,
-        request: Option<AnalysisRequest>,
+        request: Option<AnalysisRequestFields>,
         engine: fn(&mut V) -> &mut PositionEngine,
         cx: &mut Context<V>,
     ) {
@@ -124,7 +126,11 @@ impl PositionEngine {
         let core = cx.global::<AppCore>().clone();
         // Dropped unsent when a newer request replaces it.
         self._start = Some(cx.spawn(async move |this, cx| {
-            let start = core.request(calls::StartAnalysis { request });
+            let start = core.request(calls::build(|| {
+                Ok(calls::StartAnalysis {
+                    request: AnalysisRequest::new(request)?,
+                })
+            }));
             let Err(cause) = start.await else {
                 return;
             };
@@ -160,7 +166,7 @@ impl PositionEngine {
     /// What was asked for and heard goes, `request` is asked for under a new client id (its
     /// updates are numbered by the core that answers it, from 1 again after it restarts), and
     /// the id is returned.
-    fn forget(&mut self, request: Option<&AnalysisRequest>) -> u64 {
+    fn forget(&mut self, request: Option<&AnalysisRequestFields>) -> u64 {
         let id = next_client();
         self.client_id = id;
         self.latest_id = 0;
