@@ -136,6 +136,17 @@ impl Script {
     where
         C::Answer: Send,
     {
+        let answer = call.made().map(|call| self.answer_made(call));
+        async move { answer?.await }
+    }
+
+    fn answer_made<C: CoreCall>(
+        &self,
+        call: C,
+    ) -> impl Future<Output = Result<C::Answer, CoreError>> + Send + 'static + use<C>
+    where
+        C::Answer: Send,
+    {
         let args = call.checked().unwrap_or_default();
         let (answer, held) = {
             let mut inner = self.inner();
@@ -232,4 +243,42 @@ pub fn start(cx: &mut App) -> Script {
     };
     cx.set_global(core);
     script
+}
+
+#[cfg(test)]
+mod tests {
+    use kchess_contracts::calls;
+    use kchess_contracts::check::TeamId;
+
+    use super::*;
+
+    fn team_tournaments(id: &str) -> Result<calls::TeamTournaments, CoreError> {
+        calls::build(|| {
+            Ok(calls::TeamTournaments {
+                id: TeamId::new(id)?,
+            })
+        })
+    }
+
+    #[gpui_kit::test]
+    fn a_built_call_is_answered_by_its_script_and_a_refused_one_by_its_refusal(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        let script = cx.update(|cx| {
+            gpui_kit::init(cx);
+            start(cx)
+        });
+        script.answer::<calls::TeamTournaments>(Vec::new());
+        let core = cx.update(|cx| cx.global::<AppCore>().clone());
+        let made = core.request(team_tournaments("open-rooks"));
+        let refused = core.request(team_tournaments("open rooks"));
+        cx.run_until_parked();
+        assert_eq!(futures::executor::block_on(made), Ok(Vec::new()));
+        assert_eq!(
+            futures::executor::block_on(refused).map_err(|refusal| refusal.to_string()),
+            Err("Invalid team.".to_string())
+        );
+        assert_eq!(script.count::<calls::TeamTournaments>(), 1);
+        assert!(script.unscripted().is_empty());
+    }
 }

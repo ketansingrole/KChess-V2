@@ -44,18 +44,22 @@ fn closing_a_study_whose_save_was_refused_keeps_the_board(cx: &mut gpui_kit::Tes
     });
     let written = std::rc::Rc::new(std::cell::Cell::new(false));
     app.cx.update(|cx| {
-        let save =
-            cx.global::<crate::core::AppCore>()
-                .request(kchess_contracts::calls::StudyCommand {
-                    command: kchess_contracts::types::StudyCommand::Save {
-                        name: "Pawn openings".into(),
-                        pgn: "1. c4 *".into(),
-                        id: Some(study.clone()),
-                        chapter_id: Some(chapter.clone()),
-                    },
+        let save = cx
+            .global::<crate::core::AppCore>()
+            .request(kchess_contracts::calls::build(|| {
+                Ok(kchess_contracts::calls::StudyCommand {
+                    command: kchess_contracts::types::StudyCommand::new(
+                        kchess_contracts::types::StudyCommandFields::Save {
+                            name: "Pawn openings".into(),
+                            pgn: "1. c4 *".into(),
+                            id: Some(study.clone()),
+                            chapter_id: Some(chapter.clone()),
+                        },
+                    )?,
                     incremental: None,
                     based_on: None,
-                });
+                })
+            }));
         let written = written.clone();
         cx.spawn(async move |_| {
             save.await.expect("the other window's save");

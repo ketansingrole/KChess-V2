@@ -66,7 +66,7 @@ pub struct ReviewSettings {
 use kchess_contracts::types::ReviewAuto;
 pub use kchess_contracts::types::{
     ReviewCurrent as ReviewProgress, ReviewEval, ReviewFailure, ReviewPause as Pause,
-    ReviewRequest, ReviewStatus, ReviewUpdate, StoredReview,
+    ReviewRequest, ReviewRequestFields, ReviewStatus, ReviewUpdate, StoredReview,
 };
 
 /// A synced game that may be reviewed automatically.

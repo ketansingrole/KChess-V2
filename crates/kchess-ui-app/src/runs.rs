@@ -3,7 +3,9 @@
 
 use gpui_kit::Context;
 use kchess_contracts::calls;
-use kchess_contracts::types::{Keyed, RunInput, RunKind, RunRecord, RunSaved, RunSummary};
+use kchess_contracts::types::{
+    Keyed, RunInput, RunInputFields, RunKind, RunRecord, RunSaved, RunSummary,
+};
 use kchess_contracts::{CoreError, Level};
 
 use crate::core::AppCore;
@@ -87,14 +89,19 @@ impl Records {
     /// holds this run too. A failure is logged under `area`; the summary shown stays.
     pub fn save<V: 'static>(
         &mut self,
-        run: RunInput,
+        run: RunInputFields,
         area: &'static str,
         slot: impl Fn(&mut V) -> &mut Records + 'static,
         saved: impl FnOnce(&mut V, Result<RunSaved, CoreError>, &mut Context<V>) + 'static,
         cx: &mut Context<V>,
     ) {
         let turn = self.requests.start();
-        let answer = cx.global::<AppCore>().request(calls::SaveRun { run });
+        let call = calls::build(|| {
+            Ok(calls::SaveRun {
+                run: RunInput::new(run)?,
+            })
+        });
+        let answer = cx.global::<AppCore>().request(call);
         cx.spawn(async move |this, cx| {
             let answer = answer.await;
             if let Err(cause) = &answer {
@@ -131,8 +138,8 @@ pub fn input<const N: usize>(
     variant: impl Into<String>,
     score: f64,
     detail: [(&str, Detail); N],
-) -> RunInput {
-    RunInput {
+) -> RunInputFields {
+    RunInputFields {
         kind,
         variant: variant.into(),
         score,

@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use kchess_contracts::check::EXPLORER_RATINGS;
 use kchess_contracts::types::{
-    CloudEval, CloudLine, ExplorerGame, LookupMove, LookupOptions, PositionLookup,
+    CloudEval, CloudLine, ExplorerGame, LookupMove, LookupOptionsFields, PositionLookup,
     PositionLookupKind as Kind, SavedLookup as Cached, Speed, TablebaseCategory, UsageKind,
 };
 
@@ -341,7 +341,7 @@ impl PositionLookups {
         &self,
         kind: Kind,
         fen: &str,
-        options: Option<&LookupOptions>,
+        options: Option<&LookupOptionsFields>,
     ) -> CoreResult<PositionLookup> {
         self.until_closed(self.lookup_inner(kind, fen, options))
             .await
@@ -351,9 +351,9 @@ impl PositionLookups {
         &self,
         kind: Kind,
         fen: &str,
-        options: Option<&LookupOptions>,
+        options: Option<&LookupOptionsFields>,
     ) -> CoreResult<PositionLookup> {
-        let options = normalize_options(kind, options.unwrap_or(&LookupOptions::default()))?;
+        let options = normalize_options(kind, options.unwrap_or(&LookupOptionsFields::default()))?;
         let variant = options.variant.unwrap_or_default();
         if !is_legal_position(variant, fen) {
             return Err(CoreError::new("That position is not legal."));
@@ -413,7 +413,7 @@ impl PositionLookups {
         &self,
         kind: Kind,
         fen: &str,
-        options: &LookupOptions,
+        options: &LookupOptionsFields,
         key: &str,
         saved: Option<&Cached>,
     ) -> CoreResult<PositionLookup> {
@@ -472,7 +472,7 @@ impl PositionLookups {
     }
 
     /// The query of a lookup, with the filters the database understands.
-    fn query(kind: Kind, fen: &str, options: &LookupOptions) -> Vec<(&'static str, String)> {
+    fn query(kind: Kind, fen: &str, options: &LookupOptionsFields) -> Vec<(&'static str, String)> {
         let mut query = Pairs::default();
         {
             query.append_pair("fen", fen);
@@ -528,7 +528,12 @@ impl PositionLookups {
     }
 
     /// Requests a lookup and reads its body, bounded by the kind's size limit.
-    async fn fetch(&self, kind: Kind, fen: &str, options: &LookupOptions) -> CoreResult<String> {
+    async fn fetch(
+        &self,
+        kind: Kind,
+        fen: &str,
+        options: &LookupOptionsFields,
+    ) -> CoreResult<String> {
         let query = PositionLookups::query(kind, fen, options);
         let failed = |cause: CoreError| lookup_error(cause, kind, options);
         let request = match kind {
@@ -591,7 +596,7 @@ fn master_game_error(cause: CoreError) -> CoreError {
 
 /// What a person is told when a lookup fails: never Lichess's status, and a refused login asks to
 /// connect an account only for the explorer, which needs one.
-fn lookup_error(cause: CoreError, kind: Kind, options: &LookupOptions) -> CoreError {
+fn lookup_error(cause: CoreError, kind: Kind, options: &LookupOptionsFields) -> CoreError {
     const OFFLINE: &str = "Position lookup failed. Check your connection and retry.";
     match cause.kind {
         Some(ErrorKind::Login | ErrorKind::Offline) if kind != Kind::Tablebase => {
@@ -665,7 +670,7 @@ fn tablebase_path(variant: Variant) -> &'static str {
 }
 
 /// The filters each database understands, in a fixed order; standard chess has no variant.
-fn normalize_options(kind: Kind, options: &LookupOptions) -> CoreResult<LookupOptions> {
+fn normalize_options(kind: Kind, options: &LookupOptionsFields) -> CoreResult<LookupOptionsFields> {
     let variant = options
         .variant
         .filter(|variant| *variant != Variant::Standard);
@@ -677,19 +682,19 @@ fn normalize_options(kind: Kind, options: &LookupOptions) -> CoreResult<LookupOp
         Kind::Tablebase if variant.is_some_and(|variant| !has_tablebase(variant)) => Err(
             CoreError::new("Tablebases cover standard chess, Atomic and Antichess."),
         ),
-        Kind::Tablebase => Ok(LookupOptions {
+        Kind::Tablebase => Ok(LookupOptionsFields {
             variant,
-            ..LookupOptions::default()
+            ..LookupOptionsFields::default()
         }),
-        Kind::Masters => Ok(LookupOptions {
+        Kind::Masters => Ok(LookupOptionsFields {
             since: options
                 .since
                 .as_ref()
                 .filter(|since| !since.is_empty())
                 .map(|since| since.chars().take(4).collect()),
-            ..LookupOptions::default()
+            ..LookupOptionsFields::default()
         }),
-        Kind::Opening => Ok(LookupOptions {
+        Kind::Opening => Ok(LookupOptionsFields {
             speeds: Some(
                 options
                     .speeds
@@ -713,13 +718,13 @@ fn normalize_options(kind: Kind, options: &LookupOptions) -> CoreResult<LookupOp
                 }),
             since: options.since.clone(),
             variant,
-            ..LookupOptions::default()
+            ..LookupOptionsFields::default()
         }),
         Kind::Player => {
             let Some(player) = options.player.clone().filter(|p| !p.is_empty()) else {
                 return Err(CoreError::new("Choose whose games to explore."));
             };
-            Ok(LookupOptions {
+            Ok(LookupOptionsFields {
                 player: Some(player),
                 color: Some(options.color.unwrap_or(Color::White)),
                 speeds: options
@@ -730,14 +735,14 @@ fn normalize_options(kind: Kind, options: &LookupOptions) -> CoreResult<LookupOp
                 modes: options.modes.clone().filter(|modes| !modes.is_empty()),
                 since: options.since.clone(),
                 variant,
-                ..LookupOptions::default()
+                ..LookupOptionsFields::default()
             })
         }
     }
 }
 
 /// The normalized filters as JSON, with keys in the order the cache keys were written.
-fn filters_json(kind: Kind, options: &LookupOptions) -> String {
+fn filters_json(kind: Kind, options: &LookupOptionsFields) -> String {
     let mut fields: Vec<String> = Vec::new();
     let text = |key: &str, value: Value| format!("{}:{}", json!(key), value);
     match kind {

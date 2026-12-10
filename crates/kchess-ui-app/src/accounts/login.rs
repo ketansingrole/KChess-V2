@@ -77,9 +77,11 @@ impl Accounts {
         let call = if all {
             core.request(calls::LogoutAll {}).boxed_local()
         } else {
-            core.request(calls::Logout {
-                username: Username(account.unwrap_or_default()),
-            })
+            core.request(calls::build(|| {
+                Ok(calls::Logout {
+                    username: Username::new(account.unwrap_or_default())?,
+                })
+            }))
             .boxed_local()
         };
         self.after_sign_out(call, None, window, cx);
@@ -91,9 +93,11 @@ impl Accounts {
             .connected()
             .iter()
             .any(|name| name.eq_ignore_ascii_case(&username));
-        let call = cx.global::<AppCore>().request(calls::RemoveAccount {
-            username: Username(username.clone()),
-        });
+        let call = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::RemoveAccount {
+                username: Username::new(username.clone())?,
+            })
+        }));
         let note = (!connected).then(|| {
             format!("@{username} removed. Their stored games were deleted from this device.")
         });

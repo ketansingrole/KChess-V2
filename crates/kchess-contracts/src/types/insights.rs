@@ -3,9 +3,10 @@
 use super::*;
 
 /// The insights filter: one account's finished games.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct InsightsQuery {
+#[schemars(rename = "InsightsQuery")]
+pub struct InsightsQueryFields {
     pub account: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speed: Option<Speed>,
@@ -19,11 +20,16 @@ pub struct InsightsQuery {
     pub variant: Option<Variant>,
 }
 
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct InsightsQuery(pub(crate) InsightsQueryFields);
+
 /// The insights filter of a game database's player (`gameDbInsights`): `InsightsQuery`'s, with
 /// no account, since the database names its player.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct InsightsFilters {
+#[schemars(rename = "InsightsFilters")]
+pub struct InsightsFiltersFields {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speed: Option<Speed>,
     /// Games whose rating the database cannot tell are left out when this is set.
@@ -37,10 +43,14 @@ pub struct InsightsFilters {
     pub variant: Option<Variant>,
 }
 
-impl InsightsFilters {
+#[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct InsightsFilters(pub(crate) InsightsFiltersFields);
+
+impl InsightsFiltersFields {
     /// The same filters over `account`'s games.
-    pub fn of(&self, account: &str) -> InsightsQuery {
-        InsightsQuery {
+    pub fn of(&self, account: &str) -> InsightsQueryFields {
+        InsightsQueryFields {
             account: account.to_string(),
             speed: self.speed,
             rated: self.rated,

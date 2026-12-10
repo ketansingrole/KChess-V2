@@ -54,9 +54,11 @@ fn fill(app: &mut Harness) {
             "timeControl": "-", "finished": false,
             "setup": { "variant": "standard", "fen": start }, "moves": moves,
         });
-        app.request(calls::SaveArchivedGame {
-            game: kchess_contracts::check::ArchivedGame(game),
-        });
+        app.request(calls::build(|| {
+            Ok(calls::SaveArchivedGame {
+                game: kchess_contracts::check::ArchivedGame::new(game)?,
+            })
+        }));
     }
     for n in 0..50 {
         let (_, pgn) = random_game(&mut seed, 60);

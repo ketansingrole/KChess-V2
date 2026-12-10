@@ -16,11 +16,17 @@ use kchess_contracts::error::Result;
 
 impl SocialApi for Core {
     async fn player_perf(&self, username: Username, perf: PerfType) -> Result<PerfStats> {
-        self.services.lichess().player_perf(&username.0, perf).await
+        self.services
+            .lichess()
+            .player_perf(username.as_str(), perf)
+            .await
     }
 
     async fn crosstable(&self, a: Username, b: Username) -> Result<Crosstable> {
-        self.services.lichess().crosstable(&a.0, &b.0).await
+        self.services
+            .lichess()
+            .crosstable(a.as_str(), b.as_str())
+            .await
     }
 
     async fn recent_games(
@@ -29,7 +35,9 @@ impl SocialApi for Core {
         rated: Option<bool>,
     ) -> Result<Vec<LichessGame>> {
         let lichess = self.services.lichess();
-        lichess.recent_games(&username.0, rated == Some(true)).await
+        lichess
+            .recent_games(username.as_str(), rated == Some(true))
+            .await
     }
 
     async fn send_message(
@@ -41,7 +49,7 @@ impl SocialApi for Core {
         let sent = self
             .services
             .lichess()
-            .send_message(&account.0, &username.0, &text.0)
+            .send_message(account.as_str(), username.as_str(), text.as_str())
             .await?;
         Ok(sent.map(|()| MessageSent { sent: true }))
     }
@@ -53,7 +61,7 @@ impl SocialApi for Core {
     ) -> Result<Reply<LichessRelation>> {
         self.services
             .lichess()
-            .relation(&account.0, &username.0)
+            .relation(account.as_str(), username.as_str())
             .await
     }
 
@@ -66,13 +74,13 @@ impl SocialApi for Core {
         let done = self
             .services
             .lichess()
-            .set_relation(&account.0, &username.0, action)
+            .set_relation(account.as_str(), username.as_str(), action)
             .await?;
         Ok(done.map(|()| true))
     }
 
     async fn profiles(&self, usernames: FriendList) -> Result<Vec<LichessUser>> {
-        self.services.lichess().profiles(&usernames.0).await
+        self.services.lichess().profiles(usernames.as_slice()).await
     }
 
     async fn leaderboard(&self, perf: PerfType) -> Result<Vec<LeaderboardEntry>> {
@@ -80,23 +88,26 @@ impl SocialApi for Core {
     }
 
     async fn search_players(&self, term: Username) -> Result<Vec<PlayerSuggestion>> {
-        self.services.lichess().search_players(&term.0).await
+        self.services.lichess().search_players(term.as_str()).await
     }
 
     async fn search_fide_players(&self, query: FideQuery) -> Result<Vec<FidePlayer>> {
-        self.services.lichess().search_fide_players(&query.0).await
+        self.services
+            .lichess()
+            .search_fide_players(query.as_str())
+            .await
     }
 
     async fn fide_player(&self, id: FideId) -> Result<FidePlayer> {
-        self.services.lichess().fide_player(id.0).await
+        self.services.lichess().fide_player(id.get()).await
     }
 
     async fn fide_ratings(&self, id: FideId) -> Result<FideRatingHistory> {
-        self.services.lichess().fide_ratings(id.0).await
+        self.services.lichess().fide_ratings(id.get()).await
     }
 
     async fn activity(&self, username: Username) -> Result<Vec<ActivityDay>> {
-        self.services.lichess().activity(&username.0).await
+        self.services.lichess().activity(username.as_str()).await
     }
 
     async fn timeline(&self) -> Result<Vec<TimelineEntry>> {
@@ -106,12 +117,15 @@ impl SocialApi for Core {
     async fn import_game(&self, account: OptionalAccount, pgn: PgnText) -> Result<ImportedGame> {
         self.services
             .lichess()
-            .import_game(&account.0, &pgn.0)
+            .import_game(account.as_str(), pgn.as_str())
             .await
     }
 
     async fn bookmarked_games(&self, account: Username) -> Result<Reply<Vec<LichessGame>>> {
-        self.services.lichess().bookmarked_games(&account.0).await
+        self.services
+            .lichess()
+            .bookmarked_games(account.as_str())
+            .await
     }
 
     async fn set_bookmark(
@@ -123,13 +137,16 @@ impl SocialApi for Core {
         let done = self
             .services
             .lichess()
-            .set_bookmark(&account.0, &id.0, on)
+            .set_bookmark(account.as_str(), id.as_str(), on)
             .await?;
         Ok(done.map(|()| true))
     }
 
     async fn imported_games(&self, account: Username) -> Result<Reply<Vec<UploadedGame>>> {
-        self.services.lichess().imported_games(&account.0).await
+        self.services
+            .lichess()
+            .imported_games(account.as_str())
+            .await
     }
 
     async fn top_players(&self) -> Result<Vec<TopList>> {
@@ -143,7 +160,7 @@ impl SocialApi for Core {
     ) -> Result<Reply<Vec<PlayerNote>>> {
         self.services
             .lichess()
-            .player_notes(&account.0, &username.0)
+            .player_notes(account.as_str(), username.as_str())
             .await
     }
 
@@ -156,7 +173,7 @@ impl SocialApi for Core {
         let done = self
             .services
             .lichess()
-            .add_player_note(&account.0, &username.0, &text.0)
+            .add_player_note(account.as_str(), username.as_str(), text.as_str())
             .await?;
         Ok(done.map(|()| true))
     }

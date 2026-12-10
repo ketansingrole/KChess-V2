@@ -10,14 +10,19 @@ pub struct LichessStudy {
     pub updated_at: i64,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct StudySyncRequest {
+#[schemars(rename = "StudySyncRequest")]
+pub struct StudySyncRequestFields {
     pub account: String,
     pub study_id: String,
     pub baseline: String,
     pub pgn: String,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct StudySyncRequest(pub(crate) StudySyncRequestFields);
 
 /// Where `exportToLichessStudy` added the game: the study's id.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
@@ -64,9 +69,10 @@ pub struct RemoteStudy {
 }
 
 /// One change to the local study library, by its `op`.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum StudyCommand {
+#[schemars(rename = "StudyCommand")]
+pub enum StudyCommandFields {
     /// A study of one chapter, or (with `id`) one chapter's moves of a stored study.
     Save {
         name: String,
@@ -148,55 +154,61 @@ pub enum StudyCommand {
     },
 }
 
-impl StudyCommand {
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct StudyCommand(pub(crate) StudyCommandFields);
+
+impl StudyCommandFields {
     /// Its `op`, as it is sent.
     pub fn op(&self) -> &'static str {
         match self {
-            StudyCommand::Save { .. } => "save",
-            StudyCommand::SaveChapters { .. } => "saveChapters",
-            StudyCommand::AddChapter { .. } => "addChapter",
-            StudyCommand::RenameChapter { .. } => "renameChapter",
-            StudyCommand::DuplicateChapter { .. } => "duplicateChapter",
-            StudyCommand::RemoveChapter { .. } => "removeChapter",
-            StudyCommand::MoveChapter { .. } => "moveChapter",
-            StudyCommand::RestoreChapter { .. } => "restoreChapter",
-            StudyCommand::MarkCloud { .. } => "markCloud",
-            StudyCommand::Offline { .. } => "offline",
-            StudyCommand::Remove { .. } => "remove",
-            StudyCommand::Restore { .. } => "restore",
-            StudyCommand::Rename { .. } => "rename",
-            StudyCommand::Duplicate { .. } => "duplicate",
+            StudyCommandFields::Save { .. } => "save",
+            StudyCommandFields::SaveChapters { .. } => "saveChapters",
+            StudyCommandFields::AddChapter { .. } => "addChapter",
+            StudyCommandFields::RenameChapter { .. } => "renameChapter",
+            StudyCommandFields::DuplicateChapter { .. } => "duplicateChapter",
+            StudyCommandFields::RemoveChapter { .. } => "removeChapter",
+            StudyCommandFields::MoveChapter { .. } => "moveChapter",
+            StudyCommandFields::RestoreChapter { .. } => "restoreChapter",
+            StudyCommandFields::MarkCloud { .. } => "markCloud",
+            StudyCommandFields::Offline { .. } => "offline",
+            StudyCommandFields::Remove { .. } => "remove",
+            StudyCommandFields::Restore { .. } => "restore",
+            StudyCommandFields::Rename { .. } => "rename",
+            StudyCommandFields::Duplicate { .. } => "duplicate",
         }
     }
 
     /// The stored study the command changes, when it names one.
     pub fn study_id(&self) -> Option<&str> {
         match self {
-            StudyCommand::Save { id, .. } | StudyCommand::SaveChapters { id, .. } => id.as_deref(),
-            StudyCommand::AddChapter { id, .. }
-            | StudyCommand::RenameChapter { id, .. }
-            | StudyCommand::DuplicateChapter { id, .. }
-            | StudyCommand::RemoveChapter { id, .. }
-            | StudyCommand::MoveChapter { id, .. }
-            | StudyCommand::RestoreChapter { id, .. }
-            | StudyCommand::MarkCloud { id, .. }
-            | StudyCommand::Remove { id }
-            | StudyCommand::Rename { id, .. }
-            | StudyCommand::Duplicate { id } => Some(id),
-            StudyCommand::Restore { study } => Some(&study.id),
-            StudyCommand::Offline { .. } => None,
+            StudyCommandFields::Save { id, .. } | StudyCommandFields::SaveChapters { id, .. } => {
+                id.as_deref()
+            }
+            StudyCommandFields::AddChapter { id, .. }
+            | StudyCommandFields::RenameChapter { id, .. }
+            | StudyCommandFields::DuplicateChapter { id, .. }
+            | StudyCommandFields::RemoveChapter { id, .. }
+            | StudyCommandFields::MoveChapter { id, .. }
+            | StudyCommandFields::RestoreChapter { id, .. }
+            | StudyCommandFields::MarkCloud { id, .. }
+            | StudyCommandFields::Remove { id }
+            | StudyCommandFields::Rename { id, .. }
+            | StudyCommandFields::Duplicate { id } => Some(id),
+            StudyCommandFields::Restore { study } => Some(&study.id),
+            StudyCommandFields::Offline { .. } => None,
         }
     }
 
     /// The chapter the command changes, when it names one.
     pub fn chapter_id(&self) -> Option<&str> {
         match self {
-            StudyCommand::Save { chapter_id, .. } => chapter_id.as_deref(),
-            StudyCommand::RenameChapter { chapter_id, .. }
-            | StudyCommand::DuplicateChapter { chapter_id, .. }
-            | StudyCommand::RemoveChapter { chapter_id, .. }
-            | StudyCommand::MoveChapter { chapter_id, .. } => Some(chapter_id),
-            StudyCommand::RestoreChapter { chapter, .. } => Some(&chapter.id),
+            StudyCommandFields::Save { chapter_id, .. } => chapter_id.as_deref(),
+            StudyCommandFields::RenameChapter { chapter_id, .. }
+            | StudyCommandFields::DuplicateChapter { chapter_id, .. }
+            | StudyCommandFields::RemoveChapter { chapter_id, .. }
+            | StudyCommandFields::MoveChapter { chapter_id, .. } => Some(chapter_id),
+            StudyCommandFields::RestoreChapter { chapter, .. } => Some(&chapter.id),
             _ => None,
         }
     }

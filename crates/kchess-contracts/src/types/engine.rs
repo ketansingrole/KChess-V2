@@ -51,7 +51,8 @@ pub struct EngineInstalled {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", expecting = "an object")]
-pub struct BestMoveOptions {
+#[schemars(rename = "BestMoveOptions")]
+pub struct BestMoveOptionsFields {
     /// Start from this position instead of the standard one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fen: Option<String>,
@@ -66,9 +67,13 @@ pub struct BestMoveOptions {
     pub variant: Option<Variant>,
 }
 
-impl From<&kchess_domain::games::computer::SearchOptions> for BestMoveOptions {
-    fn from(options: &kchess_domain::games::computer::SearchOptions) -> BestMoveOptions {
-        BestMoveOptions {
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct BestMoveOptions(pub(crate) BestMoveOptionsFields);
+
+impl From<&kchess_domain::games::computer::SearchOptions> for BestMoveOptionsFields {
+    fn from(options: &kchess_domain::games::computer::SearchOptions) -> BestMoveOptionsFields {
+        BestMoveOptionsFields {
             fen: options.fen.clone(),
             movetime: options.movetime.map(|ms| ms as u64),
             chess960: options.chess960.then_some(true),
@@ -90,7 +95,8 @@ pub struct BestLine {
 /// Ask the analysis engine to study one position until stopped or a limit is reached.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", expecting = "an object")]
-pub struct AnalysisRequest {
+#[schemars(rename = "AnalysisRequest")]
+pub struct AnalysisRequestFields {
     pub fen: String,
     /// How many of the best lines to report (MultiPV).
     pub lines: u32,
@@ -112,6 +118,10 @@ pub struct AnalysisRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lichess_engine: Option<LichessEngineChoice>,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct AnalysisRequest(pub(crate) AnalysisRequestFields);
 
 /// An engine registered on a connected account's Lichess, by its id.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]

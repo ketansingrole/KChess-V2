@@ -3,8 +3,8 @@
 //! kept as counters of their own. Deleting the downloaded puzzles leaves the log alone.
 
 use kchess_contracts::types::{
-    Puzzle, PuzzleAttempt, PuzzleAttemptInput, PuzzleCard, PuzzleProgress, PuzzleProgressQuery,
-    PuzzleTotals, PuzzleWrongMove,
+    Puzzle, PuzzleAttempt, PuzzleAttemptInputFields, PuzzleCard, PuzzleProgress,
+    PuzzleProgressQueryFields, PuzzleTotals, PuzzleWrongMove,
 };
 use rusqlite::{Connection, Row, params};
 
@@ -75,7 +75,7 @@ CREATE INDEX IF NOT EXISTS idx_puzzle_attempts_day ON puzzle_attempts(day);",
 pub(crate) const RECENT: u32 = 10;
 
 /// Keep `attempt` (classified here, as the session did), at `at` ms since the epoch.
-pub(crate) fn record(db: &Connection, attempt: &PuzzleAttemptInput, at: i64) -> Result<()> {
+pub(crate) fn record(db: &Connection, attempt: &PuzzleAttemptInputFields, at: i64) -> Result<()> {
     let verdict = Verdict {
         win: attempt.win,
         revealed: attempt.revealed,
@@ -239,7 +239,10 @@ fn totals(db: &Connection, day: Option<&str>) -> Result<PuzzleTotals> {
 }
 
 /// `PuzzleProgress`: the newest `limit` attempts, the day streak as of `today`, and the totals.
-pub(crate) fn progress(db: &Connection, query: &PuzzleProgressQuery) -> Result<PuzzleProgress> {
+pub(crate) fn progress(
+    db: &Connection,
+    query: &PuzzleProgressQueryFields,
+) -> Result<PuzzleProgress> {
     let mut statement = db
         .prepare("SELECT * FROM puzzle_attempts ORDER BY id DESC LIMIT ?1")
         .sql()?;
@@ -316,8 +319,8 @@ mod tests {
         found: u32,
         revealed: bool,
         retry: bool,
-    ) -> PuzzleAttemptInput {
-        PuzzleAttemptInput {
+    ) -> PuzzleAttemptInputFields {
+        PuzzleAttemptInputFields {
             puzzle: Puzzle {
                 id: "abc12".into(),
                 fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1".into(),
@@ -348,8 +351,8 @@ mod tests {
         db
     }
 
-    fn query(today: &str) -> PuzzleProgressQuery {
-        PuzzleProgressQuery {
+    fn query(today: &str) -> PuzzleProgressQueryFields {
+        PuzzleProgressQueryFields {
             today: today.into(),
             limit: 10,
         }

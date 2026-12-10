@@ -7,7 +7,7 @@ use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::calls;
 use kchess_contracts::check::Moves;
-use kchess_contracts::types::{BestMoveOptions, EngineLevel};
+use kchess_contracts::types::{BestMoveOptions, BestMoveOptionsFields, EngineLevel};
 
 use crate::core::AppCore;
 
@@ -65,15 +65,17 @@ impl EngineMove {
         // are its own. A quiet search after a busy one left `thinking` on for good.
         engine.thinking = busy;
         engine.error = None;
-        let search = cx.global::<AppCore>().request(calls::BestMove {
-            moves: Moves(moves.to_vec()),
-            level: EngineLevel::Max,
-            options: Some(BestMoveOptions {
-                fen: Some(fen.to_string()),
-                movetime: Some(movetime.into()),
-                ..BestMoveOptions::default()
-            }),
-        });
+        let search = cx.global::<AppCore>().request(calls::build(|| {
+            Ok(calls::BestMove {
+                moves: Moves::new(moves.to_vec())?,
+                level: EngineLevel::Max,
+                options: Some(BestMoveOptions::new(BestMoveOptionsFields {
+                    fen: Some(fen.to_string()),
+                    movetime: Some(movetime.into()),
+                    ..BestMoveOptionsFields::default()
+                })?),
+            })
+        }));
         let task = cx.spawn(async move |this, cx| {
             let reply = search.await;
             this.update(cx, |view, cx| {
@@ -143,14 +145,14 @@ pub(crate) mod testing {
             .on::<calls::BestMove>(|call| {
                 let fen = call
                     .options
-                    .and_then(|options| options.fen)
+                    .and_then(|options| options.into_inner().fen)
                     .expect("a start position");
                 let mut position: Chess = fen
                     .parse::<Fen>()
                     .expect("a FEN")
                     .into_position(CastlingMode::Standard)
                     .expect("a position");
-                for uci in call.moves.0 {
+                for uci in call.moves.into_vec() {
                     let m = uci
                         .parse::<UciMove>()
                         .expect("a move")

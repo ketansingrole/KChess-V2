@@ -107,8 +107,10 @@ fn a_save_may_be_based_on_a_large_chapter() {
     use kchess_contracts::check::{ChapterPgn, check};
     let large = format!("1. e4 {{{}}} *", "a".repeat(600_000));
     assert_eq!(
-        check::<ChapterPgn>(Value::String(large.clone())).expect("a large chapter"),
-        ChapterPgn(large)
+        check::<ChapterPgn>(Value::String(large.clone()))
+            .expect("a large chapter")
+            .as_str(),
+        large
     );
     let too_large = "a".repeat(kchess_domain::misc::MAX_DOCUMENT + 1);
     assert!(check::<ChapterPgn>(Value::String(too_large)).is_err());
