@@ -21,6 +21,13 @@ KChess tracks.
   `versus` records cover only opponents who are tracked accounts, played by a connected account;
   the whole opponent list is never read or sent.
 
+`idx_games_summary` covers the columns the library's aggregates read (the overview's records
+by player and against tracked players, a page total filtered by rated or searched by opponent
+or opening), so they scan the index rather than every game's row with its moves and PGN.
+`idx_games_id` finds a synced game by its id alone (`library::mistake_games`,
+`games::synced_game`, `games::purge_account_data`): the primary key starts with the account,
+so without it each of these scanned every game.
+
 ## Consequences
 A change to `RESULT_SQL` needs a migration that rebuilds both result indexes with the same text,
 and the copies of the expression in `insights.rs` follow it. A new filter on the game list goes
@@ -32,3 +39,6 @@ expression of it.
 - `crates/kchess-core-store/src/store/migrations.rs`
 - `crates/kchess-core-store/src/store/mod.rs`: `StoreCache::count`, `StoreCache::remember_count`
 - `crates/kchess-core-store/src/store/insights.rs`
+- `crates/kchess-core-store/src/store/migrations.rs`: `MIGRATIONS` (`idx_games_summary`, `idx_games_id`)
+- `crates/kchess-core-store/src/store/library.rs`: `mistake_games`
+- `crates/kchess-core-store/src/store/games.rs`: `synced_game`, `purge_account_data`

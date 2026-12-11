@@ -1,34 +1,8 @@
-//! A game's headers and annotations in a few bytes, beside the columns and move code that hold
-//! the rest. Broadcasts and online games put an engine eval and a clock after every move
-//! (`{ [%eval 0.18] [%clk 1:30:58] }`), and several headers repeat one URL. Kept as text, that
-//! made a game take about 5 KB; here a move's eval and clock take about four bytes, and a header
-//! that starts like an earlier one stores only what follows the shared start.
-//!
-//! The format outlives the release that wrote it, so it only grows: a new header name or comment
-//! shape is added at the end of its list, never in the middle. `pack` reads its result back and
-//! compares it with the game, so a game it cannot hold exactly is left to its full text.
-//!
-//! Layout (numbers are LEB128; signed ones zigzag first; text is a length and UTF-8):
-//! - the format, 1
-//! - the headers: their number, then each one's name (0 and its text, or 1 + its index in
-//!   `NAMES`) and value (0 the column's, 1 and its text, or 2 + an earlier header's index, the
-//!   bytes shared with that header's value, and the text after them)
-//! - the game's comments before its first move (a list, below)
-//! - for each main-line move, a shape byte: bits 0–1 its comments (0 none, 1 one, whose shape is
-//!   bits 4–7, 2 a list), bit 2 NAGs (their number, then each), bit 3 comments before the move (a
-//!   list)
-//! - a list is its length, then each comment as a shape byte and its values
-//!
-//! A comment's shape is 0 for text, or one of `SHAPES`: an eval is `zigzag(value) << 3 |
-//! decimals << 1 | mate`, and a clock the change in seconds from the same side's last clock,
-//! times four, plus its decimals (followed by their value when there are any).
-
 use super::Stored;
 use crate::pgn::{Game, PgnNode};
 
 const FORMAT: u8 = super::EXTRA_NOTES;
 
-/// Header names stored as a number; the kept headers first, so their values can be the columns'.
 const NAMES: [&str; 37] = [
     "Event",
     "Site",
@@ -69,7 +43,6 @@ const NAMES: [&str; 37] = [
     "Source",
 ];
 
-/// The comments made only of an eval and a clock, in the order Lichess writes them and others.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Shape {
     EvalClock = 1,
@@ -85,8 +58,7 @@ const SHAPES: [Shape; 4] = [
     Shape::ClockEval,
 ];
 
-/// The shortest shared start worth storing as a reference.
-const SHARED_MIN: usize = 8;
+const SHORTEST_SHARED_START: usize = 8;
 
 struct Out(Vec<u8>);
 
@@ -140,7 +112,6 @@ impl In<'_> {
     }
 
     fn count(&mut self) -> Option<usize> {
-        // No list is longer than the bytes left to hold it, so a damaged length cannot allocate.
         usize::try_from(self.uint()?)
             .ok()
             .filter(|&n| n <= self.0.len())
@@ -154,7 +125,6 @@ impl In<'_> {
     }
 }
 
-/// `value` and `decimals`: "-0.16" is (-16, 2), "#-3" a mate in 3 for Black.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Eval {
     value: i64,
@@ -185,7 +155,6 @@ impl Eval {
                 mate: false,
             }
         };
-        // Only a value written back exactly is held as a number ("-0.0" and "+1" stay text).
         (eval.to_string() == text && eval.code().is_some()).then_some(eval)
     }
 
@@ -223,7 +192,6 @@ impl std::fmt::Display for Eval {
     }
 }
 
-/// A clock as `H:MM:SS`, with up to three decimals of a second.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Clock {
     seconds: i64,
@@ -266,7 +234,6 @@ impl std::fmt::Display for Clock {
     }
 }
 
-/// A command's value and what follows it: `[%clk 1:30:58] rest` gives ("1:30:58", " rest").
 fn command<'a>(text: &'a str, name: &str) -> Option<(&'a str, &'a str)> {
     text.strip_prefix("[%")?
         .strip_prefix(name)?
@@ -274,7 +241,6 @@ fn command<'a>(text: &'a str, name: &str) -> Option<(&'a str, &'a str)> {
         .split_once(']')
 }
 
-/// A comment's eval and clock when it holds nothing else, in a shape `Shape` names.
 fn shape_of(comment: &str) -> Option<(Shape, Option<Eval>, Option<Clock>)> {
     if let Some((eval, rest)) = command(comment, "eval") {
         let eval = Eval::parse(eval)?;
@@ -298,14 +264,12 @@ fn shape_of(comment: &str) -> Option<(Shape, Option<Eval>, Option<Clock>)> {
         .then_some((Shape::ClockEval, Some(Eval::parse(eval)?), Some(clock)))
 }
 
-/// Writes and reads comments, each side's clock stored as its change from that side's last.
 #[derive(Default)]
 struct Comments {
-    clocks: [i64; 2],
+    last_clocks: [i64; 2],
 }
 
 impl Comments {
-    /// The comment's shape byte, and its values written to `values`.
     fn put(&mut self, comment: &str, side: usize, values: &mut Out) -> Option<u8> {
         let Some((shape, eval, clock)) = shape_of(comment) else {
             values.text(comment);
@@ -317,7 +281,7 @@ impl Comments {
         };
         let mut put_clock = |values: &mut Out| -> Option<()> {
             let clock = clock?;
-            let last = self.clocks.get_mut(side)?;
+            let last = self.last_clocks.get_mut(side)?;
             let change = clock.seconds.checked_sub(*last)?;
             *last = clock.seconds;
             values.int(change.checked_mul(4)? + i64::from(clock.decimals));
@@ -350,7 +314,7 @@ impl Comments {
         let mut clock = |input: &mut In| -> Option<Clock> {
             let code = input.int()?;
             let decimals = code.rem_euclid(4);
-            let last = self.clocks.get_mut(side)?;
+            let last = self.last_clocks.get_mut(side)?;
             *last = last.checked_add((code - decimals) / 4)?;
             Some(Clock {
                 seconds: *last,
@@ -393,7 +357,6 @@ impl Comments {
     }
 }
 
-/// The value a kept header is written with from its column; None when it is not written.
 pub(super) fn column(stored: &Stored, name: &str) -> Option<String> {
     let or_unknown = |value: &Option<String>| value.clone().unwrap_or_else(|| "?".to_string());
     let player = |name: &str| {
@@ -422,8 +385,7 @@ pub(super) fn column(stored: &Stored, name: &str) -> Option<String> {
     })
 }
 
-/// The bytes `a` and `b` start with alike, ending on a character boundary.
-fn shared(a: &str, b: &str) -> usize {
+fn shared_start(a: &str, b: &str) -> usize {
     let mut length = a.bytes().zip(b.bytes()).take_while(|(x, y)| x == y).count();
     while !b.is_char_boundary(length) {
         length -= 1;
@@ -447,10 +409,10 @@ fn put_headers(game: &Game, stored: &Stored, out: &mut Out) {
         }
         let earlier = game.headers.iter().take(index).enumerate();
         let best = earlier
-            .map(|(at, (_, other))| (shared(other, value), at))
+            .map(|(at, (_, other))| (shared_start(other, value), at))
             .max_by_key(|&(length, at)| (length, std::cmp::Reverse(at)));
         match best {
-            Some((length, at)) if length >= SHARED_MIN => {
+            Some((length, at)) if length >= SHORTEST_SHARED_START => {
                 out.uint(at as u64 + 2);
                 out.uint(length as u64);
                 out.text(value.get(length..).unwrap_or_default());
@@ -485,9 +447,6 @@ fn take_headers(stored: &Stored, input: &mut In) -> Option<Vec<(String, String)>
     Some(headers)
 }
 
-/// The value of the header `name` (`TimeControl`, say), read from packed notes without unpacking
-/// the game; None when it has none. A header whose value is a column's is read from `stored`'s
-/// columns: without them, it and a header written as sharing its start with it are unknown.
 pub(super) fn header(notes: &[u8], name: &str, stored: Option<&Stored>) -> Option<String> {
     let mut input = In(notes);
     if input.byte()? != FORMAT {
@@ -506,9 +465,6 @@ pub(super) fn header(notes: &[u8], name: &str, stored: Option<&Stored>) -> Optio
             at => {
                 let other = values.get(usize::try_from(at - 2).ok()?)?.clone();
                 let length = usize::try_from(input.uint()?).ok()?;
-                // Read whether or not it is known, so the headers after it are: a Lichess game's
-                // `UTCDate` shares its start with its `Date`, a column, and hid its
-                // `TimeControl` when this stopped at it.
                 let rest = input.text()?;
                 other.and_then(|other| Some(format!("{}{rest}", other.get(..length)?)))
             }
@@ -525,13 +481,10 @@ fn option_list(list: &Option<Vec<String>>) -> &[String] {
     list.as_deref().unwrap_or_default()
 }
 
-/// The side that played the `index`th main-line move: 0 White's first move's slot, 1 the next.
 fn side(index: usize) -> usize {
     index % 2
 }
 
-/// `game`'s headers and annotations, for a game whose moves are `stored`'s: None when it has
-/// variations (only the main line is in the move code) or would not read back exactly.
 pub(super) fn pack(game: &Game, stored: &Stored, sans: &[String]) -> Option<Vec<u8>> {
     let line: Vec<usize> = game.main_line().collect();
     if game.nodes.len() != line.len() + 1 || line.len() != sans.len() {
@@ -575,7 +528,7 @@ pub(super) fn pack(game: &Game, stored: &Stored, sans: &[String]) -> Option<Vec<
     }
     let packed = out.0;
     let back = unpack(&packed, stored, sans)?;
-    same(game, &back).then_some(packed)
+    writes_same_pgn(game, &back).then_some(packed)
 }
 
 fn put_option_list(
@@ -594,7 +547,6 @@ fn put_option_list(
     Some(())
 }
 
-/// The game `pack` packed, its main-line moves written as `sans`.
 pub(super) fn unpack(notes: &[u8], stored: &Stored, sans: &[String]) -> Option<Game> {
     let mut input = In(notes);
     if input.byte()? != FORMAT {
@@ -638,9 +590,7 @@ pub(super) fn unpack(notes: &[u8], stored: &Stored, sans: &[String]) -> Option<G
     input.0.is_empty().then_some(game)
 }
 
-/// Whether `back` writes the same PGN as `game` with its main line in standard SAN: the same
-/// headers, comments and NAGs, in the same places.
-fn same(game: &Game, back: &Game) -> bool {
+fn writes_same_pgn(game: &Game, back: &Game) -> bool {
     let annotations = |game: &Game| -> Vec<(Vec<String>, Vec<String>, Vec<u32>)> {
         game.main_line()
             .map(|id| {

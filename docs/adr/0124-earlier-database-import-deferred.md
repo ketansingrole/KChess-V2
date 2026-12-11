@@ -28,3 +28,4 @@ data always wins over the earlier database's.
 
 ## Where
 - `crates/kchess-core-store/src/store/import.rs`: `migrate`, `Target`, `from_legacy`, `read_legacy_rows`, `deferred`, `set_deferred`, `legacy_import_pending`, `insert_legacy_accounts`, `stored_game`, `LogFailure`
+- `crates/kchess-core-store/src/store/migrations.rs`: `MIGRATIONS` (`legacy_import`)
