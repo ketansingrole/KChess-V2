@@ -1,16 +1,3 @@
-//! Positions past the opening tree. The tree counts each game's first `index_depth` plies; past
-//! them a position is found through its structure (`gamedb::structure_key`: where the pawns stand
-//! and how many pieces of each kind there are), which only a capture or a pawn move changes. A
-//! game passes through a few dozen structures, not a hundred positions, so `deep` keeps, for each
-//! structure a finished game has from ply `index_depth` on, that game; a lookup replays only the
-//! games that passed through its position's structure, a handful where the tree would need every
-//! position of every game.
-//!
-//! `deep` is one row a structure bucket (the key's high bits), holding its entries (the key's low
-//! bits and the game) sorted: six bytes an entry, a lookup one row. An import gathers its entries
-//! in memory up to a bound and in sorted run files beyond, and merges them into the buckets at
-//! its end, as the tree does.
-
 use std::io::{Read, Write};
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -20,27 +7,19 @@ use crate::store::sql::Sql as _;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_domain::gamedb;
 
-/// A key's bits that pick its bucket (the high ones); the rest are stored with each entry.
 const LOW_BITS: u32 = 16;
-/// An entry in a bucket: the key's low 16 bits and the game, little-endian.
 const ENTRY: usize = 2 + 4;
-/// Entries an import holds in memory before it writes them out sorted: 64 MB.
 pub(crate) const CAPACITY: usize = 8 << 20;
-/// Entries building the index of an older file holds in memory: 128 MB.
 const BUILD_CAPACITY: usize = 16 << 20;
 
 fn io(error: std::io::Error) -> CoreError {
     CoreError::caused_by("Could not write the position index.", error)
 }
 
-/// An entry as the builder sorts it: the key above the game, so that entries sort by bucket,
-/// then by the key's low bits, then by game.
 fn entry(key: u32, game: u32) -> u64 {
     u64::from(key) << 32 | u64::from(game)
 }
 
-/// The structures a game passes through from ply `depth` on, each once, to `each`; the game's
-/// start position and its encoded moves. False when the moves are damaged.
 pub(crate) fn structures(
     start: &VariantPosition,
     code: &[u8],
@@ -52,8 +31,6 @@ pub(crate) fn structures(
     gamedb::walk_line(start, code, |pos, _| {
         if ply >= depth {
             let key = gamedb::structure_key(pos);
-            // Captures and pawn moves are for good, so a game never comes back to a structure
-            // it left: each is a run of plies, and only the change to the next is new.
             if last != Some(key) {
                 last = Some(key);
                 each(key);
@@ -64,7 +41,6 @@ pub(crate) fn structures(
     })
 }
 
-/// The entries an import adds, gathered in memory up to `capacity` and in run files beyond.
 pub(crate) struct DeepBuilder {
     entries: Vec<u64>,
     capacity: usize,
@@ -72,7 +48,6 @@ pub(crate) struct DeepBuilder {
 }
 
 impl DeepBuilder {
-    /// Run files go in a private directory inside `parent`, removed with the builder.
     pub(crate) fn new(parent: &std::path::Path, capacity: usize) -> Result<DeepBuilder> {
         Ok(DeepBuilder {
             entries: Vec::new(),
@@ -81,8 +56,6 @@ impl DeepBuilder {
         })
     }
 
-    /// The finished game `game` passes through structure `key` past the tree. A game whose id
-    /// does not fit 32 bits (four billion games in) is left out of the index.
     pub(crate) fn add(&mut self, key: u32, game: i64) -> Result<()> {
         let Ok(game) = u32::try_from(game) else {
             return Ok(());
@@ -107,7 +80,6 @@ impl DeepBuilder {
         Ok(())
     }
 
-    /// Every entry in order, to `each`.
     fn merged(mut self, mut each: impl FnMut(u64) -> Result<()>) -> Result<()> {
         if self.runs.is_empty() {
             self.entries.sort_unstable();
@@ -133,8 +105,6 @@ impl DeepBuilder {
         )
     }
 
-    /// Writes the entries into `db`'s buckets, merged with those already there. The caller holds
-    /// the transaction, if any.
     pub(crate) fn write(self, db: &Connection, cancelled: &dyn Fn() -> bool) -> Result<()> {
         let mut bucket: Option<u32> = None;
         let mut added: Vec<u8> = Vec::new();
@@ -164,14 +134,12 @@ impl DeepBuilder {
     }
 }
 
-/// An entry of a bucket's blob, as its order: the key's low bits, then the game.
 fn read_entry(bytes: &[u8; ENTRY]) -> (u16, u32) {
     let low = u16::from_le_bytes([bytes[0], bytes[1]]);
     let game = u32::from_le_bytes([bytes[2], bytes[3], bytes[4], bytes[5]]);
     (low, game)
 }
 
-/// Bucket `bucket`'s entries with `added` (sorted entries) merged in.
 fn merge_into(db: &Connection, bucket: u32, added: &[u8]) -> Result<()> {
     let earlier: Option<Vec<u8>> = db
         .prepare_cached("SELECT entries FROM deep WHERE bucket = ?1")
@@ -220,7 +188,6 @@ fn merge_into(db: &Connection, bucket: u32, added: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// The games that pass through structure `key` past the tree, in id order.
 pub fn games(db: &Connection, key: u32) -> Result<Vec<i64>> {
     let blob: Option<Vec<u8>> = db
         .prepare_cached("SELECT entries FROM deep WHERE bucket = ?1")
@@ -242,8 +209,6 @@ pub fn games(db: &Connection, key: u32) -> Result<Vec<i64>> {
         .collect())
 }
 
-/// Whether `db`'s index holds every game (`meta.deep_built`); a file an older release wrote
-/// has none until it is built (`ensure`), and a lookup then replays every game past the tree.
 pub(crate) fn built(db: &Connection) -> Result<bool> {
     let has_column: bool = db
         .query_row(
@@ -263,8 +228,6 @@ pub(crate) fn built(db: &Connection) -> Result<bool> {
     .map(|built| built.flatten().unwrap_or(false))
 }
 
-/// Builds the index of a file an older release wrote (`path`, open to write as `db`), from
-/// every finished game, on every core: a few seconds a million games, once.
 pub(crate) fn ensure(db: &Connection, path: &std::path::Path) -> Result<()> {
     if built(db)? {
         return Ok(());
@@ -365,14 +328,10 @@ mod tests {
             .collect()
     }
 
-    /// The buckets are the same however small the memory, so however many runs they are merged
-    /// from, and whether the entries come in one import or are added in two; and every game is
-    /// found by its key.
     #[test]
     fn runs_and_additions_merge_to_what_one_builder_holds() {
         random::check(4, |rng| {
             let dir = tempfile::tempdir().unwrap();
-            // Few distinct high bits, so that buckets hold many entries.
             let entries: Vec<(u32, i64)> = (0..2_000)
                 .map(|_| {
                     let key = (rng.below(4) as u32) << LOW_BITS | rng.below(50) as u32;
