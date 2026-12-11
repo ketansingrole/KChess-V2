@@ -1,6 +1,3 @@
-//! `review <link|file|moves>`: review a game with the local engine, as the analysis board does,
-//! and print each side's accuracy and the moves Stockfish faults.
-
 use kchess_contracts::calls;
 use kchess_contracts::check::ReviewKey;
 use kchess_contracts::types::{
@@ -16,8 +13,6 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use crate::core::{ClientEvent, CoreClient, CoreEvent};
 use crate::wait::{Next, Wait};
 
-/// A game read for review: where it starts, its main line in SAN and in UCI, and its variant when
-/// Fairy-Stockfish reviews it (not standard chess or Chess960).
 #[derive(Debug, PartialEq)]
 pub struct Line {
     pub fen: String,
@@ -27,11 +22,6 @@ pub struct Line {
 }
 
 impl Line {
-    /// The key the core stores this line's review under: its own reading of the start position
-    /// and of the moves it reaches, by the variant's rules. Its updates and its failure carry it;
-    /// a key made from the line as written once missed a variant's or a rewritten FEN's, and the
-    /// command waited forever. `None` when the moves reach no position, which the core leaves
-    /// unreviewed.
     fn key(&self) -> Option<String> {
         let variant = self
             .variant
@@ -46,9 +36,7 @@ impl Line {
     }
 }
 
-/// Why the review keyed `key` failed, when `status` reports that.
 fn failure(status: ReviewStatus, key: &str) -> Option<String> {
-    // Stopped by another client sharing the core (Analysis): nothing more will come for it.
     if status.cancelled.as_deref() == Some(key) {
         return Some("The review was cancelled.".into());
     }
@@ -58,12 +46,10 @@ fn failure(status: ReviewStatus, key: &str) -> Option<String> {
         .map(|failed| format!("The review failed: {}", failed.message))
 }
 
-/// The variant a PGN `Variant` header names.
 pub fn pgn_variant(name: &str) -> Result<Variant, String> {
     Variant::from_pgn_name(Some(name)).ok_or_else(|| format!("Unknown variant {name}."))
 }
 
-/// The number of the move `ply` half-moves after `fen`, as the game numbers it.
 fn move_number(fen: &str, ply: usize) -> usize {
     let fields: Vec<&str> = fen.split(' ').collect();
     let first: usize = fields
@@ -73,7 +59,6 @@ fn move_number(fen: &str, ply: usize) -> usize {
     first + (ply + usize::from(fields.get(1) == Some(&"b"))) / 2
 }
 
-/// The main line of the first game in `pgn`, read by its variant's rules.
 pub fn main_line(pgn: &str) -> Result<Line, String> {
     let game = parse_pgn(pgn)
         .into_iter()
@@ -88,7 +73,6 @@ pub fn main_line(pgn: &str) -> Result<Line, String> {
         return Err("That game has no moves to review.".into());
     }
     let (fen, moves) = match variant {
-        // Read by the variant's rules, up to the first move that is not legal.
         Some(_) => {
             let line = kchess_domain::position::pgn_mainline(pgn, sans.len())
                 .ok_or("No game could be read from that PGN.")?;
@@ -119,7 +103,6 @@ pub fn main_line(pgn: &str) -> Result<Line, String> {
     })
 }
 
-/// Each side's figures and the faulted moves, numbered as in the game.
 pub fn report(line: &Line, review: &StoredReview) -> Result<Report, String> {
     let analysis =
         analyse(review).map_err(|reason| format!("The review could not be read: {reason}."))?;
@@ -145,7 +128,6 @@ pub fn report(line: &Line, review: &StoredReview) -> Result<Report, String> {
     })
 }
 
-/// What `review` prints: each side's figures and the moves Stockfish faults.
 #[derive(serde::Serialize, Debug)]
 pub struct Report {
     white: ReviewSide,
@@ -153,7 +135,6 @@ pub struct Report {
     faults: Vec<Fault>,
 }
 
-/// A faulted move, numbered as in the game.
 #[derive(serde::Serialize, Debug, PartialEq)]
 struct Fault {
     #[serde(rename = "move")]
@@ -170,7 +151,6 @@ pub async fn run(
 ) -> Result<Report, String> {
     let line = main_line(pgn)?;
     core.request(calls::ResumeOnline {}).await?;
-    // A queued request answers null; the finished review arrives as an update.
     let request = ReviewRequestFields {
         fen: line.fen.clone(),
         moves: line.moves.clone(),
@@ -229,9 +209,6 @@ mod tests {
     use super::{Fault, Judgment, Variant, main_line, report};
     use serde_json::json;
 
-    /// The line's key is the one the core stores its review under, made from the core's reading
-    /// of the start: a FEN written with other clocks, or a variant's game, once got another key,
-    /// so its updates and its failure went unrecognised and the command never ended.
     #[test]
     fn a_line_is_keyed_as_the_core_keys_its_review() {
         let core_key = |fen: &str, moves: &[&str], variant: Variant| {
@@ -245,7 +222,6 @@ mod tests {
             line.key(),
             Some(core_key(start, &["e2e4", "e7e5"], Variant::Standard))
         );
-        // A FEN header without its clocks: the core reads it with them.
         let short = main_line(
             "[SetUp \"1\"]\n[FEN \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -\"]\n\n1. e4 e5 *",
         )
@@ -255,7 +231,6 @@ mod tests {
             Some(core_key(&short.fen, &["e2e4", "e7e5"], Variant::Standard))
         );
         assert_eq!(short.key(), line.key());
-        // The line as written keys it otherwise.
         let written = kchess_domain::records::review::review_key(&short.fen, &short.moves, None);
         assert_ne!(short.key(), Some(written));
         let atomic = main_line("[Variant \"Atomic\"]\n\n1. e4 e5 *").expect("an atomic game");
@@ -272,7 +247,6 @@ mod tests {
         assert_eq!(line.sans, ["e4", "e5", "Nf3", "Nc6"]);
         assert_eq!(line.moves, ["e2e4", "e7e5", "g1f3", "b8c6"]);
         assert_eq!(line.variant, None);
-        // Another variant's moves are read by its rules: a drop is a move in Crazyhouse.
         let zh = main_line("[Variant \"Crazyhouse\"]\n\n1. e4 d5 2. exd5 Qxd5 3. P@e3 *")
             .expect("a Crazyhouse game");
         assert_eq!(zh.variant, Some(Variant::Crazyhouse));
@@ -286,14 +260,12 @@ mod tests {
             main_line("[Variant \"Bughouse\"]\n\n1. e4 *"),
             Err("Unknown variant Bughouse.".into())
         );
-        // Chess960 castles king onto rook's square or the king's, as the core accepts either.
         let fischer = main_line(
             "[Variant \"Chess960\"]\n[FEN \"4k3/8/8/8/8/8/8/1RK3R1 w GB - 0 1\"]\n\n1. O-O Kd7 2. Rfe1 *",
         )
         .expect("a Chess960 game");
         assert_eq!(fischer.sans, ["O-O", "Kd7", "Rfe1"]);
         assert_eq!(fischer.moves.len(), 3, "{:?}", fischer.moves);
-        // An empty FEN tag is the usual start, not a start with no legal move.
         let empty = main_line("[FEN \"\"]\n\n1. e4 e5 *").expect("a game from the usual start");
         assert_eq!(empty.fen, kchess_domain::rules::INITIAL_FEN);
         assert_eq!(empty.moves, ["e2e4", "e7e5"]);
@@ -301,7 +273,6 @@ mod tests {
             main_line("1. e4 e5 2. Ke3 *"),
             Err("Move 2 (Ke3) is not legal there.".into())
         );
-        // Counted from the game's own start: Black's 30th move, then White's 31st.
         assert_eq!(
             main_line(
                 "[FEN \"4k3/8/8/8/8/8/8/4K3 b - - 0 30\"]\n[SetUp \"1\"]\n\n30... Kd7 31. Ke3 *"
@@ -316,7 +287,6 @@ mod tests {
 
     #[test]
     fn a_blunder_is_reported_with_its_move_number() {
-        // Black to move at move 10: Qg4?? hangs the queen.
         let line = main_line(
             "[FEN \"rnb1kbnr/pppp1ppp/8/4p1q1/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 10\"]\n\n10... Qg4 11. Qxg4 *",
         )
