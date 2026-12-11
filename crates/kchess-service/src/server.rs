@@ -1,7 +1,3 @@
-//! The shared core service (`docs/shared-core.md`): opens the profile's core, writes
-//! `core.token` and `core.json`, and serves every client over the local socket until the last
-//! one has been gone for the idle period.
-
 use std::collections::HashMap;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -24,44 +20,30 @@ use crate::protocol::{
 };
 use crate::transport::{self, Listener, Stream};
 
-/// How long a client has to say `hello`.
 const HELLO_DEADLINE: Duration = Duration::from_secs(5);
-/// Connections that have not yet sent their `hello`; one past this is closed at once.
-const HANDSHAKES: usize = 32;
-/// Frames waiting for a client that reads slowly.
-const QUEUE: usize = 1024;
-/// How long a leaving client's queued frames may take to flush.
+const MAX_HANDSHAKES: usize = 32;
+const QUEUED_FRAMES_PER_CLIENT: usize = 1024;
 const FLUSH_DEADLINE: Duration = Duration::from_secs(2);
-/// The service log is started afresh beyond this size.
 const LOG_LIMIT: u64 = 5 * 1024 * 1024;
 
-/// How the service runs.
 pub struct ServeOptions {
-    /// The core's configuration; `data_dir` is the profile.
     pub config: Config,
-    /// How long the service waits after its last client leaves, or for its first client.
     pub idle: Duration,
 }
 
-/// A client's queue of frames, and what cuts it off.
 type Outlet = (mpsc::Sender<Frame>, Arc<Notify>);
 
-/// Where the core's log lines go: the service's own log file, or the frontend that serves the core
-/// in its own process.
 enum Sink {
     File(Mutex<Option<std::fs::File>>),
     Frontend(kchess_client::Log),
 }
 
-/// The core's host in the service: events become frames for the connections they are for.
 pub(crate) struct ServiceHost {
-    /// Each client's queue, and what cuts it off.
     clients: Mutex<HashMap<u64, Outlet>>,
     log: Sink,
 }
 
 impl ServiceHost {
-    /// The host of a core served in a frontend's own process: its lines go to the frontend's log.
     pub(crate) fn logging_to(log: kchess_client::Log) -> ServiceHost {
         ServiceHost {
             clients: Mutex::new(HashMap::new()),
@@ -101,7 +83,6 @@ impl ServiceHost {
         }
     }
 
-    /// Stops sending to a client and closes its connection.
     fn cut_off(&self, connection: u64) {
         let removed = self
             .clients
@@ -113,9 +94,6 @@ impl ServiceHost {
         }
     }
 
-    /// Queues an event for one client. A full queue drops a progress event
-    /// (`CoreEvent::coalesced`); for any other event, a terminal update included, the client is
-    /// cut off, and reconnects to read the state afresh.
     fn send(&self, connection: u64, sender: &mpsc::Sender<Frame>, event: CoreEvent) {
         let droppable = event.coalesced();
         let name = event.name();
@@ -143,7 +121,6 @@ impl ServiceHost {
     }
 }
 
-/// The frame an event crosses as, or why its payload could not be written as JSON.
 fn frame(event: CoreEvent) -> serde_json::Result<Frame> {
     Ok(Frame::Event {
         name: event.name().to_string(),
@@ -162,7 +139,6 @@ impl Host for ServiceHost {
         {
             let at = kchess_core::time::now_ms();
             let message = kchess_host::redact(message);
-            // One write per line: `writeln!` on an unbuffered file writes each piece separately.
             let line = format!("{at} {} [{scope}] {message}\n", level.name());
             let _ = file.write_all(line.as_bytes());
         }
@@ -203,19 +179,13 @@ pub(crate) struct State {
     release: String,
     protocol: String,
     active: AtomicUsize,
-    /// Room for connections still in their handshake (`HANDSHAKES`).
     handshakes: Semaphore,
-    /// A client connected or left: the idle countdown starts or stops.
-    changed: Notify,
+    clients_changed: Notify,
     shutdown: Notify,
-    /// Set, under its lock, when a sole client of another release closes this core: admission
-    /// takes the same lock, so no client is welcomed into a core that is closing.
     closing: Mutex<bool>,
 }
 
 impl State {
-    /// What serving `core` keeps: its host, the token a client's `hello` must carry, and its
-    /// clients.
     pub(crate) fn new(core: Arc<Core>, host: Arc<ServiceHost>, token: String) -> Arc<State> {
         Arc::new(State {
             core,
@@ -224,14 +194,13 @@ impl State {
             release: protocol::release(),
             protocol: protocol::protocol(),
             active: AtomicUsize::new(0),
-            handshakes: Semaphore::new(HANDSHAKES),
-            changed: Notify::new(),
+            handshakes: Semaphore::new(MAX_HANDSHAKES),
+            clients_changed: Notify::new(),
             shutdown: Notify::new(),
             closing: Mutex::new(false),
         })
     }
 
-    /// The token a client's `hello` must carry.
     pub(crate) fn token(&self) -> &str {
         &self.token
     }
@@ -299,8 +268,6 @@ pub async fn start(options: ServeOptions) -> Result<Serving, StartReport> {
     core.serve_connections();
     let core = Arc::new(core);
 
-    // The profile's lock is held (`Core::open`), so any discovery files are a dead core's: gone
-    // before binding, a client never sends a token to whatever holds the socket's name instead.
     let _ = std::fs::remove_file(profile.join(discovery::INFO_FILE));
     let _ = std::fs::remove_file(profile.join(discovery::TOKEN_FILE));
     let socket = discovery::socket_path(&profile).map_err(|error| {
@@ -313,9 +280,6 @@ pub async fn start(options: ServeOptions) -> Result<Serving, StartReport> {
             error.to_string(),
         ))
     })?;
-    // Removed while the closing core still holds the lock: once it is released, a successor may
-    // bind the same socket path and write its own discovery files, which a removal after the close
-    // took away, leaving the new core unreachable.
     {
         let profile = profile.clone();
         let socket = socket.clone();
@@ -401,7 +365,6 @@ impl Serving {
     }
 }
 
-/// Resolves when the system asks the service to stop.
 async fn terminated() {
     #[cfg(unix)]
     {
@@ -424,14 +387,11 @@ async fn terminated() {
     }
 }
 
-/// Stops the service once no client has been connected for `idle`.
 async fn idle_watch(state: Arc<State>, idle: Duration) {
     loop {
         if state.active.load(Ordering::SeqCst) == 0 {
             tokio::select! {
                 () = tokio::time::sleep(idle) => {
-                    // Decided with admission held off, as a version handoff is: a client
-                    // welcomed at the deadline keeps the core open.
                     let mut closing =
                         state.closing.lock().unwrap_or_else(|poison| poison.into_inner());
                     if state.active.load(Ordering::SeqCst) == 0 {
@@ -441,16 +401,14 @@ async fn idle_watch(state: Arc<State>, idle: Duration) {
                         return;
                     }
                 }
-                () = state.changed.notified() => {}
+                () = state.clients_changed.notified() => {}
             }
         } else {
-            state.changed.notified().await;
+            state.clients_changed.notified().await;
         }
     }
 }
 
-/// Why a client of another protocol is refused: its release, or, when both sides are the same
-/// release, a different build of it (a development build after the contracts changed).
 fn version_refusal(core: &str, client: &str) -> kchess_contracts::said::Said {
     if core == client {
         kchess_contracts::said::another_build_runs_this_profiles_core(core)
@@ -459,7 +417,6 @@ fn version_refusal(core: &str, client: &str) -> kchess_contracts::said::Said {
     }
 }
 
-/// One client, from `hello` to its last frame.
 pub(crate) async fn handle(state: Arc<State>, stream: Stream, same_user: bool) {
     let Ok(handshake) = state.handshakes.try_acquire() else {
         return;
@@ -506,7 +463,6 @@ pub(crate) async fn handle(state: Arc<State>, stream: Stream, same_user: bool) {
             .lock()
             .unwrap_or_else(|poison| poison.into_inner());
         if *closing {
-            // The core closes for another release; this client starts or finds the next one.
             return;
         }
         let connection = state.core.connect(ClientInfo {
@@ -514,22 +470,19 @@ pub(crate) async fn handle(state: Arc<State>, stream: Stream, same_user: bool) {
             release,
             capabilities,
         });
-        // Counted before the lock is let go, so an idle check that follows sees this client.
         state.active.fetch_add(1, Ordering::SeqCst);
         connection
     };
     serve_client(&state, connection, reader, writer).await;
 }
 
-/// A client welcomed as `connection`: its calls and what it is sent, until it leaves, is cut
-/// off or can no longer be written to.
 async fn serve_client(
     state: &State,
     connection: u64,
     mut reader: ReadHalf<Stream>,
     mut writer: WriteHalf<Stream>,
 ) {
-    let (sender, mut queue) = mpsc::channel::<Frame>(QUEUE);
+    let (sender, mut queue) = mpsc::channel::<Frame>(QUEUED_FRAMES_PER_CLIENT);
     let cut = Arc::new(Notify::new());
     welcome(state, connection, &sender, &cut);
     let mut writing = tokio::spawn(async move {
@@ -541,8 +494,7 @@ async fn serve_client(
     });
 
     let mut calls = Calls::default();
-    // Why the loop ended: a cut-off client's queue is not flushed, and a writer that failed is done.
-    let (mut behind, mut written) = (false, false);
+    let (mut fell_behind, mut writer_ended) = (false, false);
     loop {
         let frame = tokio::select! {
             read = read_frame(&mut reader) => match read {
@@ -550,11 +502,11 @@ async fn serve_client(
                 _ => break,
             },
             () = cut.notified() => {
-                behind = true;
+                fell_behind = true;
                 break;
             }
             _ = &mut writing => {
-                written = true;
+                writer_ended = true;
                 break;
             }
         };
@@ -572,13 +524,12 @@ async fn serve_client(
                             .into(),
                     });
                     if cancelled.is_err() {
-                        behind = true;
+                        fell_behind = true;
                         break;
                     }
                 }
             }
             Frame::Focus { focused } => state.core.focus(connection, focused),
-            // A client without a window stops only its own work, not the other clients'.
             Frame::Suspend => state.core.suspend_connection(connection),
             _ => {}
         }
@@ -587,9 +538,8 @@ async fn serve_client(
     calls.stop_all().await;
     state.host.remove(connection);
     drop(sender);
-    // A client that stopped reading can hold a write open forever: what it started still ends.
-    if !written
-        && (behind
+    if !writer_ended
+        && (fell_behind
             || tokio::time::timeout(FLUSH_DEADLINE, &mut writing)
                 .await
                 .is_err())
@@ -598,12 +548,9 @@ async fn serve_client(
     }
     state.core.disconnect(connection);
     state.active.fetch_sub(1, Ordering::SeqCst);
-    state.changed.notify_one();
+    state.clients_changed.notify_one();
 }
 
-/// Welcomes a client and registers it for events: `welcome` comes first, then which window
-/// alerts now, then every event, so a client that joins while another window keeps focus learns
-/// the owner although it does not change. `cut` is notified when it falls behind.
 fn welcome(state: &State, connection: u64, sender: &mpsc::Sender<Frame>, cut: &Arc<Notify>) {
     let _ = sender.try_send(Frame::Welcome {
         connection,
@@ -621,12 +568,9 @@ fn welcome(state: &State, connection: u64, sender: &mpsc::Sender<Frame>, cut: &A
         }
         state.host.add(connection, sender.clone(), Arc::clone(cut));
     });
-    state.changed.notify_one();
+    state.clients_changed.notify_one();
 }
 
-/// Refuses a client of another protocol, and closes the core when nobody else uses it, so the
-/// client can start its own release's. Decided with admission held off: a client welcomed
-/// meanwhile keeps the core open.
 async fn refuse_version<W: tokio::io::AsyncWrite + Unpin>(
     state: &State,
     writer: &mut W,
@@ -665,13 +609,10 @@ async fn refuse_version<W: tokio::io::AsyncWrite + Unpin>(
     )
     .await;
     if sole {
-        // Nobody else uses this core: it closes so the client can start its own release's.
         state.shutdown.notify_one();
     }
 }
 
-/// A connection's calls: those running, by id, and those stopped while it stays, each of which
-/// may still be in a step (`stop_calls`).
 #[derive(Default)]
 struct Calls {
     running: Arc<Mutex<HashMap<u64, JoinHandle<()>>>>,
@@ -679,8 +620,6 @@ struct Calls {
 }
 
 impl Calls {
-    /// Starts call `id` of `connection`, whose answer goes to `sender`. Answers false when the
-    /// calls can no longer be held.
     #[expect(
         clippy::disallowed_types,
         reason = "a call's arguments go to the core as the client sent them, by its method's name"
@@ -695,16 +634,10 @@ impl Calls {
         args: Vec<serde_json::Value>,
     ) -> bool {
         let (core, sender, running) = (Arc::clone(core), sender.clone(), Arc::clone(&self.running));
-        // Started here, in the order the client sent its calls: a spawned task starts
-        // whenever a worker picks it up, so a stop sent before a start could stop
-        // nothing and leave the start running.
         let call =
             kchess_core::tasks::started(
                 async move { core.call_as(connection, &method, args).await },
             );
-        // Held until the call is registered: another worker may finish a quick call
-        // before `spawn` returns, and its `remove` must find the entry, or the entry
-        // (and the finished task it keeps allocated) would stay until the window closes.
         let Ok(mut registered) = self.running.lock() else {
             return false;
         };
@@ -722,7 +655,6 @@ impl Calls {
             };
             let _ = sender.send(frame).await;
         });
-        // A reused id replaces nothing still running: the earlier call is stopped.
         let earlier = registered.insert(id, task);
         drop(registered);
         if let Some(earlier) = earlier {
@@ -731,7 +663,6 @@ impl Calls {
         true
     }
 
-    /// Stops call `id`; answers whether it was running.
     fn cancel(&mut self, id: u64) -> bool {
         let task = self
             .running
@@ -745,23 +676,17 @@ impl Calls {
         true
     }
 
-    /// Stops every call and waits until none is running.
     async fn stop_all(self) {
         stop_calls(&self.running, self.stopped).await;
     }
 }
 
-/// Stops one call while its connection stays, kept with the others stopped until it ends.
 fn stop(task: JoinHandle<()>, stopped: &mut Vec<JoinHandle<()>>) {
     task.abort();
     stopped.retain(|task| !task.is_finished());
     stopped.push(task);
 }
 
-/// Stops a connection's calls and waits until none is running, those `stopped` earlier too. An
-/// abort lands at a call's next await: one being run on another worker right now could otherwise
-/// start this connection's analysis (or a watch) after `disconnect` forgot it, and nothing would
-/// ever stop that engine. Each ends at its next await, so the wait is short.
 async fn stop_calls(calls: &Mutex<HashMap<u64, JoinHandle<()>>>, stopped: Vec<JoinHandle<()>>) {
     let mut stopping: Vec<JoinHandle<()>> = calls
         .lock()
@@ -776,15 +701,11 @@ async fn stop_calls(calls: &Mutex<HashMap<u64, JoinHandle<()>>>, stopped: Vec<Jo
     }
 }
 
-/// Writes `frame` to a client. An answer too large for a frame goes as an error in its place,
-/// so the connection lasts: one (every study of a big account) once ended it, and with it every
-/// answer and event after.
 async fn send<W: tokio::io::AsyncWrite + Unpin>(
     writer: &mut W,
     frame: &Frame,
 ) -> std::io::Result<()> {
     match (write_frame(writer, frame).await, frame) {
-        // Nothing of it was written: the frame was refused before any byte went.
         (Err(error), Frame::Result { id, .. })
             if error.kind() == std::io::ErrorKind::InvalidData =>
         {
@@ -804,8 +725,6 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// An answer over the frame limit reaches the client as an error, and the connection goes
-    /// on: the server once stopped writing to it.
     #[tokio::test]
     async fn an_answer_too_large_for_a_frame_is_sent_as_an_error() {
         let mut written = Vec::new();

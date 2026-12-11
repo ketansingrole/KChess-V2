@@ -1,7 +1,3 @@
-//! Watch's lists of live games beside the watched one: the followed players' games (a games
-//! stream), a TV channel's other games, who is streaming, Lichess's simuls, the boards watched side by side, and
-//! the spectators' chat of the watched game.
-
 use super::*;
 use crate::board::{BoardState, ChessBoard, Previews};
 use kchess_contracts::check::{GameId, GameIds, StreamUsers, TvChannelKey, Username};
@@ -18,62 +14,41 @@ use kchess_ui_app::loading::Loading;
 use kchess_ui_app::log::ResultExt as _;
 use std::time::Instant;
 
-/// How often the watched game's chat is looked at, to read it when it is due
-/// (`kchess_domain::watch_chat`).
 const CHAT_TIMER: Duration = Duration::from_secs(1);
-/// The most boards watched side by side.
 pub(super) const MOST_BOARDS: usize = 12;
-/// The most followed players Lichess streams the games of.
-const MOST_STREAMED: usize = 300;
-/// Updates of a games stream that came before the core said which stream they are (kept, newest
-/// last).
-const EARLY_KEPT: usize = 8;
-/// The narrowest board of the boards side by side.
-const BOARD_MIN: Pixels = px(220.);
+const LICHESS_MOST_STREAMED_PLAYERS: usize = 300;
+const MOST_EARLY_UPDATES_KEPT: usize = 8;
+const BOARD_MIN_WIDTH: Pixels = px(220.);
 const BOARD_GAP: Pixels = kchess_ui::space::CARD_GAP;
 
-/// What the lists of live games hold.
 #[derive(Default)]
 pub(crate) struct Games {
-    /// The followed players' games against each other, from the games stream.
     pub(super) following: Vec<LiveGame>,
     following_session: Option<u64>,
     following_turn: Epoch,
     pub(super) following_error: Option<Said>,
-    /// The games picked to watch side by side, in the order they were picked.
     pub(super) picked: Vec<String>,
-    /// What the boards' stream knows of them.
     pub(super) boards: Vec<LiveGame>,
     boards_session: Option<u64>,
     boards_turn: Epoch,
-    /// The boards' stream was asked for and has not answered: games picked meanwhile are added
-    /// once it has.
     boards_starting: bool,
     pub(super) boards_error: Option<Said>,
     board_previews: Previews,
     early: Vec<GamesUpdate>,
-    /// The TV channel's other games.
     pub(super) more: Vec<LiveGame>,
     pub(super) more_load: Loading,
     more_channel: Option<String>,
     more_previews: Previews,
     pub(super) streamers: Vec<LiveStreamer>,
     pub(super) streamers_load: Loading,
-    /// Lichess's simuls: those running, then those taking players.
     pub(super) simuls: Vec<Simul>,
     pub(super) simuls_load: Loading,
-    /// The watched game's spectator chat, and when to read it again.
     pub(super) chat: WatchChat<ChatLine>,
-    /// Reads it when due, though no move comes: a player may think for minutes.
     chat_timer: Option<Task<()>>,
-    /// Where the chat's clock starts.
     chat_origin: Option<Instant>,
-    /// Finding a player's game to watch: only the latest counts.
     player_lookup: Epoch,
 }
 
-/// A small game card: the player at the top, the board (which `open` opens), the player at the
-/// bottom and a status line. A channel's earlier games and its other games draw it alike.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn game_card(
     board_id: ElementId,
@@ -111,7 +86,6 @@ pub(super) fn game_card(
         .child(status)
 }
 
-/// A preview of a listed game's position, as White sees it.
 fn preview_state(game: &LiveGame) -> Option<BoardState> {
     let fen = game.fen.as_deref()?;
     let variant = game.variant.played().unwrap_or_default();
@@ -123,12 +97,10 @@ fn preview_state(game: &LiveGame) -> Option<BoardState> {
     ))
 }
 
-/// A listed game's players, "White – Black".
 fn pairing(game: &LiveGame) -> String {
     format!("{} – {}", label(&game.white), label(&game.black))
 }
 
-/// How a listed game stands: being played, or its result.
 fn game_status(game: &LiveGame) -> String {
     if !game.finished {
         return text::watch::PLAYING_NOW.into();
@@ -149,10 +121,6 @@ fn game_status(game: &LiveGame) -> String {
 }
 
 impl WatchPage {
-    /* ── Following: the followed players' games ── */
-
-    /// Follow the games the followed players play against each other, from now on. The list
-    /// beside them is also told who is playing anyone (`refresh_presence`).
     pub(super) fn follow_players_games(&mut self, cx: &mut Context<Self>) {
         self.stop_following(cx);
         let names: Vec<String> = crate::accounts::handle(cx)
@@ -160,7 +128,7 @@ impl WatchPage {
             .tracked()
             .into_iter()
             .map(|friend| friend.username)
-            .take(MOST_STREAMED)
+            .take(LICHESS_MOST_STREAMED_PLAYERS)
             .collect();
         if names.is_empty() || Self::playing_own_game(cx) {
             return;
@@ -205,7 +173,6 @@ impl WatchPage {
         self.games.following_error = None;
     }
 
-    /// A games stream's update: the followed players' games, or the boards'.
     pub(super) fn receive_games(&mut self, update: GamesUpdate, cx: &mut Context<Self>) {
         let ended = update.ended == Some(true);
         if Some(update.session) == self.games.following_session {
@@ -239,9 +206,8 @@ impl WatchPage {
                 );
             }
         } else {
-            // Perhaps a stream the core has not answered for yet.
             self.games.early.push(update);
-            if self.games.early.len() > EARLY_KEPT {
+            if self.games.early.len() > MOST_EARLY_UPDATES_KEPT {
                 self.games.early.remove(0);
             }
             return;
@@ -259,19 +225,14 @@ impl WatchPage {
         }
     }
 
-    /* ── Boards side by side ── */
-
-    /// Whether `id` is among the boards side by side.
     pub(super) fn on_boards(&self, id: &str) -> bool {
         self.games.picked.iter().any(|picked| picked == id)
     }
 
-    /// Whether another board fits.
     pub(super) fn boards_full(&self) -> bool {
         self.games.picked.len() >= MOST_BOARDS
     }
 
-    /// Watch `id` beside the other boards: added to the open stream, or one opened.
     pub(super) fn add_board(&mut self, id: String, cx: &mut Context<Self>) {
         if self.on_boards(&id) || self.boards_full() {
             return;
@@ -285,9 +246,6 @@ impl WatchPage {
         cx.notify();
     }
 
-    /// No longer watch `id` beside the others; the last one closes the boards' stream. Lichess's
-    /// stream takes games in but never lets one go, so the others reopen it without `id`: kept
-    /// in it, removed boards once counted against its limit until no board could be added.
     pub(super) fn remove_board(&mut self, id: &str, cx: &mut Context<Self>) {
         if !self.on_boards(id) {
             return;
@@ -304,7 +262,6 @@ impl WatchPage {
         cx.notify();
     }
 
-    /// Open the boards' stream for the games picked.
     pub(super) fn start_boards(&mut self, cx: &mut Context<Self>) {
         self.stop_boards(cx);
         if self.games.picked.is_empty() || Self::playing_own_game(cx) {
@@ -334,16 +291,15 @@ impl WatchPage {
                     Ok(session) => {
                         this.games.boards_session = Some(session);
                         this.replay_early_games(cx);
-                        // Games picked while it started join it now.
-                        let later: Vec<String> = this
+                        let picked_while_starting: Vec<String> = this
                             .games
                             .picked
                             .iter()
                             .filter(|id| !ids.contains(id))
                             .cloned()
                             .collect();
-                        if !later.is_empty() {
-                            this.add_to_boards(session, later, cx);
+                        if !picked_while_starting.is_empty() {
+                            this.add_to_boards(session, picked_while_starting, cx);
                         }
                     }
                     Err(cause) => {
@@ -388,14 +344,13 @@ impl WatchPage {
         stop_games(self.games.boards_session.take(), cx);
     }
 
-    /* ── TV: the channel's other games ── */
-
-    /// The channel's best games in progress, beside its featured one.
-    pub(super) fn load_more_games(&mut self, channel: &str, cx: &mut Context<Self>) {
-        // Shown, or on its way: the page showing again does not ask twice.
-        if self.games.more_channel.as_deref() == Some(channel)
+    fn more_games_shown_or_on_their_way(&self, channel: &str) -> bool {
+        self.games.more_channel.as_deref() == Some(channel)
             && (!self.games.more.is_empty() || self.games.more_load.busy())
-        {
+    }
+
+    pub(super) fn load_more_games(&mut self, channel: &str, cx: &mut Context<Self>) {
+        if self.more_games_shown_or_on_their_way(channel) {
             return;
         }
         self.games.more.clear();
@@ -426,8 +381,6 @@ impl WatchPage {
         );
     }
 
-    /* ── Streamers ── */
-
     pub(super) fn load_streamers(&mut self, cx: &mut Context<Self>) {
         let request = cx.global::<AppCore>().lookup(calls::LiveStreamers {});
         self.games.streamers_load.load(
@@ -438,8 +391,6 @@ impl WatchPage {
             |page, answer, _| page.games.streamers = answer.unwrap_or_default(),
         );
     }
-
-    /* ── Simuls ── */
 
     pub(super) fn load_simuls(&mut self, cx: &mut Context<Self>) {
         let request = cx.global::<AppCore>().lookup(calls::CurrentSimuls {});
@@ -452,16 +403,12 @@ impl WatchPage {
         );
     }
 
-    /// Watch a game a list of this tab offers, staying on the tab.
     fn watch_from_list(&mut self, id: &str, cx: &mut Context<Self>) {
         self.stop(cx);
         self.error = None;
         self.watch(Target::Game(id.to_string()), cx);
     }
 
-    /* ── A player's game ── */
-
-    /// Watch the game `name` is playing, as Lichess finds it; says so when they are not playing.
     pub(crate) fn watch_player(&mut self, name: &str, cx: &mut Context<Self>) {
         if !matches!(self.tab, Tab::Streamers | Tab::Simuls | Tab::Friends) {
             self.tab = Tab::Friends;
@@ -498,15 +445,10 @@ impl WatchPage {
         self.games.player_lookup.hold(task);
     }
 
-    /// A lookup of a player's game no longer leads anywhere: something else is watched.
     pub(super) fn forget_player_lookup(&mut self) {
         self.games.player_lookup.invalidate();
     }
 
-    /* ── The watched game's chat ── */
-
-    /// The watched game's frame came: read its spectator chat when the game changes, and on a
-    /// timer while it goes on and once it finished (`kchess_domain::watch_chat`).
     pub(super) fn read_chat(&mut self, cx: &mut Context<Self>) {
         let Some(frame) = &self.live.frame else {
             return;
@@ -526,7 +468,6 @@ impl WatchPage {
         }));
     }
 
-    /// Seconds on the chat's clock: the executor's, which tests drive.
     fn chat_now(&mut self, cx: &mut Context<Self>) -> f64 {
         let now = cx.background_executor().now();
         let origin = *self.games.chat_origin.get_or_insert(now);
@@ -540,7 +481,6 @@ impl WatchPage {
             })
         }));
         cx.spawn(async move |this, cx| {
-            // The chat is beside the game: a failed read keeps what was shown.
             let lines = answer.await.warn_on_err();
             this.update(cx, |this, cx| {
                 if this.games.chat.settle(&read, lines) {
@@ -557,7 +497,6 @@ impl WatchPage {
         self.games.chat_timer = None;
     }
 
-    /// The watched game's spectator chat, when anyone wrote in it.
     pub(super) fn chat_section(&self, palette: &Palette) -> Option<AnyElement> {
         let lines = self.games.chat.lines();
         if lines.is_empty() {
@@ -580,9 +519,6 @@ impl WatchPage {
         )
     }
 
-    /* ── Drawing ── */
-
-    /// "Add to boards", or "On the boards" once there.
     fn board_button(&self, id: ElementId, game: &str, cx: &mut Context<Self>) -> Button {
         let on = self.on_boards(game);
         let game = game.to_string();
@@ -605,8 +541,6 @@ impl WatchPage {
             .on_click(cx.listener(move |this, _, _, cx| this.add_board(game.clone(), cx)))
     }
 
-    /// The Following tab's rows: the followed players' games against each other, then each
-    /// followed player Lichess says is playing someone else.
     pub(super) fn following_rows(
         &self,
         playing: Vec<(String, Option<String>)>,
@@ -616,8 +550,7 @@ impl WatchPage {
         let disabled = Self::playing_own_game(cx);
         let mut rows = Vec::new();
         let names = crate::accounts::handle(cx).read(cx).tracked();
-        // Lichess streams ids; the list names players as they are followed.
-        let shown = |player: &WatchPlayer| {
+        let as_followed = |player: &WatchPlayer| {
             names
                 .iter()
                 .find(|friend| friend.username.eq_ignore_ascii_case(&player.name))
@@ -641,8 +574,8 @@ impl WatchPage {
                             .flex_1()
                             .min_w_0()
                             .text_label()
-                            .child(div().truncate().child(shown(&game.white)))
-                            .child(div().truncate().child(shown(&game.black))),
+                            .child(div().truncate().child(as_followed(&game.white)))
+                            .child(div().truncate().child(as_followed(&game.black))),
                     )
                     .child(self.board_button(("watch-following-board", index).into(), &id, cx))
                     .child(
@@ -658,8 +591,7 @@ impl WatchPage {
                     .into_any_element(),
             );
         }
-        // A player in one of those games is listed once.
-        let in_game = |name: &str| {
+        let in_listed_game = |name: &str| {
             self.games.following.iter().any(|game| {
                 game.white.name.eq_ignore_ascii_case(name)
                     || game.black.name.eq_ignore_ascii_case(name)
@@ -667,7 +599,7 @@ impl WatchPage {
         };
         for (index, (name, game)) in playing
             .into_iter()
-            .filter(|(name, _)| !in_game(name))
+            .filter(|(name, _)| !in_listed_game(name))
             .enumerate()
         {
             let watched = name.clone();
@@ -713,9 +645,6 @@ impl WatchPage {
         rows
     }
 
-    /// A list beside the watched game whose rows each watch someone's game (Streamers,
-    /// Simuls): its heading with a refresh button, the load's error, `empty` when there are no
-    /// rows, and the rows.
     #[allow(clippy::too_many_arguments)]
     fn watch_list(
         &self,
@@ -818,8 +747,6 @@ impl WatchPage {
             )
     }
 
-    /// The Streamers tab's list beside the watched game: who is streaming, each one's game a
-    /// click away.
     pub(super) fn streamers_list(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let rows = self
             .games
@@ -853,8 +780,6 @@ impl WatchPage {
         )
     }
 
-    /// The Simuls tab's list beside the watched game: the simuls running now, each host's game
-    /// a click away, then those still taking players.
     pub(super) fn simuls_list(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let rows = self
             .games
@@ -885,7 +810,6 @@ impl WatchPage {
         )
     }
 
-    /// TV's "More games": the channel's best games in progress, each watchable.
     pub(super) fn more_games(
         &mut self,
         cx: &mut Context<Self>,
@@ -974,7 +898,6 @@ impl WatchPage {
         )
     }
 
-    /// One picked game's board, its players and status, Remove board; it opens the game.
     fn picked_board(
         &mut self,
         index: usize,
@@ -1058,7 +981,6 @@ impl WatchPage {
         .into_any_element()
     }
 
-    /// The Boards tab: the games picked, side by side, each one's board and result.
     pub(super) fn boards_body(
         &mut self,
         window: &mut Window,
@@ -1089,7 +1011,7 @@ impl WatchPage {
                 .into_any_element();
         }
         let width = self.layout.width(window) - side_padding(window) * 2.;
-        let (count, cell_width) = widgets::columns(width, BOARD_MIN, BOARD_GAP);
+        let (count, cell_width) = widgets::columns(width, BOARD_MIN_WIDTH, BOARD_GAP);
         let picked = self.games.picked.clone();
         let cells: Vec<AnyElement> = picked
             .iter()
@@ -1105,7 +1027,6 @@ impl WatchPage {
     }
 }
 
-/// `stopGames` for `session` alone, if there is one.
 pub(crate) fn stop_games(session: Option<u64>, cx: &mut App) {
     let Some(session) = session else {
         return;
@@ -1127,15 +1048,11 @@ pub(crate) fn stop_games(session: Option<u64>, cx: &mut App) {
     .detach();
 }
 
-/// What a row of a list of people's games watches.
 enum Watch {
-    /// The game this player is playing, as Lichess finds it when the row is clicked.
     Player(String),
     Game(String),
 }
 
-/// A row of `watch_list`: who, a line under it, and what clicking it watches (nothing for a row
-/// that only informs).
 struct WatchRow {
     id: &'static str,
     shown: String,
@@ -1143,13 +1060,10 @@ struct WatchRow {
     watch: Option<Watch>,
 }
 
-/// "watch-streamers" from "watch-streamers-refresh": the list's own id.
 fn rows_id(refresh: &'static str) -> &'static str {
     refresh.strip_suffix("-refresh").unwrap_or(refresh)
 }
 
-/// A simul's line: its host's rating, its variants, and its games or the players waiting and
-/// when it starts.
 fn simul_line(simul: &Simul) -> String {
     let mut parts = Vec::new();
     if let Some(rating) = simul.host_rating {

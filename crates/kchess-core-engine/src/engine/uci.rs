@@ -1,11 +1,3 @@
-//! UCI engine processes. A controller owns the process, its pipes,
-//! every deadline, termination and the option cache; consumers own positions and the meaning of
-//! `info` lines. Cancellation flows through `CancellationToken`s. Dropping a controller
-//! terminates its process; a dropped future never leaves a search running unobserved.
-//!
-//! Engine registries (maintenance, closing every engine) live in an `EngineHub`, so independent
-//! cores and parallel tests do not share one another's engines.
-
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
@@ -24,28 +16,20 @@ use tokio_util::sync::CancellationToken;
 use crate::host::{Host, Level};
 use kchess_contracts::error::{CoreError, Result};
 
-/// The constructor's default deadline for the handshake and `isready`.
 #[doc(hidden)]
 pub const DEFAULT_DEADLINE: Duration = Duration::from_secs(10);
-/// How long a search may take to acknowledge `stop` before the engine is failed.
 const STOP_DEADLINE: Duration = Duration::from_secs(2);
-/// After a termination request, the process is killed if it has not exited by then.
 const TERMINATION_DEADLINE: Duration = Duration::from_secs(1);
-/// How long maintenance and shutdown wait for engines to exit.
 pub(crate) const EXIT_DEADLINE: Duration = Duration::from_secs(4);
-/// Engines that outlived `EXIT_DEADLINE` during a replacement.
 pub(crate) const EXIT_TIMEOUT_MESSAGE: kchess_contracts::said::Said =
     kchess_contracts::said::STOCKFISH_DID_NOT_EXIT_THE_PREVIOUS_ENGINE;
-/// The longest output line an engine may write; a longer one fails the engine.
 const LINE_LIMIT: u64 = 1_000_000;
-/// Bytes of stderr kept for failure diagnostics.
 const STDERR_LIMIT: usize = 2048;
 
 type Matcher = Arc<dyn Fn(&str) -> bool + Send + Sync>;
 type OnLine = Box<dyn FnMut(&str) + Send>;
 type LineSink = Arc<Mutex<OnLine>>;
 
-/// The search was stopped on purpose.
 #[doc(hidden)]
 pub fn search_cancelled() -> CoreError {
     CoreError::aborted(kchess_contracts::said::ENGINE_SEARCH_CANCELLED)
@@ -53,7 +37,6 @@ pub fn search_cancelled() -> CoreError {
 
 use crate::tasks::lock;
 
-/// Resolves when `cancel` fires; never resolves without a token.
 pub(crate) async fn cancelled_or_pending(cancel: Option<&CancellationToken>) {
     match cancel {
         Some(token) => token.cancelled().await,
@@ -65,7 +48,6 @@ fn stopped_unexpectedly() -> CoreError {
     CoreError::new(kchess_contracts::said::STOCKFISH_STOPPED_UNEXPECTEDLY_CHOOSE_ANOTHER_ENGINE_OR)
 }
 
-/// Owns the engines this core started, so maintenance and shutdown can reach them.
 pub struct EngineHub {
     host: Arc<dyn Host>,
     exit_deadline: Duration,
@@ -73,8 +55,6 @@ pub struct EngineHub {
     controllers: Mutex<Vec<Weak<Inner>>>,
 }
 
-/// Holds the maintenance flag: no engine may start while it lives. Dropping it clears the flag
-/// on every exit path.
 pub struct MaintenanceHold(Arc<AtomicBool>);
 
 impl Drop for MaintenanceHold {
@@ -93,8 +73,6 @@ impl EngineHub {
         }
     }
 
-    /// Refuses new engines, runs `stop_owners`, and waits
-    /// for every engine to exit. The returned hold keeps engines refused until it is dropped.
     #[doc(hidden)]
     pub async fn suspend(&self, stop_owners: impl FnOnce()) -> Result<MaintenanceHold> {
         self.assert_available()?;
@@ -105,7 +83,6 @@ impl EngineHub {
         Ok(hold)
     }
 
-    /// Replaces the 4 s exit deadline; tests use it to reach the retained-executable path quickly.
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn with_exit_deadline(mut self, deadline: Duration) -> EngineHub {
@@ -113,7 +90,6 @@ impl EngineHub {
         self
     }
 
-    /// Refuses new engines while an executable is being replaced.
     #[doc(hidden)]
     pub fn assert_available(&self) -> Result<()> {
         if self.maintenance.load(Ordering::SeqCst) {
@@ -124,7 +100,6 @@ impl EngineHub {
         Ok(())
     }
 
-    /// Terminates every engine and waits for their exit.
     pub async fn close_engines(&self) -> Result<()> {
         self.close_all(kchess_contracts::said::STOCKFISH_DID_NOT_EXIT_DURING_SHUTDOWN)
             .await
@@ -154,15 +129,12 @@ impl EngineHub {
     }
 }
 
-/// A running UCI process. Dropping it terminates the process.
 #[doc(hidden)]
 pub struct UciController {
     inner: Arc<Inner>,
 }
 
 impl UciController {
-    /// Spawns `command` with piped stdio and starts the `uci`/`isready` handshake in the
-    /// background; `ready` reports its outcome. Must be called inside a Tokio runtime.
     #[doc(hidden)]
     pub fn start(
         hub: &EngineHub,
@@ -201,8 +173,7 @@ impl UciController {
             ready_tx,
         });
         hub.register(&inner);
-        // A panicking pipe task fails the engine, so its waiters are answered and it is stopped.
-        let guarded = |work: Pin<Box<dyn Future<Output = ()> + Send>>| {
+        let spawn_failing_on_panic = |work: Pin<Box<dyn Future<Output = ()> + Send>>| {
             let inner = Arc::clone(&inner);
             crate::tasks::spawn_guarded(work, move || {
                 inner.fail(CoreError::new(
@@ -210,38 +181,33 @@ impl UciController {
                 ));
             });
         };
-        guarded(Box::pin(reap(Arc::clone(&inner), child, kill_requests)));
-        guarded(Box::pin(write_commands(
+        spawn_failing_on_panic(Box::pin(reap(Arc::clone(&inner), child, kill_requests)));
+        spawn_failing_on_panic(Box::pin(write_commands(
             Arc::clone(&inner),
             stdin,
             write_queue,
         )));
-        guarded(Box::pin(read_lines(Arc::clone(&inner), stdout)));
-        guarded(Box::pin(read_stderr(Arc::clone(&inner), stderr)));
-        guarded(Box::pin(initialize(Arc::clone(&inner))));
+        spawn_failing_on_panic(Box::pin(read_lines(Arc::clone(&inner), stdout)));
+        spawn_failing_on_panic(Box::pin(read_stderr(Arc::clone(&inner), stderr)));
+        spawn_failing_on_panic(Box::pin(initialize(Arc::clone(&inner))));
         Ok(UciController { inner })
     }
 
-    /// Resolves once `uci` and `isready` have been answered, or fails with the startup error.
     #[doc(hidden)]
     pub async fn ready(&self) -> Result<()> {
         self.inner.ready().await
     }
 
-    /// The error that failed this engine, if any.
     #[doc(hidden)]
     pub fn failed(&self) -> Option<CoreError> {
         self.inner.failure()
     }
 
-    /// Queues one command line; it is written in order and never contains a line break.
     #[doc(hidden)]
     pub fn write(&self, command: &str) -> Result<()> {
         self.inner.write(command)
     }
 
-    /// Sends `command` and waits for the first line matching `matches`. `on_line` sees every
-    /// line while the wait lasts. A `timeout` that elapses fails the whole engine.
     #[doc(hidden)]
     pub async fn command(
         &self,
@@ -253,8 +219,6 @@ impl UciController {
         self.inner.command(command, matches, timeout, on_line).await
     }
 
-    /// Runs one search. Cancelling `cancel` sends `stop`; a search that does not acknowledge it
-    /// within 2 s fails the engine. A cancelled search reports `search_cancelled()`.
     #[doc(hidden)]
     pub async fn search(
         &self,
@@ -266,19 +230,15 @@ impl UciController {
         self.inner.search(command, on_line, timeout, cancel).await
     }
 
-    /// Fails the engine with `search_cancelled()`, terminates the process and forgets its options.
     pub fn close(&self) {
         self.inner.close();
     }
 
-    /// Resolves when the process has exited.
     #[doc(hidden)]
     pub async fn closed(&self) {
         self.inner.closed().await;
     }
 
-    /// Writes only options whose value changed since the last confirmed sync, then `isready`
-    /// once when anything changed. Order follows `options`.
     #[doc(hidden)]
     pub async fn ensure_options(&self, options: &[(&str, &str)]) -> Result<()> {
         self.inner.ensure_options(options).await
@@ -306,8 +266,6 @@ struct Waiter {
     reply: Option<oneshot::Sender<Result<String>>>,
 }
 
-/// Shared by the controller handle and its background tasks. Tasks hold `Arc<Inner>`; the
-/// public handle does not, so dropping the handle closes the engine.
 struct Inner {
     host: Arc<dyn Host>,
     deadline: Duration,
@@ -321,11 +279,6 @@ struct Inner {
     ready_tx: watch::Sender<Option<Result<()>>>,
 }
 
-/// Abandons a command's waiter when its future is dropped before the answer came. The waiter
-/// stays in line with no one to tell: the command was sent, so its answer is still on the way,
-/// and it must absorb that answer rather than let it answer the next command waiting for the
-/// same line (a dropped `isready` once let its `readyok` confirm the next options change before
-/// the engine had read it).
 struct ListenerGuard<'a> {
     inner: &'a Inner,
     id: u64,
@@ -341,9 +294,6 @@ impl Drop for ListenerGuard<'_> {
     }
 }
 
-/// Clears the searching flag and the stop token on every exit path. A search that did not
-/// complete (its future dropped, or it failed) fails the engine: its `bestmove` is still on the
-/// way and would answer the next search on this process, so the process is not reused.
 struct SearchGuard<'a> {
     inner: &'a Inner,
     completed: bool,
@@ -514,8 +464,6 @@ impl Inner {
                     }
                     stop_at = Some(Instant::now() + STOP_DEADLINE);
                 }
-                // Guarded on the search's own stop, not the caller's token: a token cancelled
-                // just before the first poll must still stop the search.
                 _ = cancelled_or_pending(cancel), if cancel.is_some() && !stop.is_cancelled() => {
                     stop.cancel();
                 }
@@ -526,12 +474,7 @@ impl Inner {
             }
         };
         let line = result?;
-        // The search completed (even if cancelled): do not send a second `stop` on drop.
-        // A cancelled search already sent `stop` above; a completed one needs none.
         _searching.completed = true;
-        // Cancelled as the engine finished: its last lines were dropped as cancelled, so the
-        // search is not complete either. The finished reply could win the race with the stop,
-        // and a stopped analysis was published (and kept) as completed.
         if cancelled || stop.is_cancelled() || cancel.is_some_and(CancellationToken::is_cancelled) {
             return Err(search_cancelled());
         }
@@ -560,9 +503,6 @@ impl Inner {
             return Ok(());
         }
         {
-            // Once sent, the engine may hold the new values even if this wait is dropped (a client
-            // that leaves mid-search): forget the old ones now, recorded again once acknowledged,
-            // so the next search sends them instead of trusting a stale cache.
             let mut known = lock(&self.options);
             for (name, _) in &pending {
                 known.remove(*name);
@@ -572,7 +512,6 @@ impl Inner {
             self.write(&format!("setoption name {name} value {value}"))?;
         }
         if let Err(cause) = self.sync().await {
-            // A failed engine is recreated; its replacement must configure from scratch.
             self.clear_engine_options();
             return Err(cause);
         }
@@ -583,8 +522,6 @@ impl Inner {
         Ok(())
     }
 
-    /// Records a failure once: waiters get the error and the process is terminated (the reaper
-    /// escalates to a kill after `TERMINATION_DEADLINE`).
     fn fail(&self, error: CoreError) {
         let waiters = {
             let mut state = lock(&self.state);
@@ -615,12 +552,9 @@ impl Inner {
                 let _ = reply.send(Err(error.clone()));
             }
         }
-        // The reaper is already gone when the process exited on its own; nothing to kill then.
         let _ = self.kill.send(());
     }
 
-    /// Hands one stdout line to every listener: `on_line` first, then the match. Callbacks run
-    /// without the state lock, so they may call back into the controller.
     fn dispatch(&self, line: &str) {
         let listeners: Vec<(u64, Matcher, Option<LineSink>)> = lock(&self.state)
             .listeners
@@ -636,8 +570,6 @@ impl Inner {
         if listeners.is_empty() {
             return;
         }
-        // The engine answers commands in the order they were sent, so a line answers only the
-        // oldest waiter it matches: two `isready`s get one `readyok` each.
         let mut matched = None;
         for (id, matches, sink) in &listeners {
             if let Some(sink) = sink {
@@ -653,8 +585,6 @@ impl Inner {
             return;
         };
         let mut state = lock(&self.state);
-        // A listener the engine's failure answered meanwhile is gone; an abandoned one is
-        // removed with no one to tell.
         if let Some(at) = state.listeners.iter().position(|waiter| waiter.id == id) {
             let mut waiter = state.listeners.remove(at);
             if let Some(reply) = waiter.reply.take() {
@@ -688,7 +618,6 @@ async fn write_commands(
     mut queue: mpsc::UnboundedReceiver<String>,
 ) {
     let mut exited = inner.exit_tx.subscribe();
-    // `borrow` before the loop: an exit that already happened is seen, not awaited.
     let done = *exited.borrow();
     if done {
         return;
@@ -718,7 +647,7 @@ async fn read_lines(inner: Arc<Inner>, stdout: ChildStdout) {
             .await
         {
             Ok(0) => break,
-            Ok(read) if cut_off(read, &buffer) => {
+            Ok(read) if cut_off_at_line_limit(read, &buffer) => {
                 inner.fail(CoreError::new(
                     kchess_contracts::said::INVALID_ENGINE_OUTPUT,
                 ));
@@ -737,8 +666,6 @@ async fn read_lines(inner: Arc<Inner>, stdout: ChildStdout) {
             }
         }
     }
-    // The output ended. An engine that exits ends it first, and its exit says why; one still
-    // running can answer nothing more, and a search waiting on it would wait forever.
     let mut exited = inner.exit_tx.subscribe();
     let exits = async {
         while !*exited.borrow_and_update() {
@@ -754,8 +681,7 @@ async fn read_lines(inner: Arc<Inner>, stdout: ChildStdout) {
     }
 }
 
-/// Whether a read of `read` bytes into `line` stopped at `LINE_LIMIT` before the line ended.
-fn cut_off(read: usize, line: &[u8]) -> bool {
+fn cut_off_at_line_limit(read: usize, line: &[u8]) -> bool {
     read as u64 == LINE_LIMIT && line.last() != Some(&b'\n')
 }
 
@@ -779,8 +705,6 @@ async fn read_stderr(inner: Arc<Inner>, mut stderr: ChildStderr) {
     }
 }
 
-/// Owns the child. Terminates it on request (SIGTERM, then SIGKILL after the deadline) and
-/// records how it exited.
 async fn reap(inner: Arc<Inner>, mut child: Child, mut kill: mpsc::UnboundedReceiver<()>) {
     let mut terminating = false;
     let mut kill_at: Option<Instant> = None;
@@ -831,7 +755,6 @@ async fn reap(inner: Arc<Inner>, mut child: Child, mut kill: mpsc::UnboundedRece
 
 #[cfg(unix)]
 fn request_termination(child: &mut Child) {
-    // The child has not been reaped (`wait` has not returned), so this pid still names it.
     if let Some(pid) = child
         .id()
         .and_then(|id| rustix::process::Pid::from_raw(id as i32))
@@ -868,7 +791,6 @@ fn collapse_whitespace(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// One line, at most `max` characters.
 pub(crate) fn truncate_for_log(text: &str, max: usize) -> String {
     let single = collapse_whitespace(text);
     let count = single.chars().count();
@@ -879,13 +801,11 @@ pub(crate) fn truncate_for_log(text: &str, max: usize) -> String {
     format!("{head}…({} more chars)", count - max)
 }
 
-/// A `CoreError` for the log: the name and the message, bounded.
 pub(crate) fn error_summary(error: &CoreError) -> String {
     let name = if error.aborted { "AbortError" } else { "Error" };
     truncate_for_log(&format!("{name}: {}", error.message), 300)
 }
 
-/// A UCI command for the log: the command word and the move count, never the position itself.
 fn uci_command_name(command: &str) -> String {
     let head = command.split_whitespace().next().unwrap_or(command);
     let moves = if command.contains(" moves ") {

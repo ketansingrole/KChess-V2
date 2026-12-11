@@ -182,7 +182,6 @@ crates/kchess-core-engine/src/engine/review/store.rs 13
 crates/kchess-core-engine/src/engine/scheduler.rs 20
 crates/kchess-core-engine/src/engine/slot.rs 33
 crates/kchess-core-engine/src/engine/status.rs 27
-crates/kchess-core-engine/src/engine/uci.rs 79
 crates/kchess-core-engine/src/lib.rs 9
 crates/kchess-core-engine/tests/engine/engine_analysis.rs 4
 crates/kchess-core-engine/tests/engine/engine_review.rs 12
@@ -461,7 +460,6 @@ crates/kchess-domain/src/records/studies.rs 14
 crates/kchess-domain/src/records/time_control.rs 9
 crates/kchess-domain/src/replay.rs 32
 crates/kchess-domain/src/result.rs 18
-crates/kchess-domain/src/rules.rs 80
 crates/kchess-domain/src/squares.rs 5
 crates/kchess-domain/src/theme.rs 31
 crates/kchess-domain/src/time_control.rs 32
@@ -697,7 +695,6 @@ crates/kchess-page-watch/src/broadcasts/organise.rs 49
 crates/kchess-page-watch/src/broadcasts/tour.rs 17
 crates/kchess-page-watch/src/draw.rs 9
 crates/kchess-page-watch/src/feed.rs 23
-crates/kchess-page-watch/src/games.rs 80
 crates/kchess-page-watch/src/lib.rs 36
 crates/kchess-page-watch/src/lists.rs 6
 crates/kchess-page-watch/src/live.rs 66
@@ -717,7 +714,6 @@ crates/kchess-recognise/src/texture.rs 18
 crates/kchess-service/src/bin/kchess-service.rs 9
 crates/kchess-service/src/embedded.rs 17
 crates/kchess-service/src/lib.rs 11
-crates/kchess-service/src/server.rs 80
 crates/kchess-service/tests/call_speed.rs 3
 crates/kchess-service/tests/service.rs 8
 crates/kchess-service/tests/service_start.rs 7
@@ -763,7 +759,6 @@ crates/kchess-ui-app/src/reviews.rs 24
 crates/kchess-ui-app/src/runs.rs 24
 crates/kchess-ui-app/src/scripted.rs 41
 crates/kchess-ui-app/src/setting_notice.rs 10
-crates/kchess-ui-app/src/settings.rs 79
 crates/kchess-ui-app/src/slow_calls.rs 13
 crates/kchess-ui-app/src/studies.rs 67
 crates/kchess-ui-app/src/tests.rs 25
@@ -835,7 +830,6 @@ crates/kchess-ui-data/src/rating_history.rs 34
 crates/kchess-ui-data/src/room.rs 12
 crates/kchess-ui-data/src/test_app.rs 4
 crates/kchess-ui-explorer/src/draw.rs 26
-crates/kchess-ui-explorer/src/lib.rs 79
 crates/kchess-ui-explorer/src/prefs.rs 3
 crates/kchess-ui-explorer/src/tests.rs 7
 crates/kchess-ui-nav/src/interface_zoom.rs 29
