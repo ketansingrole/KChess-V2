@@ -26,9 +26,6 @@ use super::state::{
     lock,
 };
 
-/// A request that failed for now (`is_transient`: no connection, Lichess unavailable or busy) is
-/// sent again after these waits, for ten minutes; one Lichess answered for good (not found,
-/// refused, no login) is not.
 pub const RETRY: Retry = Retry {
     backoff: Backoff {
         first: std::time::Duration::from_secs(1),
@@ -53,8 +50,6 @@ mod play;
 mod sessions;
 mod start;
 
-/// One `online:state` event: which session, account, game and lane it is about, its phase, and
-/// for a failure the message and kind the page shows.
 struct StateUpdate<'a> {
     session: u64,
     account: &'a str,
@@ -66,12 +61,10 @@ struct StateUpdate<'a> {
 }
 
 impl OnlineSession {
-    /// A session over `lichess` (its client, logins, store and host).
     pub(crate) fn new(lichess: Arc<Lichess>) -> OnlineSession {
         OnlineSession::with_backoff(lichess, Backoff::default())
     }
 
-    /// `new`, with dropped streams reconnecting after `backoff` (the tests' shorter waits).
     #[doc(hidden)]
     pub fn with_backoff(lichess: Arc<Lichess>, backoff: Backoff) -> OnlineSession {
         let host = Arc::clone(lichess.host());
@@ -91,16 +84,12 @@ impl OnlineSession {
         }
     }
 
-    /// Whether a challenge listing `ongoing` started is still under way: its news arrives as
-    /// events, so a test waits for it to end before reading the inbox.
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn lists_challenges(&self) -> bool {
         !crate::tasks::lock(&self.inner.listing_challenges).is_empty()
     }
 
-    /// The pending challenges of the connected accounts (`ChallengeInbox`). The service forgets an
-    /// account's challenges through it when the account is removed.
     pub fn challenges(&self) -> &ChallengeInbox {
         &self.inner.challenges
     }
@@ -141,8 +130,6 @@ impl OnlineSession {
         });
     }
 
-    /// `emit_state`, and with `kind` the kind of failure that caused it, so the page offers what
-    /// can help.
     fn emit_state_update(&self, update: StateUpdate<'_>) {
         let StateUpdate {
             session,
@@ -167,8 +154,6 @@ impl OnlineSession {
         self.emit(CoreEvent::OnlineState(payload));
     }
 
-    /// An error the user should see, unless it is a cancellation; a refusal of a request
-    /// whose listen names its own message shows that instead.
     fn report(&self, cause: &CoreError, refused: Option<&str>) {
         if cause.aborted {
             return;
@@ -179,7 +164,6 @@ impl OnlineSession {
         }
     }
 
-    /// `account`'s login for play, when it has one.
     async fn login(&self, account: &str) -> CoreResult<Option<Auth>> {
         let lichess = &self.inner.lichess;
         Ok(lichess.stored_login(account).await?.map(|token| {
@@ -198,10 +182,6 @@ impl OnlineSession {
         }
     }
 
-    /* ── Streams ───────────────────────────────────────────────────────── */
-
-    /// Opens one request of a stream and feeds every line to `on_line` as it arrives. `on_open`
-    /// runs once the answer's status is good. A stream ends with the body or with cancellation.
     async fn read_stream(
         &self,
         request: &StreamRequest,
@@ -217,7 +197,6 @@ impl OnlineSession {
             .query(&request.query)
             .lane(RequestLane::Live)
             .cancel(cancel)
-            // Counted as progress between drops (`listen_loop`).
             .heartbeats();
         if let Some(form) = &request.form {
             built = built.form(form);
@@ -228,8 +207,6 @@ impl OnlineSession {
         built.lines(on_open, on_line).await
     }
 
-    /// The state report of a listen: the quiet lobby's own report, or the game connection's when
-    /// the session it started under is still the current one. Stale sessions report nothing.
     fn listen_state(
         &self,
         options: &Listen,
@@ -240,7 +217,6 @@ impl OnlineSession {
         self.listen_report(options, cancel, phase, message, None);
     }
 
-    /// The stream failed for good: its state carries the failure's kind.
     fn listen_failed(
         &self,
         options: &Listen,
@@ -278,7 +254,6 @@ impl OnlineSession {
         }
     }
 
-    /// The stream is gone and will not come back by itself: the game's page offers to reconnect.
     fn listen_lost(&self, options: &Listen, cancel: &CancellationToken) {
         self.listen_state(
             options,
@@ -291,9 +266,6 @@ impl OnlineSession {
         }
     }
 
-    /// `listen(open, signal, emit, options)`: keeps one stream open, validates its events and
-    /// reconnects with backoff as `options` says, until it ends, fails permanently or is cancelled.
-    /// A panic ends it as a lost connection, so the game or lobby does not wait on a dead stream.
     async fn listen(
         &self,
         request: StreamRequest,
@@ -350,8 +322,6 @@ impl OnlineSession {
                 );
                 return;
             }
-            // Lichess closed a game stream it had just opened, and the game is still on: another
-            // device opened it. Taking it back each time would close theirs, and theirs ours.
             superseded = if options.lane == Lane::Game
                 && ended_cleanly
                 && opened.elapsed() < SUPERSEDED_WITHIN
@@ -397,7 +367,6 @@ impl OnlineSession {
                 OnlinePhase::Reconnecting,
                 Some("Connection interrupted. Reconnecting…"),
             );
-            // Backing off ends early when the session is cancelled; the loop then exits.
             self.reconnect_wait(failures, network, cancel).await;
         }
     }
@@ -424,8 +393,6 @@ impl OnlineSession {
         }
     }
 
-    /// One connection of a stream, read until it ends: each valid event emitted, the first
-    /// malformed line ending it as a failure.
     async fn read_once(
         &self,
         request: &StreamRequest,
@@ -434,7 +401,6 @@ impl OnlineSession {
         options: &Listen,
     ) -> StreamRead {
         let mut received = false;
-        // A malformed line ends the read the way a thrown error does: the line error wins.
         let line_cancel = cancel.child_token();
         let mut line_error: Option<String> = None;
         let mut on_open = || {
@@ -449,8 +415,6 @@ impl OnlineSession {
             if cancel.is_cancelled() || line_error.is_some() {
                 return Ok(());
             }
-            // A keep-alive counts too: a quiet account's event stream sends nothing else, and
-            // used to give up after a few drops however long each connection had lasted.
             received = true;
             if line.is_empty() {
                 return Ok(());
@@ -475,9 +439,6 @@ impl OnlineSession {
         let outcome = self
             .read_stream(request, &line_cancel, &mut on_open, &mut on_line)
             .await;
-        // Lichess replays pending challenges and ongoing games on every connect, so a line the
-        // checks refuse comes back each time: a connection that ended on one made no progress,
-        // or the stream would reconnect about once a second forever.
         let malformed = line_error.is_some();
         let outcome = match line_error.take() {
             Some(message) => Err(CoreError::new(message)),
@@ -490,8 +451,6 @@ impl OnlineSession {
         }
     }
 
-    /// Whether a stream's failure ends listening: the session was cancelled, or Lichess refused
-    /// the stream for a reason reconnecting does not change, or the stream does not reconnect.
     fn stream_failed(
         &self,
         options: &Listen,
@@ -508,7 +467,6 @@ impl OnlineSession {
                 options.account, options.game_id, cause.message
             ),
         );
-        // Lichess refused the stream for a reason reconnecting does not change.
         let permanent = matches!(
             cause.kind,
             Some(ErrorKind::Login | ErrorKind::Refused | ErrorKind::NotFound)
@@ -528,8 +486,6 @@ impl OnlineSession {
         true
     }
 
-    /// The listen options of a stream, with the session facts read now (as `listen` reads them
-    /// when it is called).
     fn listen_options(
         &self,
         lane: Lane,
@@ -556,8 +512,6 @@ impl OnlineSession {
             .kept_alive(crate::lichess::stream::EVENTS_KEEP_ALIVE)
     }
 
-    /// The event stream of the account being played: challenges go to the inbox,
-    /// a real-time game starting opens it on the board, and the rest is passed on.
     fn start_event_stream(&self, auth: Auth, handle: Handle) {
         self.sync_streams();
         let account = self.st().current_account.clone();
@@ -596,7 +550,6 @@ impl OnlineSession {
             let game = game.clone().unwrap_or_default();
             let game_id = game.game_id.clone().unwrap_or_default();
             self.challenge_became_game(&game_id);
-            // A game the Board API cannot play stays where it was started; it is listed only.
             if !game.board_compatible() {
                 self.started_elsewhere(&game_id, game.correspondence());
                 self.ongoing_changed();
@@ -607,14 +560,9 @@ impl OnlineSession {
             match started {
                 super::state::Started::OnBoard => {}
                 super::state::Started::ListedOnly => {
-                    // Opened once the board's game ends: an arena pairs the next game as soon
-                    // as the last one ends, and with the stream down meanwhile its start can
-                    // arrive before that end does (2026-12-03, `simulation::tournaments`).
                     if !correspondence {
                         self.st().queued_game = game_id.clone();
                     }
-                    // A real-time game beside the board's locks assistance until it ends, as
-                    // one the Board API cannot play does: the board's ending would lend it.
                     self.started_elsewhere(&game_id, correspondence);
                     self.ongoing_changed();
                     return;
@@ -639,8 +587,6 @@ impl OnlineSession {
                 if !st.concerns(&game_id) {
                     return;
                 }
-                // Lichess may report the finish here before the game's own stream does, and the
-                // window offers a new game on it: end the game now, as its final state would.
                 st.end_live(&game_id);
                 if st.protected_game == game_id {
                     st.protected_game.clear();
@@ -658,15 +604,12 @@ impl OnlineSession {
         }
     }
 
-    /// An accepted challenge becomes the game of the same id; Lichess sends no other event for
-    /// it, so it leaves the inbox here.
     pub(super) fn challenge_became_game(&self, game_id: &str) {
         if !game_id.is_empty() {
             self.inner.challenges.remove(game_id);
         }
     }
 
-    /// A game's start reaches the window once, however often the stream reconnects.
     fn announce(&self, game_id: &str, event: ServerEvent) {
         {
             let mut st = self.st();
@@ -681,7 +624,6 @@ impl OnlineSession {
         self.emit(CoreEvent::OnlineEvent(event));
     }
 
-    /// Report the change once the burst of stream events has passed.
     fn ongoing_changed(&self) {
         let this = self.clone();
         let mut st = self.st();
@@ -695,8 +637,6 @@ impl OnlineSession {
     }
 }
 
-/// How one connection of a stream ended: `received` anything (a keep-alive too), and whether
-/// on a `malformed` line, which ends it as a failure.
 struct StreamRead {
     outcome: CoreResult<()>,
     received: bool,

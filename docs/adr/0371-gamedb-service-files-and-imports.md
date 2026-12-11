@@ -1,0 +1,56 @@
+# 0371. Each game database is its own SQLite file read through its own lane, and one import at a time writes
+
+Status: Accepted. Recorded from code comments, 2026-12-11.
+
+## Context
+The local game databases live in `databases/*.kdb` in the profile, and the game database
+service alone owns them. Searches must go on while an import writes for minutes. An import's
+opening tree is gathered in a hash table before it is written as run files: a table of 2^21
+slots at 64 bytes a slot holds 7/8 of its slots (1,835,008 rows) without growing, some 130 MB,
+while the few games saved from the board make some forty rows. Files written by an older
+release lack what lookups and searches now read (the replay index, the words of its names). A
+stopped run leaves partial files and run files behind. Lookups that a caller gives up on may be
+in the middle of one long SQLite statement. A system can fail to give random bytes.
+
+## Decision
+- **One file, one read lane.** Each database is one SQLite file; removing a database removes its
+  file. Searches read each file through its own read-only `Lane` (ADR 0213), made on first use
+  (`Inner::reader`), so they go on while an import writes. A file is released (`Inner::release`)
+  before it is replaced or removed.
+- **Older files upgraded on open.** Opening a read lane first runs `schema::upgrade`; a file that
+  cannot be upgraded is logged and still read, more slowly.
+- **One import at a time.** One import or download (the broadcast games, `master`; a player's
+  games, `player`) holds the `running` slot at a time. Its progress reaches every window as
+  `gamedb:progress`, at most every `REPORT_EVERY` (250 ms) unless forced (`Reporter`); a
+  broadcast download adds the earlier months' counts (`Reporter::earlier`) and names the month.
+  When the run ends without saying how, as when its caller went away, dropping `Importing`
+  cancels it and reports it cancelled.
+- **Memory.** An import holds `TREE_ROWS` tree rows before it writes a run file; games saved
+  from the board hold `FEW_ROWS` (4,096), since the full table would take 130 MB for one game.
+- **Leftovers swept only while nothing writes.** `Inner::sweep` removes the run files of the
+  opening tree (`.tree-`) and of the position index (`.deep-`), the copies an edit writes before
+  importing them (`COPY_PREFIX`) and `.partial` files, but only while it holds the `running`
+  slot's lock with no import running and no rebuild of "Your games" under way, so none starts
+  meanwhile.
+- **Reads that can be given up.** A lookup's caller holds a `StopOnDrop`, so the replay it starts
+  ends when the caller drops it. A read over several databases opens each with `open_stoppable`,
+  which interrupts the running statement once the flag is raised, not only the loop between
+  statements (`stop_when`); `open_references` leaves out a database being written for the first
+  time, which has nothing to read yet.
+- **Ids.** A new database's id is its folded name's letters, then three random bytes so names
+  may repeat (`new_id`); without random bytes the clock's low bytes still tell two imports a
+  second apart.
+- **Tests.** A held `Reporter` blocks on cancellation inside `reading`, which runs on the
+  import's own blocking thread, so waiting holds only the import.
+
+## Consequences
+A change to the read path must keep searches off the writer's connection. A new kind of
+leftover file needs its prefix in `Inner::sweep`. Raising `TREE_ROWS` costs memory on every
+import; `FEW_ROWS` must stay small for saves from the board. A new long read over database files
+must hold a `StopOnDrop` and open its files with `open_stoppable`. A fallback id is unique only
+in practice, never unguessable.
+
+## Where
+- `crates/kchess-core-gamedb/src/gamedb/mod.rs`: `Inner::reader`, `Inner::release`, `Inner::sweep`, `Importing`, `Reporter`, `REPORT_EVERY`, `TREE_ROWS`, `FEW_ROWS`, `COPY_PREFIX`, `StopOnDrop`, `open_references`, `open_stoppable`, `new_id`
+- `crates/kchess-core-gamedb/src/gamedb/references.rs`
+- `crates/kchess-core-gamedb/src/gamedb/editing.rs`
