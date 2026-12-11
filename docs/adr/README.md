@@ -526,3 +526,8 @@ the old one's status `Superseded by NNNN`.
 | [0521](0521-broadcast-board-clocks-restart-only-on-change.md) | A broadcast board's clock restarts only when its position, clocks or state change |
 | [0522](0522-mac-app-signed-from-the-inside-out.md) | The Mac app is signed from the inside out, with only the microphone excepted from the hardened runtime |
 | [0523](0523-mac-zip-and-disk-image.md) | The Mac zip is made with ditto and checked, and the disk image is retried and staged in a temporary folder |
+| [0544](0544-theme-presets-and-derived-colours.md) | Theme presets are OpenChamber's palettes reduced to KChess's colours, and a palette's missing colours are mixed from its background, text and primary |
+| [0545](0545-nested-scroll-swipe-decided-once.md) | A scroll area inside a scrolling page decides each swipe once, as it begins |
+| [0546](0546-services-write-through-one-ordered-writer.md) | Each service writes to the core through one ordered writer off the UI thread, whose quit flush retries refused writes and whose read flush does not |
+| [0547](0547-lichess-pages-sharing-a-link-shape.md) | A Lichess page whose address has a link's shape is named and read as no link |
+| [0548](0548-bulk-simulation-finds-pairing-fixes.md) | The bulk pairing simulation schedules as the app's page does and finds each pairing fix within its first hundred seeds |
