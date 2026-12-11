@@ -37,6 +37,15 @@ Lichess, which is cheaper to ask for than to compute.
 - A request admitted while its storage reads are still pending (`State::pending`) is held by a
   `PendingReview`, whose drop withdraws it, so a request abandoned mid-read leaves no admission
   behind. `stop_reviews` waits on `Shared::idle_tx`, true while no pump runs.
+- `ReviewBridge` is the review queue's host. `ReviewBridge::accounts` answers your own accounts:
+  the connected Lichess accounts, or the first one added when none is connected, and every
+  Chess.com player added, since Chess.com players are added by name as your own.
+- `ReviewBridge::busy` answers `Pause::Online` while a live online game, or its recovery, is in
+  progress (`ReviewBridge::online`, read when the queue works), and `Pause::Engine` while the
+  analysis board runs or for `COMPUTER_GAME_GOES_ON_MS` (a minute) after the computer opponent's
+  move, since that game goes on.
+- Lichess lookups reach the queue as a closure (`FetchLichess`): the core's Lichess client, which
+  `kchess-core-engine` does not build.
 
 ## Consequences
 A change to the scheduling must keep requested reviews ahead of automatic ones, keep automatic
@@ -50,4 +59,5 @@ raising `FULL_DEPTH` changes which moves can be labelled brilliant (0143 asks fo
 - `crates/kchess-core-engine/src/engine/review/run.rs`: `should_yield`, `run`
 - `crates/kchess-core-engine/src/engine/review/background.rs`
 - `crates/kchess-core-engine/src/engine/review/pump.rs`
-- `crates/kchess-core-engine/src/engine/bridge.rs`: `ReviewBridge`
+- `crates/kchess-core-engine/src/engine/bridge.rs`: `ReviewBridge`, `FetchLichess`,
+  `COMPUTER_GAME_GOES_ON_MS`

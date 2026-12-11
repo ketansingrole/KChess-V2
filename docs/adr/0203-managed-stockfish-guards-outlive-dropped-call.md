@@ -22,6 +22,11 @@ profile while the files were half replaced, so the next core opened a mismatched
   does the renames or the removal. That task finishes even when the call is dropped, so the
   executable and its `VERSION` are replaced together, and a core closing waits for it before it
   lets the profile go.
+- `EngineOwners::suspend` stops the computer's search, the analysis engine and the review engine,
+  waits for their processes to exit, and then also waits, bounded by `SETTLE_DEADLINE`, for the
+  stopped analysis to end (its final `interrupted` update sent, no longer running) before the
+  executable changes. Waiting only for the processes left the analysis still winding down when a
+  slow CI run published the replacement; with its engine gone it ends at once, so the wait is short.
 
 ## Consequences
 A new mutation of the managed folder takes the same lock and moves its guards into the task that
@@ -31,6 +36,6 @@ suspended and the core's close waiting for as long as the rename or removal take
 ## Where
 - `crates/kchess-core-engine/src/engine/managed.rs`: `dir_lock`, `EngineHandoff`, `EngineGuard`,
   `ManagedLocation`, `publish`, `delete`
-- `crates/kchess-core-engine/src/engine/bridge.rs`: `EngineOwners`
+- `crates/kchess-core-engine/src/engine/bridge.rs`: `EngineOwners`, `SETTLE_DEADLINE`
 - `crates/kchess-core-base/src/tasks.rs`: `KeyedLocks`
 - `crates/kchess-core/src/core.rs`
