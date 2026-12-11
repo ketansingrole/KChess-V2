@@ -1,23 +1,5 @@
-//! JavaScript value semantics that stored documents and the rules corpus depend on (string
-//! lengths in UTF-16 units, `\s`/`trim`, `Number(…)` and `String(…)` coercion,
-//! `Math.round/max/min`, `JSON.stringify`). Every crate takes these from here rather than keeping
-//! its own copy.
-//!
-//! They stay for what each kind of use needs, not as leftovers of the TypeScript core (checked
-//! 2026-12-02, before removing them was considered):
-//!
-//! - Coercion (`to_number`, `falsy`, `to_string`, …) reads what JavaScript wrote: an earlier
-//!   release's profile, imported by `store::import`.
-//! - Lengths in UTF-16 units (`utf16_len`, `slice_utf16`) and `trim` are the limits stored names and
-//!   documents were measured by, and the ones Lichess measures by; counting characters instead
-//!   would cut what people already have differently.
-//! - `max`, `min` and `round` carry NaN and halves as `Math` does, which `f64::max`, `f64::min`
-//!   and `f64::round` do not; the rules corpus (`tests/rules_corpus.rs`) pins the answers they
-//!   give.
-
 use serde_json::{Map, Value};
 
-/// Characters matched by JavaScript's `\s` and removed by `String.prototype.trim`.
 pub fn is_space(c: char) -> bool {
     matches!(
         c,
@@ -36,18 +18,14 @@ pub fn trim(s: &str) -> &str {
     s.trim_matches(is_space)
 }
 
-/// `/^\s*$/.test(s)`
 pub(crate) fn is_blank(s: &str) -> bool {
     s.chars().all(is_space)
 }
 
-/// `s.length`: UTF-16 code units.
 pub fn utf16_len(s: &str) -> usize {
     s.chars().map(char::len_utf16).sum()
 }
 
-/// `s.slice(0, max)` in UTF-16 units. A cut inside a surrogate pair drops the whole character
-/// (JavaScript would keep a lone surrogate, which a Rust string cannot hold).
 pub fn slice_utf16(s: &str, max: usize) -> &str {
     let mut units = 0;
     for (index, c) in s.char_indices() {
@@ -66,7 +44,6 @@ pub fn string(v: Option<&Value>) -> Option<&str> {
     }
 }
 
-/// `!v`
 pub fn falsy(v: Option<&Value>) -> bool {
     match v {
         None | Some(Value::Null) => true,
@@ -77,19 +54,15 @@ pub fn falsy(v: Option<&Value>) -> bool {
     }
 }
 
-/// `!!v`
 pub fn truthy(v: Option<&Value>) -> bool {
     !falsy(v)
 }
 
-/// `Math.round(x)`: halves round toward positive infinity, unlike Rust's `round`, and the sign
-/// of zero is kept for -0.5 ≤ x ≤ -0.
 pub fn round(x: f64) -> f64 {
     if !x.is_finite() {
         return x;
     }
     let floor = x.floor();
-    // `x - floor` is exact, where `x + 0.5` rounds 0.49999999999999994 up to 1.
     let rounded = if x - floor >= 0.5 { floor + 1.0 } else { floor };
     if rounded == 0.0 && x.is_sign_negative() {
         -0.0
@@ -98,7 +71,6 @@ pub fn round(x: f64) -> f64 {
     }
 }
 
-/// `Math.max(a, b)`: NaN wins, and +0 is larger than −0.
 pub(crate) fn max(a: f64, b: f64) -> f64 {
     if a.is_nan() || b.is_nan() {
         f64::NAN
@@ -109,7 +81,6 @@ pub(crate) fn max(a: f64, b: f64) -> f64 {
     }
 }
 
-/// `Math.min(a, b)`: NaN wins, and −0 is smaller than +0.
 pub(crate) fn min(a: f64, b: f64) -> f64 {
     if a.is_nan() || b.is_nan() {
         f64::NAN
@@ -120,7 +91,6 @@ pub(crate) fn min(a: f64, b: f64) -> f64 {
     }
 }
 
-/// `Number(v)`
 pub fn to_number(v: Option<&Value>) -> f64 {
     match v {
         None => f64::NAN,
@@ -137,11 +107,9 @@ pub fn to_number(v: Option<&Value>) -> f64 {
     }
 }
 
-/// `Number(s)` for a string.
 pub fn string_to_number(s: &str) -> f64 {
-    // Plain digits, by far the common case, need no general parse.
-    if (1..=15).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit()) {
-        return s.bytes().fold(0u64, |n, b| n * 10 + u64::from(b - b'0')) as f64;
+    if let Some(n) = exact_plain_digits(s) {
+        return n;
     }
     let s = trim(s);
     if s.is_empty() {
@@ -172,7 +140,12 @@ pub fn string_to_number(s: &str) -> f64 {
     }
 }
 
-/// `String(v)`
+fn exact_plain_digits(s: &str) -> Option<f64> {
+    let fits_exactly = (1..=15).contains(&s.len());
+    (fits_exactly && s.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| s.bytes().fold(0u64, |n, b| n * 10 + u64::from(b - b'0')) as f64)
+}
+
 pub fn to_string(v: Option<&Value>) -> String {
     match v {
         None => "undefined".into(),
@@ -192,7 +165,6 @@ pub fn to_string(v: Option<&Value>) -> String {
     }
 }
 
-/// `String(n)`, `NaN` and the infinities included.
 pub fn number_to_string(n: f64) -> String {
     if n.is_nan() {
         return "NaN".into();
@@ -208,23 +180,24 @@ pub fn number_to_string(n: f64) -> String {
     if n == 0.0 {
         return "0".into();
     }
-    // Shortest round-trip digits and exponent, then JavaScript's layout rules.
-    let sci = format!("{:e}", n.abs());
-    let (mantissa, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
+    let shortest_round_trip = format!("{:e}", n.abs());
+    let (mantissa, exp) = shortest_round_trip
+        .split_once('e')
+        .unwrap_or((&shortest_round_trip, "0"));
     let exp: i32 = exp.parse().unwrap_or(0);
     let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
     let k = digits.len() as i32;
-    let point = exp + 1; // position of the decimal point relative to the digits
-    let body = if (1..=21).contains(&point) && k <= point {
-        format!("{digits}{}", "0".repeat((point - k) as usize))
-    } else if (1..=21).contains(&point) {
+    let decimal_point = exp + 1;
+    let body = if (1..=21).contains(&decimal_point) && k <= decimal_point {
+        format!("{digits}{}", "0".repeat((decimal_point - k) as usize))
+    } else if (1..=21).contains(&decimal_point) {
         format!(
             "{}.{}",
-            &digits[..point as usize],
-            &digits[point as usize..]
+            &digits[..decimal_point as usize],
+            &digits[decimal_point as usize..]
         )
-    } else if (-5..=0).contains(&point) {
-        format!("0.{}{digits}", "0".repeat((-point) as usize))
+    } else if (-5..=0).contains(&decimal_point) {
+        format!("0.{}{digits}", "0".repeat((-decimal_point) as usize))
     } else {
         let sign = if exp < 0 { '-' } else { '+' };
         if k == 1 {
@@ -236,8 +209,6 @@ pub fn number_to_string(n: f64) -> String {
     if n < 0.0 { format!("-{body}") } else { body }
 }
 
-/// A number as `JSON.stringify` keeps it: whole numbers without a fraction, NaN and the
-/// infinities as null.
 pub fn number_to_json(n: f64) -> Value {
     const MAX_SAFE: f64 = 9_007_199_254_740_991.0;
     if n.fract() == 0.0 && n.abs() <= MAX_SAFE {
@@ -247,8 +218,6 @@ pub fn number_to_json(n: f64) -> Value {
     }
 }
 
-/// `JSON.stringify(value)`: compact, with JavaScript's number text and key order (integer-like
-/// keys first, in order, then the rest as they were written).
 pub fn stringify(value: &Value) -> String {
     let mut out = String::new();
     write_json(value, &mut out);
@@ -309,8 +278,6 @@ fn write_quoted(text: &str, out: &mut String) {
     out.push('"');
 }
 
-/// Object keys in JavaScript's own order: array indices ascending, then the other keys in
-/// insertion order.
 fn property_order(map: &Map<String, Value>) -> Vec<&String> {
     let mut indices: Vec<(u32, &String)> = map
         .keys()
@@ -325,7 +292,6 @@ fn property_order(map: &Map<String, Value>) -> Vec<&String> {
         .collect()
 }
 
-/// A canonical array index: digits without a leading zero, below 2^32 - 1.
 fn array_index(key: &str) -> Option<u32> {
     let canonical = key == "0" || (!key.starts_with('0') && !key.is_empty());
     if !canonical || !key.bytes().all(|b| b.is_ascii_digit()) {
@@ -334,8 +300,6 @@ fn array_index(key: &str) -> Option<u32> {
     key.parse::<u32>().ok().filter(|i| *i < u32::MAX)
 }
 
-/// A number as JavaScript writes it: a whole one without a fraction (`3`, not `3.0`). For numbers
-/// the core keeps as written by `JSON.stringify` (stored documents, Lichess's answers).
 pub mod number {
     use serde::{Deserialize, Deserializer, Serializer};
 
@@ -353,7 +317,6 @@ pub mod number {
         f64::deserialize(deserializer)
     }
 
-    /// An optional one; `None` is `null` unless the field is skipped.
     pub mod option {
         use serde::{Deserialize, Deserializer, Serializer};
 
