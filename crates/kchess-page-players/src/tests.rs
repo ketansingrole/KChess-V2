@@ -332,7 +332,9 @@ fn the_title_filter_relabels_itself_when_the_language_changes(cx: &mut gpui_kit:
     players.in_window(|_, cx| kchess_ui::relabel::announce(cx));
     players.settle();
     let german = players.titles_shown();
+    let all_in_german = kchess_ui::text::players::ALL_PLAYERS.text().to_string();
     use_language_on_this_thread(None);
     assert_eq!(english.as_deref(), Some("All players"));
-    assert_eq!(german.as_deref(), Some("Alle Spieler"));
+    assert_ne!(all_in_german, "All players");
+    assert_eq!(german, Some(all_in_german));
 }
