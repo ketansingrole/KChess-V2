@@ -39,6 +39,10 @@ it is sent, so any partial redraw (a clock's tick) took the rest of the page out
   its text changes and macOS reads the value while Windows and Linux read the name. Its `id` keeps
   it the same node from frame to frame, so only a change of text is announced. It is unseen but not
   empty: a 1 px box in its parent's corner, since a node with no area may be left out of the tree.
+- Secondary text has floors of its own, whatever a palette gives: `--ui-text-muted` is lifted to
+  7:1 against the background (`MUTED_CONTRAST`) and `--ui-text-dimmed` to WCAG AA, 4.5:1
+  (`DIMMED_CONTRAST`), each mixed toward the text colour as little as it takes
+  (`Rgb::at_least`). Thin grey labels under these ratios read as blurred on a 1x display.
 
 ## Consequences
 A preset's own colours may be darkened or lightened where they fail a floor. New text that matters
@@ -52,3 +56,4 @@ to a reader is drawn through these widgets; new notices cannot bypass the live r
 - `tooling/xtask/src/gpui_lints/motion.rs`
 - `vendor/gpui-pre/src/view.rs`; `apps/gpui/src/e2e/audit.rs` reads the tree after a partial redraw
 - `crates/kchess-ui/src/widgets/mod.rs`: `LiveRegion`, `live_region`, `unseen_heading`
+- `crates/kchess-domain/src/theme.rs`: `MUTED_CONTRAST`, `DIMMED_CONTRAST`, `colors`
