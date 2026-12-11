@@ -1,13 +1,3 @@
-//! One player's games, downloaded from Lichess or Chess.com into a database of their own, to
-//! prepare against them: every game, or those of the newest months, of some speeds, rated only.
-//!
-//! The database's id comes from the site and the player (`id`), so a second download of the same
-//! player replaces their games in place (`import::Target::Replace`): a search sees the old games
-//! or the new ones, never a mix. The games arrive as PGN into a `.partial` file in the databases
-//! folder, counted as they come (`Sink`), and are read in once all have arrived; a failure or a
-//! cancellation removes the download and leaves the database as it was. The request is kept with
-//! the database (`schema::set_player`), so an update asks for the same games again.
-
 use std::fs::File;
 use std::future::Future;
 use std::io::{BufWriter, Write as _};
@@ -25,8 +15,6 @@ use kchess_contracts::types::{
 use kchess_domain::calendar::{civil_from_days, days_from_civil};
 use kchess_domain::chesscom::{ArchivedGame, Rules, TimeClass};
 
-/// The speeds of a standard game on Lichess: asked for when the request names none, so that
-/// variants' games are not downloaded only to be skipped.
 const LICHESS_SPEEDS: [Speed; 6] = [
     Speed::UltraBullet,
     Speed::Bullet,
@@ -36,14 +24,11 @@ const LICHESS_SPEEDS: [Speed; 6] = [
     Speed::Correspondence,
 ];
 
-/// The database of `username`'s games on `site`: the site, then a digest of the name as the site
-/// compares it (without case), so every name, underscores and all, makes an id of the same form.
 pub(crate) fn id(site: GameSite, username: &str) -> String {
     let digest = Sha256::digest(format!("{}:{}", site.as_str(), username.to_lowercase()));
     format!("{}-{}", site.as_str(), &kchess_delta::hex(&digest)[..12])
 }
 
-/// The database's name as first listed: the player and the site.
 pub(crate) fn name(site: GameSite, username: &str) -> String {
     let site = match site {
         GameSite::Lichess => "Lichess",
@@ -52,18 +37,12 @@ pub(crate) fn name(site: GameSite, username: &str) -> String {
     format!("{username} · {site}")
 }
 
-/// The first day (UTC) of the oldest of the newest `months` months at `now_ms`, the current month
-/// among them: `(year, month)`.
 fn first_month(months: u32, now_ms: i64) -> (i64, i64) {
     let (year, month, _) = civil_from_days(now_ms.div_euclid(86_400_000)).unwrap_or((1970, 1, 1));
     let index = year * 12 + (month - 1) - (i64::from(months) - 1);
     (index.div_euclid(12), index.rem_euclid(12) + 1)
 }
 
-/// What Lichess's export of a user's games is asked (`/api/games/user/{name}`): their standard
-/// games of the speeds asked, rated only when asked, from the first month asked, with their
-/// opening named, each move's clock and, in the games Lichess analysed, its eval: what Insights
-/// reads the player's time use and mistakes from (`gamedb::insights`).
 pub fn lichess_query(request: &PlayerGames, now_ms: i64) -> Vec<(&'static str, String)> {
     let speeds = request.speeds.as_deref().unwrap_or(&LICHESS_SPEEDS);
     let speeds: Vec<&str> = speeds.iter().map(|speed| speed.as_str()).collect();
@@ -87,16 +66,11 @@ pub fn lichess_query(request: &PlayerGames, now_ms: i64) -> Vec<(&'static str, S
     query
 }
 
-/// The first of Chess.com's monthly archives (`YYYY/MM`) the request asks for; every one when it
-/// names no months.
 pub fn chesscom_from(request: &PlayerGames, now_ms: i64) -> Option<String> {
     let (year, month) = first_month(request.months?, now_ms);
     Some(format!("{year:04}/{month:02}"))
 }
 
-/// Whether a game of a Chess.com archive is one the request asks for: standard chess of a speed
-/// asked (Chess.com's rapid stands for rapid and classical, daily for correspondence), rated
-/// when asked.
 pub fn chesscom_keeps(request: &PlayerGames, game: &ArchivedGame) -> bool {
     if game.rules != Rules::Chess || game.pgn.trim().is_empty() {
         return false;
@@ -117,18 +91,13 @@ pub fn chesscom_keeps(request: &PlayerGames, game: &ArchivedGame) -> bool {
     matching.iter().any(|speed| speeds.contains(speed))
 }
 
-/// Where a download writes the games it receives: the `.partial` file they are read from once
-/// all have arrived, its games counted as they come and reported to every window.
 pub struct Sink {
     file: BufWriter<File>,
     reporter: Reporter,
     count: import::Count,
-    /// The end of the last text written, which the next may continue: a game's first tag split
-    /// between two pieces is still counted once.
-    tail: Vec<u8>,
+    last_piece_end: Vec<u8>,
 }
 
-/// How a game's text starts in a PGN export, at the start of a line.
 const GAME_START: &[u8] = b"[Event ";
 
 impl Sink {
@@ -137,8 +106,7 @@ impl Sink {
             file: BufWriter::new(file),
             reporter,
             count: import::Count::default(),
-            // A game at the very start of the text starts a line too.
-            tail: b"\n".to_vec(),
+            last_piece_end: b"\n".to_vec(),
         }
     }
 
@@ -149,12 +117,10 @@ impl Sink {
         )
     }
 
-    /// A piece of a PGN text as it arrives (a network read's worth), on disk once it returns:
-    /// its games are counted by their first tag.
     pub fn pgn(&mut self, text: &str) -> Result<()> {
         self.file.write_all(text.as_bytes()).map_err(Self::saved)?;
         self.file.flush().map_err(Self::saved)?;
-        let mut seen = std::mem::take(&mut self.tail);
+        let mut seen = std::mem::take(&mut self.last_piece_end);
         seen.extend_from_slice(text.as_bytes());
         let starts = seen
             .windows(GAME_START.len() + 1)
@@ -162,13 +128,12 @@ impl Sink {
             .count();
         self.count.games += starts as u64;
         let keep = seen.len().min(GAME_START.len());
-        self.tail = seen.split_off(seen.len() - keep);
+        self.last_piece_end = seen.split_off(seen.len() - keep);
         self.count.bytes += text.len() as u64;
         self.reporter.send(Phase::Downloading, self.count, false);
         Ok(())
     }
 
-    /// One game's whole PGN.
     pub fn game(&mut self, pgn: &str) -> Result<()> {
         let pgn = pgn.trim();
         for piece in [pgn.as_bytes(), b"\n\n"] {
@@ -180,12 +145,10 @@ impl Sink {
         Ok(())
     }
 
-    /// Cancelled when the download should stop: Cancel, or the core closing.
     pub fn cancel(&self) -> CancellationToken {
         self.reporter.cancel.clone()
     }
 
-    /// Every game written down, and the reporter back for the import.
     pub(super) fn finish(self) -> Result<(u64, Reporter)> {
         let Sink {
             file,
@@ -199,20 +162,15 @@ impl Sink {
     }
 }
 
-/// The download, removed however it ends.
 pub(super) struct Partial(pub(super) PathBuf);
 
 impl Drop for Partial {
     fn drop(&mut self) {
-        // Already gone when the download never started; `sweep` removes what is left over.
         std::fs::remove_file(&self.0).ok();
     }
 }
 
 impl GameDbService {
-    /// Downloads the games `request` names into its player's database: `fetch` writes them to
-    /// the sink it is given as they arrive and gives it back once all have. Progress arrives as
-    /// `gamedb:progress`; Cancel stops it, leaving the database as it was.
     pub async fn player_install<F, Fut>(
         &self,
         request: PlayerGames,
@@ -253,7 +211,6 @@ impl GameDbService {
         let mut reporter = Reporter::new(&inner.host, id, cancel);
         reporter.send(Phase::Downloading, import::Count::default(), true);
         let fetched = fetch(Sink::new(file, reporter)).await;
-        // However the site's request ended once Cancel came, the download was cancelled.
         if cancel.is_cancelled() {
             return Err(super::cancelled());
         }
@@ -295,7 +252,6 @@ impl GameDbService {
         .map_err(|_| {
             CoreError::new(kchess_contracts::said::GAME_DATABASE_STOPPED_RETRY_THE_OPERATION)
         })??;
-        // The last position search's games may be this database's old ones.
         inner.listed.forget();
         Ok(count)
     }

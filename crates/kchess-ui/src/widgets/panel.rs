@@ -1,5 +1,3 @@
-//! The side panel's building blocks: headings, hints, cards, columns and empty states.
-
 use super::*;
 use crate::direction::LogicalEdges as _;
 use crate::space;
@@ -7,7 +5,6 @@ use crate::theme::font;
 use crate::theme::font::TextRole as _;
 use crate::theme::icon_size;
 
-/// The panel beside a board.
 pub fn side_panel(palette: &Palette) -> Div {
     v_flex()
         .min_w_0()
@@ -89,7 +86,6 @@ pub fn info_tip(
         .child(crate::icon("info").size(crate::theme::icon_size::SMALL))
 }
 
-/// A short muted line under a heading.
 #[track_caller]
 pub fn hint(text: impl Into<SharedString>, palette: &Palette) -> Div {
     div()
@@ -99,7 +95,6 @@ pub fn hint(text: impl Into<SharedString>, palette: &Palette) -> Div {
         .child(spoken(text))
 }
 
-/// Small muted text: a detail, a count, a note beside what it is about.
 pub fn caption(text: impl IntoElement, palette: &Palette) -> Div {
     div()
         .text_size(font::SMALL)
@@ -107,7 +102,6 @@ pub fn caption(text: impl IntoElement, palette: &Palette) -> Div {
         .child(text)
 }
 
-/// One choice of a row of filters (a speed, a rating) that is on or off: filled while on.
 pub fn toggle_button(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Button {
     Button::new(id)
         .small()
@@ -116,15 +110,11 @@ pub fn toggle_button(id: impl Into<ElementId>, label: impl Into<SharedString>, o
         .when(!on, |button| button.ghost())
 }
 
-/// A button that reads as text: small, but still a 24 px target (WCAG 2.5.8),
-/// which its text alone is not.
 pub fn text_button(id: impl Into<ElementId>) -> Button {
     // gpui-lints: allow(unnamed_button) its callers name it, with a label or `trailing_icon`
     Button::new(id).text().xsmall().min_h(px(24.))
 }
 
-/// `button` reading `label` with `glyph` after it (Next →, Show all →), named as it reads: a
-/// kit button's own icon goes before its label, and text drawn as a child names nothing.
 pub fn trailing_icon(
     button: Button,
     label: impl Into<SharedString>,
@@ -139,7 +129,6 @@ pub fn trailing_icon(
     )
 }
 
-/// The way out of a failed load that fills its place: one primary Try again.
 pub fn try_again(id: impl Into<ElementId>) -> Button {
     Button::new(id)
         .primary()
@@ -147,7 +136,6 @@ pub fn try_again(id: impl Into<ElementId>) -> Button {
         .label(text::TRY_AGAIN)
 }
 
-/// A load that failed inside a card: what went wrong, in `color`, and a small Try again.
 pub fn retry_line(
     id: &'static str,
     message: impl Into<SharedString>,
@@ -177,9 +165,6 @@ pub fn try_again_beside(id: impl Into<ElementId>) -> Button {
         .label(crate::text::ui::TRY_AGAIN)
 }
 
-/// A card's list as its load stands: what went wrong, with Try again (`retry`: its id and what it
-/// runs); `loading`, if any, until the list comes; the hint `empty` when it came with nothing (`is_empty`);
-/// else the card as `show` fills it.
 pub fn loaded_list<T>(
     card: Div,
     (data, error): (Option<T>, Option<SharedString>),
@@ -200,7 +185,6 @@ pub fn loaded_list<T>(
     }
 }
 
-/// Something loading: the turning spinner and a muted line ("Loading…"), as a hint reads.
 #[track_caller]
 pub fn loading(text: impl Into<SharedString>, palette: &Palette) -> Div {
     h_flex()
@@ -212,9 +196,6 @@ pub fn loading(text: impl Into<SharedString>, palette: &Palette) -> Div {
         .child(spoken(text))
 }
 
-/// The skeleton's color for placeholders on a card. The kit's is the accented background, one
-/// step from a card's in light but too close to it in dark, where its bars all but vanished: dark
-/// takes the next step up.
 fn placeholder_color(palette: &Palette) -> Hsla {
     if palette.dark {
         palette.border_accented
@@ -223,7 +204,6 @@ fn placeholder_color(palette: &Palette) -> Hsla {
     }
 }
 
-/// `rows` placeholder result rows, a label over a line, in the kit's pulsing skeleton.
 fn placeholder_rows(rows: usize, palette: &Palette) -> impl Iterator<Item = Div> {
     use gpui_kit::component::skeleton::Skeleton;
     let bar = placeholder_color(palette);
@@ -246,8 +226,6 @@ fn placeholder_rows(rows: usize, palette: &Palette) -> impl Iterator<Item = Div>
     })
 }
 
-/// A card's or list's rows loading: `rows` placeholder rows under the heading already shown, so
-/// the card keeps its shape until they come. Read as a status named `text` ("Loading games…").
 pub fn loading_rows(
     id: impl Into<ElementId>,
     text: impl Into<SharedString>,
@@ -264,9 +242,6 @@ pub fn loading_rows(
         .children(placeholder_rows(rows, palette))
 }
 
-/// A page loading its cards: `columns` columns of placeholder cards, each a heading and result
-/// rows in the kit's pulsing skeleton, so the page keeps its shape until they come. Read as a
-/// status named `text` ("Loading insights…").
 pub fn loading_cards(
     id: impl Into<ElementId>,
     text: impl Into<SharedString>,
@@ -274,8 +249,7 @@ pub fn loading_cards(
     palette: &Palette,
 ) -> impl IntoElement {
     use gpui_kit::component::skeleton::Skeleton;
-    // Rows per card, varied so the columns read as cards of different lengths.
-    const ROWS: [usize; 6] = [2, 4, 3, 5, 3, 4];
+    const ROWS_PER_CARD_VARIED: [usize; 6] = [2, 4, 3, 5, 3, 4];
     let columns = columns.max(1);
     let card = |rows: usize| {
         card(palette)
@@ -299,16 +273,14 @@ pub fn loading_cards(
         .items_start()
         .gap(space::L)
         .children((0..columns).map(|column| {
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .gap(space::L)
-                .children((0..2).map(|n| card(ROWS[(column * 2 + n) % ROWS.len()])))
+            v_flex().flex_1().min_w_0().gap(space::L).children(
+                (0..2).map(|n| {
+                    card(ROWS_PER_CARD_VARIED[(column * 2 + n) % ROWS_PER_CARD_VARIED.len()])
+                }),
+            )
         }))
 }
 
-/// "Move 3 · You play White · Your move": parts joined by middle dots that wrap whole, so a
-/// line never ends on a dot or breaks inside a part.
 pub fn dotted(parts: impl IntoIterator<Item = impl Into<SharedString>>) -> Div {
     h_flex()
         .flex_wrap()
@@ -322,7 +294,6 @@ pub fn dotted(parts: impl IntoIterator<Item = impl Into<SharedString>>) -> Div {
         }))
 }
 
-/// A section title with a muted note beside it, cut short when it does not fit.
 #[track_caller]
 pub fn section_title(
     title: &'static str,
@@ -351,24 +322,19 @@ pub fn section_title(
                 .child(count)
         }))
 }
-/// A grid's columns for a width: as many as fit at
-/// `min`, `gap` apart, sharing the width.
+
 pub fn columns(width: Pixels, min: Pixels, gap: Pixels) -> (usize, Pixels) {
     let count = ((width + gap) / (min + gap)).floor().max(1.) as usize;
     let item = (width - gap * (count as f32 - 1.)) / count as f32;
     (count, item)
 }
 
-/// A share of a rounded bar, rounded at the bar's (`first`, `last`) ends: GPUI clips a child to
-/// its parent's rectangle, not to the parent's rounded corners. `radius` is the bar's, less any
-/// border.
 pub fn bar_segment(segment: Div, (first, last): (bool, bool), radius: Pixels) -> Div {
     segment
         .when(first, |segment| segment.rounded_start(radius))
         .when(last, |segment| segment.rounded_end(radius))
 }
 
-/// A bordered, raised box with the page's standard padding.
 pub fn card(palette: &Palette) -> Div {
     v_flex()
         .p(space::XL)
@@ -377,6 +343,7 @@ pub fn card(palette: &Palette) -> Div {
         .border_color(palette.border)
         .bg(palette.elevated)
 }
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CardPart {
     Top,
@@ -413,16 +380,12 @@ pub fn fit_long_list(state: &ListState, rows: usize) {
     }
 }
 
-/// How a stat tile's value reads: `Figure` at the size of a card's figures, `Headline` larger
-/// and highlighted, as a dashboard's leading numbers.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum StatSize {
     Figure,
     Headline,
 }
 
-/// A number with its name above it and an optional muted line under it. The caller sets its
-/// width, and puts it in a `card` where it stands on its own.
 #[track_caller]
 pub fn stat_tile(
     label: impl Into<SharedString>,
@@ -463,7 +426,6 @@ pub fn stat_tile(
         }))
 }
 
-/// An icon, a title and an optional line under it; the caller adds the actions.
 #[track_caller]
 pub fn empty_state(
     glyph: Icon,
@@ -491,15 +453,12 @@ pub fn empty_state(
         )
 }
 
-/// A line of a game's chat: who wrote it and what, muted for a spectator in the players' room.
 pub struct ChatRow {
     pub user: SharedString,
     pub text: SharedString,
     pub muted: bool,
 }
 
-/// A game's chat as it reads, oldest first, scrolling within `height`: "No messages" when it
-/// is empty. The live game's chat and a watched game's spectators draw it alike.
 pub fn chat_log(
     id: impl Into<ElementId>,
     rows: Vec<ChatRow>,
