@@ -489,3 +489,13 @@ the old one's status `Superseded by NNNN`.
 | [0492](0492-game-file-reading.md) | A game file is read off the main thread, only from a regular file, up to 2 MB |
 | [0493](0493-puzzle-history-loading.md) | Puzzle history shows its loading line until the first progress answer, and drops Lichess activity once no account is shown |
 | [0494](0494-home-account-card-saved-first-then-each-answer.md) | Home's account card paints what was saved first, shows each Lichess answer on its own, and builds a Chess.com player's card from the synced games |
+| [0503](0503-sound-device-reopened-after-its-stream-ends.md) | The sound device is opened at the first sound and opened again once its stream ends |
+| [0504](0504-game-end-sounds-once-as-it-happens.md) | A game's end sounds once, as it happens, and as a win when both sides play at the board |
+| [0505](0505-played-games-one-writer-retries-refused-saves.md) | The played games are written in order by one writer, which keeps refused writes for the quit and tracks each session's base |
+| [0506](0506-game-sessions-are-state-machines-driven-by-the-host.md) | Game sessions are typed state machines the frontend drives with what it knows now |
+| [0507](0507-game-clock-units-and-range.md) | A game clock is minutes plus an increment in seconds, each 0 to 180, and times are milliseconds |
+| [0508](0508-game-board-worked-out-once-and-resumes-from-legal-moves.md) | A game's board is worked out once per change of its moves, and a saved game resumes from its last legal move |
+| [0509](0509-lichess-game-sync-walks-back-from-the-cursor.md) | The Lichess game sync walks back from its cursor a page at a time, and re-reads unfinished games by ID |
+| [0510](0510-core-socket-location.md) | A profile's core is named by its plain canonical path, and its socket sits in a short private folder |
+| [0511](0511-core-token-compared-in-constant-time.md) | The core's token is compared in time that does not depend on where it differs |
+| [0512](0512-game-pictures-opaque-with-lichess-pockets.md) | A game picture is drawn opaque, with Crazyhouse pockets in Lichess's order on light tiles |

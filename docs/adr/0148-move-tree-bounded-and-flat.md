@@ -27,6 +27,13 @@ writing SAN, UCI and a FEN for every move was most of that page's opening time.
 - A tree's root is its start re-read under standard rules (the usual start when that fails); a
   variant's start is kept as it is, since its FEN carries what standard rules cannot (a
   Crazyhouse pocket, Three-check's checks).
+- The tree's edits in `trainer::analysis_tree` never take the whole tree: the caller holds the
+  tree and walks it, finding a child by its `uci`, and sends only the path and the few values a
+  decision needs (the child ucis or child indices along the path, the parent's position and
+  FEN); it applies the plan that comes back (`AddedMove`, `DeletePlan`, `promote_plan`) in place.
+- A move is stored under one spelling: `add_move_plan` re-spells the played move with
+  `rules::make_uci`, so a castle is always king-takes-rook in the tree, and a move entered as
+  e1g1 finds the child already stored as e1h1 rather than adding a second node.
 
 ## Consequences
 A new walk over `TreeNode` must be iterative; `the_deepest_tree_round_trips_on_a_small_stack` and
@@ -34,7 +41,11 @@ A new walk over `TreeNode` must be iterative; `the_deepest_tree_round_trips_on_a
 change to a limit changes both readers, which the limit tests check agree. Code that addresses
 nodes may rely on a path naming exactly one node and on the first child being the main line.
 
+A new tree edit returns a plan for the caller to apply rather than taking or returning a tree; a
+child's `uci` must be written by `rules::make_uci`, or one move gets two paths.
+
 ## Where
 - `crates/kchess-domain/src/tree.rs`: `TreeNode`, `Drop for TreeNode`, `Headers`, `root_position`, `tree_from_pgn`, `walk`, `adopt`, `check`, `valid_pgn`, `PgnSummary`, `summarize_pgn`, `tree_to_pgn`
-- `crates/kchess-domain/src/trainer/analysis_tree.rs`: `path_of`, `moves_of`, `on_mainline`
+- `crates/kchess-domain/src/trainer/analysis_tree.rs`: `path_of`, `moves_of`, `on_mainline`,
+  `add_move_plan`, `MoveInput`, `AddedMove`, `DeletePlan`, `delete_at_plan`, `promote_plan`
 - `crates/kchess-domain/src/records/studies.rs`

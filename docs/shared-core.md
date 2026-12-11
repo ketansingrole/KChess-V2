@@ -78,8 +78,10 @@ The goal is to keep **exactly one core per profile** and let **any number of cli
 
 - macOS and Linux: a Unix domain socket. `sun_path` is limited to about 104 bytes, and profile
   paths (`KCHESS_USER_DATA_DIR`, long home directories) can exceed it, so the socket lives in a
-  per-user runtime directory (`$XDG_RUNTIME_DIR`, else `$TMPDIR`), named after a hash of the
-  profile's canonical path: `kchess-<hash>.sock`.
+  private `kchess-<uid>` folder of the per-user runtime directory (`$XDG_RUNTIME_DIR`, else
+  `$TMPDIR`; `/tmp` when that path would still be too long), named after a hash of the profile's
+  canonical path: `core-<hash>.sock`. In the App Store's sandbox it sits in the container's own
+  temporary folder.
 - Windows: a named pipe, `\\.\pipe\kchess-core-<hash>` (a hash of the user name and the profile).
 - The service writes `core.json` in the profile: socket path, process id, release, protocol hash
   and start time. Clients read it to find the service; the lock, not the file, decides whether a

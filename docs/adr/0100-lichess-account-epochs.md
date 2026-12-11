@@ -28,6 +28,12 @@ between, and whatever that work then writes would belong to an account that is g
   accounts logged out, removed or cleared, so traffic still arriving for them is not counted.
 - In the app, signing out starts every page afresh at Home (`restart_pages`), so nothing a page
   kept for an account outlives it.
+- `sync_games` copies the account epochs before it reads the accounts, so data cleared after the
+  copy resets a cursor read under the old epoch, and that account's sync stops rather than going
+  on from the old cursor.
+- A sync started after `cancel_account_syncs` (which forgets the running one in `syncs`) can run
+  beside the old one for a while; both check the epoch before every write, so only the current
+  one saves games or moves the cursor. A caller waiting on the forgotten run still gets its answer.
 
 ## Consequences
 A new Lichess write takes `current` and passes it to the store; a new long-running read notes
@@ -37,7 +43,8 @@ usernames, as the Following list compares them.
 
 ## Where
 - `crates/kchess-core-lichess/src/lichess/accounts/mod.rs`: `Lichess`, `LichessStore`, `Lichess::account_epoch`, `Lichess::invalidate_login`, `Lichess::cancel_account_syncs`, `Lichess::followed_users`, `Lichess::prime_profiles`
-- `crates/kchess-core-lichess/src/lichess/accounts/sync.rs`
+- `crates/kchess-core-lichess/src/lichess/accounts/sync.rs`: `Lichess::sync_games`,
+  `Lichess::sync_account`, `Lichess::run_sync`
 - `crates/kchess-core-lichess/src/lichess/adapters.rs`
 - `crates/kchess-core-lichess/src/lichess/policy.rs`: `Usage`, `Policy::usage`, `Policy::epoch`, `Policy::forget_usage`
 - `apps/gpui/src/shell.rs`: `restart_pages`

@@ -25,10 +25,14 @@ which reconnecting does not change. Revoking a login on Lichess can hang or fail
   giving each account `REVOKE_TIMEOUT`; a refusal, a missing login or no connection is logged and
   passed over, so signing out never waits on Lichess.
 
+A tracked player (an account with no login, `AccountRow::connected` false) has only public
+games, so a sync of it that ran anonymously is whole and moves its cursor; holding it back
+re-downloaded the player's full history every sync.
+
 ## Consequences
 A new Lichess call picks the helper that matches what it needs. Only an error of kind `Login`
 may ask a player to reconnect. A sync that fell back to anonymous must not move its cursor.
 
 ## Where
 - `crates/kchess-core-lichess/src/lichess/accounts/mod.rs`: `Lichess::as_owner`, `Lichess::as_owner_downgraded`, `Lichess::owner_or_anonymous`, `Lichess::as_any_account`, `Lichess::as_account`, `Lichess::revoke_logins`, `Lichess::export_pgn`
-- `crates/kchess-core-lichess/src/lichess/accounts/sync.rs`
+- `crates/kchess-core-lichess/src/lichess/accounts/sync.rs`: `Lichess::run_sync`
