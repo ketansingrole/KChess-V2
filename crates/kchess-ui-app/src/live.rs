@@ -1,20 +1,3 @@
-//! A live answer from the core: a read that keeps itself current.
-//!
-//! A page used to read the profile once, listen for `profile:changed`, read again, number its
-//! reads so a late answer could not overwrite a newer one, and read again when its own change
-//! raced a read. `Live` does all of that for one typed call whose declaration names the profile
-//! areas it reads (`#[reads(..)]` in `core_api!`, `CoreCall::READS`):
-//!
-//! - it reads when made, again whenever one of those areas changes (another window, the command
-//!   line, the core's own work) and after reconnecting to the core;
-//! - only the latest read's answer is shown, and a read that started before a change made here
-//!   (`edit`, `send`) is read again rather than shown over it;
-//! - a write sent through it (`send`) is shown at once by its `edit`, and the profile's own answer
-//!   follows, so a refused write puts back what the profile keeps;
-//! - a failure is logged under its area and shown (`error`) until a read succeeds.
-//!
-//! The answer is replaced only when it differs, so observers redraw only for a real change.
-
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
@@ -27,19 +10,15 @@ use crate::core::{Answer, AppCore, Reads};
 
 type Pending<T> = Pin<Box<dyn Future<Output = Result<T, CoreError>>>>;
 
-/// Where a live call's reads go: the core, or a test's stand-in.
 type Source<C> = Rc<dyn Fn(C, &App) -> Pending<<C as CoreCall>::Answer>>;
 
 pub struct Live<C: CoreCall> {
     call: C,
-    /// The log's scope for a failed read or write.
-    area: &'static str,
+    log_area: &'static str,
     value: Option<C::Answer>,
     error: Option<kchess_contracts::said::Said>,
     busy: bool,
     reads: Reads,
-    /// The latest read's wait for its answer: replaced, the earlier read is dropped, and with
-    /// it the call, which `AppCore::lookup` stops in the core too.
     work: Option<Task<()>>,
     source: Source<C>,
     _changes: Option<Subscription>,
@@ -50,8 +29,6 @@ where
     C: CoreCall + Clone + PartialEq,
     C::Answer: PartialEq,
 {
-    /// `call`'s answer, read now and again whenever what it reads changes. Its failures are
-    /// logged under `area`.
     pub fn new(call: C, area: &'static str, cx: &mut App) -> Entity<Self> {
         const {
             assert!(
@@ -71,8 +48,6 @@ where
         live
     }
 
-    /// A live call whose reads go to `source` and that hears of no change but `refresh`: for the
-    /// tests of `Live` itself.
     #[doc(hidden)]
     pub(crate) fn with_source(
         call: C,
@@ -88,7 +63,7 @@ where
     fn made(call: C, area: &'static str, source: Source<C>, changes: Option<Subscription>) -> Self {
         Self {
             call,
-            area,
+            log_area: area,
             value: None,
             error: None,
             busy: false,
@@ -99,25 +74,21 @@ where
         }
     }
 
-    /// The latest answer; `None` until the first arrives.
     pub fn value(&self) -> Option<&C::Answer> {
         self.value.as_ref()
     }
 
-    /// Why the latest read failed, until one succeeds.
     pub fn error(&self) -> Option<SharedString> {
         self.error
             .as_ref()
             .map(|error| kchess_ui::text::said(error).into())
     }
 
-    /// Whether a read is waiting for its answer.
     #[cfg(any(test, feature = "test-support"))]
     pub fn busy(&self) -> bool {
         self.busy
     }
 
-    /// Read again: what it reads changed, or may have.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         let read = self.reads.start();
         self.busy = true;
@@ -149,13 +120,11 @@ where
                     self.value = Some(value);
                 }
             }
-            Err(cause) => self.error = Some(crate::loading::failed(self.area, &cause)),
+            Err(cause) => self.error = Some(crate::loading::failed(self.log_area, &cause)),
         }
         cx.notify();
     }
 
-    /// Show a change made here at once (`change` edits the answer shown, when there is one): a
-    /// read already under way no longer counts, as it may have been answered before the change.
     pub fn edit(&mut self, change: impl FnOnce(&mut C::Answer), cx: &mut Context<Self>) {
         self.reads.edited();
         if let Some(value) = &mut self.value {
@@ -164,8 +133,6 @@ where
         }
     }
 
-    /// Show `value`, the profile's own answer as a write made here left it (a write that answers
-    /// what it read after writing): reads asked before the write no longer count.
     pub fn adopt(&mut self, value: C::Answer, cx: &mut Context<Self>) {
         self.reads.edited();
         self.error = None;
@@ -173,11 +140,6 @@ where
         cx.notify();
     }
 
-    /// Send `write`, whose answer is this call's own as the write left the profile, and show that
-    /// answer unless a change was made here since (`edit`, `send`, `adopt`, or a later `write`):
-    /// the later change's answer is newer. Two writes answered the other way round once left the
-    /// first one's answer shown, without the second's change. Reads asked before it no longer
-    /// count. The task answers the write's failure, for whoever shows it; the answer shown stays.
     pub fn write<W>(&mut self, write: W, cx: &mut Context<Self>) -> Task<Result<(), CoreError>>
     where
         W: CoreCall<Answer = C::Answer> + Send + 'static,
@@ -197,9 +159,6 @@ where
         })
     }
 
-    /// Send `write`, showing `change` at once, then read the profile's own answer whether the
-    /// write worked or not: a refused one puts back what the profile keeps. A failure is logged
-    /// under the live call's area; the task answers the write's answer for whoever wants it.
     pub(crate) fn send<W: CoreCall + Send + 'static>(
         &mut self,
         write: W,
@@ -207,7 +166,7 @@ where
         cx: &mut Context<Self>,
     ) -> Task<Result<W::Answer, CoreError>> {
         self.edit(change, cx);
-        let area = self.area;
+        let area = self.log_area;
         let sent = cx.global::<AppCore>().request(write);
         cx.spawn(async move |this, cx| {
             let answer = sent.await;

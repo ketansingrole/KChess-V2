@@ -1,10 +1,3 @@
-//! Lichess puzzles: the next puzzle, a
-//! solved puzzle reported back, the daily puzzle, the account's dashboard, activity and failed
-//! puzzles to replay, the public Storm dashboard and a puzzle race's results.
-//!
-//! Puzzles are read with `kchess_domain`. Requests that need a login run through
-//! `Lichess::as_account`, so a refused login answers `Reply::NeedsReconnect`.
-
 use std::collections::VecDeque;
 
 use kchess_contracts::types::{
@@ -28,7 +21,6 @@ struct PuzzleId {
     id: Loose<String>,
 }
 
-/// An entry of a puzzle batch; only the puzzle's id is read here.
 #[derive(Deserialize)]
 struct BatchItem {
     #[serde(default)]
@@ -40,19 +32,16 @@ struct BatchItem {
 struct SolveRound {
     #[serde(default)]
     id: Loose<String>,
-    /// Passed on as Lichess sent it, null included.
     #[serde(default, deserialize_with = "present")]
     rating_diff: Option<Option<Loose<i64>>>,
 }
 
-/// Lichess's answer to solved puzzles.
 #[derive(Deserialize)]
 struct SolveAnswer {
     #[serde(default)]
     rounds: Loose<Vec<Loose<SolveRound>>>,
 }
 
-/// A line of the puzzle activity; the puzzle is read by `puzzle_from_api`.
 #[derive(Default, Deserialize)]
 struct ActivityEntry {
     #[serde(default, deserialize_with = "present")]
@@ -63,7 +52,6 @@ struct ActivityEntry {
     win: Loose<bool>,
 }
 
-/// `/api/puzzle/replay`'s answer: the failed puzzles left, and the theme's name.
 #[derive(Default, Deserialize)]
 struct ReplayAnswer {
     #[serde(default)]
@@ -84,7 +72,6 @@ struct AngleRaw {
     name: Loose<String>,
 }
 
-/// `/api/racer/{id}`'s answer.
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RaceRaw {
@@ -107,12 +94,16 @@ struct RacerRaw {
     name: String,
     #[serde(default)]
     score: Loose<i64>,
-    /// Absent for an anonymous racer.
     #[serde(default)]
     id: Loose<String>,
 }
 
-/// A Lichess puzzle as KChess reads it.
+impl RacerRaw {
+    fn has_account(&self) -> bool {
+        self.id.0.as_deref().is_some_and(|id| !id.is_empty())
+    }
+}
+
 pub(crate) fn puzzle_from_api(raw: &Value) -> Option<Puzzle> {
     serde_json::from_value(training::puzzle::from_api(raw)?).ok()
 }
@@ -123,14 +114,9 @@ fn readable_puzzle(raw: &Value) -> CoreResult<Puzzle> {
     })
 }
 
-/// Puzzles asked for per draw. Lichess serves its next unplayed puzzles until a result reaches it,
-/// so a puzzle left with Next (or drawn again before its result arrived) would come back first.
 const DRAW_BATCH: usize = 10;
-/// Puzzle ids remembered per account as recently drawn.
 const RECENT_DRAWS: usize = 50;
 
-/// The index in `ids` to show: the first not drawn recently, else the one drawn longest ago.
-/// Records it in `recent` (oldest first).
 fn pick_unseen(recent: &mut VecDeque<String>, ids: &[&str]) -> usize {
     let age = |id: &str| recent.iter().position(|seen| seen == id);
     let chosen = ids
@@ -148,13 +134,6 @@ fn pick_unseen(recent: &mut VecDeque<String>, ids: &[&str]) -> usize {
     chosen
 }
 
-/// With an account, a puzzle chosen for its rating and one it has not seen;
-/// without, a random puzzle.
-///
-/// Lichess picks an account's puzzles near its rating plus the difficulty's offset (Harder is +300)
-/// and skips puzzles it has played, so a narrow theme such as one opening can run out at one
-/// difficulty while others still have puzzles. That is an empty draw, not a failure: an empty
-/// batch, or a 404 for the anonymous `/api/puzzle/next`.
 pub async fn puzzle_next(
     lichess: &Lichess,
     request: &PuzzleRequest,
@@ -225,8 +204,6 @@ pub async fn puzzle_next(
         .await
 }
 
-/// `GET /api/puzzle/batch/{angle}`: puzzles to play, each kept as Lichess sent it for
-/// `puzzle_from_api`, and the account's puzzle rating, when Lichess sent one KChess can read.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct Batch {
@@ -234,8 +211,6 @@ struct Batch {
     glicko: Loose<PuzzleGlicko>,
 }
 
-/// Tells Lichess how a puzzle went. A rated result moves the account's
-/// Lichess puzzle rating; the rating change comes back.
 pub async fn puzzle_solve(
     lichess: &Lichess,
     request: &PuzzleSolveRequest,
@@ -272,7 +247,6 @@ pub async fn puzzle_solve(
         .await
 }
 
-/// Today's puzzle, with no login needed.
 pub async fn puzzle_daily(lichess: &Lichess) -> CoreResult<Puzzle> {
     let raw: Value = lichess
         .client()
@@ -282,7 +256,6 @@ pub async fn puzzle_daily(lichess: &Lichess) -> CoreResult<Puzzle> {
     readable_puzzle(&raw)
 }
 
-/// One puzzle, as a lichess.org/training link names it; no login needed.
 pub async fn puzzle_by_id(lichess: &Lichess, id: &str) -> CoreResult<Puzzle> {
     let path = format!("/api/puzzle/{}", path_segment(id));
     let raw: Value = lichess
@@ -293,8 +266,6 @@ pub async fn puzzle_by_id(lichess: &Lichess, id: &str) -> CoreResult<Puzzle> {
     readable_puzzle(&raw)
 }
 
-/// The account's results over the last `days` days, as Lichess
-/// reports them.
 pub async fn puzzle_dashboard(
     lichess: &Lichess,
     account: &str,
@@ -308,8 +279,6 @@ pub async fn puzzle_dashboard(
         .await
 }
 
-/// The account's most recent puzzle results, newest first.
-/// Entries whose puzzle KChess cannot read are left out.
 pub async fn puzzle_activity(
     lichess: &Lichess,
     account: &str,
@@ -345,8 +314,6 @@ pub async fn puzzle_activity(
         .await
 }
 
-/// The puzzles of `theme` the account failed in the last `days` days and has not solved since,
-/// the next to play first. None left is an empty list: Lichess answers that with a 404.
 pub async fn puzzle_replay(
     lichess: &Lichess,
     account: &str,
@@ -381,8 +348,6 @@ pub async fn puzzle_replay(
         .await
 }
 
-/// A puzzle race's results, best score first. Lichess keeps a race for half an hour; after
-/// that it is not found.
 pub async fn puzzle_race(lichess: &Lichess, id: &str) -> CoreResult<PuzzleRace> {
     let path = format!("/api/racer/{}", path_segment(id));
     let raw: Loose<RaceRaw> = lichess
@@ -402,7 +367,7 @@ pub async fn puzzle_race(lichess: &Lichess, id: &str) -> CoreResult<PuzzleRace> 
         .map(|player| RacePlayer {
             name: player.name.clone(),
             score: player.score.0.unwrap_or(0),
-            user: player.id.0.as_deref().is_some_and(|id| !id.is_empty()),
+            user: player.has_account(),
         })
         .collect();
     players.sort_by_key(|player| std::cmp::Reverse(player.score));
@@ -416,7 +381,6 @@ pub async fn puzzle_race(lichess: &Lichess, id: &str) -> CoreResult<PuzzleRace> 
     })
 }
 
-/// Anyone's public Storm results; needs no login.
 pub async fn storm_dashboard(
     lichess: &Lichess,
     username: &str,

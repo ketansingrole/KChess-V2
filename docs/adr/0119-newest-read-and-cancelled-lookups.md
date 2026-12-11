@@ -40,3 +40,6 @@ Only reads are held. A write must finish, so its wait is detached, never held.
 - `crates/kchess-page-analysis/src/engine.rs`: `AnalysisPage::ask_cloud` (`cloud_task`, replaced
   by the next position's lookup)
 - `crates/kchess-ui-app/src/loading.rs`: `Epoch::hold`, `Epoch::start`, `Epoch::invalidate`, `Loading::hold`, `Loading::spawn_load`
+- `crates/kchess-ui-app/src/live.rs`: `Live::work` (the latest read's wait; replacing it cancels
+  the earlier lookup in the core), `Live::edit` (a read under way before a local change is read
+  again)

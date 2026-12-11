@@ -1,13 +1,3 @@
-//! Settings → Storage: everything KChess keeps on this computer in one place. One list of what it
-//! takes, the largest first, each with what can be done about it: the app itself and its service,
-//! every download (the game databases, the puzzles, the speech model, Stockfish, the endgame
-//! tablebases) with its Update or Delete, the files the Electron app left with Clean up, and
-//! what else the profile holds, so nothing is left out. Then what can still be downloaded, under
-//! what the disk has left, what each account keeps and downloaded, and the local scores and
-//! diagnostics. A bar over the list draws each row in the row's own colour, and the list is
-//! its legend. Nothing beside the bar speaks of the disk: with the free space at its end and a
-//! part in a gray near its track's, people read it as their whole disk.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -27,13 +17,9 @@ use kchess_ui::icon;
 use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_nav::page::Page;
 
-/// What the page has measured, each in bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Measured {
-    /// The installed app and the copy of its service it runs from; unknown in a development run
-    /// outside a bundle.
     pub app: Option<u64>,
-    /// Every file in the profile's folder, which holds all the rest.
     pub profile: Option<u64>,
     pub databases: u64,
     pub puzzles: u64,
@@ -41,12 +27,10 @@ pub(crate) struct Measured {
     pub speech: u64,
     pub engine: u64,
     pub tablebases: u64,
-    /// What the Electron app left in the profile.
     pub leftovers: u64,
 }
 
 impl Measured {
-    /// What has a row of its own in the profile.
     fn named(&self) -> u64 {
         [
             self.databases,
@@ -61,14 +45,11 @@ impl Measured {
         .fold(0u64, u64::saturating_add)
     }
 
-    /// What the profile holds besides what has a row (logs, themes, the databases' working
-    /// files): never less than nothing, and nothing until the profile is measured.
     pub(crate) fn other(&self) -> u64 {
         self.profile
             .map_or(0, |profile| profile.saturating_sub(self.named()))
     }
 
-    /// All KChess takes: the app and every row, so the rows add up to it.
     pub(crate) fn total(&self) -> u64 {
         self.app
             .unwrap_or(0)
@@ -77,19 +58,15 @@ impl Measured {
     }
 }
 
-/// "KChess uses 1.2 GB", the list's headline.
 pub(crate) fn headline(total: u64) -> String {
     text::settings::kchess_uses(format_bytes(total as f64))
 }
 
-/// The rows by what they take, the largest first; rows of one size keep their order.
 pub(crate) fn largest_first<T>(mut rows: Vec<(u64, T)>) -> Vec<(u64, T)> {
     rows.sort_by_key(|row| std::cmp::Reverse(row.0));
     rows
 }
 
-/// What a row on this computer is. Each keeps its colour in the bar and on its icon wherever its
-/// size puts it in the list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
     App,
@@ -104,7 +81,6 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    /// Its row's title.
     pub(crate) fn title(self) -> kchess_ui::text::Message {
         match self {
             Kind::App => text::settings::KCHESS_APP,
@@ -119,8 +95,6 @@ impl Kind {
         }
     }
 
-    /// Its colour: one of the categorical palette's, and for the profile's other files the
-    /// toned gray, which stands out from the bar's track where a gray near the track's did not.
     pub(crate) fn color(self, palette: &Palette) -> Hsla {
         let slot = match self {
             Kind::App => 1,
@@ -137,7 +111,6 @@ impl Kind {
     }
 }
 
-/// Everything KChess keeps, the largest first, under what it takes in all and its bar.
 fn kept_list(headline: String, kept: Vec<(u64, (Kind, DownloadRow))>, palette: &Palette) -> Div {
     let bar = usage_bar(&kept, palette);
     let rows = kept
@@ -159,8 +132,6 @@ fn kept_list(headline: String, kept: Vec<(u64, (Kind, DownloadRow))>, palette: &
         .children(separated(rows, palette))
 }
 
-/// What each kind takes, as segments of one bar: the rows fill it between them, in the list's
-/// order.
 fn usage_bar(kept: &[(u64, (Kind, DownloadRow))], palette: &Palette) -> Div {
     let filled = kept
         .iter()
@@ -189,8 +160,6 @@ fn usage_bar(kept: &[(u64, (Kind, DownloadRow))], palette: &Palette) -> Div {
 }
 
 impl SettingsPage {
-    /// The bytes free on the profile's disk, what the profile holds, what the Electron app left
-    /// in it, and what the app and its service take, read again.
     pub(super) fn refresh_free_space(&mut self, cx: &mut Context<Self>) {
         let read = self.size_reads.start();
         let free = cx.global::<AppCore>().lookup(calls::FreeSpace {});
@@ -224,7 +193,6 @@ impl SettingsPage {
         self.size_reads.hold(task);
     }
 
-    /// What each kind of thing takes now.
     fn measured(&self, cx: &App) -> Measured {
         let databases = {
             let db = cx.global::<crate::game_db::GameDbHandle>().0.read(cx);
@@ -262,7 +230,6 @@ impl SettingsPage {
         }
     }
 
-    /// The files the Electron app left: what they take and Clean up, which asks first.
     fn leftovers_row(&self, bytes: u64, cx: &mut Context<Self>) -> DownloadRow {
         let busy = self.leftovers_busy;
         DownloadRow::new(
@@ -325,12 +292,10 @@ impl SettingsPage {
         .detach();
     }
 
-    /// A row with nothing to do but read what it takes.
     fn size_row(id: &'static str, glyph: &'static str, kind: Kind, bytes: u64) -> DownloadRow {
         DownloadRow::new(id, icon(glyph), kind.title(), format_bytes(bytes as f64))
     }
 
-    /// What KChess can still download, under what the disk has left.
     fn downloads_card(&self, offered: Vec<DownloadRow>, palette: &Palette) -> Option<Div> {
         let free = self
             .free_space
@@ -356,9 +321,6 @@ impl SettingsPage {
         })
     }
 
-    /// Everything KChess keeps on this computer, the largest first, under what it takes in all;
-    /// then what it can still download, under what the disk has left. A download stays with
-    /// those to download until it is done, so a row never moves while it runs.
     fn storage_lists(&self, cx: &mut Context<Self>, palette: &Palette) -> (Div, Option<Div>) {
         let measured = self.measured(cx);
         let mut kept: Vec<(u64, (Kind, DownloadRow))> = Vec::new();
@@ -445,7 +407,6 @@ impl SettingsPage {
         (list, downloads)
     }
 
-    /// The game databases' row: how many and their size, with Manage.
     fn databases_row(&self, cx: &App) -> DownloadRow {
         let db = cx.global::<crate::game_db::GameDbHandle>().0.read(cx);
         let count = db.databases(cx).len();
@@ -491,7 +452,6 @@ impl SettingsPage {
         )
     }
 
-    /// Stockfish's row, where an official build exists for this computer or one is downloaded.
     fn engine_row(&self, cx: &mut Context<Self>) -> Option<DownloadRow> {
         let status = self.engine.as_ref()?;
         let managed = &status.managed;
@@ -568,7 +528,6 @@ impl SettingsPage {
     }
 }
 
-/// Rows one under another, a line between each.
 fn separated(rows: Vec<DownloadRow>, palette: &Palette) -> impl Iterator<Item = Div> + use<> {
     let border = palette.border;
     rows.into_iter().enumerate().map(move |(index, row)| {
