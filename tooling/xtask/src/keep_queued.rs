@@ -403,6 +403,7 @@ fn within_either_side(
 struct Index<'a> {
     head: Vec<&'a str>,
     rows: BTreeMap<&'a str, &'a str>,
+    order: Vec<&'a str>,
     tail: Vec<&'a str>,
 }
 
@@ -424,6 +425,7 @@ fn parse_index(text: &str) -> Option<Index<'_>> {
     let mut index = Index {
         head: Vec::new(),
         rows: BTreeMap::new(),
+        order: Vec::new(),
         tail: Vec::new(),
     };
     for line in text.lines() {
@@ -433,6 +435,7 @@ fn parse_index(text: &str) -> Option<Index<'_>> {
                 if index.rows.insert(target, line).is_some() {
                     return None;
                 }
+                index.order.push(target);
             }
             None if index.rows.is_empty() => index.head.push(line),
             None => index.tail.push(line),
@@ -468,12 +471,16 @@ fn merge_adr_index(base: Option<&str>, ours: &str, theirs: &str) -> Option<Strin
         ours.tail.clone(),
         theirs.tail.clone(),
     )?;
-    let targets: BTreeSet<&str> = ours
-        .rows
-        .keys()
-        .chain(theirs.rows.keys())
-        .copied()
-        .collect();
+    let mut targets = ours.order.clone();
+    for &target in &theirs.order {
+        if !ours.rows.contains_key(target) {
+            let at = targets
+                .iter()
+                .position(|&listed| listed > target)
+                .unwrap_or(targets.len());
+            targets.insert(at, target);
+        }
+    }
     let mut rows = Vec::new();
     for target in targets {
         let row = three_way(
@@ -896,6 +903,23 @@ mod tests {
         let reworded = base.replace("# Records", "# Decisions");
         let headed = base.replace("# Records", "# Why");
         assert_eq!(merge_adr_index(Some(&base), &reworded, &headed), None);
+    }
+
+    #[test]
+    fn rows_keep_their_order_and_new_ones_go_in_by_number() {
+        let base = "# Records\n\n| [0002](0002-z.md) | z |\n| [0002](0002-a.md) | a |\n| [0004](0004-d.md) | d |\n";
+        let ours = format!("{base}| [0005](0005-e.md) | e |\n");
+        let theirs = base.replace(
+            "| [0004](0004-d.md) | d |\n",
+            "| [0003](0003-c.md) | c |\n| [0004](0004-d.md) | d |\n",
+        );
+        assert_eq!(
+            merge_adr_index(Some(base), &ours, &theirs),
+            Some(
+                "# Records\n\n| [0002](0002-z.md) | z |\n| [0002](0002-a.md) | a |\n| [0003](0003-c.md) | c |\n| [0004](0004-d.md) | d |\n| [0005](0005-e.md) | e |\n"
+                    .to_string()
+            )
+        );
     }
 
     #[test]
