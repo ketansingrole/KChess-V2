@@ -8,6 +8,9 @@ and "Your games", which follows the games the person syncs and plays. Imports, d
 rebuilds run for minutes and can fail or be cancelled halfway. Every read that shows games or
 moves is help a live game withholds, as the opening explorer is.
 
+- TCEC's release file KChess reads, `TCEC-everything-compact.zip`, holds every game with its
+  comments replaced by book exits.
+
 ## Decision
 - **All or nothing.** An import (`gameDbImport`) and every download (`gameDbMasterInstall`,
   `gameDbTcecInstall`, `gameDbBroadcastInstall`, `gameDbTournamentInstall`,
@@ -68,3 +71,4 @@ must refuse Your games unless it is the sync that follows the person's games.
 - `crates/kchess-core-gamedb/src/gamedb/endgames.rs`
 - `crates/kchess-domain/src/tree/merge.rs`: `MAX_GAMES`
 - `crates/kchess-core-gamedb/src/gamedb/own.rs`: `refuse`
+- `crates/kchess-upstream/src/sources.rs`: `TCEC_ASSET`

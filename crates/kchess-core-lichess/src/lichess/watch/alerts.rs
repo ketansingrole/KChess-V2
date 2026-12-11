@@ -1,10 +1,3 @@
-//! Broadcast alerts: the tournaments and rounds the player asked to be told about when a round
-//! starts. The core keeps them (`broadcasts:alerts` in the library) and watches Lichess for them
-//! (`AlertWatch`): each alerted tournament is looked at every minute around a chosen round's
-//! start and every 15 minutes otherwise, less often while Lichess cannot be reached, and a round
-//! that goes live is announced once (`broadcast:round-started`). An alert ends once nothing it
-//! waits for is left.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -29,29 +22,18 @@ use crate::store::Database;
 use crate::store::library;
 use crate::time::now_ms;
 
-/// How often a tournament is looked at around a chosen round's start: from `NEAR` before it
-/// until it goes live, for up to `LATE` after it was due.
 pub const SOON: Duration = Duration::from_secs(60);
-/// How long before a round's start the watch looks every minute.
 pub const NEAR: Duration = Duration::from_secs(10 * 60);
-/// How long a round may run late before the watch looks only every `LATER`.
 pub(crate) const LATE: Duration = Duration::from_secs(3 * 60 * 60);
-/// The longest wait between two looks at a tournament with something still to come.
 pub const LATER: Duration = Duration::from_secs(15 * 60);
-/// The first wait after Lichess could not be reached; each failure doubles it, up to `LATER * 2`.
 pub const RETRY: Duration = Duration::from_secs(60);
 
-/// The most alerts kept, as the store keeps them.
 pub const MAX_ALERTS: usize = library::MAX_BROADCAST_ALERTS;
 
-/// What a look at a tournament found for one alert.
 #[derive(Debug, PartialEq)]
 pub struct Look {
-    /// The rounds that went live since the last look, to announce.
     pub started: Vec<BroadcastRoundStarted>,
-    /// The alert as it is now; none once nothing it waits for is left.
     pub alert: Option<BroadcastAlert>,
-    /// How long until the next look.
     pub next: Duration,
 }
 
@@ -59,7 +41,6 @@ fn chosen(alert: &BroadcastAlert, round: &str) -> bool {
     alert.round_id.as_deref().is_none_or(|id| id == round)
 }
 
-/// What `detail`, the tournament as Lichess has it at `now` (ms), means for `alert`.
 pub fn look(alert: &BroadcastAlert, detail: &BroadcastTourDetail, now: i64) -> Look {
     let mut alert = alert.clone();
     alert.tour_name = detail.name.clone();
@@ -83,7 +64,6 @@ pub fn look(alert: &BroadcastAlert, detail: &BroadcastTourDetail, now: i64) -> L
             });
         }
     }
-    // Only rounds the tournament still has are remembered.
     alert
         .told
         .retain(|id| detail.rounds.iter().any(|round| &round.id == id));
@@ -94,9 +74,7 @@ pub fn look(alert: &BroadcastAlert, detail: &BroadcastTourDetail, now: i64) -> L
         .filter(|round| !round.finished && !alert.told.contains(&round.id))
         .collect();
     let ended = match &alert.round_id {
-        // A round's alert ends once it was told or the round ended (or left the tournament).
         Some(_) => waiting.is_empty(),
-        // A tournament's ends once every round has ended; Lichess may add rounds until then.
         None => !detail.rounds.is_empty() && detail.rounds.iter().all(|round| round.finished),
     };
     let next = waiting
@@ -112,7 +90,6 @@ pub fn look(alert: &BroadcastAlert, detail: &BroadcastTourDetail, now: i64) -> L
     }
 }
 
-/// How long to wait before looking again for a round due at `at` (ms), at `now`.
 fn wait_for(at: i64, now: i64) -> Duration {
     let until = at - now;
     let near = NEAR.as_millis() as i64;
@@ -126,21 +103,16 @@ fn wait_for(at: i64, now: i64) -> Duration {
     }
 }
 
-/// The wait after `failures` looks in a row Lichess did not answer.
 pub fn retry_after(failures: u32) -> Duration {
     RETRY
         .saturating_mul(1 << failures.saturating_sub(1).min(5))
         .min(LATER * 2)
 }
 
-/// Whether a round is under way or over when an alert is set: it is not announced.
 fn begun(round: &BroadcastRoundRef) -> bool {
     round.ongoing || round.finished
 }
 
-/// `alerts` with the player's change: alerted (`on`) or not to `tour`'s rounds as they start,
-/// every round or `round` alone. `detail` is the tournament as Lichess has it now, needed to
-/// turn one on, or one round of a whole tournament's off. A tournament's alert covers its rounds'.
 pub fn set(
     alerts: &mut Vec<BroadcastAlert>,
     tour: &str,
@@ -195,7 +167,6 @@ pub fn set(
             alerts
                 .retain(|alert| !(alert.tour_id == tour && alert.round_id.as_deref() == Some(id)));
             if covered {
-                // Every round but this one: the tournament's alert becomes theirs.
                 let detail = detail.ok_or_else(needed)?;
                 let told = alerts
                     .iter()
@@ -229,15 +200,12 @@ pub fn set(
     Ok(())
 }
 
-/// The watch over the alerted tournaments: one task for the core's life, woken when the alerts
-/// change, looking at each tournament when it is due (`look`).
 #[derive(Default)]
 pub struct AlertWatch {
     wake: Arc<Notify>,
     started: AtomicBool,
 }
 
-/// What the watch reads and tells.
 pub struct Watching {
     pub database: Arc<Database>,
     pub lichess: Arc<Lichess>,
@@ -246,12 +214,10 @@ pub struct Watching {
 }
 
 impl AlertWatch {
-    /// The alerts changed: look again.
     pub fn wake(&self) {
         self.wake.notify_one();
     }
 
-    /// Starts the watch once, on `tracker` so the core's close waits for it.
     pub fn start(&self, tracker: &TaskTracker, watching: Watching) {
         if self.started.swap(true, Ordering::SeqCst) {
             return;
@@ -301,7 +267,6 @@ async fn run(watching: Watching, wake: Arc<Notify>) {
     }
 }
 
-/// The tournaments with an alert, each once; none when the alerts cannot be read.
 async fn alerted_tours(database: &Arc<Database>, host: &dyn Host) -> Vec<String> {
     match database
         .read_async(|ctx| library::broadcast_alerts(ctx.host, ctx.db))
@@ -324,9 +289,6 @@ async fn alerted_tours(database: &Arc<Database>, host: &dyn Host) -> Vec<String>
     }
 }
 
-/// Looks at an alerted tournament on Lichess and applies what it finds to its alerts, telling
-/// the rounds that went live. Answers when to look again: later after each failure in a row,
-/// which `failures` counts.
 async fn look_at_tour(
     database: &Arc<Database>,
     lichess: &Lichess,
@@ -382,16 +344,12 @@ async fn look_at_tour(
     }
 }
 
-/// What a look at a tournament changed: the rounds to announce, whether the alerts changed, and
-/// when to look again.
 pub(crate) struct Seen {
     pub started: Vec<BroadcastRoundStarted>,
     pub changed: bool,
     pub next: Duration,
 }
 
-/// The tournament `detail` as Lichess has it at `now` (ms), applied to its alerts: a round that
-/// went live is told once, and an alert with nothing left to wait for ends.
 pub(crate) fn look_at_broadcast(
     host: &dyn Host,
     db: &Connection,
