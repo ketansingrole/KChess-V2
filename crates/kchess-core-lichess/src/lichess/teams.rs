@@ -1,14 +1,3 @@
-//! Lichess teams: a player's teams, finding teams, one team with its events and members, joining
-//! and leaving, the messages leaders send their teams, and the leaders' tools (join requests,
-//! removing a member, a message to every member).
-//!
-//! Lichess's answers are read into typed shapes (`decode`): a required key must be present and
-//! well typed, an optional key may be absent or null, and unknown keys pass. A list skips the
-//! entries it cannot read. Every write is sent once: nothing here is retried. An answer to a join
-//! request and a message to the team, whose outcome is unknown, are settled from what Lichess
-//! holds (`settle`): sent again, the answer is refused as gone and the message as a duplicate, so
-//! KChess said they failed when they had not. 2026-12-03, `simulation::teams`.
-
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
@@ -23,18 +12,13 @@ use kchess_contracts::types::{
     TournamentSummary, TournamentTeam, UsageKind,
 };
 
-/// The most members Lichess sends of a team.
 pub(crate) const TEAM_MEMBERS: usize = 5000;
 
-/* ── Lichess's shapes ──────────────────────────────────────────────────── */
-
-/// `{ id, name, … }`: a player as a team names them.
 #[derive(Deserialize)]
 struct RawLightUser {
     name: Text<40>,
 }
 
-/// `{ id, name }`: a team as a message names it.
 #[derive(Deserialize)]
 struct RawLightTeam {
     id: Text<60>,
@@ -48,7 +32,6 @@ struct RawTeam {
     name: Text<120>,
     #[serde(default)]
     description: Option<String>,
-    /// The first leader, as older answers name them.
     #[serde(default)]
     leader: Loose<RawLightUser>,
     #[serde(default)]
@@ -64,8 +47,6 @@ struct RawTeam {
 }
 
 impl RawTeam {
-    /// The team; `signed` when asked with a login, the only answer that says whether the account
-    /// is in it.
     fn read(self, signed: bool) -> LichessTeam {
         let mut leaders: Vec<String> = each(&self.leaders)
             .map(|leader| leader.name.0.clone())
@@ -90,7 +71,6 @@ impl RawTeam {
     }
 }
 
-/// Lichess's paginator: one page of results, and how many there are.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", bound = "T: serde::de::DeserializeOwned")]
 struct RawPager<T> {
@@ -152,11 +132,6 @@ struct RawUpdates {
     updates: RawPager<RawUpdate>,
 }
 
-/* ── The calls ─────────────────────────────────────────────────────────── */
-
-/// The teams `username` is in (`GET /api/team/of/{username}`), counted as `kind` against them.
-/// Lichess lists them only to signed-in apps: with the player's own login when it has one, and a
-/// rejected login falls back to asking anonymously.
 pub async fn teams_of(
     lichess: &Lichess,
     username: &str,
@@ -178,8 +153,6 @@ pub async fn teams_of(
         .collect())
 }
 
-/// Teams whose name matches `text` (`GET /api/team/search`), or the most popular ones when it is
-/// empty (`GET /api/team/all`): page `page`, from 1.
 pub async fn search_teams(lichess: &Lichess, text: &str, page: u32) -> CoreResult<TeamList> {
     let auth = lichess.anonymous(UsageKind::Profile);
     let page = page.max(1).to_string();
@@ -209,8 +182,6 @@ pub async fn search_teams(lichess: &Lichess, text: &str, page: u32) -> CoreResul
     })
 }
 
-/// One team (`GET /api/team/{id}`). As `account`, with its login when it has one, it also says
-/// whether the account is a member or asked to join.
 pub async fn team(lichess: &Lichess, id: &str, account: &str) -> CoreResult<LichessTeam> {
     let auth = lichess.optional_login(account, UsageKind::Profile).await;
     let signed = auth.signed();
@@ -222,7 +193,6 @@ pub async fn team(lichess: &Lichess, id: &str, account: &str) -> CoreResult<Lich
     Ok(raw.read(signed))
 }
 
-/// A team's latest arenas and Swiss events, ten of each, the latest to start first.
 pub async fn team_tournaments(lichess: &Lichess, id: &str) -> CoreResult<Vec<TournamentSummary>> {
     let mut events = team_arenas(lichess, "", id, None).await?;
     events.extend(team_swiss(lichess, "", id, None).await?);
@@ -230,9 +200,6 @@ pub async fn team_tournaments(lichess: &Lichess, id: &str) -> CoreResult<Vec<Tou
     Ok(events)
 }
 
-/// A team's members, the latest to join first (`GET /api/team/{id}/users`, at most 5,000). As
-/// `account`, with its login when it has one: Lichess lists a private team's members only to
-/// them.
 pub async fn team_members(
     lichess: &Lichess,
     id: &str,
@@ -254,8 +221,6 @@ pub async fn team_members(
         .await
 }
 
-/// Joins a team as `account` (`POST /team/{id}/join`): `message` for a team whose leaders review
-/// who joins, `password` for one that has one, each sent only when given.
 pub async fn join_team(
     lichess: &Lichess,
     account: &str,
@@ -279,7 +244,6 @@ pub async fn join_team(
     .await
 }
 
-/// Leaves a team as `account` (`POST /team/{id}/quit`).
 pub async fn leave_team(lichess: &Lichess, account: &str, id: &str) -> CoreResult<Reply<bool>> {
     write(
         lichess,
@@ -290,8 +254,6 @@ pub async fn leave_team(lichess: &Lichess, account: &str, id: &str) -> CoreResul
     .await
 }
 
-/// The messages leaders sent `account`'s teams (`GET /team/updates`), or the team `team`'s
-/// (`GET /team/updates/{team}`): page `page`, from 1.
 pub async fn team_updates(
     lichess: &Lichess,
     account: &str,
@@ -305,7 +267,6 @@ pub async fn team_updates(
         .await
 }
 
-/// `team_updates` with the account's login.
 async fn updates_page(
     lichess: &Lichess,
     auth: &Auth,
@@ -350,8 +311,6 @@ async fn updates_page(
     })
 }
 
-/// The requests to join a team `account` leads, waiting for an answer
-/// (`GET /api/team/{id}/requests`).
 pub async fn team_requests(
     lichess: &Lichess,
     account: &str,
@@ -364,7 +323,6 @@ pub async fn team_requests(
         .await
 }
 
-/// `team_requests` with the account's login.
 async fn requests(lichess: &Lichess, auth: &Auth, id: &str) -> CoreResult<Vec<TeamJoinRequest>> {
     let path = format!("/api/team/{}/requests", path_segment(id));
     let raw: Vec<Loose<RawRequestWithUser>> = lichess.client().get(&path, auth).read_json().await?;
@@ -381,9 +339,6 @@ async fn requests(lichess: &Lichess, auth: &Auth, id: &str) -> CoreResult<Vec<Te
         .collect())
 }
 
-/// Lets `username` into a team `account` leads (`POST /api/team/{id}/request/{user}/accept`), or
-/// turns them down (`…/decline`). An answer whose outcome is unknown was given once the request
-/// no longer waits.
 pub async fn answer_team_request(
     lichess: &Lichess,
     account: &str,
@@ -424,7 +379,6 @@ pub async fn answer_team_request(
         .await
 }
 
-/// Removes `username` from a team `account` leads (`POST /api/team/{id}/kick/{user}`).
 pub async fn kick_team_member(
     lichess: &Lichess,
     account: &str,
@@ -439,12 +393,8 @@ pub async fn kick_team_member(
     write(lichess, account, path, &[]).await
 }
 
-/// How far apart this machine's clock and Lichess's may be, for the message a lost answer sent.
 const CLOCK_SKEW_MS: i64 = 5 * 60_000;
 
-/// Sends every member of a team `account` leads `text` (`POST /team/{id}/pm-all`). One whose
-/// outcome is unknown was sent once the team's latest messages hold it, from the account and as
-/// recent; reading them marks that page read for the account, as Lichess does.
 pub async fn message_team(
     lichess: &Lichess,
     account: &str,
@@ -464,8 +414,7 @@ pub async fn message_team(
             match sent {
                 Ok(_) => Ok(true),
                 Err(cause) if cause.may_have_been_done() => {
-                    // As Lichess keeps it: its line ends `\n`.
-                    let kept = text.replace("\r\n", "\n").replace('\r', "\n");
+                    let kept = with_lichess_line_ends(text);
                     let unsure = "Lichess may have sent this message. Check the team's messages \
                                   before sending it again.";
                     settle(cause, unsure, || async {
@@ -485,7 +434,10 @@ pub async fn message_team(
         .await
 }
 
-/// A form posted to `path` as `account`, once: `true` when Lichess took it.
+fn with_lichess_line_ends(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
+}
+
 async fn write(
     lichess: &Lichess,
     account: &str,
