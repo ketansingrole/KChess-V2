@@ -1,7 +1,3 @@
-//! Exporting a game: the Export menu under a game's moves, for an animated GIF
-//! of the game, a PNG of the position shown, a PGN file, or the PGN or position's FEN copied; and
-//! saving an export, where the person picks the place, starting in Downloads.
-
 use kchess_contracts::calls;
 use kchess_contracts::check::{OptionalAccount, PgnText};
 use kchess_ui::notice::PushNotice as _;
@@ -23,7 +19,6 @@ use kchess_ui::notice::Notice;
 use crate::game_image::{self, ImageOptions};
 use kchess_ui::icon;
 
-/// Ask where to save `text` as `name`, then write it; the outcome, or `None` when cancelled.
 pub fn save_text(
     name: &str,
     text: String,
@@ -32,7 +27,6 @@ pub fn save_text(
     save_bytes(name, text.into_bytes(), cx)
 }
 
-/// Ask where to save `data` as `name`, then write it; the outcome, or `None` when cancelled.
 pub(crate) fn save_bytes(
     name: &str,
     data: Vec<u8>,
@@ -80,8 +74,6 @@ pub fn saved_notice(title: impl Into<SharedString>, path: PathBuf) -> Notice {
     )
 }
 
-/// Ask where to save a file named `name`, starting in Downloads; the place, with the name's
-/// extension when the one typed has none, or `None` when cancelled.
 pub fn choose_new_path(
     name: &str,
     cx: &mut App,
@@ -105,9 +97,6 @@ pub fn choose_new_path(
     }
 }
 
-/// `path` with the export's extension when the name typed has none: Windows' save dialog filters
-/// on All files and hides known extensions, so a retyped name easily loses it. An existing file
-/// the dialog did not confirm replacing is left alone, and `path` kept as chosen.
 fn with_extension(path: PathBuf, extension: Option<&std::ffi::OsStr>) -> PathBuf {
     match extension {
         Some(extension) if path.extension().is_none() => {
@@ -121,13 +110,11 @@ fn with_extension(path: PathBuf, extension: Option<&std::ffi::OsStr>) -> PathBuf
     }
 }
 
-/// A file name from the players and today's date (`ExportGame`'s): safe characters only.
 pub fn game_file_name(white: &str, black: &str) -> String {
     let today = crate::dates::today_iso();
     file_name(&format!("{white} vs {black} {today}"))
 }
 
-/// `text` as a file name: safe characters only, at most 80.
 pub fn file_name(text: &str) -> String {
     text.chars()
         .filter(|c| c.is_alphanumeric() || " _.()+-".contains(*c))
@@ -154,7 +141,6 @@ impl Kind {
     }
 }
 
-/// The game as a PGN file: its own document, else one written from its moves, dated today.
 fn game_pgn(game: &PlayedGame) -> Option<String> {
     if let Some(pgn) = &game.pgn {
         return Some(pgn.clone());
@@ -175,8 +161,6 @@ fn game_pgn(game: &PlayedGame) -> Option<String> {
     .ok()
 }
 
-/// The FEN of the position shown: a variation's end when it is off the moves, else the move
-/// at `ply` (the last by default), with a Crazyhouse game's pockets.
 fn shown_fen(game: &PlayedGame) -> Option<String> {
     let moves = match &game.shown {
         Some(shown) => shown.clone(),
@@ -186,7 +170,6 @@ fn shown_fen(game: &PlayedGame) -> Option<String> {
     Some(shakmaty::fen::Fen::from_position(&position, shakmaty::EnPassantMode::Legal).to_string())
 }
 
-/// Copy `text` and say so, or say what could not be copied.
 pub(crate) fn copy(text: Option<String>, what: &str, window: &mut Window, cx: &mut App) {
     match text {
         Some(text) => {
@@ -202,17 +185,14 @@ pub(crate) fn copy(text: Option<String>, what: &str, window: &mut Window, cx: &m
     }
 }
 
-/// Copy the game as its PGN file has it.
 pub fn copy_pgn(game: &PlayedGame, window: &mut Window, cx: &mut App) {
     copy(game_pgn(game), "PGN", window, cx);
 }
 
-/// Copy the position shown as a FEN.
 pub(crate) fn copy_fen(game: &PlayedGame, window: &mut Window, cx: &mut App) {
     copy(shown_fen(game), "FEN", window, cx);
 }
 
-/// An export under way: its progress, and how to stop it.
 #[derive(Default)]
 pub struct Exporter {
     busy: bool,
@@ -234,7 +214,6 @@ impl Exporter {
         }
     }
 
-    /// Whether `cancel` is the token of the export running now.
     fn runs(&self, cancel: &Arc<AtomicBool>) -> bool {
         self.cancel
             .as_ref()
@@ -248,7 +227,6 @@ impl Exporter {
         cx.notify();
     }
 
-    /// Upload the game to Lichess (as the online account, if any) and copy its page's link.
     fn upload(&mut self, game: PlayedGame, window: &mut Window, cx: &mut Context<Self>) {
         if self.busy || self.uploading {
             return;
@@ -314,7 +292,6 @@ impl Exporter {
             return;
         }
         let cancel = Arc::new(AtomicBool::new(false));
-        // This export's own token: a cancelled export may still be finishing when the next starts.
         let own = Arc::clone(&cancel);
         self.busy = true;
         self.progress.clear();
@@ -339,7 +316,6 @@ impl Exporter {
         let (sender, mut heard) = futures::channel::mpsc::unbounded::<(usize, usize)>();
         let work = cx.background_spawn(async move {
             match kind {
-                // Drawing a GIF takes a moment for long games.
                 Kind::Gif => game_image::game_gif(&options, 80, &cancel, |done, total| {
                     let _ = sender.unbounded_send((done, total));
                 }),
@@ -404,7 +380,6 @@ impl Exporter {
     }
 }
 
-/// An export's progress and a way to cancel it, after what `row` holds.
 fn cancelling(row: Div, id: &'static str, progress: String, cancel: WeakEntity<Exporter>) -> Div {
     row.child(
         div()
@@ -429,8 +404,6 @@ fn cancelling(row: Div, id: &'static str, progress: String, cancel: WeakEntity<E
     )
 }
 
-/// The Export menu, opening towards `anchor`, and while an export runs, its progress and a way
-/// to cancel it. `copy` adds Copy PGN and Copy FEN, for a page that has no copy of its own.
 pub fn export_menu(
     id: &'static str,
     exporter: &Entity<Exporter>,
@@ -451,7 +424,6 @@ pub fn export_menu(
     let can_upload =
         game.lichess_id.is_some() || (crate::network::online(cx) && !game.moves.is_empty());
     let target = exporter.downgrade();
-    // A game from the board goes to a broadcast round the account runs.
     let broadcaster = crate::accounts::handle(cx)
         .read(cx)
         .active(cx)
@@ -531,11 +503,8 @@ pub fn export_menu(
         )
 }
 
-/// The largest game file read (opened or dropped): the import's own limit for a PGN.
 pub(crate) const DROPPED_MAX: u64 = 2 * 1024 * 1024;
 
-/// Ask for a game file, then hand `read` its text (`read_game_file`), or `None` when it cannot be
-/// read as one. Nothing happens when the dialog is cancelled.
 pub fn choose_game_file<V: 'static>(
     window: &mut Window,
     cx: &mut Context<V>,
@@ -554,7 +523,6 @@ pub fn choose_game_file<V: 'static>(
         let Some(path) = paths.first() else {
             return;
         };
-        // Read off the main thread: a file on a stalled network folder froze every window.
         let path = path.clone();
         let text = cx
             .background_spawn(async move { read_game_file(&path) })
@@ -565,7 +533,6 @@ pub fn choose_game_file<V: 'static>(
     .detach();
 }
 
-/// A PGN or FEN file's text (`.pgn`, `.fen` or `.txt`, up to 2 MB), or `None`.
 pub fn read_game_file(path: &std::path::Path) -> Option<String> {
     let readable = path
         .extension()
@@ -576,12 +543,9 @@ pub fn read_game_file(path: &std::path::Path) -> Option<String> {
     if !readable {
         return None;
     }
-    // A FIFO named `.pgn` is refused before it is opened: opening one waits for a writer.
     if !std::fs::metadata(path).ok()?.is_file() {
         return None;
     }
-    // The opened file itself must be a regular file (a symlink to `/dev/zero` or a FIFO named
-    // `.pgn` reports a length of 0), and the read stops past the limit whatever it reported.
     use std::io::Read as _;
     let file = std::fs::File::open(path).ok()?;
     let meta = file.metadata().ok()?;
@@ -616,8 +580,6 @@ mod tests {
         game
     }
 
-    /// Copy FEN copies the position shown: the last by default, an earlier move's, a variation's,
-    /// and a Crazyhouse position with its pockets.
     #[test]
     fn the_fen_is_the_position_shown() {
         let standard = crate::game::STANDARD_FEN;
@@ -656,7 +618,6 @@ mod tests {
         assert!(pgn.contains("1. e4 e5"));
     }
 
-    /// A FIFO named `.pgn` is refused at once: opening it waited for a writer that never came.
     #[cfg(unix)]
     #[test]
     #[expect(
@@ -679,7 +640,6 @@ mod tests {
         assert_eq!(read, None);
     }
 
-    /// A `.pgn` symlink to `/dev/zero` reported a length of 0 and was read until memory ran out.
     #[cfg(unix)]
     #[test]
     fn a_device_behind_a_game_name_is_refused() {

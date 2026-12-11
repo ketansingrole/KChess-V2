@@ -471,12 +471,24 @@ the old one's status `Superseded by NNNN`.
 | [0466](0466-session-saver-saves-only-after-the-read.md) | A page's unfinished session is saved only once it has been read, and never over one that could not be read |
 | [0467](0467-microphone-opened-off-the-main-thread.md) | The microphone opens on its own thread, waited for off the main thread, and closes if it answers after the wait |
 | [0468](0468-microphone-level-in-decibels.md) | The microphone level meter reads in decibels, and a microphone test names a silent or quiet input |
+| [0469](0469-selects-refilled-as-their-sources-change.md) | A Select is refilled as its source changes, never while drawing |
+| [0470](0470-studies-lichess-downloads-keep-their-account.md) | A Lichess study download keeps the account it started with, and Download all stops at the first refused save |
+| [0471](0471-lichess-month-read-as-it-downloads.md) | A month of Lichess games is read as it downloads, filtered by its headers and checked as it arrives |
+| [0472](0472-your-endgame-drill-id-is-its-position.md) | A drill made from an endgame of your games is identified by its position, not its game |
+| [0473](0473-analysis-move-sounds.md) | On the analysis board, only a move played or a step one move forward sounds, as on Lichess |
+| [0474](0474-puzzle-outcomes-streak-and-review.md) | Puzzle attempts are scored per move locally, counted into a day streak, and missed puzzles return the next day |
 | [0475](0475-broadcast-alerts-polled-around-round-starts.md) | Broadcast alerts are polled around each round's start, and a tournament's alert lasts until every round has ended |
 | [0476](0476-lichess-puzzle-draws.md) | A Lichess puzzle draw takes a batch and shows one not drawn recently; running out is empty |
 | [0477](0477-calls-corpus-samples.md) | Each core method keeps one recorded call that must read back from its JSON unchanged |
 | [0478](0478-xtask-bench-alternates-builds-and-gates-on-medians.md) | The frame benchmark alternates builds run by run, reports medians, and gates on a least rise |
 | [0479](0479-live-call-keeps-a-profile-read-current.md) | A live call keeps one profile read current, and a change made here wins over reads started before it |
 | [0480](0480-settings-storage-one-bar-of-what-kchess-takes.md) | Settings → Storage shows one bar of what KChess takes, never the disk |
+| [0489](0489-frontends-keep-out-of-the-core.md) | A frontend's shipped code names no core crate and makes no HTTP request, and a source check holds it there |
+| [0490](0490-pill-bars-sized-before-layout.md) | A pill bar's rows and height are worked out as it draws, at one fixed pill size |
+| [0491](0491-export-saving.md) | A saved export keeps its extension, and each export answers only to its own cancel token |
+| [0492](0492-game-file-reading.md) | A game file is read off the main thread, only from a regular file, up to 2 MB |
+| [0493](0493-puzzle-history-loading.md) | Puzzle history shows its loading line until the first progress answer, and drops Lichess activity once no account is shown |
+| [0494](0494-home-account-card-saved-first-then-each-answer.md) | Home's account card paints what was saved first, shows each Lichess answer on its own, and builds a Chess.com player's card from the synced games |
 | [0495](0495-puzzle-run-clock-charged-first-and-save-answer-per-run.md) | A puzzle run's clock is charged before a move is scored, and a save's answer shows only in its own run |
 | [0496](0496-member-dependencies-named-in-own-rust.md) | A member lists only the dependencies its own Rust names, names workspace crates through the workspace, and shares code only through crates |
 | [0497](0497-profile-credentials-sealed-under-an-os-store-key.md) | A profile's Lichess tokens are sealed with AES-256-GCM under a key the OS credential store keeps, named after the profile |

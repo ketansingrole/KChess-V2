@@ -12,6 +12,10 @@ running in the core, because the app's call ran detached on the core's runtime.
 A game database's position lookup may replay a million games, so a lookup the explorer replaces
 must stop in the core, not run to the end.
 
+Practice → Endgames loads the finished runs, the drills due again and your endgames
+on each way back to the courses, and the core answers those reads in any order. A read started
+before a drill was solved again, answered last, brought back the Missed endgames card.
+
 ## Decision
 - `Reads` numbers each read and counts local changes: an answer to a read that is no longer the
   newest is dropped (`Answer::Superseded`), and one started before a local change is read again
@@ -43,3 +47,4 @@ Only reads are held. A write must finish, so its wait is detached, never held.
 - `crates/kchess-ui-app/src/live.rs`: `Live::work` (the latest read's wait; replacing it cancels
   the earlier lookup in the core), `Live::edit` (a read under way before a local change is read
   again)
+- `crates/kchess-page-practice/src/endgames.rs`: `Endgames::reads`, `Endgames::load` (each load starts a turn of the `Epoch`; an answer from an older turn is dropped)
