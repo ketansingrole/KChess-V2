@@ -1,4 +1,4 @@
-# 0276. A rule of the domain that refuses answers a `Refusal`, and what cannot fail returns no `Result`
+# 0306. A rule of the domain that refuses answers a `Refusal`, and what cannot fail returns no `Result`
 
 Status: Accepted, 2026-12-11.
 
