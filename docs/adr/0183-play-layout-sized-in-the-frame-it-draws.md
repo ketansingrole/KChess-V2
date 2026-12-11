@@ -31,6 +31,9 @@ zoom step) would leave the old layout up.
   (`Window::on_next_frame`), where what follows from the size is set and the view notified, not
   while drawing.
 
+The Books page sizes its book, board and engine panel from the shell's page area (`page_area`),
+so its first frame is laid out for the window it opens in.
+
 ## Consequences
 A page opens laid out for the area it opens in, in its first frame. A shell must keep the probe in
 its page area, laid out before the page. A page that sizes from its own measure alone, or
@@ -39,3 +42,4 @@ notifies while drawing, brings back the layouts that settle over several frames.
 ## Where
 - `crates/kchess-ui-nav/src/play_layout.rs`: `PAGE_AREAS`, `page_area_probe`, `page_area`,
   `column_width`, `Measured`, `tab_bar_height`, `PlayLayout::area`, `PlayLayout::panel_width`
+- `crates/kchess-page-books/src/lib.rs`: `BooksPage::render`

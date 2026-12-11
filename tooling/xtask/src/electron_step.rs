@@ -1,24 +1,3 @@
-//! `electron-step <packages>`: how the Electron app's installations still update.
-//!
-//! Electron's updater (electron-updater 6.8, every Electron release up to 2026.10.15) reads
-//! `latest-mac.yml`, `latest.yml` (Windows) or `latest-linux.yml` from the newest published GitHub
-//! release, so every release must carry them. They name the stepping-stone release `STEP`, frozen:
-//! its installers take over the Electron profile at their first start (with the Mac bridge for
-//! `com.kchess.electron`), and its own updater then brings the installation to the newest
-//! release.
-//!
-//! Each file's `url` is relative to the newest release's download folder
-//! (`GitHubProvider.resolveFiles`), and `../<STEP tag>/<name>` resolves into the step's own
-//! release: Electron downloads the step's original, signed bytes, under their own names (the Mac
-//! bridge finds the zip electron-updater kept by that name). Nothing is copied. The manifest's
-//! `version` is the new release's, so Electron sees an update, and the sha512 and size are the
-//! step's, which electron-updater checks before installing; Squirrel.Mac and NSIS then check the
-//! step's signature as they did for every earlier release.
-//!
-//! The step's files are pinned here and checked, before a release is made, against what its
-//! release serves and against its `SHA256SUMS.txt` signed by the release key. Never change `STEP`:
-//! Electron installations from any earlier version depend on it.
-
 use std::path::Path;
 
 use base64::Engine as _;
@@ -26,28 +5,21 @@ use sha2::Digest as _;
 
 use crate::util::{Result, output, say};
 
-/// One of the stepping stone's installers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Pinned {
-    /// The manifest naming it (`latest-mac.yml`, `latest.yml`, `latest-linux.yml`).
     pub manifest: &'static str,
-    /// Its asset name in the step's release.
     pub name: &'static str,
     pub size: u64,
-    /// Hex, as `SHA256SUMS.txt` lists it.
     pub sha256: &'static str,
-    /// Base64, as electron-updater checks it.
     pub sha512: &'static str,
 }
 
-/// The stepping-stone release.
 #[derive(Debug, Clone, Copy)]
 pub struct Step {
     pub tag: &'static str,
     pub files: &'static [Pinned],
 }
 
-/// The release every Electron installation steps through. Frozen: see the module documentation.
 pub const STEP: Step = Step {
     tag: "v2026.11.4",
     files: &[
@@ -91,8 +63,6 @@ pub const STEP: Step = Step {
 
 const MANIFESTS: [&str; 3] = ["latest-mac.yml", "latest.yml", "latest-linux.yml"];
 
-/// The manifest `manifest` for release `version`: the step's files it names, with their url into
-/// the step's release, sha512 and size. The first is the one `path` names.
 pub fn manifest_text(step: &Step, manifest: &str, version: &str, release_date: &str) -> String {
     let files: Vec<&Pinned> = step
         .files
@@ -116,7 +86,6 @@ pub fn manifest_text(step: &Step, manifest: &str, version: &str, release_date: &
     out
 }
 
-/// What is wrong with `step` itself, before anything is downloaded.
 pub fn check_step(step: &Step) -> Result {
     let version = crate::release::tag_version(step.tag)?;
     for manifest in MANIFESTS {
@@ -125,8 +94,6 @@ pub fn check_step(step: &Step) -> Result {
         }
     }
     for file in step.files {
-        // The step's own installers, never a later release's: from the step, KChess's own
-        // updater brings the installation up to date.
         if kchess_delta::Asset::parse(file.name).is_none_or(|(_, of, _)| of != version) {
             return Err(format!(
                 "{} is not one of {}'s installers.",
@@ -145,7 +112,6 @@ pub fn check_step(step: &Step) -> Result {
     Ok(())
 }
 
-/// Whether `bytes` are `file`'s pinned bytes.
 pub fn matches(file: &Pinned, bytes: &[u8]) -> Result {
     if bytes.len() as u64 != file.size {
         return Err(format!(
@@ -165,8 +131,6 @@ pub fn matches(file: &Pinned, bytes: &[u8]) -> Result {
     Ok(())
 }
 
-/// Whether the step's `SHA256SUMS.txt` (`sums`) is signed by `key` (`signature`, base64) and
-/// lists each pinned file with its pinned digest.
 pub fn check_sums(step: &Step, key: &[u8], sums: &[u8], signature: &str) -> Result {
     kchess_delta::sums::verify(key, sums, signature).map_err(|unsigned| match unsigned {
         kchess_delta::sums::Unsigned::Unreadable => {
@@ -209,8 +173,6 @@ fn download(tag: &str, name: &str, into: &Path) -> Result<Vec<u8>> {
     std::fs::read(into.join(name)).map_err(|cause| format!("{name}: {cause}"))
 }
 
-/// `electron-step <packages>`: check the step's installers and write the manifests into
-/// `packages`, replacing any there.
 pub fn write(packages: &Path) -> Result {
     let step = STEP;
     check_step(&step)?;
@@ -245,8 +207,6 @@ pub fn write(packages: &Path) -> Result {
 mod tests {
     use super::*;
 
-    /// Every Electron installation updates through exactly these files, by name and digest: a
-    /// change to `STEP` strands them (module documentation). The step is frozen.
     #[test]
     fn the_step_is_frozen() {
         let pins: Vec<String> = STEP
@@ -306,8 +266,6 @@ mod tests {
         }
     }
 
-    /// The step's assets are its own installers, never names the app's updater or a later release
-    /// uses (`crates/kchess-updater` asks for `KChess-<newest version>-…`).
     #[test]
     fn the_step_names_only_its_own_installers() {
         let mut bad = step();
@@ -366,18 +324,24 @@ mod tests {
             check_sums(&step, &key, sums.as_bytes(), &sign(&sums)),
             Ok(())
         );
-        // Signed by another key.
         let other = ring::signature::Ed25519KeyPair::from_pkcs8(
             ring::signature::Ed25519KeyPair::generate_pkcs8(&random)
                 .unwrap()
                 .as_ref(),
         )
         .unwrap();
-        let foreign =
+        let signed_by_another_key =
             base64::engine::general_purpose::STANDARD.encode(other.sign(sums.as_bytes()).as_ref());
-        assert!(check_sums(&step, &key, sums.as_bytes(), &foreign).is_err());
-        // Signed, but listing a different digest.
-        let changed = sums.replacen(step.files[0].sha256, &"0".repeat(64), 1);
-        assert!(check_sums(&step, &key, changed.as_bytes(), &sign(&changed)).is_err());
+        assert!(check_sums(&step, &key, sums.as_bytes(), &signed_by_another_key).is_err());
+        let another_digest = sums.replacen(step.files[0].sha256, &"0".repeat(64), 1);
+        assert!(
+            check_sums(
+                &step,
+                &key,
+                another_digest.as_bytes(),
+                &sign(&another_digest)
+            )
+            .is_err()
+        );
     }
 }
