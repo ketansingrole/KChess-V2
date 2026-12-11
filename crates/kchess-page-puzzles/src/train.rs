@@ -1,5 +1,3 @@
-//! The Train tab's session: what it asks the core for, what it does with the answers, and the
-//! choices of what to train.
 use kchess_ui::text;
 
 use super::*;
@@ -11,19 +9,16 @@ impl PuzzlesPage {
             .unwrap_or(PuzzleTrainMode::Practice)
     }
 
-    /// The account picker lists the connected accounts, with the one rated puzzles go to.
     pub(super) fn sync_accounts(&self, window: &mut Window, cx: &mut Context<Self>) {
         let choices = crate::accounts::account_choices(&self.accounts(cx));
         let account = self.account(cx);
         crate::accounts::fill_account_select(&self.account_select, choices, &account, window, cx);
     }
 
-    /// The connected accounts.
     pub(super) fn accounts(&self, cx: &App) -> Vec<String> {
         crate::accounts::handle(cx).read(cx).connected()
     }
 
-    /// The connected account rated puzzles go to.
     pub(super) fn account(&self, cx: &App) -> String {
         let preferred = crate::prefs::get(cx)
             .puzzle_account
@@ -55,13 +50,11 @@ impl PuzzlesPage {
         }
     }
 
-    /// Play `puzzles` (missed ones due) one after another, then go on training as before.
     pub(crate) fn review(&mut self, puzzles: Vec<Puzzle>, cx: &mut Context<Self>) {
         self.reviews = puzzles.into();
         self.next(cx);
     }
 
-    /// The next puzzle: the next missed one to review, or a new one.
     pub(super) fn next(&mut self, cx: &mut Context<Self>) {
         match self.reviews.pop_front() {
             Some(puzzle) => {
@@ -72,7 +65,6 @@ impl PuzzlesPage {
         }
     }
 
-    /// A new puzzle, as chosen; the missed puzzles left to review are left for Home to offer.
     pub(super) fn load_next(&mut self, cx: &mut Context<Self>) {
         self.reviews.clear();
         self.reviewing = false;
@@ -83,7 +75,6 @@ impl PuzzlesPage {
         self.sync_board(cx);
     }
 
-    /// Run the steps' host calls in order until one asks for nothing more.
     pub(super) fn follow(&mut self, step: Step, settle: Settle, cx: &mut Context<Self>) {
         if let Some(record) = step.record {
             self.record(record, cx);
@@ -116,13 +107,10 @@ impl PuzzlesPage {
     }
 }
 
-/// A core call's answer, on its way.
 type Sent = std::pin::Pin<
     Box<dyn std::future::Future<Output = Result<Answer, kchess_contracts::CoreError>>>,
 >;
 
-/// The session's value as the contract's type of it, read by the contract's own check as the
-/// core reads what is sent to it (a whole rating written `1500.0` is the integer 1500).
 pub(super) fn as_contract<T: serde::de::DeserializeOwned>(
     value: &impl serde::Serialize,
 ) -> Result<T, kchess_contracts::CoreError> {
@@ -132,7 +120,6 @@ pub(super) fn as_contract<T: serde::de::DeserializeOwned>(
     kchess_contracts::check::check(value).map_err(kchess_contracts::CoreError::new)
 }
 
-/// A call sent, its answer as the session reads it.
 fn answer<C: kchess_contracts::calls::CoreCall + Send + 'static>(
     core: &AppCore,
     call: Result<C, kchess_contracts::CoreError>,
@@ -145,12 +132,10 @@ where
     Box::pin(async move { sent?.await.map(read) })
 }
 
-/// Lichess's answer, or that the account must be reconnected.
 fn lichess<T>(reply: kchess_contracts::types::Reply<T>, read: impl FnOnce(T) -> Answer) -> Answer {
     reply.done().map_or(Answer::NeedsReconnect, read)
 }
 
-/// A puzzle step's core call, sent, and its method's name.
 fn puzzle_request(core: &AppCore, request: &Request) -> (&'static str, Sent) {
     use kchess_contracts::calls::CoreCall;
     match request {
@@ -221,7 +206,6 @@ fn puzzle_request(core: &AppCore, request: &Request) -> (&'static str, Sent) {
 }
 
 impl PuzzlesPage {
-    /// Keep an attempt in the local log; a failed write never interrupts training.
     fn record(&mut self, attempt: impl serde::Serialize, cx: &mut Context<Self>) {
         let save = as_contract(&attempt).map(|attempt| {
             cx.global::<AppCore>()
@@ -254,9 +238,6 @@ impl PuzzlesPage {
         self.follow(step, Settle::Report, cx);
     }
 
-    /* ── The board ────────────────────────────────────────────────────── */
-
-    /// A new puzzle (a new key) starts the board afresh.
     fn sync_board(&mut self, cx: &mut Context<Self>) {
         let ready = self.session.phase() == Phase::Ready;
         let key = self.session.puzzle_key();
@@ -274,7 +255,6 @@ impl PuzzlesPage {
         cx.notify();
     }
 
-    /// The puzzle is over: count and log it, and go on to the next one after a solve when asked.
     pub(super) fn done(&mut self, cx: &mut Context<Self>) {
         let step = self.session.end(&local_day());
         self.follow(step, Settle::Load, cx);
@@ -282,14 +262,11 @@ impl PuzzlesPage {
         let auto_next = crate::settings::frontend(cx).puzzle_auto_next;
         if solved && auto_next {
             let key = self.session.puzzle_key();
-            // An earlier puzzle's countdown has nothing left to do (it was replaced): dropped,
-            // not kept with every puzzle solved since the page opened.
             self.timers.clear();
             self.timers.push(kchess_ui_app::timer::after(
                 AUTO_NEXT_DELAY,
                 cx,
                 move |this, cx| {
-                    // Moving on by hand, or changing what to train, already replaced the puzzle.
                     if this.session.puzzle_key() == key && this.session.phase() == Phase::Ready {
                         this.next(cx);
                     }
@@ -298,7 +275,6 @@ impl PuzzlesPage {
         }
     }
 
-    /// The Lichess stats view, made when first needed (the Stats tab, and Rush's results).
     pub(super) fn stats_view(
         &mut self,
         window: &mut Window,
@@ -338,7 +314,6 @@ impl PuzzlesPage {
         stats
     }
 
-    /// `retry`: play an earlier puzzle again on the Train tab (unrated, not counted).
     pub(crate) fn retry(&mut self, puzzle: Puzzle, cx: &mut Context<Self>) {
         Tab::Train.store(cx);
         self.reviewing = false;
@@ -350,7 +325,6 @@ impl PuzzlesPage {
         cx.notify();
     }
 
-    /// Train any theme from the downloaded puzzles.
     pub(super) fn use_downloaded(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         Tab::Train.store(cx);
         crate::prefs::set(
@@ -365,7 +339,6 @@ impl PuzzlesPage {
         self.load_next(cx);
     }
 
-    /// Train another theme, as choosing it in the select does.
     pub(super) fn choose_angle(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
         crate::prefs::set(cx, ViewPreference::PuzzleAngle(Some(key.to_string())));
         let key = SharedString::from(key.to_string());
@@ -378,7 +351,6 @@ impl PuzzlesPage {
         self.load_next(cx);
     }
 
-    /// Train a theme from another tab or a finished puzzle's themes: back on Train, with it chosen.
     pub(crate) fn train_theme(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
         Tab::Train.store(cx);
         self.choose_angle(key, window, cx);
@@ -401,8 +373,6 @@ impl PuzzlesPage {
         self.load_next(cx);
     }
 
-    /// Remember the opening an opening page asked for puzzles of, as the theme to
-    /// train; a page made after this starts with it.
     pub(crate) fn choose_opening(key: &str, name: &str, cx: &mut App) {
         crate::prefs::set(
             cx,
@@ -415,7 +385,6 @@ impl PuzzlesPage {
         Tab::Train.store(cx);
     }
 
-    /// The opening chosen with [`Self::choose_opening`], shown on the page.
     pub(crate) fn opening_chosen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.theme_list = theme_items(cx);
         let choices = theme_choices(cx);
@@ -428,8 +397,6 @@ impl PuzzlesPage {
         self.choose_angle(&angle, window, cx);
     }
 
-    /// Back on Train, the puzzles of `theme` failed on Lichess in the last `days` days, one by
-    /// one, until they run out or another choice is made.
     pub(super) fn replay_mistakes(&mut self, days: u32, theme: &str, cx: &mut Context<Self>) {
         Tab::Train.store(cx);
         let step = self
@@ -439,7 +406,6 @@ impl PuzzlesPage {
         self.sync_board(cx);
     }
 
-    /// Back to training what was chosen.
     pub(super) fn stop_replay(&mut self, cx: &mut Context<Self>) {
         let step = self.session.stop_replay(&local_day());
         self.follow(step, Settle::Load, cx);
@@ -453,7 +419,6 @@ impl PuzzlesPage {
     }
 }
 
-/// Train a theme on the Puzzles page, after the click that asked for it.
 pub(super) fn train_theme(key: String, window: &mut Window, cx: &mut App) {
     window.defer(cx, move |window, cx| {
         if let Some(page) = kchess_ui_nav::shell::view::<PuzzlesPage>(cx) {
@@ -462,7 +427,6 @@ pub(super) fn train_theme(key: String, window: &mut Window, cx: &mut App) {
     });
 }
 
-/// Which reply a host call settles: a load, or Lichess's answer to a result.
 #[derive(Clone, Copy)]
 pub(super) enum Settle {
     Load,

@@ -8891,59 +8891,21 @@
       ]
     },
     "ErrorKind": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "offline"
-        },
-        {
-          "type": "string",
-          "const": "timedOut"
-        },
-        {
-          "type": "string",
-          "const": "rateLimited"
-        },
-        {
-          "type": "string",
-          "const": "login"
-        },
-        {
-          "type": "string",
-          "const": "refused"
-        },
-        {
-          "type": "string",
-          "const": "notFound"
-        },
-        {
-          "type": "string",
-          "const": "unavailable"
-        },
-        {
-          "type": "string",
-          "const": "noEngine"
-        },
-        {
-          "type": "string",
-          "const": "conflict"
-        },
-        {
-          "type": "string",
-          "const": "elsewhere"
-        },
-        {
-          "type": "string",
-          "const": "noPuzzleDatabase"
-        },
-        {
-          "type": "string",
-          "const": "withheld"
-        },
-        {
-          "type": "string",
-          "const": "damaged"
-        }
+      "type": "string",
+      "enum": [
+        "offline",
+        "timedOut",
+        "rateLimited",
+        "login",
+        "refused",
+        "notFound",
+        "unavailable",
+        "noEngine",
+        "conflict",
+        "elsewhere",
+        "noPuzzleDatabase",
+        "withheld",
+        "damaged"
       ]
     },
     "Eval": {

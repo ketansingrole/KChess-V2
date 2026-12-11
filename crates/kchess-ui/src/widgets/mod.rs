@@ -1,7 +1,3 @@
-//! The generic widgets every page draws with: badges, dialogs, the side panel and its parts, pills,
-//! status banners and spinners, and what makes a clickable element pressable and keyboard
-//! reachable. The board pages' own widgets (moves, players) are the app's.
-
 use crate::direction::h_flex;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -14,27 +10,17 @@ use crate::icon;
 use crate::text;
 use crate::theme::{Palette, radii, tint};
 
-/// A player line's height, above and below a board (`kchess_ui_board::widgets::player_line`): here,
-/// so the board pages' layout (`kchess_ui_nav::play_layout`) sizes a board without the board.
 pub const PLAYER_LINE: Pixels = px(36.);
-/// The gap between the player lines and the board.
 pub const STACK_GAP: Pixels = px(8.);
 
 pub const ICON_TARGET: Pixels = px(28.);
 
-/// What a button runs when it is clicked.
 pub type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
-/// What opening a card does; shared by its picture and its name.
 pub(crate) type OpenHandler = std::rc::Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// Keyboard access for a clickable element that is not a kit button: a Tab stop that Enter and
-/// Space click (GPUI clicks the focused element), outlined in `ring` while the keyboard has it, as
-/// the kit outlines its buttons. A mouse press leaves the focus where it was, as a native button's
-/// does, so a page keeps its keys (the arrows, Space) after a move or a row is clicked.
 pub trait KeyboardFocus: InteractiveElement {
     fn keyboard_focus(self, ring: Hsla) -> Self {
         self.tab_index(0)
-            // Runs before GPUI's own focus-on-press for this element, which then stands down.
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .focus_visible(move |style| style.shadow(crate::theme::elevation::ring(ring, px(2.))))
     }
@@ -42,32 +28,23 @@ pub trait KeyboardFocus: InteractiveElement {
 
 impl<E: InteractiveElement> KeyboardFocus for E {}
 
-/// How far a pressed link or text button fades.
 const PRESSED_OPACITY: f32 = 0.7;
 
-/// Pointer feedback for a clickable element that is not a kit button: its hover style, and while
-/// the pointer is held down on it a stronger one at once, with no transition, as the kit's buttons
-/// press. Only an element with an id keeps a pressed state, so these are on `Stateful` elements.
 pub trait Pressable: StatefulInteractiveElement + Sized {
-    /// Rows, tiles and chips: the accented fill on hover, a step stronger while pressed.
     fn pressable(self, palette: &Palette) -> Self {
         self.pressable_fill(palette.accented, palette)
     }
 
-    /// `fill` on hover, a step stronger while pressed.
     fn pressable_fill(self, fill: Hsla, palette: &Palette) -> Self {
         let pressed = palette.pressed(fill);
         self.press(|style| style.bg(fill), |style| style.bg(pressed))
     }
 
-    /// Bordered cards: the accented border on hover, and the accented fill too while pressed.
     fn pressable_card(self, palette: &Palette) -> Self {
         let (border, fill) = (palette.border_accented, palette.accented);
         self.press(|style| style.border_color(border), |style| style.bg(fill))
     }
 
-    /// Bordered tiles that fill on hover: the accented border and fill, the fill a step stronger
-    /// while pressed.
     fn pressable_tile(self, palette: &Palette) -> Self {
         let (border, fill) = (palette.border_accented, palette.accented);
         let pressed = palette.pressed(fill);
@@ -77,7 +54,6 @@ pub trait Pressable: StatefulInteractiveElement + Sized {
         )
     }
 
-    /// Text buttons and tabs: the text in `color` on hover, faded while pressed.
     fn pressable_text(self, color: Hsla) -> Self {
         self.press(
             |style| style.text_color(color),
@@ -85,7 +61,6 @@ pub trait Pressable: StatefulInteractiveElement + Sized {
         )
     }
 
-    /// Links: underlined on hover, faded while pressed.
     fn pressable_link(self) -> Self {
         self.press(
             |style| style.underline(),
@@ -93,8 +68,6 @@ pub trait Pressable: StatefulInteractiveElement + Sized {
         )
     }
 
-    /// A picture that opens something (a board): a ring around it on hover, the accented border
-    /// and then the muted text colour while pressed, so the picture itself keeps its colours.
     fn pressable_ring(self, palette: &Palette) -> Self {
         let ring = |color: Hsla| {
             move |style: StyleRefinement| style.shadow(crate::theme::elevation::ring(color, px(3.)))
@@ -103,7 +76,6 @@ pub trait Pressable: StatefulInteractiveElement + Sized {
         self.hover(ring(hover)).active(ring(pressed))
     }
 
-    /// Pictures and colored buttons: faded to `opacity` on hover, further while pressed.
     fn pressable_fade(self, opacity: f32) -> Self {
         self.press(
             |style| style.opacity(opacity),
@@ -111,8 +83,6 @@ pub trait Pressable: StatefulInteractiveElement + Sized {
         )
     }
 
-    /// `hover` on hover; while pressed, `hover` with `pressed` over it. A touch press has no
-    /// hover, so the pressed style repeats the hover one.
     fn press(
         self,
         hover: impl Fn(StyleRefinement) -> StyleRefinement,
@@ -124,9 +94,6 @@ pub trait Pressable: StatefulInteractiveElement + Sized {
 
 impl<E: StatefulInteractiveElement> Pressable for E {}
 
-/// live, so this one writes AccessKit's `live` itself; each platform adapter announces a live
-/// node when its text changes (macOS reads the value, Windows and Linux the name). Unseen: a
-/// 1px box in its parent's corner, since a node with no area may be left out.
 pub struct LiveRegion {
     id: ElementId,
     text: SharedString,
@@ -139,8 +106,6 @@ enum Unseen {
     Heading(usize),
 }
 
-/// A polite live region saying `text`; `id` keeps it the same node from frame to frame, so only
-/// a change of text is announced.
 pub fn live_region(id: impl Into<ElementId>, text: impl Into<SharedString>) -> LiveRegion {
     LiveRegion {
         id: id.into(),

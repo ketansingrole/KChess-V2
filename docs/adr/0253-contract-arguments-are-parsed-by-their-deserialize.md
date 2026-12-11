@@ -39,6 +39,10 @@ An argument type's `Deserialize` is its check. There is no `Validate` trait.
 
 The wire schema is unchanged: `JsonSchema` is still derived from the same serde attributes.
 
+The Puzzles page turns the domain puzzle session's values into contract arguments by writing them
+to JSON and reading them through `check::check` (`as_contract`), as the core reads what is sent to
+it, so a whole number serde writes as a float (a rating `1500.0`) reads as the integer 1500.
+
 ## Consequences
 Nothing reads an argument type from JSON without its check: the client reading an answer, the
 store reading the settings, a page reading its own form. A stored setting that no longer passes
@@ -53,3 +57,4 @@ a `Deserialize` derive.
 - `crates/kchess-domain/src/decode.rs`: `as_sent`
 - `crates/kchess-domain/src/wire.rs`: `refused`
 - `crates/kchess-domain/src/games/session.rs`: `SessionDocument`
+- `crates/kchess-page-puzzles/src/train.rs`: `as_contract`
