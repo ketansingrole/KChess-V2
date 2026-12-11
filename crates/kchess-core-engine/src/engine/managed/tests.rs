@@ -12,17 +12,15 @@ use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 #[cfg(unix)]
-use std::sync::Mutex;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+#[cfg(unix)]
+use kchess_testkit::loopback::{self, Fixture, Reply};
 #[cfg(unix)]
 use serde_json::{Value, json};
 #[cfg(unix)]
 use sha2::{Digest, Sha256};
-#[cfg(unix)]
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-#[cfg(unix)]
-use tokio::net::TcpListener;
 
 use super::*;
 
@@ -32,93 +30,49 @@ const EXE: &str = "stockfish";
 const LINUX_ASSET: &str = "stockfish-linux-x86-64-universal.tar.gz";
 
 #[cfg(unix)]
-type Hits = Arc<Mutex<Vec<String>>>;
-
-#[cfg(unix)]
 /// A route: path, status and body.
 struct Route(&'static str, u16, Vec<u8>);
 
 #[cfg(unix)]
+type Routes = HashMap<String, (u16, Vec<u8>)>;
+
+#[cfg(unix)]
 /// Serve `routes` (built with the server's base URL) on 127.0.0.1 until the test ends.
-async fn serve(build: impl FnOnce(&str) -> Vec<Route>) -> (String, Hits) {
-    serve_failing(Vec::new(), build).await
+async fn serve(build: impl FnOnce(&str) -> Vec<Route>) -> Fixture {
+    let routes: Arc<OnceLock<Routes>> = Arc::new(OnceLock::new());
+    let answering = Arc::clone(&routes);
+    let fixture = loopback::serve(move |request| {
+        let (status, body) = answering
+            .get()
+            .and_then(|routes| routes.get(&request.target))
+            .cloned()
+            .unwrap_or((404, b"missing".to_vec()));
+        Reply::Bytes(
+            status,
+            vec![("Content-Type", "application/octet-stream".into())],
+            body,
+        )
+    })
+    .await;
+    let built = build(&fixture.base)
+        .into_iter()
+        .map(|Route(path, status, body)| (path.to_string(), (status, body)))
+        .collect();
+    assert!(routes.set(built).is_ok());
+    fixture
 }
 
 #[cfg(unix)]
-/// As `serve`, but each `(path, statuses)` first answers those statuses, one request each.
-async fn serve_failing(
-    failing: Vec<(&'static str, Vec<u16>)>,
-    build: impl FnOnce(&str) -> Vec<Route>,
-) -> (String, Hits) {
-    let failing: Arc<Mutex<HashMap<String, std::collections::VecDeque<u16>>>> =
-        Arc::new(Mutex::new(
-            failing
-                .into_iter()
-                .map(|(path, statuses)| (path.to_string(), statuses.into()))
-                .collect(),
-        ));
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let base = format!("http://{}", listener.local_addr().unwrap());
-    let routes: Arc<HashMap<String, (u16, Vec<u8>)>> = Arc::new(
-        build(&base)
-            .into_iter()
-            .map(|Route(path, status, body)| (path.to_string(), (status, body)))
-            .collect(),
-    );
-    let hits: Hits = Arc::new(Mutex::new(Vec::new()));
-    let served = Arc::clone(&hits);
-    tokio::spawn(async move {
-        while let Ok((mut socket, _)) = listener.accept().await {
-            let routes = Arc::clone(&routes);
-            let hits = Arc::clone(&served);
-            let failing = Arc::clone(&failing);
-            tokio::spawn(async move {
-                let mut head = Vec::new();
-                let mut byte = [0_u8; 1];
-                while head.len() < 16_384 {
-                    match socket.read(&mut byte).await {
-                        Ok(1) => head.push(byte[0]),
-                        _ => break,
-                    }
-                    if head.ends_with(b"\r\n\r\n") {
-                        break;
-                    }
-                }
-                let text = String::from_utf8_lossy(&head).into_owned();
-                let path = text.split_whitespace().nth(1).unwrap_or("/").to_string();
-                // A request with a token is recorded with it.
-                let authorization = text.lines().find_map(|line| {
-                    let (name, value) = line.split_once(':')?;
-                    name.eq_ignore_ascii_case("authorization")
-                        .then(|| value.trim().to_string())
-                });
-                hits.lock().unwrap().push(match authorization {
-                    Some(value) => format!("{path} ({value})"),
-                    None => path.clone(),
-                });
-                let failure = failing
-                    .lock()
-                    .unwrap()
-                    .get_mut(&path)
-                    .and_then(|statuses| statuses.pop_front());
-                let (status, body) = match failure {
-                    Some(status) => (status, b"unavailable".to_vec()),
-                    None => routes
-                        .get(&path)
-                        .cloned()
-                        .unwrap_or((404, b"missing".to_vec())),
-                };
-                let response = format!(
-                    "HTTP/1.1 {status} Status\r\nContent-Length: {}\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n",
-                    body.len()
-                );
-                let _ = socket.write_all(response.as_bytes()).await;
-                let _ = socket.write_all(&body).await;
-                kchess_core_base::loopback::close_after_client(&mut socket).await;
-            });
-        }
-    });
-    (base, hits)
+/// The requests `fixture` received, each with its token when it had one.
+fn hits(fixture: &Fixture) -> Vec<String> {
+    fixture
+        .requests()
+        .iter()
+        .map(|request| match request.header("authorization") {
+            Some(value) => format!("{} ({value})", request.target),
+            None => request.target.clone(),
+        })
+        .collect()
 }
 
 #[cfg(unix)]
@@ -283,7 +237,7 @@ async fn installs_the_verified_release_and_records_its_version() {
     ]);
     let digest = sha256(&archive);
     let size = archive.len();
-    let (base, hits) = serve(|base| {
+    let fixture = serve(|base| {
         vec![
             Route(
                 "/release",
@@ -306,7 +260,7 @@ async fn installs_the_verified_release_and_records_its_version() {
     let dir = tempfile::tempdir().unwrap();
     let engine = dir.path().join("current");
     let meter = Arc::new(crate::usage::UsageLog::default());
-    let mut at = location(&engine, &base);
+    let mut at = location(&engine, &fixture.base);
     at.meter = meter.clone();
     let result = install_managed_engine(&host, &at).await.unwrap();
     assert_eq!(result.version, "sf_18");
@@ -320,7 +274,7 @@ async fn installs_the_verified_release_and_records_its_version() {
     );
     assert_eq!(mode & 0o777, 0o755);
     assert!(!engine.join(format!("{EXE}.pending")).exists());
-    assert_eq!(*hits.lock().unwrap(), ["/release", "/asset"]);
+    assert_eq!(hits(&fixture), ["/release", "/asset"]);
     // The release check, then the download: one request and its bytes each.
     let usage = meter.counted();
     assert_eq!(usage.len(), 2);

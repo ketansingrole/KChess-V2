@@ -419,9 +419,7 @@ fn resume_terms(headers: &HeaderMap) -> Option<(u64, String)> {
 mod tests {
     use super::*;
 
-    use std::sync::{Arc, Mutex};
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    use tokio::net::TcpListener;
+    use kchess_testkit::loopback::{self, Reply, Step};
 
     /// What the fixture does with a request.
     #[derive(Clone, Copy, PartialEq)]
@@ -435,83 +433,48 @@ mod tests {
 
     struct Fixture {
         url: String,
-        requests: Arc<Mutex<Vec<String>>>,
+        served: loopback::Fixture,
     }
 
     /// A file server answering requests in turn by `plan` (the last entry repeats); `ranges`
     /// says whether it offers byte ranges.
     async fn fixture(body: Vec<u8>, plan: Vec<Serve>, ranges: bool) -> Fixture {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/file.zst", listener.local_addr().unwrap());
-        let requests = Arc::new(Mutex::new(Vec::new()));
-        let seen = Arc::clone(&requests);
-        tokio::spawn(async move {
-            for turn in 0.. {
-                let Ok((mut socket, _)) = listener.accept().await else {
-                    return;
-                };
-                let mut head = Vec::new();
-                let mut buffer = [0u8; 1024];
-                while !head.windows(4).any(|w| w == b"\r\n\r\n") {
-                    let read = socket.read(&mut buffer).await.unwrap();
-                    if read == 0 {
-                        break;
-                    }
-                    head.extend_from_slice(&buffer[..read]);
-                }
-                let head = String::from_utf8_lossy(&head).to_lowercase();
-                seen.lock().unwrap().push(head.clone());
-                let start: Option<usize> = head
-                    .lines()
-                    .find_map(|line| line.strip_prefix("range: bytes="))
-                    .and_then(|range| range.trim_end_matches('-').parse().ok());
-                let serve = plan[turn.min(plan.len() - 1)];
-                let offer = if ranges {
-                    "Accept-Ranges: bytes\r\nETag: \"v1\"\r\n"
-                } else {
-                    ""
-                };
-                let answer = match (start, serve) {
-                    (_, Serve::Unavailable) => {
-                        b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
-                    }
-                    (Some(from), Serve::Whole | Serve::Drop) => {
-                        let rest = &body[from..];
-                        let sent = if serve == Serve::Drop {
-                            rest.len() / 2
-                        } else {
-                            rest.len()
-                        };
-                        let mut answer = format!(
-                            "HTTP/1.1 206 Partial Content\r\n{offer}Content-Range: bytes {from}-{}/{}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                            body.len() - 1,
-                            body.len(),
-                            rest.len()
-                        )
-                        .into_bytes();
-                        answer.extend_from_slice(&rest[..sent]);
-                        answer
-                    }
-                    _ => {
-                        let mut answer = format!(
-                            "HTTP/1.1 200 OK\r\n{offer}Content-Length: {}\r\nConnection: close\r\n\r\n",
-                            body.len()
-                        )
-                        .into_bytes();
-                        let sent = if serve == Serve::Drop {
-                            body.len() / 2
-                        } else {
-                            body.len()
-                        };
-                        answer.extend_from_slice(&body[..sent]);
-                        answer
-                    }
-                };
-                let _ = socket.write_all(&answer).await;
-                let _ = socket.shutdown().await;
+        let mut turn = 0;
+        let served = loopback::serve(move |request| {
+            let serve = plan[turn.min(plan.len() - 1)];
+            turn += 1;
+            let start: Option<usize> = request
+                .header("range")
+                .and_then(|range| range.strip_prefix("bytes="))
+                .and_then(|range| range.trim_end_matches('-').parse().ok());
+            let mut headers = Vec::new();
+            if ranges {
+                headers.push(("Accept-Ranges", "bytes"));
+                headers.push(("ETag", "\"v1\""));
             }
-        });
-        Fixture { url, requests }
+            let (status, from) = match (start, serve) {
+                (_, Serve::Unavailable) => return Reply::Bytes(503, Vec::new(), Vec::new()),
+                (Some(from), _) => (206, from),
+                (None, _) => (200, 0),
+            };
+            let range = format!("bytes {from}-{}/{}", body.len() - 1, body.len());
+            if status == 206 {
+                headers.push(("Content-Range", range.as_str()));
+            }
+            let rest = &body[from..];
+            let head = kchess_testkit::sized_head(status, &headers, rest.len());
+            let mut answer = head.into_bytes();
+            if serve == Serve::Drop {
+                answer.extend_from_slice(&rest[..rest.len() / 2]);
+                Reply::Script(vec![Step::Send(answer), Step::Close])
+            } else {
+                answer.extend_from_slice(rest);
+                Reply::Script(vec![Step::Send(answer)])
+            }
+        })
+        .await;
+        let url = format!("{}/file.zst", served.base);
+        Fixture { url, served }
     }
 
     fn file() -> Vec<u8> {
@@ -547,10 +510,13 @@ mod tests {
             started.elapsed() >= RESUME_WAITS[0],
             "waited before resuming"
         );
-        let requests = fixture.requests.lock().unwrap();
+        let requests = fixture.served.requests();
         assert_eq!(requests.len(), 2);
-        assert!(requests[1].contains(&format!("range: bytes={}-", file().len() / 2)));
-        assert!(requests[1].contains("if-range: \"v1\""));
+        assert_eq!(
+            requests[1].header("range"),
+            Some(format!("bytes={}-", file().len() / 2).as_str())
+        );
+        assert_eq!(requests[1].header("if-range"), Some("\"v1\""));
     }
 
     #[tokio::test(start_paused = true)]

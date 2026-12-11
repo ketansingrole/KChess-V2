@@ -523,7 +523,7 @@ mod tests {
     use crate::test_host::TestHost;
     use serde_json::json;
 
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use kchess_testkit::loopback::{self, Reply, Step};
 
     const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -542,35 +542,11 @@ mod tests {
         )
     }
 
-    /// Answers every request with `status` and `body`, or holds it open when `body` is None.
-    async fn serve(status: u16, body: Option<Vec<u8>>) -> String {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/puzzles.csv.zst", listener.local_addr().unwrap());
-        tokio::spawn(async move {
-            while let Ok((mut socket, _)) = listener.accept().await {
-                let body = body.clone();
-                tokio::spawn(async move {
-                    let mut request = [0u8; 4096];
-                    let _ = socket.read(&mut request).await;
-                    let Some(body) = body else {
-                        // Headers, then a body that never comes.
-                        let _ = socket
-                            .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 1000\r\n\r\n")
-                            .await;
-                        std::future::pending::<()>().await;
-                        return;
-                    };
-                    let head = format!(
-                        "HTTP/1.1 {status} X\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
-                        body.len()
-                    );
-                    let _ = socket.write_all(head.as_bytes()).await;
-                    let _ = socket.write_all(&body).await;
-                    crate::loopback::close_after_client(&mut socket).await;
-                });
-            }
-        });
-        url
+    /// Answers every request with `status` and `body`.
+    async fn serve(status: u16, body: Vec<u8>) -> String {
+        let fixture =
+            loopback::serve(move |_| Reply::Bytes(status, Vec::new(), body.clone())).await;
+        format!("{}/puzzles.csv.zst", fixture.base)
     }
 
     /// The service, its host and the usage it counts.
@@ -604,11 +580,11 @@ mod tests {
         assert!(!puzzles.status().await.unwrap().installed);
         let url = serve(
             200,
-            Some(csv(&[
+            csv(&[
                 ("aaa", 1200, "fork short"),
                 ("bbb", 1500, "pin middlegame"),
                 ("ccc", 1800, "fork long"),
-            ])),
+            ]),
         )
         .await;
         let status = puzzles.install(url).await.unwrap();
@@ -700,20 +676,13 @@ mod tests {
             Arc::new(crate::usage::UsageLog::default()) as Arc<dyn Meter>,
         ));
         // The next download reports its first bytes, then waits.
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let hanging = format!("http://{}/puzzles.csv.zst", listener.local_addr().unwrap());
-        tokio::spawn(async move {
-            while let Ok((mut socket, _)) = listener.accept().await {
-                tokio::spawn(async move {
-                    let mut request = [0u8; 4096];
-                    let _ = socket.read(&mut request).await;
-                    let head = "HTTP/1.1 200 OK\r\ncontent-length: 100000\r\n\r\n";
-                    let _ = socket.write_all(head.as_bytes()).await;
-                    let _ = socket.write_all(&[0u8; 1000]).await;
-                    std::future::pending::<()>().await;
-                });
-            }
-        });
+        let hanging = loopback::serve(|_| {
+            let mut first = kchess_testkit::sized_head(200, &[], 100_000).into_bytes();
+            first.extend_from_slice(&[0u8; 1000]);
+            Reply::Script(vec![Step::Send(first), Step::Stall])
+        })
+        .await;
+        let hanging = format!("{}/puzzles.csv.zst", hanging.base);
         let next = tokio::spawn({
             let (puzzles, slow) = (Arc::clone(&puzzles), Arc::clone(&slow));
             async move {
@@ -721,7 +690,7 @@ mod tests {
                 puzzles.install(hanging).await
             }
         });
-        let refused = serve(404, Some(b"gone".to_vec())).await;
+        let refused = serve(404, b"gone".to_vec()).await;
         assert!(puzzles.install(refused).await.is_err());
         tokio::time::timeout(Duration::from_secs(30), async {
             while phases(&slow.host).len() < 2 {
