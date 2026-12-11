@@ -292,3 +292,15 @@ the old one's status `Superseded by NNNN`.
 | [0303](0303-voice-phrases-read-strictly.md) | Spoken phrases are read as the JavaScript reader read them, correcting only known mishearings, never by fuzzy matching |
 | [0304](0304-voice-board-settles-choices-before-the-board-changes.md) | A voice board records what was heard and the move then meant, and settles a waiting choice before the board changes |
 | [0305](0305-voice-board-tests-use-a-scripted-core.md) | The voice board's tests run against a scripted core |
+| [0318](0318-core-handle-connection.md) | A frontend's core handle queues calls at once, reconnects with a growing wait and reports focus again |
+| [0319](0319-core-runtime-stack.md) | Every thread a core runs on has an 8 MiB stack |
+| [0320](0320-client-connection-order-cancel-close.md) | A client sends each call as it is made, cancels one dropped unanswered, and fails every waiting call when its connection closes |
+| [0321](0321-client-starts-core.md) | A client starts the core detached, from this release's runtime copy except in the App Sandbox, within 30 seconds |
+| [0322](0322-kchess-ui-board-drag-followed-across-window.md) | A drag is followed across the whole window, and a release that slips past ends it |
+| [0323](0323-kchess-ui-board-drawn-as-lichess-draws.md) | The board is drawn as Chessground draws it on Lichess |
+| [0324](0324-kchess-ui-board-keys-and-screen-reader.md) | The board takes the keys only by Tab, and a screen reader hears what it shows |
+| [0325](0325-puzzles-daily-checked-when-shown.md) | The puzzle of the day is checked again whenever Puzzles is shown |
+| [0326](0326-puzzles-latest-progress-read.md) | Puzzles keeps only the latest progress read or recorded attempt |
+| [0327](0327-history-list-reads-played-games-by-reference.md) | The History list borrows the played games and caches each game's outcome by revision |
+| [0328](0328-challenge-inbox-first-sighting-and-newer-word.md) | The challenge inbox keeps a challenge's first sighting, and the newest word on it wins over a listing |
+| [0329](0329-core-downloads-retried-resumed-and-counted.md) | Core downloads retry a brief server failure, resume only what is provably the same file, and count all their traffic |
