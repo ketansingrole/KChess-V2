@@ -10,6 +10,9 @@ Play on Lichess opens Watch, Players and Tournaments, and the computer game, thr
 The Books page's Edit position sends the board's position to the board editor
 (`Link::EditPosition`), and Analyse opens it on the analysis board.
 
+A page names what it wants shown (a played game in Game history, the mistakes on Practice, the
+puzzles missed) as a `Link`; the page that shows it answers through `PageView::follow`.
+
 ## Decision
 Each goes through the shell (`kchess_ui_nav::link`: `follow(Link::...)`), and the page crate never names the other page or depends on its crate.
 
@@ -25,3 +28,4 @@ Page crates stay independent of each other. A new way to open another page adds 
 - `crates/kchess-page-online/src/lib.rs`: crate root
 - `crates/kchess-page-books/src/lib.rs`: crate root
 - `crates/kchess-page-books/src/panel.rs`: `Link::EditPosition`
+- `crates/kchess-ui-nav/src/link.rs`: `Link`, `follow`

@@ -491,3 +491,9 @@ the old one's status `Superseded by NNNN`.
 | [0486](0486-analysis-review-latest-answer-only.md) | The review panel takes only the latest answer to a review request and to a practice list read or write |
 | [0487](0487-analysis-review-memo.md) | The analysis page works out a review's analysis and marks once per review and main line, keyed by the review's identity |
 | [0488](0488-xtask-check-fast-slow-runs-as-a-ci-runner.md) | `check-fast --slow` runs the tests as on a CI runner, on a share of this machine |
+| [0489](0489-frontends-keep-out-of-the-core.md) | A frontend's shipped code names no core crate and makes no HTTP request, and a source check holds it there |
+| [0490](0490-pill-bars-sized-before-layout.md) | A pill bar's rows and height are worked out as it draws, at one fixed pill size |
+| [0491](0491-export-saving.md) | A saved export keeps its extension, and each export answers only to its own cancel token |
+| [0492](0492-game-file-reading.md) | A game file is read off the main thread, only from a regular file, up to 2 MB |
+| [0493](0493-puzzle-history-loading.md) | Puzzle history shows its loading line until the first progress answer, and drops Lichess activity once no account is shown |
+| [0494](0494-home-account-card-saved-first-then-each-answer.md) | Home's account card paints what was saved first, shows each Lichess answer on its own, and builds a Chess.com player's card from the synced games |
