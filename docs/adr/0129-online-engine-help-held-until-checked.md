@@ -12,6 +12,12 @@ a check fails, nothing else in the core asks again.
 The core's automatic game reviews are held by the same lock. The flag the online state hook
 keeps (`Core::busy`) starts clear, so a core whose first call never checked for a live game (a
 command line's first call) once ran reviews while the account was playing on Lichess.
+The core holds that lock for every game an account may be playing, not only the one on the
+board. The Board API cannot play some real-time games (a bullet game on the website): they never
+open in KChess, yet once left help lent all game long. A check of Lichess's games can begin
+before a game started or finished and answer after; one from another window can answer after a
+newer one. A recovery can put a game on the board before every account was checked. An account
+in an arena that is not paused may be paired at any moment.
 A lookup is refused while help is held back. Just after an account is connected, the explorer's
 lookup can go before the check for a game in progress has answered, so it is refused although no
 game is running.
@@ -25,6 +31,28 @@ it again once help is lent (`PositionExplorer::look_again`).
 
 The core's reviews ask `Core::engines_blocked`, which is blocked when either that flag or the
 online session's own check (`assistance_blocked`) says help is withheld.
+- Real-time games played elsewhere (`State::elsewhere`) lock help as a game on the board does,
+  until they finish. Each carries the change (`State::elsewhere_changes`) that added it, counted
+  by what the game streams tell (`State::started_elsewhere`, `State::finished_elsewhere`) and by
+  each game a check adds. A check that began at change `began` (`State::found_elsewhere`) keeps
+  every game added since, never brings back one the streams said finished (`State::finished`,
+  the last `FINISHED_KEPT`), and with an account unchecked drops nothing. A game a check adds is
+  stamped as a change of its own, not with the check's start, so an older check answering later
+  without it keeps it.
+- When a recovery put a game on the board before every account was checked
+  (`State::accounts_unchecked`), help stays locked after the board's game ends, until a check of
+  every account answers (`OnlineSession::ongoing`, or a recovery that finds no game) or every
+  other account's watcher has opened (`State::others_watched`). An account whose stream
+  has opened once (`State::watch_established`) stays known through a later drop; one whose
+  stream Lichess refused for good, a login revoked (`State::watch_refused`), is unknown until it
+  is watched again.
+- Help stays locked until each arena an account is in, not paused, ends (`State::arenas`,
+  `OnlineSession::set_arenas`); only the newest reading begun is applied (`State::arenas_read`,
+  `State::arenas_applied`), and `State::arenas_expiry` ends the lock of the one that ends first.
+- Before each state is reported, the state hook (`StateHook`, `Inner::state_hook`) runs with
+  whether a live game or the startup check is in progress (`reports_live_game`) and whether
+  assistance is blocked: a live game stops the engines and the watch, and the engines' busy state
+  is refreshed.
 
 ## Consequences
 The app must never unlock help on its own reading of the game's phase alone. A change to the
@@ -35,4 +63,7 @@ check must keep a failed check retried by the app, or help stays locked for good
 - `crates/kchess-page-online/src/state/assistance.rs`: `OnlineState::pause`, `OnlineState::schedule_recheck`, `check_again`
 - `crates/kchess-core/src/core.rs`: `Core::review_bridge`, `Core::engines_blocked`
 - `crates/kchess-ui-board/src/testing.rs`: `follow_assistance`
+- `crates/kchess-core-lichess/src/lichess/online/state.rs`: `State::elsewhere`, `State::elsewhere_changes`, `State::finished`, `State::found_elsewhere`, `State::accounts_unchecked`, `State::watch_established`, `State::watch_refused`, `State::arenas`, `reports_live_game`, `StateHook`
+- `crates/kchess-core-lichess/src/lichess/online/session/watchers.rs`: `State::others_watched`
+- `crates/kchess-core-lichess/src/lichess/online/session/arenas.rs`: `OnlineSession::set_arenas`
 - `crates/kchess-ui-explorer/src/lib.rs`: `PositionExplorer::subscribe`, `PositionExplorer::look_again`
