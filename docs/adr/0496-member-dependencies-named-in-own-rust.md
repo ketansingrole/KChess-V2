@@ -45,3 +45,4 @@ support needs the same feature in the member's dev-dependencies.
 - `tooling/xtask/src/dependencies.rs`: `KEPT`, `names_as_first_segment`, `every_dependency_is_named_in_its_members_rust`, `by_path`, `members_name_workspace_crates_through_the_workspace`, `outside_paths`, `no_member_includes_another_members_files`, `features_turned_on`, `a_members_tests_turn_on_what_its_test_support_does`
 - `crates/kchess-core-testkit`
 - `crates/kchess-upstream`
+- `crates/kchess-page-watch/src/lib.rs`: `use kchess_hack as _`

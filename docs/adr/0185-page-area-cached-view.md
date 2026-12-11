@@ -29,6 +29,11 @@ settings without observing them (the board's theme and pieces) would keep its ol
 The analysis board draws its side panel as a cached view of its own, as the Over the board page
 does.
 
+The Watch page draws the live game's panel, the channels or players beside it, and White's and
+Black's clock faces as cached views of their own (`Part`): a sliding move redraws the page around
+the board alone, and a tick redraws only a face whose text changed
+(`WatchPage::redraw_faces_if_ticked`), the page only when a clock comes or goes.
+
 ## Consequences
 A new shared model a page reads while rendering is observed in `Workspace::follow_shared` and goes
 through `shared_changed`, or the page shows it stale. A new setting a view reads without observing
@@ -42,3 +47,8 @@ it is redrawn by the window's refresh. While a screen reader is connected, the c
 - `crates/kchess-page-local/src/lib.rs`: `LocalPage::panel`, `LocalPage::faces`, `LocalPage::tick`, `LocalPage::new`
 - `crates/kchess-page-analysis/src/lib.rs`: `AnalysisPage::panel`, `AnalysisPage::new`
 - `crates/kchess-page-analysis/src/view.rs`: `AnalysisPage::render_panel`
+- `crates/kchess-page-watch/src/lib.rs`: `WatchPage::live_panel`, `WatchPage::live_list`,
+  `WatchPage::live_faces`, `WatchPage::live_faces_shown`, `WatchPage::live_clocks`
+- `crates/kchess-page-watch/src/page.rs`: `WatchPage::redraw_faces_if_ticked`
+- `crates/kchess-page-watch/src/live.rs`: `WatchPage::render_live_panel`,
+  `WatchPage::render_live_list`, `WatchPage::render_live_face`

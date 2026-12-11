@@ -19,5 +19,6 @@ flagged side's time restored, which the game does not record.
 
 ## Where
 - `crates/kchess-domain/src/games/computer.rs`: `ComputerGame::takeback`, test `a_time_out_is_not_taken_back`
-- `crates/kchess-domain/src/games/local.rs`: `LocalGame::takeback`
+- `crates/kchess-domain/src/games/local.rs`: `LocalGame::takeback`, `LocalGame::timed_out`,
+  test `a_time_out_is_not_taken_back`
 - `crates/kchess-page-local/src/lib.rs`: `board_actions`, `LocalPage::timed_out`
