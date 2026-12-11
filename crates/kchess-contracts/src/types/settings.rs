@@ -95,7 +95,8 @@ pub struct CustomThemeReport {
 /// Preferences consumed by headless services.
 #[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct CoreSettings {
+#[schemars(rename = "CoreSettings")]
+pub struct CoreSettingsFields {
     pub engine_path: String,
     /// Keep a local log of what voice input heard and what came of it, to find what it mishears.
     pub voice_history: bool,
@@ -114,6 +115,10 @@ pub struct CoreSettings {
     /// Ask Lichess's cloud for a cached evaluation of analysis positions (sends the position).
     pub cloud_eval: bool,
 }
+
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct CoreSettings(pub(crate) CoreSettingsFields);
 
 /// Presentation and desktop host preferences, preserved separately from the core API.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
@@ -205,9 +210,20 @@ pub struct FrontendPreferences {
 /// Every setting: the core's preferences and the desktop's.
 #[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct Settings {
+#[schemars(rename = "Settings")]
+pub struct SettingsFields {
     #[serde(flatten)]
-    pub core: CoreSettings,
+    pub core: CoreSettingsFields,
     #[serde(flatten)]
     pub frontend: FrontendPreferences,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct Settings(pub(crate) SettingsFields);
+
+impl Settings {
+    pub fn core(&self) -> CoreSettings {
+        CoreSettings(self.0.core.clone())
+    }
 }

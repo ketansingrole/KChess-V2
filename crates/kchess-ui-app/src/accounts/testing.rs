@@ -78,7 +78,7 @@ impl gpui_kit::Render for Reading {
 pub(super) fn with_player(
     cx: &mut gpui_kit::TestAppContext,
 ) -> (gpui_kit::Entity<Accounts>, gpui_kit::AnyWindowHandle) {
-    let settings = kchess_contracts::defaults::default_settings().core;
+    let settings = kchess_contracts::defaults::default_settings().core();
     let accounts = cx.new(|_| Accounts {
         data: None,
         usage: Default::default(),

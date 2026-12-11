@@ -497,9 +497,9 @@ fn an_earlier_database_unreadable_at_first_is_merged_once_it_reads() {
     // Used meanwhile: a setting chosen and an account of its own signed in.
     store
         .write(|c| {
-            let mut settings = games::get_settings(c.db)?;
+            let mut settings = games::get_settings(c.db)?.into_inner();
             settings.frontend.appearance = kchess_contracts::types::Appearance::Light;
-            games::save_settings(c.db, &settings)
+            games::save_settings(c.db, &kchess_contracts::types::Settings::new(settings)?)
         })
         .expect("saveSettings");
     store

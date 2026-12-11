@@ -32,7 +32,7 @@ fn game(key: &str, opponent: &str) -> MistakeGame {
 
 fn app_data() -> AppData {
     AppData {
-        settings: kchess_contracts::defaults::default_settings().core,
+        settings: kchess_contracts::defaults::default_settings().core(),
         accounts: vec![Account {
             username: "alice".into(),
             connected: true,

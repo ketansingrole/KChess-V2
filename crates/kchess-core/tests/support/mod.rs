@@ -24,8 +24,10 @@ pub fn save_engine_path(core: &kchess_core::Core, path: &str) {
     let database = core.database_for_tests();
     let mut settings = database
         .read(|c| games::get_settings(c.db))
-        .expect("settings");
+        .expect("settings")
+        .into_inner();
     settings.core.engine_path = path.to_string();
+    let settings = kchess_contracts::types::Settings::new(settings).expect("checked settings");
     database
         .write(|c| games::save_settings(c.db, &settings))
         .expect("save settings");
