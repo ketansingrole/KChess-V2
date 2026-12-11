@@ -11,7 +11,7 @@ const CLIENT_TYPES: [&str; 2] = ["Client", "ClientBuilder"];
 const WHY: &str = "a reqwest client made by `Default` takes no TLS provider: reqwest finds rustls's \
     only when `kchess_host::http::client` has installed it, and panics on its first request when \
     nothing in the process did that first; start it from `kchess_host::http::client()` \
-    (docs/adr/0308-a-reqwest-client-is-never-made-by-default.md)";
+    (docs/adr/0402-a-reqwest-client-is-never-made-by-default.md)";
 
 struct Names {
     crates: Vec<String>,

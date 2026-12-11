@@ -1,4 +1,4 @@
-# 0306. Tests serve HTTP through one scripted loopback server, faults included
+# 0400. Tests serve HTTP through one scripted loopback server, faults included
 
 Status: Accepted, 2026-12-11.
 

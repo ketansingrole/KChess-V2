@@ -3,7 +3,7 @@ name: Keep queued
 # but a pull request Mergify dequeued stayed out until a person put it back. Of 36 dequeues in
 # 2026-12, 29 were conflicts with main, nearly all in files written by a tool or only ever
 # appended to (the comment baseline, the ADR index), and 7 were failed checks, most of them jobs
-# that never found a runner. `cargo xtask keep-queued` (ADR 0307, which says what it does and why)
+# that never found a runner. `cargo xtask keep-queued` (ADR 0401, which says what it does and why)
 # looks at each of the owner's open pull requests: it merges main into one that conflicts with it
 # when only those files conflict, or asks for a person once, and queues one again that Mergify
 # dequeued for a batch's failure while its own CI is green. It runs

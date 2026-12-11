@@ -1,4 +1,4 @@
-# 0307. The owner's pull requests are kept in the merge queue by merging main into them and queueing them again once
+# 0401. The owner's pull requests are kept in the merge queue by merging main into them and queueing them again once
 
 Status: Accepted, 2026-12-11.
 

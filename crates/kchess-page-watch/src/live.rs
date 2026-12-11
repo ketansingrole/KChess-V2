@@ -1,7 +1,3 @@
-//! The watched game beside what can be watched: the live
-//! board with ticking clocks, the moves once Lichess's delayed export lines up, the head-to-head,
-//! a channel's earlier games, and Analyse.
-
 use kchess_contracts::calls;
 use kchess_contracts::check::Username;
 use kchess_contracts::types::{Crosstable, Named, TvPastGame, WatchFrame, WatchPhase, WatchSource};
@@ -33,7 +29,6 @@ use kchess_ui::icon;
 use kchess_ui_board::analysis::Opening;
 use kchess_ui_nav::play_layout::{LAYOUT_GAP, PANEL_MAX, PANEL_MIN, panel_style};
 
-/// Whether KChess plays the variant of a game Lichess sends (standard chess when it names none).
 fn plays_variant(frame: &WatchFrame) -> bool {
     frame.variant.known().is_some()
 }
@@ -49,7 +44,6 @@ fn speed_icon(speed: Speed) -> gpui_kit::component::Icon {
     }
 }
 
-/// "Black won · Checkmate", or "Live" while the game goes on.
 pub(crate) fn result_line(frame: &WatchFrame) -> String {
     if !frame.finished {
         return "Live".into();
@@ -78,7 +72,6 @@ pub(crate) fn result_line(frame: &WatchFrame) -> String {
     }
 }
 
-/// "1+0 · Rated · Bullet", the line Lichess shows above a TV game.
 pub(crate) fn info_line(
     frame: &WatchFrame,
     channels: &[kchess_contracts::types::TvChannel],
@@ -98,7 +91,6 @@ pub(crate) fn info_line(
                     .map(|c| c.label.clone())
             })
     } else {
-        // A game's variant comes as Lichess's key ("kingOfTheHill"): shown by its name.
         (frame.variant != Variant::Standard).then(|| frame.variant.label().to_string())
     };
     let mut parts = Vec::new();
@@ -122,12 +114,10 @@ pub(crate) fn info_line(
     parts.join(" · ")
 }
 
-/// A name Lichess has a profile for.
-fn real_player(name: &str) -> bool {
+fn has_lichess_profile(name: &str) -> bool {
     name != "?" && name != "Anonymous" && !name.starts_with("Stockfish level")
 }
 
-/// "2½": a score as Lichess writes it.
 fn points(value: f64) -> String {
     let whole = value.floor();
     if value.fract() != 0. {
@@ -141,7 +131,6 @@ fn points(value: f64) -> String {
     }
 }
 
-/// One side's points in a finished past game: 1, 0 or ½.
 fn past_score(entry: &TvPastGame, side: Color) -> &'static str {
     let status = entry.status.as_ref().map(Named::known);
     match (entry.winner, status) {
@@ -165,17 +154,14 @@ fn past_result(entry: &TvPastGame) -> &'static str {
     }
 }
 
-/// A player's row of the crosstable beside a TV game.
 #[derive(Debug, PartialEq)]
 struct CrossRow {
     title: Option<String>,
     name: String,
-    /// Points in the match being played now, when there is one.
     current: Option<f64>,
     all_time: f64,
 }
 
-/// The crosstable's two rows, top player first, and how many games each column counts.
 #[derive(Debug, PartialEq)]
 struct CrossRows {
     rows: [CrossRow; 2],
@@ -186,17 +172,14 @@ struct CrossRows {
 pub(crate) struct Live {
     pub frame: Option<WatchFrame>,
     frame_at: Instant,
-    /// The ply looked at, or `None` to follow the game.
     ply: Option<usize>,
     flipped: bool,
     board: Entity<ChessBoard>,
-    /// The head-to-head of the pairing shown (`white|black`).
     head_to_head: Option<(String, Crosstable)>,
     pairing: String,
     past: HashMap<String, Entity<ChessBoard>>,
 }
 
-/// A FEN's piece placement, without a Crazyhouse pocket or promoted marks.
 fn placement(fen: &str) -> String {
     let board = fen.split_whitespace().next().unwrap_or_default();
     let board = board.split('[').next().unwrap_or_default();
@@ -252,7 +235,7 @@ impl Live {
 
     fn load_head_to_head(&mut self, pairing: String, cx: &mut Context<WatchPage>) {
         let (white, black) = pairing.split_once('|').unwrap_or_default();
-        if !real_player(white) || !real_player(black) {
+        if !has_lichess_profile(white) || !has_lichess_profile(black) {
             return;
         }
         let call = cx.global::<AppCore>().request(calls::build(|| {
@@ -262,7 +245,6 @@ impl Live {
             })
         }));
         cx.spawn(async move |this, cx| {
-            // Optional context: the game is watchable without it.
             if let Some(table) = call.await.warn_on_err()
                 && table.nb_games > 0
             {
@@ -278,7 +260,6 @@ impl Live {
         .detach();
     }
 
-    /// The feed stopped: the running clock keeps what it had left.
     pub(crate) fn freeze_clock(&mut self) {
         let elapsed = self.frame_at.elapsed().as_secs_f64();
         if let Some(frame) = &mut self.frame
@@ -297,8 +278,6 @@ impl Live {
         self.frame_at = Instant::now();
     }
 
-    /// The game's start and moves, once Lichess's delayed export lines up with the feed; none
-    /// for a variant KChess does not play.
     fn setup(&self) -> Option<Setup> {
         let frame = self.frame.as_ref()?;
         let fen = frame.start_fen.clone()?;
@@ -316,7 +295,6 @@ impl Live {
             .unwrap_or_default()
     }
 
-    /// Plies on the board that the list does not name yet: Lichess names them a move later.
     fn behind(&self) -> u32 {
         if self.setup().is_none() {
             return 0;
@@ -327,8 +305,6 @@ impl Live {
             .unwrap_or(0)
     }
 
-    /// The live board's step: after the last move listed, or one further when the board is
-    /// ahead of the list, so that no listed move stands for it.
     fn end(&self) -> usize {
         self.moves().len() + usize::from(self.behind() > 0)
     }
@@ -374,7 +350,6 @@ impl Live {
                 };
                 view::board_state(&setup, &moves, ply, orientation, None)
             })
-            // The feed's FEN has no pockets: the replayed moves have them, once they reach it.
             .filter(|state| self.browsing() || placement(&state.fen) == placement(fen));
         let state = replayed.unwrap_or_else(|| {
             let mut state = BoardState::shown(
@@ -383,7 +358,6 @@ impl Live {
                 orientation,
                 frame.last_move.as_deref(),
             );
-            // Pockets the feed does not send are not shown as empty.
             if crazyhouse {
                 state.pockets = None;
             }
@@ -393,20 +367,17 @@ impl Live {
             .update(cx, |board, cx| board.set_state(state, cx));
     }
 
-    /// The move shown and how many there are, once the moves are known.
     pub(crate) fn steps(&self) -> Option<(usize, usize)> {
         self.frame.as_ref()?;
         self.setup()?;
         Some((self.shown_ply(), self.end()))
     }
 
-    /// Show the position after `ply` moves.
     pub(crate) fn go_to(&mut self, ply: usize, cx: &mut App) {
         self.select(ply);
         self.redraw(cx);
     }
 
-    /// One side's clock, the side to move's running while connected.
     pub(super) fn clock(&self, color: Color, connected: bool) -> Option<(String, bool)> {
         let frame = self.frame.as_ref()?;
         let base = if color == Color::White {
@@ -427,8 +398,6 @@ impl Live {
         Some((format_clock(millis), running))
     }
 
-    /// The pairing's crosstable: a row for each player in the board's order (its top player
-    /// first), with their points in the current match, if there is one, and of all time.
     fn crosstable(&self) -> Option<CrossRows> {
         let (Some((_, table)), Some(frame)) = (&self.head_to_head, &self.frame) else {
             return None;
@@ -453,12 +422,8 @@ impl Live {
         })
     }
 
-    /// A channel's earlier games (`Previously on this channel`), each opened on the analysis
-    /// board.
     pub(crate) fn past_games(&mut self, cx: &mut App, palette: &Palette) -> Option<AnyElement> {
         let previous = self.frame.as_ref()?.previous.clone()?;
-        // Boards of games the channel no longer lists are let go: a channel left on for hours
-        // added one per game.
         self.past
             .retain(|id, _| previous.iter().any(|entry| entry.game_id == *id));
         if previous.is_empty() {
@@ -543,8 +508,6 @@ impl Live {
 }
 
 impl WatchPage {
-    /// What is on, as a line of the panel rather than a box: the speed's icon, the game,
-    /// and Live (or Back to live) at the end.
     fn live_banner(&self, frame: &WatchFrame, palette: &Palette, cx: &Context<Self>) -> Div {
         let finished = frame.finished;
         let browsing = self.live.browsing();
@@ -620,9 +583,6 @@ impl WatchPage {
             .children(action)
     }
 
-    /// Try again, when the game's moves could not be fetched: an export that failed is
-    /// fetched again with each move, and Try again asks for it now. A variant KChess does not
-    /// play has nothing to try again.
     fn moves_retry(
         &self,
         frame: &WatchFrame,
@@ -650,8 +610,6 @@ impl WatchPage {
             })
     }
 
-    /// The list, the board and its panel; or the list and an empty card.
-    /// The live game's panel beside (or under) the board: what is on, the moves, the actions.
     pub(super) fn render_live_panel(
         &mut self,
         window: &mut Window,
@@ -724,8 +682,6 @@ impl WatchPage {
             .into_any_element()
     }
 
-    /// The channels (TV) or the players followed (Following) beside the live game, at the
-    /// board column's height beside it.
     pub(super) fn render_live_list(
         &mut self,
         window: &mut Window,
@@ -748,7 +704,6 @@ impl WatchPage {
             .into_any_element()
     }
 
-    /// A player's clock beside their name: its own `Part`, which a tick redraws.
     pub(super) fn render_live_face(&mut self, color: Color, cx: &mut Context<Self>) -> AnyElement {
         let palette = *cx.global::<Palette>();
         let connected = self.phase == Some(WatchPhase::Connected);
@@ -761,7 +716,6 @@ impl WatchPage {
         }
     }
 
-    /// The followed list beside an empty card, before a game is on.
     fn live_empty(
         &mut self,
         window: &mut Window,
@@ -849,7 +803,6 @@ impl WatchPage {
             .child(line(orientation, 1));
         let board_column = crate::game::surface::wheel(board_column, cx);
 
-        // Beside the board the panel is its own cached view; under it, part of the page.
         let panel = if self.layout.is_stacked() {
             self.render_live_panel(window, cx)
         } else {
@@ -890,8 +843,6 @@ impl WatchPage {
             .into_any_element()
     }
 
-    /// The actions the watched game's panel allows now, or the open broadcast board's; none
-    /// without either.
     pub(crate) fn actions(&self) -> Vec<Action> {
         if self.tab == super::Tab::Broadcasts {
             return if self.broadcasts.current().is_some() {
@@ -911,7 +862,6 @@ impl WatchPage {
         actions
     }
 
-    /// Run an action as its button does, if it is still allowed.
     pub(crate) fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         if !self.actions().contains(&action) {
             return;
@@ -935,7 +885,6 @@ impl WatchPage {
         }
     }
 
-    /// The game so far on the analysis board, at the move looked at.
     fn analyse(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(frame) = self.live.frame.clone() else {
             return;
@@ -945,7 +894,6 @@ impl WatchPage {
             game_id: Some(frame.game_id.clone()),
             ..origin_of(&frame.white, &frame.black)
         };
-        // A list short of the board would open the wrong position: Lichess's export has it.
         if let Some(setup) = self.live.setup().filter(|_| self.live.behind() == 0) {
             let pgn = kchess_domain::pgn::setup_pgn(
                 setup.variant,
@@ -955,7 +903,6 @@ impl WatchPage {
             );
             if let Ok(pgn) = pgn {
                 let ply = self.live.shown_ply();
-                // Once this page is no longer being updated: leaving Watch tells it it is hidden.
                 window.defer(cx, move |window, cx| {
                     kchess_ui_board::analysis::open(
                         kchess_ui_board::analysis::Open::Pgn {
@@ -990,18 +937,14 @@ impl WatchPage {
     }
 }
 
-/// What the watched game's buttons do, for Quick Pick to offer the same.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
     Flip,
-    /// Back from a broadcast's board to the round's boards.
     AllBoards,
     Analyse,
     Stop,
 }
 
-/// What the move list says before the moves arrive: Lichess sends no moves for a game watched
-/// by its id, a TV game's come once Lichess's delayed export lines up, unless that failed.
 fn moves_placeholder(frame: &WatchFrame) -> SharedString {
     if frame.source != WatchSource::Tv {
         SharedString::new_static("Lichess does not send this game's moves")
@@ -1012,8 +955,6 @@ fn moves_placeholder(frame: &WatchFrame) -> SharedString {
     }
 }
 
-/// The line under a list that stops short of the board: Lichess names its last moves a move
-/// later, so they show after the next one.
 fn behind_hint(behind: u32, palette: &Palette) -> Option<AnyElement> {
     let text = match behind {
         0 => return None,
@@ -1029,7 +970,6 @@ fn behind_hint(behind: u32, palette: &Palette) -> Option<AnyElement> {
     )
 }
 
-/// What the board's place says before a game arrives: a failed feed is not still connecting.
 fn placeholder(target: bool, phase: Option<WatchPhase>) -> &'static str {
     match (target, phase) {
         (false, _) => "Pick something to watch",
@@ -1038,8 +978,6 @@ fn placeholder(target: bool, phase: Option<WatchPhase>) -> &'static str {
     }
 }
 
-// Who leads, in green, and who trails, in red, column by column, as Lichess's
-// crosstable shows them; the current match's column stands out.
 fn head_to_head(table: &CrossRows, palette: &Palette) -> impl IntoElement + use<> {
     let games = |count: i64| widgets::format_counted(count as f64, "game", "games");
     let current_tip: Option<SharedString> = table
@@ -1067,7 +1005,6 @@ fn head_to_head(table: &CrossRows, palette: &Palette) -> impl IntoElement + use<
         .children(rows.collect::<Vec<_>>())
 }
 
-/// One player's row of the head-to-head: this match's points and all time's.
 fn h2h_row(
     index: usize,
     (row, other): (&CrossRow, &CrossRow),
@@ -1152,7 +1089,6 @@ fn h2h_row(
         })
 }
 
-/// Shows a ply of the live game.
 fn select_live_ply(
     page: WeakEntity<WatchPage>,
 ) -> impl Fn(usize, &mut Window, &mut App) + Clone + 'static {
@@ -1166,7 +1102,6 @@ fn select_live_ply(
     }
 }
 
-/// Turns the live board around.
 fn flip_live(flip_page: WeakEntity<WatchPage>) -> widgets::ClickHandler {
     Box::new(move |_, _, cx| {
         flip_page
@@ -1179,7 +1114,6 @@ fn flip_live(flip_page: WeakEntity<WatchPage>) -> widgets::ClickHandler {
     })
 }
 
-/// Analyse and Stop, under the live game's moves.
 fn live_actions(frame: &WatchFrame, palette: &Palette, cx: &Context<WatchPage>) -> Div {
     widgets::panel_actions(
         false,
@@ -1208,9 +1142,8 @@ fn live_actions(frame: &WatchFrame, palette: &Palette, cx: &Context<WatchPage>) 
     .border_color(palette.border)
 }
 
-/// A player's name, a link to their profile when they are a real player.
 fn player_name(index: usize, name: &str, shown: String, palette: &Palette) -> AnyElement {
-    if real_player(name) {
+    if has_lichess_profile(name) {
         let link = name.to_string();
         div()
             .id(("watch-player", index))

@@ -1,4 +1,4 @@
-# 0308. A reqwest client is never made by `Default`; a source check refuses it
+# 0402. A reqwest client is never made by `Default`; a source check refuses it
 
 Status: Accepted, 2026-12-11.
 
