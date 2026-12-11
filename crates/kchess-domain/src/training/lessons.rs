@@ -1,11 +1,3 @@
-//! Interactive lessons: the courses on the basics, tactics, checkmates and endgames
-//! (`data/lessons.json`), and how a lesson step stands after a line of moves.
-//!
-//! A step is read, followed (`line`: your moves alternate with scripted replies), solved
-//! (`mate`: force mate within a few moves; replies come from the solver below, so these work
-//! without an engine), walked (`visit`: your pieces reach the marked squares while the other side
-//! stands still) or played out against the engine (`play`, with a goal).
-
 use serde::{Deserialize, Serialize};
 use shakmaty::{Board, Chess, Color, File, Move, Position, Role, Square, variant::VariantPosition};
 use std::sync::OnceLock;
@@ -44,7 +36,6 @@ pub struct Step {
     pub task: Task,
 }
 
-/// An arrow (`dest`) or a circled square on the board.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Shape {
@@ -57,22 +48,20 @@ pub struct Shape {
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Task {
-    /// Nothing to play.
     Read,
-    /// UCI moves from the step's position: yours at even indices, the scripted replies between.
-    /// Your last move may be any checkmate.
-    Line { moves: Vec<String> },
-    /// Force checkmate within `within` of your moves.
-    Mate { within: u32 },
-    /// Land on every one of `squares` (moving there, or capturing what stands there) within
-    /// `within` of your moves. The other side never moves: after your move it is yours again, so
-    /// a move that gives check is refused.
-    Visit { squares: Vec<String>, within: u32 },
-    /// Play the goal out against the engine within `within` of your moves.
+    Line {
+        moves: Vec<String>,
+    },
+    Mate {
+        within: u32,
+    },
+    Visit {
+        squares: Vec<String>,
+        within: u32,
+    },
     Play {
         goal: Goal,
         within: u32,
-        /// `reach`: where your king must stand; `confine`: the box the enemy king must be kept in.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         squares: Vec<String>,
     },
@@ -81,16 +70,10 @@ pub enum Task {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Goal {
-    /// Checkmate.
     Mate,
-    /// Checkmate, a promotion the opponent cannot capture, or a bare enemy king against your
-    /// queen or rook.
     Win,
-    /// Reach a drawn end, or last `within` moves without being lost.
     Draw,
-    /// Your king on one of `squares`, without losing material.
     Reach,
-    /// The enemy king and every square it may go to inside `squares`, without losing material.
     Confine,
 }
 
@@ -99,42 +82,30 @@ pub struct Data {
     pub courses: Vec<Course>,
 }
 
-/// The courses.
 pub fn data() -> &'static Data {
     static DATA: OnceLock<Data> = OnceLock::new();
     DATA.get_or_init(|| crate::embedded::parse("lessons", LESSONS_JSON))
 }
 
-/// Why a step ended, or what the side to move waits for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Reason {
-    /// Read steps end at once.
     Read,
-    /// Every move of the line was played.
     LineDone,
-    /// Every marked square was reached.
     Visited,
     Checkmate,
-    /// You were checkmated.
     Mated,
     Stalemate,
     Insufficient,
     Repetition,
     FiftyMoves,
-    /// A promotion the opponent cannot take back.
     Promoted,
-    /// The enemy king has nothing but a bare king against your queen or rook.
     BareKing,
     Reached,
     Confined,
-    /// A draw goal lasted its moves.
     Held,
-    /// Out of moves for the goal.
     OutOfMoves,
-    /// You lost material the goal does not allow.
     MaterialLost,
-    /// The opponent won material, a promotion or a won ending.
     Lost,
 }
 
@@ -146,21 +117,16 @@ pub struct Status {
     pub success: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<Reason>,
-    /// The side that solves the step: the side to move in its position.
     pub player: &'static str,
     pub turn: &'static str,
     pub fen: String,
     pub check: bool,
-    /// Your moves played so far, and how many the task allows (`within`), if it limits them.
     pub played: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
-    /// The opponent's next move when the lesson knows it (a scripted or solved reply).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reply: Option<String>,
-    /// The opponent is to move and the engine must answer.
     pub engine: bool,
-    /// The marked squares a `visit` step still waits for, in the step's order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub targets: Vec<String>,
 }
@@ -181,7 +147,6 @@ fn uci_of(m: &Move) -> String {
     rules::make_uci(m)
 }
 
-/// Only a king left for `color`, against a queen or rook of the other side.
 fn bare_king_against_major(pos: &Chess, color: Color) -> bool {
     let board = pos.board();
     let theirs = board.by_color(color);
@@ -193,13 +158,10 @@ fn fen_of(pos: &Chess) -> String {
     rules::make_fen(&VariantPosition::Chess(pos.clone()))
 }
 
-/// The position after your move in a `visit` step: yours to move again. None when the move
-/// leaves the other king in check, which no position allows on your move.
-fn pass(pos: Chess) -> Option<Chess> {
+fn your_move_again(pos: Chess) -> Option<Chess> {
     pos.swap_turn().ok()
 }
 
-/// The square a move's piece lands on: castling lands the king beside its rook's old square.
 fn landing(m: &Move) -> Square {
     match *m {
         Move::Castle { king, rook } => {
@@ -214,12 +176,8 @@ fn landing(m: &Move) -> Square {
     }
 }
 
-/* ── Forced mate ─────────────────────────────────────────────────────────────────────────── */
-
-/// The side to move forces checkmate within `n` of its moves.
 pub(crate) fn mates_within(pos: &Chess, n: u32) -> bool {
-    // The moves left after this one.
-    let Some(left) = n.checked_sub(1) else {
+    let Some(moves_after_this) = n.checked_sub(1) else {
         return false;
     };
     let mut quiet = Vec::new();
@@ -227,20 +185,20 @@ pub(crate) fn mates_within(pos: &Chess, n: u32) -> bool {
         let mut next = pos.clone();
         next.play_unchecked(m);
         if next.is_check() {
-            if next.is_checkmate() || (left > 0 && defender_lost(&next, left)) {
+            if next.is_checkmate()
+                || (moves_after_this > 0 && defender_lost(&next, moves_after_this))
+            {
                 return true;
             }
-        } else if left > 0 {
+        } else if moves_after_this > 0 {
             quiet.push(next);
         }
     }
-    // Only a check mates at once; quiet moves need a reply first.
     quiet
         .iter()
-        .any(|next| !next.legal_moves().is_empty() && defender_lost(next, left))
+        .any(|next| !next.legal_moves().is_empty() && defender_lost(next, moves_after_this))
 }
 
-/// Every reply of the side to move (not checkmated) still allows mate within `n`.
 fn defender_lost(pos: &Chess, n: u32) -> bool {
     let replies = pos.legal_moves();
     !replies.is_empty()
@@ -251,12 +209,10 @@ fn defender_lost(pos: &Chess, n: u32) -> bool {
         })
 }
 
-/// The fewest moves (up to `limit`) in which the side to move forces mate.
 fn mate_distance(pos: &Chess, limit: u32) -> Option<u32> {
     (1..=limit).find(|&n| mates_within(pos, n))
 }
 
-/// Each legal move with the position after it, in UCI order.
 fn successors(pos: &Chess) -> Vec<(String, Chess)> {
     let mut out: Vec<(String, Chess)> = pos
         .legal_moves()
@@ -271,8 +227,6 @@ fn successors(pos: &Chess) -> Vec<(String, Chess)> {
     out
 }
 
-/// The defence that delays mate longest (looking `limit` moves ahead), the first in UCI order on
-/// a tie; a reply that escapes mate altogether beats all of them.
 fn best_defence(pos: &Chess, limit: u32) -> Option<String> {
     let mut best: Option<(u32, String)> = None;
     for (uci, next) in successors(pos) {
@@ -284,7 +238,6 @@ fn best_defence(pos: &Chess, limit: u32) -> Option<String> {
     best.map(|(_, uci)| uci)
 }
 
-/// The quickest mating move for the side to move, the first in UCI order on a tie.
 fn quickest_mate(pos: &Chess, limit: u32) -> Option<String> {
     let moves = successors(pos);
     for n in 1..=limit {
@@ -297,25 +250,17 @@ fn quickest_mate(pos: &Chess, limit: u32) -> Option<String> {
     None
 }
 
-/* ── Steps ───────────────────────────────────────────────────────────────────────────────── */
-
 struct Replay {
     pos: Chess,
     player: Color,
-    /// Your moves played.
     played: u32,
     repeated: bool,
-    /// Material you lost to captures, and the opponent's net gain against you.
     lost_material: bool,
-    swing: i32,
-    /// Your last move promoted on this square.
-    promoted_on: Option<Square>,
-    /// Where each of your moves landed.
+    opponent_net_gain: i32,
+    last_move_promoted_on: Option<Square>,
     landed: Vec<Square>,
 }
 
-/// The step's position after `moves`, those that are legal. With `passive` the other side never
-/// moves: each of your moves hands the move back to you (`visit`).
 fn replay<S: AsRef<str>>(fen: &str, moves: &[S], passive: bool) -> Result<Replay, Refusal> {
     let start = chess(fen)?;
     let player = start.turn();
@@ -331,8 +276,8 @@ fn replay<S: AsRef<str>>(fen: &str, moves: &[S], passive: bool) -> Result<Replay
         played: 0,
         repeated: false,
         lost_material: false,
-        swing: 0,
-        promoted_on: None,
+        opponent_net_gain: 0,
+        last_move_promoted_on: None,
         landed: Vec::new(),
     };
     for uci in moves {
@@ -340,24 +285,22 @@ fn replay<S: AsRef<str>>(fen: &str, moves: &[S], passive: bool) -> Result<Replay
             break;
         };
         let mover = pos.turn();
-        out.promoted_on = (mover == player && m.promotion().is_some()).then(|| m.to());
+        out.last_move_promoted_on = (mover == player && m.promotion().is_some()).then(|| m.to());
         pos.play_unchecked(m);
         if mover == player {
             out.played += 1;
             out.landed.push(landing(&m));
         }
         if passive {
-            match pass(pos.clone()) {
+            match your_move_again(pos.clone()) {
                 Some(again) => pos = again,
                 None => break,
             }
         }
         out.repeated |= seen.reached(&fen_of(&pos));
-        // Judged after your moves, so a capture you take straight back is no loss. Promotions
-        // add material, so only a drop below the start counts.
         if mover == player {
             out.lost_material |= material::of(pos.board(), player) < initial_ours;
-            out.swing = out.swing.max(initial_balance - balance(&pos));
+            out.opponent_net_gain = out.opponent_net_gain.max(initial_balance - balance(&pos));
         }
     }
     out.pos = pos;
@@ -368,7 +311,6 @@ fn finish(success: bool, reason: Reason) -> (bool, Option<bool>, Option<Reason>)
     (true, Some(success), Some(reason))
 }
 
-/// Where `task`, from `fen`, stands after `moves` (UCI).
 pub fn status<S: AsRef<str>>(fen: &str, task: &Task, moves: &[S]) -> Result<Status, Refusal> {
     let r = replay(fen, moves, matches!(task, Task::Visit { .. }))?;
     let pos = &r.pos;
@@ -470,7 +412,6 @@ pub fn status<S: AsRef<str>>(fen: &str, task: &Task, moves: &[S]) -> Result<Stat
     })
 }
 
-/// A `visit` step's squares not yet landed on, in the step's order; none for other tasks.
 fn targets_left(task: &Task, landed: &[Square]) -> Vec<Square> {
     match task {
         Task::Visit { squares, .. } => squares_of(squares)
@@ -481,9 +422,6 @@ fn targets_left(task: &Task, landed: &[Square]) -> Vec<Square> {
     }
 }
 
-/// The fewest of your moves (up to `limit`) that land on every one of `targets` from `pos`, the
-/// other side standing still, and the first move of such a walk (the first in UCI order on a
-/// tie). None when no walk that short exists, or the search grows past what a hint may cost.
 fn shortest_visit(pos: &Chess, targets: &[Square], limit: u32) -> Option<(u32, String)> {
     const MOST: usize = 200_000;
     let all = (1u32 << targets.len()) - 1;
@@ -493,7 +431,6 @@ fn shortest_visit(pos: &Chess, targets: &[Square], limit: u32) -> Option<(u32, S
             .position(|t| *t == square)
             .map_or(mask, |i| mask | (1 << i))
     };
-    // Each state: the position, which targets are reached, and the first move that led there.
     let mut seen: std::collections::HashSet<(Board, u32)> = std::collections::HashSet::new();
     let mut frontier: Vec<(Chess, u32, Option<String>)> = vec![(pos.clone(), 0, None)];
     seen.insert((pos.board().clone(), 0));
@@ -503,7 +440,9 @@ fn shortest_visit(pos: &Chess, targets: &[Square], limit: u32) -> Option<(u32, S
             for (uci, m) in sorted_moves(at) {
                 let mut next = at.clone();
                 next.play_unchecked(m);
-                let Some(next) = pass(next) else { continue };
+                let Some(next) = your_move_again(next) else {
+                    continue;
+                };
                 let mask = reached(landing(&m), *mask);
                 let first = first.clone().unwrap_or(uci);
                 if mask == all {
@@ -522,7 +461,6 @@ fn shortest_visit(pos: &Chess, targets: &[Square], limit: u32) -> Option<(u32, S
     None
 }
 
-/// The legal moves of the side to move with their UCI, in UCI order.
 fn sorted_moves(pos: &Chess) -> Vec<(String, Move)> {
     let mut moves: Vec<(String, Move)> = pos
         .legal_moves()
@@ -560,8 +498,7 @@ fn play_status(
     if let Some(drawn) = drawn {
         return finish(goal == Goal::Draw, drawn);
     }
-    // Also judged after your move: with the move you might still take back what was lost.
-    let lost = !ours && (r.swing >= 3 || bare_king_against_major(pos, r.player));
+    let lost = !ours && (r.opponent_net_gain >= 3 || bare_king_against_major(pos, r.player));
     match goal {
         Goal::Draw => {
             if lost {
@@ -572,7 +509,7 @@ fn play_status(
             }
         }
         Goal::Win => {
-            if let Some(square) = r.promoted_on.filter(|_| !ours) {
+            if let Some(square) = r.last_move_promoted_on.filter(|_| !ours) {
                 let safe = !pos.legal_moves().iter().any(|m| m.to() == square);
                 if safe {
                     return finish(true, Reason::Promoted);
@@ -611,7 +548,6 @@ fn play_status(
     (false, None, None)
 }
 
-/// The king of the side to move stands in `region`, and every move it has stays there.
 fn confined(pos: &Chess, region: &[Square]) -> bool {
     let Some(king) = pos.board().king_of(pos.turn()) else {
         return false;
@@ -624,19 +560,14 @@ fn confined(pos: &Chess, region: &[Square]) -> bool {
             .all(|m| region.contains(&m.to()))
 }
 
-/// The answer `lessonMove` gives a move you try.
 #[derive(Debug, Serialize, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Verdict {
     pub accepted: bool,
-    /// The move as the board plays it (castling as king to rook's square normalized).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub uci: Option<String>,
 }
 
-/// Whether `uci`, your move after `moves`, is one the step accepts. A line wants its
-/// next move (or any mate as its last); a mate task wants a move that keeps a forced mate within
-/// the moves left; play tasks take any legal move.
 pub fn try_move<S: AsRef<str>>(
     fen: &str,
     task: &Task,
@@ -671,7 +602,7 @@ pub fn try_move<S: AsRef<str>>(
             let left = within.saturating_sub(r.played);
             next.is_checkmate() || (left > 1 && defender_lost(&next, left - 1))
         }
-        Task::Visit { .. } => pass(next).is_some(),
+        Task::Visit { .. } => your_move_again(next).is_some(),
         Task::Play { .. } => true,
     };
     Ok(Verdict {
@@ -680,8 +611,6 @@ pub fn try_move<S: AsRef<str>>(
     })
 }
 
-/// The move a line, mate or visit task wants next; None for read and play tasks (the
-/// engine hints those) or when it is not your move.
 pub fn hint<S: AsRef<str>>(fen: &str, task: &Task, moves: &[S]) -> Result<Option<String>, Refusal> {
     let r = replay(fen, moves, matches!(task, Task::Visit { .. }))?;
     if r.pos.turn() != r.player {
@@ -700,18 +629,13 @@ pub fn hint<S: AsRef<str>>(fen: &str, task: &Task, moves: &[S]) -> Result<Option
     })
 }
 
-/// The course groups of Practice → Lessons, in the order it lists them.
 pub const LESSON_GROUPS: [&str; 3] = ["The basics", "Tactics", "Advanced tactics"];
-/// The course groups of Practice → Endgames, in the order it lists them.
 pub const ENDGAME_GROUPS: [&str; 3] = ["Checkmates", "Pawn endgames", "Rook endgames"];
 
-/// A group of either tab.
 fn known_group(group: &str) -> bool {
     LESSON_GROUPS.contains(&group) || ENDGAME_GROUPS.contains(&group)
 }
 
-/// Problems with the course data: unknown squares, illegal or unsolvable steps, duplicate ids.
-/// Empty when every step can be completed as written.
 pub fn problems(data: &Data) -> Vec<String> {
     let mut out = Vec::new();
     let mut ids = std::collections::HashSet::new();
@@ -780,7 +704,6 @@ fn step_problems(step: &Step) -> Vec<String> {
             if moves.is_empty() || moves.len() % 2 == 0 {
                 out.push("a line must end with your move".into());
             }
-            // `start` is only borrowed by the `Task::Mate` arm below, so this arm can take it.
             let mut pos = start;
             for uci in moves {
                 match legal(&pos, uci) {
@@ -827,8 +750,6 @@ fn step_problems(step: &Step) -> Vec<String> {
     out
 }
 
-/// A visit step's problems: its squares must be named once each, free of your own pieces, and
-/// reachable within its moves.
 fn visit_problems(start: &Chess, squares: &[String], within: u32) -> Vec<String> {
     let targets = squares_of(squares);
     let unique: std::collections::HashSet<&Square> = targets.iter().collect();
@@ -871,7 +792,6 @@ mod tests {
 
     #[test]
     fn mate_in_two_accepts_only_moves_that_keep_the_mate() {
-        // Back rank: 1.Re8+ Rxe8 2.Rxe8#.
         let fen = "3r2k1/5ppp/8/8/8/8/4RPPP/4R1K1 w - - 0 1";
         let task = Task::Mate { within: 2 };
         assert!(mates_within(&chess(fen).unwrap(), 2));
@@ -888,14 +808,13 @@ mod tests {
         assert_eq!(hint(fen, &task, &m(&[])).unwrap().as_deref(), Some("e2e8"));
     }
 
-    /// A repetition reached stays reached, and material lost stays lost, whatever is played
-    /// after.
     #[test]
     fn a_repetition_or_a_loss_of_material_is_kept_past_later_moves() {
         let fen = "7k/8/8/8/8/8/8/R5K1 w - - 0 1";
-        // One move more than White plays here: a status that missed the repetition searches the
-        // defence to a mate in what is left, and a deeper one takes minutes.
-        let task = Task::Mate { within: 6 };
+        let one_more_than_white_plays = 6;
+        let task = Task::Mate {
+            within: one_more_than_white_plays,
+        };
         let shuffle = ["a1a2", "h8g8", "a2a1", "g8h8"].repeat(2);
         let mut moves = m(&shuffle);
         moves.push("a1a2".into());
@@ -963,18 +882,17 @@ mod tests {
 
     #[test]
     fn a_promotion_taken_straight_back_is_not_a_loss() {
-        // Stockfish's line from the centre-pawn lesson: the pawn queens and the queen takes it.
         let fen = "8/7Q/8/8/8/8/4pk2/K7 w - - 0 1";
         let win = Task::Play {
             goal: Goal::Win,
             within: 25,
             squares: vec![],
         };
-        let line = m(&[
+        let stockfish_centre_pawn_line = m(&[
             "h7h4", "f2f1", "h4f4", "f1g1", "f4e3", "g1h2", "a1b1", "e2e1q",
         ]);
-        assert!(!status(fen, &win, &line).unwrap().over);
-        let mut taken = line.clone();
+        assert!(!status(fen, &win, &stockfish_centre_pawn_line).unwrap().over);
+        let mut taken = stockfish_centre_pawn_line.clone();
         taken.push("e3e1".into());
         let s = status(fen, &win, &taken).unwrap();
         assert_eq!((s.success, s.reason), (Some(true), Some(Reason::BareKing)));
@@ -994,14 +912,10 @@ mod tests {
         assert_eq!(mate_distance(&start, 2), None);
     }
 
-    /// A reply that escapes mate beats one that is mated at the last move looked at, and on a
-    /// tie the first in UCI order wins.
     #[test]
     fn the_best_defence_escapes_the_mate() {
-        // Only the pawn move a6a5 leaves 1.Rb8#; the king and the other pawns all get away.
         let pos = chess("7k/6pp/p7/8/8/8/8/1R2K3 b - - 0 1").unwrap();
         assert_eq!(best_defence(&pos, 1).as_deref(), Some("g7g5"));
-        // Against a mate in two the king walk that lasts longest is chosen.
         let back_rank = chess("3r2k1/5ppp/8/8/8/8/4RPPP/4R1K1 w - - 0 1").unwrap();
         let (_, after) = successors(&back_rank)
             .into_iter()
@@ -1083,14 +997,13 @@ mod tests {
         assert!(ends(&line(&[])));
         let illegal = found(&line(&["a1a9"]));
         assert_eq!(illegal, ["a1a9 is not a legal move in this line"]);
-        // Castling is written as the king's move, not as the king taking its rook.
-        let castle = step(
+        let castle_as_king_move = step(
             "4k3/8/8/8/8/8/8/4K2R w K - 0 1",
             Task::Line {
                 moves: m(&["e1g1"]),
             },
         );
-        assert_eq!(found(&castle).len(), 1);
+        assert_eq!(found(&castle_as_king_move).len(), 1);
     }
 
     #[test]

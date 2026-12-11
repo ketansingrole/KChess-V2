@@ -14,9 +14,14 @@ it.
 that ends a `;` comment may still start that blank line. Each part is trimmed and kept only when
 it starts with a tag.
 
+The Lichess client splits a downloaded study with the store's own `split_pgn`, `chapter_name`,
+`study_name` and `tag_value`, so a download and an upload read the chapters as the store keeps
+them.
+
 ## Consequences
 A change to the splitter must keep comments and strings whole and the `;` comment's newline
 counting toward the blank line.
 
 ## Where
 - `crates/kchess-core-store/src/store/studies.rs`: `split_pgn`
+- `crates/kchess-core-lichess/src/lichess/studies.rs`: `lichess_study_chapters`, `group_studies`, `baseline_chapter`
