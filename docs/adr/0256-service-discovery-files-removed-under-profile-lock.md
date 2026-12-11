@@ -15,6 +15,11 @@ binds the socket: they can only be a dead core's. The removal at close runs in t
 `Core::before_release`, so the socket and both files go while the closing core still holds the
 lock, before a successor can bind the same socket path and write its own.
 
+For the same reason the socket file itself is removed before binding: `Listener::bind` on Unix
+removes whatever socket file is at the path, since its caller holds the profile's lock and a file
+there can only be left by a core that died. Anything in its place that cannot be removed is
+returned as the error, not the failed bind after it.
+
 ## Consequences
 Discovery files must never be removed after the profile's lock is released, nor written before
 it is held.
@@ -23,3 +28,4 @@ it is held.
 - `crates/kchess-service/src/server.rs`: `start`
 - `crates/kchess-core/src/facade.rs`: `Core::before_release`, `Core::shutdown`, whose hooks run
   after the database closes and before the profile's lock is released
+- `crates/kchess-client/src/transport.rs`: `Listener::bind`

@@ -556,3 +556,8 @@ the old one's status `Superseded by NNNN`.
 | [0551](0551-kchess-cli-review-waits-on-the-cores-key.md) | kchess-cli's `review` waits for the review under the key the core stores it under, and ends on its failure or cancellation |
 | [0552](0552-update-signed-as-the-running-app.md) | An update must be signed as the running app is: same signer, same app, through Apple's chain on macOS |
 | [0553](0553-auto-interface-size-designed-for-a-1440p-workspace.md) | Auto interface size is 100% up to a 1440p-sized workspace, then the step that keeps the interface's share of the screen |
+| [0566](0566-correspondence-reply-from-a-notification.md) | A correspondence move typed in its notification is confirmed before it is sent |
+| [0567](0567-local-transport-admits-this-user-alone.md) | The core's local connection admits this user alone, and a client refuses a pipe another user owns |
+| [0568](0568-saved-runs-latest-request-wins.md) | A page's saved runs keep only the latest read or save's answer |
+| [0569](0569-run-detail-drops-non-finite-numbers.md) | A run's detail drops a number that is not finite before it is saved |
+| [0570](0570-study-command-wire-meanings.md) | A study command's optional `id` chooses between a new study and a stored one, and its undo commands take back what the removal answered |
