@@ -1,6 +1,3 @@
-//! The engine's evaluation as the analysis board and the broadcast board show it: the bar beside
-//! the board and the lines under the score.
-
 use kchess_ui::space;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
@@ -22,20 +19,13 @@ use kchess_domain::tree::PvMove;
 use kchess_ui::theme::elevation::{Elevate as _, Elevation};
 use kchess_ui::theme::font::TextRole as _;
 
-/// The evaluation bar's width.
 pub const EVAL_BAR: Pixels = px(14.);
-/// One engine line's row.
 const PV_ROW: Pixels = px(34.);
-/// A score chip's and a move's height: the smallest a target may be (WCAG 2.5.8).
 const TARGET: Pixels = px(24.);
-/// How much of a waiting row its moves' placeholder fills, row by row, so the rows still to come
-/// read as lines of moves rather than one block.
 const PENDING_WIDTHS: [f32; 3] = [0.62, 0.48, 0.55];
 
-/// Play an engine line's moves up to the one at an index.
 pub(crate) type PlayLine = Rc<dyn Fn(&[String], usize, &mut Window, &mut App)>;
 
-/// A result where the engine's score goes: "1-0", "0-1" or "½-½".
 pub fn result_score(result: GameResult) -> &'static str {
     match result {
         GameResult::Draw => "½-½",
@@ -68,7 +58,6 @@ pub fn eval_said(line: Option<&EngineLine>, result: Option<GameResult>) -> Strin
     format!("{score}, {leader}")
 }
 
-/// The evaluation bar: White's share fills from White's side of the board; stripes until there is
 pub fn eval_bar(
     line: Option<&EngineLine>,
     orientation: Color,
@@ -100,15 +89,12 @@ pub fn eval_bar(
             let dark = chess::eval_black();
             window.paint_quad(fill(bounds, dark).corner_radii(radii::SMALL));
             if !known {
-                // Light stripes over the dark bar.
                 let step = 8.;
                 let height = bounds.size.height.as_f32();
                 let width = bounds.size.width.as_f32();
                 let mut offset = -width;
                 while offset < height {
                     let mut stripe = PathBuilder::fill();
-                    // Clear of the rounded ends, which GPUI does not clip to; a bar shorter than
-                    // its two ends (laid out before it has room) has none to keep clear of.
                     let end = radii::SMALL.as_f32().min(height / 2.);
                     let at = |x: f32, y: f32| {
                         point(
@@ -129,7 +115,6 @@ pub fn eval_bar(
                 return;
             }
             let fill_height = bounds.size.height * white;
-            // Rounded at the bar's end only: square where it meets the dark part.
             let (white_part, ends) = if orientation == Color::White {
                 (
                     Bounds::new(
@@ -164,9 +149,6 @@ pub fn eval_bar(
     meter.child(bar)
 }
 
-/// What the engine panel lists (`engine_lines`): the `lines` searched from `fen` in `variant`, how
-/// many rows wait for lines still to come (`pending`), and, when there is nothing to search, why
-/// (`ended`). A move's preview board is seen as the board beside it is (`orientation`).
 pub struct EngineLines<'a> {
     pub fen: &'a str,
     pub variant: kchess_domain::variant::Variant,
@@ -176,8 +158,6 @@ pub struct EngineLines<'a> {
     pub ended: Option<&'static str>,
 }
 
-/// Each line's score and its moves, a click playing the line up to the move (`on_play`), and the
-/// position a move reaches under the lines while the pointer rests on it (`LinePreview`).
 pub fn engine_lines(
     shown: EngineLines<'_>,
     on_play: PlayLine,
@@ -206,16 +186,11 @@ pub fn engine_lines(
     .into_any_element()
 }
 
-/// Where the moves start in a line's row: past its padding, the score chip and the gap after it.
-const MOVES_X: Pixels = px(8. + 55. + 8.);
+const SCORE_CHIP_WIDTH: f32 = 55.;
+const MOVES_X: Pixels = px(8. + SCORE_CHIP_WIDTH + 8.);
 
-/// The move of an engine line the pointer last rested on, and the board showing the position it
-/// reaches. It shows at once, under the lines, and stays as the pointer crosses from move to move
-/// and over the gaps between them, the board moving on to each move rather than a tooltip closing
-/// and opening again; it goes when the pointer leaves the lines.
 #[derive(Default)]
 struct LinePreview {
-    /// The line's index, and its moves up to the one shown.
     shown: Option<(usize, Vec<String>)>,
     board: Option<Entity<crate::board::ChessBoard>>,
 }
@@ -260,7 +235,6 @@ struct LinesView {
 }
 
 impl LinesView {
-    /// Each line's row, then a placeholder for each line still to come; or why the search ended.
     fn rows(
         &self,
         previewed: Option<(usize, usize)>,
@@ -281,8 +255,6 @@ impl LinesView {
             for (index, line) in self.lines.iter().enumerate() {
                 rows.push(self.line_row(index, line, previewed, preview));
             }
-            // A line still to come holds its place in the shape of one: a score chip and moves,
-            // pulsing (still, with reduced motion), so the row does not move when the line arrives.
             for index in self.lines.len()..self.pending {
                 rows.push(pending_row(index, palette));
             }
@@ -290,7 +262,6 @@ impl LinesView {
         rows
     }
 
-    /// A line: its score, which plays it, and its moves.
     fn line_row(
         &self,
         index: usize,
@@ -316,7 +287,7 @@ impl LinesView {
                     .role(Role::Button)
                     .keyboard_focus(palette.primary)
                     .aria_label(format!("Play line {}", format_eval(Some(line))))
-                    .w(px(55.))
+                    .w(px(SCORE_CHIP_WIDTH))
                     .flex_none()
                     .h(TARGET)
                     .flex()
@@ -326,8 +297,6 @@ impl LinesView {
                     .rounded(radii::BOX)
                     .bg(palette.accented)
                     .font_weight(FontWeight::MEDIUM)
-                    // The score changes as the search deepens; it holds still in its
-                    // chip.
                     .font_features(crate::widgets::tabular())
                     .text_center()
                     .cursor_pointer()
@@ -349,8 +318,6 @@ impl LinesView {
             .into_any_element()
     }
 
-    /// One move of line `index`: pointed at, it shows the position it reaches; pressed, it plays
-    /// the line to it.
     fn move_chip(
         &self,
         index: usize,
@@ -378,7 +345,6 @@ impl LinesView {
             .keyboard_focus(palette.primary)
             .aria_label(played.label.clone())
             .flex_none()
-            // A 24 px target, as every button is.
             .h(TARGET)
             .min_w(TARGET)
             .flex()
@@ -408,7 +374,6 @@ impl LinesView {
     }
 }
 
-/// A line still to come, in the shape of one.
 fn pending_row(index: usize, palette: &Palette) -> AnyElement {
     h_flex()
         .id(("pv-pending", index))
@@ -423,7 +388,7 @@ fn pending_row(index: usize, palette: &Palette) -> AnyElement {
         })
         .child(
             Skeleton::new()
-                .w(px(55.))
+                .w(px(SCORE_CHIP_WIDTH))
                 .h(px(18.))
                 .flex_none()
                 .rounded(radii::BOX),
@@ -444,8 +409,6 @@ impl RenderOnce for LinesView {
         let palette = &self.palette;
         let preview =
             window.use_keyed_state("engine-line-preview", cx, |_, _| LinePreview::default());
-        // The move previewed, while its line still starts with the moves that led to it: a
-        // deeper search may have changed the line under the pointer.
         let previewed = match (&preview.read(cx).shown, ended) {
             (Some((line, moves)), None)
                 if lines
@@ -476,7 +439,6 @@ impl RenderOnce for LinesView {
                     .rounded(radii::BOX)
                     .bg(palette.bg)
                     .overflow_hidden()
-                    // Kept while the pointer is anywhere over the lines, gaps included.
                     .on_hover(move |&hovered, _, cx| {
                         if !hovered {
                             hide.update(cx, |preview, cx| preview.hide(cx));
@@ -484,7 +446,6 @@ impl RenderOnce for LinesView {
                     })
                     .children(rows),
             )
-            // Under the lines, in line with the moves, so it holds still from move to move.
             .children(board.zip(previewed_move).map(|(board, played)| {
                 div().h_0().child(
                     deferred(
@@ -512,25 +473,17 @@ impl RenderOnce for LinesView {
     }
 }
 
-/// The engine's head on every page that shows it: its switch, its name and what it is doing,
-/// and the score at the row's end, where its width changing moves nothing.
 pub struct EngineHead {
     pub switch: AnyElement,
     pub score: SharedString,
-    /// The engine is on and its score is today's, not left over.
     pub live: bool,
-    /// A search is running: a spinner before the status.
     pub busy: bool,
     pub status: SharedString,
-    /// The status is a failure.
     pub failed: bool,
-    /// After the status: a way to try again, say.
     pub after_status: Option<AnyElement>,
-    /// At the row's end, after the score: the engine's settings.
     pub actions: Option<AnyElement>,
 }
 
-/// The spinner before the status, its place kept so the status holds still.
 const SPINNER_SLOT: Pixels = crate::widgets::SpinnerSize::BesideCaption.pixels();
 const SPINNER_GAP: Pixels = px(4.);
 
@@ -547,7 +500,6 @@ pub fn engine_head(head: EngineHead, palette: &Palette) -> Div {
                     div()
                         .text_size(font::SMALL)
                         .font_weight(FontWeight::MEDIUM)
-                        // In line with the status under it, past the spinner's place.
                         .pl(SPINNER_SLOT + SPINNER_GAP)
                         .truncate()
                         .child("Stockfish"),
@@ -588,7 +540,6 @@ pub fn engine_head(head: EngineHead, palette: &Palette) -> Div {
                 .id("engine-score")
                 .test_support()
                 .flex_none()
-                // Wide enough for "−12.45": a longer score grows into it, so the box holds still.
                 .min_w(px(72.))
                 .text_right()
                 .text_heading()

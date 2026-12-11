@@ -370,3 +370,14 @@ the old one's status `Superseded by NNNN`.
 | [0370](0370-merged-games-make-a-move-tree.md) | Merged games make a move tree, the most played move first, with only the notes that belong to a move |
 | [0371](0371-gamedb-service-files-and-imports.md) | Each game database is its own SQLite file read through its own lane, and one import at a time writes |
 | [0372](0372-online-accepted-challenge-opens-by-its-id.md) | An accepted real-time challenge opens by its id at once, and challenge answers are read as JSON |
+| [0395](0395-analysis-board-holds-still.md) | The analysis board holds still as the opening name, the engine and won material come and go |
+| [0396](0396-lichess-engine-provider-serving.md) | Serving a Lichess-registered engine yields to the person and always ends its answer |
+| [0397](0397-release-patches-from-recent-releases.md) | Release CI patches each package from the three newest earlier releases, and publishes a patch only up to three quarters of the package |
+| [0398](0398-windows-installer-read-by-installing.md) | A Windows installer's files are read by installing it silently into a folder of its own |
+| [0399](0399-move-list-scrolls-the-shown-move-into-view.md) | A move list scrolls the shown move into view the least, once per move, and asks for the next frame |
+| [0400](0400-side-panel-narrow-by-its-content-box.md) | A side panel is narrow when its content box is at most 400 px, and then puts two actions per row |
+| [0401](0401-app-quit-saves-then-closes-then-installs.md) | Quitting saves every open surface before the core closes, and runs installers only after both |
+| [0402](0402-windows-bluetooth-playing-signal.md) | On Windows, KChess tells a Bluetooth speaker it is playing before a sound |
+| [0403](0403-engine-line-preview-board.md) | An engine line's move previews its position in a board that stays under the lines |
+| [0404](0404-engine-panel-holds-still.md) | The engine panel holds still while the search updates it |
+| [0405](0405-eval-bar-stripes-clear-of-rounded-ends.md) | The evaluation bar's waiting stripes stop short of its rounded ends |
