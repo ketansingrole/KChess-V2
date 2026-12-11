@@ -161,7 +161,6 @@ crates/kchess-core-base/src/profile_lock.rs 18
 crates/kchess-core-base/src/record.rs 11
 crates/kchess-core-base/src/secrets.rs 39
 crates/kchess-core-base/src/source_scan.rs 19
-crates/kchess-core-base/src/tasks.rs 71
 crates/kchess-core-base/src/test_host.rs 10
 crates/kchess-core-base/src/time.rs 9
 crates/kchess-core-base/src/zst.rs 7
@@ -220,7 +219,6 @@ crates/kchess-core-gamedb/src/gamedb/scan.rs 14
 crates/kchess-core-gamedb/src/gamedb/schema.rs 47
 crates/kchess-core-gamedb/src/gamedb/search.rs 28
 crates/kchess-core-gamedb/src/gamedb/tcec.rs 35
-crates/kchess-core-gamedb/src/gamedb/tests.rs 78
 crates/kchess-core-gamedb/src/gamedb/tournament.rs 11
 crates/kchess-core-gamedb/src/gamedb/tree.rs 40
 crates/kchess-core-gamedb/src/lib.rs 6
@@ -249,7 +247,6 @@ crates/kchess-core-lichess/src/lichess/online/session.rs 59
 crates/kchess-core-lichess/src/lichess/online/session/arenas.rs 15
 crates/kchess-core-lichess/src/lichess/online/session/start.rs 62
 crates/kchess-core-lichess/src/lichess/online/session/watchers.rs 8
-crates/kchess-core-lichess/src/lichess/online/state.rs 78
 crates/kchess-core-lichess/src/lichess/play.rs 15
 crates/kchess-core-lichess/src/lichess/puzzles.rs 41
 crates/kchess-core-lichess/src/lichess/reviews.rs 19
@@ -328,7 +325,6 @@ crates/kchess-core-testkit/src/store.rs 45
 crates/kchess-core-testkit/src/waits.rs 7
 crates/kchess-core-testkit/src/wire.rs 26
 crates/kchess-core-voice/src/lib.rs 6
-crates/kchess-core-voice/src/voice/mod.rs 78
 crates/kchess-core-voice/src/voice/recognizer.rs 30
 crates/kchess-core-voice/tests/support/fake_voice.rs 17
 crates/kchess-core-voice/tests/voice/main.rs 4
@@ -722,7 +718,6 @@ crates/kchess-page-watch/src/page_tests/tv.rs 1
 crates/kchess-page-watch/src/players.rs 5
 crates/kchess-page-watch/src/tests.rs 2
 crates/kchess-recognise/src/grid.rs 59
-crates/kchess-recognise/src/lib.rs 77
 crates/kchess-recognise/src/page.rs 22
 crates/kchess-recognise/src/picture.rs 31
 crates/kchess-recognise/src/position.rs 42
@@ -952,5 +947,4 @@ tooling/xtask/src/util.rs 61
 tooling/xtask/src/voice.rs 18
 tooling/xtask/src/wire_schema.rs 4
 tooling/xtask/src/wording.rs 17
-tooling/xtask/src/worktrees.rs 76
 tooling/xtask/tests/commands.rs 10
