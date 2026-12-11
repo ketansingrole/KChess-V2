@@ -405,7 +405,7 @@ pub fn pv_san<S: AsRef<str>>(fen: &str, pv: &[S], max: usize, variant: Variant) 
     moves
 }
 
-pub fn tree_to_pgn(root: &TreeNode, headers: Option<&Headers>) -> Result<String, String> {
+pub fn tree_to_pgn(root: &TreeNode, headers: Option<&Headers>) -> String {
     let mut game = Game::empty();
     for (key, value) in headers.into_iter().flat_map(Headers::iter) {
         game.put_header(key, value.to_string());
@@ -454,7 +454,7 @@ pub fn tree_to_pgn(root: &TreeNode, headers: Option<&Headers>) -> Result<String,
         }
         stack.extend(added.into_iter().rev());
     }
-    Ok(make_pgn(&game))
+    make_pgn(&game)
 }
 
 impl TreeNode {
@@ -496,7 +496,7 @@ impl TreeNode {
         crate::variant::Variant::from_pgn_name(name).unwrap_or(crate::variant::Variant::Standard)
     }
 
-    pub fn to_pgn(&self) -> Result<String, String> {
+    pub fn to_pgn(&self) -> String {
         tree_to_pgn(self, self.headers.as_ref())
     }
 
@@ -697,7 +697,7 @@ mod tests {
 
     #[test]
     fn a_variant_tree_is_written_in_its_variant() {
-        let written = |pgn: &str| tree_from_pgn(pgn).unwrap().to_pgn().unwrap();
+        let written = |pgn: &str| tree_from_pgn(pgn).unwrap().to_pgn();
         let pgn = written("[Variant \"Crazyhouse\"]\n\n1. e4 d5 2. exd5 Qxd5 3. P@e3 *");
         assert!(pgn.contains("[Variant \"Crazyhouse\"]"), "{pgn}");
         assert!(!pgn.contains("[FEN"), "{pgn}");
@@ -718,7 +718,7 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(tree.variant(), crate::variant::Variant::Chess960);
-        let pgn = tree.to_pgn().unwrap();
+        let pgn = tree.to_pgn();
         assert!(pgn.contains("[Variant \"Chess960\"]"), "{pgn}");
         assert!(pgn.contains("[FEN \""), "{pgn}");
         assert_eq!(
@@ -742,7 +742,6 @@ mod tests {
             })
             .unwrap()
             .join()
-            .unwrap()
             .unwrap();
         assert!(
             written.trim_end().ends_with("512. Ng1 Ng8 *"),
@@ -779,7 +778,7 @@ mod tests {
         let mut tree = TreeNode::from_pgn("1. e4 e5 ( {Sicilian idea} 1... c5 ) *").unwrap();
         tree.promote("e2e4 c7c5");
         assert_eq!(tree.children[0].children[0].uci, "c7c5");
-        let saved = tree_to_pgn(&tree, None).unwrap();
+        let saved = tree_to_pgn(&tree, None);
         let reopened = TreeNode::from_pgn(&saved).unwrap();
         assert_eq!(reopened.children[0].comments, None, "{saved}");
         let c5 = &reopened.children[0].children[0];
@@ -790,7 +789,7 @@ mod tests {
         );
         let mut tree = TreeNode::from_pgn("1. e4 e5 ( {Sicilian idea} 1... c5 ) *").unwrap();
         tree.delete_at("e2e4 e7e5");
-        let saved = tree_to_pgn(&tree, None).unwrap();
+        let saved = tree_to_pgn(&tree, None);
         let reopened = TreeNode::from_pgn(&saved).unwrap();
         assert_eq!(reopened.children[0].comments, None, "{saved}");
     }
@@ -801,7 +800,7 @@ mod tests {
         let note = Some(&["Black's idea".to_string()][..]);
         let e5 = &tree.children[0].children[0];
         assert_eq!(e5.comments.as_deref(), note);
-        let saved = tree_to_pgn(&tree, None).unwrap();
+        let saved = tree_to_pgn(&tree, None);
         let reopened = TreeNode::from_pgn(&saved).unwrap();
         assert_eq!(reopened.children[0].comments, None, "{saved}");
         assert_eq!(reopened.children[0].children[0].comments.as_deref(), note);
@@ -812,7 +811,7 @@ mod tests {
             c5.starting_comments.as_deref(),
             Some(&["Sharp".to_string(), "Solid".to_string()][..])
         );
-        let saved = tree_to_pgn(&tree, None).unwrap();
+        let saved = tree_to_pgn(&tree, None);
         assert_eq!(TreeNode::from_pgn(&saved).unwrap(), tree, "{saved}");
     }
 
@@ -821,7 +820,7 @@ mod tests {
         let tree = TreeNode::from_pgn("1. e4 e5 ( {Sicilian idea} 1... c5 ) *").unwrap();
         let c5 = &tree.children[0].children[1];
         let path = format!("{} {}", tree.children[0].uci, c5.uci);
-        let copied = tree_to_pgn(&tree.line_to(&path), None).unwrap();
+        let copied = tree_to_pgn(&tree.line_to(&path), None);
         let reopened = TreeNode::from_pgn(&copied).unwrap();
         assert_eq!(reopened.children[0].comments, None, "{copied}");
         assert_eq!(
@@ -835,7 +834,7 @@ mod tests {
     fn a_copied_lines_first_note_stays_on_its_move() {
         let tree = TreeNode::from_pgn("1. e4 ( {Queen's Pawn idea} 1. d4 ) *").unwrap();
         let d4 = &tree.children[1];
-        let copied = tree_to_pgn(&tree.line_to(&d4.uci), None).unwrap();
+        let copied = tree_to_pgn(&tree.line_to(&d4.uci), None);
         let reopened = TreeNode::from_pgn(&copied).unwrap();
         assert_eq!(reopened.comments, None, "{copied}");
         assert_eq!(

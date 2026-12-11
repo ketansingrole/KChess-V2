@@ -333,6 +333,7 @@ the old one's status `Superseded by NNNN`.
 | [0336](0336-engine-path-only-when-trusted.md) | A saved engine path must have been picked by the person, downloaded by KChess or already saved |
 | [0337](0337-puzzle-board-reports-and-its-page-decides.md) | The puzzle board plays one puzzle and reports it; its page keeps score |
 | [0338](0338-watch-feeds-decoded-strictly-without-panics.md) | Lichess's watch feeds are decoded without panicking, keeping only the shapes Lichess sends |
+| [0339](0339-domain-failures-are-a-refusal.md) | A rule of the domain that refuses answers a `Refusal`, and what cannot fail returns no `Result` |
 | [0353](0353-crate-roots-warn-unreachable-pub.md) | Every library root the app or a program is built from warns of an unreachable `pub` |
 | [0354](0354-workspace-member-roles.md) | Each workspace member's role is named in one table, and a member it does not name is a headless library |
 | [0355](0355-hack-follows-dependabot.md) | Dependabot holds the hack-only packages, and `cargo xtask hack` rewrites everything the hack's check reads |
