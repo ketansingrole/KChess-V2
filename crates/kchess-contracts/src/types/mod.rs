@@ -1,17 +1,3 @@
-//! The shapes every frontend exchanges with the core.
-//!
-//! Conventions:
-//! - Field names are camelCase on the wire. `Option` fields are omitted when absent unless a
-//!   field says otherwise with its serde attributes.
-//! - A string-literal union is a Rust enum (`kchess_domain::union!`). `wire_enum!` also emits the
-//!   array of wire values under the constant's name (`APPEARANCES`, ...); `union!` does not. The
-//!   unions domain rules read are declared in the domain and re-exported here.
-//! - A flattened parent is `#[serde(flatten)]`.
-//!
-//! One file per area (settings, games, players, puzzles, …), each re-exported here: a type's path
-//! is `types::Name` whichever file holds it. What every area shares (the reply of a call made as
-//! an account, the profile's areas) stays in this file.
-
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -108,15 +94,12 @@ pub use view_preferences::*;
 pub use voice::*;
 pub use watch::*;
 
-/// Returned instead of data when the account's Lichess login lacks (or lost) the puzzle permission.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct NeedsReconnect {
     pub needs_reconnect: bool,
 }
 
-/// What a call made as a Lichess account answers: its result, or `{ needsReconnect: true }` when
-/// the account has no login or Lichess refused it (it must connect again).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Reply<T> {
     Done(T),
@@ -124,7 +107,6 @@ pub enum Reply<T> {
 }
 
 impl<T> Reply<T> {
-    /// The answer passed through `f`; "reconnect" stays "reconnect".
     pub fn map<U>(self, f: impl FnOnce(T) -> U) -> Reply<U> {
         match self {
             Reply::Done(value) => Reply::Done(f(value)),
@@ -132,8 +114,6 @@ impl<T> Reply<T> {
         }
     }
 
-    /// The answer passed through a step that may fail: its failure is returned, and
-    /// "reconnect" stays "reconnect" without running it.
     pub fn try_map<U, E>(self, f: impl FnOnce(T) -> Result<U, E>) -> Result<Reply<U>, E> {
         match self {
             Reply::Done(value) => f(value).map(Reply::Done),
@@ -141,7 +121,6 @@ impl<T> Reply<T> {
         }
     }
 
-    /// The answer, or `None` when the account must reconnect.
     pub fn done(self) -> Option<T> {
         match self {
             Reply::Done(value) => Some(value),
@@ -150,9 +129,6 @@ impl<T> Reply<T> {
     }
 }
 
-/// The answer a [`Reply`] holds, or else returns `Ok(Reply::NeedsReconnect)` from the enclosing
-/// function, which answers a `Result<Reply<_>, _>`: `?` for a call made as a Lichess account,
-/// as in `let pgn = done_or_reconnect!(lichess.bulk_pairing_games(account, id).await?);`.
 #[macro_export]
 macro_rules! done_or_reconnect {
     ($reply:expr $(,)?) => {
@@ -165,7 +141,6 @@ macro_rules! done_or_reconnect {
     };
 }
 
-/// Its schema: the answer, or `{ needsReconnect: true }`.
 impl<T: schemars::JsonSchema> schemars::JsonSchema for Reply<T> {
     fn schema_name() -> std::borrow::Cow<'static, str> {
         format!("Reply_{}", T::schema_name()).into()
@@ -215,7 +190,6 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Reply<T> {
     }
 }
 
-/// What part of the profile a write changed (`profile:changed`), so other windows refetch it.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum ProfileArea {
@@ -229,22 +203,17 @@ pub enum ProfileArea {
     Accounts,
     DesktopSettings,
     Puzzles,
-    /// The local game databases (`gameDb*`).
     GameDb,
     VoiceHistory,
     VoiceModel,
     Usage,
     Engine,
     ViewPreferences,
-    /// The broadcast alerts (`broadcastAlerts`).
     Broadcasts,
     Notifications,
-    /// The offline endgame tablebases (`tablebase*`).
     Tablebases,
 }
 
-/// `alerts:owner`: the connection whose window raises system notifications now (the window
-/// focused last), or none. Every other window updates silently (`docs/shared-core.md`).
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AlertOwner {
@@ -257,16 +226,13 @@ pub struct NetworkState {
     pub online: bool,
 }
 
-/// `profile:changed`: a write to the profile, from connection `origin` (`docs/shared-core.md`).
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileChange {
     pub areas: Vec<ProfileArea>,
-    /// The connection that wrote it; a window ignores its own writes.
     pub origin: u64,
 }
 
-/// A field that is absent (`None`), null (`Some(None)`) or a value.
 fn present_or_null<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
 where
     D: serde::Deserializer<'de>,
