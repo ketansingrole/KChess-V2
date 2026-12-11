@@ -1,8 +1,3 @@
-//! What an opening page shows beside the explorer: the line's Wikibooks description (“Chess
-//! Opening Theory”, CC BY-SA 4.0, fetched when asked and never bundled) and its popularity over
-//! time from the Lichess explorer's history. Both are saved like the other lookups, so a page seen
-//! once still shows them offline.
-
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -14,14 +9,12 @@ use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 use kchess_contracts::types::{DescriptionBlock, OpeningDescription, PopularityMonth};
 use kchess_domain::training::openings::{line_fens, wikibooks_title};
 
-/// Saved descriptions (and pages that do not exist) are fresh for a week; so is popularity.
 const FRESH_MS: i64 = 7 * 86_400_000;
+const MAX_LINE_MOVES: usize = 200;
 const MAX_BYTES: usize = 400_000;
-/// Months with fewer games at the earlier position give no honest share, so they are left out.
 const MIN_MONTH_GAMES: i64 = 100;
 const MAX_BLOCKS: usize = 40;
 const MAX_BLOCK_UNITS: usize = 3_000;
-/// Sections after which a Wikibooks opening page holds no more description.
 const STOP_HEADINGS: &[&str] = &[
     "References",
     "Theory table",
@@ -33,7 +26,6 @@ const STOP_HEADINGS: &[&str] = &[
     "Notes",
     "Footnotes",
 ];
-/// Wikibooks' editing notes, which are not about the opening.
 const BOILERPLATE: &[&str] = &["When contributing to this Wikibook", "This page is a stub"];
 
 #[derive(Serialize, Deserialize)]
@@ -50,8 +42,6 @@ struct SavedPopularity {
     months: Vec<PopularityMonth>,
 }
 
-/// One position's explorer history, saved apart from the lines it is part of: a line's parent is
-/// its sibling lines' parent too, and the child of the line before it.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SavedHistory {
@@ -59,9 +49,8 @@ struct SavedHistory {
     history: Value,
 }
 
-/// A line the opening pages know: at most 200 moves, legal from the start.
 fn legal_line(moves: &[String]) -> CoreResult<&[String]> {
-    if moves.len() > 200 || line_fens(moves).is_none() {
+    if moves.len() > MAX_LINE_MOVES || line_fens(moves).is_none() {
         return Err(CoreError::new(
             kchess_contracts::said::THAT_LINE_IS_NOT_LEGAL,
         ));
@@ -69,8 +58,6 @@ fn legal_line(moves: &[String]) -> CoreResult<&[String]> {
     Ok(moves)
 }
 
-/// The blocks of a Wikibooks plain-text extract: paragraphs, and the section headings between
-/// them (a short line after a blank gap), until the reference sections.
 pub(crate) fn description_blocks(extract: &str) -> Vec<DescriptionBlock> {
     let mut blocks = Vec::new();
     for (index, section) in extract.split("\n\n\n").enumerate() {
@@ -81,7 +68,6 @@ pub(crate) fn description_blocks(extract: &str) -> Vec<DescriptionBlock> {
         let Some(first) = lines.clone().next() else {
             continue;
         };
-        // The page's own title line (“2. f4 · King's gambit”) repeats the opening page's title.
         let heading = !first.ends_with(['.', '!', '?', ':', ')']) && first.chars().count() <= 80;
         if index == 0 && first.contains(" · ") {
             lines.next();
@@ -112,21 +98,18 @@ pub(crate) fn description_blocks(extract: &str) -> Vec<DescriptionBlock> {
             break;
         }
     }
-    // A heading with nothing below it says nothing.
     while blocks.last().is_some_and(|block| block.heading) {
         blocks.pop();
     }
     blocks
 }
 
-/// An explorer history answer (`GET /lichess/history`), as far as popularity reads it.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct History {
     history: Loose<Vec<Object<HistoryMonth>>>,
 }
 
-/// A month of a history: its games by result. One without a month of text is skipped.
 #[derive(Deserialize)]
 struct HistoryMonth {
     month: String,
@@ -138,17 +121,13 @@ struct HistoryMonth {
     black: Loose<i64>,
 }
 
-/// The history an explorer answer holds, kept for the cache as Lichess sent it.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct HistoryKept {
-    /// Present, null included, it is kept; absent, the cache keeps no months.
     #[serde(deserialize_with = "present")]
     history: Option<Value>,
 }
 
-/// Monthly shares of a line's last move: its games over the games at the position before it.
-/// Months with fewer than `MIN_MONTH_GAMES` games at the earlier position are left out.
 pub(crate) fn popularity(parent: &Value, child: &Value) -> Vec<PopularityMonth> {
     let months = |raw: &Value| -> Vec<(String, i64)> {
         let history: History = object(raw).unwrap_or_default();
@@ -162,7 +141,6 @@ pub(crate) fn popularity(parent: &Value, child: &Value) -> Vec<PopularityMonth> 
                 let count = |count: Loose<i64>| count.0.unwrap_or(0);
                 let valid = entry.month.len() == 7 && entry.month.as_bytes()[4] == b'-';
                 valid.then(|| {
-                    // Saturating: a count near `i64::MAX` panicked a debug build and wrapped in release.
                     let games = count(entry.white)
                         .saturating_add(count(entry.draws))
                         .saturating_add(count(entry.black));
@@ -186,7 +164,6 @@ pub(crate) fn popularity(parent: &Value, child: &Value) -> Vec<PopularityMonth> 
         .collect()
 }
 
-/// A Wikibooks `action=query` answer (`formatversion=2`): its first page.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct WikiAnswer {
@@ -199,7 +176,6 @@ struct WikiQuery {
     pages: Loose<WikiPages>,
 }
 
-/// The pages of a query: a list, or (as a JSON pointer reads `/pages/0`) an object keyed `"0"`.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum WikiPages {
@@ -211,7 +187,6 @@ enum WikiPages {
 }
 
 impl WikiPages {
-    /// The first page, when it is an object.
     fn first(self) -> Option<WikiPage> {
         match self {
             WikiPages::List(pages) => pages.into_iter().next()?.0,
@@ -223,15 +198,12 @@ impl WikiPages {
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct WikiPage {
-    /// Present with any value, the page does not exist.
     #[serde(deserialize_with = "present")]
     missing: Option<IgnoredAny>,
     extract: Loose<String>,
     title: Loose<String>,
 }
 
-/// The page a Wikibooks answer describes the line with, or None when it has none: no first page,
-/// a missing one, or one with nothing but headings.
 fn described(raw: Object<WikiAnswer>, title: &str, now: i64) -> Option<OpeningDescription> {
     let page = raw
         .0
@@ -254,7 +226,6 @@ fn described(raw: Object<WikiAnswer>, title: &str, now: i64) -> Option<OpeningDe
 }
 
 impl PositionLookups {
-    /// The line's Wikibooks page, or None when it has none.
     pub async fn opening_description(
         &self,
         moves: &[String],
@@ -292,7 +263,6 @@ impl PositionLookups {
                 self.cache.write(&key, &value).await?;
                 Ok(page)
             }
-            // An older copy beats nothing; with none, the page simply shows no description.
             Err(cause) => match saved {
                 Some(saved) => Ok(saved.page),
                 None => Err(cause),
@@ -324,8 +294,6 @@ impl PositionLookups {
         Ok(described(raw, title, now))
     }
 
-    /// The monthly share of the Lichess games (blitz, rapid and
-    /// classical) at the position before the line's last move that went on with it.
     pub async fn opening_popularity(&self, moves: &[String]) -> CoreResult<Vec<PopularityMonth>> {
         self.until_closed(self.opening_popularity_inner(moves))
             .await
@@ -370,7 +338,6 @@ impl PositionLookups {
         }
     }
 
-    /// A position's history, the saved one while it is fresh (or when asking again fails).
     async fn history(&self, fen: &str, now: i64) -> CoreResult<Value> {
         let key = format!("history:{fen}");
         let saved: Option<SavedHistory> = self
@@ -427,8 +394,6 @@ impl PositionLookups {
         })
     }
 
-    /// A Wikibooks page, answered within the lookup deadline and `MAX_BYTES`. Wikibooks has
-    /// nothing to do with Lichess, so no failure asks for a Lichess login.
     async fn wikibooks(&self, url: reqwest::Url) -> CoreResult<String> {
         const WHAT: &str = "The opening description";
         let unreachable = || {
@@ -471,8 +436,6 @@ impl PositionLookups {
 mod tests {
     use super::*;
 
-    /// A month whose counts add past `i64::MAX` once panicked a debug build (and wrapped to a
-    /// negative total in release, dropping the month): its total now stops at the largest count.
     #[test]
     fn a_month_counted_past_the_largest_number_is_kept() {
         let parent = json!({"history": [
@@ -484,7 +447,6 @@ mod tests {
         assert_eq!(months[0].games, 5);
     }
 
-    /// A line is at most 200 legal moves: the 200th is kept, a 201st or an illegal move refused.
     #[test]
     fn a_line_is_at_most_two_hundred_legal_moves() {
         let shuffle = |count: usize| -> Vec<String> {

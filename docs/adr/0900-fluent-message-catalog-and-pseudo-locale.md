@@ -1,4 +1,4 @@
-# 0500. The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs
+# 0900. The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs
 
 Status: Accepted, 2026-12-10.
 

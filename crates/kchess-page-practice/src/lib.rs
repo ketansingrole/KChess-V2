@@ -1,7 +1,3 @@
-//! The Practice page: the board-vision drills and the trainers, one tab at a time,
-//! each made the first time it is shown and kept.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
@@ -13,8 +9,6 @@
     )
 )]
 
-// The app's services, the design system and the board, under the names this page's modules use.
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
 use kchess_ui::text;
@@ -26,32 +20,27 @@ use kchess_ui_board::{
 use kchess_ui_data::{game_db, game_db_list, player_search};
 
 mod classics;
-mod courses;
-mod endgame_board;
-mod endgames;
-mod engine_move;
-mod guess_db;
-mod guess_find;
-mod lessons;
-mod run;
-mod under_board;
-// The trainers whose views the app's end-to-end tests read through `PracticePage`'s accessors
-// (`test-support`): their views are public, and reachable only with that feature.
 #[cfg_attr(
     not(feature = "test-support"),
     allow(unreachable_pub, reason = "public for the end-to-end tests")
 )]
 mod coordinates;
+mod courses;
+mod endgame_board;
 #[cfg_attr(
     not(feature = "test-support"),
     allow(unreachable_pub, reason = "public for the end-to-end tests")
 )]
 mod endgame_drills;
+mod endgames;
+mod engine_move;
 #[cfg_attr(
     not(feature = "test-support"),
     allow(unreachable_pub, reason = "public for the end-to-end tests")
 )]
 mod guess;
+mod guess_db;
+mod guess_find;
 #[cfg_attr(
     not(feature = "test-support"),
     allow(unreachable_pub, reason = "public for the end-to-end tests")
@@ -62,6 +51,7 @@ mod knight;
     allow(unreachable_pub, reason = "public for the end-to-end tests")
 )]
 mod lesson;
+mod lessons;
 #[cfg_attr(
     not(feature = "test-support"),
     allow(unreachable_pub, reason = "public for the end-to-end tests")
@@ -72,18 +62,19 @@ mod mistakes;
     allow(unreachable_pub, reason = "public for the end-to-end tests")
 )]
 mod repertoire;
+mod run;
 #[cfg_attr(
     not(feature = "test-support"),
     allow(unreachable_pub, reason = "public for the end-to-end tests")
 )]
 mod square_color;
+mod under_board;
 #[cfg_attr(
     not(feature = "test-support"),
     allow(unreachable_pub, reason = "public for the end-to-end tests")
 )]
 mod visualise;
 
-// What the app's end-to-end tests name.
 #[cfg(feature = "test-support")]
 pub use {
     coordinates::Coordinates,
@@ -177,7 +168,6 @@ impl PageTab<PracticePage> for Tab {
     }
 }
 
-/// The actions of the trainer on screen, as its buttons offer them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
     Drill(endgame_drills::DrillAction),
@@ -196,7 +186,6 @@ pub struct PracticePage {
     endgames: Option<Entity<endgames::Endgames>>,
     mistakes: Option<Entity<mistakes::Mistakes>>,
     guess: Option<Entity<guess::GuessMoves>>,
-    /// The tab last opened (`show_tab`): Your mistakes starts at its overview when opened.
     shown_tab: Option<Tab>,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -223,7 +212,6 @@ impl PracticePage {
             guess: None,
             shown_tab: None,
             focus: cx.focus_handle(),
-            // The tab is a view preference: chosen here, from Quick Pick or from another window.
             _subscriptions: vec![cx.observe_global_in::<crate::prefs::Preferences>(
                 window,
                 |this, window, cx| {
@@ -233,8 +221,6 @@ impl PracticePage {
             )],
         };
         page.make_tab_view(window, cx);
-        // The observer starts once this update ends: a tab chosen in it (a link that opens the
-        // page on a tab) is made then.
         kchess_ui::with_window(cx, |page, window, cx| {
             page.make_tab_view(window, cx);
             cx.notify();
@@ -242,7 +228,6 @@ impl PracticePage {
         page
     }
 
-    /// The tab chosen, once it changes: Your mistakes, opened again, starts at its overview.
     fn follow_tab(&mut self, cx: &mut Context<Self>) {
         let tab = Tab::stored(cx);
         if self.shown_tab == Some(tab) {
@@ -256,7 +241,6 @@ impl PracticePage {
         }
     }
 
-    /// The endgame drills, while they are on screen.
     pub(crate) fn drills(&self, cx: &App) -> Option<Entity<endgame_drills::EndgameDrills>> {
         if Tab::stored(cx) != Tab::Endgames {
             return None;
@@ -299,7 +283,6 @@ impl PracticePage {
         self.drills(cx)
     }
 
-    /// The lesson on screen, on Lessons or Endgames.
     #[cfg(any(test, feature = "test-support"))]
     pub fn lesson(&self, cx: &App) -> Option<Entity<lesson::Lesson>> {
         self.shown_lesson(cx)
@@ -310,7 +293,6 @@ impl PracticePage {
         self.guess.clone()
     }
 
-    /// Guess through a game's PGN as `side`, on the Guess the move tab.
     pub(crate) fn guess_moves(
         &mut self,
         pgn: &str,
@@ -327,7 +309,6 @@ impl PracticePage {
         cx.notify();
     }
 
-    /// The lesson on screen: a course opened on Lessons or Endgames.
     fn shown_lesson(&self, cx: &App) -> Option<Entity<lesson::Lesson>> {
         match Tab::stored(cx) {
             Tab::Lessons => self.lessons.as_ref()?.read(cx).shown_lesson(cx),
@@ -336,7 +317,6 @@ impl PracticePage {
         }
     }
 
-    /// Run an action on the trainer on screen.
     pub(crate) fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         match action {
             Action::Drill(action) => {
@@ -368,7 +348,6 @@ impl PracticePage {
         }
     }
 
-    /// Practice → Endgames → Your endgames, on `positions` (FEN) of them.
     pub(crate) fn your_endgames(&mut self, positions: Vec<String>, cx: &mut Context<Self>) {
         Tab::Endgames.store(cx);
         let endgames = self
@@ -379,7 +358,6 @@ impl PracticePage {
         cx.notify();
     }
 
-    /// Practice → Endgames → Missed endgames.
     pub(crate) fn missed_endgames(&mut self, cx: &mut Context<Self>) {
         Tab::Endgames.store(cx);
         let endgames = self
@@ -390,7 +368,6 @@ impl PracticePage {
         cx.notify();
     }
 
-    /// Practice → Your mistakes, on the drills of `tactic` alone from `query`'s reviewed games.
     pub(crate) fn practise_tactic(
         &mut self,
         query: InsightsQueryFields,
@@ -398,7 +375,6 @@ impl PracticePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // Opened at the tactic, not at the overview `follow_tab` would open it at.
         self.shown_tab = Some(Tab::Mistakes);
         Tab::Mistakes.store(cx);
         let mistakes = self
@@ -411,14 +387,11 @@ impl PracticePage {
         cx.notify();
     }
 
-    /// Show `tab`, as its pill does.
     pub(crate) fn show_tab(&mut self, tab: Tab, _: &mut Window, cx: &mut Context<Self>) {
         tab.store(cx);
         cx.notify();
     }
 
-    /// The tab's drill, made the first time the tab is chosen: as the page is made and as the
-    /// tab changes, so drawing finds it made.
     fn make_tab_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match Tab::stored(cx) {
             Tab::Coordinates => {
@@ -460,7 +433,6 @@ impl PracticePage {
         }
     }
 
-    /// The tab's drill, made as the tab was chosen (`make_tab_view`).
     fn body(&self, tab: Tab) -> AnyElement {
         let view: Option<AnyView> = match tab {
             Tab::Coordinates => self.coordinates.clone().map(Into::into),
@@ -476,7 +448,6 @@ impl PracticePage {
         view.map_or_else(|| div().into_any_element(), IntoElement::into_any_element)
     }
 
-    /// The page keeps the keys and hands them to the drill on screen.
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         match Tab::stored(cx) {
             Tab::Coordinates => {
@@ -494,7 +465,6 @@ impl PracticePage {
                     drill.update(cx, |drill, cx| drill.key(event, window, cx));
                 }
             }
-            // Return or Space goes on to a lesson's next step once this one is read or passed.
             Tab::Lessons | Tab::Endgames
                 if crate::board::page_has_keys(&self.focus, window, cx)
                     && !event.keystroke.modifiers.modified()
@@ -508,7 +478,6 @@ impl PracticePage {
                     cx.stop_propagation();
                 }
             }
-            // A mistake's board: F turns it, and a finished one's moves step back and forth.
             Tab::Mistakes
                 if crate::board::page_has_keys(&self.focus, window, cx)
                     && !event.keystroke.modifiers.modified() =>
@@ -533,7 +502,6 @@ impl Render for PracticePage {
             .size_full()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
-            // The drills that answer keys keep them; a trainer's move box keeps its own focus.
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
@@ -545,8 +513,6 @@ impl Render for PracticePage {
                     }
                 }),
             )
-            // On a lesson's, an endgame's or a mistake's board a click gives the keys back to the
-            // page.
             .when(
                 matches!(
                     Tab::stored(cx),
@@ -672,7 +638,6 @@ impl PageView for PracticePage {
         }
     }
 
-    /// Opened again from the sidebar, the tab starts afresh.
     fn shown(this: &Entity<Self>, _again: bool, _window: &mut Window, cx: &mut App) {
         this.update(cx, |practice, cx| {
             practice.shown_tab = None;
@@ -681,8 +646,6 @@ impl PageView for PracticePage {
         });
     }
 
-    /// The trainers with a board of their own: the coordinates, knight paths, visualise,
-    /// lesson, endgame and repertoire trainers.
     fn zen(&self, cx: &App) -> bool {
         matches!(
             Tab::stored(cx),
@@ -749,7 +712,6 @@ impl PageView for PracticePage {
     }
 }
 
-/// Practice at `tab`.
 #[cfg(any(test, feature = "test-support"))]
 pub fn open_tab(tab: Tab, window: &mut Window, cx: &mut App) {
     kchess_ui_nav::shell::show::<PracticePage>(window, cx, move |practice, window, cx| {
@@ -757,7 +719,6 @@ pub fn open_tab(tab: Tab, window: &mut Window, cx: &mut App) {
     });
 }
 
-/// Guess the move through a game's PGN as `side`, on Practice.
 #[cfg(any(test, feature = "test-support"))]
 pub fn guess_moves(pgn: &str, side: Option<shakmaty::Color>, window: &mut Window, cx: &mut App) {
     let pgn = pgn.to_string();

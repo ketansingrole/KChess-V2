@@ -1,7 +1,3 @@
-//! One course of Practice → Lessons or Endgames: its chapters, each a few steps to read, follow,
-//! walk or solve, against scripted replies or Stockfish. A finished chapter is saved as a
-//! `lesson` run.
-
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -35,12 +31,9 @@ use kchess_domain::voice::PuzzleCommand;
 use kchess_ui::icon;
 use kchess_ui_nav::play_layout::{LAYOUT_GAP, PANEL_MAX, PANEL_MIN};
 
-/// The chapters' column beside the board, and the page width below which it goes under it.
 const CHAPTERS_WIDTH: Pixels = px(250.);
-/// A scripted reply comes after a beat.
-const REPLY: Duration = Duration::from_millis(450);
+const REPLY_DELAY: Duration = Duration::from_millis(450);
 
-/// What a finished step's reason reads as.
 fn reason_title(reason: Reason) -> kchess_ui::text::Message {
     match reason {
         Reason::Read => kchess_ui::text::Message::verbatim(""),
@@ -63,7 +56,6 @@ fn reason_title(reason: Reason) -> kchess_ui::text::Message {
     }
 }
 
-/// How a finished step ended; a draw held by a drawing rule says so.
 fn outcome(status: &Status) -> String {
     let Some(reason) = status.reason.filter(|_| status.over) else {
         return String::new();
@@ -79,7 +71,6 @@ fn outcome(status: &Status) -> String {
     .to_string()
 }
 
-/// What the step asks, while it is yours to play.
 fn goal(task: &lessons::Task, side: &str) -> String {
     let moves = |within: u32| text::practice::moves_count(text::Count::of(f64::from(within)));
     match task {
@@ -103,7 +94,6 @@ fn goal(task: &lessons::Task, side: &str) -> String {
     }
 }
 
-/// Where a step stands when its position cannot be read: nothing to play, nothing over.
 fn unreadable() -> Status {
     Status {
         over: false,
@@ -121,12 +111,10 @@ fn unreadable() -> Status {
     }
 }
 
-/// A logged lesson rule that failed.
 fn warn(cause: &str) {
     crate::log::write(Level::Warn, "lesson", cause);
 }
 
-/// A lesson's actions, as its buttons offer them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum LessonAction {
     Back,
@@ -140,7 +128,6 @@ pub enum LessonAction {
 }
 
 pub struct Lesson {
-    /// The scroll of the list inside it, kept to the list (`widgets::nested_scroll`).
     list_scroll: widgets::NestedScroll,
     course: Course,
     records: Records,
@@ -150,11 +137,9 @@ pub struct Lesson {
     hint: Option<String>,
     wrong: bool,
     flipped: bool,
-    /// The chapter already saved as finished, so it is saved once.
     saved: Option<String>,
     reply: Option<Task<()>>,
     engine: EngineMove,
-    /// The board, the move box, and voice: spoken moves, and the lesson's buttons said aloud.
     play: Play,
 }
 
@@ -192,7 +177,6 @@ impl PlaysOut for Lesson {
             }
             _ => {
                 self.wrong = true;
-                // The move goes back.
                 self.redraw(cx);
                 self.play.board.update(cx, |board, cx| board.undo_move(cx));
             }
@@ -217,11 +201,9 @@ impl PlaysOut for Lesson {
             flipped: self.flipped,
             your_turn: self.your_turn(),
             hint: self.hint.as_deref(),
-            // The pieces show while there is nothing to play, and once the step is over.
             reveal: status.over || !self.playable(),
         };
         let marks = |state: &mut BoardState| {
-            // The squares a visit still waits for.
             for target in &status.targets {
                 if let Ok(square) = target.parse() {
                     state.circles.push(Circle::green(square));
@@ -289,8 +271,7 @@ impl Lesson {
         cx: &mut Context<Self>,
     ) -> Lesson {
         let play = Play::new(window, cx);
-        // The first chapter not yet finished.
-        let chapter = course
+        let first_unfinished = course
             .chapters
             .iter()
             .position(|chapter| !finished(summary.as_ref(), &chapter.id))
@@ -299,7 +280,7 @@ impl Lesson {
             list_scroll: widgets::NestedScroll::new(),
             course,
             records: Records::new(summary),
-            chapter,
+            chapter: first_unfinished,
             step: 0,
             moves: Vec::new(),
             hint: None,
@@ -331,7 +312,6 @@ impl Lesson {
         self.step + 1 == self.chapter().steps.len()
     }
 
-    /// Where the step stands after `moves`.
     fn status_after(&self, moves: &[String]) -> Status {
         let step = self.step();
         lessons::status(&step.fen, &step.task, moves).unwrap_or_else(|cause| {
@@ -348,7 +328,6 @@ impl Lesson {
         self.step().task != lessons::Task::Read
     }
 
-    /// The position moves are typed and said at.
     fn setup(&self) -> kchess_domain::variant::Setup {
         kchess_domain::variant::Setup::standard_at(self.status().fen)
     }
@@ -358,8 +337,6 @@ impl Lesson {
         self.playable() && !status.over && status.turn == status.player
     }
 
-    /// The side the step is played for. A reading faces the side its chapter's exercises are
-    /// played for, not whoever is to move in it: a mate shown is Black's move, yet White gave it.
     fn player(&self) -> Color {
         let steps = &self.chapter().steps;
         let played = if matches!(self.step().task, lessons::Task::Read) {
@@ -380,7 +357,6 @@ impl Lesson {
             .unwrap_or(Color::White)
     }
 
-    /// What Return goes on to: the next step or chapter, once this step is read or passed.
     pub(crate) fn next_on_return(&self) -> Option<LessonAction> {
         let status = self.status();
         let passed = !self.playable() || (status.over && status.success == Some(true));
@@ -390,7 +366,6 @@ impl Lesson {
             .find(|next| passed && actions.contains(next))
     }
 
-    /// What the lesson's buttons can do now.
     pub(crate) fn actions(&self) -> Vec<LessonAction> {
         let thinking = self.engine.thinking;
         let mut actions = vec![LessonAction::Back];
@@ -420,7 +395,6 @@ impl Lesson {
         actions
     }
 
-    /// Run an action as its button does, if it is still allowed.
     pub(crate) fn act(&mut self, action: LessonAction, cx: &mut Context<Self>) {
         if !self.actions().contains(&action) {
             return;
@@ -478,20 +452,16 @@ impl Lesson {
         self.moved(cx);
     }
 
-    /// After every change of the moves: the reply, the chapter's record, the board.
     fn moved(&mut self, cx: &mut Context<Self>) {
         self.respond(cx);
         self.save(cx);
         self.redraw(cx);
     }
 
-    /// Voice listens while the step waits on you: your move, or a step read or over.
     fn voice_listening(&self) -> bool {
         self.your_turn() || self.status().over || !self.playable()
     }
 
-    /// The lesson's buttons voice can press: Next, Retry and Hint (on a step to play), and the
-    /// previous step (“back”).
     fn voice_offers(&self) -> Vec<Offer> {
         let actions = self.actions();
         let has = |action| actions.contains(&action);
@@ -530,7 +500,6 @@ impl Lesson {
         offers
     }
 
-    /// A spoken move belongs to this step after these moves; another drops a choice waiting.
     fn sync_voice(&mut self, cx: &mut Context<Self>) {
         let context = format!("{}:{}:{}", self.chapter, self.step, self.moves.len());
         let line = san_from(&self.step().fen, &self.moves);
@@ -543,14 +512,12 @@ impl Lesson {
             .sync(&context, Some(line), grammar, listening, cx);
     }
 
-    /// `text` said clearly, with voice on: as the recognizer's phrase reaches the lesson.
     #[cfg(any(test, feature = "test-support"))]
     pub fn hear(&mut self, text: &str, cx: &mut Context<Self>) {
         let heard = self.play.voice.control.hear_clearly(text);
         self.voice_heard(&heard, cx);
     }
 
-    /// The opponent answers: a scripted or solved reply after a beat, else the engine.
     fn respond(&mut self, cx: &mut Context<Self>) {
         let status = self.status();
         if status.over
@@ -563,12 +530,16 @@ impl Lesson {
         }
         if let Some(reply) = status.reply {
             let at = self.moves.len();
-            self.reply = Some(kchess_ui_app::timer::after(REPLY, cx, move |this, cx| {
-                this.reply = None;
-                if this.moves.len() == at {
-                    this.play(reply, cx);
-                }
-            }));
+            self.reply = Some(kchess_ui_app::timer::after(
+                REPLY_DELAY,
+                cx,
+                move |this, cx| {
+                    this.reply = None;
+                    if this.moves.len() == at {
+                        this.play(reply, cx);
+                    }
+                },
+            ));
             return;
         }
         if !status.engine {
@@ -600,7 +571,6 @@ impl Lesson {
             self.redraw(cx);
             return;
         }
-        // A walk the moves left cannot finish has no hint: the engine plays chess, not walks.
         if matches!(step.task, lessons::Task::Visit { .. }) {
             return;
         }
@@ -634,7 +604,6 @@ impl Lesson {
         self.moved(cx);
     }
 
-    /// The last step solved finishes the chapter: saved once as a `lesson` run.
     fn save(&mut self, cx: &mut Context<Self>) {
         let status = self.status();
         if !status.over || status.success != Some(true) || !self.last_step() {
@@ -660,7 +629,6 @@ impl Lesson {
             |this: &mut Self| &mut this.records,
             |this, saved, cx| match saved {
                 Ok(saved) => cx.emit(TrainerEvent::Saved(saved.summary)),
-                // Saved again when the chapter is finished again.
                 Err(_) => this.saved = None,
             },
             cx,
@@ -722,7 +690,6 @@ impl Lesson {
             ))
     }
 
-    /// How the step stands: done, the engine missing, your turn, or the other side's.
     fn lesson_banner(&self, status: &Status) -> widgets::StatusBanner {
         let over = status.over;
         let success = status.success == Some(true);
@@ -795,7 +762,6 @@ impl Lesson {
             })
     }
 
-    /// Hint, Take back, Flip board and Retry while the step plays, then Previous and Next.
     fn render_lesson_actions(&self, status: &Status, cx: &Context<Self>) -> Div {
         let over = status.over;
         let success = status.success == Some(true);
@@ -930,7 +896,6 @@ impl Render for Lesson {
         let palette = *cx.global::<Palette>();
         let narrow = !kchess_ui_nav::size_class::SizeClass::of(self.play.layout.width(window))
             .is_expanded_or_larger();
-        // The board's column: the board and the move box's row, the chapters beside it when wide.
         let beside = if narrow {
             px(0.)
         } else {
