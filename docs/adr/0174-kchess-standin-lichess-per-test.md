@@ -25,6 +25,14 @@ The stand-in also copies what Lichess does where the app's tests depend on it:
   in `account/playing` is left there by the app, which opens one only when it is picked.
 - A request the app gave up on can still arrive late, so how many event streams opened says less
   than how many are still read.
+- Lichess's game export leaves out an ongoing game's last three plies. TV's Blitz, Bullet and
+  Classical games are built on it: Blitz's export (`e4 d5`) stops three plies short of its feed
+  position (`AFTER_E4_D5_EXD5_QXD5_NC3`), and those three plies are the only ones that reach it;
+  Bullet's (`e4 e5 Nf3`) stops three short of `AFTER_E4_E5_NF3_NC6_BC4_BC5`, which the missing
+  plies could reach in either order; Classical's export answers 500.
+- The featured game has a feed of its own at `/api/tv/feed`, with no channel in its path.
+- The followed players' games stream (`/api/stream/games-by-users`) lists a game only when both
+  its players are among the names asked for; `FOLLOWED_PAIR` is the only pair it lists a game for.
 
 ## Decision
 `Lichess::start` starts an HTTP/1.1 server of the test's own, on its own port, holding everything
@@ -37,6 +45,12 @@ and that carries no known login is dropped unanswered (`serve`), so to a test th
 in Lichess cannot be reached, as if nothing listened. `Session` counts both `streams` and
 `listening`, keeps unanswered challenges in `inbox`, and refuses the board stream for
 `elsewhere`, as above.
+
+Without the benchmark's TV line, a channel the stand-in has no game for, Top rated (`best`) among
+them, is left unanswered, though the Watch page opens `best` first: the tests expect it to fail.
+While the benchmark's line plays (`Stand::tv_line`), every channel, `best` included, plays it, and
+`TV_FEATURED`'s spectators' chat is empty. `THINKING_GAME`'s stream sends its description and then
+nothing, while its spectators chat.
 
 ## Consequences
 No state lives in a process-wide global: what one sign-in holds belongs in `Session`, what the
@@ -51,3 +65,5 @@ must go through `signed_in`. Each test pays for a server of its own.
 - `crates/kchess-standin/src/lichess/account.rs`: `public_accounts`
 - `crates/kchess-standin/src/lichess/studies.rs`: `studies_modified`
 - `apps/gpui/src/e2e/mod.rs`: `stand_in`, `Harness::signed_in`
+- `crates/kchess-standin/src/lichess/watch.rs`: `tv`, `watching`, `watched_lists`, `FOLLOWED_PAIR`,
+  `TV_BLITZ`, `TV_BULLET`, `TV_CLASSICAL`, `THINKING_GAME`

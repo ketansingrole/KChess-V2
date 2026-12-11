@@ -49,3 +49,5 @@ usernames, as the Following list compares them.
 - `crates/kchess-core-lichess/src/lichess/policy.rs`: `Usage`, `Policy::usage`, `Policy::epoch`, `Policy::forget_usage`
 - `apps/gpui/src/shell.rs`: `restart_pages`
 - `crates/kchess-core-lichess/src/lichess/client.rs`: `LichessClient::counted` (reads the account's usage epoch when the caller is made)
+- `crates/kchess-core-lichess/src/lichess/oauth.rs`: `Lichess::save_login` (refuses to save a login
+  when a logout ran since it began, checked before and inside the store's save)

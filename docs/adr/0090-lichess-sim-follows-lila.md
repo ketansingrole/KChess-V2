@@ -36,6 +36,20 @@ systems that the simulation's code cannot show on its own:
   it. It can be deleted only before its games are made.
 - Lila keeps the latest 150 lines of each room of a game's chat, the players' and the
   spectators' separately (`ChatApi.persistLine`'s `$slice`).
+- A Lichess team (`controllers/TeamApi`, `controllers/team/Team`, `lila.team.TeamApi`,
+  `TeamUpdateApi`): joining an open team needs its password when it has one; joining a closed team
+  needs a message and asks its leaders, once only: a member, or a player who asked before (a
+  declined request too), changes nothing by asking again. A member who joins again is unchanged.
+- Leaving a team cancels the player's pending request when there is one, else leaves; the team's
+  only leader cannot leave.
+- A leader accepts a request (the player joins) or declines it (it stays, declined); answering a
+  request that is not there is refused. Removing a member (lila's `kick`) leaves a declined
+  request behind, so they cannot ask again.
+- A leader's message to every member (`TeamUpdateApi`) is refused when the same text went to the
+  team in the last ten minutes (`dedup`), whether or not that one was sent, and past two in a week
+  (ten credits, five a message); it reaches every member, the leader too.
+- Team messages read back six to a page (`maxPerPage`), the newest first; reading one team's page
+  marks its messages seen.
 
 ## Decision
 The simulation answers by these rules, and names lila's function where it copies one.
@@ -65,3 +79,5 @@ expects.
 - `crates/kchess-core/tests/support/lichess_sim.rs`: `World::simul_move`
 - `crates/kchess-core/tests/support/lichess_sim.rs`: `World::say`
 - `crates/kchess-core/tests/core/simulation/chat.rs`: `simulate`, `shows_all`
+- `crates/kchess-core/tests/support/lichess_sim_teams.rs`: `PER_PAGE`, `DEDUP_MS`, `PER_WEEK`,
+  `Teams::answer`, `Teams::page`
