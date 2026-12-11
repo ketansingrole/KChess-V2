@@ -124,9 +124,8 @@ impl ComputerPage {
         self.after_change(cx);
         SessionSaver::changed(self, cx);
         let has_play = !self.moves().is_empty();
-        if let Some(source) = self.archive_source()
-            && let Some(history) = &mut self.history
-        {
+        let source = self.game.archive_snapshot();
+        if let Some(history) = &mut self.history {
             history.save(false, source, has_play, cx);
         }
     }
@@ -139,9 +138,8 @@ impl ComputerPage {
             return self.keep_history(None, cx);
         }
         let has_play = !self.moves().is_empty();
-        if let Some(source) = self.archive_source()
-            && let Some(history) = &mut self.history
-        {
+        let source = self.game.archive_snapshot();
+        if let Some(history) = &mut self.history {
             history.reset(source, has_play, cx);
         }
     }
