@@ -347,3 +347,17 @@ the old one's status `Superseded by NNNN`.
 | [0337](0337-puzzle-board-reports-and-its-page-decides.md) | The puzzle board plays one puzzle and reports it; its page keeps score |
 | [0338](0338-watch-feeds-decoded-strictly-without-panics.md) | Lichess's watch feeds are decoded without panicking, keeping only the shapes Lichess sends |
 | [0339](0339-domain-failures-are-a-refusal.md) | A rule of the domain that refuses answers a `Refusal`, and what cannot fail returns no `Result` |
+| [0340](0340-online-start-checked-before-anything-ends.md) | A game asked for is refused by Lichess's rules before anything running ends, and a correspondence game is left to the idle stream |
+| [0341](0341-online-start-withdraws-its-challenge.md) | A challenge a start created is withdrawn when the start is cancelled or dropped |
+| [0342](0342-protocol-fingerprint.md) | Two builds share a core only when their protocol fingerprints match, and the fingerprint covers every shape that crosses |
+| [0343](0343-shared-core-frames.md) | Shared-core frames are length-prefixed JSON within fixed limits, and a failure crosses as its words |
+| [0344](0344-xtask-commands-run-without-input-and-stop-when-silent.md) | xtask runs commands with no input and stops one that prints nothing for too long |
+| [0345](0345-xtask-downloads-give-up-retry-and-check-a-pin.md) | xtask downloads with curl, gives up on a stalled server, retries any failure and checks a pinned digest |
+| [0346](0346-xtask-git-ignores-a-hooks-location.md) | Git run by xtask finds its repository from its own folder, not a hook's variables |
+| [0347](0347-xtask-repository-from-gh-repo.md) | xtask's release tooling works on the repository `GH_REPO` names |
+| [0348](0348-gamedb-player-insights-from-headers.md) | A downloaded player's insights are made from their database's PGN headers into an account's report rows, without an engine |
+| [0349](0349-fake-uci-scripted-engine.md) | The engine tests run one scripted UCI engine whose modes reproduce what real engines and the tests rely on |
+| [0350](0350-core-requests-through-http-and-transport.md) | Every request of the core goes through an Http, which sends through its host's transport when there is one |
+| [0351](0351-retry-after-read-once.md) | Every Retry-After the core reads is read by one function, as seconds that may hold a fraction |
+| [0352](0352-settings-wire-meanings.md) | The settings' wire types carry meanings their names do not show |
+| [0372](0372-online-accepted-challenge-opens-by-its-id.md) | An accepted real-time challenge opens by its id at once, and challenge answers are read as JSON |
