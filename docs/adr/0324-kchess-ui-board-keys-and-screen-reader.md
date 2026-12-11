@@ -21,6 +21,10 @@ the side to move, and each kind of hint or spoken arrow once ("Hint g1–f3"). W
 the last move and check are still spoken (`shown_state` drops them only from the drawing); in
 blindfold play the piece is not named, as the squares do not name theirs.
 
+An arrow that tells the player a move carries what a screen reader hears
+(`Arrow::spoken`: "Solution", "Hint"); a lesson's drawings and the engine's lines carry none,
+being seen, not said.
+
 ## Consequences
 The board must never take focus on a press. Anything drawn on the board that tells the player
 what to play must be added to `spoken_summary`. A preview board has no keys and no description.
@@ -28,3 +32,4 @@ what to play must be added to `spoken_summary`. A preview board has no keys and 
 ## Where
 - `crates/kchess-ui-board/src/board/view.rs`: `spoken_summary`, `shown_state`, `on_pointer`, `render`, `render_squares`
 - `crates/kchess-ui-board/src/board/keyboard.rs`: `CONTEXT`, `square_name`
+- `crates/kchess-ui-board/src/board/state.rs`: `Arrow::spoken`, `Arrow::solution`, `Arrow::hint`

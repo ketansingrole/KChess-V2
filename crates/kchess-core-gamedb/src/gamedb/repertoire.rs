@@ -1,19 +1,3 @@
-//! A repertoire checked against the games of the databases (`gameDbRepertoire`): each position
-//! where it is the repertoire's side to move is looked up in every database at once, as the
-//! explorer and the novelty mark look a position up (`explore::moves_from`: at any depth,
-//! transpositions included), and each of the repertoire's moves there is judged by the games
-//! (`kchess_domain::training::repertoire_check`).
-//!
-//! Through your own games (`gameDbRepertoireGames`) it is the other way round: each of Your
-//! games where you had the repertoire's side is replayed through the repertoire's positions,
-//! both sides', found by position (so a transposition stays in it), until a move it does not
-//! have: one of yours, where it plays another, or your opponent's, which it has no answer to.
-//! Your games are a few thousand, so replaying each once costs less than a lookup a position.
-//!
-//! A repertoire is built from the games too (`gameDbRepertoireBuild`): the opening moves of
-//! one player's games with one side counted move by move, their most played move kept where it
-//! is their turn and the other side's common replies where it is not.
-
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -34,19 +18,12 @@ use kchess_domain::result::GameResult;
 use kchess_domain::rules;
 use kchess_domain::training::repertoire_check::{self, Counts, Verdict};
 
-/// The other moves an answer names beside the repertoire's.
 pub(crate) const OTHERS: usize = 3;
-/// The most places your games left a repertoire that an answer lists.
 pub(crate) const MOST_GAPS: usize = 100;
-/// How deep a built repertoire goes, in half-moves.
 pub(crate) const BUILT_PLIES: usize = 20;
-/// The fewest games a move of a built repertoire was played in.
 pub(crate) const BUILT_GAMES: u64 = 2;
-/// The most replies of the other side a built repertoire keeps at a position.
 pub(crate) const BUILT_REPLIES: usize = 4;
-/// The smallest share of a position's games, in percent, a reply it keeps was played in.
 pub(crate) const BUILT_SHARE: u64 = 5;
-/// The most moves a built repertoire holds.
 pub(crate) const BUILT_MOVES: usize = 2_000;
 
 fn counts(stats: &Stats) -> Counts {
@@ -67,8 +44,6 @@ fn verdict(verdict: Verdict) -> GameDbVerdict {
     }
 }
 
-/// Each of `steps` through `databases` (each its id and connection), in order. A position that
-/// is not legal standard chess answers no games.
 pub(crate) fn check(
     databases: &[(String, Connection)],
     steps: &[RepertoireStep],
@@ -109,17 +84,7 @@ pub(crate) fn check(
                 verdict: None,
             })
         };
-        // The repertoire's moves as packed, each once; a move that is not legal is left out.
-        let mut yours: Vec<u16> = Vec::new();
-        for uci in &step.moves {
-            let Some(m) = rules::parse_uci(uci).and_then(|m| rules::legal_move(&pos, m)) else {
-                continue;
-            };
-            let mv = gamedb::pack_move(&m);
-            if !yours.contains(&mv) {
-                yours.push(mv);
-            }
-        }
+        let yours = legal_packed_moves(&pos, &step.moves);
         let mut others: Vec<(u16, &Stats)> = played
             .iter()
             .filter(|(mv, _)| !yours.contains(mv))
@@ -130,9 +95,8 @@ pub(crate) fn check(
         let mut moves = Vec::new();
         for &mv in &yours {
             let stats = played.get(&mv).unwrap_or(&none);
-            // The main alternative: the most played move the repertoire does not play.
-            let main = others.first().map(|(_, stats)| counts(stats));
-            let judged = repertoire_check::verdict(counts(stats), main, total, white);
+            let main_alternative = others.first().map(|(_, stats)| counts(stats));
+            let judged = repertoire_check::verdict(counts(stats), main_alternative, total, white);
             moves.extend(describe(mv, stats).map(|described| GameDbRepertoireMove {
                 verdict: Some(verdict(judged)),
                 ..described
@@ -153,17 +117,12 @@ pub(crate) fn check(
     Ok(checks)
 }
 
-/// Where your games left a repertoire: a step and a move, with its games so far.
 struct Gap {
     step: usize,
     found: GameDbRepertoireGap,
-    /// The last game's `date_key`.
-    last: i64,
+    last_date_key: i64,
 }
 
-/// The games of Your games (`db`) where one of `names` (in any case) had `color`, each replayed
-/// through `steps` until it left them; a game that does not start in them goes in at the first
-/// of their positions it reaches. At most `MOST_GAPS` places, the most played first.
 pub(crate) fn your_games(
     db: &Connection,
     steps: &[RepertoireStep],
@@ -179,9 +138,6 @@ pub(crate) fn your_games(
     })
 }
 
-/// The games in `db` of `name` with the side the repertoire (`color`) meets, each replayed
-/// through `steps` as `your_games` does: each move they chose where the repertoire waits for
-/// theirs, the ones it has no answer to first, the most played first.
 pub(crate) fn player_games(
     db: &Connection,
     steps: &[RepertoireStep],
@@ -197,8 +153,20 @@ pub(crate) fn player_games(
     })
 }
 
-/// Each position of the repertoire `steps`: its first step and the repertoire's moves there,
-/// packed, from every step that reaches it.
+fn legal_packed_moves(pos: &VariantPosition, ucis: &[String]) -> Vec<u16> {
+    let mut packed: Vec<u16> = Vec::new();
+    for uci in ucis {
+        let Some(m) = rules::parse_uci(uci).and_then(|m| rules::legal_move(pos, m)) else {
+            continue;
+        };
+        let mv = gamedb::pack_move(&m);
+        if !packed.contains(&mv) {
+            packed.push(mv);
+        }
+    }
+    packed
+}
+
 fn positions(steps: &[RepertoireStep]) -> HashMap<u64, (usize, Vec<u16>)> {
     let mut at: HashMap<u64, (usize, Vec<u16>)> = HashMap::new();
     for (index, step) in steps.iter().enumerate() {
@@ -208,21 +176,15 @@ fn positions(steps: &[RepertoireStep]) -> HashMap<u64, (usize, Vec<u16>)> {
         let (_, book) = at
             .entry(gamedb::position_key(&pos))
             .or_insert_with(|| (index, Vec::new()));
-        for uci in &step.moves {
-            if let Some(m) = rules::parse_uci(uci).and_then(|m| rules::legal_move(&pos, m)) {
-                let mv = gamedb::pack_move(&m);
-                if !book.contains(&mv) {
-                    book.push(mv);
-                }
+        for mv in legal_packed_moves(&pos, &step.moves) {
+            if !book.contains(&mv) {
+                book.push(mv);
             }
         }
     }
     at
 }
 
-/// The moves of a game from `pos` that `follow` counts, each with its step, the position it
-/// was played from, the move and whether the repertoire (`at`) has it; and whether the game
-/// reached the repertoire.
 fn counted_moves(
     at: &HashMap<u64, (usize, Vec<u16>)>,
     mut pos: VariantPosition,
@@ -245,7 +207,6 @@ fn counted_moves(
                     break;
                 }
             }
-            // Out of the repertoire's positions after being in them: past its end.
             None if inside => break,
             None => {}
         }
@@ -254,12 +215,6 @@ fn counted_moves(
     (counted, inside)
 }
 
-/// The games of `db` where one of `names` (in any case) had `side`, each replayed through
-/// `steps`, the repertoire of `color`, until it left them. With `side` the repertoire's, every
-/// move that left it is counted; with the other side, every move that side chose where the
-/// repertoire waits for its reply, in it or not, and only its own moves that left it. Results are
-/// for `color`. Answers the games, those that reached the repertoire, and at most `MOST_GAPS`
-/// moves: those it lacks first, the most played first.
 fn follow(
     db: &Connection,
     steps: &[RepertoireStep],
@@ -320,7 +275,7 @@ fn follow(
                         prepared,
                         ..GameDbRepertoireGap::default()
                     },
-                    last: i64::MIN,
+                    last_date_key: i64::MIN,
                 });
             gap.found.games += 1;
             match (outcome, color) {
@@ -333,8 +288,8 @@ fn follow(
                 (GameResult::Draw, _) => gap.found.drawn += 1,
                 (GameResult::Unknown, _) => {}
             }
-            if key > gap.last {
-                gap.last = key;
+            if key > gap.last_date_key {
+                gap.last_date_key = key;
                 gap.found.last = date.clone();
             }
         }
@@ -344,7 +299,7 @@ fn follow(
         (
             gap.found.prepared,
             std::cmp::Reverse(gap.found.games),
-            std::cmp::Reverse(gap.last),
+            std::cmp::Reverse(gap.last_date_key),
             gap.step,
             gap.found.uci.clone(),
         )
@@ -357,18 +312,12 @@ fn follow(
     Ok((games, reached, gaps))
 }
 
-/// The games through a position of a built repertoire, and those through each move from it.
 #[derive(Default)]
 struct Counted {
     games: u64,
     next: HashMap<u16, Counted>,
 }
 
-/// A repertoire of `color` from the games in `db` where one of `names` (in any case) had it,
-/// from the standard start: at most `BUILT_PLIES` deep, each move played in `BUILT_GAMES` games
-/// at least. At their turn their most played move; at the other side's, its replies played in
-/// `BUILT_SHARE` percent of the games there, at most `BUILT_REPLIES`, the most played first (the
-/// main line). Answers the games and the tree, at most `BUILT_MOVES` moves.
 pub(crate) fn build(
     db: &Connection,
     color: Color,
@@ -380,7 +329,7 @@ pub(crate) fn build(
         .map(|name| name.trim().to_lowercase())
         .collect();
     let start = rules::default_position(shakmaty::variant::Variant::Chess);
-    let start_key = gamedb::position_key(&start);
+    let standard_start_key = gamedb::position_key(&start);
     let mut statement = db
         .prepare(
             "SELECT w.name, b.name, g.fen, g.moves FROM games g
@@ -401,9 +350,8 @@ pub(crate) fn build(
         }
         let fen: Option<String> = row.get(2).sql()?;
         let code: Vec<u8> = row.get(3).sql()?;
-        // Only games from the standard start: a repertoire starts there.
         let Some((_, moves)) = gamedb::start_of(fen.as_deref())
-            .filter(|from| gamedb::position_key(from) == start_key)
+            .filter(|from| gamedb::position_key(from) == standard_start_key)
             .and_then(|from| Some(((), gamedb::decode_line(&from, &code)?)))
         else {
             continue;
@@ -422,7 +370,6 @@ pub(crate) fn build(
     Ok((games, tree))
 }
 
-/// Adds the moves `counted` keeps from `pos` (at `path` of `tree`) and the lines after them.
 fn grow(
     tree: &mut kchess_domain::tree::TreeNode,
     path: &str,
