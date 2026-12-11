@@ -11,9 +11,13 @@ pointer that had just switched them.
 The tab pills come first, and the row of header actions (`Import PGN`, `New study`) is drawn
 under them.
 
+On the Lichess tab, Send the analysis board sits in the toolbar, over the
+list of studies. Placed under the list, it moved down as the list loaded, under the pointer.
+
 ## Consequences
 Switching tabs never moves the tabs. A change that adds or hides actions per tab must keep them
 below the pills.
 
 ## Where
 - `crates/kchess-page-studies/src/lib.rs`: `StudiesPage::render`, `StudiesPage::header_actions`
+- `crates/kchess-page-studies/src/lichess.rs`: `StudiesPage::render_lichess`, `StudiesPage::render_send`

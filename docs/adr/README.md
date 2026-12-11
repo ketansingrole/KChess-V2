@@ -471,6 +471,12 @@ the old one's status `Superseded by NNNN`.
 | [0466](0466-session-saver-saves-only-after-the-read.md) | A page's unfinished session is saved only once it has been read, and never over one that could not be read |
 | [0467](0467-microphone-opened-off-the-main-thread.md) | The microphone opens on its own thread, waited for off the main thread, and closes if it answers after the wait |
 | [0468](0468-microphone-level-in-decibels.md) | The microphone level meter reads in decibels, and a microphone test names a silent or quiet input |
+| [0469](0469-selects-refilled-as-their-sources-change.md) | A Select is refilled as its source changes, never while drawing |
+| [0470](0470-studies-lichess-downloads-keep-their-account.md) | A Lichess study download keeps the account it started with, and Download all stops at the first refused save |
+| [0471](0471-lichess-month-read-as-it-downloads.md) | A month of Lichess games is read as it downloads, filtered by its headers and checked as it arrives |
+| [0472](0472-your-endgame-drill-id-is-its-position.md) | A drill made from an endgame of your games is identified by its position, not its game |
+| [0473](0473-analysis-move-sounds.md) | On the analysis board, only a move played or a step one move forward sounds, as on Lichess |
+| [0474](0474-puzzle-outcomes-streak-and-review.md) | Puzzle attempts are scored per move locally, counted into a day streak, and missed puzzles return the next day |
 | [0475](0475-broadcast-alerts-polled-around-round-starts.md) | Broadcast alerts are polled around each round's start, and a tournament's alert lasts until every round has ended |
 | [0476](0476-lichess-puzzle-draws.md) | A Lichess puzzle draw takes a batch and shows one not drawn recently; running out is empty |
 | [0477](0477-calls-corpus-samples.md) | Each core method keeps one recorded call that must read back from its JSON unchanged |
