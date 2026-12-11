@@ -1,18 +1,10 @@
-//! Releases: the next version (`kchess_delta::Version`), its notes, and the checks a release
-//! commit and its tag pass. The workspace version in Cargo.toml is the release.
-
 use kchess_delta::notes::{self, FILE as NOTES, NEXT, NEXT_README, UNRELEASED};
 use kchess_delta::{Asset, Version};
 
 use crate::util::{Result, output, root, run, say, version, workspace_version};
 
-/// Every workspace whose Cargo.lock names the workspace crates' versions, so each follows a new
-/// version: the root and the fuzz targets' own (`fuzz/`, which builds on `kchess-domain` and
-/// `kchess-readers`). The fuzz lock once stayed at 2026.11.7 when 2026.11.8 was prepared, and
-/// `check` refused it (2026-11-21).
 const LOCKED: [&str; 2] = ["Cargo.toml", crate::hack::FUZZ];
 
-/// The next release in `(year, month)` after `tags`.
 pub fn next_version(tags: &[&str], year: u32, month: u32) -> Result<Version> {
     let first = Version {
         year,
@@ -41,14 +33,10 @@ fn utc_date() -> (u32, u32, u32) {
     (year as u32, month, day)
 }
 
-/// `notes` with its unreleased items as `version`'s, released on `date` (`YYYY-MM-DD`), under a
-/// fresh, empty `## Unreleased`. Refused when nothing is written there: the app would show an
-/// update with no notes.
 pub fn date_notes(notes: &str, version: &str, date: &str) -> Result<String> {
     let unreleased = format!("## {UNRELEASED}");
-    // The heading line itself, not a mention of it in the file's introduction.
-    let heading = format!("\n{unreleased}\n");
-    let split = notes.split_once(&heading);
+    let heading_line = format!("\n{unreleased}\n");
+    let split = notes.split_once(&heading_line);
     let empty = notes::section(notes, UNRELEASED).is_none_or(|section| section.items().is_empty());
     let Some((head, rest)) = split.filter(|_| !empty) else {
         return Err(format!(
@@ -57,8 +45,6 @@ pub fn date_notes(notes: &str, version: &str, date: &str) -> Result<String> {
              .changed.md or .fixed.md, then run release-version again."
         ));
     };
-    // Its items are written one by one, in their own pull requests; what the release is about is
-    // written once they are all in.
     if notes::section(notes, UNRELEASED)
         .is_some_and(|section| section.grouped() && section.summary().is_none())
     {
@@ -70,17 +56,17 @@ pub fn date_notes(notes: &str, version: &str, date: &str) -> Result<String> {
     if notes::section(notes, version).is_some() {
         return Err(format!("{NOTES} already has a section for {version}."));
     }
-    Ok(format!("{head}{heading}\n## {version} ({date})\n{rest}"))
+    Ok(format!(
+        "{head}{heading_line}\n## {version} ({date})\n{rest}"
+    ))
 }
 
-/// Each item of the next release in `NEXT`: its file's name and text.
 fn next_items() -> Result<Vec<(String, String)>> {
     let mut items = Vec::new();
     for entry in std::fs::read_dir(root().join(NEXT)).map_err(|cause| cause.to_string())? {
         let entry = entry.map_err(|cause| cause.to_string())?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        // Not its README, nor a file the system hides there (macOS's `.DS_Store`).
-        if name == NEXT_README || name.starts_with('.') {
+        if !is_next_item(&name) {
             continue;
         }
         let text = std::fs::read_to_string(entry.path()).map_err(|cause| cause.to_string())?;
@@ -89,13 +75,16 @@ fn next_items() -> Result<Vec<(String, String)>> {
     Ok(items)
 }
 
-/// The items of `version`'s section in `notes`, as the release's text; none when it has none.
+fn is_next_item(name: &str) -> bool {
+    let hidden = name.starts_with('.');
+    name != NEXT_README && !hidden
+}
+
 pub fn release_notes(notes: &str, version: &str) -> Option<String> {
     let body = notes::section(notes, version)?.body();
     (!body.is_empty()).then_some(body)
 }
 
-/// Cargo.toml's text with `next` as the workspace version, and no other version changed.
 pub fn with_version(manifest: &str, next: &str) -> Result<String> {
     let current = workspace_version(manifest).ok_or("Cargo.toml has no workspace version.")?;
     let from = format!("version = \"{current}\"");
@@ -106,7 +95,6 @@ pub fn with_version(manifest: &str, next: &str) -> Result<String> {
     Ok(format!("{head}[workspace.package]{tail}"))
 }
 
-/// `release-version`: fetch origin's tags (required), then write the next version.
 pub fn next() -> Result {
     if run("git", &["fetch", "origin", "--tags", "--quiet"]).is_err() {
         return Err(
@@ -117,7 +105,6 @@ pub fn next() -> Result {
     let tags = output("git", &["tag", "--list"])?;
     let (year, month, day) = utc_date();
     let next = next_version(&tags.lines().collect::<Vec<_>>(), year, month)?.to_string();
-    // The notes first: refused, nothing has changed.
     let notes_path = root().join(NOTES);
     let notes = std::fs::read_to_string(&notes_path).map_err(|cause| cause.to_string())?;
     let items = next_items()?;
@@ -131,11 +118,9 @@ pub fn next() -> Result {
     let manifest = std::fs::read_to_string(&path).map_err(|cause| cause.to_string())?;
     std::fs::write(&path, with_version(&manifest, &next)?).map_err(|cause| cause.to_string())?;
     std::fs::write(&notes_path, notes).map_err(|cause| cause.to_string())?;
-    // Written into the notes, the items' files go: the next release starts with none.
     for (name, _) in &items {
         std::fs::remove_file(root().join(NEXT).join(name)).map_err(|cause| cause.to_string())?;
     }
-    // The workspace crates' versions in every lock follow.
     for manifest in LOCKED {
         run(
             "cargo",
@@ -157,8 +142,6 @@ pub fn next() -> Result {
     Ok(())
 }
 
-/// Whether `lock` gives the app the workspace `version`, whichever line endings its checkout has
-/// (`core.autocrlf` writes Cargo.lock with CRLF on Windows).
 fn lock_names_version(lock: &str, version: &str) -> bool {
     let mut lines = lock.lines();
     let wanted = format!("version = \"{version}\"");
@@ -170,7 +153,6 @@ fn lock_names_version(lock: &str, version: &str) -> bool {
     false
 }
 
-/// `release-verify`: the version is a release version, and a tag build's tag names it exactly.
 pub fn verify() -> Result {
     let version = version()?;
     let lock =
@@ -181,7 +163,6 @@ pub fn verify() -> Result {
     Ok(())
 }
 
-/// Whether release `version` has its Cargo.lock, its notes and, on a tag build, its tag.
 fn metadata(version: &str, lock: &str, notes: &str, tag: Option<&str>) -> Result {
     Version::parse(version).ok_or_else(|| {
         format!(
@@ -203,7 +184,6 @@ fn metadata(version: &str, lock: &str, notes: &str, tag: Option<&str>) -> Result
     if let Some(problem) = notes::problems(notes).into_iter().next() {
         return Err(format!("{NOTES}: {problem}"));
     }
-    // The App Store takes the same notes: one it would refuse is rewritten before the tag.
     crate::store_notes::plain(&release_notes(notes, version).unwrap_or_default())?;
     if let Some(tag) = tag
         && tag != format!("v{version}")
@@ -213,8 +193,6 @@ fn metadata(version: &str, lock: &str, notes: &str, tag: Option<&str>) -> Result
     Ok(())
 }
 
-/// The tag a GitHub Actions run builds (`GITHUB_REF` is `refs/tags/<tag>`); none for a branch,
-/// a pull request or a run outside Actions.
 fn tag_build() -> Option<String> {
     tag_of(&std::env::var("GITHUB_REF").ok()?).map(str::to_string)
 }
@@ -223,27 +201,20 @@ fn tag_of(reference: &str) -> Option<&str> {
     reference.strip_prefix("refs/tags/")
 }
 
-/// Whether `release-verify` needs the commit's CI: run by hand, or by a tag build, not by a manual
-/// Release build of a branch in Actions (downloads only).
 fn needs_ci(in_actions: bool, tag: Option<&str>) -> bool {
     !in_actions || tag.is_some()
 }
 
-/// The tag a tag-push run builds, from the event's name and `GITHUB_REF`: none for any other run.
 fn pushed_tag<'a>(event: Option<&str>, reference: Option<&'a str>) -> Option<&'a str> {
     reference.and_then(tag_of).filter(|_| event == Some("push"))
 }
 
-/// The version a release tag names (`v2026.11.5` → `2026.11.5`), refused unless it is one.
 pub fn tag_version(tag: &str) -> Result<&str> {
     Version::of_release_tag(tag)
         .and(tag.strip_prefix('v'))
         .ok_or_else(|| format!("The release tag {tag:?} must be v and a release version."))
 }
 
-/// `release-verify`: the metadata, and CI green for the commit with every job run. On a push to
-/// main the packages, the Snap and the Windows upgrade run only for a release commit (ci.yml), so
-/// a release commit has had them all; before, each of them first failed after a tag. A manual Release build (downloads only) skips this.
 pub fn verify_release(for_artifacts: bool) -> Result {
     verify()?;
     if !needs_ci(
@@ -314,8 +285,6 @@ pub fn verify_release(for_artifacts: bool) -> Result {
     Ok(())
 }
 
-/// Pass the verified main-push run to the package jobs only while its complete set of artifacts
-/// is available. An older or expired run still permits packaging from the verified sources.
 fn export_artifact_run(repo: &str, id: u64) -> Result {
     use std::io::Write as _;
 
@@ -354,20 +323,13 @@ fn has_release_binaries(names: &str) -> bool {
     .all(|name| names.lines().any(|line| line == *name))
 }
 
-/// The CI jobs that run only on main's nightly run (`if:` requires `github.event_name ==
-/// 'schedule'`), so a push run always skips them: the package caches and the scheduled report.
-/// Once they were added, every release commit's CI skipped them and `release-verify` refused it
-/// (2026.11.8, 2026-11-21).
 const NIGHTLY_ONLY: [&str; 2] = ["package-cache", "report"];
 
-/// Whether CI job `name` (a matrix job's `name (<os>)` included) runs only nightly.
 fn nightly_only(name: &str) -> bool {
     let job = name.split(" (").next().unwrap_or(name);
     NIGHTLY_ONLY.contains(&job)
 }
 
-/// Whether CI's push run (`id\tstatus\tconclusion`) and its jobs (`conclusion\tname` lines) clear
-/// `commit` for release.
 pub fn ci_verdict(commit: &str, run: &str, jobs: &str) -> Result {
     let fields: Vec<&str> = run.trim().split('\t').collect();
     let [_, status, conclusion] = fields.as_slice() else {
@@ -400,9 +362,6 @@ pub fn ci_verdict(commit: &str, run: &str, jobs: &str) -> Result {
     Ok(())
 }
 
-/// `attach-draft-release <dir>`: a tag-push build attaches every file in `dir` to the tag's
-/// draft release, creating it as a draft. A published release is never changed: its assets are
-/// permanent, so a fix ships as the next version.
 pub fn attach_draft(dir: &std::path::Path) -> Result {
     let event = std::env::var("GITHUB_EVENT_NAME").ok();
     let reference = std::env::var("GITHUB_REF").ok();
@@ -422,7 +381,7 @@ pub fn attach_draft(dir: &std::path::Path) -> Result {
     if files.is_empty() {
         return Err("No release assets were provided.".into());
     }
-    if let Some(store) = files.iter().find(|file| store_only(file)) {
+    if let Some(store) = files.iter().find(|file| is_app_store_package(file)) {
         return Err(format!(
             "{store} is the App Store package; it goes to App Store Connect, not a GitHub release."
         ));
@@ -455,7 +414,6 @@ pub fn attach_draft(dir: &std::path::Path) -> Result {
             args.extend(&file_args);
             args.push("--clobber");
             run("gh", &args)?;
-            // --clobber only replaces: a draft retried with fewer files kept the ones no build made.
             let uploaded: Vec<String> = files
                 .iter()
                 .filter_map(|file| std::path::Path::new(file).file_name())
@@ -477,15 +435,12 @@ pub fn attach_draft(dir: &std::path::Path) -> Result {
         }
         None => {
             let title = format!("KChess {version}");
-            // The notes the app shows for this release, reviewed in the release commit, are the
-            // release's text, and through it the App Store's What's New.
             let notes = std::fs::read_to_string(root().join(NOTES))
                 .ok()
                 .and_then(|notes| release_notes(&notes, version))
                 .ok_or_else(|| format!("{NOTES} has no notes for {tag}."))?;
             let mut args = vec!["release", "create", tag.as_str()];
             args.extend(&file_args);
-            // --verify-tag keeps gh from inventing a tag at the default branch's HEAD.
             args.extend([
                 "--verify-tag",
                 "--draft",
@@ -499,13 +454,10 @@ pub fn attach_draft(dir: &std::path::Path) -> Result {
     }
 }
 
-/// The Mac App Store installer package, which only installs from the store: any `.pkg`, however
-/// it is named.
-fn store_only(file: &str) -> bool {
+fn is_app_store_package(file: &str) -> bool {
     file.ends_with(".pkg")
 }
 
-/// The release's Snap, named for its tag, as SHA256SUMS.txt lists it exactly once.
 pub fn verify_snap(tag: &str, checksums: &str, digest: &str) -> Result<String> {
     let name = Asset::Snap.released(tag_version(tag)?);
     if crate::sums::listed(checksums, &name) != [digest] {
@@ -514,8 +466,6 @@ pub fn verify_snap(tag: &str, checksums: &str, digest: &str) -> Result<String> {
     Ok(name)
 }
 
-/// `download-release-snap`: the published release's Snap into `packages/`, checked against its
-/// SHA256SUMS.txt; only the latest release may reach the store's stable channel.
 pub fn download_snap() -> Result {
     let tag = std::env::var("RELEASE_TAG").unwrap_or_default();
     let name = Asset::Snap.released(tag_version(&tag)?);
@@ -554,7 +504,6 @@ pub fn download_snap() -> Result {
 mod tests {
     use super::*;
 
-    /// `release-version` updates every tracked Cargo.lock: it once left `fuzz/Cargo.lock` behind.
     #[test]
     fn a_new_version_updates_every_lock() {
         let tracked = output("git", &["ls-files", "*Cargo.lock"]).unwrap();
@@ -579,7 +528,6 @@ mod tests {
         assert!(verify_snap("2026.10.16", &sums, &abc).is_err());
     }
 
-    /// `NIGHTLY_ONLY` is exactly the jobs whose `if:` in ci.yml requires a scheduled run.
     #[test]
     fn the_nightly_only_jobs_are_cis() {
         let workflow = std::fs::read_to_string(root().join(".github/workflows/ci.yml")).unwrap();

@@ -1,6 +1,3 @@
-//! The engine on the analysis board: Stockfish's search and Lichess's cloud evaluation for
-//! the position shown, their lines and the engine panel.
-
 use super::position::{game_over, result_of};
 use super::*;
 use crate::prefs::ViewPreference;
@@ -19,7 +16,6 @@ impl AnalysisPage {
         crate::prefs::get(cx).analysis_engine.unwrap_or(true)
     }
 
-    /// Practising a position: the engine (and anything else that knows) would tell.
     pub(super) fn hides_engine(&self) -> bool {
         self.computer.is_some()
             || self
@@ -34,22 +30,18 @@ impl AnalysisPage {
             .assistance_allowed()
     }
 
-    /// Why engine help is held back, if it is.
     pub(super) fn pause(cx: &App) -> Option<Pause> {
         kchess_ui_board::live_game::handle(cx).read(cx).pause()
     }
 
-    /// The engine can analyse, as the core last said.
     pub(crate) fn engine_ready(&self) -> bool {
         self.engine_ready == Some(true)
     }
 
-    /// The engine can analyse: this computer's, or the one chosen on Lichess.
     pub(super) fn analysis_ready(&self) -> bool {
         self.engine_ready() || self.lichess_engine.is_some()
     }
 
-    /// The engine whose evaluations the board shows now, as its updates name it.
     fn current_engine(&self) -> Option<String> {
         match &self.lichess_engine {
             Some(choice) => Some(format!("lichess:{}", choice.id)),
@@ -57,7 +49,6 @@ impl AnalysisPage {
         }
     }
 
-    /// The Lichess engine chosen for the board, while it is registered and plays this variant.
     fn chosen_lichess_engine(&self, cx: &App) -> Option<LichessEngineChoice> {
         let choice = crate::prefs::get(cx).analysis_lichess_engine.clone()?;
         let variant = self
@@ -70,8 +61,6 @@ impl AnalysisPage {
             .map(crate::lichess_engines::Registered::choice)
     }
 
-    /// Follows the choice of engine, which also turns on the variant shown: another engine's
-    /// evaluations are no longer this one's. Whether it changed.
     fn follow_lichess_engine(&mut self, cx: &App) -> bool {
         let chosen = self.chosen_lichess_engine(cx);
         if chosen == self.lichess_engine {
@@ -82,14 +71,12 @@ impl AnalysisPage {
         true
     }
 
-    /// The choice of engine or the engines registered changed.
     pub(super) fn pick_lichess_engine(&mut self, cx: &mut Context<Self>) {
         if self.follow_lichess_engine(cx) {
             self.engine_changed(cx);
         }
     }
 
-    /// Start following the board with the engine (the page is shown).
     pub(crate) fn attach(&mut self, cx: &mut Context<Self>) {
         if self.attached {
             return;
@@ -104,7 +91,6 @@ impl AnalysisPage {
                 this.engine_ready = Some(status.as_ref().is_some_and(|status| status.ready));
                 let identity = status.and_then(|status| status.identity);
                 if identity != this.engine_identity {
-                    // Another engine: what the old one said is no longer this one's.
                     this.engine_identity = identity;
                     this.clear_evaluations();
                 }
@@ -123,7 +109,6 @@ impl AnalysisPage {
         self.analyse(cx);
     }
 
-    /// Stop the engine when the page is left.
     pub(crate) fn detach(&mut self, cx: &mut Context<Self>) {
         if !self.attached {
             return;
@@ -140,8 +125,6 @@ impl AnalysisPage {
         self.redraw(cx);
     }
 
-    /// `analyse`: search the position shown, unless the engine is off, nothing is left to search,
-    /// or a finished search with enough lines is already known.
     pub(super) fn analyse(&mut self, cx: &mut Context<Self>) {
         if !self.attached {
             return;
@@ -161,7 +144,6 @@ impl AnalysisPage {
             || self.reviewing(cx).is_some()
             || self.computer.is_some()
         {
-            // Turning analysis off releases the engine; other pauses keep it warm.
             self.search.stop(!engine_on, cx);
             cx.notify();
             return;
@@ -191,29 +173,24 @@ impl AnalysisPage {
                 moves_of(&self.path)
             }),
             client_id: None,
-            // Fairy-Stockfish analyses the other variants.
             variant: self.fairy_variant(),
             lichess_engine: self.lichess_engine.clone(),
         };
-        // Every look searches again: the board asks only when what it shows changed, or to retry.
         self.search
             .restart(Some(asked), |page: &mut AnalysisPage| &mut page.search, cx);
         cx.notify();
     }
 
-    /// The client id of the search the board last sent, and whether the engine is searching.
     #[cfg(any(test, feature = "test-support"))]
     pub fn engine_search(&self) -> (Option<u64>, bool) {
         (self.search.started(), self.search.busy)
     }
 
-    /// The position the board's search is for, and its context.
     #[cfg(any(test, feature = "test-support"))]
     pub fn engine_target(&self) -> (String, String) {
         (self.engine_fen(), self.engine_context())
     }
 
-    /// An engine update: kept when it is for the search running now.
     pub(super) fn receive(&mut self, update: AnalysisUpdate, cx: &mut Context<Self>) {
         if !self.search.receive(&update) {
             return;
@@ -222,13 +199,10 @@ impl AnalysisPage {
         self.redraw(cx);
     }
 
-    /// `remember`: keep the deepest evaluation of each position, a completed one over an
-    /// interrupted one, and never a failed search.
     pub(super) fn remember(&mut self, update: &AnalysisUpdate) {
         self.evaluations.remember(update);
     }
 
-    /// The deepest evaluation known for the position shown.
     pub(super) fn evaluation(&self, cx: &App) -> Option<&AnalysisUpdate> {
         if !Self::assistance_allowed(cx) {
             return None;
@@ -242,8 +216,6 @@ impl AnalysisPage {
         }
         self.evaluations.get(&context)
     }
-
-    /* ── Lichess cloud evaluation ─────────────────────────────────────── */
 
     pub(super) fn ask_cloud(&mut self, cx: &mut Context<Self>) {
         self.cloud_task = None;
@@ -305,7 +277,6 @@ impl AnalysisPage {
         }));
     }
 
-    /// Lichess's lines for the position shown, when it has some.
     pub(super) fn cloud_lines(&self, cx: &App) -> Vec<EngineLine> {
         match &self.cloud {
             Some(cloud) if Self::assistance_allowed(cx) && cloud.fen == self.node().fen => cloud
@@ -323,14 +294,12 @@ impl AnalysisPage {
         }
     }
 
-    /// Without the local engine, the cloud's lines drive the bar, arrows and line list.
     pub(super) fn using_cloud(&self, cx: &App) -> bool {
         (!Self::engine_on(cx) || !self.analysis_ready())
             && self.threat_position().is_none()
             && !self.cloud_lines(cx).is_empty()
     }
 
-    /// The evaluation bar's line: the position's own, also while its threat is shown.
     pub(super) fn bar_line(&self, cx: &App) -> Option<EngineLine> {
         if self.threat_position().is_some() {
             return self
@@ -353,8 +322,6 @@ impl AnalysisPage {
         }
     }
 
-    /// Play an engine line up to (and including) the move clicked.
-    /// Only its last move sounds: the line is played at once, not a burst of clips.
     pub(super) fn play_line(&mut self, pv: &[String], up_to: usize, cx: &mut Context<Self>) {
         let line = &pv[..pv.len().min(up_to + 1)];
         for (index, uci) in line.iter().enumerate() {
@@ -368,7 +335,6 @@ impl AnalysisPage {
     }
 
     pub(super) fn play_best(&mut self, cx: &mut Context<Self>) {
-        // The threat's best move is the opponent's, not one to play here.
         if self.hides_engine() || self.threat_position().is_some() {
             return;
         }
@@ -413,7 +379,6 @@ impl AnalysisPage {
         )
     }
 
-    /// The engine's head row, the cloud's line and the engine lines.
     pub(super) fn render_engine(
         &self,
         cx: &mut Context<Self>,
@@ -490,7 +455,7 @@ impl AnalysisPage {
                             lines: &lines,
                             pending: if using_cloud { 0 } else { prefs_lines(cx) },
                             ended: over.map(|_| "Nothing to analyse"),
-                        }, // A threat's line starts from a position that is not on the board.
+                        },
                         std::rc::Rc::new(move |pv: &[String], at, _: &mut Window, cx: &mut App| {
                             if !threat {
                                 page.update(cx, |page, cx| page.play_line(pv, at, cx)).ok();
@@ -515,8 +480,6 @@ impl AnalysisPage {
 }
 
 impl AnalysisPage {
-    /// Lichess's cloud evaluation of the position, with its best move to play, or why there is
-    /// none.
     fn render_cloud_line(&self, cx: &Context<Self>, palette: &Palette) -> Div {
         let cloud_lines = self.cloud_lines(cx);
         let text: AnyElement = match cloud_lines.first() {
@@ -545,8 +508,6 @@ impl AnalysisPage {
                             .aria_label(format!("Play {first}"))
                             .underline()
                             .cursor_pointer()
-                            // It names the cloud's best move, and plays that move alone: the
-                            // whole line went on the board, as many moves as Lichess sent.
                             .on_click(cx.listener(move |this, _, _, cx| this.play_line(&pv, 0, cx)))
                             .child(format!("play {first}")),
                     )
@@ -570,8 +531,6 @@ impl AnalysisPage {
     }
 }
 
-/// The engine's settings, in their popover: the engine, infinite analysis, its arrows, the
-/// threat, Lichess's cloud evaluation and how many lines.
 fn engine_settings(
     page: &WeakEntity<AnalysisPage>,
     lines_choice: &Entity<SelectState<Vec<SharedString>>>,
@@ -591,9 +550,6 @@ fn engine_settings(
     let palette = *cx.global::<Palette>();
     let (on_infinite, on_arrows, on_threat) = (page.clone(), page.clone(), page.clone());
     let threat = page.upgrade().is_some_and(|page| page.read(cx).threat);
-    // As in Settings: the title and hint take what the control leaves, so a long hint
-    // wraps inside the popover instead of running past its edge, and each control ends
-    // its row.
     let described = |title: &'static str, hint: Option<&'static str>| {
         crate::widgets::setting_info(title, hint.map(SharedString::new_static), &palette).flex_1()
     };
@@ -653,7 +609,6 @@ fn engine_settings(
         ))
 }
 
-/// Infinite analysis, which keeps searching past depth 26; a notice offers to undo it.
 fn infinite_switch(page: WeakEntity<AnalysisPage>, infinite: bool, engine_on: bool) -> Switch {
     Switch::new("infinite")
         .large()
@@ -679,7 +634,6 @@ fn infinite_switch(page: WeakEntity<AnalysisPage>, infinite: bool, engine_on: bo
         })
 }
 
-/// The engine's arrows on the board; a notice offers to undo the change.
 fn arrows_switch(page: WeakEntity<AnalysisPage>, arrows: bool, engine_on: bool) -> Switch {
     Switch::new("arrows")
         .large()
@@ -705,7 +659,6 @@ fn arrows_switch(page: WeakEntity<AnalysisPage>, arrows: bool, engine_on: bool) 
         })
 }
 
-/// No engine yet: what it is needed for, with the ways to set it up.
 fn setup_stockfish(palette: &Palette) -> AnyElement {
     v_flex()
         .gap(space::S_NUDGE)
@@ -717,7 +670,6 @@ fn setup_stockfish(palette: &Palette) -> AnyElement {
 }
 
 impl AnalysisPage {
-    /// Show `count` engine lines (the Undo of a change in the engine settings).
     pub(super) fn set_lines(&mut self, count: usize, window: &mut Window, cx: &mut Context<Self>) {
         crate::prefs::set(cx, ViewPreference::AnalysisLines(Some(count)));
         self.lines_choice.update(cx, |choice, cx| {
@@ -727,8 +679,6 @@ impl AnalysisPage {
     }
 }
 
-/// The engine's status while Lichess's cloud evaluation is shown: its depth, and its nodes in
-/// millions (`knodes` thousands).
 fn cloud_status(depth: u64, knodes: u64) -> String {
     format!(
         "Lichess cloud · depth {depth} · {}M nodes",
@@ -736,9 +686,6 @@ fn cloud_status(depth: u64, knodes: u64) -> String {
     )
 }
 
-/// The engine's status while it searches, for the threat when `threat`: "Starting…" before its
-/// first update, then the depth reached (of 26 unless `infinite`), its speed, and whether it is
-/// still searching or was interrupted.
 fn search_status(threat: bool, update: Option<&AnalysisUpdate>, infinite: bool) -> String {
     let threat = if threat { "Threat · " } else { "" };
     let Some(update) = update else {
@@ -767,7 +714,6 @@ fn search_status(threat: bool, update: Option<&AnalysisUpdate>, infinite: bool) 
     format!("{threat}{depth}{speed}{tail}")
 }
 
-/// The engine lines chosen (1–5, three by default).
 pub(super) fn prefs_lines(cx: &App) -> usize {
     crate::prefs::get(cx)
         .analysis_lines
@@ -775,8 +721,6 @@ pub(super) fn prefs_lines(cx: &App) -> usize {
         .clamp(1, 5)
 }
 
-/// The popover's choice between this computer's engine and the engines registered on Lichess,
-/// once there are some.
 fn engine_choice(page: &WeakEntity<AnalysisPage>, cx: &App) -> Option<AnyElement> {
     let engines = crate::lichess_engines::handle(cx)
         .read(cx)
