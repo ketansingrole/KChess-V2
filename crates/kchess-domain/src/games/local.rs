@@ -1,5 +1,3 @@
-//! Two people at one board, with optional clocks.
-
 use serde::{Deserialize, Serialize};
 use shakmaty::Color;
 
@@ -11,10 +9,8 @@ use crate::misc::constants::HistoryKind;
 use crate::records::games::GameEnd;
 use crate::result::GameResult;
 
-/// Its PGN's `Event`.
 pub const EVENT: &str = "Over the board (KChess)";
 
-/// Both sides' clocks, as a session keeps them.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct LocalClock {
     pub white: Clock,
@@ -22,7 +18,6 @@ pub struct LocalClock {
 }
 
 impl LocalClock {
-    /// The same clock for both sides.
     pub fn even(clock: Clock) -> LocalClock {
         LocalClock {
             white: clock,
@@ -38,7 +33,6 @@ impl LocalClock {
     }
 }
 
-/// The session document and its pause flag.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct State {
@@ -50,14 +44,12 @@ pub struct State {
     pub paused: bool,
 }
 
-/// What the game keeps beside the state: when the turn began.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Runtime {
     pub turn_started: f64,
 }
 
-/// A saved session: every field may be missing when it is read back.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Saved {
@@ -69,7 +61,6 @@ pub struct Saved {
 }
 
 impl State {
-    /// A fresh state from a saved session, its clocks paused.
     pub fn from_saved(saved: Saved) -> State {
         State {
             setup: saved.setup.unwrap_or_else(Setup::standard),
@@ -82,7 +73,6 @@ impl State {
     }
 }
 
-/// Two people at one board.
 #[derive(Clone, Debug)]
 pub struct LocalGame {
     state: State,
@@ -92,7 +82,6 @@ pub struct LocalGame {
 }
 
 impl LocalGame {
-    /// The game of a state and its runtime; an illegal setup is refused.
     pub fn new(state: State, runtime: Runtime) -> Result<LocalGame, Refusal> {
         let board = Board::new(state.setup.clone(), state.moves.clone())?;
         Ok(LocalGame {
@@ -103,9 +92,6 @@ impl LocalGame {
         })
     }
 
-    /// A game from a saved session, or a new one; a session on an illegal setup is refused. It
-    /// goes on from its last legal move: the moves from one the rules refuse were kept, never
-    /// played, and every move after them was refused too, so the game could not go on.
     pub fn resume(saved: Option<Saved>, now: f64) -> Result<LocalGame, Refusal> {
         let mut state = State::from_saved(saved.unwrap_or_default());
         state.moves = Board::playable(state.setup.clone(), state.moves.clone())?
@@ -114,7 +100,6 @@ impl LocalGame {
         LocalGame::new(state, Runtime { turn_started: now })
     }
 
-    /// The game's start.
     pub fn setup(&self) -> &Setup {
         &self.state.setup
     }
@@ -123,7 +108,6 @@ impl LocalGame {
         &self.state.moves
     }
 
-    /// The clocks chosen, none when untimed.
     pub fn clock(&self) -> Option<LocalClock> {
         self.state.clock
     }
@@ -136,7 +120,6 @@ impl LocalGame {
         self.state.paused
     }
 
-    /// The result once the game has ended, from the winner it names.
     pub fn outcome(&self) -> Option<Outcome> {
         let result = self.result()?;
         Some(result.winner.map_or(Outcome::Draw, Outcome::Wins))
@@ -159,7 +142,6 @@ impl LocalGame {
         self.board = board;
     }
 
-    /// The decided result, else how the position ended; none while the game goes on.
     pub fn result(&self) -> Option<&GameEnd> {
         self.state.result.as_ref().or(self.board.end())
     }
@@ -168,7 +150,6 @@ impl LocalGame {
         self.result().is_some()
     }
 
-    /// A clock is set, the game goes on, and it has started.
     pub fn running(&self) -> bool {
         self.state.times.is_some()
             && !self.over()
@@ -185,12 +166,10 @@ impl LocalGame {
         }
     }
 
-    /// A side's clock in milliseconds at `at`.
     pub fn remaining(&self, color: Color, at: f64) -> f64 {
         self.clocking().remaining(color, at)
     }
 
-    /// The side on the clock has run out of time at `at`: whether its flag fell now.
     pub fn expire(&mut self, at: f64) -> bool {
         let Some(turn) = self.clocking().out_of_time(at) else {
             return false;
@@ -217,7 +196,6 @@ impl LocalGame {
             .map_or(0.0, |clock| clock.side(color).increment)
     }
 
-    /// Play a move at `at`: its SAN, or none when it is not legal now, and whether a flag fell.
     pub fn play(&mut self, uci: &str, at: f64) -> (Option<String>, bool) {
         if self.over() {
             return (None, false);
@@ -248,15 +226,12 @@ impl LocalGame {
         (Some(san), false)
     }
 
-    /// A side's clock ran out: a time-out ends the game for good.
     fn timed_out(&self) -> bool {
         self.state
             .times
             .is_some_and(|times| times.white <= 0.0 || times.black <= 0.0)
     }
 
-    /// Undo the last move. A time-out is final: undoing it left the flagged side on
-    /// 0 ms, and it lost on time again as soon as it was back on move.
     pub fn takeback(&mut self, now: f64) {
         if self.state.moves.is_empty() || self.timed_out() {
             return;
@@ -297,7 +272,6 @@ impl LocalGame {
         }
     }
 
-    /// A new game from `setup` with `clock`; an illegal setup or clock is refused.
     pub fn start(
         &mut self,
         setup: Setup,
@@ -347,7 +321,6 @@ impl LocalGame {
         });
     }
 
-    /// Pause or resume the clocks at `at`: whether a flag fell instead.
     pub fn toggle_pause(&mut self, at: f64) -> bool {
         if self.state.times.is_none() || self.over() {
             return false;
@@ -363,7 +336,6 @@ impl LocalGame {
         false
     }
 
-    /// The session to save, with each side's remaining time at `at`.
     pub fn snapshot(&self, at: f64) -> Saved {
         Saved {
             setup: Some(self.state.setup.clone()),
@@ -374,7 +346,6 @@ impl LocalGame {
         }
     }
 
-    /// The session to save, as the library keeps it.
     pub fn session(&self, at: f64) -> LocalSession {
         LocalSession {
             setup: self.state.setup.clone(),
@@ -385,7 +356,6 @@ impl LocalGame {
         }
     }
 
-    /// The game as the archive stores it.
     pub fn archive_snapshot(&self) -> Snapshot {
         let result = self.result();
         let time_control = match self.state.clock {
@@ -428,8 +398,6 @@ mod tests {
         })
     }
 
-    /// Taking back after a flag fell left that side on 0 ms: it lost on time again as soon as it
-    /// was back on move. As on Lichess, a time-out is final.
     #[test]
     fn a_time_out_is_not_taken_back() {
         let mut game = LocalGame::resume(None, 0.).unwrap();
@@ -483,7 +451,6 @@ mod tests {
         );
     }
 
-    /// A flag falls only when the time is up, and the snapshots describe the finished game.
     #[test]
     fn a_flag_falls_when_the_time_is_up() {
         let mut game = LocalGame::resume(None, 0.).unwrap();
@@ -532,8 +499,6 @@ mod tests {
         assert_eq!(game.result().unwrap().winner, Some(Color::Black));
     }
 
-    /// A board game as the library stores it today reads back exactly, its winner named as
-    /// before.
     #[test]
     fn a_stored_session_reads_and_writes_as_before() {
         let stored = json!({
@@ -566,8 +531,6 @@ mod tests {
         assert_eq!(resumed.play("g1f3", 5.).0.as_deref(), Some("Nf3"));
     }
 
-    /// `1e306` minutes made both times infinite, stored as `null`: every later move failed to
-    /// read the state, and the game could only be reset. Negative minutes flagged at once.
     #[test]
     fn a_clock_no_game_can_have_is_refused_at_the_start() {
         let mut game = LocalGame::resume(None, 0.).unwrap();
