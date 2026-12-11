@@ -1,9 +1,3 @@
-//! Practice with the computer on the analysis board: from the position shown, a game against
-//! Stockfish at full strength in which each of your moves is rated as you play it, with a hint
-//! and a takeback. The session is `kchess_domain::games::practice`; this page sends the searches
-//! it asks for (`bestLine`), adds both sides' moves to the tree as a line from the position
-//! practice started in, and shows the rating on the board and in the card above the moves.
-
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
@@ -32,17 +26,12 @@ use kchess_ui::icon;
 
 pub(crate) struct ComputerPractice {
     practice: Practice,
-    /// The tree's path at the start and after each move since, so a takeback goes back along
-    /// the line the tree holds.
     paths: Vec<String>,
-    /// The moves before practice started.
-    base: usize,
-    /// The search running; dropping it drops its answer.
+    moves_before: usize,
     search: Option<Task<()>>,
     hinted: bool,
     error: Option<String>,
-    /// The board's orientation before practice, given back when it stops.
-    orientation: Color,
+    orientation_before: Color,
     started: Instant,
 }
 
@@ -51,14 +40,12 @@ impl ComputerPractice {
         self.paths.last().map_or("", String::as_str)
     }
 
-    /// The index in the moves of the move that reached `path`, when practice played it.
     fn index_of(&self, path: &str) -> Option<usize> {
         let step = self.paths.iter().skip(1).position(|kept| kept == path)?;
-        Some(self.base + step)
+        Some(self.moves_before + step)
     }
 }
 
-/// The square a UCI move starts from.
 fn from_square(uci: &str) -> Option<Square> {
     uci.get(0..2)?.parse().ok()
 }
@@ -72,8 +59,6 @@ impl AnalysisPage {
         }
     }
 
-    /// The position shown can be practised: chess or Chess960, a game still going on, the
-    /// engine ready and allowed.
     #[doc(hidden)]
     pub fn can_practise_computer(&self, cx: &App) -> bool {
         self.standard_rules()
@@ -82,7 +67,6 @@ impl AnalysisPage {
             && super::game_over(self.position().as_ref()).is_none()
     }
 
-    /// Practise from the position shown, playing the side to move.
     pub(crate) fn start_computer_practice(&mut self, cx: &mut Context<Self>) {
         self.stop_computer_practice(cx);
         self.stop_practice(cx);
@@ -100,22 +84,21 @@ impl AnalysisPage {
                 return;
             }
         };
-        let base = practice.moves().len();
-        let orientation = self.orientation;
+        let moves_before = practice.moves().len();
+        let orientation_before = self.orientation;
         self.orientation = practice.color();
         self.computer = Some(ComputerPractice {
             practice,
             paths: vec![self.path.clone()],
-            base,
+            moves_before,
             search: None,
             hinted: false,
             error: None,
-            orientation,
+            orientation_before,
             started,
         });
-        // The analysis engine would tell the moves: it rests while you practise.
         self.analyse(cx);
-        self.computer_next(cx);
+        self.send_computer_search(cx);
         self.redraw(cx);
     }
 
@@ -123,7 +106,7 @@ impl AnalysisPage {
         let Some(computer) = self.computer.take() else {
             return;
         };
-        self.orientation = computer.orientation;
+        self.orientation = computer.orientation_before;
         let effects = computer.practice.stop();
         if effects.contains(&Effect::StopEngine) {
             stop_engine(cx);
@@ -132,8 +115,6 @@ impl AnalysisPage {
         self.redraw(cx);
     }
 
-    /// Another game on the board, the practice line deleted or undone, or a live game starting,
-    /// ends practice.
     pub(super) fn check_computer_practice(&mut self, cx: &mut Context<Self>) {
         let Some(computer) = &self.computer else {
             return;
@@ -144,15 +125,12 @@ impl AnalysisPage {
         }
     }
 
-    /// The board shows the position practice is at.
     fn at_computer_position(&self) -> bool {
         self.computer
             .as_ref()
             .is_some_and(|computer| computer.at_end() == self.path)
     }
 
-    /// A move made on the board at the position practised: `Some(kept)` when practice took it,
-    /// `None` to play it as usual (the board shows another position).
     pub(super) fn computer_attempt(&mut self, uci: &str, cx: &mut Context<Self>) -> Option<bool> {
         if !self.at_computer_position() {
             return None;
@@ -165,7 +143,6 @@ impl AnalysisPage {
         };
         let (played, effects) = computer.practice.play(uci, &host);
         if !played {
-            // Not yours to play now: the board played it at once, and it goes back off.
             self.redraw(cx);
             self.board.update(cx, |board, cx| board.undo_move(cx));
             return Some(false);
@@ -180,9 +157,6 @@ impl AnalysisPage {
         Some(kept)
     }
 
-    /// Carry out what the session asks, then send the search due next. A stop is sent only when
-    /// no search follows: a new one supersedes the one before, and a stop the core ran after it
-    /// would end the new one.
     fn computer_effects(&mut self, effects: Vec<Effect>, cx: &mut Context<Self>) {
         let mut stop = false;
         for effect in effects {
@@ -202,7 +176,7 @@ impl AnalysisPage {
                 | Effect::Cancelled => {}
             }
         }
-        if !self.computer_next(cx) && stop {
+        if !self.send_computer_search(cx) && stop {
             if let Some(computer) = &mut self.computer {
                 computer.search = None;
             }
@@ -211,7 +185,6 @@ impl AnalysisPage {
         self.redraw(cx);
     }
 
-    /// The engine's move, played: added to the tree after the practice line.
     fn computer_moved(&mut self, cx: &mut Context<Self>) {
         let Some(computer) = &self.computer else {
             return;
@@ -229,7 +202,6 @@ impl AnalysisPage {
         if let Some(computer) = &mut self.computer {
             computer.paths.push(next.clone());
         }
-        // Looking elsewhere in the tree, you are brought back to the game.
         self.path = next;
         if shown_end && !self.quiet_moves {
             self.move_sound(cx);
@@ -237,8 +209,7 @@ impl AnalysisPage {
         self.changed(cx);
     }
 
-    /// Send the search the session asks for next; whether one started.
-    fn computer_next(&mut self, cx: &mut Context<Self>) -> bool {
+    fn send_computer_search(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(computer) = &mut self.computer else {
             return false;
         };
@@ -304,7 +275,6 @@ impl AnalysisPage {
         self.computer_effects(effects, cx);
     }
 
-    /// Take back your last move, and the engine's reply to it.
     pub(crate) fn computer_takeback(&mut self, cx: &mut Context<Self>) {
         let Some(computer) = &mut self.computer else {
             return;
@@ -318,11 +288,10 @@ impl AnalysisPage {
         if effects.is_empty() {
             return;
         }
-        // The search taken back is not answered.
         computer.search = None;
         computer.hinted = false;
         computer.error = None;
-        let kept = computer.practice.moves().len() - computer.base;
+        let kept = computer.practice.moves().len() - computer.moves_before;
         computer.paths.truncate(kept + 1);
         let path = computer.at_end().to_string();
         self.go_to(&path, cx);
@@ -345,8 +314,6 @@ impl AnalysisPage {
         }
     }
 
-    /// What the board shows while practising: the rating of your move shown, and the piece to
-    /// move once hinted.
     pub(super) fn computer_shapes(&self, dark: bool) -> Option<(Option<Badge>, Option<Square>)> {
         let computer = self.computer.as_ref()?;
         let badge = computer
@@ -367,22 +334,21 @@ impl AnalysisPage {
         Some((badge, hint))
     }
 
-    /// A move's SAN where practice played it, by its index in the moves.
     fn practice_san(&self, index: usize, uci: &str) -> Option<String> {
         let computer = self.computer.as_ref()?;
-        let path = computer.paths.get(index.checked_sub(computer.base)?)?;
+        let path = computer
+            .paths
+            .get(index.checked_sub(computer.moves_before)?)?;
         let fen = &self.root.node_at(path).fen;
         let position = kchess_domain::rules::setup_start(self.root.variant(), fen)?;
         kchess_domain::position::play_uci(&position, uci).map(|played| played.san)
     }
 
-    /// What the card says of your latest move: its rating, and the engine's move where it was
-    /// not the best.
     fn rated_line(&self, palette: &Palette) -> Option<AnyElement> {
         let computer = self.computer.as_ref()?;
         let practice = &computer.practice;
         let (index, rating) = practice.last_move()?;
-        if index < computer.base {
+        if index < computer.moves_before {
             return None;
         }
         let rating = rating?;
@@ -421,7 +387,6 @@ impl AnalysisPage {
         )
     }
 
-    /// The card in place of the engine's lines while practising.
     pub(super) fn render_computer_practice(
         &self,
         cx: &mut Context<Self>,
@@ -476,7 +441,7 @@ impl AnalysisPage {
             .is_some_and(Rating::went_wrong);
         let can_take_back = practice
             .last_move()
-            .is_some_and(|(index, _)| index >= computer.base);
+            .is_some_and(|(index, _)| index >= computer.moves_before);
         let at_position = self.at_computer_position();
         let actions = h_flex()
             .flex_wrap()
@@ -532,7 +497,6 @@ impl AnalysisPage {
     }
 }
 
-/// The rating's glyph after the move, as a review writes it; none for a best or good move.
 fn glyph_after(rating: Rating, glyph: &'static str) -> &'static str {
     if matches!(rating, Rating::Best | Rating::Good) {
         ""
@@ -541,7 +505,6 @@ fn glyph_after(rating: Rating, glyph: &'static str) -> &'static str {
     }
 }
 
-/// Stop the computer's search this window asked for.
 fn stop_engine(cx: &mut App) {
     let stop = cx.global::<AppCore>().request(calls::StopEngine {});
     cx.background_executor()

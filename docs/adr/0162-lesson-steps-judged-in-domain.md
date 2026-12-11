@@ -30,6 +30,12 @@ or a promotion the opponent takes back at once, is not a loss.
   no loss. Promotions add material, so only a drop below the starting material counts as lost
   (`Replay::lost_material`). In `play_status` the opponent's net gain is judged with the opponent to
   move, when your reply could not yet take back what was lost.
+- A reading step (`Task::Read`) faces the board towards the side its chapter's exercises are played
+  for, the nearest playable step after it (else before it), not whoever is to move in its
+  position: a mate shown as a reading has Black to move, yet White gave it (`Lesson::player`).
+- A `visit` step whose moves left cannot finish the walk has no hint: the domain's `hint` gives
+  none, and the engine is not asked, because Stockfish plays chess, not walks
+  (`Lesson::show_hint`).
 
 ## Consequences
 Raising the three-move limit for `mate` tasks, or letting `status` search past what a task has
@@ -38,6 +44,11 @@ recapture and a promotion taken straight back from counting as a loss
 (`a_promotion_taken_straight_back_is_not_a_loss`). The frontend (`crates/kchess-page-practice/src/lesson.rs`)
 must not add its own judging: it asks the domain.
 
+Orienting a reading by its own side to move turns the board around between a reading and the
+exercise it introduces. Falling back to the engine for a `visit` hint would suggest moves that
+are not part of the walk.
+
 ## Where
 - `crates/kchess-domain/src/training/lessons.rs`: `status`, `try_move`, `hint`, `replay`, `play_status`, `mates_within`, `best_defence`, `quickest_mate`, `your_move_again`, `step_problems`
 - `crates/kchess-page-practice/src/lesson.rs`
+- `crates/kchess-page-practice/src/lesson.rs`: `Lesson::player`, `Lesson::show_hint`

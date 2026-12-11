@@ -501,3 +501,7 @@ the old one's status `Superseded by NNNN`.
 | [0496](0496-member-dependencies-named-in-own-rust.md) | A member lists only the dependencies its own Rust names, names workspace crates through the workspace, and shares code only through crates |
 | [0497](0497-profile-credentials-sealed-under-an-os-store-key.md) | A profile's Lichess tokens are sealed with AES-256-GCM under a key the OS credential store keeps, named after the profile |
 | [0498](0498-lichess-sign-in-loopback-callback.md) | The Lichess sign-in answers only its own callback, once, on a bounded loopback server |
+| [0499](0499-visualise-best-per-level-and-length-timed-only.md) | A Visualise run keeps a best per level and length, and only when timed |
+| [0500](0500-visualise-board-names-squares.md) | The Visualise board always names its squares |
+| [0501](0501-practice-tab-trainers-made-when-chosen.md) | Practice makes a tab's trainer when the tab is chosen, and the page holds the keys |
+| [0502](0502-opening-description-and-popularity.md) | An opening's Wikibooks description and popularity are fetched when asked, read loosely and saved for a week |
