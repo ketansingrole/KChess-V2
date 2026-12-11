@@ -259,7 +259,6 @@ crates/kchess-core-testkit/src/host.rs 2
 crates/kchess-core-testkit/src/lib.rs 15
 crates/kchess-core-testkit/src/lichess_http.rs 26
 crates/kchess-core-testkit/src/waits.rs 7
-crates/kchess-core-testkit/src/wire.rs 26
 crates/kchess-core-voice/src/lib.rs 6
 crates/kchess-core-voice/src/voice/recognizer.rs 30
 crates/kchess-core-voice/tests/support/fake_voice.rs 17
@@ -287,7 +286,6 @@ crates/kchess-core/src/facade/teams.rs 2
 crates/kchess-core/src/facade/voice.rs 13
 crates/kchess-core/src/leftovers.rs 13
 crates/kchess-core/src/lib.rs 6
-crates/kchess-core/src/puzzles/attempts.rs 25
 crates/kchess-core/src/themes.rs 6
 crates/kchess-core/tests/core/ai_connection.rs 6
 crates/kchess-core/tests/core/ai_effort.rs 4
@@ -307,7 +305,6 @@ crates/kchess-core/tests/core/facade_online_play.rs 12
 crates/kchess-core/tests/core/facade_puzzles.rs 4
 crates/kchess-core/tests/core/facade_studies.rs 3
 crates/kchess-core/tests/core/facade_tournaments.rs 15
-crates/kchess-core/tests/core/gamedb_edit.rs 26
 crates/kchess-core/tests/core/gamedb_event.rs 9
 crates/kchess-core/tests/core/gamedb_lichess.rs 14
 crates/kchess-core/tests/core/gamedb_master.rs 18
@@ -339,7 +336,6 @@ crates/kchess-delta/src/sums.rs 21
 crates/kchess-delta/src/tests.rs 20
 crates/kchess-delta/src/tree.rs 6
 crates/kchess-delta/src/version.rs 8
-crates/kchess-domain/src/between.rs 25
 crates/kchess-domain/src/calendar.rs 18
 crates/kchess-domain/src/chesscom.rs 17
 crates/kchess-domain/src/color.rs 6
@@ -596,12 +592,10 @@ crates/kchess-ui-app/src/reviews.rs 24
 crates/kchess-ui-app/src/runs.rs 24
 crates/kchess-ui-app/src/setting_notice.rs 10
 crates/kchess-ui-app/src/slow_calls.rs 13
-crates/kchess-ui-app/src/tests.rs 25
 crates/kchess-ui-app/src/timer.rs 6
 crates/kchess-ui-audio/src/lib.rs 13
 crates/kchess-ui-audio/src/sound/synth.rs 16
 crates/kchess-ui-audio/src/voice/bar.rs 24
-crates/kchess-ui-audio/src/voice/control.rs 25
 crates/kchess-ui-board/src/ai.rs 29
 crates/kchess-ui-board/src/assets.rs 6
 crates/kchess-ui-board/src/board/input/drawing.rs 18
@@ -647,7 +641,6 @@ crates/kchess-ui-explorer/src/tests.rs 7
 crates/kchess-ui-nav/src/lib.rs 9
 crates/kchess-ui-nav/src/part.rs 22
 crates/kchess-ui-nav/src/sections.rs 5
-crates/kchess-ui-nav/src/shell.rs 25
 crates/kchess-ui-nav/src/swipe.rs 22
 crates/kchess-ui-nav/src/testing.rs 7
 crates/kchess-ui/src/chart.rs 28

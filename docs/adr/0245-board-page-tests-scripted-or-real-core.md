@@ -18,6 +18,12 @@ time: an answer is ready once the executor runs (`run_until_parked`), and the te
 order answers and events arrive in (`Script::hold`, `Script::emit`). The crates the app is built
 from test their pages against it without building the core.
 
+The app crate's own helpers follow the same split. A real core started with
+`start_core_delivering` sends its events (such as the engine-help lock lifting once its startup
+check ends) from the core's threads, so only a test that waits in real time (`allow_parking`)
+receives them. GPUI opens a window on a later turn of its loop, so a test must run the loop before
+the window exists.
+
 ## Decision
 `Started::scripted` and `Started::scripted_bare` start a scripted core that answers
 `resumeOnline` with no game and `assistanceStatus` with help allowed, as a fresh profile's core
@@ -38,6 +44,12 @@ refuses is answered with that refusal and is neither recorded nor handled. `Scri
 sends `ProfileChanged` with an origin other than the scripted app's own (`CONNECTION`), so views
 read again as they would after another client's write.
 
+`stepped_until` runs the executor until parked, looks at the condition, and sleeps
+10 ms in real time between looks, returning at the first look that holds; `wait_in_real_time`
+fails the test, naming what it waited for, after `REAL_TIME_LIMIT` (30 s), a ceiling for a
+condition that never comes, not a pause. `open_window` runs the loop until parked once after
+asking for the window and fails if the window has not opened by then.
+
 ## Consequences
 A new wait in these tests goes through `wait_within`, so it advances GPUI's clock and, over a
 real core, real time. A test that sets state the core also loads must wait for the core's load
@@ -49,3 +61,4 @@ first, or its state is replaced.
 - `crates/kchess-ui-app/src/tests.rs`: `TestCore`, `start_core_delivering`
 - `apps/gpui/src/e2e/mod.rs`: `TIMEOUT`, `POLL`
 - `crates/kchess-ui-app/src/scripted.rs`: `Script`, `Script::request`, `Script::unscripted`, `Script::changed_elsewhere`, `CONNECTION`
+- `crates/kchess-ui-app/src/tests.rs`: `stepped_until`, `wait_in_real_time`, `REAL_TIME_LIMIT`, `open_window`
