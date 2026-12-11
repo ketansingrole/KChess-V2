@@ -15,9 +15,16 @@ every study (`export_all_studies`) gives its one `Last-Modified` to each study i
 after it was written. `http_date_ms` reads only the IMF-fixdate form, in milliseconds, and
 answers none for anything else.
 
+Download latest on the Studies page's Lichess tab asks `LichessStudyModified`
+only when the offline copy holds Lichess's time (`lichess_modified`), and compares the answer with
+that time, never with this computer's clock. A copy with no time (an upload, an older copy) is
+downloaded; so is one when Lichess gives no time or the question fails, and the download then
+reports what is wrong.
+
 ## Consequences
 A missing or unreadable header leaves the time empty, and the next check downloads. Another date
 form from Lichess would read as none.
 
 ## Where
 - `crates/kchess-core-lichess/src/lichess/studies.rs`: `lichess_study_chapters`, `export_all_studies`, `study_modified`, `http_date_ms`
+- `crates/kchess-page-studies/src/lichess.rs`: `StudiesPage::download`

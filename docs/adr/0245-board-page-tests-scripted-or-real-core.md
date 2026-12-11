@@ -13,6 +13,11 @@ starts, and that read replaces whatever a test set before it landed. The core's 
 a Lichess game left running ends at once on a profile with no account, and engine help stays
 locked until it ends.
 
+The scripted core runs no core, so nothing answers on another thread or in real
+time: an answer is ready once the executor runs (`run_until_parked`), and the test decides the
+order answers and events arrive in (`Script::hold`, `Script::emit`). The crates the app is built
+from test their pages against it without building the core.
+
 ## Decision
 `Started::scripted` and `Started::scripted_bare` start a scripted core that answers
 `resumeOnline` with no game and `assistanceStatus` with help allowed, as a fresh profile's core
@@ -25,6 +30,14 @@ fails after its limit: 30 s for `wait_for`, as the app's end-to-end harness wait
 The `_bare` variants leave the app's live game to tell the pages what they know of it; the others
 stand in for it with `follow_assistance`.
 
+A call nobody scripted fails, as a core that cannot answer it would, and its method
+is listed in `Script::unscripted`, so a test sees what a page asked that it did not expect. Each
+call's answer is made by its handler when the call is made, in call order, and its arguments are
+recorded as the core's checks read them (`Script::calls`, `Script::count`). A call its own check
+refuses is answered with that refusal and is neither recorded nor handled. `Script::changed_elsewhere`
+sends `ProfileChanged` with an origin other than the scripted app's own (`CONNECTION`), so views
+read again as they would after another client's write.
+
 ## Consequences
 A new wait in these tests goes through `wait_within`, so it advances GPUI's clock and, over a
 real core, real time. A test that sets state the core also loads must wait for the core's load
@@ -35,3 +48,4 @@ first, or its state is replaced.
 - `crates/kchess-ui-app/src/scripted.rs`: `start`
 - `crates/kchess-ui-app/src/tests.rs`: `TestCore`, `start_core_delivering`
 - `apps/gpui/src/e2e/mod.rs`: `TIMEOUT`, `POLL`
+- `crates/kchess-ui-app/src/scripted.rs`: `Script`, `Script::request`, `Script::unscripted`, `Script::changed_elsewhere`, `CONNECTION`
