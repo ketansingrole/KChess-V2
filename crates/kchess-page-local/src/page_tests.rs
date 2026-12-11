@@ -1,10 +1,3 @@
-//! The Over the board page over a scripted core, in a shell holding only it (`PageWindow`), drawn
-//! and driven as the players would: moves made on the board and typed, looked back at and taken
-//! back; a game resigned, drawn, mated and lost on time; a new game chosen in its form, with its
-//! variant, start, clock and odds; the game copied and analysed; a saved game resumed, a read or
-//! a save that failed said on the page; and the chess clock pressed, paused, set, turned and run
-//! out. The app's end-to-end tests (`apps/gpui/src/e2e/local.rs`) drive the same over a real core.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -22,14 +15,12 @@ use super::LocalPage;
 
 const MOVE_BOX: &str = "Enter a chess move in SAN or UCI";
 const FEN_FIELD: &str = "Start from a FEN (optional)";
-/// King and pawn against king, White to move: Kd2 is legal here and not from the usual start.
-const ENDGAME: &str = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1";
+const KING_AND_PAWN_ENDGAME: &str = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1";
 
-/// What the analysis board was asked to open: each game's moves, from the move shown.
 #[derive(Clone, Default)]
-struct Board(Rc<RefCell<Vec<String>>>);
+struct OpenedOnAnalysis(Rc<RefCell<Vec<String>>>);
 
-impl AnalysisBoard for Board {
+impl AnalysisBoard for OpenedOnAnalysis {
     fn open(&self, open: Open, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {
         let opened = match open {
             Open::Played { game, review } => format!(
@@ -53,14 +44,12 @@ impl AnalysisBoard for Board {
     }
 }
 
-/// The page as its tests drive it, and the analysis board it opens games on.
 struct Local {
     driver: PageWindow<LocalPage>,
-    board: Board,
+    opened_on_analysis: OpenedOnAnalysis,
 }
 
 impl Local {
-    /// The moves in the move list, in order.
     fn moves(&mut self) -> Vec<String> {
         self.drawn(|window, _| {
             (0usize..)
@@ -70,7 +59,6 @@ impl Local {
         })
     }
 
-    /// Who is to move on the board, as it describes itself.
     fn side_to_move(&mut self) -> &'static str {
         let description = self.drawn(|window, _| {
             window
@@ -87,7 +75,6 @@ impl Local {
         }
     }
 
-    /// The status line's title, and what it says under it.
     fn status(&mut self) -> Option<(String, Option<String>)> {
         self.drawn(|window, _| {
             window.try_find("status-banner").map(|banner| {
@@ -99,7 +86,6 @@ impl Local {
         })
     }
 
-    /// Each move typed into the move box and played, as the players take turns at it.
     fn type_moves(&mut self, moves: &[&str]) {
         for text in moves {
             self.click_label(MOVE_BOX);
@@ -111,7 +97,6 @@ impl Local {
         assert_eq!(shown[shown.len() - typed.len()..], typed[..]);
     }
 
-    /// Let a dialog's entrance or exit end.
     fn after_animations(&mut self) {
         self.wait(Duration::from_secs(1));
     }
@@ -120,27 +105,23 @@ impl Local {
         self.in_window(|window, cx| window.has_active_dialog(cx))
     }
 
-    /// Clear the field named `label` in the open dialog and type `text` in it.
     fn fill_in(&mut self, label: &str, text: &str) {
         self.click_label(label);
         self.press("secondary-a");
         self.type_text(text);
     }
 
-    /// The new-game form opened from its button.
     fn open_new_game(&mut self) {
         self.click("local-new");
         self.after_animations();
         assert!(self.shows("start-local"), "the new-game form");
     }
 
-    /// Start a game from the open form, and let the form close.
     fn start_from_form(&mut self) {
         self.click("start-local");
         self.after_animations();
     }
 
-    /// The saves the core was asked for of `kind`'s session.
     fn session_saves(&self, kind: SessionKind) -> usize {
         self.script
             .calls::<calls::SaveSession>()
@@ -168,8 +149,6 @@ fn size() -> gpui_kit::Size<Pixels> {
     gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(1000.))
 }
 
-/// The page shown in a window of `size`, over a scripted core holding no saved game whose saves
-/// succeed; `script` says what else the core answers before the page is made.
 fn open_sized(
     cx: &mut gpui_kit::TestAppContext,
     size: gpui_kit::Size<Pixels>,
@@ -183,8 +162,8 @@ fn open_sized(
         .answer::<calls::RemoveArchivedGame>(())
         .answer::<calls::PlayedGames>(Vec::new());
     script(&core);
-    let board = Board::default();
-    let analysis = board.clone();
+    let opened_on_analysis = OpenedOnAnalysis::default();
+    let analysis = opened_on_analysis.clone();
     app.with_window(|_, cx| {
         kchess_ui_app::played::init(&Library::default(), cx);
         cx.set_global(Analysis(Rc::new(analysis)));
@@ -193,18 +172,18 @@ fn open_sized(
     let mut driver = PageWindow::open(app, core, size, LocalPage::new);
     driver.show();
     driver.settle();
-    Local { driver, board }
+    Local {
+        driver,
+        opened_on_analysis,
+    }
 }
 
-/// `open_sized` in the usual window, once the saved game (none) is read.
 fn open(cx: &mut gpui_kit::TestAppContext) -> Local {
     let mut page = open_sized(cx, size(), |_| {});
     assert!(page.read(LocalPage::resumed), "the saved game was read");
     page
 }
 
-/// The players take turns at one board, by the pointer, by dragging and by typing; the board
-/// does not turn, and each move is saved shortly after, the game's place in Game history too.
 #[gpui_kit::test]
 fn the_players_take_turns_at_one_board(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx);
@@ -231,8 +210,6 @@ fn the_players_take_turns_at_one_board(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
-/// Resign asks first, for the side to move; Cancel keeps the game, Resign gives it to the other
-/// side.
 #[gpui_kit::test]
 fn resigning_asks_first_then_the_other_side_wins(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx);
@@ -268,8 +245,6 @@ fn resigning_asks_first_then_the_other_side_wins(cx: &mut gpui_kit::TestAppConte
     assert!(page.status().is_none(), "the game is on again");
 }
 
-/// Copy PGN writes the game, dated today and with its result, to the clipboard; Analyse opens it
-/// on the analysis board at the move shown. Neither is offered before a move.
 #[gpui_kit::test]
 fn the_game_is_copied_and_analysed(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx);
@@ -292,13 +267,11 @@ fn the_game_is_copied_and_analysed(cx: &mut gpui_kit::TestAppContext) {
     page.click(("move", 0usize));
     page.click("local-analyse");
     assert_eq!(
-        page.board.0.borrow().clone(),
+        page.opened_on_analysis.0.borrow().clone(),
         ["Standard e2e4 e7e5 at Some(1)"]
     );
 }
 
-/// The new-game form refuses a start it cannot play, asks before replacing a game on, and starts
-/// the position typed once asked; the next form opens on that position.
 #[gpui_kit::test]
 fn a_new_game_needs_a_valid_start_and_asks_before_replacing_one(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx);
@@ -312,7 +285,7 @@ fn a_new_game_needs_a_valid_start_and_asks_before_replacing_one(cx: &mut gpui_ki
     assert_eq!(page.moves(), ["e4"]);
 
     page.open_new_game();
-    page.fill_in(FEN_FIELD, ENDGAME);
+    page.fill_in(FEN_FIELD, KING_AND_PAWN_ENDGAME);
     assert!(page.enabled("start-local"));
     page.start_from_form();
     assert!(page.shows_label("Start a new game?"));
@@ -321,7 +294,7 @@ fn a_new_game_needs_a_valid_start_and_asks_before_replacing_one(cx: &mut gpui_ki
     assert_eq!(page.moves(), ["e4"], "the game on is kept");
 
     page.open_new_game();
-    page.fill_in(FEN_FIELD, ENDGAME);
+    page.fill_in(FEN_FIELD, KING_AND_PAWN_ENDGAME);
     page.start_from_form();
     page.click("ok");
     page.after_animations();
@@ -336,13 +309,11 @@ fn a_new_game_needs_a_valid_start_and_asks_before_replacing_one(cx: &mut gpui_ki
     });
     assert_eq!(
         typed.as_deref(),
-        Some(ENDGAME),
+        Some(KING_AND_PAWN_ENDGAME),
         "the form opens on this game's start"
     );
 }
 
-/// A saved game that could not be read is said on the page, and the board takes no move over it
-/// until the players start a game of their own, which is saved from then on.
 #[gpui_kit::test]
 fn a_saved_game_that_could_not_be_read_is_kept(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open_sized(cx, size(), |script| {
@@ -374,9 +345,6 @@ fn a_saved_game_that_could_not_be_read_is_kept(cx: &mut gpui_kit::TestAppContext
     );
 }
 
-/// A saved game holding a move the rules refuse goes on from the last legal move. The moves from
-/// that one were kept and never played, and every move the players made after was refused too:
-/// the board took no move at all. White resigning on its own move then gives Black the game.
 #[gpui_kit::test]
 fn a_saved_game_goes_on_from_its_last_legal_move(cx: &mut gpui_kit::TestAppContext) {
     let mut game = LocalGame::resume(None, 0.).expect("a new game");

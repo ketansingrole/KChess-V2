@@ -1,22 +1,14 @@
-//! Famous games to guess through without bringing one: the games of Wikipedia's "List of chess
-//! games" that have an article of their own, the moves as that article gives them, grouped by the
-//! list's eras. Wikipedia's selection and move text are CC BY-SA 4.0 (THIRD_PARTY_NOTICES.md).
 use kchess_ui::text;
 
-/// A famous game: how it is listed, and its PGN.
 pub(crate) struct Classic {
-    /// The name it is known by, when it has one.
     pub name: Option<text::Message>,
-    /// Its players, as the list names them: "Anderssen–Kieseritzky".
     pub players: &'static str,
     pub year: u16,
-    /// The list's section it is under.
     pub era: &'static str,
     pub pgn: &'static str,
 }
 
 pub(crate) const CLASSICS: [Classic; 22] = [
-    // Wikipedia: "McDonnell–La Bourdonnais, match 4, game 16".
     Classic {
         name: None,
         players: "McDonnell–La Bourdonnais",
@@ -35,7 +27,6 @@ Rae8 17. Ne4 Bd8 18. c5 Qc6 19. f3 Be7 20. Rac1 f5 21. Qc4+ Kh8 22. Ba4 Qh6 23. 
 24. c6 exf3 25. Rc2 Qe3+ 26. Kh1 Bc8 27. Bd7 f2 28. Rf1 d3 29. Rc3 Bxd7 30. cxd7 e4 31. Qc8
 Bd8 32. Qc4 Qe1 33. Rc1 d2 34. Qc5 Rg8 35. Rd1 e3 36. Qc3 Qxd1 37. Rxd1 e2 0-1"#,
     },
-    // Wikipedia: "Immortal Game".
     Classic {
         name: Some(text::practice::THE_IMMORTAL_GAME),
         players: "Anderssen–Kieseritzky",
@@ -52,7 +43,6 @@ Bd8 32. Qc4 Qe1 33. Rc1 d2 34. Qc5 Rg8 35. Rd1 e3 36. Qc3 Qxd1 37. Rxd1 e2 0-1"#
 c6 10. g4 Nf6 11. Rg1 cxb5 12. h4 Qg6 13. h5 Qg5 14. Qf3 Ng8 15. Bxf4 Qf6 16. Nc3 Bc5
 17. Nd5 Qxb2 18. Bd6 Bxg1 19. e5 Qxa1+ 20. Ke2 Na6 21. Nxg7+ Kd8 22. Qf6+ Nxf6 23. Be7 1-0"#,
     },
-    // Wikipedia: "Evergreen Game".
     Classic {
         name: Some(text::practice::THE_EVERGREEN_GAME),
         players: "Anderssen–Dufresne",
@@ -70,7 +60,6 @@ Qg6 10. Re1 Nge7 11. Ba3 b5 12. Qxb5 Rb8 13. Qa4 Bb6 14. Nbd2 Bb7 15. Ne4 Qf5 16
 17. Nf6+ gxf6 18. exf6 Rg8 19. Rad1 Qxf3 20. Rxe7+ Nxe7 21. Qxd7+ Kxd7 22. Bf5+ Ke8 23. Bd7+
 Kf8 24. Bxe7# 1-0"#,
     },
-    // Wikipedia: "Opera Game".
     Classic {
         name: Some(text::practice::THE_OPERA_GAME),
         players: "Morphy–Duke of Brunswick and Count Isouard",
@@ -87,7 +76,6 @@ Kf8 24. Bxe7# 1-0"#,
 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+
 Nxd7 16. Qb8+ Nxb8 17. Rd8 1-0"#,
     },
-    // Wikipedia: "Immortal Draw".
     Classic {
         name: Some(text::practice::THE_IMMORTAL_DRAW),
         players: "Hamppe–Meitner",
@@ -104,7 +92,6 @@ Nxd7 16. Qb8+ Nxb8 17. Rd8 1-0"#,
 9. a3 Qxa4+ 10. Kxa4 Nc5+ 11. Kb4 a5+ 12. Kxc5 Ne7 13. Bb5+ Kd8 14. Bc6 b6+ 15. Kb5 Nxc6
 16. Kxc6 Bb7+ 17. Kb5 Ba6+ 18. Kc6 Bb7+ 1/2-1/2"#,
     },
-    // Wikipedia: "Lasker versus Bauer, Amsterdam, 1889".
     Classic {
         name: None,
         players: "Lasker–Bauer",
@@ -124,7 +111,6 @@ Nxd7 16. Qb8+ Nxb8 17. Rd8 1-0"#,
 31. Qxf6+ Ke8 32. Qh8+ Ke7 33. Qg7+ Kxe6 34. Qxb7 Rd6 35. Qxa6 d4 36. exd4 cxd4 37. h4 d3
 38. Qxd3 1-0"#,
     },
-    // Wikipedia: "Rotlewi versus Rubinstein".
     Classic {
         name: None,
         players: "Rotlewi–Rubinstein",
@@ -142,7 +128,6 @@ Nxd7 16. Qb8+ Nxb8 17. Rd8 1-0"#,
 17. f4 Bc7 18. e4 Rac8 19. e5 Bb6+ 20. Kh1 Ng4 21. Be4 Qh4 22. g3 Rxc3 23. gxh4 Rd2 24. Qxd2
 Bxe4+ 25. Qg2 Rh3 0-1"#,
     },
-    // Wikipedia: "Levitsky versus Marshall".
     Classic {
         name: None,
         players: "Levitsky–Marshall",
@@ -160,7 +145,6 @@ Be6 10. Nd4 Bxc5 11. Nxe6 fxe6 12. Bg4 Qd6 13. Bh3 Rae8 14. Qd2 Bb4 15. Bxf6 Rxf
 Qc5 17. Qe2 Bxc3 18. bxc3 Qxc3 19. Rxd5 Nd4 20. Qh5 Ref8 21. Re5 Rh6 22. Qg5 Rxh3 23. Rc5
 Qg3 0-1"#,
     },
-    // Wikipedia: "Immortal Zugzwang Game".
     Classic {
         name: Some(text::practice::THE_IMMORTAL_ZUGZWANG_GAME),
         players: "Sämisch–Nimzowitsch",
@@ -178,7 +162,6 @@ cxd5 10. Bf4 a6 11. Rc1 b5 12. Qb3 Nc6 13. Nxc6 Bxc6 14. h3 Qd7 15. Kh2 Nh5 16. 
 17. Qd1 b4 18. Nb1 Bb5 19. Rg1 Bd6 20. e4 fxe4 21. Qxh5 Rxf2 22. Qg5 Raf8 23. Kh1 R8f5
 24. Qe3 Bd3 25. Rce1 h6 0-1"#,
     },
-    // Wikipedia: "Polish Immortal".
     Classic {
         name: Some(text::practice::THE_POLISH_IMMORTAL),
         players: "Glucksberg–Najdorf",
@@ -195,7 +178,6 @@ cxd5 10. Bf4 a6 11. Rc1 b5 12. Qb3 Nc6 13. Nxc6 Bxc6 14. h3 Qd7 15. Kh2 Nh5 16. 
 Bxh2+ 10. Kh1 Ng4 11. f4 Qe8 12. g3 Qh5 13. Kg2 Bg1 14. Nxg1 Qh2+ 15. Kf3 e5 16. dxe5 Ndxe5+
 17. fxe5 Nxe5+ 18. Kf4 Ng6+ 19. Kf3 f4 20. exf4 Bg4+ 21. Kxg4 Ne5+ 22. fxe5 h5# 0-1"#,
     },
-    // Wikipedia: "Peruvian Immortal".
     Classic {
         name: Some(text::practice::THE_PERUVIAN_IMMORTAL),
         players: "Canal–NN",
@@ -211,7 +193,6 @@ Bxh2+ 10. Kh1 Ng4 11. f4 Qe8 12. g3 Qh5 13. Kg2 Bg1 14. Nxg1 Qh2+ 15. Kf3 e5 16.
 1. e4 d5 2. exd5 Qxd5 3. Nc3 Qa5 4. d4 c6 5. Nf3 Bg4 6. Bf4 e6 7. h3 Bxf3 8. Qxf3 Bb4 9. Be2
 Nd7 10. a3 O-O-O 11. axb4 Qxa1+ 12. Kd2 Qxh1 13. Qxc6+ bxc6 14. Ba6# 1-0"#,
     },
-    // Wikipedia: "Botvinnik versus Capablanca, AVRO 1938".
     Classic {
         name: None,
         players: "Botvinnik–Capablanca",
@@ -231,7 +212,6 @@ b6 10. O-O Ba6 11. Bxa6 Nxa6 12. Bb2 Qd7 13. a4 Rfe8 14. Qd3 c4 15. Qc2 Nb8 16. 
 32. Qg5+ Kf8 33. Qxf6+ Kg8 34. e7 Qc1+ 35. Kf2 Qc2+ 36. Kg3 Qd3+ 37. Kh4 Qe4+ 38. Kxh5 Qe2+
 39. Kh4 Qe4+ 40. g4 Qe1+ 41. Kh5 1-0"#,
     },
-    // Wikipedia: "Uruguayan Immortal".
     Classic {
         name: Some(text::practice::THE_URUGUAYAN_IMMORTAL),
         players: "Molinari–Roux Cabral",
@@ -250,7 +230,6 @@ O-O 18. Bd2 a5 19. Nb5 Qa8 20. Nbd6 Bxg2 21. Nxc8 Rxc8 22. Re1 Bf3 23. Qf1 Qd5 2
 25. bxc4 Qh5 26. Bf4 Ng4 27. Be2 Nde5 28. h3 Bc5 29. Bg3 Nxf2 30. Bxf2 Qg5+ 31. Kh2 Qf4+
 32. Bg3 Bg1+ 33. Qxg1 Ng4+ 0-1"#,
     },
-    // Wikipedia: "Game of the Century (chess)".
     Classic {
         name: Some(text::practice::THE_GAME_OF_THE_CENTURY),
         players: "Byrne–Fischer",
@@ -270,7 +249,6 @@ Rfe8+ 17. Kf1 Be6 18. Bxb6 Bxc4+ 19. Kg1 Ne2+ 20. Kf1 Nxd4+ 21. Kg1 Ne2+ 22. Kf1
 30. Nxe1 Bd5 31. Nf3 Ne4 32. Qb8 b5 33. h4 h5 34. Ne5 Kg7 35. Kg1 Bc5+ 36. Kf1 Ng3+ 37. Ke1
 Bb4+ 38. Kd1 Bb3+ 39. Kc1 Ne2+ 40. Kb1 Nc3+ 41. Kc1 Rc2 0-1"#,
     },
-    // Wikipedia: "Immortal Losing Game".
     Classic {
         name: Some(text::practice::THE_IMMORTAL_LOSING_GAME),
         players: "Śliwa–Bronstein",
@@ -288,7 +266,6 @@ Bb4+ 38. Kd1 Bb3+ 39. Kc1 Ne2+ 40. Kb1 Nc3+ 41. Kc1 Rc2 0-1"#,
 17. Bxf8 Rxf8 18. dxc5 Nd5 19. f4 Rd8 20. N2c3 Ndb4 21. Nd6 Qf8 22. Nxb7 Nd4 23. Nxd8 Bb5
 24. Nxe6 Bd3 25. Bd5 Qf5 26. Nxd4+ Qxd5 27. Nc2 Bxc3 28. bxc3 Qxa2 29. cxb4 1-0"#,
     },
-    // Wikipedia: "World Chess Championship 1972".
     Classic {
         name: None,
         players: "Fischer–Spassky, game 6",
@@ -308,7 +285,6 @@ Nf8 25. b3 a5 26. f5 exf5 27. Rxf5 Nh7 28. Rcf1 Qd8 29. Qg3 Re7 30. h4 Rbb7 31. 
 32. Qe5 Qe8 33. a4 Qd8 34. R1f2 Qe8 35. R2f3 Qd8 36. Bd3 Qe8 37. Qe4 Nf6 38. Rxf6 gxf6
 39. Rxf6 Kg8 40. Bc4 Kh8 41. Qf4 1-0"#,
     },
-    // Wikipedia: "World Chess Championship 1972".
     Classic {
         name: None,
         players: "Spassky–Fischer, game 11",
@@ -326,7 +302,6 @@ Qa3 10. Bxf6 gxf6 11. Be2 h5 12. O-O Nc6 13. Kh1 Bd7 14. Nb1 Qb4 15. Qe3 d5 16. 
 17. c4 Nf5 18. Qd3 h4 19. Bg4 Nd6 20. N1d2 f5 21. a3 Qb6 22. c5 Qb5 23. Qc3 fxg4 24. a4 h3
 25. axb5 hxg2+ 26. Kxg2 Rh3 27. Qf6 Nf5 28. c6 Bc8 29. dxe6 fxe6 30. Rfe1 Be7 31. Rxe6 1-0"#,
     },
-    // Wikipedia: "World Chess Championship 1972".
     Classic {
         name: None,
         players: "Spassky–Fischer, game 13",
@@ -350,7 +325,6 @@ Rxd2 54. Kxd2 b4 55. h4 Kb5 56. h5 c4 57. Ra1 gxh5 58. g6 h4 59. g7 h3 60. Be7 R
 h2 62. Kc2 Kc6 63. Rd1 b3+ 64. Kc3 h1=Q 65. Rxh1 Kd5 66. Kb2 f4 67. Rd1+ Ke4 68. Rc1 Kd3
 69. Rd1+ Ke2 70. Rc1 f3 71. Bc5 Rxg7 72. Rxc4 Rd7 73. Re4+ Kf1 74. Bd4 f2 0-1"#,
     },
-    // Wikipedia: "Deep Blue versus Kasparov, 1996, Game 1".
     Classic {
         name: None,
         players: "Deep Blue–Kasparov, 1996 game 1",
@@ -369,7 +343,6 @@ cxd4 10. cxd4 Bb4 11. a3 Ba5 12. Nc3 Qd6 13. Nb5 Qe7 14. Ne5 Bxe2 15. Qxe2 O-O 1
 24. Rxd5 exd5 25. b3 Kh8 26. Qxb6 Rg8 27. Qc5 d4 28. Nd6 f4 29. Nxb7 Ne5 30. Qd5 f3 31. g3
 Nd3 32. Rc7 Re8 33. Nd6 Re1+ 34. Kh2 Nxf2 35. Nxf7+ Kg7 36. Ng5+ Kh6 37. Rxh7+ 1-0"#,
     },
-    // Wikipedia: "Deep Blue versus Kasparov, 1997, Game 6".
     Classic {
         name: None,
         players: "Deep Blue–Kasparov, 1997 game 6",
@@ -386,7 +359,6 @@ Nd3 32. Rc7 Re8 33. Nd6 Re1+ 34. Kh2 Nxf2 35. Nxf7+ Kg7 36. Ng5+ Kh6 37. Rxh7+ 1
 9. O-O fxe6 10. Bg6+ Kd8 11. Bf4 b5 12. a4 Bb7 13. Re1 Nd5 14. Bg3 Kc8 15. axb5 cxb5 16. Qd3
 Bc6 17. Bf5 exf5 18. Rxe7 Bxe7 19. c4 1-0"#,
     },
-    // Wikipedia: "Kasparov's Immortal".
     Classic {
         name: Some(text::practice::KASPAROVS_IMMORTAL),
         players: "Kasparov–Topalov",
@@ -406,7 +378,6 @@ Bb7 10. a3 e5 11. O-O-O Qe7 12. Kb1 a6 13. Nc1 O-O-O 14. Nb3 exd4 15. Rxd4 c5 16
 31. Qxf6 Kxa3 32. Qxa6+ Kxb4 33. c3+ Kxc3 34. Qa1+ Kd2 35. Qb2+ Kd1 36. Bf1 Rd2 37. Rd7 Rxd7
 38. Bxc4 bxc4 39. Qxh8 Rd3 40. Qa8 c3 41. Qa4+ Ke1 42. f4 f5 43. Kc1 Rd2 44. Qa7 1-0"#,
     },
-    // Wikipedia: "Kasparov versus the World".
     Classic {
         name: Some(text::practice::KASPAROV_VERSUS_THE_WORLD),
         players: "Kasparov–the World",
@@ -431,7 +402,6 @@ Kc2 46. Rh1 d3 47. Kf5 b1=Q 48. Rxb1 Kxb1 49. Kxg6 d2 50. h8=Q d1=Q 51. Qh7 b5 5
     },
 ];
 
-/// The eras of the list, in order, each with its games' indices in `CLASSICS`.
 pub(crate) fn eras() -> Vec<(&'static str, Vec<usize>)> {
     let mut eras: Vec<(&'static str, Vec<usize>)> = Vec::new();
     for (index, classic) in CLASSICS.iter().enumerate() {
@@ -443,7 +413,6 @@ pub(crate) fn eras() -> Vec<(&'static str, Vec<usize>)> {
     eras
 }
 
-/// The side to guess a game as: the winner's, White after a draw.
 pub(crate) fn winner(pgn: &str) -> shakmaty::Color {
     if pgn.contains("[Result \"0-1\"]") {
         shakmaty::Color::Black
@@ -459,12 +428,9 @@ mod tests {
     use super::CLASSICS;
     use crate::game::view;
 
-    /// Every famous game replays, legally, to the end its article gives: a move copied wrong
-    /// stops it short or ends it elsewhere.
     #[test]
     fn every_famous_game_replays_to_its_end() {
-        // Plies, and whether the last one mates, as each article's last move and result say.
-        let ends = [
+        let plies_and_mate_by_article = [
             (74, false),
             (45, true),
             (47, true),
@@ -488,7 +454,7 @@ mod tests {
             (87, false),
             (123, false),
         ];
-        for (classic, (plies, mates)) in CLASSICS.iter().zip(ends) {
+        for (classic, (plies, mates)) in CLASSICS.iter().zip(plies_and_mate_by_article) {
             let game = super::super::guess::loaded(classic.pgn)
                 .unwrap_or_else(|problem| panic!("{}: {problem}", classic.players));
             assert_eq!(game.0.len(), plies, "{}", classic.players);

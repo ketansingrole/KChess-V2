@@ -1,8 +1,3 @@
-//! A player's rating history in every speed at once (on Players): a
-//! line per speed in its own colour, chips that show or hide each with its current rating, and a
-//! range. Lichess's history comes first; speeds it has no points for are filled from games. A
-//! FIDE card draws its standard, rapid and blitz ratings the same way (`RatingSpeeds::fide`).
-
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -26,8 +21,6 @@ use kchess_ui_data::rating_history::{
     DAY_MS, Retry, chart_dates, has_points, rating_domain, series_points,
 };
 
-/// Colour follows the speed, never its rank: each keeps its slot when others are hidden. One
-/// variant, the most played, takes the last slot.
 const FIXED_SLOT_KEYS: [&str; 7] = [
     "bullet",
     "blitz",
@@ -39,15 +32,12 @@ const FIXED_SLOT_KEYS: [&str; 7] = [
 ];
 const VARIANT_SLOT: usize = 8;
 
-/// The ranges a chart offers, as labels and days (0 for all of it), and what it says with no
-/// line to draw.
 pub(crate) struct Wording {
     ranges: &'static [(text::Message, f64)],
     none: text::Message,
     too_few: text::Message,
 }
 
-/// A Lichess player's: ratings change game by game.
 const LICHESS: Wording = Wording {
     ranges: &[
         (text::Message::verbatim("1M"), 31.),
@@ -59,7 +49,6 @@ const LICHESS: Wording = Wording {
     too_few: text::players::NOT_ENOUGH_RATED_GAMES_IN_THIS,
 };
 
-/// A FIDE player's: FIDE publishes ratings once a month.
 const FIDE: Wording = Wording {
     ranges: &[
         (text::Message::verbatim("1Y"), 366.),
@@ -70,7 +59,6 @@ const FIDE: Wording = Wording {
     too_few: text::players::NOT_ENOUGH_RATINGS_IN_THIS_RANGE,
 };
 
-/// The speed whose colour a line takes: FIDE's standard is classical chess.
 fn slot_key(key: &str) -> &str {
     if key.eq_ignore_ascii_case("standard") {
         "classical"
@@ -83,18 +71,14 @@ fn slot_color(slot: usize, dark: bool) -> Hsla {
     kchess_ui::theme::categorical(slot, dark)
 }
 
-/// One speed's line.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Speed {
-    /// Its perf key (`blitz`): what hiding and current ratings go by.
     pub key: String,
     pub name: String,
     pub slot: usize,
-    /// UTC days and ratings, oldest first.
     pub points: Vec<(f64, f64)>,
 }
 
-/// The speeds in a rating history with points, in slot order; puzzles are left out.
 pub(crate) fn speeds(history: &[RatingSeries]) -> Vec<Speed> {
     let with_points: Vec<Speed> = history
         .iter()
@@ -121,7 +105,6 @@ pub(crate) fn speeds(history: &[RatingSeries]) -> Vec<Speed> {
             })
         })
         .collect();
-    // More than eight lines cannot stay apart; the most played variant gets the last slot.
     if let Some(variant) = with_points
         .iter()
         .filter(|speed| !FIXED_SLOT_KEYS.contains(&slot_key(&speed.key)))
@@ -136,9 +119,6 @@ pub(crate) fn speeds(history: &[RatingSeries]) -> Vec<Speed> {
     chosen
 }
 
-/// One row per day any shown speed changed, each speed with the rating it had then (a rating
-/// holds until the next rated game; before its first game a speed has none). From `since` on,
-/// with the ratings at `since` first so the lines begin at the left edge; 0 for all of them.
 pub(crate) fn rows(shown: &[&Speed], since: f64) -> Vec<(f64, Vec<Option<f64>>)> {
     let mut dates: Vec<f64> = shown
         .iter()
@@ -178,21 +158,16 @@ pub(crate) fn rows(shown: &[&Speed], since: f64) -> Vec<(f64, Vec<Option<f64>>)>
 pub(crate) struct RatingSpeeds {
     official: Vec<RatingSeries>,
     fallback: Vec<RatingSeries>,
-    /// The player's ratings now by perf key.
     current: BTreeMap<String, UserPerf>,
     hidden: HashSet<String>,
     range: text::Message,
     chart: Entity<LineChart>,
-    /// Said under a chart drawn from games.
     games_hint: SharedString,
-    /// Said, with a way to ask again, when Lichess sent nothing to chart.
     withheld: Option<(SharedString, Retry)>,
-    /// The player's history has come (`set`): until then the chart's place says it is loading.
     loaded: bool,
     wording: &'static Wording,
 }
 
-/// The chart's height, which its place keeps in every state.
 const CHART_HEIGHT: Pixels = px(260.);
 
 impl RatingSpeeds {
@@ -200,7 +175,6 @@ impl RatingSpeeds {
         RatingSpeeds::with(games_hint, &LICHESS, cx)
     }
 
-    /// A FIDE player's history: by the year, ratings from FIDE's monthly lists.
     pub(crate) fn fide(cx: &mut Context<Self>) -> RatingSpeeds {
         RatingSpeeds::with("", &FIDE, cx)
     }
@@ -224,8 +198,6 @@ impl RatingSpeeds {
         }
     }
 
-    /// Lichess's history and the one from games (either empty while unknown). Another
-    /// player's history shows every speed again.
     pub(crate) fn set(
         &mut self,
         official: Vec<RatingSeries>,
@@ -239,7 +211,6 @@ impl RatingSpeeds {
         self.draw(cx);
     }
 
-    /// Another player is looked up: their history is on its way.
     pub(crate) fn clear(&mut self, cx: &mut Context<Self>) {
         self.set(Vec::new(), Vec::new(), cx);
         self.loaded = false;
@@ -264,7 +235,6 @@ impl RatingSpeeds {
         cx.notify();
     }
 
-    /// Lichess's own wins; games fill speeds it has no points for.
     fn history(&self) -> Vec<RatingSeries> {
         merge_rating_series(&self.official, &self.fallback)
     }
@@ -347,7 +317,6 @@ impl RatingSpeeds {
         cx.notify();
     }
 
-    /// A speed's chip: its colour (an outline while hidden), name, rating now and its change.
     fn chip(&self, speed: &Speed, cx: &mut Context<Self>, palette: &Palette) -> impl IntoElement {
         let hidden = self.hidden.contains(&speed.key);
         let current = self.current.get(&speed.key);
@@ -430,8 +399,6 @@ impl RatingSpeeds {
 }
 
 impl RatingSpeeds {
-    /// The ranges of time to show, as the compact pills every page's small choices use, spaced
-    /// as they are.
     fn range_pills(&self, palette: &Palette, cx: &Context<Self>) -> impl IntoElement {
         let page = cx.entity().downgrade();
         let ranges_of = self.wording.ranges;
@@ -483,8 +450,6 @@ impl Render for RatingSpeeds {
             .map(|speed| self.chip(speed, cx, &palette).into_any_element())
             .collect();
         let ranges = self.range_pills(&palette, cx);
-        // Every state takes the chart's height: the card held "No rated games yet" in one line
-        // while the history loaded, then grew by the chart and pushed the cards under it down.
         let area = |child: AnyElement| {
             div()
                 .id("rating-speeds-area")

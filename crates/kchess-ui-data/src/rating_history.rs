@@ -1,6 +1,3 @@
-//! A player's rating history by mode and range (Home's activity and Players): Lichess's own
-//! history, with modes it has no points for filled from games.
-
 use kchess_ui::locale::Form;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -20,7 +17,6 @@ use kchess_contracts::types::RatingSeries;
 use kchess_domain::records::ratings::merge_rating_series;
 use kchess_ui::icon;
 
-/// The chart's speeds, by perf key.
 const MODES: [(&str, text::Message); 6] = [
     ("bullet", text::SPEED_BULLET),
     ("blitz", text::SPEED_BLITZ),
@@ -40,18 +36,13 @@ fn range_label(range: &str) -> String {
     }
 }
 
-/// A small select's width for `label`: its text at 12px, padding and the chevron.
 fn fit_select(label: &str) -> Pixels {
     px(label.chars().count() as f32 * 7. + 40.)
 }
 pub const DAY_MS: f64 = 86_400_000.;
-/// Ratings are padded by this much above and below.
 const RATING_PAD: f64 = 15.;
-/// Longer than this, dates read as month and year.
 const YEARS_SPAN_MS: f64 = 400. * DAY_MS;
 
-/// A rating chart's date, short under the axis and long in its tooltip: with the year once the
-/// chart spans `first` to `last` over a year.
 pub fn chart_dates(first: f64, last: f64) -> impl Fn(f64) -> (SharedString, SharedString) {
     let years = last - first > YEARS_SPAN_MS;
     move |millis| {
@@ -68,7 +59,6 @@ pub fn chart_dates(first: f64, last: f64) -> impl Fn(f64) -> (SharedString, Shar
     }
 }
 
-/// The ratings' lowest and highest, the chart's range padded around them; 0 to 1 for none.
 pub fn rating_domain(ratings: impl Iterator<Item = f64>) -> (f64, f64) {
     let (low, high) = ratings.fold((f64::MAX, f64::MIN), |(low, high), rating| {
         (low.min(rating), high.max(rating))
@@ -83,22 +73,18 @@ pub fn rating_domain(ratings: impl Iterator<Item = f64>) -> (f64, f64) {
 pub type Retry = Rc<dyn Fn(&mut Window, &mut App)>;
 
 pub struct RatingHistory {
-    /// Lichess's rating history, and one rebuilt from games for modes it has none of.
     official: Vec<RatingSeries>,
     fallback: Vec<RatingSeries>,
     mode: String,
-    /// The speed is chosen here, not by the cards beside the chart (Home's).
     mode_picker: bool,
     range: &'static str,
     chart: Entity<LineChart>,
     mode_select: Entity<SelectState<Vec<Choice>>>,
     range_select: Entity<SelectState<Vec<Choice>>>,
-    /// Said under a chart drawn from games.
     games_hint: SharedString,
     _subscriptions: Vec<Subscription>,
 }
 
-/// `[year, month0, day, rating]` as a UTC time and a rating.
 fn point_of(&[year, month0, day, rating]: &[i64; 4]) -> Option<(f64, f64)> {
     let date = jiff::civil::Date::new(
         i16::try_from(year).ok()?,
@@ -109,13 +95,11 @@ fn point_of(&[year, month0, day, rating]: &[i64; 4]) -> Option<(f64, f64)> {
     Some((utc_midnight_millis(date)?, rating as f64))
 }
 
-/// The UTC midnight starting `date`, in milliseconds.
 fn utc_midnight_millis(date: jiff::civil::Date) -> Option<f64> {
     let start = date.to_zoned_datetime(jiff::tz::TimeZone::UTC).ok()?;
     Some(start.timestamp().as_millisecond() as f64)
 }
 
-/// A series' points as UTC times and ratings.
 pub fn series_points(series: &RatingSeries) -> Vec<(f64, f64)> {
     series.points.iter().filter_map(point_of).collect()
 }
@@ -128,12 +112,10 @@ fn points_of(history: &[RatingSeries], mode: &str) -> Vec<(f64, f64)> {
         .unwrap_or_default()
 }
 
-/// Whether a rating history has any points at all.
 pub fn has_points(history: &[RatingSeries]) -> bool {
     history.iter().any(|series| !series.points.is_empty())
 }
 
-/// The earliest time a range shows; 0 for all of it.
 fn range_start(range: &str, now: jiff::Timestamp) -> f64 {
     let days = match range {
         "1M" => 30.,
@@ -225,7 +207,6 @@ impl RatingHistory {
         }
     }
 
-    /// The mode on the chart, as chosen elsewhere (Home's rating cards).
     pub fn show_mode(&mut self, mode: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.mode = mode.to_string();
         self.mode_select.update(cx, |state, cx| {
@@ -234,13 +215,11 @@ impl RatingHistory {
         self.draw(cx);
     }
 
-    /// Leave choosing the speed to the page: the heading names it instead.
     pub fn without_mode_picker(mut self) -> Self {
         self.mode_picker = false;
         self
     }
 
-    /// What is said under a chart drawn from games.
     pub fn set_games_hint(&mut self, hint: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.games_hint = hint.into();
         cx.notify();
@@ -250,7 +229,6 @@ impl RatingHistory {
         &self.mode
     }
 
-    /// Lichess's history and the one from games (either empty while unknown).
     pub fn set(
         &mut self,
         official: Vec<RatingSeries>,
@@ -262,30 +240,25 @@ impl RatingHistory {
         self.draw(cx);
     }
 
-    /// Lichess's history (empty while unknown).
     pub fn set_official(&mut self, official: Vec<RatingSeries>, cx: &mut Context<Self>) {
         self.official = official;
         self.draw(cx);
     }
 
-    /// The history from games, for the modes Lichess has no points for.
     pub fn set_fallback(&mut self, fallback: Vec<RatingSeries>, cx: &mut Context<Self>) {
         self.fallback = fallback;
         self.draw(cx);
     }
 
-    /// Lichess's own wins; games fill modes it has no points for.
     fn history(&self) -> Vec<RatingSeries> {
         merge_rating_series(&self.official, &self.fallback)
     }
 
-    /// The chosen mode's points come from games.
     fn chart_from_games(&self) -> bool {
         points_of(&self.official, &self.mode).is_empty()
             && !points_of(&self.history(), &self.mode).is_empty()
     }
 
-    /// The chosen mode and range on the chart; a mode without points gives way to one with them.
     fn draw(&mut self, cx: &mut Context<Self>) {
         let history = self.history();
         if points_of(&history, &self.mode).is_empty()
@@ -375,8 +348,6 @@ impl Render for RatingHistory {
                                 },
                                 &palette,
                             ))
-                            // The change's line is kept without points, so the heading's row
-                            // stays one height as they come.
                             .child(
                                 h_flex()
                                     .h(px(18.))
@@ -388,7 +359,6 @@ impl Render for RatingHistory {
                                     })),
                             ),
                     )
-                    // Each only as wide as its choice and chevron.
                     .child(
                         h_flex()
                             .gap(space::S)
@@ -410,8 +380,6 @@ impl Render for RatingHistory {
                             ),
                     ),
             )
-            // The chart's place keeps its height without points: the card grew by the chart as
-            // the history came, and shrank again for a mode or range with none.
             .child(
                 div()
                     .id("rating-history-area")
@@ -439,10 +407,8 @@ impl Render for RatingHistory {
     }
 }
 
-/// The chart's height, which its place keeps without points too.
 const CHART_HEIGHT: Pixels = px(240.);
 
-/// "1712 now · +40 over range", the change colored by its sign.
 fn change_line(change: f64, now: f64, palette: &Palette) -> [AnyElement; 3] {
     [
         div().child(text::data::rating_now(&now)).into_any_element(),
@@ -467,8 +433,7 @@ mod tests {
     use super::point_of;
 
     #[test]
-    fn lichess_points_are_utc_days() {
-        // Lichess counts months from 0.
+    fn lichess_points_are_utc_days_with_months_from_zero() {
         let (date, rating) = point_of(&[2026, 0, 5, 1712]).unwrap();
         assert_eq!(rating, 1712.);
         assert_eq!(
