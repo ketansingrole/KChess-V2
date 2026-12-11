@@ -87,3 +87,10 @@ they were strokes. They draw the same; the drawings are the same kind as the res
 A new colour is a role or a named chess colour in the theme, a new shadow is one of the two levels,
 a new fade is a step, and a new heading takes its role. A colour the theme does not have yet is added there, with the
 light, dark and High contrast reading it needs.
+
+## Where
+- `crates/kchess-ui/src/theme.rs`: `judgment_color` (a review judgment's colour, inaccuracy,
+  mistake or blunder, light and dark, as Lichess draws it), `CATEGORICAL_LIGHT`,
+  `CATEGORICAL_DARK` and `categorical` (the validated categorical palette, light and dark: colours
+  that stay apart from one another for a chart's series or the parts of a whole, the same in
+  every theme), `tint`, `Tint`, `fade`, `data_color`, `paper`, `medal`, `Palette`

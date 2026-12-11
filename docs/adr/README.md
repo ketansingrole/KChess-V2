@@ -463,6 +463,14 @@ the old one's status `Superseded by NNNN`.
 | [0458](0458-people-of-a-rating.md) | Playing like people of a rating copies their opening moves, then draws among engine lines by the review curve |
 | [0459](0459-broadcast-archive-download.md) | Broadcast games are fetched month by month by file name from Lichess's archive, checked, bounded and recorded by the file each import read |
 | [0460](0460-electron-installations-step-through-a-frozen-release.md) | Electron installations update through one frozen stepping-stone release |
+| [0461](0461-gamedb-player-games-download.md) | A player's games download into a database of their own, replaced whole, from a `.partial` file |
+| [0462](0462-bar-segments-round-at-the-bars-ends.md) | A share of a rounded bar rounds itself at the bar's ends |
+| [0463](0463-card-placeholders-a-step-up-in-dark.md) | Placeholders on a card take a step up in dark |
+| [0464](0464-corner-radii.md) | Every box takes one of Lichess's two corner radii, and nested corners stay concentric |
+| [0465](0465-gpui-kit-theme-config.md) | KChess's colours reach GPUI Kit as a JSON theme of a few keys, with a darker dialog overlay |
+| [0466](0466-session-saver-saves-only-after-the-read.md) | A page's unfinished session is saved only once it has been read, and never over one that could not be read |
+| [0467](0467-microphone-opened-off-the-main-thread.md) | The microphone opens on its own thread, waited for off the main thread, and closes if it answers after the wait |
+| [0468](0468-microphone-level-in-decibels.md) | The microphone level meter reads in decibels, and a microphone test names a silent or quiet input |
 | [0481](0481-visualise-questions-answered-by-the-rules.md) | A Visualise round's moves come from a real game, and its question has one answer by the rules |
 | [0482](0482-gamedb-position-index-by-structure.md) | A game database finds positions past the opening tree through their pawn structure, one row a bucket |
 | [0483](0483-gamedb-opening-tree-sorted-runs-and-lone-rows.md) | An import builds the opening tree in bounded memory from sorted runs, and stores a move one game played as that game's id |
