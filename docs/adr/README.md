@@ -333,3 +333,4 @@ the old one's status `Superseded by NNNN`.
 | [0336](0336-engine-path-only-when-trusted.md) | A saved engine path must have been picked by the person, downloaded by KChess or already saved |
 | [0337](0337-puzzle-board-reports-and-its-page-decides.md) | The puzzle board plays one puzzle and reports it; its page keeps score |
 | [0338](0338-watch-feeds-decoded-strictly-without-panics.md) | Lichess's watch feeds are decoded without panicking, keeping only the shapes Lichess sends |
+| [0339](0339-domain-failures-are-a-refusal.md) | A rule of the domain that refuses answers a `Refusal`, and what cannot fail returns no `Result` |
