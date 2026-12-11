@@ -477,3 +477,7 @@ the old one's status `Superseded by NNNN`.
 | [0478](0478-xtask-bench-alternates-builds-and-gates-on-medians.md) | The frame benchmark alternates builds run by run, reports medians, and gates on a least rise |
 | [0479](0479-live-call-keeps-a-profile-read-current.md) | A live call keeps one profile read current, and a change made here wins over reads started before it |
 | [0480](0480-settings-storage-one-bar-of-what-kchess-takes.md) | Settings → Storage shows one bar of what KChess takes, never the disk |
+| [0495](0495-puzzle-run-clock-charged-first-and-save-answer-per-run.md) | A puzzle run's clock is charged before a move is scored, and a save's answer shows only in its own run |
+| [0496](0496-member-dependencies-named-in-own-rust.md) | A member lists only the dependencies its own Rust names, names workspace crates through the workspace, and shares code only through crates |
+| [0497](0497-profile-credentials-sealed-under-an-os-store-key.md) | A profile's Lichess tokens are sealed with AES-256-GCM under a key the OS credential store keeps, named after the profile |
+| [0498](0498-lichess-sign-in-loopback-callback.md) | The Lichess sign-in answers only its own callback, once, on a bounded loopback server |
