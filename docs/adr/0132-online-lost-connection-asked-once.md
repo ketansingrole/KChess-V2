@@ -24,6 +24,7 @@ lane's reports, and only raised, never cleared, by the event lane's.
 In the core, a game stream that Lichess closes cleanly within `SUPERSEDED_WITHIN` (ten seconds)
 of opening, with the game still on, `SUPERSEDED_TIMES` (two) times in a row, is taken to be
 played on another device: it is not reopened, and the loss is reported as `PLAYED_ELSEWHERE`.
+Play on Lichess asks about a loss that came before the page once the shell has shown the page (`window.defer(cx, game::connection_lost)` in its `PageView::shown`).
 
 ## Consequences
 Only a loss the core reported is asked about. A change to the reports' order on launch must keep
@@ -34,3 +35,4 @@ the failure standing.
 - `crates/kchess-page-online/src/game/connection.rs`: `connection_lost`
 - `crates/kchess-core-lichess/src/lichess/online/state.rs`: `SUPERSEDED_WITHIN`, `SUPERSEDED_TIMES`, `PLAYED_ELSEWHERE`
 - `crates/kchess-core-lichess/src/lichess/online/session.rs`: `OnlineSession::listen_loop`
+- `crates/kchess-page-online/src/lib.rs`: `PageView for OnlinePage`, `shown`

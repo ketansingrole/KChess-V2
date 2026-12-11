@@ -1,9 +1,3 @@
-//! Guess the move: a game (a player's or a famous one found here, a master game from the explorer,
-//! or a PGN) is played through and one side's moves are guessed. The local engine looks at each
-//! position while you think, the move played included, so a guess scores against the move played
-//! where it holds up and against the engine's best where it went wrong
-//! (`kchess_domain::training::guess`); the other side's moves are played for you.
-
 use kchess_contracts::calls;
 use kchess_contracts::types::{AnalysisRequestFields, AnalysisUpdate, EngineLine};
 use kchess_ui::space;
@@ -33,15 +27,11 @@ use crate::widgets::{self, Pill, Tone};
 use kchess_ui::icon;
 use kchess_ui_nav::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout, side_padding, tab_bar_height};
 
-/// The other side's move follows a guess after this long.
-const REPLY: Duration = Duration::from_millis(450);
-/// An engine look at a position stops at this depth, or after this long of the engine's search.
+const REPLY_DELAY: Duration = Duration::from_millis(450);
 const PROBE_DEPTH: f64 = 14.;
 const PROBE_TIME: Duration = Duration::from_millis(2000);
-/// The engine's best lines looked at for a guess before searching the guess itself.
-const LINES: u32 = 3;
+const BEST_LINES: u32 = 3;
 
-/// A game to guess through: its start, its moves and who played it.
 #[derive(Clone)]
 struct Game {
     setup: Setup,
@@ -49,12 +39,10 @@ struct Game {
     sans: Vec<String>,
     white: String,
     black: String,
-    /// The year it was played, when its PGN says.
     year: Option<String>,
 }
 
 impl Game {
-    /// The mainline of a standard game's PGN, or why it cannot be guessed.
     fn from_pgn(pgn: &str) -> Result<Game, &'static str> {
         if crate::game::pgn_variant(pgn) != Some(Variant::Standard) {
             return Err("Only standard chess games can be guessed");
@@ -99,29 +87,21 @@ impl Game {
     }
 }
 
-/// A scored guess at a move of the game.
 struct Guessed {
-    /// The move of the game it was a guess at.
     ply: usize,
     san: String,
     played: String,
-    /// The engine's best move there, as it was written.
-    best: Option<String>,
+    best_san: Option<String>,
     judged: Judged,
 }
 
-/// What the engine is looking at.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Probe {
-    /// The position before the guess, at this ply: its best lines.
     Best(usize),
-    /// The position after the move played at this ply, when its best lines leave it out.
     Played(usize),
-    /// The position after the guess being judged.
     Guess,
 }
 
-/// A line's score from the guessing side's point of view; lines are from White's.
 fn eval_of(line: &EngineLine, side: Color) -> Option<Eval> {
     let eval = if let Some(mate) = line.mate {
         Eval::Mate(mate as i32)
@@ -149,28 +129,19 @@ fn points_text(points: u32) -> String {
 pub struct GuessMoves {
     game: Option<Game>,
     side: Color,
-    /// The moves of the game on the board.
     ply: usize,
-    /// A finished game's move looked at instead of its last.
     viewing: Option<usize>,
     guesses: Vec<Guessed>,
-    /// A guess waiting for the engine's verdict.
     pending: Option<String>,
     probe: Option<Probe>,
-    /// The engine's best lines for the position at a ply.
     best: Option<(usize, Vec<EngineLine>)>,
-    /// The engine's evaluation after the move played at a ply (none when it found none).
     played_eval: Option<(usize, Option<Eval>)>,
     engine: PositionEngine,
-    /// Whether the engine is installed; none until the core answers. A guess made before then
-    /// waits for the answer: judged at once, it scored as if there were no engine (Windows CI,
-    /// 2026-11-10: `d5`, not `d5?!`).
     engine_ready: Option<bool>,
     error: Option<String>,
     board: Entity<ChessBoard>,
     layout: PlayLayout,
     move_box: crate::game::surface::MoveBox,
-    /// A guess said aloud, beside the move box as on the game pages.
     voice: VoiceMoves,
     pgn: Entity<TextareaState>,
     finder: Entity<GameFinder>,
@@ -262,7 +233,6 @@ impl GuessMoves {
         }
     }
 
-    /// Guess through a game's PGN as `side` (the side chosen last when none is given).
     pub(crate) fn load(&mut self, pgn: &str, side: Option<Color>, cx: &mut Context<Self>) -> bool {
         match Game::from_pgn(pgn) {
             Ok(game) => {
@@ -290,7 +260,6 @@ impl GuessMoves {
         );
     }
 
-    /// The game from its first move again.
     fn restart(&mut self, cx: &mut Context<Self>) {
         self.stop_engine(cx);
         self.ply = 0;
@@ -303,7 +272,6 @@ impl GuessMoves {
         self.advance(cx);
     }
 
-    /// Back to choosing a game.
     fn close(&mut self, cx: &mut Context<Self>) {
         self.stop_engine(cx);
         self.reply = None;
@@ -326,7 +294,6 @@ impl GuessMoves {
             })
     }
 
-    /// Whether the engine can judge guesses now: installed, and no live Lichess game going on.
     fn engine_usable(&self, cx: &App) -> bool {
         self.engine_ready == Some(true)
             && cx
@@ -336,7 +303,6 @@ impl GuessMoves {
                 .assistance_allowed()
     }
 
-    /// Whether the core has said if the engine is installed; `forget` makes it unsaid again.
     #[cfg(any(test, feature = "test-support"))]
     pub fn engine_status_known(&mut self, forget: bool) -> bool {
         if forget {
@@ -350,8 +316,6 @@ impl GuessMoves {
         self.engine_known(ready, cx);
     }
 
-    /// The core has said whether the engine is installed: look at the position to guess, or
-    /// judge the guess that waited for this.
     fn engine_known(&mut self, ready: bool, cx: &mut Context<Self>) {
         self.engine_ready = Some(ready);
         if let Some(uci) = self.pending.clone() {
@@ -366,7 +330,6 @@ impl GuessMoves {
         self.redraw(cx);
     }
 
-    /// The next step at `ply`: the other side's move, the player's guess, or the end.
     fn advance(&mut self, cx: &mut Context<Self>) {
         let Some(game) = &self.game else {
             return;
@@ -377,7 +340,7 @@ impl GuessMoves {
             let first = self.ply == 0;
             self.reply = Some(cx.spawn(async move |this, cx| {
                 if !first {
-                    cx.background_executor().timer(REPLY).await;
+                    cx.background_executor().timer(REPLY_DELAY).await;
                 }
                 this.update(cx, |this, cx| this.other_move(cx)).ok();
             }));
@@ -406,7 +369,6 @@ impl GuessMoves {
         }
     }
 
-    /// The position to guess from, as voice reads a move in it.
     fn setup_now(&self) -> Setup {
         self.game
             .as_ref()
@@ -418,7 +380,6 @@ impl GuessMoves {
             .unwrap_or_else(|| Setup::standard_at(""))
     }
 
-    /// A spoken move is a guess at this position's move, taken while it is yours to guess.
     fn sync_voice(&mut self, cx: &mut Context<Self>) {
         let (context, line) = match &self.game {
             Some(game) => (
@@ -463,15 +424,12 @@ impl GuessMoves {
         cx.notify();
     }
 
-    /// `text` said clearly, with voice on: as the recognizer's phrase reaches the page.
     #[cfg(any(test, feature = "test-support"))]
     pub fn hear_for_test(&mut self, text: &str, cx: &mut Context<Self>) {
         let heard = self.voice.control.hear_clearly(text);
         self.voice_heard(&heard, cx);
     }
 
-    /// `uci` from the position at `ply` as `position::canonical_uci` writes it, so guesses, the
-    /// moves played and the engine's lines compare (`guess::same_move`).
     fn canonical(&self, uci: &str) -> String {
         self.game
             .as_ref()
@@ -480,14 +438,12 @@ impl GuessMoves {
             .unwrap_or_else(|| uci.to_string())
     }
 
-    /// A guess at the move at `ply`: the move played scores at once; another waits for the engine.
     fn guess(&mut self, uci: String, cx: &mut Context<Self>) {
         let uci = self.canonical(&uci);
         if !self.your_turn() {
             return self.redraw(cx);
         }
         if self.engine_ready.is_none() {
-            // Judged once the core says whether the engine is there (`engine_known`).
             self.pending = Some(uci);
             return self.redraw(cx);
         }
@@ -500,7 +456,6 @@ impl GuessMoves {
         self.redraw(cx);
     }
 
-    /// The evaluation, for the guessing side, of a position the game ends in, without a search.
     fn ended(game: &Game, history: &[String]) -> Option<Eval> {
         let after = view::position_at(&game.setup, history, history.len())?;
         if after.is_checkmate() {
@@ -512,8 +467,6 @@ impl GuessMoves {
         }
     }
 
-    /// The evaluation, for the guessing side, of `uci` at the current ply from the best lines,
-    /// or of the position it ends the game in.
     fn known_eval(&self, uci: &str) -> Option<Eval> {
         let game = self.game.as_ref()?;
         let listed = self.best.as_ref().and_then(|(ply, lines)| {
@@ -533,7 +486,6 @@ impl GuessMoves {
         Self::ended(game, &history)
     }
 
-    /// The best lines are in: the move played is judged from them, or searched while you think.
     fn look_at_played(&mut self, ply: usize, cx: &mut Context<Self>) {
         let Some(played) = self
             .game
@@ -555,8 +507,6 @@ impl GuessMoves {
         self.start_probe(Probe::Played(ply), Some(history), cx);
     }
 
-    /// Score the guess waiting once the engine has looked at the position and the move played,
-    /// searching the position after the guess when neither tells how good it is.
     fn judge_pending(&mut self, cx: &mut Context<Self>) {
         let (Some(uci), Some(game)) = (self.pending.clone(), self.game.clone()) else {
             return;
@@ -567,7 +517,6 @@ impl GuessMoves {
             .filter(|(ply, _)| *ply == self.ply)
             .map(|(_, eval)| eval);
         if !have_best || played_eval.is_none() {
-            // Still looking: the probe under way picks the guess up when it is done.
             if self.probe.is_none() {
                 if have_best {
                     self.look_at_played(self.ply, cx);
@@ -619,7 +568,6 @@ impl GuessMoves {
         self.start_probe(Probe::Guess, Some(history), cx);
     }
 
-    /// Score a guess, show the move played, and go on.
     fn judged(&mut self, uci: &str, evals: Evals, cx: &mut Context<Self>) {
         let Some(game) = &self.game else {
             return;
@@ -638,7 +586,7 @@ impl GuessMoves {
             .unwrap_or_else(|| uci.to_string());
         let played_san = game.sans.get(self.ply).cloned().unwrap_or_default();
         let judged = guess::judge(uci, &played, evals);
-        let best = self
+        let best_san = self
             .best
             .as_ref()
             .and_then(|(_, lines)| lines.first())
@@ -646,7 +594,6 @@ impl GuessMoves {
             .and_then(|best| {
                 let mut line = game.moves[..self.ply].to_vec();
                 line.push(best.clone());
-                // Named only when it is a legal move there.
                 let mut sans = view::sans(&game.setup, &line);
                 (sans.len() == line.len()).then(|| sans.pop()).flatten()
             });
@@ -655,7 +602,7 @@ impl GuessMoves {
             ply: self.ply,
             san,
             played: played_san,
-            best,
+            best_san,
             judged,
         });
         self.pending = None;
@@ -665,7 +612,6 @@ impl GuessMoves {
         self.advance(cx);
     }
 
-    /// Ask the engine about the position at the game's `ply` (Best) or after `history` (Guess).
     fn start_probe(&mut self, probe: Probe, history: Option<Vec<String>>, cx: &mut Context<Self>) {
         let Some(game) = &self.game else {
             return;
@@ -677,7 +623,7 @@ impl GuessMoves {
         let request = AnalysisRequestFields {
             fen: kchess_domain::rules::make_fen(&position),
             lines: if matches!(probe, Probe::Best(_)) {
-                LINES
+                BEST_LINES
             } else {
                 1
             },
@@ -690,7 +636,6 @@ impl GuessMoves {
         };
         self.probe = Some(probe);
         self.engine.search(Some(request), engine_of, cx);
-        // A look ends after a while even if the engine never reaches its depth.
         self.look.start(PROBE_TIME, Self::probe_done, cx);
     }
 
@@ -705,7 +650,6 @@ impl GuessMoves {
         }
     }
 
-    /// The engine has looked long enough: keep what it found and stop it.
     fn probe_done(&mut self, cx: &mut Context<Self>) {
         let Some(probe) = self.probe.take() else {
             return;
@@ -716,7 +660,6 @@ impl GuessMoves {
             Probe::Best(ply) => {
                 self.best = Some((ply, lines));
                 if ply == self.ply {
-                    // The move played is looked at while you think, then a guess waiting judged.
                     self.look_at_played(ply, cx);
                     if self.probe.is_none() && self.pending.is_some() {
                         self.judge_pending(cx);
@@ -761,7 +704,6 @@ impl GuessMoves {
         self.engine.search(None, engine_of, cx);
     }
 
-    /// Look at a finished game's move.
     fn view(&mut self, ply: usize, cx: &mut Context<Self>) {
         if self.finished() {
             self.viewing = Some(ply);
@@ -777,8 +719,6 @@ impl GuessMoves {
         let ply = self.viewing.unwrap_or(self.ply);
         let movable = self.your_turn().then_some(self.side);
         let mut state = view::board_state(&game.setup, &game.moves, ply, self.side, movable);
-        // The guess being judged, over the position it was made in: the player's own move, just
-        // made, so it is drawn and not said as a hint.
         if let Some(uci) = &self.pending
             && let Some((from, to)) = crate::board::last_squares(uci)
         {
@@ -927,7 +867,6 @@ impl GuessMoves {
                     .gap(space::L)
                     .child(self.finder.clone())
                     .child(card)
-                    // Last: a long list, under the cards that take a game of your own.
                     .child(super::guess_find::famous_games(
                         {
                             let page = cx.entity().downgrade();
@@ -942,7 +881,6 @@ impl GuessMoves {
             .into_any_element()
     }
 
-    /// The total, once the game is through.
     fn summary_banner(&self) -> widgets::StatusBanner {
         let judged: Vec<Judged> = self.guesses.iter().map(|guess| guess.judged).collect();
         let summary = guess::summarize(&judged);
@@ -969,7 +907,6 @@ impl GuessMoves {
             .announce()
     }
 
-    /// The banner over the moves: the guess being judged, the last one's score, or the total.
     fn banner(&self) -> Option<widgets::StatusBanner> {
         if let Some(uci) = &self.pending {
             let game = self.game.as_ref()?;
@@ -987,17 +924,15 @@ impl GuessMoves {
         self.guess_banner()
     }
 
-    /// The last guess's score, and what the engine makes of the move played.
     fn guess_banner(&self) -> Option<widgets::StatusBanner> {
         let last = self.guesses.last()?;
         let judged = last.judged;
         let points = points_text(judged.points);
-        // What the engine makes of the move played, when it went wrong: told after the guess.
         let verdict = judged.flaw.filter(|flaw| flaw.went_wrong()).map(|flaw| {
             format!(
                 "{} by today's engines{}",
                 flaw.label(),
-                last.best
+                last.best_san
                     .as_ref()
                     .map(|best| format!(", {best} was best"))
                     .unwrap_or_default()
@@ -1060,7 +995,6 @@ impl GuessMoves {
         )
     }
 
-    /// The voice button beside the move box, and the line of what it heard.
     fn voice_bar(&self, your_turn: bool, cx: &Context<Self>) -> (AnyElement, Option<AnyElement>) {
         board_bar(
             &self.voice,
@@ -1081,7 +1015,6 @@ impl GuessMoves {
         )
     }
 
-    /// The moves so far, a guessed one marked as the engine found it.
     fn render_moves(
         &self,
         game: &Game,
@@ -1090,7 +1023,6 @@ impl GuessMoves {
     ) -> impl IntoElement + use<> {
         let page = cx.entity().downgrade();
         let shown = self.viewing.unwrap_or(self.ply);
-        // The moves so far, a guessed one marked as the engine found it.
         let mut sans = game.sans[..self.ply.min(game.sans.len())].to_vec();
         for guessed in &self.guesses {
             if let (Some(san), Some(flaw)) = (sans.get_mut(guessed.ply), guessed.judged.flaw) {
@@ -1122,10 +1054,9 @@ impl GuessMoves {
         let Some(game) = self.game.clone() else {
             return div().into_any_element();
         };
-        // The column holds the board and the move box's row.
         let (board_size, panel_height) =
             self.layout
-                .board_and_panel(widgets::STACK_GAP + widgets::PLAYER_LINE, window, cx);
+                .board_and_panel(widgets::MOVE_BOX_ROW, window, cx);
         let your_turn = self.your_turn();
         let finished = self.finished();
         let judged: Vec<Judged> = self.guesses.iter().map(|guess| guess.judged).collect();
@@ -1198,7 +1129,6 @@ impl GuessMoves {
     }
 }
 
-/// Restart (Again once the game is through) and Another game.
 fn guess_actions(finished: bool, palette: &Palette, cx: &Context<GuessMoves>) -> Div {
     h_flex()
         .flex_wrap()
@@ -1232,8 +1162,6 @@ impl Render for GuessMoves {
     }
 }
 
-/// A PGN's moves and start as guessing would play them through, or why it cannot be guessed;
-/// Visualise reads the famous games with it too.
 pub(crate) fn loaded(pgn: &str) -> Result<(Vec<String>, Setup), &'static str> {
     Game::from_pgn(pgn).map(|game| (game.moves, game.setup))
 }
