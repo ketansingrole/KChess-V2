@@ -319,7 +319,6 @@ crates/kchess-core-voice/tests/voice/voice_model.rs 12
 crates/kchess-core-voice/tests/voice/voice_recognizer.rs 6
 crates/kchess-core/examples/fetch_stockfish.rs 7
 crates/kchess-core/examples/http_compression.rs 28
-crates/kchess-core/src/ai.rs 60
 crates/kchess-core/src/downloads.rs 16
 crates/kchess-core/src/facade/accounts.rs 3
 crates/kchess-core/src/facade/ai.rs 23
@@ -342,7 +341,6 @@ crates/kchess-core/src/facade/voice.rs 13
 crates/kchess-core/src/leftovers.rs 13
 crates/kchess-core/src/lib.rs 6
 crates/kchess-core/src/puzzles/attempts.rs 25
-crates/kchess-core/src/puzzles/mod.rs 60
 crates/kchess-core/src/puzzles/queries.rs 45
 crates/kchess-core/src/themes.rs 6
 crates/kchess-core/tests/core/ai_connection.rs 6
@@ -380,7 +378,6 @@ crates/kchess-core/tests/core/profile_lock.rs 14
 crates/kchess-core/tests/core/simulation/bulk.rs 30
 crates/kchess-core/tests/core/simulation/correspondence.rs 22
 crates/kchess-core/tests/core/simulation/live.rs 10
-crates/kchess-core/tests/core/simulation/mod.rs 60
 crates/kchess-core/tests/core/store_import.rs 38
 crates/kchess-core/tests/core/store_reviews.rs 24
 crates/kchess-core/tests/core/tablebase.rs 11
@@ -690,7 +687,6 @@ crates/kchess-page-watch/src/page_tests/mod.rs 16
 crates/kchess-page-watch/src/page_tests/tv.rs 1
 crates/kchess-page-watch/src/players.rs 5
 crates/kchess-page-watch/src/tests.rs 2
-crates/kchess-recognise/src/grid.rs 59
 crates/kchess-recognise/src/page.rs 22
 crates/kchess-recognise/src/picture.rs 31
 crates/kchess-recognise/src/position.rs 42
@@ -734,7 +730,6 @@ crates/kchess-ui-app/src/jitter.rs 20
 crates/kchess-ui-app/src/lib.rs 14
 crates/kchess-ui-app/src/lichess_engines.rs 15
 crates/kchess-ui-app/src/live.rs 40
-crates/kchess-ui-app/src/loading.rs 59
 crates/kchess-ui-app/src/log.rs 19
 crates/kchess-ui-app/src/notifications.rs 27
 crates/kchess-ui-app/src/played.rs 37
@@ -885,12 +880,10 @@ tooling/xtask/src/gpui_lints/render.rs 20
 tooling/xtask/src/gpui_lints/unguarded_answer.rs 12
 tooling/xtask/src/gpui_lints/unlogged_failure.rs 11
 tooling/xtask/src/gpui_lints/updates.rs 9
-tooling/xtask/src/hack.rs 60
 tooling/xtask/src/icons.rs 20
 tooling/xtask/src/licenses.rs 23
 tooling/xtask/src/logs.rs 6
 tooling/xtask/src/main.rs 15
-tooling/xtask/src/members.rs 60
 tooling/xtask/src/package/binaries.rs 4
 tooling/xtask/src/package/linux.rs 20
 tooling/xtask/src/package/mac.rs 34
