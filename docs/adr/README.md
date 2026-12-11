@@ -244,3 +244,4 @@ the old one's status `Superseded by NNNN`.
 | [0303](0303-voice-phrases-read-strictly.md) | Spoken phrases are read as the JavaScript reader read them, correcting only known mishearings, never by fuzzy matching |
 | [0304](0304-voice-board-settles-choices-before-the-board-changes.md) | A voice board records what was heard and the move then meant, and settles a waiting choice before the board changes |
 | [0305](0305-voice-board-tests-use-a-scripted-core.md) | The voice board's tests run against a scripted core |
+| [0306](0306-one-scripted-loopback-server.md) | Tests serve HTTP through one scripted loopback server, faults included |

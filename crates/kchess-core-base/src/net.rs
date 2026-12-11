@@ -513,13 +513,8 @@ mod tests {
 
     #[tokio::test]
     async fn a_connection_its_ping_found_dead_never_answered() {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = listener.local_addr().unwrap();
-        let silent = tokio::spawn(async move {
-            let (socket, _) = listener.accept().await.unwrap();
-            std::future::pending::<()>().await;
-            drop(socket);
-        });
+        let silent =
+            kchess_testkit::loopback::serve(|_| kchess_testkit::loopback::Reply::Hang).await;
         let client = kchess_host::http::client()
             .no_proxy()
             .http2_prior_knowledge()
@@ -529,25 +524,19 @@ mod tests {
             .unwrap();
         let cause = NetError::from(
             client
-                .get(format!("http://{address}/api/account"))
+                .get(format!("{}/api/account", silent.base))
                 .send()
                 .await
                 .expect_err("nothing answers"),
         );
-        silent.abort();
         assert!(cause.is_timeout());
         assert!(cause.never_answered());
     }
 
     #[tokio::test]
     async fn a_request_out_of_its_own_time_was_not_lost() {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = listener.local_addr().unwrap();
-        let silent = tokio::spawn(async move {
-            let (socket, _) = listener.accept().await.unwrap();
-            std::future::pending::<()>().await;
-            drop(socket);
-        });
+        let silent =
+            kchess_testkit::loopback::serve(|_| kchess_testkit::loopback::Reply::Hang).await;
         let client = kchess_host::http::client()
             .no_proxy()
             .timeout(Duration::from_millis(200))
@@ -555,12 +544,11 @@ mod tests {
             .unwrap();
         let cause = NetError::from(
             client
-                .get(format!("http://{address}/api/account"))
+                .get(format!("{}/api/account", silent.base))
                 .send()
                 .await
                 .expect_err("nothing answers"),
         );
-        silent.abort();
         assert!(cause.is_timeout());
         assert!(!cause.never_answered());
     }

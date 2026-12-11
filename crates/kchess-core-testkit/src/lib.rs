@@ -3,7 +3,7 @@
 //! (`members::Role::TestSupport`, held by xtask's `dependencies`): nothing shipped builds it.
 //!
 //! Each crate's tests turn on the part they use (`Cargo.toml`'s features), so none builds a
-//! service over it: the loopback server, the wire recordings' check, the tests' host and waits
+//! service over it: the wire recordings' check, the tests' host and waits
 //! always; the store's profile (`store`), the Lichess fixtures (`lichess`) and the engine
 //! services' surroundings (`engine`) when asked.
 //!
@@ -23,7 +23,6 @@
 use kchess_hack as _;
 
 pub mod host;
-pub mod loopback_http;
 pub mod waits;
 pub mod wire;
 
