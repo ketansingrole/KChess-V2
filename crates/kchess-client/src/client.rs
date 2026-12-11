@@ -1,7 +1,3 @@
-//! A connection to the shared core (`docs/shared-core.md`), under a frontend's `CoreHandle`. It finds
-//! the profile's core through `core.json`, proves itself with `core.token`, and otherwise starts
-//! the core from this release's copy of the service binary (`connect_or_start`).
-
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -21,36 +17,24 @@ use crate::protocol::{
 };
 use crate::transport;
 
-/// How long a started core has to accept its first client: a bound, not a wait, since a client
-/// connects the moment the core serves. Starting copies the core into this release's folder and
-/// opens the profile; on a loaded Windows PC, whose virus scanner reads the new executable first,
-/// that took over 5 s, and the app said it could not open the profile while the core came up.
 const START_DEADLINE: Duration = Duration::from_secs(30);
-/// How long a core has to answer `hello`.
 const HANDSHAKE_DEADLINE: Duration = Duration::from_secs(5);
 const STOPPED: &str = "The KChess core stopped.";
 
-/// Who this client is, for `hello`.
 #[derive(Clone, Debug)]
 pub struct Hello {
-    /// `gpui`, `cli`, `mcp`...
     pub kind: String,
     pub capabilities: Vec<Capability>,
 }
 
-/// What reaches a client without being asked.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ClientEvent {
     Event(CoreEvent),
-    /// The connection closed: the core stopped, or cut this client off.
     Closed,
-    /// A frontend that reconnects after `Closed` reached a core again: what it had started on
-    /// the old connection ended with it. The handle reports this once it has reconnected.
     Reconnected,
 }
 
 impl ClientEvent {
-    /// The core event this is, if it is one.
     pub fn core(&self) -> Option<&CoreEvent> {
         match self {
             ClientEvent::Event(event) => Some(event),
@@ -59,16 +43,12 @@ impl ClientEvent {
     }
 }
 
-/// Why a client could not connect.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ConnectError {
-    /// No core runs for the profile.
     NotRunning,
-    /// The core did not let this client in.
     Refused {
         reason: RefuseReason,
         message: String,
-        /// No other client used that core; it is closing.
         sole: bool,
         clients: Vec<ClientSummary>,
     },
@@ -85,10 +65,6 @@ impl std::fmt::Display for ConnectError {
     }
 }
 
-/// Calls waiting for their answers; `None` once the connection closed, so a later call fails at
-/// once instead of waiting for a reader that has gone.
-/// Writes the calls queued on a connection, in order, until every handle is dropped or a write
-/// fails. `writer_done` is dropped as it ends, which ends `read_frames` too.
 async fn write_frames(
     mut writer: WriteHalf<transport::Stream>,
     mut queue: mpsc::UnboundedReceiver<Frame>,
@@ -98,19 +74,13 @@ async fn write_frames(
     let _writer_done = writer_done;
     while let Some(frame) = queue.recv().await {
         if write_frame(&mut writer, &frame).await.is_err() {
-            // Nothing more reaches the core: waiting calls would never be answered.
             close(&pending);
             return;
         }
     }
-    // Every handle was dropped: the core sees this client leave. A Unix socket
-    // sees the shutdown at once; a Windows named pipe has no half-close and closes
-    // only when the reader lets go too.
     let _ = tokio::io::AsyncWriteExt::shutdown(&mut writer).await;
 }
 
-/// Reads a connection's answers and events until it closes or `write_frames` ends: each answer
-/// to the call waiting for it, each event to `events`, then `Closed`.
 async fn read_frames(
     mut reader: ReadHalf<transport::Stream>,
     mut written: oneshot::Receiver<()>,
@@ -135,8 +105,6 @@ async fn read_frames(
                     let _ = waiting.send(answer.into_result());
                 }
             }
-            // The handshake matched the protocol, so every name is known and every
-            // payload has its event's shape.
             Frame::Event { name, payload } => {
                 if let Some(event) = CoreEvent::from_wire(&name, payload) {
                     let _ = events.send(ClientEvent::Event(event));
@@ -151,7 +119,6 @@ async fn read_frames(
 
 type Pending = Arc<Mutex<Option<HashMap<u64, oneshot::Sender<Result<Value, CoreError>>>>>>;
 
-/// The connection closed: no call is admitted, and every waiting one fails.
 fn close(pending: &Pending) {
     let waiting = pending.lock().ok().and_then(|mut pending| pending.take());
     for (_, waiting) in waiting.into_iter().flatten() {
@@ -159,7 +126,6 @@ fn close(pending: &Pending) {
     }
 }
 
-/// A connection to the profile's core. Cloning shares it.
 #[derive(Clone)]
 pub struct Client {
     sender: mpsc::UnboundedSender<Frame>,
@@ -170,8 +136,6 @@ pub struct Client {
 }
 
 impl Client {
-    /// Connects to the core running for `profile`. A core that does not answer `hello` in time
-    /// fails the connection.
     #[doc(hidden)]
     pub async fn connect(
         profile: &Path,
@@ -203,8 +167,6 @@ impl Client {
         Self::over(stream, token, hello).await
     }
 
-    /// Says `hello` with `token` on `stream`, a connection to a core already made (the socket's,
-    /// or a pipe to a core served in this process), and speaks the protocol on it from then on.
     pub(crate) async fn over(
         stream: transport::Stream,
         token: String,
@@ -246,11 +208,7 @@ impl Client {
         };
 
         let pending: Pending = Arc::new(Mutex::new(Some(HashMap::new())));
-        // Unbounded: a call is queued as it is made, so calls reach the core in the order they were
-        // made, and a cancel or a focus change is never lost to a full queue.
         let (sender, queue) = mpsc::unbounded_channel::<Frame>();
-        // Dropped when the writer ends, which ends the reader too: the connection closes only
-        // once both halves are gone.
         let (writer_done, written) = oneshot::channel::<()>();
         tokio::spawn(write_frames(
             writer,
@@ -282,10 +240,6 @@ impl Client {
         &self.release
     }
 
-    /// Runs a core method; the future resolves on any executor. The call is sent now, before
-    /// the future is first polled, so the core starts calls in the order they were made.
-    /// Dropped before its answer, it cancels the call: the core stops the work, not only the
-    /// reply (`cancel`).
     #[doc(hidden)]
     pub fn call(
         &self,
@@ -294,7 +248,6 @@ impl Client {
     ) -> impl std::future::Future<Output = Result<Value, CoreError>> + Send + 'static + use<> {
         let id = self.next.fetch_add(1, Ordering::SeqCst);
         let (answer, answered) = oneshot::channel();
-        // Admitted under the lock that closing drains: a call racing the close fails too.
         let admitted = self
             .pending
             .lock()
@@ -330,15 +283,12 @@ impl Client {
         let _ = self.sender.send(Frame::Focus { focused });
     }
 
-    /// Tells the core this client has no window open: what it started stops.
     #[doc(hidden)]
     pub fn suspend(&self) {
         let _ = self.sender.send(Frame::Suspend);
     }
 }
 
-/// A call on its way. Dropped before its answer arrived (which takes it out of `pending`), it
-/// forgets the call and, once sent, tells the core to cancel it.
 struct Unanswered {
     id: u64,
     sender: mpsc::UnboundedSender<Frame>,
@@ -359,20 +309,13 @@ impl Drop for Unanswered {
     }
 }
 
-/// How to start the core when none runs.
 #[derive(Clone, Debug)]
 pub struct Start {
-    /// The service binary shipped with this app.
     pub binary: PathBuf,
-    /// The core's configuration; the profile is the one connected to.
     pub config: Config,
     pub runtime: Option<PathBuf>,
 }
 
-/// Connects to the profile's core, starting it when none runs (`docs/shared-core.md`, "Start"):
-/// a running core is reused; else this release's copy is started; else the bundled binary is
-/// copied to the runtime folder first. A core of another release used by no other client closes
-/// and is replaced; one that others use is refused, and the error names them.
 pub async fn connect_or_start(
     profile: &Path,
     hello: &Hello,
@@ -484,9 +427,6 @@ enum Launched {
     Ended(std::process::ExitStatus),
 }
 
-/// The program to start: this release's runtime copy, except in the App Sandbox. There a copy the
-/// app wrote is quarantined and refused, and the App Store quits KChess before it replaces the
-/// bundle, so the service runs from the bundle itself.
 fn service_binary(bundled: &Path, runtime: Option<&Path>, sandboxed: bool) -> PathBuf {
     match runtime {
         Some(runtime) if !sandboxed => {
@@ -496,9 +436,6 @@ fn service_binary(bundled: &Path, runtime: Option<&Path>, sandboxed: bool) -> Pa
     }
 }
 
-/// Starts the service for `profile` from this release's runtime copy, detached from this app:
-/// closing the window that started it does not stop it. Of two started at once, the second waits
-/// on `core.start.lock`, then reports the first already running and exits.
 fn launch(profile: &Path, start: &Start) -> Result<oneshot::Receiver<Launched>, ConnectError> {
     let binary = service_binary(
         &start.binary,
@@ -570,7 +507,6 @@ mod tests {
 
     #[test]
     fn the_sandbox_starts_the_service_from_the_bundle() {
-        // A copy the sandboxed app wrote was quarantined: "Operation not permitted" on start.
         let bundled = Path::new("/Applications/KChess.app/Contents/MacOS/kchess-service");
         let runtime = tempfile::tempdir().expect("runtime");
         assert_eq!(service_binary(bundled, Some(runtime.path()), true), bundled);
@@ -593,9 +529,6 @@ mod tests {
         assert_eq!(service_binary(&bundled, None, false), bundled);
     }
 
-    /// A call was sent only once its future was first polled, on whatever worker picked it up,
-    /// so a stop made before a start could reach the core after it. Each is now sent as it is
-    /// made, and one dropped before it was polled is still cancelled.
     #[tokio::test]
     async fn calls_reach_the_core_in_the_order_they_were_made() {
         let (sender, mut queue) = mpsc::unbounded_channel();
