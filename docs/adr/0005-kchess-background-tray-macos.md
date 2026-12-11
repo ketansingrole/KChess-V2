@@ -20,3 +20,4 @@ The macOS icon asset must be a template image.
 - `crates/kchess-background/src/tray/macos.rs`: `Tray::new`
 - `crates/kchess-background/src/tray/macos.rs`: `Tray::menu`
 - `crates/kchess-background/src/tray/mod.rs`: `Icon::template_png`
+- `tooling/xtask/src/app_icon.rs`: `menu_bar_template`

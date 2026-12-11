@@ -1,15 +1,8 @@
-//! What a deep search of a game database looks for in a game's moves: a material balance, a pawn
-//! structure or pieces on given squares that it reaches and keeps (its speed is
-//! `crate::time_control::speed_of`). Each is checked by replaying the game; a balance or a structure counts once it lasts `HOLD` plies (a
-//! capture made and taken back does not reach one), or holds when the game ends.
-
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Bitboard, Board, Color, File, Position, Rank, Role, Square};
 
-/// The plies a balance or a structure must last.
 pub(crate) const HOLD: usize = 4;
 
-/// Each side's pieces of a material balance.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Side {
     queens: u8,
@@ -19,17 +12,13 @@ struct Side {
     pawns: u8,
 }
 
-/// A material balance: one side's pieces against the other's, with either colour on either side.
-/// The pawns count only when it names some ("RP vs R"); otherwise any pawns go ("R vs B").
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Material {
     sides: [Side; 2],
-    pawns: bool,
+    counts_pawns: bool,
 }
 
 impl Material {
-    /// "R vs B", "KRP v KR", "Q-RR", "rvb": the pieces each side has besides its king. None
-    /// for anything else, or for two empty sides.
     pub fn parse(text: &str) -> Option<Material> {
         let text = text.trim().to_ascii_uppercase().replace("VS", "V");
         let text: String = text
@@ -58,8 +47,11 @@ impl Material {
         if sides == [Side::default(); 2] && !text.contains('K') {
             return None;
         }
-        let pawns = text.contains('P');
-        Some(Material { sides, pawns })
+        let counts_pawns = text.contains('P');
+        Some(Material {
+            sides,
+            counts_pawns,
+        })
     }
 
     fn side(board: &Board, color: Color) -> Side {
@@ -73,12 +65,11 @@ impl Material {
         }
     }
 
-    /// Whether `board` has this balance, either colour on either side.
     pub fn on(&self, board: &Board) -> bool {
         let same = |want: &Side, has: &Side| {
             (want.queens, want.rooks, want.bishops, want.knights)
                 == (has.queens, has.rooks, has.bishops, has.knights)
-                && (!self.pawns || want.pawns == has.pawns)
+                && (!self.counts_pawns || want.pawns == has.pawns)
         };
         let (white, black) = (
             Self::side(board, Color::White),
@@ -89,25 +80,16 @@ impl Material {
     }
 }
 
-/// A pawn structure, of either colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Structure {
-    /// A d-pawn with no pawn of its colour on the c- or e-file.
     IsolatedQueenPawn,
-    /// c- and d-pawns side by side on the fourth rank (fifth for Black), with no pawn of their
-    /// colour on the b- or e-file.
     HangingPawns,
-    /// The Queen's Gambit Exchange's: d4 against c6 and d5, with no White c-pawn and no Black
-    /// e-pawn (or the same with the colours swapped).
     Carlsbad,
-    /// Pawns on c4 and e4 and none on the d-file, against a side with no c-pawn.
     MaroczyBind,
-    /// Pawns on c3, d4, e3 and f4 (c6, d5, e6 and f5 for Black).
     Stonewall,
 }
 
-/// The square on `file` and White's `rank`, seen from `color`'s side.
-fn at(color: Color, file: File, rank: Rank) -> Square {
+fn square_seen_from(color: Color, file: File, rank: Rank) -> Square {
     let square = Square::from_coords(file, rank);
     if color.is_white() {
         square
@@ -125,14 +107,15 @@ impl Structure {
         Structure::Stonewall,
     ];
 
-    /// Whether `board` has it, with `color` as the side the structure names first.
     fn of(self, board: &Board, color: Color) -> bool {
         let ours = board.by_piece(Role::Pawn.of(color));
         let theirs = board.by_piece(Role::Pawn.of(!color));
         let on_file = |pawns: Bitboard, file: File| !(pawns & Bitboard::from_file(file)).is_empty();
-        let has = |pawns: Bitboard, file: File, rank: Rank| pawns.contains(at(color, file, rank));
-        // Their squares are named from our side too: c6 and d5 against our d4.
-        let has_theirs = |file: File, rank: Rank| theirs.contains(at(color, file, rank));
+        let has = |pawns: Bitboard, file: File, rank: Rank| {
+            pawns.contains(square_seen_from(color, file, rank))
+        };
+        let has_theirs =
+            |file: File, rank: Rank| theirs.contains(square_seen_from(color, file, rank));
         match self {
             Structure::IsolatedQueenPawn => {
                 on_file(ours, File::D) && !on_file(ours, File::C) && !on_file(ours, File::E)
@@ -167,27 +150,19 @@ impl Structure {
         }
     }
 
-    /// Whether `board` has it, for either colour.
     pub fn on(self, board: &Board) -> bool {
         self.of(board, Color::White) || self.of(board, Color::Black)
     }
 }
 
-/// Pieces on squares: one side's against the other's ("Nd5 e4 vs e6"), with either colour on
-/// either side. The squares are named from the first side's view, so "Nd5 vs e6" is also a black
-/// knight on d4 against a white pawn on e3.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Placement {
     sides: [Vec<(Role, Square)>; 2],
 }
 
-/// The most pieces a placement names.
 const MOST_PLACED: usize = 32;
 
 impl Placement {
-    /// "Nd5 e4 vs e6", "nd5 v e6", "Bg5": each side's pieces as SAN names them (a pawn by its
-    /// square alone, or with P), the sides parted by "vs" or "v". None for anything else, for no
-    /// pieces, for two on one square, or for a pawn on the first or last rank.
     pub fn parse(text: &str) -> Option<Placement> {
         let mut sides: [Vec<(Role, Square)>; 2] = [Vec::new(), Vec::new()];
         let mut side = 0;
@@ -234,7 +209,6 @@ impl Placement {
         Some(Placement { sides })
     }
 
-    /// Whether `board` has it with `color` as the first side.
     fn of(&self, board: &Board, color: Color) -> bool {
         self.sides
             .iter()
@@ -251,15 +225,11 @@ impl Placement {
             })
     }
 
-    /// Whether `board` has it, either colour on either side.
     pub fn on(&self, board: &Board) -> bool {
         self.of(board, Color::White) || self.of(board, Color::Black)
     }
 }
 
-/// Whether the game from `start` with the encoded moves `code` reaches a position `test` keeps
-/// true for `HOLD` plies, or until the game ends. `changes` says which moves can change the
-/// answer, so `test` is asked again only after them. None when the code is damaged.
 pub fn reaches(
     start: &VariantPosition,
     code: &[u8],
@@ -284,9 +254,6 @@ pub fn reaches(
     Some(held > 0)
 }
 
-/// The structures each side reaches and keeps in the game from `start` through `moves`, as
-/// `reaches` counts them, with the colour that has each: a side can have several, and both
-/// sides the same one.
 pub fn structures_held<P: Position + Clone>(
     start: &P,
     moves: &[shakmaty::Move],
@@ -322,12 +289,10 @@ pub fn structures_held<P: Position + Clone>(
         .collect()
 }
 
-/// The moves that can change a material balance: captures and promotions.
 pub fn changes_material(m: &shakmaty::Move) -> bool {
     m.is_capture() || m.is_promotion()
 }
 
-/// The moves that can change a pawn structure: pawn moves and captures.
 pub fn changes_pawns(m: &shakmaty::Move) -> bool {
     m.role() == Role::Pawn || m.is_capture()
 }
@@ -367,19 +332,16 @@ mod tests {
                 .collect();
             structures_held(&start, &moves)
         };
-        // White's isolated d-pawn, kept for four plies.
         let isolated = "r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/R1BQ1RK1 w - - 0 1";
         assert_eq!(
             play(isolated, &["Re1", "Nb4", "Bb1", "b6"]),
             vec![(Structure::IsolatedQueenPawn, Color::White)]
         );
-        // Given back at once: dxe5 leaves no d-pawn, so it never lasted.
         let traded = "r1bq1rk1/pp2bppp/2n2n2/4p3/3P4/2NB1N2/PP3PPP/R1BQ1RK1 w - - 0 1";
         assert_eq!(
             play(traded, &["dxe5", "Nxe5", "Nxe5", "Qd4", "Re1"]),
             Vec::new()
         );
-        // Reached as the game ends: it counts, as a search finds it.
         let late = "r1bq1rk1/pp2bppp/2n1pn2/3p4/2PP4/2NB1N2/PP3PPP/R1BQ1RK1 b - - 0 1";
         assert_eq!(
             play(late, &["dxc4", "Bxc4"]),
@@ -432,7 +394,6 @@ mod tests {
                 .collect();
             encode_line(&start, &moves).unwrap()
         };
-        // 1. e4 d5 2. exd5 Qxd5: a pawn up for White for one ply only.
         let traded = line(&["e2e4", "d7d5", "e4d5", "d8d5", "g1f3", "g8f6"]);
         let pawn_up = |board: &Board| {
             board.by_piece(Role::Pawn.of(Color::White)).count()
@@ -442,13 +403,11 @@ mod tests {
             reaches(&start, &traded, changes_material, pawn_up),
             Some(false)
         );
-        // 1. e4 d5 2. exd5 Nf6 3. Nc3 c6 4. Nf3: the pawn kept for four plies.
         let kept = line(&["e2e4", "d7d5", "e4d5", "g8f6", "b1c3", "c7c6", "g1f3"]);
         assert_eq!(
             reaches(&start, &kept, changes_material, pawn_up),
             Some(true)
         );
-        // Reached on the last move: the game ends with it.
         let last = line(&["e2e4", "d7d5", "e4d5"]);
         assert_eq!(
             reaches(&start, &last, changes_material, pawn_up),
