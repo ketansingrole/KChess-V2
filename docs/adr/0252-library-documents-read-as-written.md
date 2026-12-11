@@ -43,6 +43,14 @@ the earlier reader required; the public type it decodes into is what the library
   `Number.isFinite`); `played_games_read_as_before` checks that the record reads every variation
   of a stored game as they did.
 
+Repertoire schedule: `decode_schedule` reads through the private records `StoredSchedule` and
+`StoredCard`, each number through `Loose<f64>`: a number is read when it is one, and JSON's
+numbers are always finite, so the record needs no finiteness check where the earlier reader had
+one. `reps` and `lapses` must be whole and not negative. Every repertoire's misses
+(`RepertoireMisses`) keep each count as a `serde_json::Number`, in the form it was written. The
+test module `by_value` keeps the earlier reader, and `schedules_read_as_before` checks the
+records read every variation of a stored schedule as it did.
+
 ## Consequences
 A change to these readers must keep reading every document the earlier readers read, and keep
 writing back a read document unchanged; the oracle test fails otherwise. Turning a number field
@@ -50,3 +58,4 @@ into a plain `f64` changes how documents are written back.
 
 ## Where
 - `crates/kchess-domain/src/library.rs`: `decode_studies`, `decode_study`, `decode_archived_game`, `decode_mistakes`, `Study`, `StudyCloud`, `PlayedGame`, `Drill`, `float`
+- `crates/kchess-domain/src/training/repetition.rs`: `decode_schedule`, `StoredSchedule`, `StoredCard`, `RepertoireMisses`
