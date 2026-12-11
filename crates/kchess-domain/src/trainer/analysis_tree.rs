@@ -1,10 +1,3 @@
-//! The move tree's edits and helpers.
-//!
-//! The caller holds the tree and walks it (a child is found by its
-//! `uci`); it sends the path and the few values a decision needs (the child ucis or indices along
-//! the path, the parent's position and fen), and applies what comes back in place. No whole tree
-//! crosses the boundary.
-
 use serde::Serialize;
 
 use crate::js;
@@ -12,7 +5,6 @@ use crate::review::js_exp;
 use crate::rules;
 use crate::variant::Variant;
 
-/// `MOVE_GLYPHS`, in table order: a move's glyph is the first of these its NAGs contain.
 const GLYPHS: [(f64, &str, &str); 6] = [
     (1.0, "!", "Good move"),
     (2.0, "?", "Mistake"),
@@ -22,8 +14,6 @@ const GLYPHS: [(f64, &str, &str); 6] = [
     (6.0, "?!", "Dubious move"),
 ];
 
-/// A comment split into what a reader wrote and the commands PGN tools embed in it
-/// (`[%clk 0:15:06]`, `[%eval 0.3]`, `[%cal Ge2e4]`), each command whole.
 fn comment_parts(comment: &str) -> (String, Vec<&str>) {
     let mut text = String::new();
     let mut commands = Vec::new();
@@ -41,7 +31,6 @@ fn comment_parts(comment: &str) -> (String, Vec<&str>) {
     (text, commands)
 }
 
-/// The comment as a reader sees it, without its commands.
 pub fn comment_text(comment: &str) -> String {
     comment_parts(comment)
         .0
@@ -51,8 +40,6 @@ pub fn comment_text(comment: &str) -> String {
         .join(" ")
 }
 
-/// `text` exactly as written, then the comment's commands, so a game's clock times outlive an
-/// edit to its notes. Empty when neither is left.
 pub fn with_comment_text(comment: &str, text: &str) -> String {
     let commands = comment_parts(comment).1.join(" ");
     match (
@@ -65,7 +52,6 @@ pub fn with_comment_text(comment: &str, text: &str) -> String {
     }
 }
 
-/// A move's annotation glyph ("!?") and its name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shape {
     pub from: String,
@@ -158,7 +144,6 @@ pub struct Glyph {
     pub label: &'static str,
 }
 
-/// The first table glyph whose NAG a move has.
 pub fn move_glyph(nags: &[f64]) -> Option<Glyph> {
     GLYPHS
         .iter()
@@ -166,8 +151,6 @@ pub fn move_glyph(nags: &[f64]) -> Option<Glyph> {
         .map(|&(nag, glyph, label)| Glyph { nag, glyph, label })
 }
 
-/// A move's NAG list with glyph `nag` set (the glyph first, the other NAGs kept), or none when
-/// none remain. A zero or missing `nag` removes the glyph.
 pub fn set_move_glyph(nags: &[f64], nag: Option<f64>) -> Option<Vec<f64>> {
     let others: Vec<f64> = nags
         .iter()
@@ -181,12 +164,10 @@ pub fn set_move_glyph(nags: &[f64], nag: Option<f64>) -> Option<Vec<f64>> {
     (!next.is_empty()).then_some(next)
 }
 
-/// A node's path: the UCI moves from the root, joined with spaces.
 pub fn path_of(moves: &[String]) -> String {
     moves.join(" ")
 }
 
-/// The UCI moves of a path.
 pub fn moves_of(path: &str) -> Vec<String> {
     if path.is_empty() {
         Vec::new()
@@ -195,7 +176,6 @@ pub fn moves_of(path: &str) -> Vec<String> {
     }
 }
 
-/// “1.”, “1…”, or nothing: the number to print before a move at `ply`.
 pub fn move_number(ply: f64, always: bool) -> String {
     let number = js::number_to_string((ply / 2.0).floor() + 1.0);
     if ply % 2.0 == 0.0 {
@@ -207,8 +187,6 @@ pub fn move_number(ply: f64, always: bool) -> String {
     }
 }
 
-/// A non-negative number with `digits` decimals: the exact value rounded to the nearest multiple
-/// of 10^-digits, a tie going to the larger number.
 fn to_fixed(x: f64, digits: usize) -> String {
     if !x.is_finite() || x >= 1e21 {
         return js::number_to_string(x);
@@ -246,14 +224,12 @@ fn to_fixed(x: f64, digits: usize) -> String {
     }
 }
 
-/// An engine line's score: centipawns, or mate in so many moves, from White's side.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Score {
     pub cp: Option<f64>,
     pub mate: Option<f64>,
 }
 
-/// “+0.34”, “−1.20”, “#3”, “#−2”, or “…” without a line.
 pub fn format_eval(line: Option<Score>) -> String {
     let Some(line) = line else {
         return "…".into();
@@ -273,7 +249,6 @@ pub fn format_eval(line: Option<Score>) -> String {
     format!("{sign}{}", to_fixed(pawns.abs(), 1))
 }
 
-/// White's chances in −1…1 on Lichess's curve.
 pub fn winning_chances(line: Option<Score>) -> f64 {
     let Some(line) = line else {
         return 0.0;
@@ -291,8 +266,6 @@ pub fn winning_chances(line: Option<Score>) -> f64 {
     2.0 / (1.0 + js_exp(-0.00368208 * cp)) - 1.0
 }
 
-/// A move to add below a node: the node's path, its position (`fen`, `ply` and `variant`) and
-/// the moves already tried from it.
 #[derive(Clone, Debug, Default)]
 pub struct MoveInput<'a> {
     pub path: &'a str,
@@ -303,8 +276,6 @@ pub struct MoveInput<'a> {
     pub variant: Variant,
 }
 
-/// A legal move's place in the tree: the child's path and, unless the move was already tried,
-/// the node to append.
 #[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AddedMove {
@@ -320,11 +291,9 @@ pub struct NewNode {
     pub ply: f64,
 }
 
-/// Where a move goes below a node; none when it is illegal there.
 pub fn add_move_plan(input: &MoveInput) -> Option<AddedMove> {
     let mut pos = rules::setup_start(input.variant, input.fen)?;
     let played = rules::parse_uci(input.uci).and_then(|u| rules::legal_move(&pos, u))?;
-    // Castling comes back as king-takes-rook, so a move has one spelling in the tree.
     let played_uci = rules::make_uci(&played);
     let san = rules::san_and_play(&mut pos, played);
     let fen = rules::make_fen(&pos);
@@ -342,14 +311,12 @@ pub fn add_move_plan(input: &MoveInput) -> Option<AddedMove> {
     })
 }
 
-/// The path, then the first-child chain from the node it reaches.
 pub fn line_end(path: &str, chain: &[String]) -> String {
     let mut moves = moves_of(path);
     moves.extend(chain.iter().cloned());
     path_of(&moves)
 }
 
-/// The node to delete: its parent's path and its move (none at the root).
 #[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DeletePlan {
@@ -371,13 +338,10 @@ pub fn delete_at_plan(path: &str) -> DeletePlan {
     }
 }
 
-/// Every step of the path (child indices) is a first child.
 pub fn on_mainline(indices: &[u64]) -> bool {
     indices.iter().all(|index| *index == 0)
 }
 
-/// `(depth, index)` for each parent along a path whose child must move to the front to make it
-/// the main line.
 pub fn promote_plan(indices: &[u64]) -> Vec<(usize, u64)> {
     indices
         .iter()
@@ -389,6 +353,7 @@ pub fn promote_plan(indices: &[u64]) -> Vec<(usize, u64)> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
 
     #[test]
     fn shapes_are_read_from_and_written_to_a_comment() {
@@ -413,11 +378,9 @@ mod tests {
         );
         assert_eq!(with_comment_shapes("[%cal Ge2e4]", &[]), "");
     }
-    use super::*;
 
     #[test]
     fn a_move_is_played_by_its_trees_variant() {
-        // White holds a pawn: legal to drop in Crazyhouse, unreadable in standard chess.
         let fen = "rnb1kbnr/ppp1pppp/8/q7/8/2N5/PPPP1PPP/R1BQKBNR[P] w KQkq - 2 4";
         let input = |variant| MoveInput {
             uci: "P@d4",
@@ -440,7 +403,6 @@ mod tests {
             "Good idea here"
         );
         assert_eq!(comment_text("no commands"), "no commands");
-        // An unclosed bracket is text, as a reader wrote it.
         assert_eq!(comment_text("see [%clk"), "see [%clk");
     }
 
