@@ -91,3 +91,4 @@ check must keep a failed check retried by the app, or help stays locked for good
 - `crates/kchess-ui-explorer/src/lib.rs`: `PositionExplorer::subscribe`, `PositionExplorer::look_again`
 - `crates/kchess-page-books/src/lib.rs`: `BooksPage::new`
 - `crates/kchess-ui-board/src/live_game.rs`: `Refused`, `Refused::watch`, `Refused::answered`, `init`
+- `crates/kchess-page-watch/src/broadcast_engine.rs`: `assistance` (no broadcast engine help during the player's own Lichess game)

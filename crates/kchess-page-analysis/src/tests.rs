@@ -1,6 +1,3 @@
-//! The page on its own, over the scripted core: what other pages ask of it, and what it asks of
-//! them. The app's end-to-end tests (`apps/gpui/src/e2e/analysis.rs`) drive the rest.
-
 use std::rc::Rc;
 
 use gpui_kit::{AppContext as _, Entity};
@@ -15,14 +12,11 @@ use crate::AnalysisPage;
 
 const AFTER_E4: &str = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
 
-/// The page as the shell holds it, alone, answering other pages (`init`), with no session
-/// kept from an earlier run.
 fn analysis(cx: &mut gpui_kit::TestAppContext) -> (Started, Entity<AnalysisPage>, Rc<OnlyPage>) {
     let (app, page, shell, _) = scripted_analysis(cx);
     (app, page, shell)
 }
 
-/// `analysis`, with the scripted core it runs on.
 fn scripted_analysis(
     cx: &mut gpui_kit::TestAppContext,
 ) -> (
@@ -48,7 +42,6 @@ fn scripted_analysis(
             identity: Some("stockfish".into()),
         });
     let (page, shell) = app.with_window(|window, cx| {
-        // What the app starts beside the board that this page reads.
         let library = kchess_contracts::types::Library::default();
         kchess_ui_app::played::init(&library, cx);
         kchess_ui_app::studies::init(&library, cx);
@@ -59,7 +52,6 @@ fn scripted_analysis(
         let shell = Rc::new(OnlyPage::of(page.clone()));
         cx.set_global(Navigator(shell.clone()));
         crate::init(cx);
-        // Shown, as the shell shows it: the engine follows the board from then on.
         AnalysisPage::shown(&page, false, window, cx);
         (page, shell)
     });
@@ -67,12 +59,8 @@ fn scripted_analysis(
     (app, page, shell, script)
 }
 
-/// A game with a variation and a comment.
 const GAME: &str = "1. e4 e5 (1... c5 2. Nf3) 2. Nf3 {Develops} Nc6 *";
 
-/// A game loaded is shown from its start; stepping forward, into and out of a variation, to the
-/// end and back follow its tree; a move played where one exists follows it, a new one starts a
-/// variation, and promoting it makes it the main line.
 #[gpui_kit::test]
 fn a_game_is_stepped_through_and_its_variations_edited(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, page, _shell) = analysis(cx);
@@ -119,8 +107,6 @@ fn a_game_is_stepped_through_and_its_variations_edited(cx: &mut gpui_kit::TestAp
     });
 }
 
-/// A move's comment follows what is typed in the notes, and its annotation is set, replaced and
-/// taken off again; both are kept in the game's PGN.
 #[gpui_kit::test]
 fn a_moves_notes_and_annotation_are_kept(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, page, _shell) = analysis(cx);
@@ -148,8 +134,6 @@ fn a_moves_notes_and_annotation_are_kept(cx: &mut gpui_kit::TestAppContext) {
     });
 }
 
-// The page driven as a person would, by area: each opens it in a window of its own over the
-// scripted core (`Board`).
 mod editing;
 mod engine;
 mod import;
@@ -160,12 +144,9 @@ mod practice;
 mod review;
 mod study;
 
-/// The page in a window of its own, as the shell shows it, over a scripted core: what the
-/// tests in this module's files drive as a person would, and read as a screen reader would.
 pub(crate) struct Board(kchess_ui_board::testing::PageWindow<AnalysisPage>);
 
 impl Board {
-    /// Work on the page and let what it started run.
     pub(crate) fn act<R>(
         &mut self,
         work: impl FnOnce(&mut AnalysisPage, &mut gpui_kit::Context<AnalysisPage>) -> R,
@@ -173,17 +154,14 @@ impl Board {
         self.on_page(|page, _, cx| work(page, cx))
     }
 
-    /// The game on the board, as its PGN.
     pub(crate) fn pgn(&mut self) -> String {
         self.read(|page| page.pgn())
     }
 
-    /// The move shown, by its SAN ("" at the start).
     pub(crate) fn san(&mut self) -> String {
         self.read(|page| page.node().san.clone())
     }
 
-    /// Load `pgn` on the board, as an import does.
     pub(crate) fn load(&mut self, pgn: &str) {
         let pgn = pgn.to_string();
         self.act(move |page, cx| assert!(page.load_pgn(&pgn, cx), "{pgn}"));
@@ -194,19 +172,16 @@ impl Board {
         self.drawn(|window, cx| window.has_active_dialog(cx))
     }
 
-    /// Let a dialog's or a menu's closing animation end.
     pub(crate) fn after_animations(&mut self) {
         self.wait(std::time::Duration::from_secs(1));
     }
 
-    /// Open the More menu and choose `item`.
     pub(crate) fn more(&mut self, item: &str) {
         self.click("analysis-more");
         self.click_label(item);
         self.after_animations();
     }
 
-    /// Every accessible name drawn.
     pub(crate) fn labels(&mut self) -> Vec<String> {
         use gpui_kit::test::TestQueryExt as _;
         self.drawn(|window, _| {
@@ -233,7 +208,6 @@ impl std::ops::DerefMut for Board {
     }
 }
 
-/// Stockfish found, as the core says on a profile that has it.
 fn stockfish(ready: bool) -> EngineStatus {
     EngineStatus {
         ready,
@@ -250,9 +224,6 @@ fn stockfish(ready: bool) -> EngineStatus {
     }
 }
 
-/// The page shown over a scripted core that keeps no session, finds Stockfish and keeps no
-/// positions to practise; `script` says what else the core answers before the page opens, and
-/// `library` the studies it starts with.
 pub(crate) fn open_board(
     cx: &mut gpui_kit::TestAppContext,
     library: kchess_contracts::types::Library,
@@ -287,7 +258,6 @@ pub(crate) fn open_board(
     board
 }
 
-/// `open_board` with no studies and nothing else scripted.
 pub(crate) fn open(cx: &mut gpui_kit::TestAppContext) -> Board {
     open_board(cx, Default::default(), |_| {})
 }

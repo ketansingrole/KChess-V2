@@ -32,6 +32,18 @@ on cannot be read from the program:
   (two good moves, a fair one, a pawn's mistake and one that allows mate), takes its time even
   with a depth beside it, and answers the best. Every search ends with `bestmove`, the first move
   of its principal variation, as Stockfish's does.
+- The scripted engine is a program of the testing package, so its path is known only as that
+  package's tests are built (`env!("CARGO_BIN_EXE_<name>")`). The testkit's helpers therefore take
+  the path (`fake_command`, `copy_of`, `context_of`), and the `fake_engine!` macro writes `FAKE_UCI`,
+  `fake`, `fake_path`, `engine_copy` and `context` into the testing crate with its own path. The
+  macro names its types through the testkit's hidden `expanded` module, so the testing crate needs
+  no dependency of its own on `kchess-core-engine` or `tokio` for them.
+- The two packages build it under different names (`kchess-engine-fake-uci`, `kchess-fake-uci`) so
+  the two builds never write the same file in the target folder.
+- `copy_of` copies the executable rather than writing a shell script that runs it, so the copy runs
+  on Windows too.
+- The built executable's path passes the engine checks, so a request can name it (`fake_path`) as
+  its configured engine.
 
 ## Decision
 `fake_uci.rs` is one program with these modes. The log is written with one `write_all` per line
@@ -47,3 +59,6 @@ them pass or fail for the wrong reason. A change to the controller's line limit 
 - `crates/kchess-core-engine/tests/support/fake_uci.rs`: `main`, `scripted`, `run_search`, `HUMAN_LINES`, `CONTROLLER_LINE_LIMIT`
 - `crates/kchess-core-engine/src/engine/uci.rs`: `LINE_LIMIT`
 - `crates/kchess-core-testkit/src/engines.rs`: `copy_of`
+- `crates/kchess-core-testkit/src/engines.rs`: `fake_engine!`, `expanded`, `fake_command`, `context_of`
+- `crates/kchess-core-engine/Cargo.toml`
+- `crates/kchess-core/Cargo.toml`

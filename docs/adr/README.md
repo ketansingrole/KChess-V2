@@ -527,6 +527,13 @@ the old one's status `Superseded by NNNN`.
 | [0521](0521-broadcast-board-clocks-restart-only-on-change.md) | A broadcast board's clock restarts only when its position, clocks or state change |
 | [0522](0522-mac-app-signed-from-the-inside-out.md) | The Mac app is signed from the inside out, with only the microphone excepted from the hardened runtime |
 | [0523](0523-mac-zip-and-disk-image.md) | The Mac zip is made with ditto and checked, and the disk image is retried and staged in a temporary folder |
+| [0524](0524-famous-games-from-wikipedia-list.md) | Famous games are the games of Wikipedia's "List of chess games" that have their own article |
+| [0525](0525-broadcast-one-engine-for-board-and-grid.md) | The broadcast page runs one engine: the open board's search first, else short grid estimates one board at a time |
+| [0526](0526-computer-failed-search-retried-once-then-waits.md) | A failed computer search is searched again once, after an engine check; a second failure waits for Try again |
+| [0527](0527-real-engine-tests-gated-at-build.md) | The tests that need a real engine run only when its path was set as they were built |
+| [0528](0528-rating-history-card-holds-still.md) | The rating history card keeps its height whether or not it has points |
+| [0529](0529-lichess-rating-points-utc-days.md) | A Lichess rating history point is a UTC day whose month counts from 0 |
+| [0530](0530-rating-speeds-chart-colours-ranges-and-height.md) | The rating speeds chart colours each speed by a fixed slot, offers ranges by rating source, and keeps its height in every state |
 | [0531](0531-practice-record-names-keep-the-original-length.md) | A practice run at its drill's original length keeps the drill's original record name |
 | [0532](0532-engine-slot-open-checks-cancel-under-lock.md) | An engine slot asks whether its work is cancelled under its lock, and closes when dropped |
 | [0533](0533-puzzle-stats-dashboard-first-and-holds-still.md) | Puzzle stats answer with the dashboard, fill in the rest beside it, and hold still while they load |
@@ -545,6 +552,11 @@ the old one's status `Superseded by NNNN`.
 | [0546](0546-services-write-through-one-ordered-writer.md) | Each service writes to the core through one ordered writer off the UI thread, whose quit flush retries refused writes and whose read flush does not |
 | [0547](0547-lichess-pages-sharing-a-link-shape.md) | A Lichess page whose address has a link's shape is named and read as no link |
 | [0548](0548-bulk-simulation-finds-pairing-fixes.md) | The bulk pairing simulation schedules as the app's page does and finds each pairing fix within its first hundred seeds |
+| [0549](0549-json-read-through-domain-decode-blocks.md) | JSON is read into typed records through the domain's `decode` building blocks |
+| [0550](0550-mac-app-store-package-sandboxed.md) | The Mac App Store package is the Developer ID app run in the App Sandbox, its programs only inheriting it |
+| [0551](0551-kchess-cli-review-waits-on-the-cores-key.md) | kchess-cli's `review` waits for the review under the key the core stores it under, and ends on its failure or cancellation |
+| [0552](0552-update-signed-as-the-running-app.md) | An update must be signed as the running app is: same signer, same app, through Apple's chain on macOS |
+| [0553](0553-auto-interface-size-designed-for-a-1440p-workspace.md) | Auto interface size is 100% up to a 1440p-sized workspace, then the step that keeps the interface's share of the screen |
 | [0554](0554-http-compression-benchmark.md) | The gzip benchmark compares the client without and with gzip on a Lichess-shaped stand-in and on lichess.org |
 | [0555](0555-build-downloads-pinned-by-version-and-digest.md) | Every file the build downloads is pinned by version and SHA-256 in one list that a weekly check compares with upstream |
 | [0556](0556-page-tests-import-by-name.md) | A page's test module imports the page's items by name, not with `super::*` |
