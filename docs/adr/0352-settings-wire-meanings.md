@@ -53,6 +53,9 @@ Board and play
 - `FrontendPreferences.update_install_on_quit` applies a downloaded update when the user quits and
   never restarts during play.
 
+`premove_queue` is off by default, as Lichess plays one premove; `notify_following` is on by
+default, as the other alerts are.
+
 ## Consequences
 A change to the code that fills or reads these settings keeps each meaning, or changes every
 reader in the same change. Settings saved by an earlier release are read with the same meanings.

@@ -38,3 +38,4 @@ PGN text).
   `is_plain`, `known`, `pgn_of`, `game_of`, `with_players`, `header_of`, `stored_header`,
   `GameResult::score`
 - `crates/kchess-domain/src/gamedb/notes.rs`: `pack`
+- `crates/kchess-domain/src/gamedb/notes.rs`: `header`

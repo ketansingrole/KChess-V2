@@ -416,6 +416,13 @@ the old one's status `Superseded by NNNN`.
 | [0411](0411-engine-line-preview-board.md) | An engine line's move previews its position in a board that stays under the lines |
 | [0412](0412-engine-panel-holds-still.md) | The engine panel holds still while the search updates it |
 | [0413](0413-eval-bar-stripes-clear-of-rounded-ends.md) | The evaluation bar's waiting stripes stop short of its rounded ends |
+| [0414](0414-own-broadcasts-organised-from-what-lichess-answered.md) | Your own broadcasts are organised only from what Lichess last answered for that account |
+| [0415](0415-repertoire-latest-misses-read.md) | Repertoire keeps only the latest read or write of its misses and schedule |
+| [0416](0416-puzzle-database-sample.md) | The puzzle database keeps a seeded reservoir sample per rating bucket, theme and opening family |
+| [0417](0417-gamedb-notes-format.md) | A game's headers and annotations are packed as numbers in a format that only grows, and a game the notes cannot hold exactly is kept as text |
+| [0418](0418-lichess-synced-play-time.md) | A Lichess account remembers its play time at the last sync, and a larger one means games to sync |
+| [0419](0419-lichess-team-writes-sent-once-and-settled.md) | Team writes are sent once, and a lost answer is settled from what Lichess holds |
+| [0420](0420-lichess-teams-read-as-lichess-answers.md) | Teams are read as Lichess answers them: logins where Lichess requires them, both leader fields, at most 5,000 members |
 | [0420](0420-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0421](0421-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0422](0422-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

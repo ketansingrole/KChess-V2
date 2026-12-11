@@ -1,11 +1,3 @@
-//! Repertoire: drill a repertoire. Any saved study is a
-//! tree of moves; KChess plays the other side's moves from it (lines due for review first, then
-//! favouring the lines you get wrong) and you answer with one of yours. Each line, root to leaf,
-//! is scheduled by spaced repetition: a line finished without a mistake comes back later and
-//! later, a missed one at once. One chapter can be drilled, or all of them: chapters from the
-//! same starting position are one tree. An opening chosen on the Openings page is drilled without a
-//! study: its named line, then the explorer's popular moves for a few more.
-
 use crate::prefs::ViewPreference;
 use kchess_contracts::types::{
     Keyed, RepertoireChapter, RepertoireMisses, RepertoireSchedule, RepertoireStudy, Study,
@@ -45,14 +37,9 @@ mod misses;
 pub(crate) mod your_games;
 use lines::*;
 
-/// Whether there are game databases but Your games, whether there is Your games, and each
-/// player's from Player's games: its id and the name a menu gives them.
 type Sources = (bool, bool, Vec<(String, String)>);
-/// Your games' database id, as the core names it.
 const OWN_DATABASE: &str = "own";
-/// How far past the named line an opening drill goes, in half-moves…
 const EXTRA_PLIES: usize = 6;
-/// …and how many positions it asks the explorer about to get there.
 const LOOKUP_BUDGET: usize = 16;
 const REPLY: Duration = Duration::from_millis(450);
 const FIRST_REPLY: Duration = Duration::from_millis(400);
@@ -72,7 +59,6 @@ struct Feedback {
     detail: Option<String>,
 }
 
-/// The repertoire trainer's actions, as its buttons offer them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum RepertoireAction {
     ShowMove,
@@ -82,8 +68,6 @@ pub enum RepertoireAction {
     Save,
 }
 
-/// What the trees are built from: the study as last edited, its chapter, the side and the
-/// opening.
 #[derive(Clone, PartialEq)]
 struct Choices {
     edited: Option<serde_json::Number>,
@@ -93,8 +77,6 @@ struct Choices {
     opening: Option<OpeningChoice>,
 }
 
-/// Each player's database (its id, its player's username and its name) with the name its menu
-/// item gives the player: their username, or the database's name when two share one.
 fn player_names(players: &[(&str, &str, &str)]) -> Vec<(String, String)> {
     players
         .iter()
@@ -112,7 +94,6 @@ fn player_names(players: &[(&str, &str, &str)]) -> Vec<(String, String)> {
         .collect()
 }
 
-/// What a wrong move is told the repertoire expected: its moves there, or that the line ended.
 fn expected_text(expected: &[&str]) -> String {
     if expected.is_empty() {
         text::practice::EXPECTED_NOTHING_LINE_ENDED.to_string()
@@ -124,26 +105,17 @@ fn expected_text(expected: &[&str]) -> String {
 pub struct Repertoire {
     studies: Vec<Study>,
     misses: RepertoireMisses,
-    /// Every repertoire's spaced-repetition schedule: key → line → card.
     schedule: RepertoireSchedule,
-    /// The latest read or write of the misses and schedule, each answered with them whole: an
-    /// earlier one answering after it would put back what it replaced (a miss's answer arriving
-    /// after Forget mistakes, the misses forgotten).
     misses_read: crate::loading::Epoch,
-    /// The line being drilled, when one was chosen (a due line): the opponent's moves follow it.
     target: Option<String>,
-    /// Whether this line had a wrong move or a shown one: it is then answered wrong.
     line_missed: bool,
-    /// Only due lines come up, until none is left.
     reviewing: bool,
-    /// An opening's drill tree, and the opening and side it was built for.
     drill: Option<TreeNode>,
     drill_for: Option<(Option<OpeningChoice>, Color)>,
     preparing: bool,
     note: String,
     drill_task: Option<Task<()>>,
     roots: Vec<TreeNode>,
-    /// The position on the board: a tree and the path in it.
     at: Option<(usize, String)>,
     feedback: Option<Feedback>,
     hint: Vec<Arrow>,
@@ -151,33 +123,24 @@ pub struct Repertoire {
     correct: u32,
     wrong: u32,
     saving: bool,
-    /// A repertoire is being made from games (`make_from_games`).
     making: bool,
-    /// The game databases its lines are checked against and made from (`databases`).
     sources: Sources,
     reply: Option<Task<()>>,
     board: Entity<ChessBoard>,
     layout: PlayLayout,
     move_box: crate::game::surface::MoveBox,
-    /// Spoken moves, and Show move and Restart line said aloud.
     voice: VoiceMoves,
     study_select: Entity<SelectState<Vec<Choice>>>,
     chapter_select: Entity<SelectState<Vec<Choice>>>,
-    /// The selects' items are to be rebuilt as the update under way ends, where there is a window
-    /// (`refresh_selects_soon`).
     stale_selects: bool,
-    /// The choices the trees were built for: another page (Openings' Train) may change them.
     built_for: Option<Choices>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl Repertoire {
-    /// What the trainer follows outside itself: the studies, the preferences, the game
-    /// databases and the settings.
     fn follow_app(cx: &mut Context<Self>) -> Vec<Subscription> {
         let settings = cx.global::<SettingsHandle>().0.clone();
         vec![
-            // Studies saved, renamed or removed anywhere show in the select.
             cx.observe(&cx.global::<StudyHandle>().0.clone(), |this, _, cx| {
                 this.studies = Self::studies_of(cx);
                 this.refresh_selects_soon(cx);
@@ -185,7 +148,6 @@ impl Repertoire {
                 cx.notify();
             }),
             cx.observe_global::<crate::prefs::Preferences>(|this, cx| this.follow_choices(cx)),
-            // A database added or removed changes what Check and From games offer.
             cx.observe(
                 &cx.global::<kchess_ui_data::game_db::GameDbHandle>()
                     .0
@@ -198,7 +160,6 @@ impl Repertoire {
                     }
                 },
             ),
-            // The board follows blindfold mode.
             cx.subscribe(&settings, |this, _, _: &SettingsChanged, cx| {
                 this.redraw(cx)
             }),
@@ -229,7 +190,6 @@ impl Repertoire {
                 this.voice_heard(event, cx)
             }),
             cx.observe(&voice, |_, _, cx| cx.notify()),
-            // Another window practised a repertoire: its misses and schedule are the profile's.
             crate::core::profile_changes(
                 cx,
                 &[kchess_contracts::types::ProfileArea::Repertoire],
@@ -316,14 +276,12 @@ impl Repertoire {
         drill
     }
 
-    /// The opening whose drill tree is built, when one is drilled.
     #[cfg(any(test, feature = "test-support"))]
     pub fn drilled_opening(&self) -> Option<&str> {
         let (opening, _) = self.drill_for.as_ref()?;
         opening.as_ref().map(|opening| opening.name.as_str())
     }
 
-    /// How many repertoires have missed moves.
     #[cfg(any(test, feature = "test-support"))]
     pub fn missed_repertoires(&self) -> usize {
         self.misses.len()
@@ -340,13 +298,12 @@ impl Render for Repertoire {
         let drills_opening = Self::drills_opening(cx);
         let color = Self::color(cx);
         let your_turn = self.your_turn(cx);
-        // The board's column: the board and the move box's row, once a line is on the board.
-        let around = if self.at.is_some() {
+        let move_box_row = if self.at.is_some() {
             widgets::MOVE_BOX_ROW
         } else {
             px(0.)
         };
-        let (board_size, panel_height) = self.layout.board_and_panel(around, window, cx);
+        let (board_size, panel_height) = self.layout.board_and_panel(move_box_row, window, cx);
         let board_column = v_flex()
             .id("repertoire-column")
             .test_support()
@@ -428,13 +385,10 @@ impl Render for Repertoire {
     }
 }
 
-/// Practice → Repertoire on a study.
 pub(crate) fn train_study(id: String, window: &mut Window, cx: &mut App) {
     kchess_ui_nav::link::follow(kchess_ui_nav::link::Link::TrainStudy(id), window, cx);
 }
 
-/// The repertoire the Openings tab drills next: study `id`'s, or with `color` its lines for that
-/// side from every chapter, where its due lines come first.
 pub(crate) fn choose_study(id: String, color: Option<Color>, cx: &mut App) {
     crate::prefs::set(
         cx,
@@ -450,7 +404,6 @@ pub(crate) fn choose_study(id: String, color: Option<Color>, cx: &mut App) {
     );
 }
 
-/// The repertoire the Openings tab drills next: an opening's line (`Link::TrainOpening`).
 pub(crate) fn choose_opening(choice: kchess_ui_board::game::OpeningChoice, cx: &mut App) {
     crate::prefs::set(cx, ViewPreference::RepertoireOpening(Some(choice)));
     crate::prefs::set(
@@ -466,9 +419,6 @@ mod tests {
     use kchess_contracts::types::Library;
     use serde_json::json;
 
-    /// A line of a study, drilled as White: the opponent's replies come by themselves, a move
-    /// outside the repertoire is refused, counted and kept as a miss, a shown move marks the line
-    /// missed, and the line ends reviewed in the schedule.
     #[gpui_kit::test]
     fn a_study_line_is_drilled_to_its_end(cx: &mut gpui_kit::TestAppContext) {
         use gpui_kit::AppContext as _;

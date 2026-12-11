@@ -1,10 +1,3 @@
-//! The Studies page over a scripted core, in a shell holding only it: the studies on this
-//! computer listed, sorted and searched; one made, imported, opened, renamed, duplicated, deleted
-//! and brought back, copied, saved and uploaded to Lichess; and the Lichess tab, whose studies are
-//! listed, kept offline, downloaded again and sent the analysis board. The app's end-to-end tests
-//! (`apps/gpui/src/e2e/studies.rs`) drive the same over a real core. The rules the page reads
-//! (sorting, finding, the grid's rows, an import's chapters) are tested on their own at the end.
-
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -22,10 +15,8 @@ use super::StudiesPage;
 
 const ALICE: &str = "alice";
 
-/// Carlsen against Nepomniachtchi at the World Championship.
 const WORLD: &str =
     "[Event \"World Championship\"]\n[White \"Carlsen\"]\n[Black \"Nepomniachtchi\"]\n\n1. e4 e5 *";
-/// A club game of Smith's.
 const CLUB: &str = "[Event \"Club night\"]\n[White \"Smith\"]\n[Black \"Jones\"]\n\n1. d4 d5 *";
 const NAJDORF: &str = "1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 *";
 
@@ -44,7 +35,6 @@ fn study(id: &str, name: &str, pgn: &str, updated_at: u64) -> Study {
     }
 }
 
-/// `study`, as the offline copy of Lichess study `remote` of `account`.
 fn cloud_copy(id: &str, name: &str, account: &str, remote: &str) -> Study {
     Study {
         cloud: Some(StudyCloud {
@@ -59,7 +49,6 @@ fn cloud_copy(id: &str, name: &str, account: &str, remote: &str) -> Study {
     }
 }
 
-/// The three studies most tests list: World edited last, then Club, then Najdorf.
 fn three() -> Vec<Study> {
     vec![
         study("club", "Club games", CLUB, 2),
@@ -76,8 +65,6 @@ fn lichess_study(id: &str, name: &str) -> LichessStudy {
     }
 }
 
-/// The core's side of the test: the studies it keeps, the commands sent to it, the accounts it
-/// lists and whether a cloud copy kept offline is kept apart from offline edits.
 #[derive(Clone, Default)]
 struct Core {
     studies: Arc<Mutex<Vec<Study>>>,
@@ -92,7 +79,6 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Core {
-    /// A new study, edited after every other.
     fn make(&self, name: &str, chapters: Vec<ChapterInput>, cloud: Option<StudyCloud>) -> Study {
         let mut made = lock(&self.made);
         *made += 1;
@@ -119,7 +105,6 @@ impl Core {
         }
     }
 
-    /// What the library does with `command`: every study, as a whole answer.
     fn command(&self, command: StudyCommandFields) -> Result<StudyCommandResult, CoreError> {
         lock(&self.commands).push(command.clone());
         let mut result = StudyCommandResult::default();
@@ -272,8 +257,6 @@ impl Core {
     }
 }
 
-/// The page as its tests drive it (`PageWindow`), the analysis board it opens studies on, and
-/// the core it reads.
 struct Studies {
     driver: PageWindow<StudiesPage>,
     board: RecordingBoard,
@@ -281,7 +264,6 @@ struct Studies {
 }
 
 impl Studies {
-    /// The studies listed, by name, in the order shown.
     fn listed(&mut self) -> Vec<String> {
         self.drawn(|window, _| {
             use gpui_kit::test::TestQueryExt as _;
@@ -302,19 +284,15 @@ impl Studies {
         self.in_window(|window, cx| window.notifications(cx).len())
     }
 
-    /// Let a dialog's opening or closing animation end.
     fn after_animations(&mut self) {
         self.wait(Duration::from_secs(1));
     }
 
-    /// Choose `item` from the menu of the study named `study`.
     fn choose_in_menu(&mut self, study: &str, item: &str) {
         self.click_label(&format!("Actions for {study}"));
         self.click_label(item);
     }
 
-    /// Open the import dialog from the page and paste `pgn` into it, naming the study `name`
-    /// when given.
     fn import(&mut self, pgn: &str, name: Option<&str>) {
         let from = if self.shows("empty-import") {
             "empty-import"
@@ -331,12 +309,10 @@ impl Studies {
         self.type_text(pgn);
     }
 
-    /// What the Lichess tab says, read as a screen reader would.
     fn status(&mut self) -> Option<String> {
         self.label("lichess-studies-status")
     }
 
-    /// Show the Lichess tab by its pill.
     fn show_lichess_tab(&mut self) {
         self.click(("studies-tabs", 1usize));
     }
@@ -360,13 +336,10 @@ fn size() -> gpui_kit::Size<Pixels> {
     gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(1000.))
 }
 
-/// The page shown over a scripted core keeping `studies`, with the Lichess `accounts` connected
-/// (the first plays online).
 fn open(cx: &mut gpui_kit::TestAppContext, studies: Vec<Study>, accounts: &[&str]) -> Studies {
     open_with(cx, studies, accounts, None)
 }
 
-/// `open`, with the studies unreadable for `error`.
 fn open_with(
     cx: &mut gpui_kit::TestAppContext,
     studies: Vec<Study>,
@@ -406,7 +379,6 @@ fn open_with(
     page
 }
 
-/// The study the commands sent last made, as the core keeps it.
 fn last_made(page: &Studies) -> Study {
     let made = *lock(&page.core.made);
     page.core
@@ -414,15 +386,6 @@ fn last_made(page: &Studies) -> Study {
         .expect("the study made")
 }
 
-/* ── Listing, sorting and searching ──────────────────────────────────── */
-
-/* ── Opening and starting ────────────────────────────────────────────── */
-
-/* ── Renaming, duplicating, deleting ─────────────────────────────────── */
-
-/* ── Copying and saving PGN ──────────────────────────────────────────── */
-
-/// Save PGN… asks where, then writes the whole study there; cancelled, it writes nothing.
 #[gpui_kit::test]
 fn save_pgn_writes_the_study_where_chosen(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx, three(), &[]);
@@ -450,7 +413,6 @@ fn save_pgn_writes_the_study_where_chosen(cx: &mut gpui_kit::TestAppContext) {
         1
     );
 
-    // A place that cannot be written says so.
     let nowhere = folder.path().join("missing").join("najdorf.pgn");
     page.choose_in_menu("Najdorf", "Save PGN…");
     page.app
@@ -461,10 +423,6 @@ fn save_pgn_writes_the_study_where_chosen(cx: &mut gpui_kit::TestAppContext) {
     assert!(!folder.path().join("missing").exists());
 }
 
-/* ── Importing ───────────────────────────────────────────────────────── */
-
-/// Import makes a study of the PGN pasted, a chapter for each game, named by its players when
-/// left unnamed; Open on the notification opens it.
 #[gpui_kit::test]
 fn a_pasted_pgn_becomes_a_study_named_by_its_players(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx, Vec::new(), &[]);
@@ -494,8 +452,6 @@ fn a_pasted_pgn_becomes_a_study_named_by_its_players(cx: &mut gpui_kit::TestAppC
     assert_eq!(*page.board.opened(), [Opened::Study(last_made(&page).id)]);
 }
 
-/// Import clicked again while the study is being saved saves it once: twice made two studies of
-/// the same PGN.
 #[gpui_kit::test]
 fn an_import_clicked_twice_is_saved_once(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx, Vec::new(), &[]);
@@ -517,12 +473,8 @@ fn an_import_clicked_twice_is_saved_once(cx: &mut gpui_kit::TestAppContext) {
     assert!(!page.dialog_open());
 }
 
-/* ── Uploading to Lichess ────────────────────────────────────────────── */
-
-/// The account the uploads in a test went to, the study, its name and its PGN.
 type Sent = Arc<Mutex<Vec<(String, String, String, String)>>>;
 
-/// Lichess takes each new study as `remote`, and holds its chapters as sent.
 fn lichess_takes_uploads(page: &Studies, remote: &str) -> Sent {
     let sent = Sent::default();
     let exported = sent.clone();
@@ -547,7 +499,6 @@ fn lichess_takes_uploads(page: &Studies, remote: &str) -> Sent {
     sent
 }
 
-/// A study made here goes up as a new Lichess study, which it is then linked to.
 #[gpui_kit::test]
 fn a_study_is_uploaded_as_a_new_lichess_study(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx, three(), &[ALICE]);
@@ -579,11 +530,6 @@ fn a_study_is_uploaded_as_a_new_lichess_study(cx: &mut gpui_kit::TestAppContext)
     );
 }
 
-/* ── The Lichess tab ─────────────────────────────────────────────────── */
-
-/// Download latest asks Lichess when the study last changed: unchanged since the copy, nothing
-/// is downloaded; changed, the copy is replaced and the board shows it again; with offline edits,
-/// the cloud version is kept apart.
 #[gpui_kit::test]
 fn download_latest_downloads_only_a_changed_study(cx: &mut gpui_kit::TestAppContext) {
     let mut copy = cloud_copy("copy", "Endgames", ALICE, "endgame1");
@@ -632,8 +578,6 @@ fn download_latest_downloads_only_a_changed_study(cx: &mut gpui_kit::TestAppCont
     assert_eq!(lock(&page.core.studies).len(), 2);
 }
 
-/* ── The rules the page reads ────────────────────────────────────────── */
-
 mod rules {
     use super::super::{import_chapters, import_name, rows_in_view};
 
@@ -654,30 +598,22 @@ mod rules {
 
     use gpui_kit::px;
 
-    /// Only the rows reaching into view are made; the spaces left above and below keep the grid
-    /// as tall as it is, row gaps included, so scrolling lands where it did.
     #[test]
     fn only_the_rows_in_view_are_made() {
         let heights = [px(100.); 10];
         let gap = px(10.);
-        // Rows start at 0, 110, 220, … and end 100 later; the grid is 1090 tall.
         let (rows, above, below) = rows_in_view(&heights, gap, px(0.), px(250.));
         assert_eq!((rows, above, below), (0..3, px(0.), px(770.)));
-        // A row starting where the view ends is in it.
         assert_eq!(rows_in_view(&heights, gap, px(0.), px(330.)).0, 0..4);
         let (rows, above, below) = rows_in_view(&heights, gap, px(300.), px(500.));
         assert_eq!((rows, above, below), (2..5, px(210.), px(550.)));
-        // Above + made rows (with their gaps) + below is the whole grid.
         let made = px(100.) * 3. + gap * 3.;
         assert_eq!(above + made + below, px(1090.));
-        // A row ending where the view starts is still in it.
         let (rows, above, below) = rows_in_view(&heights, gap, px(980.), px(2000.));
         assert_eq!((rows, above, below), (8..10, px(870.), px(0.)));
-        // Scrolled past the grid, and an empty grid.
         let (rows, above, _) = rows_in_view(&heights, gap, px(5000.), px(6000.));
         assert_eq!((rows, above), (0..0, px(1090.)));
         assert_eq!(rows_in_view(&[], gap, px(0.), px(100.)).0, 0..0);
-        // A row taller than the others counts as tall as it is.
         let mixed = [px(100.), px(300.), px(100.)];
         assert_eq!(
             rows_in_view(&mixed, gap, px(450.), px(600.)),
@@ -694,9 +630,7 @@ mod rules {
         assert_eq!(chapters[1].0, "Chapter 2");
         assert_eq!(import_name(&chapters[0].1).as_deref(), Some("A – B"));
         assert!(import_chapters("").is_err());
-        // A study holds at most 64 chapters.
         assert!(import_chapters(&"[Event \"?\"]\n\n1. e4 *\n\n".repeat(65)).is_err());
-        // An Atomic chapter is kept in Atomic; a variant KChess does not play is refused.
         assert!(import_chapters("[Variant \"Atomic\"]\n\n1. e4 d5 2. exd5 *").is_ok());
         assert_eq!(
             import_chapters("[Variant \"Bughouse\"]\n\n1. e4 d5 2. exd5 *"),

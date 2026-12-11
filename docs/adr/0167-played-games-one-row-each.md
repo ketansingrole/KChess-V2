@@ -20,3 +20,4 @@ clear; the store never drops a game on its own.
 
 ## Where
 - `crates/kchess-core-store/src/store/library.rs`: `write_game`, `ARCHIVE_SIZE`, `one_document_archive_overhead`, `GAMES_FULL`
+- `crates/kchess-core-store/src/store/migrations.rs`: `MIGRATIONS` (`idx_archived_games_size`)

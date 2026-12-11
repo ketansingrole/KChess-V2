@@ -1,12 +1,8 @@
-//! The ordered, append-only schema migrations and `migrate`. `PRAGMA user_version` counts how many
-//! have run.
-
 use rusqlite::Connection;
 
 use super::sql;
 use kchess_contracts::error::Result;
 
-/// Ordered schema migrations. Append only: an earlier entry is never edited.
 pub(crate) const MIGRATIONS: &[&str] = &[
     r#"
   CREATE TABLE IF NOT EXISTS settings (
@@ -234,13 +230,9 @@ pub(crate) const MIGRATIONS: &[&str] = &[
   );
   CREATE INDEX idx_studies_position ON studies(position);"#,
     "ALTER TABLE settings ADD COLUMN puzzleAutoNext INTEGER NOT NULL DEFAULT 1;",
-    // Lichess's `playTime.total` of the player when their games were last synced: it grows with
-    // every finished game, so a larger one in a profile means there are games to sync.
     "ALTER TABLE accounts ADD COLUMN syncedPlayTime INTEGER;",
     "ALTER TABLE settings ADD COLUMN confirmCorrespondence INTEGER NOT NULL DEFAULT 1;",
     "ALTER TABLE settings ADD COLUMN figurineNotation INTEGER NOT NULL DEFAULT 0;",
-    // Chess.com players whose games are synced (kept in `games` under `name@chess.com`), and each
-    // monthly archive's validators: a month that has ended and was read in full is not asked again.
     r#"CREATE TABLE chesscom_accounts (
     username TEXT PRIMARY KEY COLLATE NOCASE,
     addedAt INTEGER NOT NULL,
@@ -254,56 +246,28 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     complete INTEGER NOT NULL,
     PRIMARY KEY (username, month)
   );"#,
-    // The library's aggregates (the overview's records by player and against tracked players, a
-    // page total filtered by rated or searched by opponent or opening) read only these columns:
-    // covered by this index they scan it instead of every game's row with its moves and PGN.
     r#"CREATE INDEX idx_games_summary ON games (account COLLATE NOCASE, opponent COLLATE NOCASE,
     color, winner, rated, opening);"#,
-    // Running in the background: opening at login, what closing the window does and the tray or
-    // menu bar icon.
     r#"ALTER TABLE settings ADD COLUMN openAtLogin INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE settings ADD COLUMN closeAction TEXT NOT NULL DEFAULT 'default';
   ALTER TABLE settings ADD COLUMN showTrayIcon INTEGER NOT NULL DEFAULT 1;"#,
-    // Logins of an earlier release's database, recorded by its import: each start seals the
-    // waiting ones and reconnects their accounts, a few starts at most, and a login sealed or given
-    // up on (`scrub`) stays until its plaintext is gone from that database
-    // (`import::due_legacy_logins`). `username` is empty for a login of no account.
     r#"CREATE TABLE legacy_logins (
     username TEXT PRIMARY KEY COLLATE NOCASE,
     connect INTEGER NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0,
     scrub INTEGER NOT NULL DEFAULT 0
   );"#,
-    // An earlier release's database that could not be read when this profile was new: its import
-    // waits for a start that can read it, even after the profile has data of its own, and then
-    // adds only what the profile does not have (`import::migrate`).
     r#"CREATE TABLE legacy_import (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     deferredAt INTEGER NOT NULL
   );"#,
-    // What's new before an update installs: the notes of the release it brings.
     r#"ALTER TABLE settings ADD COLUMN updateShowNotes INTEGER NOT NULL DEFAULT 1;"#,
-    // Lichess's Highlight setting: the last move, a check and a dragged piece's square marked.
     r#"ALTER TABLE settings ADD COLUMN highlightMoves INTEGER NOT NULL DEFAULT 1;"#,
-    // Several premoves in a line, each played as its turn comes: off, as on Lichess.
     r#"ALTER TABLE settings ADD COLUMN premoveQueue INTEGER NOT NULL DEFAULT 0;"#,
-    // An alert when a player on the Following list starts a game: on, as the other alerts.
     r#"ALTER TABLE settings ADD COLUMN notifyFollowing INTEGER NOT NULL DEFAULT 1;"#,
-    // Each played game's size, as the archive's limit counts it, in an index of its own: a move's
-    // save checks the limit from the index rather than reading every other game
-    // (`library::write_game`).
     r#"CREATE INDEX idx_archived_games_size ON archived_games(id, length(body));"#,
-    // An added player's games announced as they start, unless the player turned that one off.
     r#"ALTER TABLE accounts ADD COLUMN gameAlerts INTEGER NOT NULL DEFAULT 1;"#,
-    // A synced game by its id alone: a review's game (`library::mistake_games`), a pasted link's
-    // (`games::synced_game`, first account by name) and whether another account still has it
-    // (`games::purge_account_data`). The primary key starts with the account, so each of them
-    // scanned every game.
     r#"CREATE INDEX idx_games_id ON games (id, account);"#,
-    // A study's chapters, one row each: two chapters of a study can no longer share an id (one
-    // removed with the other once took both). Chapters that did share one keep the first's, the
-    // others theirs with their place added. A study whose body cannot be read keeps it whole, so
-    // it still reads as damaged.
     r#"CREATE TABLE study_chapters (
     study TEXT NOT NULL REFERENCES studies(id) ON DELETE CASCADE,
     id TEXT NOT NULL,
@@ -338,9 +302,6 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     r#"ALTER TABLE settings ADD COLUMN confirmEveryMove INTEGER NOT NULL DEFAULT 0;"#,
 ];
 
-/// Apply every migration newer than the database's `user_version`, each in its own transaction.
-/// A newer release migrated a profile past this list: its tables have columns this one would drop
-/// or reset on its next save, so it is not opened at all (docs/shared-core.md).
 pub fn migrate(db: &Connection) -> Result<()> {
     sql::migrate(
         db,
@@ -353,8 +314,6 @@ pub fn migrate(db: &Connection) -> Result<()> {
 mod tests {
     use super::*;
 
-    /// FNV-1a over a migration's text: stable across Rust releases, unlike `DefaultHasher`, and
-    /// without carriage returns, which a Windows checkout may add.
     fn fingerprint(sql: &str) -> u64 {
         sql.bytes()
             .filter(|byte| *byte != b'\r')
@@ -363,9 +322,6 @@ mod tests {
             })
     }
 
-    /// Each shipped migration's fingerprint, in order. A profile that ran one never runs it again,
-    /// so an edit to it reaches nobody who has it: append a new migration instead, and add its
-    /// fingerprint here.
     const SHIPPED: &[u64] = &[
         0x463137cf835d74ce,
         0x1cbfe1100bba8756,
@@ -433,7 +389,6 @@ mod tests {
             .unwrap()
     }
 
-    /// An older core never opens a profile a newer release migrated, even alone.
     #[test]
     fn a_profile_migrated_by_a_newer_release_is_refused() {
         let db = Connection::open_in_memory().unwrap();
@@ -473,9 +428,6 @@ mod tests {
         assert_eq!(schema, again);
     }
 
-    /// Each chapter becomes a row of its own. Chapters that shared an id (a restore stored them,
-    /// and removing one took both) keep their text under ids of their own; a body that cannot be
-    /// read stays whole, still damaged, rather than losing its chapters.
     #[test]
     fn a_study_s_chapters_become_rows_with_ids_of_their_own() {
         let db = Connection::open_in_memory().unwrap();
@@ -539,7 +491,6 @@ mod tests {
             })
             .unwrap();
         assert_eq!(damaged, "{not json");
-        // Two chapters of a study can no longer share an id.
         let refused = db.execute(
             "INSERT INTO study_chapters (study, id, position, body) VALUES ('s1', 'd', 3, '{}')",
             [],
@@ -547,7 +498,6 @@ mod tests {
         assert!(refused.is_err());
     }
 
-    /// The one-time backfill keeps completed games and resets cursors once.
     #[test]
     fn appends_a_one_time_backfill_migration_without_losing_completed_games() {
         let db = Connection::open_in_memory().unwrap();
