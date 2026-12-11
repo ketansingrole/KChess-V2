@@ -11,6 +11,19 @@ Google's Rust style guide says never to reach inside a poisoned mutex. In KChess
 ## Consequences
 Every holder of such a lock must leave its data whole between statements, so what a panic leaves is usable.
 
+The core reaches a poisoned lock one way, through `lock`: no source of the core names
+`PoisonError` or locks a `std::sync::Mutex` by hand (a `.lock()` not awaited and not a type's own
+`self.lock()`), and `the_core_reaches_a_poisoned_lock_only_through_lock` fails on one. The core
+once recovered a poisoned lock three ways: reaching inside (since #696, only through `lock`),
+skipping the work (`.lock().ok()`, `if let Ok(..) = ….lock()`), which left a closed watch running
+and a profile claimed for good, or failing every later call (`.map_err`). A lock held as the
+`Result` `lock()` returns (`let _turn = m.lock();`) is found too. The store's connection is the
+one lock with a policy of its own: a call that panicked holding it may have left its transaction
+open, so `usable_connection` drops the connection instead.
+
+## Where
+- `crates/kchess-host/src/lib.rs`: `lock`
+- `crates/kchess-core-base/src/tasks.rs`: `lock`, `the_core_reaches_a_poisoned_lock_only_through_lock`
 A SQLite lane's connection slot keeps the lock but not its data: a call that panicked holding it
 may have left its transaction open, and a failed ROLLBACK leaves one open too, so
 `usable_connection` drops the connection (SQLite rolls the transaction back) and the next call

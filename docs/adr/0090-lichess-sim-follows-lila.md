@@ -34,6 +34,8 @@ systems that the simulation's code cannot show on its own:
   player is in; joined before, the player comes back without one. Withdrawing needs no team.
 - A bulk pairing is refused when an unpaired one that pairs at the same time shares a player with
   it. It can be deleted only before its games are made.
+- Lila keeps the latest 150 lines of each room of a game's chat, the players' and the
+  spectators' separately (`ChatApi.persistLine`'s `$slice`).
 
 ## Decision
 The simulation answers by these rules, and names lila's function where it copies one.
@@ -62,3 +64,4 @@ expects.
 - `crates/kchess-core/tests/support/lichess_sim.rs`: `SimLichess::challenge_post`
 - `crates/kchess-core/tests/support/lichess_sim.rs`: `World::simul_move`
 - `crates/kchess-core/tests/support/lichess_sim.rs`: `World::say`
+- `crates/kchess-core/tests/core/simulation/chat.rs`: `simulate`, `shows_all`
