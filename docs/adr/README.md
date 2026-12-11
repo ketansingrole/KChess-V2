@@ -560,3 +560,7 @@ the old one's status `Superseded by NNNN`.
 | [0559](0559-fairy-stockfish-built-from-pinned-source.md) | Fairy-Stockfish is built from its pinned source, for the app's macOS minimum, with Git's Bash and MinGW on Windows |
 | [0560](0560-time-use-from-clock-comments.md) | Time use counts no increment on a side's first move, and short of time is under a tenth of the start |
 | [0561](0561-updater-tests-serialise-processes-and-lock-checks.md) | Updater tests that start processes or check a lock is free run one at a time |
+| [0562](0562-core-answers-compared-with-recorded-bytes.md) | Core tests compare a method's answer with its recorded JSON bytes |
+| [0563](0563-page-opened-after-a-wait-leaves-the-keys.md) | A page opened after a wait leaves the keys where the person has put them since |
+| [0564](0564-puzzle-attempt-log.md) | The puzzle attempt log is append-only, outlives the puzzles, derives its totals on read, and is read through its indexes |
+| [0565](0565-line-between-search.md) | The moves between an export and the TV position are found by a bounded search that offers one line or none |

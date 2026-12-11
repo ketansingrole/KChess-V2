@@ -1,7 +1,3 @@
-//! What the crate's tests share: the log as a test reads it, and (`real-core`) a real core,
-//! embedded, over a fresh profile. A page that needs no real core tests against a scripted one
-//! (`crate::scripted`), which builds no core.
-
 #[cfg(any(test, feature = "real-core"))]
 use std::sync::Arc;
 
@@ -14,28 +10,21 @@ use kchess_client::{CoreHandle, Hello, Mode, Options};
 use crate::core::{AppCore, CoreBridge, CoreEvents};
 
 #[cfg(any(test, feature = "real-core"))]
-/// The profile a test's core keeps, removed when the test ends.
 pub struct TestCore {
     _profile: tempfile::TempDir,
 }
 
 #[cfg(any(test, feature = "real-core"))]
-/// A core of the test's own, embedded over a fresh profile, as the app holds it
-/// (`cx.global::<AppCore>()`).
 pub fn start_core(cx: &mut App) -> TestCore {
     start_core_with_lichess(cx, None)
 }
 
 #[cfg(any(test, feature = "real-core"))]
-/// `start_core`, with Lichess (its API and its puzzle database) at `origin`: a local stand-in.
 pub(crate) fn start_core_with_lichess(cx: &mut App, origin: Option<String>) -> TestCore {
     open(cx, origin, false)
 }
 
 #[cfg(any(test, feature = "real-core"))]
-/// `start_core_with_lichess`, whose events reach the app's views as in the app (`CoreEvents`),
-/// such as the core's engine-help lock once its startup check ends. They arrive from the core's
-/// threads, so only a test that waits in real time (`allow_parking`) takes them.
 pub fn start_core_delivering(cx: &mut App, origin: Option<String>) -> TestCore {
     open(cx, origin, true)
 }
@@ -52,7 +41,6 @@ fn open(cx: &mut App, origin: Option<String>, deliver: bool) -> TestCore {
     let Some(mut events) = events else {
         return TestCore { _profile: profile };
     };
-    // The test core names no host capability, so it asks the host nothing to answer.
     cx.spawn(async move |cx| {
         while let Some(event) = events.recv().await {
             core.events.update(cx, |_, cx| cx.emit(event));
@@ -63,8 +51,6 @@ fn open(cx: &mut App, origin: Option<String>, deliver: bool) -> TestCore {
 }
 
 #[cfg(any(test, feature = "real-core"))]
-/// A core embedded over a fresh profile, with Lichess at `origin`: the profile, the bridge the app
-/// holds it by, and its events.
 pub(crate) fn embedded(
     origin: Option<String>,
 ) -> (
@@ -97,32 +83,8 @@ pub(crate) fn embedded(
     (profile, CoreBridge::new(runtime, handle), events)
 }
 
-/// The process's log, started the first time in a folder of the tests' own: what has been
-/// written to it so far. The log starts once a process, so a test counts the lines of its own
-/// area that came after it began.
-pub(crate) fn logged() -> String {
-    static DIR: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
-    let dir = DIR.get_or_init(|| tempfile::tempdir().expect("a temporary folder"));
-    crate::log::init(dir.path());
-    crate::log::read().join("")
-}
-
-/// How many lines of the log are `area`'s (`[area] `).
-pub fn logged_in(area: &str) -> usize {
-    let marker = format!("[{area}] ");
-    logged()
-        .lines()
-        .filter(|line| line.contains(&marker))
-        .count()
-}
-
-/// How long `wait_in_real_time` waits before it fails the test: a ceiling for a condition that
-/// never comes, not a pause.
 const REAL_TIME_LIMIT: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// Steps the app until `ready` holds, and says whether it did before `REAL_TIME_LIMIT`. A real
-/// core answers on its own threads, so real time passes between looks (the test allows parking);
-/// it returns at the first look `ready` holds.
 pub fn stepped_until(
     cx: &mut gpui_kit::TestAppContext,
     mut ready: impl FnMut(&mut gpui_kit::TestAppContext) -> bool,
@@ -140,7 +102,6 @@ pub fn stepped_until(
     }
 }
 
-/// `stepped_until`, failing the test, naming `what`, when `ready` never holds.
 pub fn wait_in_real_time(
     cx: &mut gpui_kit::TestAppContext,
     what: &str,
@@ -152,8 +113,6 @@ pub fn wait_in_real_time(
     );
 }
 
-/// Open a window holding the view `build` makes, as the app opens one, and return it once open:
-/// GPUI opens windows on a later turn of the loop, which this runs.
 pub fn open_window<V: gpui_kit::Render>(
     cx: &mut gpui_kit::TestAppContext,
     options: gpui_kit::WindowOptions,
