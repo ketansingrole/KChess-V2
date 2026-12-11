@@ -1,0 +1,23 @@
+# 0215. A study's change time is Lichess's own `Last-Modified`, never this computer's clock
+
+Status: Accepted. Recorded from code comments, 2026-12-10.
+
+## Context
+KChess checks whether a linked study changed on Lichess by comparing a later time with the time
+of its download. This computer's clock may run ahead of Lichess's, and an edit may land between
+Lichess writing the PGN and KChess keeping it, so a local time can hide a change. Lichess sends
+`Last-Modified` with a study's PGN, always as an IMF-fixdate (`Tue, 01 Dec 2026 19:58:03 GMT`).
+
+## Decision
+A study download keeps the `Last-Modified` of its answer (`lichess_study_chapters`).
+`study_modified` asks for the same header with `HEAD`, so nothing is downloaded. An export of
+every study (`export_all_studies`) gives its one `Last-Modified` to each study in it: none changed
+after it was written. `http_date_ms` reads only the IMF-fixdate form, in milliseconds, and
+answers none for anything else.
+
+## Consequences
+A missing or unreadable header leaves the time empty, and the next check downloads. Another date
+form from Lichess would read as none.
+
+## Where
+- `crates/kchess-core-lichess/src/lichess/studies.rs`: `lichess_study_chapters`, `export_all_studies`, `study_modified`, `http_date_ms`

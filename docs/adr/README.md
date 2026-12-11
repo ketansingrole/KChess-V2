@@ -164,7 +164,26 @@ the old one's status `Superseded by NNNN`.
 | [0154](0154-xtask-program-cache.md) | CI's `changes` job and the release tag's jobs run xtask's program from a cache keyed by every source it is built from |
 | [0155](0155-executables-written-and-started-under-one-lock.md) | An executable is written and a child process started under one lock |
 | [0156](0156-core-caches-on-tokios-clock-not-moka.md) | The core's caches and shared runs are its own, on Tokio's clock, not moka |
+| [0156](0156-kchess-ui-board-cached-view.md) | The board is drawn as a cached view |
 | [0157](0157-tests-pass-their-switches-in.md) | Tests pass their switches in; nothing sets a switch for the whole process |
+| [0157](0157-kchess-ui-board-follows-chessground.md) | The board's pointer, own moves and premoves behave as Chessground and lila do |
+| [0158](0158-kchess-ui-board-move-kept-until-answered.md) | The board keeps the player's move until the page answers it |
+| [0159](0159-kchess-ui-board-outside-coordinates-gutter.md) | Coordinates drawn outside the board sit in a gutter inside its own bounds |
+| [0160](0160-kchess-ui-board-piece-slides.md) | Pieces slide as Chessground animates, and only when a slide can keep up |
+| [0161](0161-lesson-castling-as-king-takes-rook.md) | Lesson moves are UCI with castling written as the king taking its rook |
+| [0162](0162-lesson-steps-judged-in-domain.md) | Lesson steps are judged in the domain, mate steps by an exhaustive solver held to three moves |
+| [0163](0163-joined-tournaments-per-account.md) | Joined tournaments belong to an account, and a signed-out account's are forgotten |
+| [0164](0164-library-documents-kept-when-unreadable.md) | A library document that is damaged or from a newer release is kept, not replaced |
+| [0165](0165-library-saves-refuse-a-changed-base.md) | A save of a session or a study names what it was based on, and is refused when the profile changed since |
+| [0166](0166-mistake-drills-follow-insights.md) | Mistake drills name tactics as Insights counts them, and a tactic adds at most 30 at a time |
+| [0167](0167-played-games-one-row-each.md) | Played games are stored one row each, within the limits the single archive document had |
+| [0168](0168-settings-close-action-default-kept.md) | Choosing the platform's own close action keeps the setting at Default |
+| [0169](0169-settings-latest-read-wins.md) | Settings keeps only the latest answer to its storage size and engine reads |
+| [0170](0170-settings-test-notification-delay.md) | A test notification is sent five seconds after it is asked for |
+| [0171](0171-lichess-spectator-one-session.md) | The spectator runs one watch at a time, its token cancelled in the lock that moves it on |
+| [0172](0172-lichess-tv-move-list-line-up.md) | A TV game's move list is lined up with Lichess's export and never shows a wrong move |
+| [0173](0173-lichess-watch-feeds.md) | Watching a Lichess TV channel or game asks again when its feed goes quiet |
+| [0174](0174-kchess-standin-lichess-per-test.md) | Each test owns its stand-in Lichess, telling sign-ins apart by their login |
 | [0175](0175-core-calls-take-turns.md) | Core calls start one at a time in the order they came, after the import, and a panic is an answer |
 | [0176](0176-core-clients-share-state-under-locks.md) | State several clients change is changed under one lock, and a client is asked only what it can answer |
 | [0177](0177-e2e-app-started-fresh-and-at-rest.md) | The app's end-to-end tests start it over a fresh profile, against stand-ins, roomy and without motion |
@@ -180,13 +199,29 @@ the old one's status `Superseded by NNNN`.
 | [0187](0187-sidebar-rail-and-narrow-window.md) | The sidebar collapses to a rail on the icons' column, and a narrow window opens it only for the moment |
 | [0188](0188-window-title-bar.md) | The window's title bar answers each press once, and leaves room for each platform's own controls |
 | [0200](0200-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |
+| [0201](0201-lichess-cloud-eval-cache.md) | A cloud evaluation is cached for ten minutes, a missing one too, and keeps only its legal moves |
+| [0202](0202-lichess-position-lookups.md) | Position lookups are validated, saved under stable keys, shared while in flight and shown stale when a refresh fails |
+| [0203](0203-managed-stockfish-guards-outlive-dropped-call.md) | Replacing or removing the downloaded Stockfish holds its lock, the engines' suspension and the core's tracker until the files are done |
+| [0204](0204-managed-stockfish-verified-replacement.md) | The downloaded Stockfish comes only from the official release, is verified and probed before it replaces the working one |
+| [0205](0205-stockfish-universal-builds.md) | The downloaded Stockfish is the official universal build for the platform |
+| [0206](0206-page-hooks-on-the-entity.md) | Page hooks that may reach other views run on the entity, outside any update |
+| [0207](0207-quick-pick-ids-kept.md) | A page action's id and a tab place's id are stored names, kept fixed |
+| [0208](0208-tab-place-kept-before-shown.md) | A tab chosen in Quick Pick is kept before its page is shown |
+| [0209](0209-watch-remembers-page.md) | A watch restart reopens the page it was on, on a best effort |
 | [0210](0210-linux-window-keeps-its-smallest-size.md) | Linux's window keeps the smallest size too, through a vendored Linux backend |
+| [0210](0210-pgn-reading-follows-chessops-and-never-panics.md) | PGN is read as chessops reads it, by a hand-written lexer that cannot panic and holds one bounded game at a time |
 | [0211](0211-delete-all-data-erases-before-quitting.md) | Delete all data erases the profile before KChess quits |
+| [0211](0211-pgn-writing-follows-chessops.md) | PGN is written as chessops writes it, with variant names other PGN readers know |
 | [0212](0212-f1-opens-help.md) | F1 and ⌘? open KChess Help |
+| [0212](0212-sqlite-close-without-checkpoint.md) | Closing a SQLite file leaves its write-ahead log for the next open |
 | [0213](0213-auto-interface-size-follows-system-text-size.md) | Auto interface size follows the system's text size on Windows and Linux |
+| [0213](0213-sqlite-lane.md) | Each SQLite file of the core is used through one lane: one connection, one call at a time |
 | [0214](0214-menu-access-keys.md) | Menus have access keys on Windows and Linux: Alt and a letter, and Alt alone on Windows |
+| [0214](0214-sqlite-migrations-user-version.md) | A SQLite file's migrations are counted by its user_version, each in its own transaction |
 | [0215](0215-sidebar-more.md) | Five rarely used pages fold under More in the sidebar; every page stays in the Go menu and Quick Pick |
+| [0215](0215-study-change-time-is-lichess-last-modified.md) | A study's change time is Lichess's own `Last-Modified`, never this computer's clock |
 | [0216](0216-performance-budgets-and-the-real-window.md) | Launch, move and page-switch budgets held on every CI runner; a real window at 200% keeps its smallest size under Xvfb |
+| [0216](0216-study-upload-checks-baseline-and-resumes.md) | A study upload takes turns per study, writes only over the baseline, and resumes where an earlier one stopped |
 | [0217](0217-system-notifications-through-gpui.md) | System notifications go through GPUI as KChess, except from a bare macOS binary |
 | [0218](0218-when-kchess-alerts.md) | KChess alerts inside the window while in front, by the system while away, and never about the board in view |
 | [0219](0219-recognise-sprites-read-together.md) | Squares that show one drawing are read as one sprite, and the sprites together within what a position allows |
@@ -224,7 +259,20 @@ the old one's status `Superseded by NNNN`.
 | [0251](0251-view-preferences-read-one-by-one.md) | Each view preference is declared once and read on its own, so one unreadable value never loses the others |
 | [0252](0252-library-documents-read-as-written.md) | Library documents are read as the earlier release wrote them, and written back in the form they were read |
 | [0253](0253-contract-arguments-are-parsed-by-their-deserialize.md) | A contract argument is parsed by its type's `Deserialize`; there is no separate check |
+| [0253](0253-service-answer-too-large-sent-as-error.md) | An answer too large for a frame is sent as an error and the connection lasts |
 | [0254](0254-argument-fields-are-made-through-their-check.md) | An argument with fields is a checked newtype over a public fields type |
+| [0254](0254-service-calls-started-in-order-and-awaited.md) | A client's calls start in the order sent and are awaited when it leaves |
+| [0255](0255-service-closing-under-admission-lock.md) | The shared core decides to close under the lock that admits clients |
+| [0256](0256-service-discovery-files-removed-under-profile-lock.md) | The service removes `core.json` and `core.token` only while it holds the profile's lock |
+| [0257](0257-service-log-one-write-per-line.md) | The service log writes each line in one write and starts afresh beyond 5 MiB |
+| [0258](0258-service-slow-client-cut-off.md) | A client that falls behind loses only progress events, or is cut off and reconnects |
+| [0259](0259-service-welcome-then-alert-owner.md) | A new client is sent `welcome`, then the alert owner, then every event |
+| [0260](0260-watch-games-streams.md) | Watch's games streams follow Lichess's limits, reopen to drop a board, and keep early updates |
+| [0261](0261-rules-keep-chessops-semantics.md) | Chess rules keep the semantics earlier releases had with chessops, on top of shakmaty |
+| [0262](0262-explorer-databases-by-variant.md) | The explorer looks up a variant position only in a database that holds that variant, and falls back to Lichess's |
+| [0263](0263-explorer-preview-boards-pruned.md) | The explorer's grid lets go of preview boards when a result arrives, not while drawing |
+| [0264](0264-settings-saves-and-undo.md) | Settings edits are saved after a pause, one write at a time against what they were edited from, and Undo takes back a burst of changes to the same settings |
+| [0265](0265-uci-controller-owns-the-engine-process.md) | A UCI controller owns its engine process, answers each line to the oldest matching command, and never reuses a process whose answer is still on the way |
 | [0266](0266-realtime-game-holds-online-board.md) | A real-time game holds the online board; a correspondence game gives way to one |
 | [0267](0267-voice-model-cache-trusted-by-its-marker.md) | The voice model is trusted only while its marker lists every file's size and SHA-256 |
 | [0268](0268-voice-model-one-shared-preparation.md) | Voice model preparation is one shared task that only its deadline or the core closing stops |

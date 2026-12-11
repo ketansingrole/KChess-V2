@@ -20,3 +20,5 @@ hang up, rather than read to end of stream: the test helper `send` in `tests.rs`
 - `crates/kchess-testkit/src/lib.rs`: `answered`
 - `crates/kchess-testkit/src/loopback.rs`: `answered`
 - `crates/kchess-testkit/src/tests.rs`: `send`
+- `crates/kchess-standin/src/lichess.rs`: `return_from_login`
+- `crates/kchess-standin/src/lichess.rs`: `response_complete`
