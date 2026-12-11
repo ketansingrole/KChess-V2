@@ -1,43 +1,30 @@
-//! The frames clients and the service exchange (`docs/shared-core.md`, "Frames"): a 4-byte
-//! big-endian length, then that many bytes of UTF-8 JSON. A client sends `hello` first; the
-//! service answers `welcome` or `refuse`. After that, calls, results, cancellations, events and
-//! focus reports flow until either side closes.
-
 use kchess_contracts::{CoreError, ErrorKind};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
-/// No frame is larger: library documents are bounded far below it.
 #[doc(hidden)]
 pub const MAX_FRAME: usize = 16 * 1024 * 1024;
 
 pub use kchess_contracts::Capability;
 
-/// An app connected to a core, as `refuse` describes it.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct ClientSummary {
     pub kind: String,
     pub release: String,
 }
 
-/// Why a client was not let in.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum RefuseReason {
-    /// Another KChess release runs this profile's core.
     Version,
-    /// The token or the user did not match.
     Unauthorized,
 }
 
-/// One frame. Its JSON schema is part of the protocol fingerprint (`frames`), so a change to any
-/// frame's shape keeps two builds apart without a version raised by hand.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Frame {
-    /// The client's first frame.
     #[serde(rename_all = "camelCase")]
     Hello {
         token: String,
@@ -46,15 +33,12 @@ pub enum Frame {
         protocol: String,
         capabilities: Vec<Capability>,
     },
-    /// The service let the client in, as `connection`.
     #[serde(rename_all = "camelCase")]
     Welcome {
         connection: u64,
         release: String,
         protocol: String,
     },
-    /// The service did not let the client in. `sole`: no other client was connected, so the
-    /// service is closing and the client may start its own release's core.
     #[serde(rename_all = "camelCase")]
     Refuse {
         reason: RefuseReason,
@@ -62,38 +46,35 @@ pub enum Frame {
         sole: bool,
         clients: Vec<ClientSummary>,
     },
-    /// Run a core method (`Core::call_as`).
     Call {
         id: u64,
         method: String,
         args: Vec<Value>,
     },
-    /// A call's answer: its value, or the core's failure; never both, never neither.
     Result {
         id: u64,
         #[serde(flatten)]
         answer: Answer,
     },
-    /// Stop a call in flight; its result is an error.
-    Cancel { id: u64 },
-    /// A core event (a `CoreEvent` by its name).
-    Event { name: String, payload: Value },
-    /// The client's window gained or lost focus.
-    Focus { focused: bool },
-    /// The client has no window open: what it started stops, and the core serves on.
+    Cancel {
+        id: u64,
+    },
+    Event {
+        name: String,
+        payload: Value,
+    },
+    Focus {
+        focused: bool,
+    },
     Suspend,
 }
 
-/// What a `result` frame carries, read by which fields it has: `value`, or `error`.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum Answer {
-    /// The method's answer, `null` included.
-    Value { value: Value },
-    /// The core's failure as it crosses: its message, its kind (so the client picks its action
-    /// without reading the message), whether it was a cancellation (`CoreError::aborted`),
-    /// which a page that asked for something since says nothing about, and the cause behind it
-    /// (`CoreError::detail`), which the client's log keeps and a person is never shown.
+    Value {
+        value: Value,
+    },
     Failed {
         error: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -106,7 +87,6 @@ pub enum Answer {
 }
 
 impl Answer {
-    /// The answer as a caller takes it.
     #[doc(hidden)]
     pub fn into_result(self) -> Result<Value, CoreError> {
         match self {
@@ -117,8 +97,6 @@ impl Answer {
                 aborted,
                 detail,
             } => {
-                // What crosses is the error's words; the error behind it stayed in the core's
-                // process (`CoreError::source`).
                 let mut failure = if aborted {
                     CoreError::aborted(error)
                 } else {
@@ -176,18 +154,10 @@ impl StartReport {
     }
 }
 
-/// The KChess release this build belongs to: the workspace version, or `KCHESS_PACKAGE_VERSION`
-/// when a test installer is built above every release (`build.rs`).
 pub fn release() -> String {
     env!("KCHESS_RELEASE").to_string()
 }
 
-/// The protocol fingerprint: the frames' schema, the methods (with their arguments' and answer's types),
-/// events and error kinds this build speaks, and the wire schema, the JSON shape of each of those
-/// types (`kchess_contracts::wire`). Two builds share a core only when theirs match. Without the
-/// types, a build whose answer changed shape (`clearRepertoireMisses`) shared a core with one
-/// that read the old shape: the call went through and its answer was unreadable. Without the
-/// schema, a type that kept its name but renamed a field did the same.
 pub fn protocol() -> String {
     fingerprint(
         &frames(),
@@ -196,7 +166,6 @@ pub fn protocol() -> String {
     )
 }
 
-/// The JSON schema of every frame, as the fingerprint reads it.
 fn frames() -> String {
     serde_json::to_string(&schemars::schema_for!(Frame)).unwrap_or_default()
 }
@@ -228,23 +197,18 @@ fn fingerprint(
     for kind in kchess_contracts::ErrorKind::ALL {
         add(kind.as_str());
     }
-    // As it reads on every system: a Windows checkout may give the file CRLF line endings.
     for line in schema.lines() {
         add(line);
     }
     kchess_delta::hex(&hash.finalize()[..8])
 }
 
-/// Reads one frame; `None` when the other side closed between frames.
 pub async fn read_frame<R: AsyncRead + Unpin>(reader: &mut R) -> std::io::Result<Option<Frame>> {
     read_frame_within(reader, MAX_FRAME).await
 }
 
-/// The largest `hello`: read before the token is checked, so a client that has not proven itself
-/// can make the service allocate no more than this.
 pub const MAX_HELLO: usize = 64 * 1024;
 
-/// `read_frame`, refusing a frame over `limit` bytes before reading it.
 pub async fn read_frame_within<R: AsyncRead + Unpin>(
     reader: &mut R,
     limit: usize,
@@ -273,7 +237,6 @@ pub async fn write_frame<W: AsyncWrite + Unpin>(
     writer: &mut W,
     frame: &Frame,
 ) -> std::io::Result<()> {
-    // The length prefix and the body go out in one write.
     let mut bytes = vec![0u8; 4];
     serde_json::to_writer(&mut bytes, frame)
         .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
@@ -339,7 +302,6 @@ mod tests {
         assert_eq!(read_frame(&mut service).await.expect("read"), None);
     }
 
-    /// An answer of `null` is a value, not a missing one: it reads back as `null`.
     #[test]
     fn a_null_answer_reads_back_as_null() {
         let text = json!({ "type": "result", "id": 5, "value": null });
@@ -349,7 +311,6 @@ mod tests {
         assert_eq!(answer.into_result(), Ok(Value::Null));
     }
 
-    /// A page chooses its action from the failure's kind, so the kind crosses the service.
     #[test]
     fn a_failure_carries_its_kind() {
         let refused = Frame::Result {
@@ -366,7 +327,6 @@ mod tests {
         let cause = answer.into_result().unwrap_err();
         assert_eq!(cause.kind, Some(ErrorKind::Refused));
         assert!(!cause.aborted);
-        // A failure without a kind reads as one with none.
         let plain: Frame =
             serde_json::from_value(json!({ "type": "result", "id": 3, "error": "No." }))
                 .expect("frame");
@@ -376,8 +336,6 @@ mod tests {
         assert_eq!(answer.into_result(), Err(CoreError::new("No.")));
     }
 
-    /// The cause behind a failure crosses the service for the client's log, apart from the
-    /// message a person reads, and reads back from its JSON unchanged.
     #[test]
     fn a_failures_cause_crosses_apart_from_its_message() {
         let failed = Frame::Result {
@@ -415,7 +373,6 @@ mod tests {
             .with_kind(ErrorKind::Unavailable)
         );
         assert_eq!(cause.to_string(), "Could not save the games.");
-        // A failure without a cause sends none.
         let plain = serde_json::to_value(Frame::Result {
             id: 6,
             answer: CoreError::new("No.").into(),
@@ -424,8 +381,6 @@ mod tests {
         assert_eq!(plain, json!({ "type": "result", "id": 6, "error": "No." }));
     }
 
-    /// A cancellation crosses the service as one, so a page can tell it from a failure (an
-    /// analysis superseded before it started is no engine error).
     #[test]
     fn a_cancellation_crosses_as_one() {
         let cancelled = Frame::Result {
@@ -440,7 +395,6 @@ mod tests {
         assert!(answer.into_result().unwrap_err().aborted);
     }
 
-    /// A read that fails is an error, not a closed connection.
     #[tokio::test]
     async fn a_broken_connection_is_an_error() {
         struct Broken;
@@ -456,9 +410,6 @@ mod tests {
         assert!(read_frame(&mut Broken).await.is_err());
     }
 
-    /// A hello carries both: the release is named, the protocol a short fingerprint.
-    /// A method whose answer or argument changed type makes another protocol: a build reading the
-    /// old answer once shared a core with one sending the new.
     #[test]
     fn the_protocol_covers_answer_and_argument_types() {
         use kchess_contracts::core_api::{Method, Param};
@@ -492,9 +443,6 @@ mod tests {
         );
     }
 
-    /// A type that keeps its name but changes shape (a field renamed) changes the wire schema,
-    /// and so the protocol: two builds that differ only there do not share a core. The line
-    /// endings a checkout gives the file change nothing.
     #[test]
     fn the_protocol_covers_the_wire_schema() {
         let methods = kchess_contracts::core_api::METHODS;
@@ -513,8 +461,6 @@ mod tests {
         assert_eq!(protocol(), fingerprint(&frames, methods, schema));
     }
 
-    /// The frames are part of the protocol: a frame whose shape changes (a field renamed) keeps
-    /// two builds apart, as a method's would. Their schema names each frame and field.
     #[test]
     fn the_protocol_covers_the_frames() {
         let methods = kchess_contracts::core_api::METHODS;
