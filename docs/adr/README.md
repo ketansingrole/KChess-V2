@@ -312,6 +312,15 @@ the old one's status `Superseded by NNNN`.
 | [0315](0315-watch-wire-meanings.md) | Watching's wire types carry fixed units, sessions and meanings of absence |
 | [0316](0316-watch-live-board-ahead-of-moves.md) | The watched game's board follows the feed, and its move list never names a move Lichess has not |
 | [0317](0317-watch-past-boards-let-go.md) | A TV channel's earlier-game boards live only while the channel lists the game |
+| [0330](0330-tournament-simulation-finds-arena-fixes.md) | The tournament simulation finds each arena help-lock fix within its first hundred seeds |
+| [0331](0331-analysis-engine-and-cloud-follow-the-board.md) | The analysis board asks Lichess's cloud only once the board rests, and offers Stockfish only after the core says it is missing |
+| [0332](0332-analysis-study-link-by-navigation-turn.md) | The analysis board stays linked to a study only while no other document took it, and counts its last written moves as saved |
+| [0333](0333-your-games-keeper.md) | Your games is rebuilt in the background from the player's games, once they go quiet, and only when their fingerprint changes |
+| [0334](0334-xtask-sweep-unused-objects.md) | On macOS the build sweep deletes every loose object file no program's debug map names |
+| [0335](0335-core-close-order.md) | A closing core stops its writers before the files they write, and lets go of the profile last |
+| [0336](0336-engine-path-only-when-trusted.md) | A saved engine path must have been picked by the person, downloaded by KChess or already saved |
+| [0337](0337-puzzle-board-reports-and-its-page-decides.md) | The puzzle board plays one puzzle and reports it; its page keeps score |
+| [0338](0338-watch-feeds-decoded-strictly-without-panics.md) | Lichess's watch feeds are decoded without panicking, keeping only the shapes Lichess sends |
 | [0339](0339-online-accepted-challenge-opens-by-its-id.md) | An accepted real-time challenge opens by its id at once, and challenge answers are read as JSON |
 | [0340](0340-online-start-checked-before-anything-ends.md) | A game asked for is refused by Lichess's rules before anything running ends, and a correspondence game is left to the idle stream |
 | [0341](0341-online-start-withdraws-its-challenge.md) | A challenge a start created is withdrawn when the start is cancelled or dropped |
