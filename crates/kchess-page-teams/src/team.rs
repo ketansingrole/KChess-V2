@@ -38,7 +38,7 @@ pub(super) struct TeamView {
     events_loading: Loading,
     members: Option<Vec<TeamMember>>,
     members_loading: Loading,
-    members_page: usize,
+    pub(super) members_page: usize,
     updates: Option<TeamUpdatePage>,
     updates_loading: Loading,
     updates_page: usize,
