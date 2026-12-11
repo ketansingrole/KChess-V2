@@ -1,17 +1,12 @@
-//! The board editor's position: its board field, side to move, castling rights and en passant
-//! square, and the FEN they make.
-
 use serde::{Deserialize, Serialize};
 use shakmaty::Color;
 
 use crate::squares::{FILES, file_offset, unit_number};
 
-/// A JavaScript array index: an integer within `0..len` (anything else reads as undefined).
 fn at_index(index: f64, len: usize) -> Option<usize> {
     (index.fract() == 0.0 && index >= 0.0 && (index as usize) < len).then_some(index as usize)
 }
 
-/// The piece letter on a square of a FEN board field (`e1` → `K`), or None.
 fn piece_on(board: &str, square: &str) -> Option<char> {
     let units: Vec<u16> = square.encode_utf16().collect();
     let file = file_offset(square);
@@ -35,7 +30,6 @@ fn piece_on(board: &str, square: &str) -> Option<char> {
     None
 }
 
-/// Each digit of a board row stands for that many empty squares.
 fn expand_digits(row: &str) -> String {
     let mut out = String::new();
     for c in row.chars() {
@@ -48,7 +42,6 @@ fn expand_digits(row: &str) -> String {
     out
 }
 
-/// Runs of empty squares back to digits.
 fn compress_row(row: &str) -> String {
     let mut out = String::new();
     let mut run = 0usize;
@@ -69,8 +62,6 @@ fn compress_row(row: &str) -> String {
     out
 }
 
-/// The board field with `square` holding `piece` (its colour and role), or emptied when `piece`
-/// is None.
 pub fn with_piece(
     board: &str,
     square: &str,
@@ -94,7 +85,6 @@ pub fn with_piece(
         }
     };
     let mut cells: Vec<Option<char>> = rows[rank].chars().map(Some).collect();
-    // A file past the board's end leaves holes, which `join` writes as nothing.
     if let Some(file) = file_offset(square).filter(|file| *file >= 0) {
         let file = file as usize;
         if file >= cells.len() {
@@ -110,7 +100,6 @@ pub fn with_piece(
         .join("/"))
 }
 
-/// Castling rights, written as X-FEN's `KQkq`.
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
 )]
@@ -126,7 +115,6 @@ pub struct CastlingRights {
 }
 
 impl CastlingRights {
-    /// The right a FEN letter names: `K`, `Q`, `k` or `q`.
     pub fn has(self, letter: &str) -> bool {
         match letter {
             "K" => self.white_short,
@@ -137,7 +125,6 @@ impl CastlingRights {
         }
     }
 
-    /// Tick or untick the right a FEN letter names; any other letter changes nothing.
     pub fn set(&mut self, letter: &str, ticked: bool) {
         match letter {
             "K" => self.white_short = ticked,
@@ -148,7 +135,6 @@ impl CastlingRights {
         }
     }
 
-    /// In `KQkq` order.
     fn flags(self) -> [bool; 4] {
         [
             self.white_short,
@@ -159,9 +145,6 @@ impl CastlingRights {
     }
 }
 
-/// Which castling rights the pieces allow, by the Chess960 rule that includes the standard one:
-/// the king on its back rank (b to g), and a rook on that rank on the side castled to. The FEN
-/// writes them as X-FEN's `KQkq`, which name the outermost rook on each side.
 pub fn castling_available(board: &str) -> CastlingRights {
     let side = |rank: char, king: char, rook: char| {
         let at = |file: usize, piece: char| {
@@ -185,8 +168,6 @@ pub fn castling_available(board: &str) -> CastlingRights {
     }
 }
 
-/// Squares a pawn could just have skipped with a double step, so the side to move might capture
-/// en passant there.
 pub fn en_passant_squares(board: &str, turn: Color) -> Vec<String> {
     let (pawn, rank, passed, start) = if turn == Color::White {
         ('p', '5', '6', '7')
@@ -204,8 +185,6 @@ pub fn en_passant_squares(board: &str, turn: Color) -> Vec<String> {
         .collect()
 }
 
-/// The board editor's position: the board field, the side to move, the castling rights ticked
-/// and the en passant square chosen (empty for none).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EditorSetup {
     pub board: String,
@@ -215,7 +194,6 @@ pub struct EditorSetup {
 }
 
 impl EditorSetup {
-    /// The standard starting position.
     pub fn start() -> EditorSetup {
         EditorSetup {
             board: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR".into(),
@@ -230,16 +208,11 @@ impl EditorSetup {
         }
     }
 
-    /// The position a FEN writes; none when it is no FEN. Shredder-FEN and X-FEN castling
-    /// (`HAha`) is ticked as the side its rook stands on, and only a third- or sixth-rank square
-    /// is kept for en passant.
     pub fn from_fen(text: &str) -> Option<EditorSetup> {
         let trimmed = text.trim();
         let parsed = crate::position::fen_setup(trimmed)?;
-        // Split as `fen_setup` read it: Lichess writes a FEN's fields with `_` between them.
         let fields = crate::rules::split_fen(trimmed);
         let rights = castling_letters(&parsed.board, fields.get(2).copied().unwrap_or("-"));
-        // `fen_setup` read the square, so it is `-` or a square: kept on the third or sixth rank.
         let ep = fields
             .get(3)
             .copied()
@@ -258,9 +231,6 @@ impl EditorSetup {
         })
     }
 
-    /// The position as it is when a picture read from one side was drawn from the other: every
-    /// piece on the square opposite (a1 to h8), castling wherever king and rook stand at home,
-    /// no en passant. The side to move stays, unless that leaves the other side in check.
     pub fn turned_around(&self) -> EditorSetup {
         let board = self
             .board
@@ -296,7 +266,6 @@ impl EditorSetup {
         }
     }
 
-    /// Its FEN: castling rights and en passant only where the pieces allow them.
     pub fn fen(&self) -> String {
         let (board, ep) = (self.board.as_str(), self.ep.as_str());
         let rights: String = ["K", "Q", "k", "q"]
@@ -319,8 +288,6 @@ impl EditorSetup {
     }
 }
 
-/// Castling rights as `KQkq`: Shredder-FEN and X-FEN name a rook by its file (`HAha`), which is
-/// the short side when it stands right of its king.
 fn castling_letters(board: &str, rights: &str) -> String {
     let king_file = |rank: usize, king: char| {
         let mut file = 0;
@@ -365,28 +332,21 @@ mod tests {
         black_long: true,
     };
 
-    /// A picture read from the wrong side, turned around: each piece keeps its colour on the
-    /// opposite square, castling only where king and rook are home, and the side to move
-    /// changes only when the other side would be left in check.
     #[test]
     fn a_position_turned_around_puts_each_piece_opposite() {
         let read = EditorSetup::from_fen("1k6/8/8/8/8/8/1P6/R3K2R w - - 0 1").unwrap();
         let turned = read.turned_around();
         assert_eq!(turned.board, "R2K3R/6P1/8/8/8/8/8/6k1");
         assert_eq!(turned.fen(), "R2K3R/6P1/8/8/8/8/8/6k1 w - - 0 1");
-        // Turned back, it is the position read, castling now where king and rooks are home.
         assert_eq!(
             turned.turned_around().fen(),
             "1k6/8/8/8/8/8/1P6/R3K2R w KQ - 0 1"
         );
-        // Turned around, the white rook on h8 checks the black king with White to move: Black
-        // is to move instead.
         let check = EditorSetup::from_fen("4K3/8/8/8/8/8/8/R3k3 w - - 0 1").unwrap();
         assert_eq!(
             check.turned_around().fen(),
             "3k3R/8/8/8/8/8/8/3K4 b - - 0 1"
         );
-        // The side to move in check stays to move.
         let checked = EditorSetup::from_fen("4k3/8/8/8/8/8/8/K6r w - - 0 1").unwrap();
         assert_eq!(
             checked.turned_around().fen(),
@@ -394,7 +354,6 @@ mod tests {
         );
     }
 
-    /// A Chess960 position pasted into the board editor keeps its castling, written as `KQkq`.
     #[test]
     fn a_chess960_positions_castling_is_kept() {
         for pasted in [
@@ -408,7 +367,6 @@ mod tests {
                 "bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w KQkq - 0 1"
             );
         }
-        // Only the rights written: the long side's rook (F) on its own.
         let setup = EditorSetup::from_fen("bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w F - 0 1");
         assert_eq!(
             setup.expect("a position").castling,
@@ -426,7 +384,6 @@ mod tests {
         assert_eq!(setup.fen(), "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1");
         let mut setup = EditorSetup::from_fen("4k3/8/8/8/8/8/8/4K3 b - - 0 1").expect("a position");
         assert_eq!(setup.ep, "");
-        // A square no pawn could just have skipped is left out of the FEN.
         setup.ep = "e3".into();
         assert_eq!(setup.fen(), "4k3/8/8/8/8/8/8/4K3 b - - 0 1");
         let mut rights = CastlingRights::default();
@@ -436,9 +393,6 @@ mod tests {
         assert_eq!(EditorSetup::from_fen("not a fen"), None);
     }
 
-    /// A FEN written with `_` between its fields, as Lichess writes it in a link, lost its
-    /// castling rights and en passant square in the board editor: they were read from fields
-    /// split at spaces only.
     #[test]
     fn a_fen_with_underscores_keeps_its_castling_and_en_passant() {
         let start = EditorSetup::from_fen(&crate::rules::INITIAL_FEN.replace(' ', "_"));
@@ -455,9 +409,7 @@ mod tests {
         assert_eq!(castling_letters(board, "HDhd"), "KQkq");
         let board = "r3k2r/8/8/8/8/8/8/R3K2R";
         assert_eq!(castling_letters(board, "AHah"), "QKqk");
-        // A rook on the king's own file is on neither side: read as the long one.
         assert_eq!(castling_letters("4k3/8/8/8/8/8/8/4K3", "E"), "Q");
-        // With no king on its rank there is no side to read.
         assert_eq!(castling_letters("8/8/8/8/8/8/8/8", "H"), "");
     }
 }

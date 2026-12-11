@@ -1,7 +1,3 @@
-//! Opening names: Lichess's CC0 named lines, as the generated table
-//! lists them. Each position takes the name of the shortest line reaching it
-//! (the first on a tie, like Lichess), and the names form the family tree the openings page browses.
-
 use serde::{Deserialize, Serialize};
 use shakmaty::Position;
 use std::collections::HashMap;
@@ -20,7 +16,6 @@ pub struct OpeningName {
     pub name: String,
 }
 
-/// One named line: its ECO code, its name and its UCI moves from the starting position.
 struct Line {
     eco: String,
     name: String,
@@ -47,13 +42,11 @@ fn lines() -> &'static [Line] {
     })
 }
 
-/// The named positions: the index of the line naming each, keyed by the first four FEN fields.
 fn table() -> &'static HashMap<String, usize> {
     static TABLE: OnceLock<HashMap<String, usize>> = OnceLock::new();
     TABLE.get_or_init(|| build_table(lines()))
 }
 
-/// Each position `all` reaches, with the index of the first of the shortest lines reaching it.
 fn build_table(all: &[Line]) -> HashMap<String, usize> {
     let mut table: HashMap<String, usize> = HashMap::new();
     let Some(start) = rules::setup_start(Variant::Standard, START) else {
@@ -82,10 +75,6 @@ fn build_table(all: &[Line]) -> HashMap<String, usize> {
     table
 }
 
-/// The pieces' placement and the side to move, hashed: every position of the table has one of
-/// these, so a position whose hash is not among them has no name, and needs no FEN to tell.
-/// Coarser than the table's key (it leaves out castling and en passant), so it never turns away
-/// a named position.
 fn placement_hash(pos: &impl Position) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -94,7 +83,6 @@ fn placement_hash(pos: &impl Position) -> u64 {
     hasher.finish()
 }
 
-/// The placements of every named position (`placement_hash`).
 fn placements() -> &'static std::collections::HashSet<u64> {
     static PLACEMENTS: OnceLock<std::collections::HashSet<u64>> = OnceLock::new();
     PLACEMENTS.get_or_init(|| {
@@ -117,8 +105,6 @@ fn placements() -> &'static std::collections::HashSet<u64> {
     })
 }
 
-/// The name of the opening reached after `ply` moves. As Lichess suggests, step back
-/// from the position until a named one is found. Only games under standard rules have names.
 pub fn opening_at<S: AsRef<str>>(
     variant: &str,
     fen: &str,
@@ -132,8 +118,6 @@ pub fn opening_at<S: AsRef<str>>(
     let books = table();
     let placements = placements();
     let named = lines();
-    // Writing a FEN for every move was most of the lookup: only a position placed as a named one
-    // is written and looked up.
     let name_of = |pos: &shakmaty::variant::VariantPosition| {
         if !placements.contains(&placement_hash(pos)) {
             return None;
@@ -143,9 +127,6 @@ pub fn opening_at<S: AsRef<str>>(
             .map(|&index| &named[index])
     };
     let end = js_slice_end(moves.len(), ply);
-    // Walk forward once, keeping the last named position: the old code built every FEN and
-    // repetition key, then scanned backwards for the same answer. SAN and UCI strings were
-    // never read here.
     let mut found = name_of(&pos);
     for text in &moves[..end] {
         let Some(m) = rules::parse_uci(text.as_ref()).and_then(|u| rules::legal_move(&pos, u))
@@ -163,18 +144,12 @@ pub fn opening_at<S: AsRef<str>>(
     })
 }
 
-/// One entry of the openings tree. A family (`King's Gambit`) holds the families
-/// named after it (`King's Gambit Accepted`, labelled `Accepted`) and its variations, which hold
-/// their subvariations. An entry no line is named for exactly has no `eco` or `moves`.
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct OpeningNode {
-    /// The full name, as `openingAt` gives it.
     pub name: String,
-    /// The part of the name below the parent entry.
     pub label: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eco: Option<String>,
-    /// The shortest line with this name, as UCI moves from the starting position.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub moves: Option<Vec<String>>,
     pub children: Vec<OpeningNode>,
@@ -208,7 +183,6 @@ impl OpeningNode {
     }
 }
 
-/// Every named opening by family, alphabetically at each level.
 pub fn opening_tree() -> &'static Vec<OpeningNode> {
     static TREE: OnceLock<Vec<OpeningNode>> = OnceLock::new();
     TREE.get_or_init(|| build_opening_tree(lines()))
@@ -231,7 +205,6 @@ fn build_opening_tree(lines: &[Line]) -> Vec<OpeningNode> {
             let name = format!("{family}: {}", variations[..=depth].join(", "));
             node = node.child(name, label);
         }
-        // Several lines may share a name; the shortest is the one the entry opens.
         if node
             .moves
             .as_ref()
@@ -241,7 +214,6 @@ fn build_opening_tree(lines: &[Line]) -> Vec<OpeningNode> {
             node.moves = Some(line.moves.clone());
         }
     }
-    // A family named after another one (`King's Gambit Accepted`) goes under the longest such.
     let names: Vec<String> = families.iter().map(|family| family.name.clone()).collect();
     let parent_of = |name: &str| {
         names
@@ -253,11 +225,10 @@ fn build_opening_tree(lines: &[Line]) -> Vec<OpeningNode> {
             .cloned()
     };
     let parents: Vec<Option<String>> = names.iter().map(|name| parent_of(name)).collect();
-    // Longest names first, so a family has its own sub-families before it moves under its parent.
-    let mut order: Vec<usize> = (0..families.len()).collect();
-    order.sort_by_key(|&i| std::cmp::Reverse(names[i].len()));
+    let mut longest_first: Vec<usize> = (0..families.len()).collect();
+    longest_first.sort_by_key(|&i| std::cmp::Reverse(names[i].len()));
     let mut slots: Vec<Option<OpeningNode>> = families.into_iter().map(Some).collect();
-    for i in order {
+    for i in longest_first {
         let Some(parent) = &parents[i] else { continue };
         let Some(mut family) = slots[i].take() else {
             continue;
@@ -273,11 +244,8 @@ fn build_opening_tree(lines: &[Line]) -> Vec<OpeningNode> {
     roots
 }
 
-/// The longest line with a Wikibooks page title (deeper pages are rare).
 const WIKIBOOKS_PLIES: usize = 40;
 
-/// The Wikibooks “Chess Opening Theory” page of a line from the starting position, as Lichess
-/// names it: `Chess_Opening_Theory/1._e4/1...e5/2._f4`. None for an empty, illegal or very long line.
 pub fn wikibooks_title<S: AsRef<str>>(moves: &[S]) -> Option<String> {
     if moves.is_empty() || moves.len() > WIKIBOOKS_PLIES {
         return None;
@@ -296,8 +264,6 @@ pub fn wikibooks_title<S: AsRef<str>>(moves: &[S]) -> Option<String> {
     Some(title)
 }
 
-/// The positions (FENs) a line from the starting position reaches, the start first. None when a
-/// move is illegal.
 pub fn line_fens<S: AsRef<str>>(moves: &[S]) -> Option<Vec<String>> {
     let start = rules::setup_start(Variant::Standard, START)?;
     let first = rules::make_fen(&start);
@@ -312,8 +278,6 @@ pub fn line_fens<S: AsRef<str>>(moves: &[S]) -> Option<Vec<String>> {
     )
 }
 
-/// Widely played openings, by the line that names each: the first the Openings page lists, and
-/// the openings the board editor's Set the board offers.
 pub const POPULAR: [&str; 12] = [
     "e2e4 c7c5",
     "e2e4 e7e6",
@@ -329,7 +293,6 @@ pub const POPULAR: [&str; 12] = [
     "c2c4",
 ];
 
-/// The popular openings (`POPULAR`), each as its name and the position (FEN) its line reaches.
 pub fn popular_positions() -> Vec<(String, String)> {
     POPULAR
         .iter()
@@ -342,9 +305,6 @@ pub fn popular_positions() -> Vec<(String, String)> {
         .collect()
 }
 
-/// The key Lichess names an opening's puzzles by: its family and first variation
-/// (the depth of puzzles' `OpeningTags`), without accents or punctuation, spaces as underscores.
-/// `King's Gambit Accepted: Kieseritzky Gambit, Long Whip` → `Kings_Gambit_Accepted_Kieseritzky_Gambit`.
 pub fn opening_key(name: &str) -> String {
     let (family, rest) = name.split_once(": ").unwrap_or((name, ""));
     let named = match rest
@@ -372,7 +332,6 @@ pub fn opening_key(name: &str) -> String {
     plain.split_whitespace().collect::<Vec<_>>().join("_")
 }
 
-/// A move from an opening explorer, as `LookupMove` gives it.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ExplorerMove {
     pub uci: String,
@@ -384,20 +343,13 @@ pub struct ExplorerMove {
     pub black: f64,
 }
 
-/// The replies a drill of an opening asks for or plays beyond its named line.
 const REPLIES_MAX: usize = 3;
-/// The opponent's replies cover this share of the games…
 const REPLIES_COVER: f64 = 0.8;
-/// …each played in at least this share of them.
 const REPLY_SHARE_MIN: f64 = 0.05;
 
-/// The moves an opening drill continues with from a position the explorer knows.
-/// The player is expected to play the most played move; the opponent answers with the popular
-/// replies (up to three, until they cover most games, none rarer than one game in twenty).
 pub fn opening_replies(moves: &[ExplorerMove], yours: bool) -> Vec<String> {
     let games = |entry: &ExplorerMove| entry.white + entry.draws + entry.black;
     let mut played: Vec<&ExplorerMove> = moves.iter().filter(|entry| games(entry) > 0.0).collect();
-    // Stable: equally played moves keep the explorer's order.
     played.sort_by(|a, b| games(b).total_cmp(&games(a)));
     let total: f64 = played.iter().map(|entry| games(entry)).sum();
     if yours {
