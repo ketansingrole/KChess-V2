@@ -32,9 +32,9 @@ file's size.
   `rating_of`), never by its name, which the person may change.
 
 ## Consequences
-A change must keep a month from being saved whole or seeked, must keep the sender's end of the
-channel as the only signal of the end of the month, and must keep a bad digest a failed read so
-nothing of that month stays. Memory stays bounded by the channel; the import's pace sets the
+A change must keep a month from being saved whole or read out of order, must keep the sender's end
+of the channel as the only signal of the end of the month, and must keep a bad digest a failed read
+so nothing of that month stays. Memory stays bounded by the channel; the import's pace sets the
 download's.
 
 ## Where
