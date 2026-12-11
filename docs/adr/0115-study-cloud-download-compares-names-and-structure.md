@@ -21,6 +21,8 @@ kept, and such a copy is downloaded again. `StudyCloud::downloaded_at` is when t
 downloaded or last uploaded, by this computer's clock, in milliseconds, and is absent on a link
 made before it was kept. `structure_changed` means chapters were added, removed or moved since
 the download.
+Lichess adds a `Site` header to every chapter it sends and writes each chapter's name into a
+`ChapterName` header, so a study compared header for header never matches its download.
 
 ## Decision
 `study_matches` compares the study's name (by either the cloud's name or its copy's), each
@@ -30,6 +32,9 @@ reads a tag's value with `\"` and `\\` unescaped, as the PGN reader does. `MarkC
 (`Studies::restructured_since`), and leaves `lichess_modified` empty, so the next check downloads.
 An offline copy keeps `lichess_modified` as Lichess said it.
 
+`study_content` compares the moves and annotations with `Site` and `ChapterName` left out; names
+are compared on their own by `study_matches`.
+
 ## Consequences
 A change to the comparison must keep names part of it, and a change to uploads must keep sending
 the uploaded chapter ids. A download without one tagged chapter name cannot tell names apart from
@@ -38,3 +43,4 @@ moves. After an upload, the next check always downloads once.
 ## Where
 - `crates/kchess-core-store/src/store/studies.rs`: `study_matches`, `tag_value`, `chapter_name`, `study_name`, `offline`, `Studies::restructured_since`, `apply` (`StudyCommand::MarkCloud`)
 - `crates/kchess-domain/src/library.rs`: `StudyCloud`
+- `crates/kchess-domain/src/pgn.rs`: `study_matches`, `study_content`, `study_document_pgn`
