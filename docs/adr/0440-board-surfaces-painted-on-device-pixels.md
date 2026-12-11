@@ -19,6 +19,10 @@ and top right from either side, `dark_square`) takes the one at its corner, so t
 concentric with what holds the board. A textured board is the image stretched (`ObjectFit::Fill`)
 over the same box with the same corners.
 
+GPUI does not clip a quad to the rounded box that holds the board, so every highlight a frame
+paints over a square (last move, selection, hover, premove) takes the board's corner when the
+square is a corner square (`square_corners`), as the surface's own corner squares do.
+
 ## Consequences
 A new way to draw the squares must snap its edges to device pixels and round only the corner
 squares, or squares blur and corners poke out of the rounded box. Flat boards cost one paint and
@@ -26,3 +30,4 @@ no layout per square.
 
 ## Where
 - `crates/kchess-ui-board/src/board/looks.rs`: `Surface`, `surface`, `paint_squares`, `dark_squares`, `dark_square`
+- `crates/kchess-ui-board/src/board/paint.rs`: `paint_frame`, `square_corners`

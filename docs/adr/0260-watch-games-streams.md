@@ -25,6 +25,9 @@ belongs to.
   without regard to case, and lists a followed player playing someone else only when they are
   not already in one of the listed games.
 
+Followed players' presence is kept by their lower-case name (`WatchPage::presence`), inserted
+and looked up with `to_lowercase`, matching names without regard to case.
+
 ## Consequences
 A change that removes a game from the open boards' stream in place must first find Lichess
 letting it go. Raising the followed players past 300 needs a second stream. An update that
@@ -35,3 +38,5 @@ comes more than eight updates before its session's answer is lost.
   `WatchPage::receive_games`, `WatchPage::replay_early_games`, `WatchPage::remove_board`,
   `WatchPage::start_boards`, `WatchPage::following_rows`
 - `crates/kchess-page-watch/src/feed.rs`: `WatchPage::receive`
+- `crates/kchess-page-watch/src/lib.rs`: `WatchPage::presence`
+- `crates/kchess-page-watch/src/lists.rs`: `WatchPage::friends_list`

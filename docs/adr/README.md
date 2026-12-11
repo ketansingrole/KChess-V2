@@ -493,3 +493,6 @@ the old one's status `Superseded by NNNN`.
 | [0496](0496-member-dependencies-named-in-own-rust.md) | A member lists only the dependencies its own Rust names, names workspace crates through the workspace, and shares code only through crates |
 | [0497](0497-profile-credentials-sealed-under-an-os-store-key.md) | A profile's Lichess tokens are sealed with AES-256-GCM under a key the OS credential store keeps, named after the profile |
 | [0498](0498-lichess-sign-in-loopback-callback.md) | The Lichess sign-in answers only its own callback, once, on a bounded loopback server |
+| [0513](0513-watch-page-streams-only-while-shown.md) | The Watch page streams only while it is shown, and opens its streams again after a reconnect |
+| [0514](0514-watch-clock-ticks-every-half-second.md) | The Watch page looks at its clocks every 500 ms and redraws only the clock face that changed |
+| [0515](0515-variants-follow-lichess.md) | Variants are Lichess's: its keys, its picker order and its draw rules |

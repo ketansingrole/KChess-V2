@@ -1,0 +1,36 @@
+# 0513. The Watch page streams only while it is shown, and opens its streams again after a reconnect
+
+Status: Accepted. Recorded from code comments, 2026-12-11.
+
+## Context
+The Watch page follows live games, a broadcast round's boards, the Following tab's games and a
+broadcast engine through streams the core holds open, and reads TV's channels, the followed
+players' presence and the broadcasts. Each stream costs a Lichess connection and redraws, and is
+worth nothing for a board no one sees. When the client's connection to the core is lost, every
+stream on it ends with it, the engine's search included, and the core does not open them again on
+its own. A failure shown on one tab says nothing about another, and the lists' offers to watch a
+game depend on whether the player's own game is on.
+
+## Decision
+- `PageView::shown` for `WatchPage` starts the page's streams and reads on a first showing, not on
+  a repeated one (`again`); `WatchPage::shown` loads channels, presence, broadcasts and alerts
+  afresh and resumes the tab's feed (one at a time, ADR 0171).
+- `WatchPage::hidden` stops the clock tick, the watched game, the followed players' games and the
+  boards, and lets the engine know.
+- On `ClientEvent::Reconnected`, `WatchPage::reconnected` retries the engine's search, follows the
+  players' games again on the Friends tab, starts the boards, and watches the target or opens the
+  resumable round again.
+- `WatchPage::choose_tab` clears the page's error: a failure belongs to the tab it happened on.
+- A change to the player's own game redraws the page, since the lists offer games to watch only
+  while none of the player's own is on.
+
+## Consequences
+Leaving Watch and coming back reopens every stream and reads the lists again; a game watched
+behind another page is not followed. A new stream the page opens must be stopped in `hidden`,
+resumed in `shown` and opened again in `reconnected`, or it keeps downloading off screen or stays
+dead after a reconnect.
+
+## Where
+- `crates/kchess-page-watch/src/lib.rs`: `WatchPage` (`PageView::shown`, `PageView::hidden`)
+- `crates/kchess-page-watch/src/page.rs`: `WatchPage::subscribe`, `WatchPage::shown`,
+  `WatchPage::hidden`, `WatchPage::reconnected`, `WatchPage::choose_tab`
