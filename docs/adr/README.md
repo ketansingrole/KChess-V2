@@ -483,6 +483,14 @@ the old one's status `Superseded by NNNN`.
 | [0478](0478-xtask-bench-alternates-builds-and-gates-on-medians.md) | The frame benchmark alternates builds run by run, reports medians, and gates on a least rise |
 | [0479](0479-live-call-keeps-a-profile-read-current.md) | A live call keeps one profile read current, and a change made here wins over reads started before it |
 | [0480](0480-settings-storage-one-bar-of-what-kchess-takes.md) | Settings → Storage shows one bar of what KChess takes, never the disk |
+| [0481](0481-visualise-questions-answered-by-the-rules.md) | A Visualise round's moves come from a real game, and its question has one answer by the rules |
+| [0482](0482-gamedb-position-index-by-structure.md) | A game database finds positions past the opening tree through their pawn structure, one row a bucket |
+| [0483](0483-gamedb-opening-tree-sorted-runs-and-lone-rows.md) | An import builds the opening tree in bounded memory from sorted runs, and stores a move one game played as that game's id |
+| [0484](0484-battery-reading-never-waits.md) | The battery reading never makes an engine lease wait |
+| [0485](0485-computer-opponent-from-standard-start.md) | The computer plays as people or a player only from the standard start, and Stockfish's strength follows whom it plays as |
+| [0486](0486-analysis-review-latest-answer-only.md) | The review panel takes only the latest answer to a review request and to a practice list read or write |
+| [0487](0487-analysis-review-memo.md) | The analysis page works out a review's analysis and marks once per review and main line, keyed by the review's identity |
+| [0488](0488-xtask-check-fast-slow-runs-as-a-ci-runner.md) | `check-fast --slow` runs the tests as on a CI runner, on a share of this machine |
 | [0489](0489-frontends-keep-out-of-the-core.md) | A frontend's shipped code names no core crate and makes no HTTP request, and a source check holds it there |
 | [0490](0490-pill-bars-sized-before-layout.md) | A pill bar's rows and height are worked out as it draws, at one fixed pill size |
 | [0491](0491-export-saving.md) | A saved export keeps its extension, and each export answers only to its own cancel token |
