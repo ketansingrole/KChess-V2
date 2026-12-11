@@ -12,7 +12,7 @@ use crate::background::in_window;
 #[cfg(target_os = "macos")]
 use crate::log::ResultExt as _;
 use gpui_kit::App;
-use kchess_contracts::types::{NotificationKind, NotificationLink, Settings};
+use kchess_contracts::types::{NotificationKind, NotificationLink, SettingsFields};
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui_app::notifications::Announcement;
 
@@ -478,7 +478,7 @@ pub(crate) fn challenge(id: &str, title: &str, body: &str, cx: &mut App) -> Outc
 pub(crate) use kchess_ui_app::notifications::Outcome;
 
 /// The Settings switch for each kind; a test follows only the master switch.
-fn category(settings: &Settings, kind: NotificationKind) -> bool {
+fn category(settings: &SettingsFields, kind: NotificationKind) -> bool {
     let core = &settings.frontend;
     match kind {
         NotificationKind::OpponentMove => core.notify_opponent_move,
@@ -517,7 +517,7 @@ fn game_page(kind: NotificationKind) -> Option<Page> {
 
 /// Whether to alert, and how: `away` is KChess in the background, `page` the page shown.
 pub(crate) fn decide(
-    settings: &Settings,
+    settings: &SettingsFields,
     kind: NotificationKind,
     away: bool,
     page: Page,

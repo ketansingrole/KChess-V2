@@ -8,7 +8,9 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
-use kchess_contracts::types::{EngineStatus, ReviewAuto, ReviewPause, ReviewStatus, Settings};
+use kchess_contracts::types::{
+    EngineStatus, ReviewAuto, ReviewPause, ReviewStatus, SettingsFields,
+};
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
 use kchess_ui::theme::font::TextRole as _;
@@ -40,7 +42,7 @@ enum Source {
 }
 
 /// The bundled one (no path), the one KChess downloaded, or a chosen file.
-fn source(settings: &Settings, status: Option<&EngineStatus>) -> Source {
+fn source(settings: &SettingsFields, status: Option<&EngineStatus>) -> Source {
     let path = &settings.core.engine_path;
     if path.is_empty() {
         Source::Bundled
@@ -442,7 +444,7 @@ impl SettingsPage {
     /// `#settings-review`: game review's title and status above its rows.
     fn review_card(
         &self,
-        settings: &Settings,
+        settings: &SettingsFields,
         palette: &Palette,
         cx: &Context<Self>,
     ) -> AnyElement {
@@ -485,7 +487,7 @@ impl SettingsPage {
 
     pub(super) fn engine(
         &self,
-        settings: &Settings,
+        settings: &SettingsFields,
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> Div {

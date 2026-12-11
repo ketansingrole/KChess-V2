@@ -139,7 +139,7 @@ fn open(cx: &mut gpui_kit::TestAppContext, account: bool, leader: bool) -> Teams
     app.cx().run_until_parked();
     if account {
         app.with_window(|_, cx| {
-            let settings = kchess_contracts::defaults::default_settings().core;
+            let settings = kchess_contracts::defaults::default_settings().core();
             kchess_ui_app::accounts::handle(cx).update(cx, |accounts, cx| {
                 accounts.data = Some(kchess_contracts::types::AppData {
                     settings,

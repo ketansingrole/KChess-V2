@@ -60,6 +60,7 @@ impl Core {
                     Ok(database
                         .read_async(|ctx| crate::store::games::get_settings(ctx.db))
                         .await?
+                        .into_inner()
                         .core
                         .engine_path)
                 })

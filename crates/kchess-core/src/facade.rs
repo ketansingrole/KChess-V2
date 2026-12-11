@@ -272,7 +272,7 @@ impl Core {
             crate::engine::stop_engines(&self.search, &self.analysis, &self.reviews, true);
             self.provider.restart_engine();
         }
-        self.host.emit(CoreEvent::SettingsSaved(saved.core.clone()));
+        self.host.emit(CoreEvent::SettingsSaved(saved.core()));
         self.reviews.reviews_changed();
         Ok(saved)
     }

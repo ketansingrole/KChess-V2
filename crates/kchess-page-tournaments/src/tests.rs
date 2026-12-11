@@ -217,7 +217,7 @@ fn open_with(
             })
             .collect();
         app.with_window(|_, cx| {
-            let settings = kchess_contracts::defaults::default_settings().core;
+            let settings = kchess_contracts::defaults::default_settings().core();
             kchess_ui_app::accounts::handle(cx).update(cx, |data, cx| {
                 data.data = Some(kchess_contracts::types::AppData {
                     settings,
