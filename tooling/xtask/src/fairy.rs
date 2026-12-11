@@ -1,14 +1,3 @@
-//! Fairy-Stockfish, the engine that analyses Lichess's variants (Crazyhouse, Atomic, Antichess,
-//! Horde, King of the Hill, Racing Kings, Three-check), built from its source at a pinned commit.
-//! Its last binary release (2021) has x86-64 builds only, none for macOS, so KChess compiles it:
-//! the source archive is checked against its SHA-256, cached in `target/fairy-stockfish`, and
-//! built with `make` (MinGW on Windows, linked statically). It is built without a neural network
-//! (`nnue=no`, the Makefile's default), so the build downloads nothing else. The program lands in
-//! `target/fairy-stockfish/bin`, where a development build of the app finds it.
-//!
-//! The Makefile compiles for macOS 10.14, which the SDK's libc++ no longer supports (it warns on
-//! every file); the build targets the app's own minimum (`package::MACOS_MINIMUM`) instead.
-
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -16,10 +5,8 @@ use crate::util::{Result, download, pinned, root, run_with, say};
 
 use crate::pinned::FAIRY_STOCKFISH;
 
-/// The commit built (`pinned.rs`, with the SHA-256 of GitHub's archive of it).
 const COMMIT: &str = FAIRY_STOCKFISH.version;
 
-/// The Makefile's `ARCH` for this machine: Apple Silicon, or 64-bit x86 with SSE4.1 and POPCNT.
 fn arch() -> Result<&'static str> {
     match (std::env::consts::OS, std::env::consts::ARCH) {
         ("macos", "aarch64") => Ok("apple-silicon"),
@@ -28,11 +15,8 @@ fn arch() -> Result<&'static str> {
     }
 }
 
-/// The Makefile's flag naming the oldest macOS to build for (used only on macOS).
 const MACOS_FLAG: &str = "-mmacosx-version-min=";
 
-/// The Makefile with every macOS minimum it names set to `minimum`; an error when it names none,
-/// so a new commit that sets the target another way is noticed rather than built for 10.14.
 fn target_macos(makefile: &str, minimum: &str) -> Result<String> {
     let mut parts = makefile.split(MACOS_FLAG);
     let mut out = parts.next().unwrap_or_default().to_string();
@@ -51,12 +35,10 @@ fn target_macos(makefile: &str, minimum: &str) -> Result<String> {
     }
 }
 
-/// What the stamp records: the commit and the macOS it was built for, so either changing rebuilds.
 fn stamp_of(commit: &str) -> String {
     format!("{commit} macOS {}", crate::package::MACOS_MINIMUM)
 }
 
-/// Build the pinned commit unless it is staged already; the staged program's path.
 pub fn build() -> Result<PathBuf> {
     build_with(&Source {
         dir: root().join("target/fairy-stockfish"),
@@ -66,8 +48,6 @@ pub fn build() -> Result<PathBuf> {
     })
 }
 
-/// The commit to build with its archive's SHA-256, the folder it is cached, built and staged in,
-/// and how the archive is fetched.
 struct Source<F> {
     dir: PathBuf,
     commit: &'static str,
@@ -119,12 +99,8 @@ fn build_with(source: &Source<impl Fn(&str, &Path) -> Result>) -> Result<PathBuf
     .map_err(|cause| cause.to_string())?;
     say(&format!("Building Fairy-Stockfish ({})…", arch()?));
     let jobs = std::thread::available_parallelism().map_or(2, usize::from);
-    // `run_with` runs in the repository; the Makefile is in `src`.
     let arguments = format!("-j{jobs} build ARCH={} -C", arch()?);
     if cfg!(windows) {
-        // The Makefile calls `uname` and POSIX shell commands: Git's Bash has them, and MinGW's
-        // g++ and make (on the Windows runners' PATH) build a program without MinGW DLLs.
-        // `canonicalize` gives a verbatim path (`\\?\D:\…`), which `make -C` cannot open.
         let src = src.to_string_lossy();
         let src = src.strip_prefix(r"\\?\").unwrap_or(&src).replace('\\', "/");
         run_with(
@@ -154,14 +130,12 @@ fn build_with(source: &Source<impl Fn(&str, &Path) -> Result>) -> Result<PathBuf
     Ok(target)
 }
 
-/// Git's Bash. A plain `bash` on a Windows PATH may be `System32\bash.exe`, which starts WSL.
 fn git_bash() -> PathBuf {
     let exec_path = Command::new("git")
         .arg("--exec-path")
         .output()
         .ok()
         .and_then(|output| String::from_utf8(output.stdout).ok());
-    // `<Git>/mingw64/libexec/git-core`: Bash is `<Git>/bin/bash.exe`.
     exec_path
         .as_deref()
         .map(str::trim)
@@ -174,5 +148,3 @@ fn git_bash() -> PathBuf {
         .filter(|bash| bash.is_file())
         .unwrap_or_else(|| PathBuf::from("bash"))
 }
-
-// The Windows build runs Git's Bash and MinGW's make.
