@@ -1,18 +1,3 @@
-//! Serde building blocks for reading JSON (Lichess's answers, the store's documents, the library
-//! documents the domain checks) into typed records, each read once rather than picked field by
-//! field from a `Value`.
-//!
-//! They live here, the lowest crate that reads JSON, so that the domain's readers use them while
-//! it stays pure (serde and serde_json alone); the core's crates take them through
-//! `kchess_core_base::decode`, which re-exports this module.
-//!
-//! A plain `Option<T>` field (with `#[serde(default)]`) reads an absent key and null as None. A
-//! field marked `#[serde(default, deserialize_with = "present")]` reads an absent key as None,
-//! and a present one as `T` (so null is refused, unless `T` reads null). A [`Loose`] field never
-//! fails: a value of another shape reads as None. Unknown keys are ignored. Serde also reads a
-//! struct from an array, field by field, where `value["key"]` found nothing: a record replacing
-//! such reads is read with [`object`] or [`Object`].
-
 use std::fmt;
 
 use serde::de::{DeserializeOwned, Visitor};
@@ -39,7 +24,6 @@ pub fn as_sent<'de, D: Deserializer<'de>>(sent: D) -> Result<Value, D::Error> {
     sent.deserialize_newtype_struct(AS_SENT, AsSent)
 }
 
-/// A value that reads as `T` when it has that shape, and as None otherwise (never an error).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Loose<T>(pub Option<T>);
 
@@ -55,9 +39,6 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Loose<T> {
     }
 }
 
-/// A JSON object read as `T`, and None for anything else, never an error. Serde would also read
-/// a struct from an array, its fields in order, where indexing an array by key finds nothing:
-/// a record that replaces `value["key"]` reads only an object, as that did.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Object<T>(pub Option<T>);
 
@@ -73,12 +54,10 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Object<T> {
     }
 }
 
-/// `value` read as `T` when it is a JSON object (see [`Object`]).
 pub fn object<T: DeserializeOwned>(value: &Value) -> Option<T> {
     value.is_object().then(|| read(value)).flatten()
 }
 
-/// [`object`], taking the value.
 pub fn into_object<T: DeserializeOwned>(value: Value) -> Option<T> {
     value
         .is_object()
@@ -86,8 +65,6 @@ pub fn into_object<T: DeserializeOwned>(value: Value) -> Option<T> {
         .flatten()
 }
 
-/// For an optional key: with `#[serde(default)]` an absent key is None, a present one must read
-/// as `T`.
 pub fn present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     D: Deserializer<'de>,
@@ -96,19 +73,14 @@ where
     T::deserialize(deserializer).map(Some)
 }
 
-/// `value` read as `T`, or None when it does not have that shape.
 pub fn read<T: DeserializeOwned>(value: &Value) -> Option<T> {
     T::deserialize(value).ok()
 }
 
-/// Recorded inputs varied for the oracle tests that compare a record with the reader it
-/// replaced: every key and item, at any depth, removed or given an odd value.
 #[cfg(test)]
 pub(crate) mod cases {
     use serde_json::{Value, json};
 
-    /// Values of every JSON shape, and of the edges readers check (empty, signs, fractions,
-    /// lengths, numbers as text).
     pub(crate) fn odd_values() -> Vec<Value> {
         vec![
             Value::Null,
@@ -134,8 +106,6 @@ pub(crate) mod cases {
         ]
     }
 
-    /// `value` itself, then each key and item at every depth removed and replaced by each odd
-    /// value, then the odd values themselves and `value` inside a list.
     pub(crate) fn variants(value: &Value) -> Vec<Value> {
         let mut cases = vec![value.clone()];
         vary(value, &mut |changed| cases.push(changed));

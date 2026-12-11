@@ -40,3 +40,11 @@ treated as a login gone. The plaintext stays on disk until a start seals or give
   `a_waiting_login_gives_way_to_what_the_player_did_since`,
   `the_json_backup_is_taken_with_its_tokens_and_both_files_are_archived`,
   `an_earlier_database_leaves_its_tokens_out_when_os_encryption_is_unavailable`
+- `crates/kchess-core/tests/core/core_migration.rs`:
+  `an_earlier_databases_logins_are_sealed_and_removed_from_it`,
+  `a_login_the_keychain_refused_is_sealed_on_a_later_start` (2026-11-23: a keychain that refused
+  to seal a login disconnected the account and the import removed its plaintext with the sealed
+  ones, so the player had to sign in again),
+  `a_start_that_ended_after_the_import_seals_on_the_next`,
+  `a_login_unreadable_at_a_start_waits_for_the_next`,
+  `a_login_refused_at_every_start_is_given_up`

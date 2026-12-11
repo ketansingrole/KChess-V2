@@ -532,3 +532,8 @@ the old one's status `Superseded by NNNN`.
 | [0541](0541-core-connections-current-alert-owner-and-routing.md) | A call carries its connection in a task-local; one window owns alerts and host requests go to a client that declared the capability |
 | [0542](0542-windows-installer-upgrades-in-place.md) | The Windows installer upgrades any earlier KChess installation in place, under the Electron app's names |
 | [0543](0543-recognise-picture-decoding.md) | A board picture is decoded by each named format's own decoder, within limits, and scaled to 1,600 pixels |
+| [0549](0549-json-read-through-domain-decode-blocks.md) | JSON is read into typed records through the domain's `decode` building blocks |
+| [0550](0550-mac-app-store-package-sandboxed.md) | The Mac App Store package is the Developer ID app run in the App Sandbox, its programs only inheriting it |
+| [0551](0551-kchess-cli-review-waits-on-the-cores-key.md) | kchess-cli's `review` waits for the review under the key the core stores it under, and ends on its failure or cancellation |
+| [0552](0552-update-signed-as-the-running-app.md) | An update must be signed as the running app is: same signer, same app, through Apple's chain on macOS |
+| [0553](0553-auto-interface-size-designed-for-a-1440p-workspace.md) | Auto interface size is 100% up to a 1440p-sized workspace, then the step that keeps the interface's share of the screen |
