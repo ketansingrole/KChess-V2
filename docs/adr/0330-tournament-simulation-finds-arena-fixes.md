@@ -16,6 +16,11 @@ pairing to the board. With each one taken out, the seeded arena simulation
 - seed 25: a pairing that never reached the board, its start arriving while the last game was still
   ending, with the stream that would have said that game ended down (`OnlineSession::open_queued`).
 
+`Core::learn_end_later` asks the event's details again while the failure is transient (`RETRY`,
+`CoreError::is_transient`), and the end it learns replaces the day a joined event is kept for
+when its end is unknown. Kept the whole day, an arena that ended unseen locked help that long
+(2026-12-03).
+
 ## Decision
 The simulation plays an arena start to finish on the paused clock, joining, pausing and joining
 again, and after every seed checks that each pairing reached the board and was played to its end,
