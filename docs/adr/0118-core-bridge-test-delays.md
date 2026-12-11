@@ -38,6 +38,14 @@ reproduce that on purpose and still finish cleanly:
   deadline; if not, or they do not come, the `abandoned` token ends the waits for answers it may
   never give, and since every wait is then cancellable the final wait ends at once.
 
+The scripted core holds answers the same way: `Script::hold` holds the answers to
+one method, made as each call comes, until the test releases them (`Hold::release_one` by place,
+oldest first at 0; `Hold::release` or dropping the `Hold` for all), so a later call's answer can
+arrive first as one from the core's threads can on a loaded machine. A held answer is also
+released when its sender is dropped, so dropping the hold or the whole script never leaves a
+caller waiting. `Hold::waiting` counts only held answers a caller still waits for: a wait that was
+dropped (a load a later one superseded, or cancelled) is not counted.
+
 ## Consequences
 Any new wait inside the bridge's test work must run under `closing` or `abandoned`, or `close`
 can hang. Answers must keep going through the channel, not the task's output. The app's own build
@@ -47,3 +55,4 @@ carries none of this: `end_own_work` is empty and `run` spawns the work directly
 - `crates/kchess-ui-app/src/core.rs`: `CoreBridge::hold`, `HeldAnswers`, `CoreBridge::deliver`, `CoreBridge::spawn`, `CoreBridge::run`, `CoreBridge::jittered`, `CoreBridge::held_back`, `CoreBridge::waiting`, `CoreBridge::close`, `CoreBridge::end_own_work`, `Order`, `delayed`
 - `crates/kchess-ui-app/src/jitter.rs`
 - `apps/gpui/src/e2e/mod.rs`: `Harness::settle`
+- `crates/kchess-ui-app/src/scripted.rs`: `Script::hold`, `Hold`, `Hold::waiting`, `Hold::release_one`

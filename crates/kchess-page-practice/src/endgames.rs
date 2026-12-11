@@ -1,10 +1,3 @@
-//! Practice → Endgames: the checkmate and endgame courses, the drills
-//! against Stockfish, and the endgames your own games let slip, found with the endgame
-//! tablebases (`gameDbYourEndgames`) and drilled the same way; Insights' endgame lines open them
-//! on the positions behind each line (`show_yours`). The courses and drills are the shared data the Rust rules check
-//! (`data/lessons.json`, `data/training.json`); finished chapters and drills are runs the core keeps.
-//! The course cards and their lesson are the ones Practice → Lessons shows (`courses`, `lesson`).
-
 use kchess_contracts::calls;
 use kchess_ui::space;
 
@@ -28,28 +21,21 @@ use kchess_domain::training::lessons::ENDGAME_GROUPS;
 use kchess_ui::icon;
 use kchess_ui_nav::play_layout::{Measured, PAGE_TOP, side_padding};
 
-/// Their groups: a win given away, and a draw.
 const WINS: &str = "Wins let go";
 const DRAWS: &str = "Draws let go";
 
 pub(crate) use kchess_domain::training::endgames::EndgameDrill as Drill;
 
-/// The endgame drills against Stockfish.
 pub(crate) fn drills() -> &'static [Drill] {
     &kchess_domain::training::data::data().endgame_drills
 }
 
-/// The checkmate or endgame course `id`.
 fn endgame_course(id: &str) -> Option<&'static Course> {
     courses::in_groups(&ENDGAME_GROUPS)
         .into_iter()
         .find(|course| course.id == id)
 }
 
-/// An endgame of your games as a drill: the position before your move, its goal, and what you
-/// played there. Its id is the position's: Your games is written again as games sync, which
-/// numbers its games afresh, so a game's id there would hand this drill's runs (finished, and
-/// when it is due again) to another game's endgame, or to none.
 pub(crate) fn your_drill(endgame: &YourEndgame) -> Drill {
     let dots = if endgame.side == Color::White {
         "."
@@ -83,20 +69,12 @@ pub(crate) struct Endgames {
     lessons: Records,
     drill_summary: Records,
     drills: Option<Entity<EndgameDrills>>,
-    /// The endgames of your games, once looked through.
     yours: Option<YourEndgames>,
     your_drills: Option<Entity<EndgameDrills>>,
-    /// The drills you missed that are due again (their ids), the one due longest first, as of
-    /// the last load.
     due: Vec<String>,
     due_drills: Option<Entity<EndgameDrills>>,
-    /// The positions (FEN) Your endgames was opened on, from Insights; all of them when empty.
-    only: Vec<String>,
-    /// Whether there is Your games, which the card waits for.
+    opened_on: Vec<String>,
     own: bool,
-    /// The latest `load`: the core answers its reads in any order, and each way back to the
-    /// courses loads again. A read from before a drill was solved again, answered last, brought
-    /// back the Missed endgames card.
     reads: crate::loading::Epoch,
     _subscriptions: Vec<Subscription>,
     lesson: Option<Entity<Lesson>>,
@@ -111,7 +89,6 @@ impl Endgames {
             .global::<kchess_ui_data::game_db::GameDbHandle>()
             .0
             .clone();
-        // Your games added or removed shows or hides its card.
         let subscriptions = vec![
             cx.observe(&databases, |this, _, cx| {
                 let own = Self::has_own(cx);
@@ -121,7 +98,6 @@ impl Endgames {
                     cx.notify();
                 }
             }),
-            // The view is a view preference: chosen here or from another page.
             cx.observe_global::<crate::prefs::Preferences>(|_, cx| {
                 kchess_ui::with_window(cx, Self::make_view);
             }),
@@ -134,7 +110,7 @@ impl Endgames {
             your_drills: None,
             due: Vec::new(),
             due_drills: None,
-            only: Vec::new(),
+            opened_on: Vec::new(),
             own: Self::has_own(cx),
             reads: crate::loading::Epoch::default(),
             _subscriptions: subscriptions,
@@ -157,7 +133,6 @@ impl Endgames {
             .any(|database| database.source == DatabaseSource::Own)
     }
 
-    /// The finished chapters and drills, and the endgames of your games.
     fn load(&mut self, cx: &mut Context<Self>) {
         let core = cx.global::<AppCore>().clone();
         let read = self.reads.start();
@@ -224,7 +199,6 @@ impl Endgames {
         );
     }
 
-    /// The lesson, while it is on screen.
     pub(crate) fn shown_lesson(&self, cx: &App) -> Option<Entity<Lesson>> {
         let view = Self::view(cx);
         self.lesson.clone().filter(
@@ -232,7 +206,6 @@ impl Endgames {
         )
     }
 
-    /// The drills, while they are on screen.
     pub(crate) fn shown_drills(&self, cx: &App) -> Option<Entity<EndgameDrills>> {
         match Self::view(cx) {
             EndgameView::Drills => self.drills.clone(),
@@ -264,8 +237,6 @@ impl Endgames {
         }
     }
 
-    /// Make the lesson or drills the view chosen shows, once what they are made of is known:
-    /// as the view is chosen, and as your endgames and the drills due come.
     fn make_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let view = Self::view(cx);
         if let Some(course) = Self::course_shown(&view) {
@@ -289,11 +260,10 @@ impl Endgames {
             else {
                 return;
             };
-            // Those Insights opened it on, while Your endgames still lists them.
             let only: Vec<Drill> = yours
                 .endgames
                 .iter()
-                .filter(|endgame| self.only.contains(&endgame.fen))
+                .filter(|endgame| self.opened_on.contains(&endgame.fen))
                 .map(your_drill)
                 .collect();
             let set: Vec<Drill> = if only.is_empty() {
@@ -310,7 +280,6 @@ impl Endgames {
             if set.is_empty() {
                 return;
             }
-            // Their groups in the order the drills and Your endgames list them.
             let groups: Vec<&'static str> = GROUPS
                 .into_iter()
                 .chain([WINS, DRAWS])
@@ -327,7 +296,6 @@ impl Endgames {
         }
     }
 
-    /// The missed endgames due again, as they are now.
     pub(crate) fn show_due(&mut self, cx: &mut Context<Self>) {
         Self::show(EndgameView::Due, cx);
         self.due_drills = None;
@@ -338,10 +306,9 @@ impl Endgames {
         cx.notify();
     }
 
-    /// Your endgames on `positions` (FEN) of them, or on all of them when none is listed.
     pub(crate) fn show_yours(&mut self, positions: Vec<String>, cx: &mut Context<Self>) {
         Self::show(EndgameView::Yours, cx);
-        self.only = positions;
+        self.opened_on = positions;
         self.your_drills = None;
         self.lesson = None;
         self.child_subscription = None;
@@ -349,8 +316,6 @@ impl Endgames {
         cx.notify();
     }
 
-    /// The missed drills due again, as drills: the shared ones and your games' endgames still
-    /// listed, in the order they fell due.
     fn due_drills(&self) -> Vec<Drill> {
         let yours: Vec<Drill> = self
             .yours
@@ -374,7 +339,7 @@ impl Endgames {
         self.drills = None;
         self.your_drills = None;
         self.due_drills = None;
-        self.only.clear();
+        self.opened_on.clear();
         self.lesson = None;
         self.child_subscription = None;
         self.load(cx);
@@ -391,7 +356,6 @@ impl Endgames {
         }
     }
 
-    /// Your endgames without the tablebases to find them: where to get them.
     fn render_no_tables(&self, window: &Window, palette: &Palette) -> AnyElement {
         div()
             .id("your-endgames")
@@ -440,7 +404,6 @@ impl Endgames {
             .into_any_element()
     }
 
-    /// The drills' cards: missed endgames when due, the drills, and your own endgames.
     fn drill_cards(&self, card_width: Pixels, palette: &Palette) -> Vec<AnyElement> {
         let done = drills()
             .iter()
@@ -459,8 +422,6 @@ impl Endgames {
             )
             .into_any_element(),
         ];
-        // Your endgames, once Your games is looked through: those it let slip, or that the
-        // tablebases are needed to find them.
         if let Some(yours) = self.yours.as_ref().filter(|_| self.own)
             && (!yours.tables || !yours.endgames.is_empty())
         {
@@ -536,7 +497,6 @@ impl Render for Endgames {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let view = Self::view(cx);
-        // The lesson or drills shown are made as their view is chosen (`make_view`).
         if let Some(course) = Self::course_shown(&view)
             && let Some(lesson) = self
                 .lesson
@@ -574,8 +534,6 @@ mod tests {
     use super::drills;
     use crate::courses::courses;
 
-    /// Your games numbered afresh (a sync writes it again) leaves an endgame's drill as it was;
-    /// another position is another drill.
     #[test]
     fn your_endgames_drill_keeps_its_id_when_its_game_is_numbered_afresh() {
         use kchess_contracts::types::YourEndgame;
