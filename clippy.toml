@@ -26,7 +26,8 @@ disallowed-methods = [
     # GPUI Kit's toast has no role and no live setting: a screen reader heard no notice.
     { path = "gpui_component::WindowExt::push_notification", reason = "a toast alone is silent to a screen reader", replacement = "kchess_ui::notice::PushNotice::push_notice" },
     # reqwest takes its TLS from the process's rustls provider, which `kchess_host::http::client`
-    # installs: a client built any other way panics when it first needs TLS. Tests too.
+    # installs: a client built any other way panics when it first needs TLS. Tests too. Clippy
+    # cannot name `Default` on one type: the boundaries test refuses that (ADR 0257).
     { path = "reqwest::get", reason = "skips the TLS provider", replacement = "kchess_host::http::client" },
     { path = "reqwest::Client::new", reason = "skips the TLS provider", replacement = "kchess_host::http::client" },
     { path = "reqwest::Client::builder", reason = "skips the TLS provider", replacement = "kchess_host::http::client" },
