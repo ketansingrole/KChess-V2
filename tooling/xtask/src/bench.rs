@@ -1,16 +1,3 @@
-//! `bench`: the GPUI app's frame benchmarks (`apps/gpui/src/bench.rs`) for one or more builds.
-//! Each run gets a fresh throwaway profile; the builds alternate run by run (odd runs reverse the
-//! order), so a change in the machine's load falls on all of them; the report gives medians.
-//!
-//! A build is the binary of `cargo build --release -p kchess-gpui --features bench`
-//! (`target/release/KChess`), copied aside, since the next build replaces it. Nothing else should
-//! run while measuring. A run whose window was covered for a while (`visible_fraction` below 1)
-//! draws no frames then; it is reported and left out.
-//!
-//! `--fail-above <ratio>` makes it a gate: it fails when the first build's frames cost over
-//! `ratio` times the last build's in any scenario (`GATED`), or a scenario drew no frames
-//! (docs/benchmarks/frame-guards.md).
-
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
@@ -34,7 +21,6 @@ const SCENARIOS: [&str; 12] = [
     "window-resize",
 ];
 
-/// The figures compared, as the app reports them.
 const METRICS: [&str; 16] = [
     "draws_per_s",
     "latency_ms_p50",
@@ -71,9 +57,6 @@ struct Options {
     budgets: bool,
 }
 
-/// The figures the gate compares, each with the least rise that counts: a frame of 0.3 ms
-/// that doubles is noise on a shared runner, one of 1.4 ms that grows to 9 is not (#211, the
-/// voice bar asking macOS about the microphone on every frame).
 const GATED: [(&str, f64); 2] = [("draw_ms_p50", 1.), ("main_thread_busy_fraction", 0.1)];
 
 fn options(args: &[String]) -> Result<Options> {
@@ -126,8 +109,6 @@ fn options(args: &[String]) -> Result<Options> {
     Ok(options)
 }
 
-/// `cargo xtask bench --build <label>=<binary> [--build …] [--runs 5] [--seconds 30]
-/// [--scenarios a,b] [--out results.json] [--fail-above <ratio>] [--budgets]`
 pub fn run(args: &[String]) -> Result {
     let options = options(args)?;
     let engine = crate::app::engine()?;
@@ -214,7 +195,6 @@ fn over_budget(options: &Options, results: &[Value]) -> Vec<String> {
     over
 }
 
-/// With `--fail-above`, an error naming each regression (`regressions`).
 fn gate(options: &Options, results: &[Value]) -> Result {
     let Some(ratio) = options.fail_above else {
         return Ok(());
@@ -231,10 +211,6 @@ fn gate(options: &Options, results: &[Value]) -> Result {
     ))
 }
 
-/// What the gate fails on: each scenario's `GATED` figure whose median on the first build is over
-/// `ratio` times the last build's and over it by more than its least rise, or that either build
-/// never measured, and each scenario that drew no frames on a build: one that drew nothing proves
-/// nothing, and its times are 0 (a GitHub macOS runner draws none; frame-guards.md).
 fn regressions(options: &Options, results: &[Value], ratio: f64) -> Vec<String> {
     let (new, base) = (
         &options.builds[0].0,
@@ -275,10 +251,7 @@ fn regressions(options: &Options, results: &[Value], ratio: f64) -> Vec<String> 
     found
 }
 
-/// The line a scenario's Lichess game and TV feed play, one move every
-/// `kchess_standin::lichess::LINE_MOVE_EVERY`: 24 plies of the Ruy Lopez, as the app's own
-/// benchmarks step through, each with the position it reaches.
-const LINE: [(&str, &str); 24] = [
+const RUY_LOPEZ: [(&str, &str); 24] = [
     (
         "e2e4",
         "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
@@ -377,7 +350,6 @@ const LINE: [(&str, &str); 24] = [
     ),
 ];
 
-/// What a scenario plays on the stand-in Lichess, or `None` if it does not use Lichess.
 fn lichess_script(scenario: &str) -> Option<kchess_standin::lichess::Script> {
     use kchess_standin::lichess::Script;
     match scenario {
@@ -388,14 +360,11 @@ fn lichess_script(scenario: &str) -> Option<kchess_standin::lichess::Script> {
     }
 }
 
-/// One run of one scenario, on a profile of its own. The `lichess-*` scenarios and `pages-tour`
-/// sign in to the stand-in Lichess the app's end-to-end tests use (`kchess_standin::lichess`),
-/// through the core's test origin.
 fn measure(binary: &Path, scenario: &str, seconds: u64, engine: &Path) -> Result<Value> {
     let profile = tempfile::tempdir().map_err(|e| format!("No temporary profile: {e}"))?;
     let out = profile.path().join("bench.json");
     let lichess = lichess_script(scenario)
-        .map(|script| kchess_standin::lichess::bench(script, &LINE))
+        .map(|script| kchess_standin::lichess::bench(script, &RUY_LOPEZ))
         .transpose()
         .map_err(|e| format!("No port for the stand-in Lichess: {e}"))?;
     let app = |bench: &str| {
@@ -412,15 +381,14 @@ fn measure(binary: &Path, scenario: &str, seconds: u64, engine: &Path) -> Result
         command
     };
     if lichess.is_some() {
-        // Signed in by an earlier launch, as someone who plays on Lichess is.
-        run_app(&mut app("lichess-login"), binary, SLACK)?;
+        run_app(&mut app("lichess-login"), binary, HUNG_AFTER_SCENARIO)?;
     }
     let status = run_app(
         app(scenario)
             .env("KCHESS_BENCH_SECONDS", seconds.to_string())
             .env("KCHESS_BENCH_OUT", &out),
         binary,
-        Duration::from_secs(seconds) + SLACK,
+        Duration::from_secs(seconds) + HUNG_AFTER_SCENARIO,
     )?;
     if let Some(lichess) = &lichess {
         for path in lichess.unknown() {
@@ -436,12 +404,8 @@ fn measure(binary: &Path, scenario: &str, seconds: u64, engine: &Path) -> Result
     serde_json::from_str(&text).map_err(|e| format!("An unreadable report for {scenario}: {e}"))
 }
 
-/// How long a launch may run past its scenario before it is taken for hung. Starting, signing in
-/// (which gives up after 20 s) and writing the report take seconds; an app built without
-/// `--features bench` never starts the scenario and would otherwise hold the run for good.
-const SLACK: Duration = Duration::from_secs(120);
+const HUNG_AFTER_SCENARIO: Duration = Duration::from_secs(120);
 
-/// Runs the app as `command`, its output dropped, and stops it once it has run for `limit`.
 fn run_app(command: &mut Command, binary: &Path, limit: Duration) -> Result<ExitStatus> {
     let mut child = command
         .stdin(Stdio::null())
@@ -480,7 +444,6 @@ fn median(mut values: Vec<f64>) -> Option<f64> {
     }
 }
 
-/// Each scenario's medians by build, and the first build's over the last's.
 fn summary(options: &Options, results: &[Value]) -> String {
     let mut text = String::new();
     for scenario in &options.scenarios {
@@ -525,8 +488,6 @@ fn summary(options: &Options, results: &[Value]) -> String {
     text
 }
 
-/// `pages-tour`'s opening of each page (`key`: the first, or again): the median of its runs',
-/// by build.
 fn page_opens(
     text: &mut String,
     options: &Options,
@@ -571,8 +532,6 @@ fn page_opens(
     }
 }
 
-/// One figure's medians, a column per build, then the first build's over the last's, and the
-/// line's end.
 fn row(options: &Options, medians: &[Option<f64>]) -> String {
     let mut text = String::new();
     for ((label, _), value) in options.builds.iter().zip(medians) {
