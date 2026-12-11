@@ -42,5 +42,6 @@ a game continued elsewhere.
   `SessionSaver::problems`, `SessionSaver::forget`, `SessionSaver::answer`,
   `SessionSaver::save_before_quit`, `SessionSaver::write_if_changed`, test
   `a_failed_read_is_not_a_fresh_start`
-- `crates/kchess-ui-app/src/played.rs`: `read_session`, `save_session`, `flushed`
+- `crates/kchess-ui-app/src/played.rs`: `read_session`, `save_session`, `flushed`,
+  `Saving::send` (a failed read, `Write::Read` with `None`, drops the session's base)
 - `crates/kchess-ui-app/src/quit.rs`
